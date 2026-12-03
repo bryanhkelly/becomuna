@@ -139,3 +139,24 @@ export function invalidateCancelledBookingNotification(
     [input.bookingId, input.notificationId],
   );
 }
+
+export function prepareCampaignDelivery(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    campaignId: string;
+    recipientId: string;
+    deliveryId: string;
+  },
+) {
+  return sql.query<{ delivery_id: string; delivery_state: string }>(
+    `SELECT delivery_id, delivery_state
+       FROM becomuna_auth.prepare_campaign_delivery_intent($1,$2,$3,$4)`,
+    [
+      input.organizationId,
+      input.campaignId,
+      input.recipientId,
+      input.deliveryId,
+    ],
+  );
+}
