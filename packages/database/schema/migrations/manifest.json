@@ -40,14 +40,24 @@
       "skippedMessage": "skipped 0004-identity-organizations; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0005-programs-enrollment",
-      "sql": "0005-programs-enrollment.sql",
+      "version": "0005-identity-binding",
+      "sql": "0005-identity-binding.sql",
       "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
-      "schemaSha256": "0b40b3a7db9b270f9f9cf8617a912986264f24756e7d90cdafae1c0c5cee1947",
-      "artifact": "../forward/0005-programs-enrollment.sql",
+      "schemaSha256": "418b6c3efdc3036f94ad715c13f3adf8c0ce6e4a58d4a241f7a1d292a86445d1",
+      "artifact": "../forward/0005-identity-binding.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0005-programs-enrollment and recorded its artifact checksum",
-      "skippedMessage": "skipped 0005-programs-enrollment; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0005-identity-binding and recorded its artifact checksum",
+      "skippedMessage": "skipped 0005-identity-binding; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0006-programs-enrollment",
+      "sql": "0006-programs-enrollment.sql",
+      "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+      "schemaSha256": "ea86c0d69b577726309754988a8a18104de8a5065fc4a8c92d474067673af673",
+      "artifact": "../forward/0006-programs-enrollment.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0006-programs-enrollment and recorded its artifact checksum",
+      "skippedMessage": "skipped 0006-programs-enrollment; recorded checksum matches the forward artifact"
     }
   ]
 }

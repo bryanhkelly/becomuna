@@ -106,7 +106,8 @@ if (
   !first.includes('applied 0002-api-foundation') ||
   !first.includes('applied 0003-request-context') ||
   !first.includes('applied 0004-identity-organizations') ||
-  !first.includes('applied 0005-programs-enrollment')
+  !first.includes('applied 0005-identity-binding') ||
+  !first.includes('applied 0006-programs-enrollment')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -116,7 +117,8 @@ if (
   !second.includes('skipped 0002-api-foundation') ||
   !second.includes('skipped 0003-request-context') ||
   !second.includes('skipped 0004-identity-organizations') ||
-  !second.includes('skipped 0005-programs-enrollment')
+  !second.includes('skipped 0005-identity-binding') ||
+  !second.includes('skipped 0006-programs-enrollment')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -160,7 +162,8 @@ if (
   !upgrade.includes('applied 0002-api-foundation') ||
   !upgrade.includes('applied 0003-request-context') ||
   !upgrade.includes('applied 0004-identity-organizations') ||
-  !upgrade.includes('applied 0005-programs-enrollment')
+  !upgrade.includes('applied 0005-identity-binding') ||
+  !upgrade.includes('applied 0006-programs-enrollment')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

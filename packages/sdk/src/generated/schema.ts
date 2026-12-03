@@ -3238,8 +3238,7 @@ export interface operations {
                 "application/json": {
                     id: string;
                     personId: string;
-                    issuer: string;
-                    subject: string;
+                    idToken: string;
                 };
             };
         };

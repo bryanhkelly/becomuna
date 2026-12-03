@@ -9,6 +9,8 @@ export interface VerifiedIdentity {
   issuer: string;
   subject: string;
   expiresAt: Date;
+  email?: string;
+  emailVerified: boolean;
 }
 
 export interface IdentityVerifier {
@@ -35,10 +37,20 @@ export function createIdentityVerifier(options: {
         if (typeof payload.exp !== 'number') {
           throw new Error('expiry');
         }
+        const emailClaim = payload['email'];
+        const email =
+          typeof emailClaim === 'string' &&
+          emailClaim.length > 0 &&
+          emailClaim.length <= 320
+            ? emailClaim
+            : undefined;
         return {
           issuer: options.issuer,
           subject: payload.sub,
           expiresAt: new Date(payload.exp * 1000),
+          emailVerified:
+            payload['email_verified'] === true && email !== undefined,
+          ...(email ? { email } : {}),
         };
       } catch (error) {
         if (error instanceof ApiError) {

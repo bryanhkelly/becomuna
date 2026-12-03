@@ -313,11 +313,12 @@ export function bindIdentity(
     personId: string;
     issuer: string;
     subject: string;
+    verifiedEmail: string | null;
   },
 ) {
   return sql.query<IdentityRow>(
     `SELECT identity_id, person_id, issuer, account_status
-     FROM becomuna_auth.bind_staff_identity($1, $2, $3, $4, $5, $6, $7)`,
+     FROM becomuna_auth.bind_staff_identity($1, $2, $3, $4, $5, $6, $7, $8)`,
     [
       ...sessionArgs(input.sessionId, input.digest),
       input.identityId,
@@ -325,6 +326,7 @@ export function bindIdentity(
       input.personId,
       input.issuer,
       input.subject,
+      input.verifiedEmail,
     ],
   );
 }

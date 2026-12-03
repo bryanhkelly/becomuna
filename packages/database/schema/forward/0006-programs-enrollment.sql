@@ -1,7 +1,7 @@
 -- Programs, curriculum, deployment, and enrollment commands.
 -- Security definer, fixed search path, executable only by becomuna_app.
 -- Uses the shared principal, operation scope, guardian authority, and one enrollment eligibility contract.
--- 0001 through 0004 stay immutable. This file is applied by 0005-programs-enrollment.
+-- 0001 through 0005 stay immutable. This file is applied by 0006-programs-enrollment.
 
 
 CREATE OR REPLACE FUNCTION becomuna_auth.staff_role(p_code text, p_scope_kind text)

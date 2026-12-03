@@ -283,7 +283,7 @@ export async function createApp(
   );
 
   registerIdentityRoutes(app, createIdentityService(database, verifier));
-  registerOrganizationRoutes(app, database);
+  registerOrganizationRoutes(app, database, verifier);
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerConferenceRoutes(app, database);

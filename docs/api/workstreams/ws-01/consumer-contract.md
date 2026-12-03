@@ -10,6 +10,8 @@ Send the opaque session credential from `createAuthSession`. Commands also requi
 
 The resource id in the body is the idempotency key. The same id and the same payload returns the current resource. The same id with a different payload is `409` `conflict`. When `Idempotency-Key` is sent, it must equal that resource id.
 
+`bindStaffIdentity` requires `id`, `personId`, and `idToken`. The API verifies `idToken` with the existing `jwtVerify` path and stores that issuer and subject. The request does not accept an issuer or subject. The caller must cover a pending invitation for that person, and the account must be `pending`. A new identity for an already-active account is `404`, and the stored identity rows are unchanged. An exact replay of the same identity id, issuer, and subject returns the current binding and writes nothing. A repeated id with a different verified subject is `409`. Role acceptance does not set `person_contacts.verified_at`. A verified token email sets that timestamp only when it matches the invitation address.
+
 ## Errors
 
 | Status | Code                          | When                                               |
@@ -77,4 +79,4 @@ Organization disable returns `access: suspended` and the unchanged account statu
 
 ## Downstream use
 
-WS-02 uses organization, operation, and site scope, the registrar directory, learner and guardian provisioning, guardian authority ids, and person-operation local identifiers. WS-03 uses teacher, room facilitator, and class scope. WS-05 uses guardian authority scope. WS-06 uses site leader and partner administrator scope. WS-07 reads `communication_preferences` and owns delivery. WS-08 and WS-09 use partner administrator and network scope. This workstream does not own enrollment, launch, notification delivery, or financial rules.
+WS-00 and WS-02 take main `559c0917da6f4d11f5f1c7c973b44dbadf4c13bd`. Migration `0005-identity-binding` is deployed on primary `becomuna_v1`; the next unused migration id is `0006`. WS-02 uses organization, operation, and site scope, the registrar directory, learner and guardian provisioning, guardian authority ids, and person-operation local identifiers. Learner and guardian provisioning uses the same invitation command. `bindStaffIdentity` requires `idToken`, a pending account, and a covered pending invitation, and it stores the verified issuer and subject exactly. WS-03 uses teacher, room facilitator, and class scope. WS-05 uses guardian authority scope. WS-06 uses site leader and partner administrator scope. WS-07 reads `communication_preferences` and owns delivery. WS-08 and WS-09 use partner administrator and network scope. This workstream does not own enrollment, launch, notification delivery, or financial rules. Production acceptance still requires verified invitation fulfillment and live identity-provider integration.

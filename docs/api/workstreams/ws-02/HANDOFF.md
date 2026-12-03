@@ -2,7 +2,7 @@
 
 One programs module on the existing Fastify API. Routes call the service. The service calls `becomuna_auth` through the transaction manager. There is no second server, no generic CRUD, and no screen in this change.
 
-Migration `0005-programs-enrollment` applies `packages/database/schema/forward/0005-programs-enrollment.sql`. Its schema digest is `0b40b3a7db9b270f9f9cf8617a912986264f24756e7d90cdafae1c0c5cee1947`. The logical model digest is unchanged. Migrations `0001` through `0004` were not edited. `0003-programs-enrollment` is not a migration id. `0003-request-context` remains the request-context migration.
+Migration `0006-programs-enrollment` applies `packages/database/schema/forward/0006-programs-enrollment.sql`. Its schema digest is `ea86c0d69b577726309754988a8a18104de8a5065fc4a8c92d474067673af673`. The logical model digest is unchanged. Migrations `0001` through `0005` were not edited. `0005-identity-binding` stays the identity-binding migration. `0003-programs-enrollment` is not a migration id.
 
 Authorization uses `require_command_actor`, `resolve_scope_ref`, `actor_covers`, `has_role_permission`, `effective_grant`, and guardian authority with `scope` containing `enrollment`. The registrar role grants `read_directory`, `read_catalog`, `write_catalog`, and `write_enrollment`. Organization administration does not imply catalog writes.
 
@@ -24,12 +24,12 @@ Curriculum publication does not insert units, lessons, activities, assets, or ri
 
 ## Still open
 
-| Id            | Dependency                 | Attempted                                       | Affected scope     | Work continued                                      | Remaining                                                              | Owner               |
-| ------------- | -------------------------- | ----------------------------------------------- | ------------------ | --------------------------------------------------- | ---------------------------------------------------------------------- | ------------------- |
-| ws-02-BLK-001 | Primary becomuna_v1        | Local disposable PostgreSQL 18 through 0005     | Ledger and HTTP    | 0001 through 0004 unchanged                         | Apply only `0005-programs-enrollment` after this verification          | WS-02               |
-| ws-02-BLK-002 | Live identity provider     | Test issuer through `jwtVerify`                 | Session creation   | Existing AUTH-01 test-issuer path                   | Approved issuer credentials                                            | Foundation identity |
-| ws-02-BLK-003 | WS-08 entitlement issuance | Reject a positive price without an active grant | Paid enrollment    | Free path and expired-entitlement rejection         | Purchase, price creation, and settlement                               | WS-08               |
-| ws-02-BLK-004 | Consent text and digest    | Read CAN OS noncredit and guardian consent      | Enrollment consent | Enrollment still requires eligibility and authority | Exact consent version and sha256 are not stored on `class_enrollments` | WS-02 later         |
-| ws-02-BLK-005 | Launch Studio authoring    | Read final curriculum authoring contract        | Teacher guides     | Units, lessons, activities, assets, rights, review  | Standards blueprints, teacher guides, and marketplace publication      | Later curriculum    |
+| Id            | Dependency                 | Attempted                                                     | Affected scope     | Work continued                                      | Remaining                                                                             | Owner               |
+| ------------- | -------------------------- | ------------------------------------------------------------- | ------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------- |
+| ws-02-BLK-001 | Primary becomuna_v1        | Migration runner on December 3, 2026 at 10:44 AM Pacific Time | Ledger             | 0001 through 0005 unchanged                         | None for this migration. Live runtime HTTP still needs the provisioned login password | WS-02               |
+| ws-02-BLK-002 | Live identity provider     | Test issuer through `jwtVerify`                               | Session creation   | Existing AUTH-01 test-issuer path                   | Approved issuer credentials                                                           | Foundation identity |
+| ws-02-BLK-003 | WS-08 entitlement issuance | Reject a positive price without an active grant               | Paid enrollment    | Free path and expired-entitlement rejection         | Purchase, price creation, and settlement                                              | WS-08               |
+| ws-02-BLK-004 | Consent text and digest    | Read CAN OS noncredit and guardian consent                    | Enrollment consent | Enrollment still requires eligibility and authority | Exact consent version and sha256 are not stored on `class_enrollments`                | WS-02 later         |
+| ws-02-BLK-005 | Launch Studio authoring    | Read final curriculum authoring contract                      | Teacher guides     | Units, lessons, activities, assets, rights, review  | Standards blueprints, teacher guides, and marketplace publication                     | Later curriculum    |
 
 This record is not production acceptance.
