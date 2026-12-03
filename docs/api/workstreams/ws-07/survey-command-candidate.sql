@@ -715,3 +715,77 @@ $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.submit_invited_survey_response(uuid, uuid, uuid, uuid, jsonb, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.submit_invited_survey_response(uuid, uuid, uuid, uuid, jsonb, uuid) TO becomuna_app;
+
+
+-- The respondent can inspect only a form they were invited to answer.
+-- This projection contains published question definitions and branch predicates,
+-- never another person's response, escrow, invite token digest, or raw notes.
+CREATE OR REPLACE FUNCTION becomuna_auth.my_survey_invitation_form(
+  p_invitation uuid
+) RETURNS TABLE (
+  invitation_id uuid,
+  campaign_id uuid,
+  version_id uuid,
+  mode text,
+  state text,
+  questions jsonb,
+  branches jsonb
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_invitation public.survey_invitations%ROWTYPE;
+  v_campaign public.survey_campaigns%ROWTYPE;
+BEGIN
+  IF becomuna_auth.actor() IS NULL THEN
+    RAISE EXCEPTION 'Authenticated recipient required' USING ERRCODE = '42501';
+  END IF;
+  SELECT i.* INTO v_invitation FROM public.survey_invitations i
+  WHERE i.id = p_invitation
+    AND i.recipient_id = becomuna_auth.actor();
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Survey invitation unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT c.* INTO v_campaign FROM public.survey_campaigns c
+  WHERE c.id = v_invitation.campaign_id;
+  IF NOT FOUND OR v_campaign.state <> 'open'
+     OR v_campaign.starts_at > now()
+     OR (v_campaign.ends_at IS NOT NULL AND v_campaign.ends_at <= now())
+     OR v_invitation.expires_at <= now() THEN
+    RAISE EXCEPTION 'Survey invitation inactive' USING ERRCODE = '23514';
+  END IF;
+  RETURN QUERY
+    SELECT v_invitation.id, v_campaign.id, v_campaign.version_id,
+           v_campaign.mode,
+           CASE WHEN v_invitation.redeemed_at IS NULL
+                THEN 'issued'::text ELSE 'redeemed'::text END,
+           coalesce((
+             SELECT jsonb_agg(
+               jsonb_build_object(
+                 'id',q.id,'key',q.key,'position',q.position,
+                 'prompt',q.prompt,'kind',q.kind,'required',q.required,
+                 'configuration',q.configuration
+               ) ORDER BY q.position, q.id
+             )
+             FROM public.survey_questions q
+             WHERE q.version_id = v_campaign.version_id
+           ), '[]'::jsonb),
+           coalesce((
+             SELECT jsonb_agg(
+               jsonb_build_object(
+                 'id',b.id,
+                 'sourceId',b.source_question_id,
+                 'targetId',b.target_question_id,
+                 'predicate',b.predicate
+               ) ORDER BY s.position, t.position, b.id
+             )
+             FROM public.survey_branch_rules b
+             JOIN public.survey_questions s ON s.id=b.source_question_id
+             JOIN public.survey_questions t ON t.id=b.target_question_id
+             WHERE b.version_id = v_campaign.version_id
+           ), '[]'::jsonb);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.my_survey_invitation_form(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_survey_invitation_form(uuid) TO becomuna_app;
