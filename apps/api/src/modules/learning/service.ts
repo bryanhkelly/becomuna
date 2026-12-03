@@ -56,7 +56,8 @@ export async function findTeacherSubmission(sql: Sql, submissionId: string) {
         const page = await repository.submissions(sql, klass.id, 100, after);
         const row = page.rows.find((item) => item.submission_id === submissionId);
         if (row) return { row, classId: klass.id };
-        after = page.rows.length === 100 ? page.rows[99]!.submission_id : null;
+        after =
+          page.rows.length === 100 ? page.rows[99]!.submission_id : null;
       } while (after);
     }
     classAfter =
