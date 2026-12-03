@@ -17,6 +17,6 @@ const client = createBecomunaClient({
 
 `createBecomunaClient(baseUrl)` still constructs a client for public calls such as liveness. Pass `accessToken` when the credential can change after `selectAuthContext`. The function is read on every request.
 
-`becomunaError` narrows a non-2xx body to `{ code, message, correlationId, details? }`. `iterateCollection` follows `nextCursor` and stops at `maxPages`. It does not provide an unbounded fetch-all.
+`becomunaError` returns a body only when `code` is one of the foundation error codes. `iterateCollection` returns `{ items, complete, nextCursor }`. A false `complete` means `maxPages` stopped early and `nextCursor` is the place to resume. `credentialStore().replace` keeps the bearer used by `createBecomunaClient` after `selectAuthContext`.
 
 The first consumer is `apps/api/tests/integration/reference-workflows.test.ts`. It imports the SDK source, listens on the real host, and checks rows with a separate database session. Screen work is out of scope.

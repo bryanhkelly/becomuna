@@ -119,6 +119,48 @@ for (const component of components ?? []) {
   if (!component.owner_path || !Array.isArray(component.test_refs)) {
     problems.push(`${component.id} is missing owner_path or test_refs`);
   }
+  if (!Array.isArray(component.dependency_ids)) {
+    problems.push(`${component.id} is missing dependency_ids`);
+  }
+  if (component.status === 'verified') {
+    const evidence = component.evidence;
+    if (
+      !evidence ||
+      typeof evidence.contains !== 'string' ||
+      evidence.contains.length < 8
+    ) {
+      problems.push(
+        `${component.id} verified status has no implementation evidence`,
+      );
+    } else {
+      const haystack = component.test_refs
+        .map((ref) =>
+          readFileSync(
+            fileURLToPath(new URL(`../${ref}`, import.meta.url)),
+            'utf8',
+          ),
+        )
+        .join('\n');
+      if (!haystack.includes(evidence.contains)) {
+        problems.push(
+          `${component.id} evidence was not found in ${component.test_refs.join(', ')}`,
+        );
+      }
+    }
+    if (
+      !Array.isArray(component.consumers) ||
+      component.consumers.length === 0
+    ) {
+      problems.push(`${component.id} has no recorded consumer`);
+    }
+    if (
+      component.consumers.length === 1 &&
+      component.consumers[0] === 'packages/sdk' &&
+      !String(component.owner_path).startsWith('packages/sdk')
+    ) {
+      problems.push(`${component.id} records only the SDK as a consumer`);
+    }
+  }
   if (
     component.id === 'AUTH-01' &&
     component.verification_mode !== 'test-issuer'

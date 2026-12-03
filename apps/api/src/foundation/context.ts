@@ -92,7 +92,7 @@ export async function withPrincipal<T>(
   });
 }
 
-export function requireSelfContext(principal: Principal): void {
+export function requireCommandAttribution(principal: Principal): void {
   if (
     principal.grantKind !== 'self' ||
     principal.representedPersonId !== principal.actorPersonId
@@ -100,7 +100,8 @@ export function requireSelfContext(principal: Principal): void {
     throw new ApiError(
       403,
       'context_required',
-      'Choose an authorized self context before this action.',
+      'This command is attributed to the authenticated person. Restore that person’s own context; name the other person as the subject of the operation.',
+      { fields: { representedPersonId: ['self context'] } },
     );
   }
 }

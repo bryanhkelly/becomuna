@@ -8,6 +8,7 @@ import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import {
   becomunaError,
   createBecomunaClient,
+  credentialStore,
   iterateCollection,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
@@ -18,6 +19,9 @@ const DATABASE = 'becomuna_test_api';
 const ISSUER = 'https://identity.test.becomuna.local';
 const AUDIENCE = 'becomuna-api';
 const PASSWORD = 'foundation-test';
+const runtimeUrl =
+  process.env['BECOMUNA_RUNTIME_URL'] ??
+  `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
 const IDS = {
   harbor: 'f1000000-0000-4000-8000-000000000001',
   fields: 'f1000000-0000-4000-8000-000000000002',
@@ -26,6 +30,8 @@ const IDS = {
   reading: 'f1000000-0000-4000-8000-000000000031',
   composition: 'f1000000-0000-4000-8000-000000000032',
   ada: 'f1000000-0000-4000-8000-000000000020',
+  grace: 'f1000000-0000-4000-8000-000000000021',
+  ruth: 'f1000000-0000-4000-8000-000000000022',
   assignment: 'f1000000-0000-4000-8000-000000000049',
   slotA: 'f1000000-0000-4000-8000-000000000051',
   slotB: 'f1000000-0000-4000-8000-000000000052',
@@ -80,24 +86,34 @@ function resetDatabase(): void {
   assertDisposable(DATABASE);
   psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
   psql('postgres', `CREATE DATABASE ${DATABASE}`);
-  const schema = fileURLToPath(
-    new URL('../../../../packages/database/schema/schema.sql', import.meta.url),
-  );
   const seed = fileURLToPath(
     new URL(
       '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
       import.meta.url,
     ),
   );
-  psql(DATABASE, '', schema);
+  const migrationUrl = process.env['BECOMUNA_ADMIN_URL']
+    ? new URL(process.env['BECOMUNA_ADMIN_URL'])
+    : new URL(`postgresql:///${DATABASE}`);
+  if (process.env['BECOMUNA_ADMIN_URL']) {
+    migrationUrl.pathname = `/${DATABASE}`;
+  }
+  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: migrationUrl.toString(),
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+    stdio: 'inherit',
+  });
   psql(
     DATABASE,
     `DO $$ BEGIN
        CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
          NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
      EXCEPTION WHEN duplicate_object THEN
-       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}'
-         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
      END $$;
      GRANT becomuna_app TO becomuna_api_runtime;
      GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
@@ -114,6 +130,17 @@ async function listen(server: Server): Promise<number> {
     throw new Error('Test server did not bind a TCP port.');
   }
   return address.port;
+}
+
+function prop(value: unknown, key: string): string | null {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const item = (value as { [key: string]: unknown })[key];
+  if (typeof item === 'string' || typeof item === 'number') {
+    return String(item);
+  }
+  return null;
 }
 
 function field(row: { [key: string]: unknown }, key: string): string {
@@ -175,7 +202,7 @@ void test(
         HOST: '127.0.0.1',
         PORT: '3000',
         LOG_LEVEL: 'fatal',
-        DATABASE_URL: `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`,
+        DATABASE_URL: runtimeUrl,
         DATABASE_NAME: DATABASE,
         DB_POOL_MAX: '2',
         OIDC_ISSUER: ISSUER,
@@ -189,10 +216,10 @@ void test(
       throw new Error('API did not bind a TCP port.');
     }
     const apiPort = bound.port;
-    let accessToken = '';
+    const credentials = credentialStore();
     const client = createBecomunaClient({
       baseUrl: `http://127.0.0.1:${apiPort}`,
-      accessToken: () => accessToken,
+      accessToken: credentials.accessToken,
     });
 
     const sign = async (subject: string, audience = AUDIENCE) =>
@@ -211,410 +238,495 @@ void test(
       assert.equal(created.response.status, 201);
       const credential = created.data?.credential;
       assert.equal(typeof credential, 'string');
-      accessToken = credential ?? '';
+      credentials.replace(credential ?? '');
       return created.data;
     };
 
     try {
-      const live = await client.GET('/api/v1/health/live');
-      assert.equal(live.response.status, 200);
-      assert.equal(live.data?.status, 'ok');
-      const ready = await client.GET('/api/v1/health/ready');
-      assert.equal(ready.response.status, 200);
-      assert.equal(ready.data?.status, 'ready');
+      let submissionId = '';
+      let evaluationId = '';
+      let gradeRevision = '';
+      let bookingId = '';
+      await test('REF-01 learner enrollment, schedule, and submission', async () => {
+        const live = await client.GET('/api/v1/health/live');
+        assert.equal(live.response.status, 200);
+        assert.equal(live.data?.status, 'ok');
+        const ready = await client.GET('/api/v1/health/ready');
+        assert.equal(ready.response.status, 200);
+        assert.equal(ready.data?.status, 'ready');
 
-      const anonymous = await client.GET('/api/v1/auth/sessions/current');
-      assert.equal(anonymous.response.status, 401);
-      assert.equal(becomunaError(anonymous.error)?.code, 'unauthenticated');
+        const anonymous = await client.GET('/api/v1/auth/sessions/current');
+        assert.equal(anonymous.response.status, 401);
+        assert.equal(becomunaError(anonymous.error)?.code, 'unauthenticated');
 
-      const invalid = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: 'not-a-token-but-long-enough' },
+        const invalid = await client.POST('/api/v1/auth/sessions', {
+          body: { idToken: 'not-a-token-but-long-enough' },
+        });
+        assert.equal(invalid.response.status, 401);
+
+        const unbound = await client.POST('/api/v1/auth/sessions', {
+          body: { idToken: await sign('missing-person') },
+        });
+        assert.equal(unbound.response.status, 403);
+        assert.equal(becomunaError(unbound.error)?.code, 'forbidden');
+
+        const disabled = await client.POST('/api/v1/auth/sessions', {
+          body: { idToken: await sign('disabled-user') },
+        });
+        assert.equal(disabled.response.status, 403);
+
+        const learner = await signIn('learner-a');
+        assert.equal(learner?.personId, IDS.ada);
+        assert.equal(learner?.authenticationMethod, 'oidc');
+        assert.equal(prop(learner?.actor, 'personId'), IDS.ada);
+        assert.equal(prop(learner?.representation, 'personId'), IDS.ada);
+        assert.equal(prop(learner?.workspace, 'state'), 'none');
+        const current = await client.GET('/api/v1/auth/sessions/current');
+        assert.equal(current.response.status, 200);
+        assert.equal(current.data?.credential, undefined);
+        const contexts = await client.GET('/api/v1/auth/contexts');
+        assert.equal(contexts.response.status, 200);
+        assert.equal(contexts.data?.items.length, 1);
+
+        const learning = await iterateCollection<{ [key: string]: unknown }>(
+          async (cursor) => {
+            const page = await client.GET('/api/v1/learning-classes', {
+              params: { query: cursor ? { limit: 1, cursor } : { limit: 1 } },
+            });
+            assert.equal(page.response.status, 200);
+            return {
+              items: page.data?.items ?? [],
+              nextCursor: page.data?.nextCursor ?? null,
+            };
+          },
+          { maxPages: 5 },
+        );
+        assert.equal(learning.complete, true);
+        assert.equal(learning.nextCursor, null);
+        assert.deepEqual(learning.items.map((row) => field(row, 'id')).sort(), [
+          IDS.writing,
+          IDS.reading,
+        ]);
+        const partial = await iterateCollection<{ [key: string]: unknown }>(
+          async (cursor) => {
+            const page = await client.GET('/api/v1/learning-classes', {
+              params: { query: cursor ? { limit: 1, cursor } : { limit: 1 } },
+            });
+            return {
+              items: page.data?.items ?? [],
+              nextCursor: page.data?.nextCursor ?? null,
+            };
+          },
+          { maxPages: 1 },
+        );
+        assert.equal(partial.complete, false);
+        assert.equal(typeof partial.nextCursor, 'string');
+        const creditModes = psql(
+          DATABASE,
+          `SELECT credit_mode FROM class_enrollments WHERE person_id = '${IDS.ada}' ORDER BY class_id`,
+        ).trim();
+        assert.equal(creditModes, 'noncredit\nnoncredit');
+
+        const hiddenRoster = await client.GET(
+          '/api/v1/classes/{classId}/roster',
+          {
+            params: { path: { classId: IDS.writing } },
+          },
+        );
+        assert.equal(hiddenRoster.response.status, 404);
+        assert.equal(becomunaError(hiddenRoster.error)?.code, 'not_found');
+
+        const schedule = await client.GET(
+          '/api/v1/classes/{classId}/schedule',
+          {
+            params: { path: { classId: IDS.writing } },
+          },
+        );
+        assert.equal(schedule.response.status, 200);
+        assert.equal(schedule.data?.items.length, 2);
+        assert.equal(schedule.data?.nextCursor, null);
+
+        const otherClass = await client.GET(
+          '/api/v1/classes/{classId}/schedule',
+          {
+            params: { path: { classId: IDS.composition } },
+          },
+        );
+        assert.equal(otherClass.response.status, 404);
+
+        const assignments = await client.GET(
+          '/api/v1/classes/{classId}/assignments',
+          {
+            params: { path: { classId: IDS.writing }, query: { limit: 20 } },
+          },
+        );
+        assert.equal(assignments.response.status, 200);
+        const assignment = assignments.data?.items.find(
+          (row) => field(row, 'assignmentId') === IDS.assignment,
+        );
+        assert.ok(assignment);
+        assert.equal(
+          field(assignment, 'instructions'),
+          'Write one useful paragraph.',
+        );
+
+        const firstBody = {
+          response: { text: 'A useful paragraph.' },
+          idempotencyKey: 'submit-key-01',
+        };
+        const submitted = await client.POST(
+          '/api/v1/assignments/{assignmentId}/submissions',
+          {
+            params: { path: { assignmentId: IDS.assignment } },
+            body: firstBody,
+          },
+        );
+        assert.equal(submitted.response.status, 201);
+        submissionId = field(submitted.data ?? {}, 'submissionId');
+        const replay = await client.POST(
+          '/api/v1/assignments/{assignmentId}/submissions',
+          {
+            params: { path: { assignmentId: IDS.assignment } },
+            body: firstBody,
+          },
+        );
+        assert.equal(replay.response.status, 201);
+        assert.equal(field(replay.data ?? {}, 'submissionId'), submissionId);
+        const conflict = await client.POST(
+          '/api/v1/assignments/{assignmentId}/submissions',
+          {
+            params: { path: { assignmentId: IDS.assignment } },
+            body: {
+              response: { text: 'A different paragraph.' },
+              idempotencyKey: 'submit-key-01',
+            },
+          },
+        );
+        assert.equal(conflict.response.status, 409);
+        assert.equal(becomunaError(conflict.error)?.code, 'conflict');
+        const stored = psql(
+          DATABASE,
+          `SELECT count(*) FROM submissions WHERE id = '${submissionId}' AND state = 'submitted'`,
+        ).trim();
+        assert.equal(stored, '1');
+
+        await signIn('learner-b');
+        const deniedSubmit = await client.POST(
+          '/api/v1/assignments/{assignmentId}/submissions',
+          {
+            params: { path: { assignmentId: IDS.assignment } },
+            body: {
+              response: { text: 'Not mine.' },
+              idempotencyKey: 'submit-key-02',
+            },
+          },
+        );
+        assert.equal(deniedSubmit.response.status, 404);
       });
-      assert.equal(invalid.response.status, 401);
 
-      const unbound = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: await sign('missing-person') },
-      });
-      assert.equal(unbound.response.status, 403);
-      assert.equal(becomunaError(unbound.error)?.code, 'forbidden');
-
-      const disabled = await client.POST('/api/v1/auth/sessions', {
-        body: { idToken: await sign('disabled-user') },
-      });
-      assert.equal(disabled.response.status, 403);
-
-      const learner = await signIn('learner-a');
-      assert.equal(learner?.personId, IDS.ada);
-      assert.equal(learner?.authenticationMethod, 'oidc');
-      const current = await client.GET('/api/v1/auth/sessions/current');
-      assert.equal(current.response.status, 200);
-      assert.equal(current.data?.credential, undefined);
-      const contexts = await client.GET('/api/v1/auth/contexts');
-      assert.equal(contexts.response.status, 200);
-      assert.equal(contexts.data?.items.length, 1);
-
-      const learning = await iterateCollection<{ [key: string]: unknown }>(
-        async (cursor) => {
-          const page = await client.GET('/api/v1/learning-classes', {
-            params: { query: cursor ? { limit: 1, cursor } : { limit: 1 } },
-          });
-          assert.equal(page.response.status, 200);
-          return {
-            items: page.data?.items ?? [],
-            nextCursor: page.data?.nextCursor ?? null,
-          };
-        },
-        { maxPages: 5 },
-      );
-      assert.deepEqual(learning.map((row) => field(row, 'id')).sort(), [
-        IDS.writing,
-        IDS.reading,
-      ]);
-      const creditModes = psql(
-        DATABASE,
-        `SELECT credit_mode FROM class_enrollments WHERE person_id = '${IDS.ada}' ORDER BY class_id`,
-      ).trim();
-      assert.equal(creditModes, 'noncredit\nnoncredit');
-
-      const hiddenRoster = await client.GET(
-        '/api/v1/classes/{classId}/roster',
-        {
+      await test('REF-02 teacher roster and class submissions', async () => {
+        await signIn('teacher-a');
+        const unresolved = await client.GET('/api/v1/auth/sessions/current');
+        assert.equal(
+          prop(unresolved.data?.workspace, 'state'),
+          'selection_required',
+        );
+        assert.equal(prop(unresolved.data?.workspace, 'organizationId'), null);
+        const harborWorkspace = await client.GET(
+          '/api/v1/auth/sessions/current',
+          {
+            headers: { 'x-becomuna-organization': IDS.harbor },
+          },
+        );
+        assert.equal(harborWorkspace.response.status, 200);
+        assert.equal(
+          prop(harborWorkspace.data?.workspace, 'state'),
+          'resolved',
+        );
+        assert.equal(
+          prop(harborWorkspace.data?.workspace, 'organizationId'),
+          IDS.harbor,
+        );
+        assert.equal(
+          prop(harborWorkspace.data?.workspace, 'siteId'),
+          'f1000000-0000-4000-8000-000000000004',
+        );
+        assert.equal(prop(harborWorkspace.data?.actor, 'personId'), IDS.grace);
+        const teaching = await client.GET('/api/v1/teaching-classes');
+        assert.equal(teaching.response.status, 200);
+        assert.ok(
+          teaching.data?.items.some((row) => field(row, 'id') === IDS.writing),
+        );
+        const roster = await client.GET('/api/v1/classes/{classId}/roster', {
           params: { path: { classId: IDS.writing } },
-        },
-      );
-      assert.equal(hiddenRoster.response.status, 404);
-      assert.equal(becomunaError(hiddenRoster.error)?.code, 'not_found');
-
-      const schedule = await client.GET('/api/v1/classes/{classId}/schedule', {
-        params: { path: { classId: IDS.writing } },
-      });
-      assert.equal(schedule.response.status, 200);
-      assert.equal(schedule.data?.items.length, 2);
-      assert.equal(schedule.data?.nextCursor, null);
-
-      const otherClass = await client.GET(
-        '/api/v1/classes/{classId}/schedule',
-        {
-          params: { path: { classId: IDS.composition } },
-        },
-      );
-      assert.equal(otherClass.response.status, 404);
-
-      const assignments = await client.GET(
-        '/api/v1/classes/{classId}/assignments',
-        {
-          params: { path: { classId: IDS.writing }, query: { limit: 20 } },
-        },
-      );
-      assert.equal(assignments.response.status, 200);
-      const assignment = assignments.data?.items.find(
-        (row) => field(row, 'assignmentId') === IDS.assignment,
-      );
-      assert.ok(assignment);
-      assert.equal(
-        field(assignment, 'instructions'),
-        'Write one useful paragraph.',
-      );
-
-      const firstBody = {
-        response: { text: 'A useful paragraph.' },
-        idempotencyKey: 'submit-key-01',
-      };
-      const submitted = await client.POST(
-        '/api/v1/assignments/{assignmentId}/submissions',
-        {
-          params: { path: { assignmentId: IDS.assignment } },
-          body: firstBody,
-        },
-      );
-      assert.equal(submitted.response.status, 201);
-      const submissionId = field(submitted.data ?? {}, 'submissionId');
-      const replay = await client.POST(
-        '/api/v1/assignments/{assignmentId}/submissions',
-        {
-          params: { path: { assignmentId: IDS.assignment } },
-          body: firstBody,
-        },
-      );
-      assert.equal(replay.response.status, 201);
-      assert.equal(field(replay.data ?? {}, 'submissionId'), submissionId);
-      const conflict = await client.POST(
-        '/api/v1/assignments/{assignmentId}/submissions',
-        {
-          params: { path: { assignmentId: IDS.assignment } },
-          body: {
-            response: { text: 'A different paragraph.' },
-            idempotencyKey: 'submit-key-01',
+        });
+        assert.equal(roster.response.status, 200);
+        assert.equal(roster.data?.items.length, 1);
+        assert.equal(field(roster.data?.items[0] ?? {}, 'personId'), IDS.ada);
+        const foreignRoster = await client.GET(
+          '/api/v1/classes/{classId}/roster',
+          {
+            params: { path: { classId: IDS.composition } },
           },
-        },
-      );
-      assert.equal(conflict.response.status, 409);
-      assert.equal(becomunaError(conflict.error)?.code, 'conflict');
-      const stored = psql(
-        DATABASE,
-        `SELECT count(*) FROM submissions WHERE id = '${submissionId}' AND state = 'submitted'`,
-      ).trim();
-      assert.equal(stored, '1');
+        );
+        assert.equal(foreignRoster.response.status, 404);
 
-      await signIn('learner-b');
-      const deniedSubmit = await client.POST(
-        '/api/v1/assignments/{assignmentId}/submissions',
-        {
-          params: { path: { assignmentId: IDS.assignment } },
-          body: {
-            response: { text: 'Not mine.' },
-            idempotencyKey: 'submit-key-02',
+        const submissions = await client.GET(
+          '/api/v1/classes/{classId}/submissions',
+          {
+            params: { path: { classId: IDS.writing } },
           },
-        },
-      );
-      assert.equal(deniedSubmit.response.status, 404);
-
-      await signIn('teacher-a');
-      const teaching = await client.GET('/api/v1/teaching-classes');
-      assert.equal(teaching.response.status, 200);
-      assert.ok(
-        teaching.data?.items.some((row) => field(row, 'id') === IDS.writing),
-      );
-      const roster = await client.GET('/api/v1/classes/{classId}/roster', {
-        params: { path: { classId: IDS.writing } },
+        );
+        assert.equal(submissions.response.status, 200);
+        const visible = submissions.data?.items.find(
+          (row) => field(row, 'id') === submissionId,
+        );
+        assert.ok(visible);
+        assert.equal(field(visible, 'expectedHead'), '0');
+        evaluationId = field(visible, 'evaluationId');
       });
-      assert.equal(roster.response.status, 200);
-      assert.equal(roster.data?.items.length, 1);
-      assert.equal(field(roster.data?.items[0] ?? {}, 'personId'), IDS.ada);
-      const foreignRoster = await client.GET(
-        '/api/v1/classes/{classId}/roster',
-        {
-          params: { path: { classId: IDS.composition } },
-        },
-      );
-      assert.equal(foreignRoster.response.status, 404);
 
-      const submissions = await client.GET(
-        '/api/v1/classes/{classId}/submissions',
-        {
-          params: { path: { classId: IDS.writing } },
-        },
-      );
-      assert.equal(submissions.response.status, 200);
-      const visible = submissions.data?.items.find(
-        (row) => field(row, 'id') === submissionId,
-      );
-      assert.ok(visible);
-      assert.equal(field(visible, 'expectedHead'), '0');
-      const evaluationId = field(visible, 'evaluationId');
-
-      const stale = await client.POST(
-        '/api/v1/submissions/{submissionId}/grades',
-        {
-          params: { path: { submissionId } },
-          body: {
-            points: '18.5',
-            feedback: 'Clear and specific.',
-            expectedHead: 4,
-            idempotencyKey: 'grade-key-stale',
+      await test('REF-03 teacher grading with optimistic concurrency', async () => {
+        const stale = await client.POST(
+          '/api/v1/submissions/{submissionId}/grades',
+          {
+            params: { path: { submissionId } },
+            body: {
+              points: '18.5',
+              feedback: 'Clear and specific.',
+              expectedHead: 4,
+              idempotencyKey: 'grade-key-stale',
+            },
           },
-        },
-      );
-      assert.equal(stale.response.status, 409);
-      assert.equal(becomunaError(stale.error)?.code, 'conflict_revision');
+        );
+        assert.equal(stale.response.status, 409);
+        assert.equal(becomunaError(stale.error)?.code, 'conflict_revision');
 
-      const graded = await client.POST(
-        '/api/v1/submissions/{submissionId}/grades',
-        {
-          params: { path: { submissionId } },
-          body: {
-            points: '18.5',
-            feedback: 'Clear and specific.',
-            expectedHead: 0,
-            idempotencyKey: 'grade-key-01',
+        const graded = await client.POST(
+          '/api/v1/submissions/{submissionId}/grades',
+          {
+            params: { path: { submissionId } },
+            body: {
+              points: '18.5',
+              feedback: 'Clear and specific.',
+              expectedHead: 0,
+              idempotencyKey: 'grade-key-01',
+            },
           },
-        },
-      );
-      assert.equal(graded.response.status, 200);
-      const gradeRevision = field(graded.data ?? {}, 'revisionId');
-      const gradedAgain = await client.POST(
-        '/api/v1/submissions/{submissionId}/grades',
-        {
-          params: { path: { submissionId } },
-          body: {
-            points: '18.5',
-            feedback: 'Clear and specific.',
-            expectedHead: 0,
-            idempotencyKey: 'grade-key-01',
+        );
+        assert.equal(graded.response.status, 200);
+        gradeRevision = field(graded.data ?? {}, 'revisionId');
+        const gradedAgain = await client.POST(
+          '/api/v1/submissions/{submissionId}/grades',
+          {
+            params: { path: { submissionId } },
+            body: {
+              points: '18.5',
+              feedback: 'Clear and specific.',
+              expectedHead: 0,
+              idempotencyKey: 'grade-key-01',
+            },
           },
-        },
-      );
-      assert.equal(gradedAgain.response.status, 200);
-      const gradeRows = psql(
-        DATABASE,
-        `SELECT count(*) FROM evaluation_revisions WHERE id = '${gradeRevision}' AND points = 18.5 AND released_at IS NULL`,
-      ).trim();
-      assert.equal(gradeRows, '1');
+        );
+        assert.equal(gradedAgain.response.status, 200);
+        const gradeRows = psql(
+          DATABASE,
+          `SELECT count(*) FROM evaluation_revisions WHERE id = '${gradeRevision}' AND points = 18.5 AND released_at IS NULL`,
+        ).trim();
+        assert.equal(gradeRows, '1');
+      });
 
-      await signIn('learner-a');
-      const hiddenGrade = await client.GET(
-        '/api/v1/classes/{classId}/gradebook',
-        {
-          params: { path: { classId: IDS.writing } },
-        },
-      );
-      assert.equal(hiddenGrade.response.status, 200);
-      assert.equal(hiddenGrade.data?.items.length, 0);
+      await test('REF-04 grade release and learner gradebook readback', async () => {
+        await signIn('learner-a');
+        const hiddenGrade = await client.GET(
+          '/api/v1/classes/{classId}/gradebook',
+          {
+            params: { path: { classId: IDS.writing } },
+          },
+        );
+        assert.equal(hiddenGrade.response.status, 200);
+        assert.equal(hiddenGrade.data?.items.length, 0);
 
-      await signIn('teacher-a');
-      const released = await client.POST(
-        '/api/v1/grade-revisions/{revisionId}/release',
-        {
-          params: { path: { revisionId: gradeRevision } },
-        },
-      );
-      assert.equal(released.response.status, 200);
-      assert.equal(field(released.data ?? {}, 'state'), 'released');
+        await signIn('teacher-a');
+        const released = await client.POST(
+          '/api/v1/grade-revisions/{revisionId}/release',
+          {
+            params: { path: { revisionId: gradeRevision } },
+          },
+        );
+        assert.equal(released.response.status, 200);
+        assert.equal(field(released.data ?? {}, 'state'), 'released');
 
-      await signIn('learner-a');
-      const gradebook = await client.GET(
-        '/api/v1/classes/{classId}/gradebook',
-        {
-          params: { path: { classId: IDS.writing } },
-        },
-      );
-      assert.equal(gradebook.response.status, 200);
-      assert.equal(gradebook.data?.items.length, 1);
-      const releasedPoints = psql(
-        DATABASE,
-        `SELECT points::text FROM evaluation_revisions WHERE id = '${gradeRevision}'`,
-      ).trim();
-      assert.equal(
-        field(gradebook.data?.items[0] ?? {}, 'points'),
-        releasedPoints,
-      );
-      assert.equal(Number(releasedPoints), 18.5);
-      const awards = psql(
-        DATABASE,
-        'SELECT count(*) FROM credit_awards',
-      ).trim();
-      assert.equal(awards, '0');
-      assert.equal(evaluationId.length > 0, true);
+        await signIn('learner-a');
+        const gradebook = await client.GET(
+          '/api/v1/classes/{classId}/gradebook',
+          {
+            params: { path: { classId: IDS.writing } },
+          },
+        );
+        assert.equal(gradebook.response.status, 200);
+        assert.equal(gradebook.data?.items.length, 1);
+        const releasedPoints = psql(
+          DATABASE,
+          `SELECT points::text FROM evaluation_revisions WHERE id = '${gradeRevision}'`,
+        ).trim();
+        assert.equal(
+          field(gradebook.data?.items[0] ?? {}, 'points'),
+          releasedPoints,
+        );
+        assert.equal(Number(releasedPoints), 18.5);
+        const awards = psql(
+          DATABASE,
+          'SELECT count(*) FROM credit_awards',
+        ).trim();
+        assert.equal(awards, '0');
+        assert.equal(evaluationId.length > 0, true);
+      });
 
-      const guardian = await signIn('guardian-a');
-      const dependents = await client.GET('/api/v1/dependents');
-      assert.equal(dependents.response.status, 200);
-      assert.equal(field(dependents.data?.items[0] ?? {}, 'personId'), IDS.ada);
-      const slots = await client.GET('/api/v1/conference-slots', {
-        params: { query: { learnerId: IDS.ada } },
-      });
-      assert.equal(slots.response.status, 200);
-      assert.equal(slots.data?.items.length, 3);
-      const unknownGrant = await client.POST('/api/v1/auth/context', {
-        body: { grantId: IDS.teacherSelf },
-      });
-      assert.equal(unknownGrant.response.status, 404);
-      const delegated = await client.POST('/api/v1/auth/context', {
-        body: { grantId: IDS.delegated },
-      });
-      assert.equal(delegated.response.status, 200);
-      accessToken = delegated.data?.credential ?? '';
-      const delegatedWrite = await client.POST('/api/v1/conference-bookings', {
-        body: {
-          slotId: IDS.slotA,
-          learnerId: IDS.ada,
-          idempotencyKey: 'book-while-delegated',
-        },
-      });
-      assert.equal(delegatedWrite.response.status, 403);
-      assert.equal(
-        becomunaError(delegatedWrite.error)?.code,
-        'context_required',
-      );
-      const restored = await client.POST('/api/v1/auth/context', {
-        body: { grantId: IDS.selfGuardian },
-      });
-      assert.equal(restored.response.status, 200);
-      accessToken = restored.data?.credential ?? '';
-      assert.equal(guardian?.personId, 'f1000000-0000-4000-8000-000000000022');
+      await test('REF-05 guardian conference booking for a named learner', async () => {
+        const guardian = await signIn('guardian-a');
+        const dependents = await client.GET('/api/v1/dependents');
+        assert.equal(dependents.response.status, 200);
+        assert.equal(
+          field(dependents.data?.items[0] ?? {}, 'personId'),
+          IDS.ada,
+        );
+        const slots = await client.GET('/api/v1/conference-slots', {
+          params: { query: { learnerId: IDS.ada } },
+        });
+        assert.equal(slots.response.status, 200);
+        assert.equal(slots.data?.items.length, 3);
+        const unknownGrant = await client.POST('/api/v1/auth/context', {
+          body: { grantId: IDS.teacherSelf },
+        });
+        assert.equal(unknownGrant.response.status, 404);
+        const delegated = await client.POST('/api/v1/auth/context', {
+          body: { grantId: IDS.delegated },
+        });
+        assert.equal(delegated.response.status, 200);
+        credentials.replace(delegated.data?.credential ?? '');
+        assert.equal(prop(delegated.data?.actor, 'personId'), IDS.ruth);
+        assert.equal(prop(delegated.data?.representation, 'personId'), IDS.ada);
+        assert.equal(
+          prop(delegated.data?.representation, 'grantKind'),
+          'delegated_representation',
+        );
+        assert.notEqual(
+          prop(delegated.data?.workspace, 'organizationId'),
+          IDS.ada,
+        );
+        const delegatedWrite = await client.POST(
+          '/api/v1/conference-bookings',
+          {
+            body: {
+              slotId: IDS.slotA,
+              learnerId: IDS.ada,
+              idempotencyKey: 'book-while-delegated',
+            },
+          },
+        );
+        assert.equal(delegatedWrite.response.status, 403);
+        assert.equal(
+          becomunaError(delegatedWrite.error)?.code,
+          'context_required',
+        );
+        const restored = await client.POST('/api/v1/auth/context', {
+          body: { grantId: IDS.selfGuardian },
+        });
+        assert.equal(restored.response.status, 200);
+        credentials.replace(restored.data?.credential ?? '');
+        assert.equal(guardian?.personId, IDS.ruth);
+        assert.equal(prop(restored.data?.representation, 'personId'), IDS.ruth);
 
-      const booked = await client.POST('/api/v1/conference-bookings', {
-        body: {
-          slotId: IDS.slotA,
-          learnerId: IDS.ada,
-          idempotencyKey: 'book-slot-a',
-        },
-      });
-      assert.equal(booked.response.status, 201);
-      const bookingId = field(booked.data ?? {}, 'bookingId');
-      const replayedBooking = await client.POST('/api/v1/conference-bookings', {
-        body: {
-          slotId: IDS.slotA,
-          learnerId: IDS.ada,
-          idempotencyKey: 'book-slot-a',
-        },
-      });
-      assert.equal(replayedBooking.response.status, 201);
-      assert.equal(field(replayedBooking.data ?? {}, 'bookingId'), bookingId);
-
-      const raced = await Promise.all([
-        client.POST('/api/v1/conference-bookings', {
+        const booked = await client.POST('/api/v1/conference-bookings', {
           body: {
-            slotId: IDS.slotB,
+            slotId: IDS.slotA,
             learnerId: IDS.ada,
-            idempotencyKey: 'race-one-01',
+            idempotencyKey: 'book-slot-a',
           },
-        }),
-        client.POST('/api/v1/conference-bookings', {
-          body: {
-            slotId: IDS.slotB,
-            learnerId: IDS.ada,
-            idempotencyKey: 'race-two-01',
+        });
+        assert.equal(booked.response.status, 201);
+        bookingId = field(booked.data ?? {}, 'bookingId');
+        const replayedBooking = await client.POST(
+          '/api/v1/conference-bookings',
+          {
+            body: {
+              slotId: IDS.slotA,
+              learnerId: IDS.ada,
+              idempotencyKey: 'book-slot-a',
+            },
           },
-        }),
-      ]);
-      const statuses = raced.map((result) => result.response.status).sort();
-      assert.deepEqual(statuses, [201, 409]);
-      const preserved = psql(
-        DATABASE,
-        `SELECT count(*) FROM conference_bookings WHERE slot_id = '${IDS.slotB}' AND state = 'booked'`,
-      ).trim();
-      assert.equal(preserved, '1');
+        );
+        assert.equal(replayedBooking.response.status, 201);
+        assert.equal(field(replayedBooking.data ?? {}, 'bookingId'), bookingId);
 
-      const replaced = await client.POST(
-        '/api/v1/conference-bookings/{bookingId}/replacement',
-        {
-          params: { path: { bookingId } },
-          body: {
-            slotId: IDS.slotC,
-            learnerId: IDS.ada,
-            idempotencyKey: 'replace-01',
-          },
-        },
-      );
-      assert.equal(replaced.response.status, 200);
-      const replacementId = field(replaced.data ?? {}, 'bookingId');
-      const cancelled = await client.POST(
-        '/api/v1/conference-bookings/{bookingId}/cancellation',
-        { params: { path: { bookingId: replacementId } } },
-      );
-      assert.equal(cancelled.response.status, 200);
-      const cancelledState = psql(
-        DATABASE,
-        `SELECT state FROM conference_bookings WHERE id = '${replacementId}'`,
-      ).trim();
-      assert.equal(cancelledState, 'cancelled');
+        const raced = await Promise.all([
+          client.POST('/api/v1/conference-bookings', {
+            body: {
+              slotId: IDS.slotB,
+              learnerId: IDS.ada,
+              idempotencyKey: 'race-one-01',
+            },
+          }),
+          client.POST('/api/v1/conference-bookings', {
+            body: {
+              slotId: IDS.slotB,
+              learnerId: IDS.ada,
+              idempotencyKey: 'race-two-01',
+            },
+          }),
+        ]);
+        const statuses = raced.map((result) => result.response.status).sort();
+        assert.deepEqual(statuses, [201, 409]);
+        const preserved = psql(
+          DATABASE,
+          `SELECT count(*) FROM conference_bookings WHERE slot_id = '${IDS.slotB}' AND state = 'booked'`,
+        ).trim();
+        assert.equal(preserved, '1');
 
-      await signIn('learner-a');
-      const invoices = await client.GET('/api/v1/invoices');
-      assert.equal(invoices.response.status, 200);
-      assert.equal(
-        invoices.data?.items.some((row) => field(row, 'id') === IDS.orgInvoice),
-        false,
-      );
-      const detail = await client.GET('/api/v1/invoices/{invoiceId}', {
-        params: { path: { invoiceId: IDS.invoice } },
+        const replaced = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/replacement',
+          {
+            params: { path: { bookingId } },
+            body: {
+              slotId: IDS.slotC,
+              learnerId: IDS.ada,
+              idempotencyKey: 'replace-01',
+            },
+          },
+        );
+        assert.equal(replaced.response.status, 200);
+        const replacementId = field(replaced.data ?? {}, 'bookingId');
+        const cancelled = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/cancellation',
+          { params: { path: { bookingId: replacementId } } },
+        );
+        assert.equal(cancelled.response.status, 200);
+        const cancelledState = psql(
+          DATABASE,
+          `SELECT state FROM conference_bookings WHERE id = '${replacementId}'`,
+        ).trim();
+        assert.equal(cancelledState, 'cancelled');
       });
-      assert.equal(detail.response.status, 200);
-      const detailBody = detail.data ?? {};
-      const sqlMoney = psql(
-        DATABASE,
-        `SELECT total::text, allocated::text, outstanding::text
+
+      await test('REF-06 invoices, concealment, and pooled session isolation', async () => {
+        await signIn('learner-a');
+        const invoices = await client.GET('/api/v1/invoices');
+        assert.equal(invoices.response.status, 200);
+        assert.equal(
+          invoices.data?.items.some(
+            (row) => field(row, 'id') === IDS.orgInvoice,
+          ),
+          false,
+        );
+        const detail = await client.GET('/api/v1/invoices/{invoiceId}', {
+          params: { path: { invoiceId: IDS.invoice } },
+        });
+        assert.equal(detail.response.status, 200);
+        const detailBody = detail.data ?? {};
+        const sqlMoney = psql(
+          DATABASE,
+          `SELECT total::text, allocated::text, outstanding::text
          FROM (
            SELECT COALESCE(sum(v.line_amount), 0) AS total,
                   COALESCE(sum(v.allocated), 0) AS allocated,
@@ -623,138 +735,176 @@ void test(
            CROSS JOIN LATERAL invoice_line_balance(l.id) v
            WHERE l.invoice_id = '${IDS.invoice}' AND l.invoice_state <> 'void'
          ) balances`,
-      )
-        .trim()
-        .split('|');
-      assert.deepEqual(
-        [
-          field(detailBody, 'total'),
-          field(detailBody, 'allocated'),
-          field(detailBody, 'outstanding'),
-        ],
-        sqlMoney,
-      );
-      assert.equal(Number(field(detailBody, 'total')), 40);
-      assert.equal(Number(field(detailBody, 'allocated')), 15);
-      assert.equal(Number(field(detailBody, 'outstanding')), 25);
-      const voided = await client.GET('/api/v1/invoices/{invoiceId}', {
-        params: { path: { invoiceId: IDS.voidInvoice } },
-      });
-      assert.equal(Number(field(voided.data ?? {}, 'outstanding')), 0);
-      const hiddenOrg = await client.GET(
-        '/api/v1/organizations/{organizationId}/invoices',
-        {
-          params: { path: { organizationId: IDS.harbor } },
-        },
-      );
-      assert.equal(hiddenOrg.response.status, 200);
-      assert.equal(hiddenOrg.data?.items.length, 0);
+        )
+          .trim()
+          .split('|');
+        assert.deepEqual(
+          [
+            field(detailBody, 'total'),
+            field(detailBody, 'allocated'),
+            field(detailBody, 'outstanding'),
+          ],
+          sqlMoney,
+        );
+        assert.equal(Number(field(detailBody, 'total')), 40);
+        assert.equal(Number(field(detailBody, 'allocated')), 15);
+        assert.equal(Number(field(detailBody, 'outstanding')), 25);
+        const voided = await client.GET('/api/v1/invoices/{invoiceId}', {
+          params: { path: { invoiceId: IDS.voidInvoice } },
+        });
+        assert.equal(Number(field(voided.data ?? {}, 'outstanding')), 0);
+        const hiddenOrg = await client.GET(
+          '/api/v1/organizations/{organizationId}/invoices',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+          },
+        );
+        assert.equal(hiddenOrg.response.status, 200);
+        assert.equal(hiddenOrg.data?.items.length, 0);
 
-      await signIn('finance-a');
-      const orgInvoices = await client.GET(
-        '/api/v1/organizations/{organizationId}/invoices',
-        {
-          params: { path: { organizationId: IDS.harbor } },
-        },
-      );
-      assert.equal(orgInvoices.response.status, 200);
-      const orgRow = orgInvoices.data?.items.find(
-        (row) => field(row, 'id') === IDS.orgInvoice,
-      );
-      assert.ok(orgRow);
-      assert.equal(Number(field(orgRow, 'total')), 125.5);
-      assert.equal(
-        orgInvoices.data?.items.some(
-          (row) => field(row, 'id') === IDS.otherInvoice,
-        ),
-        false,
-      );
-      const otherTenant = await client.GET(
-        '/api/v1/organizations/{organizationId}/invoices',
-        {
-          params: { path: { organizationId: IDS.fields } },
-        },
-      );
-      assert.equal(otherTenant.data?.items.length, 0);
-      const personal = await client.GET('/api/v1/invoices');
-      assert.equal(
-        personal.data?.items.some((row) => field(row, 'id') === IDS.orgInvoice),
-        false,
-      );
+        await signIn('finance-a');
+        const orgInvoices = await client.GET(
+          '/api/v1/organizations/{organizationId}/invoices',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+          },
+        );
+        assert.equal(orgInvoices.response.status, 200);
+        const orgRow = orgInvoices.data?.items.find(
+          (row) => field(row, 'id') === IDS.orgInvoice,
+        );
+        assert.ok(orgRow);
+        assert.equal(Number(field(orgRow, 'total')), 125.5);
+        assert.equal(
+          orgInvoices.data?.items.some(
+            (row) => field(row, 'id') === IDS.otherInvoice,
+          ),
+          false,
+        );
+        const otherTenant = await client.GET(
+          '/api/v1/organizations/{organizationId}/invoices',
+          {
+            params: { path: { organizationId: IDS.fields } },
+          },
+        );
+        assert.equal(otherTenant.data?.items.length, 0);
+        const personal = await client.GET('/api/v1/invoices');
+        assert.equal(
+          personal.data?.items.some(
+            (row) => field(row, 'id') === IDS.orgInvoice,
+          ),
+          false,
+        );
 
-      await signIn('staff-a');
-      const staffView = await client.GET(
-        '/api/v1/organizations/{organizationId}/invoices',
-        {
-          params: { path: { organizationId: IDS.harbor } },
-        },
-      );
-      assert.equal(staffView.data?.items.length, 0);
-      const staffRoster = await client.GET('/api/v1/classes/{classId}/roster', {
-        params: { path: { classId: IDS.writing } },
-      });
-      assert.equal(staffRoster.response.status, 200);
-      assert.equal(staffRoster.data?.items.length, 0);
+        await signIn('staff-a');
+        const staffView = await client.GET(
+          '/api/v1/organizations/{organizationId}/invoices',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+          },
+        );
+        assert.equal(staffView.data?.items.length, 0);
+        const staffRoster = await client.GET(
+          '/api/v1/classes/{classId}/roster',
+          {
+            params: { path: { classId: IDS.writing } },
+          },
+        );
+        assert.equal(staffRoster.response.status, 200);
+        assert.equal(staffRoster.data?.items.length, 0);
 
-      await signIn('outsider');
-      const outsiderInvoice = await client.GET('/api/v1/invoices/{invoiceId}', {
-        params: { path: { invoiceId: IDS.invoice } },
-      });
-      assert.equal(outsiderInvoice.response.status, 404);
-      const unrelated = await client.GET(
-        '/api/v1/organizations/{organizationId}/invoices',
-        {
-          params: { path: { organizationId: IDS.unrelated } },
-        },
-      );
-      assert.equal(unrelated.data?.items.length, 0);
+        await signIn('outsider');
+        const outsiderInvoice = await client.GET(
+          '/api/v1/invoices/{invoiceId}',
+          {
+            params: { path: { invoiceId: IDS.invoice } },
+          },
+        );
+        assert.equal(outsiderInvoice.response.status, 404);
+        const unrelated = await client.GET(
+          '/api/v1/organizations/{organizationId}/invoices',
+          {
+            params: { path: { organizationId: IDS.unrelated } },
+          },
+        );
+        assert.equal(unrelated.data?.items.length, 0);
 
-      const digest = createHash('sha256')
-        .update('direct-write-probe')
-        .digest('hex');
-      const readonly = createDatabase({
-        connectionString: `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`,
-        runtimeRole: 'becomuna_api_runtime',
-        appRole: 'becomuna_app',
-        databaseName: DATABASE,
-        poolMax: 1,
-      });
-      await assert.rejects(
-        readonly.run({ readOnly: true }, (sql) =>
-          sql.query(
-            `SELECT becomuna_auth.open_oidc_session($1, 'learner-a', $2, now() + interval '5 minutes',
+        const digest = createHash('sha256')
+          .update('direct-write-probe')
+          .digest('hex');
+        const isolated = createDatabase({
+          connectionString: runtimeUrl,
+          runtimeRole: 'becomuna_api_runtime',
+          appRole: 'becomuna_app',
+          databaseName: DATABASE,
+          poolMax: 1,
+        });
+        const firstActor = await isolated.run(
+          { readOnly: true, actorPersonId: IDS.ada },
+          async (sql) => {
+            const result = await sql.query<{ actor: string }>(
+              `SELECT current_setting('becomuna.actor_person_id', true) AS actor`,
+            );
+            return result.rows[0]?.actor;
+          },
+        );
+        const secondActor = await isolated.run(
+          { readOnly: true, actorPersonId: IDS.grace },
+          async (sql) => {
+            const result = await sql.query<{ actor: string }>(
+              `SELECT current_setting('becomuna.actor_person_id', true) AS actor`,
+            );
+            return result.rows[0]?.actor;
+          },
+        );
+        assert.equal(firstActor, IDS.ada);
+        assert.equal(secondActor, IDS.grace);
+        await isolated.close();
+
+        const readonly = createDatabase({
+          connectionString: runtimeUrl,
+          runtimeRole: 'becomuna_api_runtime',
+          appRole: 'becomuna_app',
+          databaseName: DATABASE,
+          poolMax: 1,
+        });
+        await assert.rejects(
+          readonly.run({ readOnly: true }, (sql) =>
+            sql.query(
+              `SELECT becomuna_auth.open_oidc_session($1, 'learner-a', $2, now() + interval '5 minutes',
                     'f1000000-0000-4000-8000-000000000901',
                     'f1000000-0000-4000-8000-000000000902')`,
-            [ISSUER, digest],
+              [ISSUER, digest],
+            ),
           ),
-        ),
-        (error: unknown) => {
-          assert.equal((error as { code?: string }).code, 'internal_error');
-          return true;
-        },
-      );
-      await readonly.close();
+          (error: unknown) => {
+            assert.equal((error as { code?: string }).code, 'internal_error');
+            return true;
+          },
+        );
+        await readonly.close();
 
-      let insertBlocked = '';
-      try {
-        psql(
-          DATABASE,
-          `BEGIN; SET LOCAL ROLE becomuna_app;
+        let insertBlocked = '';
+        try {
+          psql(
+            DATABASE,
+            `BEGIN; SET LOCAL ROLE becomuna_app;
            INSERT INTO persons (id, given_name, family_name, status)
            VALUES ('f1000000-0000-4000-8000-0000000000ee', 'No', 'Write', 'active');
            COMMIT;`,
-        );
-      } catch (error) {
-        insertBlocked = error instanceof Error ? error.message : '';
-      }
-      assert.match(insertBlocked, /permission denied/i);
+          );
+        } catch (error) {
+          insertBlocked = error instanceof Error ? error.message : '';
+        }
+        assert.match(insertBlocked, /permission denied/i);
 
-      await signIn('learner-a');
-      const revoked = await client.DELETE('/api/v1/auth/sessions/current');
-      assert.equal(revoked.response.status, 204);
-      const after = await client.GET('/api/v1/auth/sessions/current');
-      assert.equal(after.response.status, 401);
-      assert.equal(nullable({ releasedAt: null }, 'releasedAt'), null);
+        await signIn('learner-a');
+        const revoked = await client.DELETE('/api/v1/auth/sessions/current');
+        assert.equal(revoked.response.status, 204);
+        const after = await client.GET('/api/v1/auth/sessions/current');
+        assert.equal(after.response.status, 401);
+        assert.equal(nullable({ releasedAt: null }, 'releasedAt'), null);
+      });
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {

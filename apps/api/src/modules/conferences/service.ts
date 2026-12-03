@@ -1,5 +1,8 @@
 import type { Database } from '../../foundation/database.js';
-import { requireSelfContext, withPrincipal } from '../../foundation/context.js';
+import {
+  requireCommandAttribution,
+  withPrincipal,
+} from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   decodeCursor,
@@ -84,7 +87,7 @@ export function createConferenceService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          requireSelfContext(principal);
+          requireCommandAttribution(principal);
           const bookingId = deterministicId([
             'booking',
             principal.actorPersonId,
@@ -119,7 +122,7 @@ export function createConferenceService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          requireSelfContext(principal);
+          requireCommandAttribution(principal);
           const nextId = deterministicId([
             'booking-replacement',
             principal.actorPersonId,
@@ -151,7 +154,7 @@ export function createConferenceService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          requireSelfContext(principal);
+          requireCommandAttribution(principal);
           await repository.cancel(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,

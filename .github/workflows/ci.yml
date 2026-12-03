@@ -59,6 +59,10 @@ jobs:
           npm run db:migrate
           psql -v ON_ERROR_STOP=1 -X -d becomuna_test_migration \
             -f packages/database/schema/seed_synthetic_ecosystem.sql
+      - name: Prove fresh and upgraded catalogs match
+        env:
+          BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: npm run db:migration-equivalence
       - name: Build and check generated artifacts
         run: npm run build
       - run: npm test

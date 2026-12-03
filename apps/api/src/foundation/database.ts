@@ -1,6 +1,11 @@
 import pg from 'pg';
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { ApiError, translateDatabaseError } from './errors.js';
+import {
+  baselineModelSha256,
+  baselineSchemaSha256,
+  foundationSchemaSha256,
+} from './migration-state.js';
 
 const { Pool: PgPool } = pg;
 
@@ -93,16 +98,44 @@ export function createDatabase(target: DatabaseTarget): Database {
     application_name: 'becomuna-api',
   });
 
+  const pooledClean = async (client: PoolClient): Promise<boolean> => {
+    try {
+      const check = await client.query<{ login: string; actor: string | null }>(
+        `SELECT current_user AS login,
+                nullif(current_setting('becomuna.actor_person_id', true), '') AS actor`,
+      );
+      const row = check.rows[0];
+      return Boolean(row && row.login === target.runtimeRole && !row.actor);
+    } catch {
+      return false;
+    }
+  };
+
   const run = async <T>(
     options: TransactionOptions,
     work: (sql: Sql) => Promise<T>,
   ): Promise<T> => {
-    const client = await pool.connect();
+    let client: PoolClient;
+    try {
+      client = await pool.connect();
+    } catch {
+      throw new ApiError(
+        503,
+        'unavailable',
+        'The runtime database is unavailable.',
+      );
+    }
     let released = false;
     const releaseHealthy = () => {
       if (!released) {
         released = true;
         client.release();
+      }
+    };
+    const discardNow = (error: unknown) => {
+      if (!released) {
+        released = true;
+        discard(client, error);
       }
     };
     try {
@@ -123,27 +156,25 @@ export function createDatabase(target: DatabaseTarget): Database {
       };
       const value = await work(sql);
       await client.query('COMMIT');
-      const check = await client.query<{ login: string; actor: string | null }>(
-        `SELECT current_user AS login,
-                nullif(current_setting('becomuna.actor_person_id', true), '') AS actor`,
-      );
-      const row = check.rows[0];
-      if (!row || row.login !== target.runtimeRole || row.actor) {
-        discard(client, new Error('pooled session state leaked'));
-        released = true;
-      } else {
+      if (await pooledClean(client)) {
         releaseHealthy();
+      } else {
+        discardNow(new Error('pooled session state leaked'));
       }
       return value;
     } catch (error) {
+      const translated =
+        error instanceof ApiError ? error : translateDatabaseError(error);
       try {
         await client.query('ROLLBACK');
       } catch (rollbackError) {
-        discard(client, rollbackError);
-        released = true;
-        throw error instanceof ApiError ? error : translateDatabaseError(error);
+        discardNow(rollbackError);
+        throw translated;
       }
-      throw error instanceof ApiError ? error : translateDatabaseError(error);
+      if (!(await pooledClean(client))) {
+        discardNow(new Error('pooled session state leaked after rollback'));
+      }
+      throw translated;
     } finally {
       releaseHealthy();
     }
@@ -152,28 +183,81 @@ export function createDatabase(target: DatabaseTarget): Database {
   return {
     run,
     async readiness() {
-      const client = await pool.connect();
+      let client: PoolClient;
+      try {
+        client = await pool.connect();
+      } catch {
+        return { ok: false, reason: 'database' };
+      }
+      let released = false;
+      const releaseHealthy = () => {
+        if (!released) {
+          released = true;
+          client.release();
+        }
+      };
+      const discardNow = (error: unknown) => {
+        if (!released) {
+          released = true;
+          discard(client, error);
+        }
+      };
       try {
         await assertRuntimeSession(client, target);
         await client.query('BEGIN');
         await client.query(`SET LOCAL ROLE ${target.appRole}`);
         const probe = await client.query<{ ready: boolean }>(
-          `SELECT to_regprocedure('becomuna_auth.open_oidc_session(text,text,text,timestamptz,uuid,uuid)') IS NOT NULL AS ready`,
+          `SELECT
+             (SELECT count(*) FROM becomuna_migration_history
+               WHERE version = '0001-v047'
+                 AND model_sha256 = $1
+                 AND schema_sha256 = $2) = 1
+             AND (SELECT count(*) FROM becomuna_migration_history
+               WHERE version = '0002-api-foundation'
+                 AND model_sha256 = $3
+                 AND schema_sha256 = $4) = 1
+             AND session_user = $5
+             AND current_user = $6
+             AND has_function_privilege(
+               current_user,
+               'becomuna_auth.open_oidc_session(text,text,text,timestamptz,uuid,uuid)',
+               'EXECUTE')
+             AND NOT has_table_privilege(current_user, 'public.persons', 'INSERT')
+             AS ready`,
+          [
+            baselineModelSha256,
+            baselineSchemaSha256,
+            baselineModelSha256,
+            foundationSchemaSha256,
+            target.runtimeRole,
+            target.appRole,
+          ],
         );
         await client.query('ROLLBACK');
-        if (!probe.rows[0]?.ready) {
-          return { ok: false, reason: 'schema' };
+        if (!(await pooledClean(client))) {
+          discardNow(new Error('readiness cleanup failed'));
+          return { ok: false, reason: 'database' };
         }
-        return { ok: true };
+        releaseHealthy();
+        return probe.rows[0]?.ready
+          ? { ok: true }
+          : { ok: false, reason: 'schema' };
       } catch {
         try {
           await client.query('ROLLBACK');
-        } catch {
-          // The connection is discarded below when the probe itself failed.
+          if (await pooledClean(client)) {
+            releaseHealthy();
+          } else {
+            discardNow(new Error('readiness cleanup failed'));
+          }
+        } catch (error) {
+          discardNow(error);
         }
         return { ok: false, reason: 'database' };
       } finally {
-        client.release();
+        if (!released) {
+          discardNow(new Error('readiness connection was not cleaned'));
+        }
       }
     },
     async close() {

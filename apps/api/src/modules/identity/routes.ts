@@ -1,5 +1,6 @@
-import type { FastifyInstance } from 'fastify';
-import { errorSchema, uuidSchema } from '../../foundation/http.js';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { ApiError } from '../../foundation/errors.js';
+import { errorSchema, uuidPattern, uuidSchema } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { IdentityService } from './service.js';
 
@@ -15,6 +16,9 @@ const sessionSchema = {
     'expiresAt',
     'authenticationMethod',
     'context',
+    'actor',
+    'representation',
+    'workspace',
   ],
   properties: {
     credential: { type: 'string' },
@@ -26,12 +30,34 @@ const sessionSchema = {
     expiresAt: { type: 'string' },
     authenticationMethod: { type: 'string' },
     context: { type: 'object', additionalProperties: true },
+    actor: { type: 'object', additionalProperties: true },
+    representation: { type: 'object', additionalProperties: true },
+    workspace: { type: 'object', additionalProperties: true },
     organizations: {
       type: 'array',
       items: { type: 'object', additionalProperties: true },
     },
   },
 } as const;
+
+function selectedOrganization(request: FastifyRequest): string | undefined {
+  const header = request.headers['x-becomuna-organization'];
+  if (header === undefined) {
+    return undefined;
+  }
+  const value = Array.isArray(header) ? header[0] : header;
+  if (!value || !uuidPattern.test(value)) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'The organization selection is invalid.',
+      {
+        fields: { 'X-Becomuna-Organization': ['uuid'] },
+      },
+    );
+  }
+  return value;
+}
 
 export function registerIdentityRoutes(
   app: FastifyInstance,
@@ -61,7 +87,9 @@ export function registerIdentityRoutes(
     },
     async (request, reply) => {
       const body = request.body as { idToken: string };
-      return reply.status(201).send(await service.open(body.idToken));
+      return reply
+        .status(201)
+        .send(await service.open(body.idToken, selectedOrganization(request)));
     },
   );
 
@@ -76,7 +104,10 @@ export function registerIdentityRoutes(
       },
     },
     async (request) =>
-      service.current(bearerCredential(request.headers.authorization)),
+      service.current(
+        bearerCredential(request.headers.authorization),
+        selectedOrganization(request),
+      ),
   );
 
   app.get(
@@ -128,6 +159,7 @@ export function registerIdentityRoutes(
       return service.select(
         bearerCredential(request.headers.authorization),
         body.grantId,
+        selectedOrganization(request),
       );
     },
   );

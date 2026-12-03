@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.js';
 import { translateDatabaseError } from '../src/foundation/errors.js';
 import { decodeCursor, encodeCursor, pageOf } from '../src/foundation/http.js';
+import {
+  baselineModelSha256,
+  baselineSchemaSha256,
+  foundationSchemaSha256,
+} from '../src/foundation/migration-state.js';
 
 void test('fails closed when production identity or database configuration is missing', () => {
   assert.throws(() => loadConfig({ NODE_ENV: 'production' }), /DATABASE_URL/);
@@ -59,4 +67,25 @@ void test('pages on the ordering key rather than a display identifier', () => {
 
 void test('rejects a cursor that is not an opaque identifier', () => {
   assert.throws(() => decodeCursor(encodeCursor('not-a-uuid')), /validated/);
+});
+
+void test('readiness hashes match the immutable baseline and the forward artifact', () => {
+  const digest = (relative: string) =>
+    createHash('sha256')
+      .update(readFileSync(fileURLToPath(new URL(relative, import.meta.url))))
+      .digest('hex');
+  assert.equal(
+    digest('../../../packages/database/model/logical-model.json'),
+    baselineModelSha256,
+  );
+  assert.equal(
+    digest(
+      '../../../packages/database/schema/migrations/0001-v047-schema.sql',
+    ),
+    baselineSchemaSha256,
+  );
+  assert.equal(
+    digest('../../../packages/database/schema/api_foundation.sql'),
+    foundationSchemaSha256,
+  );
 });

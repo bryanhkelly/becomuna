@@ -36,8 +36,24 @@ export function createBecomunaClient(
   return client;
 }
 
+export const becomunaErrorCodes = [
+  'invalid_request',
+  'unauthenticated',
+  'forbidden',
+  'context_required',
+  'not_found',
+  'conflict',
+  'conflict_revision',
+  'invalid_precondition',
+  'unavailable',
+  'rate_limited',
+  'internal_error',
+] as const;
+
+export type BecomunaErrorCode = (typeof becomunaErrorCodes)[number];
+
 export interface BecomunaErrorBody {
-  code: string;
+  code: BecomunaErrorCode;
   message: string;
   correlationId: string;
   details?: {
@@ -49,15 +65,39 @@ export function becomunaError(error: unknown): BecomunaErrorBody | undefined {
   if (!error || typeof error !== 'object') {
     return undefined;
   }
-  const body = error as Partial<BecomunaErrorBody>;
-  if (typeof body.code !== 'string' || typeof body.correlationId !== 'string') {
+  const body = error as {
+    code?: unknown;
+    message?: unknown;
+    correlationId?: unknown;
+    details?: BecomunaErrorBody['details'];
+  };
+  if (
+    typeof body.code !== 'string' ||
+    !becomunaErrorCodes.includes(body.code as BecomunaErrorCode) ||
+    typeof body.correlationId !== 'string'
+  ) {
     return undefined;
   }
   return {
-    code: body.code,
+    code: body.code as BecomunaErrorCode,
     message: typeof body.message === 'string' ? body.message : '',
     correlationId: body.correlationId,
     ...(body.details ? { details: body.details } : {}),
+  };
+}
+
+export interface CredentialStore {
+  accessToken: () => string | undefined;
+  replace: (credential: string) => void;
+}
+
+export function credentialStore(initial = ''): CredentialStore {
+  let credential = initial;
+  return {
+    accessToken: () => credential || undefined,
+    replace(next: string) {
+      credential = next;
+    },
   };
 }
 
@@ -66,23 +106,29 @@ export interface Page<T> {
   nextCursor: string | null;
 }
 
+export interface CollectionResult<T> {
+  items: T[];
+  complete: boolean;
+  nextCursor: string | null;
+}
+
 export async function iterateCollection<T>(
   load: (cursor: string | null) => Promise<Page<T>>,
   options: { maxPages?: number; signal?: AbortSignal } = {},
-): Promise<T[]> {
+): Promise<CollectionResult<T>> {
   const maxPages = options.maxPages ?? 20;
   const items: T[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < maxPages; page += 1) {
     if (options.signal?.aborted) {
-      break;
+      return { items, complete: false, nextCursor: cursor };
     }
     const result = await load(cursor);
     items.push(...result.items);
     if (!result.nextCursor) {
-      return items;
+      return { items, complete: true, nextCursor: null };
     }
     cursor = result.nextCursor;
   }
-  return items;
+  return { items, complete: false, nextCursor: cursor };
 }

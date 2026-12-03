@@ -13,7 +13,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "test:integration": "tsx --test --test-force-exit tests/integration/*.test.ts"
+    "test:integration": "tsx --test --test-concurrency=1 --test-force-exit tests/integration/*.test.ts"
   },
   "dependencies": {
     "@fastify/swagger": "9.9.5",

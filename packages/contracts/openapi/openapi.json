@@ -220,7 +220,10 @@
                     "sessionId",
                     "expiresAt",
                     "authenticationMethod",
-                    "context"
+                    "context",
+                    "actor",
+                    "representation",
+                    "workspace"
                   ],
                   "properties": {
                     "credential": {
@@ -251,6 +254,18 @@
                       "type": "string"
                     },
                     "context": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "actor": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "representation": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "workspace": {
                       "type": "object",
                       "additionalProperties": true
                     },
@@ -422,7 +437,10 @@
                     "sessionId",
                     "expiresAt",
                     "authenticationMethod",
-                    "context"
+                    "context",
+                    "actor",
+                    "representation",
+                    "workspace"
                   ],
                   "properties": {
                     "credential": {
@@ -453,6 +471,18 @@
                       "type": "string"
                     },
                     "context": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "actor": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "representation": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "workspace": {
                       "type": "object",
                       "additionalProperties": true
                     },
@@ -705,7 +735,10 @@
                     "sessionId",
                     "expiresAt",
                     "authenticationMethod",
-                    "context"
+                    "context",
+                    "actor",
+                    "representation",
+                    "workspace"
                   ],
                   "properties": {
                     "credential": {
@@ -736,6 +769,18 @@
                       "type": "string"
                     },
                     "context": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "actor": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "representation": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "workspace": {
                       "type": "object",
                       "additionalProperties": true
                     },

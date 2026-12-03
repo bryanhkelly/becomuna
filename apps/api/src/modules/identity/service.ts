@@ -10,21 +10,21 @@ import { withPrincipal, type Principal } from '../../foundation/context.js';
 import * as repository from './repository.js';
 
 export interface IdentityService {
-  open(idToken: string): Promise<Record<string, unknown>>;
-  current(credential: string): Promise<Record<string, unknown>>;
+  open(
+    idToken: string,
+    organizationId?: string,
+  ): Promise<Record<string, unknown>>;
+  current(
+    credential: string,
+    organizationId?: string,
+  ): Promise<Record<string, unknown>>;
   contexts(credential: string): Promise<Record<string, unknown>>;
-  select(credential: string, grantId: string): Promise<Record<string, unknown>>;
+  select(
+    credential: string,
+    grantId: string,
+    organizationId?: string,
+  ): Promise<Record<string, unknown>>;
   revoke(credential: string): Promise<void>;
-}
-
-function organizations(rows: repository.OrganizationRow[]): Array<{
-  organizationId: string;
-  name: string;
-}> {
-  return rows.map((row) => ({
-    organizationId: row.organization_id,
-    name: row.name,
-  }));
 }
 
 export function createIdentityService(
@@ -32,7 +32,7 @@ export function createIdentityService(
   verifier: IdentityVerifier | undefined,
 ): IdentityService {
   return {
-    async open(idToken: string) {
+    async open(idToken: string, organizationId?: string) {
       if (!verifier) {
         throw new ApiError(
           503,
@@ -63,38 +63,41 @@ export function createIdentityService(
           `SELECT set_config('becomuna.actor_person_id', $1, true)`,
           [row.person_id],
         );
-        const orgs = await repository.listOrganizations(sql);
-        return { row, orgs: orgs.rows };
+        const workspaces = await repository.listWorkspaces(sql);
+        return { row, workspaces: workspaces.rows };
       });
       return {
         credential: credential.credential,
-        accountId: opened.row.account_id,
-        personId: opened.row.person_id,
-        givenName: opened.row.given_name,
-        familyName: opened.row.family_name,
-        sessionId: opened.row.session_id,
-        expiresAt: instant(opened.row.expires_at),
-        authenticationMethod: 'oidc',
-        context: {
-          grantId: opened.row.grant_id,
-          representedPersonId: opened.row.person_id,
-          givenName: opened.row.given_name,
-          familyName: opened.row.family_name,
-          grantKind: 'self',
-          purpose: null,
-        },
-        organizations: organizations(opened.orgs),
+        ...sessionBody(
+          {
+            accountId: opened.row.account_id,
+            personId: opened.row.person_id,
+            givenName: opened.row.given_name,
+            familyName: opened.row.family_name,
+            sessionId: opened.row.session_id,
+            expiresAt: instant(opened.row.expires_at) ?? '',
+            authenticationMethod: 'oidc',
+            representedPersonId: opened.row.person_id,
+            representedGivenName: opened.row.given_name,
+            representedFamilyName: opened.row.family_name,
+            grantId: opened.row.grant_id,
+            grantKind: 'self',
+            purpose: null,
+          },
+          opened.workspaces,
+          organizationId,
+        ),
       };
     },
 
-    async current(credential: string) {
+    async current(credential: string, organizationId?: string) {
       return withPrincipal(
         database,
         credential,
         true,
         async (sql, principal) => {
-          const orgs = await repository.listOrganizations(sql);
-          return sessionView(principal, orgs.rows);
+          const workspaces = await repository.listWorkspaces(sql);
+          return sessionView(principal, workspaces.rows, organizationId);
         },
       );
     },
@@ -127,7 +130,7 @@ export function createIdentityService(
       );
     },
 
-    async select(credential: string, grantId: string) {
+    async select(credential: string, grantId: string, organizationId?: string) {
       const next = createSessionCredential();
       return withPrincipal(
         database,
@@ -155,23 +158,29 @@ export function createIdentityService(
           if (!row) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
+          const workspaces = await repository.listWorkspaces(sql);
           return {
             credential: next.credential,
             sessionId: row.session_id,
-            accountId: principal.accountId,
-            personId: principal.actorPersonId,
-            givenName: principal.givenName,
-            familyName: principal.familyName,
-            expiresAt: principal.expiresAt,
-            authenticationMethod: principal.authenticationMethod,
-            context: {
-              grantId: row.grant_id,
-              representedPersonId: row.person_id,
-              givenName: row.given_name,
-              familyName: row.family_name,
-              grantKind: row.grant_kind,
-              purpose: row.purpose,
-            },
+            ...sessionBody(
+              {
+                accountId: principal.accountId,
+                personId: principal.actorPersonId,
+                givenName: principal.givenName,
+                familyName: principal.familyName,
+                sessionId: row.session_id,
+                expiresAt: principal.expiresAt,
+                authenticationMethod: principal.authenticationMethod,
+                representedPersonId: row.person_id,
+                representedGivenName: row.given_name,
+                representedFamilyName: row.family_name,
+                grantId: row.grant_id,
+                grantKind: row.grant_kind,
+                purpose: row.purpose,
+              },
+              workspaces.rows,
+              organizationId,
+            ),
           };
         },
       );
@@ -194,26 +203,157 @@ export function createIdentityService(
   };
 }
 
+interface SessionFacts {
+  accountId: string;
+  personId: string;
+  givenName: string;
+  familyName: string;
+  sessionId: string;
+  expiresAt: string;
+  authenticationMethod: string;
+  representedPersonId: string;
+  representedGivenName: string;
+  representedFamilyName: string;
+  grantId: string;
+  grantKind: string;
+  purpose: string | null;
+}
+
 function sessionView(
   principal: Principal,
-  orgs: repository.OrganizationRow[],
+  rows: repository.WorkspaceRow[],
+  organizationId?: string,
 ): Record<string, unknown> {
-  return {
-    accountId: principal.accountId,
-    personId: principal.actorPersonId,
-    givenName: principal.givenName,
-    familyName: principal.familyName,
-    sessionId: principal.sessionId,
-    expiresAt: principal.expiresAt,
-    authenticationMethod: principal.authenticationMethod,
-    context: {
-      grantId: principal.grantId,
+  return sessionBody(
+    {
+      accountId: principal.accountId,
+      personId: principal.actorPersonId,
+      givenName: principal.givenName,
+      familyName: principal.familyName,
+      sessionId: principal.sessionId,
+      expiresAt: principal.expiresAt,
+      authenticationMethod: principal.authenticationMethod,
       representedPersonId: principal.representedPersonId,
-      givenName: principal.representedGivenName,
-      familyName: principal.representedFamilyName,
+      representedGivenName: principal.representedGivenName,
+      representedFamilyName: principal.representedFamilyName,
+      grantId: principal.grantId,
       grantKind: principal.grantKind,
       purpose: principal.purpose,
     },
-    organizations: organizations(orgs),
+    rows,
+    organizationId,
+  );
+}
+
+function sessionBody(
+  facts: SessionFacts,
+  rows: repository.WorkspaceRow[],
+  organizationId?: string,
+): Record<string, unknown> {
+  const organizations = uniqueOrganizations(rows);
+  if (
+    organizationId &&
+    !organizations.some((item) => item.organizationId === organizationId)
+  ) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  const selected =
+    organizationId ??
+    (organizations.length === 1 ? organizations[0]?.organizationId : undefined);
+  const scoped = selected
+    ? rows.filter((row) => row.organization_id === selected)
+    : [];
+  const operations = unique(
+    scoped
+      .filter((row) => row.operation_id)
+      .map((row) => ({
+        operationId: row.operation_id as string,
+        name: row.operation_name,
+      })),
+    'operationId',
+  );
+  const sites = unique(
+    scoped
+      .filter((row) => row.site_id)
+      .map((row) => ({ siteId: row.site_id as string, name: row.site_name })),
+    'siteId',
+  );
+  const activeOperation = operations.length === 1 ? operations[0] : undefined;
+  const activeSite = sites.length === 1 ? sites[0] : undefined;
+  const state =
+    organizations.length === 0
+      ? 'none'
+      : selected
+        ? 'resolved'
+        : 'selection_required';
+  return {
+    accountId: facts.accountId,
+    personId: facts.personId,
+    givenName: facts.givenName,
+    familyName: facts.familyName,
+    sessionId: facts.sessionId,
+    expiresAt: facts.expiresAt,
+    authenticationMethod: facts.authenticationMethod,
+    actor: {
+      personId: facts.personId,
+      givenName: facts.givenName,
+      familyName: facts.familyName,
+    },
+    representation: {
+      grantId: facts.grantId,
+      personId: facts.representedPersonId,
+      givenName: facts.representedGivenName,
+      familyName: facts.representedFamilyName,
+      grantKind: facts.grantKind,
+      purpose: facts.purpose,
+    },
+    context: {
+      grantId: facts.grantId,
+      representedPersonId: facts.representedPersonId,
+      givenName: facts.representedGivenName,
+      familyName: facts.representedFamilyName,
+      grantKind: facts.grantKind,
+      purpose: facts.purpose,
+    },
+    workspace: {
+      state,
+      organizationId: selected ?? null,
+      organizationName:
+        organizations.find((item) => item.organizationId === selected)?.name ??
+        null,
+      operationId: activeOperation?.operationId ?? null,
+      operationName: activeOperation?.name ?? null,
+      siteId: activeSite?.siteId ?? null,
+      siteName: activeSite?.name ?? null,
+      roles: [...new Set(scoped.map((row) => row.role_code))],
+      capabilities: [...new Set(scoped.map((row) => row.permission_code))],
+    },
+    organizations,
   };
+}
+
+function uniqueOrganizations(
+  rows: repository.WorkspaceRow[],
+): Array<{ organizationId: string; name: string }> {
+  return unique(
+    rows.map((row) => ({
+      organizationId: row.organization_id,
+      name: row.organization_name,
+    })),
+    'organizationId',
+  );
+}
+
+function unique<T extends Record<string, unknown>>(
+  rows: T[],
+  key: keyof T,
+): T[] {
+  const seen = new Set<unknown>();
+  return rows.filter((row) => {
+    if (seen.has(row[key])) {
+      return false;
+    }
+    seen.add(row[key]);
+    return true;
+  });
 }

@@ -25,6 +25,7 @@
     "db:scenarios": "python packages/database/schema/run_scenarios.py",
     "db:seed": "psql -v ON_ERROR_STOP=1 -f packages/database/schema/seed_synthetic_ecosystem.sql",
     "db:migrate": "node scripts/db-migrate.mjs",
+    "db:migration-equivalence": "node scripts/verify-migration-equivalence.mjs",
     "contracts:generate": "node packages/contracts/scripts/generate-contract.mjs --write",
     "contracts:check": "node packages/contracts/scripts/generate-contract.mjs --check",
     "sdk:generate": "openapi-typescript packages/contracts/openapi/openapi.json -o packages/sdk/src/generated/schema.ts",

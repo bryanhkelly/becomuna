@@ -7,6 +7,15 @@ can-os e8a513c,native Class credit and noncredit enrollment,kept,class_enrollmen
 becomuna schema,Sections and Class Versions,retired,Retirement register forbids restoring them
 becomuna schema,authorization and command functions,kept,API commands call the existing functions
 neon becomuna_v1,0001-v047 ledger hashes,kept,Historical checksums stay immutable
-neon becomuna_v1,0002-api-foundation,not applied,No live database credential in this environment
+can-os cfd7346,apps/api/src/role-workspaces.controller.ts,retired,Role workspaces became a computed actor workspace, not a second session actor
+can-os cfd7346,apps/api/src/launch-workspace.controller.ts,retired,Launch Studio is not part of the foundation API
+can-os cfd7346,src/components/guardian and guardian conference booking,kept as a command,Guardian books for a named learner with guardian authority while remaining the actor
+can-os cfd7346,playwright teacher student and facilitator API configs,retired,Persona screen suites are not imported; reference workflows cover the commands
+can-os cfd7346,database/canonical patches for room facilitator and class session,retired,Facilitator and class-session tables are not restored
+can-os e8a513c,apps/api/sdk/client.ts,kept,One generated client remains createBecomunaClient
+can-os e8a513c,apps/api/sdk/server-read-client.ts,retired,No second read SDK
+can-os e8a513c,apps/api/src/class-workspace.controller.ts,retired,Class access stays on the canonical class commands
+can-os e8a513c,apps/api/test/guardian-access.acceptance.mjs,kept as a requirement,REF-05 covers guardian booking without importing the old test
+neon becomuna_v1,0002-api-foundation,applied after isolated verification,Branch br-wispy-silence-bewrqjpq first; primary ledger now contains 0002; not production acceptance
 brentwood c47d407,design-system package,kept outside API,Web consumes the tarball; API and SDK do not import it
 brentwood c47d407,screen components,not started,Foundation stops at application-consumable contracts

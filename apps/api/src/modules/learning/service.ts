@@ -1,5 +1,8 @@
 import type { Database } from '../../foundation/database.js';
-import { requireSelfContext, withPrincipal } from '../../foundation/context.js';
+import {
+  requireCommandAttribution,
+  withPrincipal,
+} from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
@@ -65,7 +68,7 @@ export function createLearningService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          requireSelfContext(principal);
+          requireCommandAttribution(principal);
           const owned = await repository.learningClasses(sql);
           let recipient: repository.AssignmentRow | undefined;
           for (const klass of owned.rows) {
@@ -178,7 +181,7 @@ export function createLearningService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          requireSelfContext(principal);
+          requireCommandAttribution(principal);
           const teaching = await repository.teachingClasses(sql);
           let found: repository.SubmissionRow | undefined;
           let classId = '';
@@ -239,7 +242,7 @@ export function createLearningService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          requireSelfContext(principal);
+          requireCommandAttribution(principal);
           await repository.release(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,

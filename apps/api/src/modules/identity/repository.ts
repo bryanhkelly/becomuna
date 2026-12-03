@@ -22,11 +22,6 @@ export interface ContextRow extends QueryResultRow {
   selected: boolean;
 }
 
-export interface OrganizationRow extends QueryResultRow {
-  organization_id: string;
-  name: string;
-}
-
 export function openSession(
   sql: Sql,
   input: {
@@ -99,10 +94,21 @@ export function revokeSession(
   ]);
 }
 
-export function listOrganizations(
-  sql: Sql,
-): Promise<{ rows: OrganizationRow[] }> {
-  return sql.query<OrganizationRow>(
-    `SELECT organization_id, name FROM becomuna_auth.actor_organizations()`,
+export interface WorkspaceRow {
+  organization_id: string;
+  organization_name: string;
+  operation_id: string | null;
+  operation_name: string | null;
+  site_id: string | null;
+  site_name: string | null;
+  role_code: string;
+  permission_code: string;
+}
+
+export function listWorkspaces(sql: Sql): Promise<{ rows: WorkspaceRow[] }> {
+  return sql.query<WorkspaceRow>(
+    `SELECT organization_id, organization_name, operation_id, operation_name,
+            site_id, site_name, role_code, permission_code
+     FROM becomuna_auth.actor_workspaces()`,
   );
 }

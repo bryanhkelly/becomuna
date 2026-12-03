@@ -28,7 +28,7 @@ SELECT to_regclass('public.becomuna_migration_history') IS NOT NULL AS has_histo
     END IF;
   END
   $$;
-  \ir ../schema.sql
+  \ir 0001-v047-schema.sql
   BEGIN;
   CREATE TABLE public.becomuna_migration_history (
     version text PRIMARY KEY,
@@ -37,6 +37,8 @@ SELECT to_regclass('public.becomuna_migration_history') IS NOT NULL AS has_histo
     applied_at timestamptz NOT NULL DEFAULT now(),
     applied_by text NOT NULL DEFAULT current_user
   );
+  REVOKE ALL ON TABLE public.becomuna_migration_history FROM PUBLIC;
+  GRANT SELECT ON TABLE public.becomuna_migration_history TO becomuna_app;
   INSERT INTO public.becomuna_migration_history(version, model_sha256, schema_sha256)
   VALUES ('0001-v047', 'e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8', '3b222904f400509731b68871c8216ae5675b4dd6a2068553c1ca4623e5b30192');
   COMMIT;

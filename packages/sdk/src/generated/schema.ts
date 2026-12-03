@@ -520,6 +520,15 @@ export interface operations {
                         context: {
                             [key: string]: unknown;
                         };
+                        actor: {
+                            [key: string]: unknown;
+                        };
+                        representation: {
+                            [key: string]: unknown;
+                        };
+                        workspace: {
+                            [key: string]: unknown;
+                        };
                         organizations?: {
                             [key: string]: unknown;
                         }[];
@@ -607,6 +616,15 @@ export interface operations {
                         expiresAt: string;
                         authenticationMethod: string;
                         context: {
+                            [key: string]: unknown;
+                        };
+                        actor: {
+                            [key: string]: unknown;
+                        };
+                        representation: {
+                            [key: string]: unknown;
+                        };
+                        workspace: {
                             [key: string]: unknown;
                         };
                         organizations?: {
@@ -745,6 +763,15 @@ export interface operations {
                         expiresAt: string;
                         authenticationMethod: string;
                         context: {
+                            [key: string]: unknown;
+                        };
+                        actor: {
+                            [key: string]: unknown;
+                        };
+                        representation: {
+                            [key: string]: unknown;
+                        };
+                        workspace: {
                             [key: string]: unknown;
                         };
                         organizations?: {
