@@ -82,6 +82,17 @@
 - Authorized respondent's own `my_survey_invitation_form(...1521)` returned published questions, branch predicates and invitation state; unrelated actor denied `42501`. The projection excludes tokens, responses, persons and identity escrow.
 - No public bearer-token redemption, external invitation send, authorized aggregate/export, or full HTTP/SDK execution. Small-cell aggregate disclosure belongs WS-09; remain withheld until reviewed.
 
+
+### WS07-01b CRM and consent-aware delivery intent
+
+- Four restricted SQL CRM functions in `crm-command-candidate.sql` (not an applied migration), exposed through new `apps/api/src/modules/crm/` routes: `createConsentedProspect`, `listOrganizationProspects`, `createRecruitmentList`, `addRecruitmentListMember`. Manager-only creation uses existing verified person contact, current marketing consent and opt-in. Existing prospect identity must be reused; advisory transaction lock serializes same person/contact claims. No anonymous public prospect creation or identity bypass.
+- Synthetic prospect `...1600`, recruitment list `...1601`, membership `...1602` persisted on isolated Neon. Exact replay accepted; new prospect ID with same person/contact rejected `23505`; changed list name rejected `23505`; unrelated actor CRM read and membership creation rejected `42501`, independent unauthorized membership count zero.
+- `becomuna_auth.prepare_campaign_delivery_intent` added to `campaign-command-candidate.sql`, with `prepareCampaignDeliveryIntent` in Communications routes/service/repository. It performs a **second consent, preference, contact, suppression and sender check** when a due scheduled recipient is prepared. Produces a durable `campaign_deliveries` record with `state=queued|suppressed`, `provider_ref=NULL`, and `campaign.delivery.intent_recorded` event explicitly stating `providerAccepted=false`. Does **not** call any transport, claim a send, or bypass a required send-time recheck.
+- Synthetic due-time fixtures used only on isolated branch: eligible campaign `...1202` recipient `3e200cc4-02c6-4350-a1f7-b41a6b3fb9fe` produced queued intent `...1701`, provider reference null. After opt-out, campaign `...1203` recipient `0cc192d5-573f-44f6-9a81-0f6830f67965` produced suppressed intent `...1702`; same replay returned suppressed; differing delivery ID rejected `23505`; independent readback one intent, one decision event.
+- All **23** WS-07 restricted functions installed on isolated PG18 branch pass catalog audit for SECURITY DEFINER, fixed `search_path=public, pg_temp`, `becomuna_app` execute, and no PUBLIC execute. **No WS-07 function is installed on primary.**
+- Remaining CRM gap: verified public interest capture purpose-token from WS-06 website forms; external email/SMS provider transport and authenticated receipt ingestion; WS-01 invite conversion, and WS-09 aggregate disclosure.
+
+
 ### Integration status
 
 - `WS07-INTEGRATION-001`: WS-00 [issue #10](https://github.com/bryanhkelly/becomuna/issues/10) owns shared registration of both route modules, approved `becomuna_auth` SQL compiler/source, migration ledger allocation, root OpenAPI generation and generated SDK and complete HTTP/SDK regression. No WS-07 forward version has been allocated or applied to primary.
