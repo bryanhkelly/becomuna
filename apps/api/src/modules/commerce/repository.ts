@@ -174,3 +174,39 @@ export function fulfillFreePersonalPurchase(
       input.fulfillmentId, input.requestId],
   );
 }
+
+export interface PurchaseInvoiceRow extends QueryResultRow {
+  order_id: string;
+  invoice_id: string;
+  invoice_line_id: string;
+  obligation_id: string;
+  currency: string;
+  total: string;
+  state: string;
+}
+
+export function invoicePersonalPurchase(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    orderId: string;
+    invoiceId: string;
+    invoiceLineId: string;
+    obligationId: string;
+  },
+) {
+  return sql.query<PurchaseInvoiceRow>(
+    `SELECT order_id, invoice_id, invoice_line_id, obligation_id, currency,
+            total::text, state
+     FROM becomuna_auth.invoice_personal_purchase($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.orderId,
+      input.invoiceId,
+      input.invoiceLineId,
+      input.obligationId,
+    ],
+  );
+}
