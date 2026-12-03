@@ -1,17 +1,19 @@
 # WS-00 — Parallel execution and coordination
 
-Effective for WS-03 through WS-08. This document controls shared integration; each domain directive controls its business scope. WS-00 remains active, not retired. Start independent slices in parallel; serialize shared-file integration and primary database advancement, not business development.
+Effective for WS-03 through WS-08, continuation v1.2. This document controls shared integration; each domain directive controls its business scope. WS-00 foundation implementation is complete; the integration coordinator performs its existing shared integration responsibilities only. Start independent slices in parallel; serialize shared-file integration and primary database advancement, not business development.
 
 ## Accepted baseline
 
-Main [17ea6f9](https://github.com/bryanhkelly/becomuna/commit/17ea6f92acbdd8d2b318409eedbd89d50bfb3966), [verify 47188634368](https://github.com/bryanhkelly/becomuna/actions/runs/47188634368): green on December 3, 2026. Primary becomuna_v1 ledger independently verified through 0009-programs-permissions; next unused migration at that baseline is 0010. Recheck current main and ledger every integration. WS-01/02 handoffs are accepted development evidence, not production signoff. Live Neon HTTP replay, approved live IdP and exact enrollment consent evidence remain open.
+Historical accepted baseline: main [17ea6f9](https://github.com/bryanhkelly/becomuna/commit/17ea6f92acbdd8d2b318409eedbd89d50bfb3966), [verify 47188634368](https://github.com/bryanhkelly/becomuna/actions/runs/47188634368): green on December 3, 2026. Primary becomuna_v1 ledger independently verified through 0009-programs-permissions; next unused migration at that baseline is 0010. Recheck current main and ledger every integration. WS-01/02 handoffs are accepted development evidence, not production signoff. Live Neon HTTP replay, approved live IdP and exact enrollment consent evidence remain open.
 
 ## Integration protocol
 
-- Each domain owns its module, per-domain integration tests and handoff. Read current main before work and immediately before integration. Submit coherent source changes to WS-00 for shared-file integration; do not overwrite changes from another agent or force push.
+The [Copilot integration recovery directive](00-COPILOT-INTEGRATION.md) controls current recovery and branch sequencing. Each active domain uses one short-lived branch/PR. No new direct feature commits to main; only the coordinator integrates coherent verified slices. Existing PRs are reused; stop previous agents before transfer. This supersedes direct-to-main instructions in earlier versions.
+
+- Each domain owns its module, per-domain integration tests and handoff. Read current main before work and immediately before integration. Submit cohesive source, tests and proposed shared changes in the assigned PR to the integration coordinator; do not overwrite changes from another agent or force push.
 - WS-00 is the single integration writer for app.ts, root package and lockfile, CI, logical model, schema compiler/support SQL, schema.sql, migrations/manifest, generated OpenAPI/SDK, foundation component registry, capability registry and shared reference test. Request integration with domain, source revision, changed shared paths, proposed operations/SQL, evidence and dependency. Keep other slices moving. No new lock service or alternate QA infrastructure.
 - Allocate migration numbers in integration order after checking manifest and primary ledger. No preallocation by workstream. Preserve every applied artifact and checksum. Verify fresh/upgrade equivalence, atomic migration/ledger behavior and isolated PostgreSQL 18/Neon acceptance. Only WS-00 advances primary with approved forward artifacts, then updates provenance. Never reset primary or change shared credentials.
-- Generate OpenAPI and SDK from the latest combined source; never hand merge generated files. WS-00 integrates using current-head compare-and-set and full existing CI. Fix failures with the domain owner. The existing npm run check includes contract/SDK drift; integration and database scenarios remain separate.
+- Generate OpenAPI and SDK from the latest combined source; never hand merge generated files. The coordinator integrates on current main through a verified PR/merge with current-head checks and full existing CI. Fix failures with the domain owner. The existing npm run check includes contract/SDK drift; integration and database scenarios remain separate.
 - If a consumer contract is not ready, continue independent work; do not write directly to the owner's tables, duplicate policy, invent a successful provider receipt, or release an affected security/integrity dependency.
 
 ## Read/write seam matrix

@@ -279,6 +279,146 @@ export function createLearningService(database: Database) {
       );
     },
 
+    startStudy(
+      credential: string,
+      enrollmentId: string,
+      body: { clientId: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const studyId = deterministicId([
+            'learner-study',
+            principal.actorPersonId,
+            enrollmentId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.startStudy(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            enrollmentId,
+            studyId,
+            clientId: body.clientId,
+          });
+          const id = result.rows[0]?.id;
+          if (id !== studyId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { studyId: id };
+        },
+      );
+    },
+
+    recordStudyActivity(
+      credential: string,
+      studyId: string,
+      body: {
+        activityId: string;
+        eventKey: string;
+        kind: string;
+        occurredAt: string;
+        payload: Record<string, unknown>;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const eventId = deterministicId([
+            'learner-study-event',
+            principal.actorPersonId,
+            studyId,
+            body.eventKey,
+          ]);
+          const result = await repository.recordStudyActivity(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            studyId,
+            eventId,
+            ...body,
+          });
+          const id = result.rows[0]?.id;
+          if (id !== eventId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { studyId, eventId: id };
+        },
+      );
+    },
+
+    endStudy(credential: string, studyId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.endStudy(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            studyId,
+          });
+          if (result.rows[0]?.id !== studyId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { studyId, state: 'ended' as const };
+        },
+      );
+    },
+
+    assessmentItems(
+      credential: string,
+      attemptId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.assessmentItems(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            attemptId,
+            limit: limit + 1,
+            after,
+          });
+          const page = pageOf(rows.rows, limit, (row) => row.item_id);
+          return {
+            items: page.items.map((row) => ({
+              itemId: row.item_id,
+              position: row.position,
+              maxPoints: numericText(row.max_points),
+              prompt: row.prompt,
+              responseRevision: row.response_revision,
+              response: row.response,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     startAssessment(
       credential: string,
       administrationId: string,

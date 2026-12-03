@@ -106,6 +106,30 @@ const campaignOutcomeSchema = {
     },
   },
 } as const;
+
+const campaignScheduleOutcomeSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['campaignId', 'state', 'recipientCount'],
+  properties: {
+    campaignId: uuidSchema,
+    state: { type: 'string', enum: ['scheduled'] },
+    recipientCount: { type: 'integer', minimum: 1, maximum: 1000 },
+  },
+} as const;
+
+
+const deliveryDecisionSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['deliveryId', 'state', 'providerAccepted'],
+  properties: {
+    deliveryId: uuidSchema,
+    state: { type: 'string', enum: ['queued', 'suppressed'] },
+    providerAccepted: { type: 'boolean', enum: [false] },
+  },
+} as const;
+
 const organizationParams = {
   type: 'object',
   additionalProperties: false,
@@ -258,6 +282,119 @@ export function registerCommunicationsRoutes(
         body,
       );
       return reply.status(201).send(result);
+    },
+  );
+
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId/schedule',
+    {
+      schema: {
+        operationId: 'scheduleOrganizationCampaign',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['listId', 'scheduledAt'],
+          properties: {
+            listId: uuidSchema,
+            scheduledAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: { 200: campaignScheduleOutcomeSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.scheduleCampaign(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+        request.body as { listId: string; scheduledAt: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId/cancellation',
+    {
+      schema: {
+        operationId: 'cancelOrganizationCampaign',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        response: { 200: campaignOutcomeSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.cancelCampaign(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+      );
+    },
+  );
+
+
+  app.post(
+    '/api/v1/conference-bookings/:bookingId/notification-invalidation',
+    {
+      schema: {
+        operationId: 'invalidateCancelledConferenceBookingNotification',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: bookingParams,
+        response: { 200: outcomeSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.invalidateCancelledBooking(
+        bearerCredential(request.headers.authorization),
+        (request.params as { bookingId: string }).bookingId,
+      ),
+  );
+
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId/delivery-intents',
+    {
+      schema: {
+        operationId: 'prepareCampaignDeliveryIntent',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['recipientId', 'deliveryId'],
+          properties: {
+            recipientId: uuidSchema,
+            deliveryId: uuidSchema,
+          },
+        },
+        response: { 200: deliveryDecisionSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.prepareDelivery(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+        request.body as { recipientId: string; deliveryId: string },
+      );
     },
   );
 

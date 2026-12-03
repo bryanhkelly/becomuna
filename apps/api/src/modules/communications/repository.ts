@@ -91,3 +91,72 @@ export function campaignDetail(
     [organizationId, campaignId],
   );
 }
+
+export function scheduleCampaignFromList(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    campaignId: string;
+    listId: string;
+    scheduledAt: string;
+  },
+) {
+  return sql.query<{
+    campaign_id: string;
+    campaign_state: string;
+    recipient_count: number;
+  }>(
+    `SELECT campaign_id, campaign_state, recipient_count
+       FROM becomuna_auth.schedule_campaign_from_list($1, $2, $3, $4)`,
+    [
+      input.organizationId,
+      input.campaignId,
+      input.listId,
+      input.scheduledAt,
+    ],
+  );
+}
+
+export function cancelCampaign(
+  sql: Sql,
+  organizationId: string,
+  campaignId: string,
+) {
+  return sql.query<{ campaign_id: string; campaign_state: string }>(
+    `SELECT campaign_id, campaign_state
+       FROM becomuna_auth.cancel_draft_or_scheduled_campaign($1, $2)`,
+    [organizationId, campaignId],
+  );
+}
+
+export function invalidateCancelledBookingNotification(
+  sql: Sql,
+  input: { bookingId: string; notificationId: string },
+) {
+  return sql.query<{ id: string; state: 'archived' }>(
+    `SELECT notification_id AS id, notification_state AS state
+       FROM becomuna_auth.invalidate_cancelled_booking_notification($1, $2)`,
+    [input.bookingId, input.notificationId],
+  );
+}
+
+export function prepareCampaignDelivery(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    campaignId: string;
+    recipientId: string;
+    deliveryId: string;
+  },
+) {
+  return sql.query<{ delivery_id: string; delivery_state: string }>(
+    `SELECT delivery_id, delivery_state
+       FROM becomuna_auth.prepare_campaign_delivery_intent($1,$2,$3,$4)`,
+    [
+      input.organizationId,
+      input.campaignId,
+      input.recipientId,
+      input.deliveryId,
+    ],
+  );
+}

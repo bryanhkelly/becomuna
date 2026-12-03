@@ -196,5 +196,142 @@ export function createCommunicationsService(database: Database) {
         organizationId,
       );
     },
+
+    scheduleCampaign(
+      credential: string,
+      organizationId: string,
+      campaignId: string,
+      body: { listId: string; scheduledAt: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const result = await repository.scheduleCampaignFromList(sql, {
+            organizationId,
+            campaignId,
+            listId: body.listId,
+            scheduledAt: body.scheduledAt,
+          });
+          const row = result.rows[0];
+          if (!row || row.campaign_id !== campaignId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The campaign schedule could not be verified.',
+            );
+          }
+          return {
+            campaignId: row.campaign_id,
+            state: row.campaign_state,
+            recipientCount: row.recipient_count,
+          };
+        },
+        organizationId,
+      );
+    },
+    cancelCampaign(
+      credential: string,
+      organizationId: string,
+      campaignId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const result = await repository.cancelCampaign(
+            sql,
+            organizationId,
+            campaignId,
+          );
+          const row = result.rows[0];
+          if (!row || row.campaign_id !== campaignId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The campaign cancellation could not be verified.',
+            );
+          }
+          return { campaignId: row.campaign_id, state: row.campaign_state };
+        },
+        organizationId,
+      );
+    },
+
+    invalidateCancelledBooking(credential: string, bookingId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const notificationId = deterministicId([
+            'ws07-conference-booking-notification-v1',
+            bookingId,
+            principal.actorPersonId,
+          ]);
+          const result = await repository.invalidateCancelledBookingNotification(
+            sql,
+            { bookingId, notificationId },
+          );
+          const row = result.rows[0];
+          if (!row || row.id !== notificationId || row.state !== 'archived') {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The notification cancellation could not be verified.',
+            );
+          }
+          return { notificationId: row.id, state: row.state };
+        },
+      );
+    },
+
+    prepareDelivery(
+      credential: string,
+      organizationId: string,
+      campaignId: string,
+      body: { recipientId: string; deliveryId: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const result = await repository.prepareCampaignDelivery(sql, {
+            organizationId,
+            campaignId,
+            recipientId: body.recipientId,
+            deliveryId: body.deliveryId,
+          });
+          const row = result.rows[0];
+          if (
+            !row ||
+            row.delivery_id !== body.deliveryId ||
+            !['queued', 'suppressed'].includes(row.delivery_state)
+          ) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The campaign delivery decision could not be verified.',
+            );
+          }
+          return {
+            deliveryId: row.delivery_id,
+            state: row.delivery_state,
+            providerAccepted: false as const,
+          };
+        },
+        organizationId,
+      );
+    },
   };
 }
