@@ -62,4 +62,12 @@ jobs:
       - name: Build and check generated artifacts
         run: npm run build
       - run: npm test
+      - name: Authenticated API foundation workflows
+        env:
+          CI: 'true'
+          BECOMUNA_DISPOSABLE: '1'
+          BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: npm run test:integration
+      - run: npm run architecture:check
+      - run: npm run foundation:accept
       - run: npm run smoke

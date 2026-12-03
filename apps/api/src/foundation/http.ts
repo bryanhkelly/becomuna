@@ -1,0 +1,149 @@
+import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
+import { ApiError } from './errors.js';
+
+export const errorSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['code', 'message', 'correlationId'],
+  properties: {
+    code: { type: 'string' },
+    message: { type: 'string' },
+    correlationId: { type: 'string' },
+    details: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        fields: {
+          type: 'object',
+          additionalProperties: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+        },
+      },
+    },
+  },
+} as const;
+
+const uuidPattern =
+  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+export const uuidSchema = {
+  type: 'string',
+  pattern: uuidPattern.source,
+} as const;
+
+export const pageQuerySchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    limit: { type: 'integer', minimum: 1, maximum: 99 },
+    cursor: { type: 'string', minLength: 1, maxLength: 200 },
+  },
+} as const;
+
+export function encodeCursor(id: string): string {
+  return Buffer.from(id, 'utf8').toString('base64url');
+}
+
+export function decodeCursor(cursor: string): string {
+  let decoded = '';
+  try {
+    decoded = Buffer.from(cursor, 'base64url').toString('utf8');
+  } catch {
+    decoded = '';
+  }
+  if (!uuidPattern.test(decoded)) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'The request could not be validated.',
+      {
+        fields: { cursor: ['must be an opaque cursor'] },
+      },
+    );
+  }
+  return decoded;
+}
+
+export function pageOf<T>(
+  rows: T[],
+  limit: number,
+  cursorOf: (row: T) => string,
+): { items: T[]; nextCursor: string | null } {
+  const items = rows.slice(0, limit);
+  const last = items[items.length - 1];
+  const nextCursor =
+    rows.length > limit && last ? encodeCursor(cursorOf(last)) : null;
+  return { items, nextCursor };
+}
+
+export function limitOf(value: unknown, fallback = 50): number {
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    return fallback;
+  }
+  return Math.min(99, Math.max(1, value));
+}
+
+export function sendError(
+  reply: FastifyReply,
+  request: FastifyRequest,
+  error: ApiError,
+): FastifyReply {
+  return reply.status(error.statusCode).send({
+    code: error.code,
+    message: error.message,
+    correlationId: request.id,
+    ...(error.details ? { details: error.details } : {}),
+  });
+}
+
+export function installErrorHandler(
+  handler: (
+    error: FastifyError,
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) => void,
+): typeof handler {
+  return handler;
+}
+
+export function validationFields(
+  error: FastifyError,
+): Record<string, string[]> | undefined {
+  const entries = error.validation;
+  if (!entries || entries.length === 0) {
+    return undefined;
+  }
+  const fields: Record<string, string[]> = {};
+  for (const entry of entries) {
+    const path =
+      typeof entry.instancePath === 'string' && entry.instancePath.length > 1
+        ? entry.instancePath.slice(1).replaceAll('/', '.')
+        : 'request';
+    const current = fields[path] ?? [];
+    current.push(entry.message ?? 'is invalid');
+    fields[path] = current;
+  }
+  return fields;
+}
+
+export function numericText(value: unknown): string {
+  if (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value)) {
+    return value;
+  }
+  throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+}
+
+export function instant(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+  if (typeof value === 'string') {
+    return new Date(value).toISOString();
+  }
+  throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+}

@@ -40,11 +40,8 @@ try {
   assert.deepEqual(liveness.data, { status: 'ok' });
 
   const readiness = await client.GET('/api/v1/health/ready');
-  assert.equal(readiness.response.status, 200);
-  assert.deepEqual(readiness.data, {
-    status: 'ready',
-    dependencies: [],
-  });
+  assert.equal(readiness.response.status, 503);
+  assert.equal(readiness.error?.status, 'unavailable');
   process.stdout.write('API and generated SDK smoke passed.\n');
 } finally {
   child.kill('SIGTERM');

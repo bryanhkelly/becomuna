@@ -1,0 +1,102 @@
+import type { FastifyInstance } from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import {
+  errorSchema,
+  pageQuerySchema,
+  uuidSchema,
+} from '../../foundation/http.js';
+import { createCommerceService } from './service.js';
+
+const collection = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items', 'nextCursor'],
+  properties: {
+    items: {
+      type: 'array',
+      items: { type: 'object', additionalProperties: true },
+    },
+    nextCursor: { type: 'string', nullable: true },
+  },
+} as const;
+
+export function registerCommerceRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createCommerceService(database);
+  app.get(
+    '/api/v1/invoices',
+    {
+      schema: {
+        operationId: 'listInvoices',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) =>
+      service.invoices(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
+    '/api/v1/invoices/:invoiceId',
+    {
+      schema: {
+        operationId: 'getInvoice',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['invoiceId'],
+          properties: { invoiceId: uuidSchema },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { invoiceId: string };
+      return service.invoice(
+        bearerCredential(request.headers.authorization),
+        params.invoiceId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/invoices',
+    {
+      schema: {
+        operationId: 'listOrganizationInvoices',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId'],
+          properties: { organizationId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) => {
+      const params = request.params as { organizationId: string };
+      return service.organizationInvoices(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+}

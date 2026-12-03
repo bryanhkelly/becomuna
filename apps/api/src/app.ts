@@ -1,15 +1,30 @@
 import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
-import type { Config } from './config.js';
+import { identityConfigured, type Config } from './config.js';
+import {
+  createDatabase,
+  emptyDatabase,
+  type Database,
+} from './foundation/database.js';
+import { ApiError } from './foundation/errors.js';
+import { validationFields } from './foundation/http.js';
+import {
+  createIdentityVerifier,
+  type IdentityVerifier,
+} from './foundation/identity.js';
+import { registerCommerceRoutes } from './modules/commerce/routes.js';
+import { registerConferenceRoutes } from './modules/conferences/routes.js';
+import { registerIdentityRoutes } from './modules/identity/routes.js';
+import { createIdentityService } from './modules/identity/service.js';
+import { registerInstructionRoutes } from './modules/instruction/routes.js';
+import { registerLearningRoutes } from './modules/learning/routes.js';
 
 const healthResponseSchema = {
   type: 'object',
   additionalProperties: false,
   required: ['status'],
-  properties: {
-    status: { type: 'string', enum: ['ok'] },
-  },
+  properties: { status: { type: 'string', enum: ['ok'] } },
 } as const;
 
 const readyResponseSchema = {
@@ -17,15 +32,66 @@ const readyResponseSchema = {
   additionalProperties: false,
   required: ['status', 'dependencies'],
   properties: {
-    status: { type: 'string', enum: ['ready'] },
+    status: { type: 'string', enum: ['ready', 'unavailable'] },
     dependencies: {
       type: 'array',
-      items: { type: 'object', additionalProperties: true },
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['name', 'state'],
+        properties: {
+          name: { type: 'string' },
+          state: { type: 'string' },
+        },
+      },
     },
   },
 } as const;
 
-export async function createApp(config: Config): Promise<FastifyInstance> {
+const errorSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['code', 'message', 'correlationId'],
+  properties: {
+    code: { type: 'string' },
+    message: { type: 'string' },
+    correlationId: { type: 'string' },
+    details: { type: 'object', additionalProperties: true },
+  },
+} as const;
+
+export interface AppOverrides {
+  database?: Database;
+  verifier?: IdentityVerifier;
+}
+
+export async function createApp(
+  config: Config,
+  overrides: AppOverrides = {},
+): Promise<FastifyInstance> {
+  const database =
+    overrides.database ??
+    (config.DATABASE_URL
+      ? createDatabase({
+          connectionString: config.DATABASE_URL,
+          runtimeRole: config.RUNTIME_ROLE,
+          appRole: config.APP_ROLE,
+          poolMax: config.DB_POOL_MAX,
+          ...(config.DATABASE_NAME
+            ? { databaseName: config.DATABASE_NAME }
+            : {}),
+        })
+      : emptyDatabase());
+  const verifier =
+    overrides.verifier ??
+    (identityConfigured(config)
+      ? createIdentityVerifier({
+          issuer: config.OIDC_ISSUER,
+          audience: config.OIDC_AUDIENCE,
+          jwksUri: config.OIDC_JWKS_URI,
+        })
+      : undefined);
+
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
@@ -34,9 +100,16 @@ export async function createApp(config: Config): Promise<FastifyInstance> {
         'req.headers.cookie',
         'request.headers.authorization',
         'request.headers.cookie',
+        'req.body.idToken',
+        'request.body.idToken',
       ],
     },
     genReqId: () => randomUUID(),
+    ajv: { customOptions: { removeAdditional: false } },
+  });
+
+  app.addHook('onClose', async () => {
+    await database.close();
   });
 
   await app.register(swagger, {
@@ -44,10 +117,26 @@ export async function createApp(config: Config): Promise<FastifyInstance> {
       openapi: '3.1.0',
       info: {
         title: 'Becomuna API',
-        version: '0.0.0',
-        description: 'Engineering foundation only; no business operations.',
+        version: '1.0.0',
+        description:
+          'API foundation. Reference workflows are the first application-consumable contracts.',
       },
-      tags: [{ name: 'Health', description: 'Process liveness and readiness' }],
+      tags: [
+        { name: 'Health', description: 'Process liveness and readiness' },
+        { name: 'Identity', description: 'Session and represented context' },
+        { name: 'Instruction', description: 'Classes, roster and schedule' },
+        {
+          name: 'Learning',
+          description: 'Assignments, submissions and released grades',
+        },
+        { name: 'Conferences', description: 'Authorized conference booking' },
+        { name: 'Commerce', description: 'Scoped invoice reads' },
+      ],
+      components: {
+        securitySchemes: {
+          bearerAuth: { type: 'http', scheme: 'bearer' },
+        },
+      },
     },
   });
 
@@ -58,27 +147,46 @@ export async function createApp(config: Config): Promise<FastifyInstance> {
       /^[A-Za-z0-9._:-]{1,128}$/.test(suppliedRequestId)
         ? suppliedRequestId
         : request.id;
-
     request.id = requestId;
     reply.header('x-request-id', requestId);
   });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
+    if (error instanceof ApiError) {
+      return reply.status(error.statusCode).send({
+        code: error.code,
+        message: error.message,
+        correlationId: request.id,
+        ...(error.details ? { details: error.details } : {}),
+      });
+    }
     if (error.validation) {
       request.log.warn({ error }, 'Request validation failed');
+      const fields = validationFields(error);
       return reply.status(400).send({
         code: 'invalid_request',
         message: 'The request could not be validated.',
         correlationId: request.id,
+        ...(fields ? { details: { fields } } : {}),
       });
     }
-
+    if (error.statusCode === 429) {
+      return reply.status(429).send({
+        code: 'rate_limited',
+        message: 'The request was rate limited.',
+        correlationId: request.id,
+      });
+    }
     request.log.error({ error }, 'Unhandled request failure');
-    return reply.status(500).send({
-      code: 'internal_error',
-      message: 'An unexpected error occurred.',
-      correlationId: request.id,
-    });
+    return reply
+      .status(
+        error.statusCode && error.statusCode < 500 ? error.statusCode : 500,
+      )
+      .send({
+        code: 'internal_error',
+        message: 'An unexpected error occurred.',
+        correlationId: request.id,
+      });
   });
 
   app.get(
@@ -88,9 +196,7 @@ export async function createApp(config: Config): Promise<FastifyInstance> {
         operationId: 'getLiveness',
         summary: 'Report process liveness',
         tags: ['Health'],
-        response: {
-          200: healthResponseSchema,
-        },
+        response: { 200: healthResponseSchema },
       },
     },
     () => ({ status: 'ok' as const }),
@@ -103,15 +209,39 @@ export async function createApp(config: Config): Promise<FastifyInstance> {
         operationId: 'getReadiness',
         summary: 'Report process readiness',
         description:
-          'Setup has no external runtime dependencies yet. Future required dependencies must participate in this check.',
+          'Readiness fails when the restricted database or identity verifier is not available. Liveness does not call either dependency.',
         tags: ['Health'],
         response: {
           200: readyResponseSchema,
+          503: readyResponseSchema,
+          500: errorSchema,
         },
       },
     },
-    () => ({ status: 'ready' as const, dependencies: [] }),
+    async (_request, reply) => {
+      const databaseReady = await database.readiness();
+      const identityReady = Boolean(verifier);
+      const dependencies = [
+        { name: 'database', state: databaseReady.ok ? 'ready' : 'unavailable' },
+        {
+          name: 'identity',
+          state: identityReady ? 'configured' : 'unavailable',
+        },
+      ];
+      if (!databaseReady.ok || !identityReady) {
+        return reply
+          .status(503)
+          .send({ status: 'unavailable' as const, dependencies });
+      }
+      return { status: 'ready' as const, dependencies };
+    },
   );
+
+  registerIdentityRoutes(app, createIdentityService(database, verifier));
+  registerInstructionRoutes(app, database);
+  registerLearningRoutes(app, database);
+  registerConferenceRoutes(app, database);
+  registerCommerceRoutes(app, database);
 
   return app;
 }

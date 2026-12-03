@@ -1,0 +1,84 @@
+import type { QueryResultRow } from 'pg';
+import type { Sql } from '../../foundation/database.js';
+
+export interface ClassRow extends QueryResultRow {
+  id: string;
+  title: string;
+  state: string;
+  delivery_mode: string;
+  starts_at: Date | null;
+  ends_at: Date | null;
+}
+
+export interface AccessRow extends QueryResultRow {
+  class_id: string;
+  title: string;
+  state: string;
+  delivery_mode: string;
+  as_teacher: boolean;
+  as_learner: boolean;
+}
+
+export interface RosterRow extends QueryResultRow {
+  id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  state: string;
+  credit_mode: string;
+}
+
+export interface ScheduleRow extends QueryResultRow {
+  id: string;
+  state: string;
+  delivery_mode: string;
+  event_title: string | null;
+  scheduled_start: Date | null;
+  scheduled_end: Date | null;
+}
+
+export function teachingClasses(sql: Sql, limit: number, after: string | null) {
+  return sql.query<ClassRow>(
+    `SELECT class_id AS id, title, state, delivery_mode, starts_at, ends_at
+     FROM becomuna_auth.my_teaching_classes($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function learningClasses(sql: Sql, limit: number, after: string | null) {
+  return sql.query<ClassRow & { enrollment_id: string }>(
+    `SELECT class_enrollment_id AS enrollment_id, class_id AS id, title,
+            enrollment_state AS state, delivery_mode, starts_at, ends_at
+     FROM becomuna_auth.my_classes($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function classAccess(sql: Sql, classId: string) {
+  return sql.query<AccessRow>(
+    `SELECT class_id, title, state, delivery_mode, as_teacher, as_learner
+     FROM becomuna_auth.class_access($1)`,
+    [classId],
+  );
+}
+
+export function roster(
+  sql: Sql,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<RosterRow>(
+    `SELECT class_enrollment_id AS id, person_id, given_name, family_name, state, credit_mode
+     FROM becomuna_auth.class_roster($1, $2, $3)`,
+    [classId, limit, after],
+  );
+}
+
+export function schedule(sql: Sql, classId: string) {
+  return sql.query<ScheduleRow>(
+    `SELECT session_id AS id, state, delivery_mode, event_title, scheduled_start, scheduled_end
+     FROM becomuna_auth.class_schedule_upcoming($1, 4)`,
+    [classId],
+  );
+}

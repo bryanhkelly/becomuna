@@ -20,7 +20,12 @@ const migration = fileURLToPath(
     import.meta.url,
   ),
 );
-
+const forward = fileURLToPath(
+  new URL(
+    '../packages/database/schema/migrations/0002-api-foundation.sql',
+    import.meta.url,
+  ),
+);
 const model = fileURLToPath(
   new URL('../packages/database/model/logical-model.json', import.meta.url),
 );
@@ -29,50 +34,73 @@ const schema = fileURLToPath(
 );
 const digest = (path) =>
   createHash('sha256').update(readFileSync(path)).digest('hex');
-const expectedModelDigest = digest(model);
-const expectedSchemaDigest = digest(schema);
+const modelDigest = digest(model);
+const schemaDigest = digest(schema);
+const baselineModel =
+  'e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8';
+const baselineSchema =
+  '3b222904f400509731b68871c8216ae5675b4dd6a2068553c1ca4623e5b30192';
 
-const result = spawnSync(
-  'psql',
-  [databaseUrl, '-v', 'ON_ERROR_STOP=1', '-f', migration],
-  { stdio: 'inherit' },
-);
+const runPsql = (args) => {
+  const result = spawnSync('psql', args, { stdio: 'inherit' });
+  if (result.error) {
+    throw result.error;
+  }
+  if (result.status !== 0) {
+    process.exit(result.status ?? 1);
+  }
+};
 
-if (result.error) {
-  throw result.error;
-}
-if (result.status !== 0) {
-  process.exitCode = result.status ?? 1;
-} else {
-  const verification = spawnSync(
+runPsql([databaseUrl, '-v', 'ON_ERROR_STOP=1', '-f', migration]);
+
+const query = (sql) => {
+  const result = spawnSync(
     'psql',
-    [
-      databaseUrl,
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-X',
-      '-At',
-      '-c',
-      `SELECT version, model_sha256, schema_sha256 FROM becomuna_migration_history WHERE version = '0001-v047';`,
-    ],
+    [databaseUrl, '-v', 'ON_ERROR_STOP=1', '-X', '-At', '-c', sql],
     { encoding: 'utf8' },
   );
-  if (verification.error) {
-    throw verification.error;
+  if (result.error) {
+    throw result.error;
   }
-  if (verification.status !== 0) {
-    process.stderr.write(verification.stderr);
-    process.exitCode = verification.status ?? 1;
-  } else {
-    const expected = `0001-v047|${expectedModelDigest}|${expectedSchemaDigest}`;
-    const actual = verification.stdout.trim();
-    if (actual !== expected) {
-      throw new Error(
-        `Migration history mismatch: expected ${expected}, received ${actual}`,
-      );
-    }
-    process.stdout.write(
-      `migration history verified ${expectedModelDigest.slice(0, 12)}/${expectedSchemaDigest.slice(0, 12)}\n`,
-    );
+  if (result.status !== 0) {
+    process.stderr.write(result.stderr ?? '');
+    process.exit(result.status ?? 1);
   }
+  return result.stdout.trim();
+};
+
+const baseline = query(
+  `SELECT version, model_sha256, schema_sha256 FROM becomuna_migration_history WHERE version = '0001-v047';`,
+);
+const expectedBaseline = `0001-v047|${baselineModel}|${baselineSchema}`;
+if (baseline !== expectedBaseline) {
+  throw new Error(
+    `Baseline ledger mismatch: expected ${expectedBaseline}, received ${baseline}`,
+  );
 }
+
+runPsql([
+  databaseUrl,
+  '-v',
+  'ON_ERROR_STOP=1',
+  '-v',
+  `model_sha256=${modelDigest}`,
+  '-v',
+  `schema_sha256=${schemaDigest}`,
+  '-f',
+  forward,
+]);
+
+const foundation = query(
+  `SELECT version, model_sha256, schema_sha256 FROM becomuna_migration_history WHERE version = '0002-api-foundation';`,
+);
+const expectedFoundation = `0002-api-foundation|${modelDigest}|${schemaDigest}`;
+if (foundation !== expectedFoundation) {
+  throw new Error(
+    `Foundation ledger mismatch: expected ${expectedFoundation}, received ${foundation}`,
+  );
+}
+
+process.stdout.write(
+  `migration history verified baseline ${baselineSchema.slice(0, 12)} and foundation ${schemaDigest.slice(0, 12)}\n`,
+);

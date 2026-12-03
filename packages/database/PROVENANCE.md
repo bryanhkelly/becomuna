@@ -13,3 +13,5 @@
 - Older databases were not overwritten or deleted.
 
 The initial migration file and runner retain the deployed migration ID and exact hashes. The revised migration guard passed fresh-database and history verification in Becomuna root CI [47118632068](https://github.com/bryanhkelly/becomuna/actions/runs/47118632068). It has not been re-executed against the already migrated live development database. Production authorization acceptance remains open.
+
+API foundation migration `0002-api-foundation` adds security-definer session and projection functions. It does not change the logical-model hash or the `0001-v047` ledger row. The compiled schema digest changes because those functions are part of `schema.sql`; a fresh `0001` apply still records the historical digest above, and `0002` records the current digest. `0002` has not been applied to live `becomuna_v1`.

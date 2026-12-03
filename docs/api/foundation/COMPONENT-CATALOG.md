@@ -1,0 +1,11 @@
+# Component catalog
+
+`component-registry.json` is the inventory. This page is the readable view of the same ids. `scripts/check-foundation-registry.mjs` rejects a tier that disagrees with API-FND-001.
+
+Required components CORE-01 through CORE-09, AUTH-01 through AUTH-08, DATA-01, DATA-03, DATA-04, REL-01, REL-02, and TEST-01 through TEST-08 are verified by the unit tests, the reference-workflow test, or the architecture and contract commands.
+
+BIZ-01 through BIZ-05 are the scheduling, capacity, revision, evidence, and money slices those workflows use. DATA-02 is implemented only as the published query parameters.
+
+DATA-05 through DATA-07, BIZ-06 through BIZ-08, and PLAT-01 through PLAT-06 stay deferred. They have no routes. The acceptance check fails if OpenAPI grows a tasks, notifications, files, search, preferences, or geography path.
+
+AUTH-01 is verified with `verification_mode: test-issuer`. The verifier is `jose` `jwtVerify` with the configured issuer, audience, and JWKS URI. The test issuer is not a second verification path and is not a production issuer.

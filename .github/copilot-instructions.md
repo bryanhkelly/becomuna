@@ -9,3 +9,5 @@
 - Do not introduce Sections, invented Class Versions, separate noncredit enrollment/gradebook architecture, or legacy compatibility layers.
 - Establish authorization and tenant isolation with non-owner roles and negative cases; enabled RLS alone is not proof.
 - Continue independent setup work through blocked dependencies, and mark blockers with evidence rather than silently accepting them.
+- The API foundation is the only HTTP mutation boundary. Add a business operation by following `docs/api/foundation/MODULE-TEMPLATE.md`: one module, repositories that call approved database functions, and a generated SDK contract. Do not add a second client, a Brentwood import in the API or SDK, or a route for a deferred platform component.
+- Protected reads and writes run in one transaction as `becomuna_api_runtime`, `SET LOCAL ROLE becomuna_app`, with the actor taken from the verified session. Do not query protected data on the pool connection.

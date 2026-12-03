@@ -1,0 +1,12 @@
+source,item,disposition,reason
+can-os cfd7346,pre-OpenAPI HTTP handlers,retired,Replaced by the code-first Fastify contract and generated SDK
+can-os f31dfc8,executable OpenAPI and openapi-fetch client,kept,One document and one createBecomunaClient
+can-os f31dfc8,browser OpenAPI projection and second client,retired,A second SDK would split the contract
+can-os e8a513c,FullFlow runners and branch triggers,retired,The final CAN OS commit already removed them
+can-os e8a513c,native Class credit and noncredit enrollment,kept,class_enrollments.credit_mode stays on the same class
+becomuna schema,Sections and Class Versions,retired,Retirement register forbids restoring them
+becomuna schema,authorization and command functions,kept,API commands call the existing functions
+neon becomuna_v1,0001-v047 ledger hashes,kept,Historical checksums stay immutable
+neon becomuna_v1,0002-api-foundation,not applied,No live database credential in this environment
+brentwood c47d407,design-system package,kept outside API,Web consumes the tarball; API and SDK do not import it
+brentwood c47d407,screen components,not started,Foundation stops at application-consumable contracts
