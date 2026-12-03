@@ -1,0 +1,174 @@
+import { spawnSync } from 'node:child_process';
+import process from 'node:process';
+import { fileURLToPath, URL } from 'node:url';
+
+const fresh = 'becomuna_test_migrate_fresh';
+const upgraded = 'becomuna_test_migrate_upgrade';
+const compiled = 'becomuna_test_migrate_compiled';
+const forbidden = new Set([
+  'becomuna_v1',
+  'becomuna_dev',
+  'becomuna_integration',
+]);
+for (const name of [fresh, upgraded, compiled]) {
+  if (forbidden.has(name) || !name.startsWith('becomuna_test_')) {
+    throw new Error(`Refusing database ${name}`);
+  }
+}
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const artifact = fileURLToPath(
+  new URL(
+    '../packages/database/schema/migrations/0001-v047-schema.sql',
+    import.meta.url,
+  ),
+);
+const schema = fileURLToPath(
+  new URL('../packages/database/schema/schema.sql', import.meta.url),
+);
+
+const psql = (database, args) => {
+  if (process.env['BECOMUNA_ADMIN_URL']) {
+    const url = new URL(process.env['BECOMUNA_ADMIN_URL']);
+    url.pathname = `/${database}`;
+    const result = spawnSync(
+      'psql',
+      ['-v', 'ON_ERROR_STOP=1', '-X', '-d', url.toString(), ...args],
+      {
+        encoding: 'utf8',
+      },
+    );
+    if (result.status !== 0) {
+      throw new Error(result.stderr || `psql failed for ${database}`);
+    }
+    return result.stdout;
+  }
+  const result = spawnSync(
+    'sudo',
+    [
+      '-u',
+      'postgres',
+      'psql',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-d',
+      database,
+      ...args,
+    ],
+    { encoding: 'utf8' },
+  );
+  if (result.status !== 0) {
+    throw new Error(result.stderr || `psql failed for ${database}`);
+  }
+  return result.stdout;
+};
+
+const recreate = (name) => {
+  psql('postgres', ['-c', `DROP DATABASE IF EXISTS ${name} WITH (FORCE)`]);
+  psql('postgres', ['-c', `CREATE DATABASE ${name}`]);
+};
+
+const migrate = (name) => {
+  const url = process.env['BECOMUNA_ADMIN_URL']
+    ? new URL(process.env['BECOMUNA_ADMIN_URL'])
+    : new URL(`postgresql:///${name}`);
+  url.pathname = `/${name}`;
+  const result = spawnSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: url.toString(),
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+  });
+  if (result.status !== 0) {
+    throw new Error(result.stderr || result.stdout || 'migration failed');
+  }
+  return result.stdout;
+};
+
+const catalog = (name) =>
+  psql(name, [
+    '-At',
+    '-c',
+    `SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')=' || md5(p.prosrc)
+     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'becomuna_auth'
+     ORDER BY 1`,
+  ]).trim();
+
+recreate(fresh);
+const first = migrate(fresh);
+if (
+  !first.includes('applied 0001-v047') ||
+  !first.includes('applied 0002-api-foundation')
+) {
+  throw new Error(`fresh migration did not apply both versions:\n${first}`);
+}
+const second = migrate(fresh);
+if (
+  !second.includes('skipped 0001-v047') ||
+  !second.includes('skipped 0002-api-foundation')
+) {
+  throw new Error(`second migration did not skip both versions:\n${second}`);
+}
+psql(fresh, [
+  '-c',
+  `UPDATE becomuna_migration_history SET schema_sha256 = 'tampered' WHERE version = '0002-api-foundation'`,
+]);
+let rejected = false;
+try {
+  migrate(fresh);
+} catch (error) {
+  rejected = String(error).includes('checksum mismatch');
+}
+if (!rejected) {
+  throw new Error(
+    'A tampered 0002 checksum was not rejected before execution.',
+  );
+}
+
+recreate(upgraded);
+psql(upgraded, ['-f', artifact]);
+psql(upgraded, [
+  '-c',
+  `CREATE TABLE public.becomuna_migration_history (
+     version text PRIMARY KEY,
+     model_sha256 text NOT NULL,
+     schema_sha256 text NOT NULL,
+     applied_at timestamptz NOT NULL DEFAULT now(),
+     applied_by text NOT NULL DEFAULT current_user
+   );
+   INSERT INTO public.becomuna_migration_history(version, model_sha256, schema_sha256)
+   VALUES (
+     '0001-v047',
+     'e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8',
+     '3b222904f400509731b68871c8216ae5675b4dd6a2068553c1ca4623e5b30192'
+   );`,
+]);
+const upgrade = migrate(upgraded);
+if (
+  !upgrade.includes('skipped 0001-v047') ||
+  !upgrade.includes('applied 0002-api-foundation')
+) {
+  throw new Error(
+    `upgrade did not apply only the forward migration:\n${upgrade}`,
+  );
+}
+
+recreate(compiled);
+psql(compiled, ['-f', schema]);
+
+const freshCatalog = catalog(fresh);
+const upgradeCatalog = catalog(upgraded);
+const compiledCatalog = catalog(compiled);
+if (freshCatalog !== upgradeCatalog || freshCatalog !== compiledCatalog) {
+  throw new Error(
+    'Fresh, upgraded, and compiled authorization catalogs differ.',
+  );
+}
+process.stdout.write(
+  'Fresh installation, historical upgrade, and compiled catalog match.\n',
+);

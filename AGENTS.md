@@ -1,0 +1,10 @@
+# Becomuna agent notes
+
+The API foundation in `docs/api/foundation/` is the current backend standard.
+
+- Extend `apps/api` through a module that follows `MODULE-TEMPLATE.md`.
+- Keep one generated SDK in `packages/sdk`.
+- Call database commands through the transaction boundary in `apps/api/src/foundation/database.ts`.
+- Leave deferred platform components unregistered.
+- Do not apply migrations to `becomuna_v1` without an approved isolated target and `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`.
+- Disposable tests require `BECOMUNA_DISPOSABLE=1`.

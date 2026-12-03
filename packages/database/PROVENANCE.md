@@ -13,3 +13,5 @@
 - Older databases were not overwritten or deleted.
 
 The initial migration file and runner retain the deployed migration ID and exact hashes. The revised migration guard passed fresh-database and history verification in Becomuna root CI [47118632068](https://github.com/bryanhkelly/becomuna/actions/runs/47118632068). It has not been re-executed against the already migrated live development database. Production authorization acceptance remains open.
+
+API foundation migration `0002-api-foundation` adds security-definer session, workspace, and projection functions. It does not change the logical-model hash or the `0001-v047` ledger row. Fresh installation applies the immutable historical schema artifact and then `api_foundation.sql`. `0002` records the sha256 of that executed file, `0a500e5bd29aa9a4a74ecb575627d9852176e06daec7310de48d6057c97cd059`, not the compiled `schema.sql` digest. On December 3, 2026, the corrected migration was verified on branch `br-wispy-silence-bewrqjpq` and then applied to primary `becomuna_v1`. That is a schema migration, not production acceptance.

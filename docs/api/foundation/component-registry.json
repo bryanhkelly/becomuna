@@ -1,0 +1,912 @@
+{
+  "assignment": "API-FND-001",
+  "revision": "1.1",
+  "components": [
+    {
+      "id": "CORE-01",
+      "name": "Configuration",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/config.ts",
+      "public_contracts": ["typed startup configuration"],
+      "dependency_ids": [],
+      "consumers": ["apps/api/src/app.ts"],
+      "test_refs": ["apps/api/tests/foundation.test.ts"],
+      "evidence_ref": "apps/api/tests/foundation.test.ts",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "fails closed when production identity"
+      }
+    },
+    {
+      "id": "CORE-02",
+      "name": "Database pool",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/foundation/database.ts",
+      "public_contracts": ["restricted runtime login and bounded pool"],
+      "dependency_ids": ["CORE-01"],
+      "consumers": ["apps/api/src/app.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "poolMax: 1"
+      }
+    },
+    {
+      "id": "CORE-03",
+      "name": "Transaction manager",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/foundation/database.ts",
+      "public_contracts": ["one connection, local role, actor GUC, release"],
+      "dependency_ids": ["CORE-02"],
+      "consumers": ["apps/api/src/foundation/context.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "current_setting('becomuna.actor_person_id', true)"
+      }
+    },
+    {
+      "id": "CORE-04",
+      "name": "Module composition",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/app.ts",
+      "public_contracts": ["one Fastify host and explicit module registration"],
+      "dependency_ids": ["CORE-01", "CORE-05"],
+      "consumers": ["apps/api/src/modules/identity/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "/api/v1/health/live"
+      }
+    },
+    {
+      "id": "CORE-05",
+      "name": "Error translation",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/foundation/errors.ts",
+      "public_contracts": ["code, message, correlationId"],
+      "dependency_ids": ["CORE-04"],
+      "consumers": ["apps/api/src/modules/learning/service.ts"],
+      "test_refs": [
+        "apps/api/tests/foundation.test.ts",
+        "apps/api/tests/integration/reference-workflows.test.ts"
+      ],
+      "evidence_ref": "apps/api/tests/foundation.test.ts",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "conflict_revision"
+      }
+    },
+    {
+      "id": "CORE-06",
+      "name": "Validation and DTOs",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/foundation/http.ts",
+      "public_contracts": ["uuid, cursor, decimal text, instants"],
+      "dependency_ids": ["CORE-05"],
+      "consumers": ["apps/api/src/modules/learning/routes.ts"],
+      "test_refs": [
+        "apps/api/tests/foundation.test.ts",
+        "apps/api/tests/integration/reference-workflows.test.ts"
+      ],
+      "evidence_ref": "apps/api/tests/foundation.test.ts",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "decodeCursor"
+      }
+    },
+    {
+      "id": "CORE-07",
+      "name": "Contract registration",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "packages/contracts/openapi/openapi.json",
+      "public_contracts": ["operationIds and bearer security"],
+      "dependency_ids": ["CORE-04"],
+      "consumers": ["packages/sdk/src/index.ts"],
+      "test_refs": ["packages/contracts/scripts/generate-contract.mjs"],
+      "evidence_ref": "packages/contracts/scripts/generate-contract.mjs",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "OpenAPI drift detected"
+      }
+    },
+    {
+      "id": "CORE-08",
+      "name": "Observability",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/app.ts",
+      "public_contracts": ["correlation id and authorization redaction"],
+      "dependency_ids": ["CORE-04", "AUTH-01"],
+      "consumers": ["packages/sdk/src/index.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "createBecomunaClient"
+      }
+    },
+    {
+      "id": "CORE-09",
+      "name": "Health and readiness",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/app.ts",
+      "public_contracts": [
+        "liveness independent of dependencies; readiness 503 or 200"
+      ],
+      "dependency_ids": ["CORE-02", "AUTH-01"],
+      "consumers": ["apps/api/src/app.ts"],
+      "test_refs": [
+        "apps/api/tests/integration/reference-workflows.test.ts",
+        "apps/api/tests/health.test.ts"
+      ],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "status, 'ready'"
+      }
+    },
+    {
+      "id": "AUTH-01",
+      "name": "Identity verification",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/foundation/identity.ts",
+      "public_contracts": [
+        "RS256 jwtVerify against configured issuer, audience and JWKS"
+      ],
+      "dependency_ids": ["CORE-01"],
+      "consumers": ["apps/api/src/modules/identity/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "test-issuer",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "Live identity provider credentials are not configured. Verification uses the production jwtVerify path against an isolated issuer.",
+      "evidence": {
+        "contains": "https://identity.test.becomuna.local"
+      }
+    },
+    {
+      "id": "AUTH-02",
+      "name": "Account binding",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "packages/database/schema/api_foundation.sql",
+      "public_contracts": ["issuer and subject bind an active account"],
+      "dependency_ids": ["AUTH-01", "DATA-01"],
+      "consumers": ["apps/api/src/modules/identity/repository.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "/api/v1/auth/sessions"
+      }
+    },
+    {
+      "id": "AUTH-03",
+      "name": "Session lifecycle",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/identity",
+      "public_contracts": ["opaque bearer, digest storage, revocation"],
+      "dependency_ids": ["AUTH-02", "AUTH-04"],
+      "consumers": ["apps/api/src/modules/learning/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "selection_required"
+      }
+    },
+    {
+      "id": "AUTH-04",
+      "name": "Context resolution",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/identity",
+      "public_contracts": ["self and delegated representation grants"],
+      "dependency_ids": ["AUTH-02"],
+      "consumers": ["apps/api/src/foundation/context.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "credentialStore"
+      }
+    },
+    {
+      "id": "AUTH-05",
+      "name": "Resource authorization",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "packages/database/schema/security.sql",
+      "public_contracts": ["effective grant and class access"],
+      "dependency_ids": ["AUTH-04", "DATA-04"],
+      "consumers": ["apps/api/src/modules/learning/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "not_found"
+      }
+    },
+    {
+      "id": "AUTH-06",
+      "name": "Delegation and guardian",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/conferences",
+      "public_contracts": [
+        "guardian conference scope and self context for writes"
+      ],
+      "dependency_ids": ["AUTH-03", "AUTH-05"],
+      "consumers": ["apps/api/src/modules/conferences/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "context_required"
+      }
+    },
+    {
+      "id": "AUTH-07",
+      "name": "Database actor assertion",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/foundation/database.ts",
+      "public_contracts": [
+        "transaction-local actor and post-commit leak check"
+      ],
+      "dependency_ids": ["CORE-03", "AUTH-02"],
+      "consumers": ["apps/api/src/modules/identity/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "becomuna_api_runtime"
+      }
+    },
+    {
+      "id": "AUTH-08",
+      "name": "Security disclosure",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/foundation/errors.ts",
+      "public_contracts": ["404 concealment, 403 known denial, no SQL text"],
+      "dependency_ids": ["CORE-05", "AUTH-05"],
+      "consumers": ["apps/api/src/app.ts"],
+      "test_refs": [
+        "apps/api/tests/foundation.test.ts",
+        "apps/api/tests/integration/reference-workflows.test.ts"
+      ],
+      "evidence_ref": "apps/api/tests/foundation.test.ts",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "identity not bound"
+      }
+    },
+    {
+      "id": "DATA-01",
+      "name": "Pagination",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/foundation/http.ts",
+      "public_contracts": ["items and nextCursor on the ordering key"],
+      "dependency_ids": ["CORE-03"],
+      "consumers": ["apps/api/src/modules/identity/repository.ts"],
+      "test_refs": [
+        "apps/api/tests/foundation.test.ts",
+        "apps/api/tests/integration/reference-workflows.test.ts"
+      ],
+      "evidence_ref": "apps/api/tests/foundation.test.ts",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "prop(learner?.workspace, 'state')"
+      }
+    },
+    {
+      "id": "DATA-02",
+      "name": "Filtering and sorting",
+      "tier": "V",
+      "status": "implemented",
+      "owner_path": "apps/api/src/modules",
+      "public_contracts": ["allowlisted query parameters only"],
+      "dependency_ids": ["DATA-01"],
+      "consumers": ["apps/api/src/modules/learning/routes.ts"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "Only published query parameters are accepted. There is no general filter language."
+    },
+    {
+      "id": "DATA-03",
+      "name": "Scoped lookup",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/modules",
+      "public_contracts": ["domain services resolve only visible resources"],
+      "dependency_ids": ["CORE-06"],
+      "consumers": ["packages/sdk/src/index.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "partial.complete"
+      }
+    },
+    {
+      "id": "DATA-04",
+      "name": "Temporal validity",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "packages/database/schema/api_foundation.sql",
+      "public_contracts": ["database effective dates and UTC instants"],
+      "dependency_ids": ["CORE-03"],
+      "consumers": ["apps/api/src/modules/learning/repository.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "points = 18.5"
+      }
+    },
+    {
+      "id": "DATA-05",
+      "name": "Search",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "DATA-06",
+      "name": "Tagging",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "DATA-07",
+      "name": "Relationships",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "REL-01",
+      "name": "Idempotency",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/foundation/identity.ts",
+      "public_contracts": ["deterministic command ids and database replay"],
+      "dependency_ids": ["AUTH-04", "DATA-04"],
+      "consumers": ["apps/api/src/modules/learning/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "submit-key-01"
+      }
+    },
+    {
+      "id": "REL-02",
+      "name": "Concurrency",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/learning/service.ts",
+      "public_contracts": ["expected head and capacity contention"],
+      "dependency_ids": ["REL-01", "CORE-03"],
+      "consumers": ["apps/api/src/modules/learning/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "grade-key-01"
+      }
+    },
+    {
+      "id": "BIZ-01",
+      "name": "Scheduling",
+      "tier": "V",
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/instruction/repository.ts",
+      "public_contracts": ["upcoming class sessions and conference slots"],
+      "dependency_ids": ["AUTH-05", "DATA-03"],
+      "consumers": ["apps/api/src/modules/instruction/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "REF-01 learner enrollment"
+      }
+    },
+    {
+      "id": "BIZ-02",
+      "name": "Capacity",
+      "tier": "V",
+      "status": "verified",
+      "owner_path": "packages/database/schema/integrity.sql",
+      "public_contracts": ["conference capacity trigger"],
+      "dependency_ids": ["AUTH-05"],
+      "consumers": ["apps/api/src/modules/instruction/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "REF-02 teacher roster"
+      }
+    },
+    {
+      "id": "BIZ-03",
+      "name": "Lifecycle and revisions",
+      "tier": "V",
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/learning",
+      "public_contracts": ["grade expected head and booking replacement"],
+      "dependency_ids": ["REL-02", "AUTH-06"],
+      "consumers": ["apps/api/src/modules/learning/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "REF-03 teacher grading"
+      }
+    },
+    {
+      "id": "BIZ-04",
+      "name": "Audit and provenance",
+      "tier": "V",
+      "status": "verified",
+      "owner_path": "packages/database/schema/security.sql",
+      "public_contracts": [
+        "submission, grade and booking rows remain the evidence"
+      ],
+      "dependency_ids": ["AUTH-06", "REL-01"],
+      "consumers": ["apps/api/src/modules/conferences/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "REF-05 guardian conference"
+      }
+    },
+    {
+      "id": "BIZ-05",
+      "name": "Financial primitives",
+      "tier": "V",
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/commerce",
+      "public_contracts": [
+        "decimal invoice balances from invoice_line_balance"
+      ],
+      "dependency_ids": ["AUTH-05", "DATA-04"],
+      "consumers": ["apps/api/src/modules/commerce/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "REF-06 invoices"
+      }
+    },
+    {
+      "id": "BIZ-06",
+      "name": "Task management",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "BIZ-07",
+      "name": "Requirements and evidence",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "BIZ-08",
+      "name": "Versioned publication",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "PLAT-01",
+      "name": "Notifications",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "PLAT-02",
+      "name": "Email and SMS",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "PLAT-03",
+      "name": "Files",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "PLAT-04",
+      "name": "Background work",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "PLAT-05",
+      "name": "Preferences",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "PLAT-06",
+      "name": "Geography",
+      "tier": "D",
+      "status": "deferred",
+      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
+      "public_contracts": ["deferred"],
+      "dependency_ids": [],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
+      "test_refs": [],
+      "evidence_ref": null,
+      "verification_mode": null,
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": "No HTTP route or service is registered for this deferred component."
+    },
+    {
+      "id": "TEST-01",
+      "name": "Synthetic ecosystem",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "packages/database/schema/fixtures/api_foundation_seed.sql",
+      "public_contracts": ["Harbor and Open Fields in one database"],
+      "dependency_ids": ["DATA-01"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "foundation-test"
+      }
+    },
+    {
+      "id": "TEST-02",
+      "name": "Identity fixtures",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/tests/integration/reference-workflows.test.ts",
+      "public_contracts": [
+        "signed local issuer through the production verifier"
+      ],
+      "dependency_ids": ["TEST-01", "BIZ-01"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "test-issuer",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "REF-04 grade release"
+      }
+    },
+    {
+      "id": "TEST-03",
+      "name": "HTTP and SDK execution",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "packages/sdk/src/index.ts",
+      "public_contracts": ["generated client against a listening host"],
+      "dependency_ids": ["CORE-07", "TEST-02"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "createBecomunaClient"
+      }
+    },
+    {
+      "id": "TEST-04",
+      "name": "Persistence assertions",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/tests/integration/reference-workflows.test.ts",
+      "public_contracts": ["independent psql readback"],
+      "dependency_ids": ["TEST-02"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "permission denied"
+      }
+    },
+    {
+      "id": "TEST-05",
+      "name": "Authorization assertions",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/tests/integration/reference-workflows.test.ts",
+      "public_contracts": ["cross-tenant and role denial"],
+      "dependency_ids": ["CORE-03", "TEST-02"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "race-one-01"
+      }
+    },
+    {
+      "id": "TEST-06",
+      "name": "Contract and build verification",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "package.json",
+      "public_contracts": [
+        "lint, format, typecheck, db:verify, build, test, smoke"
+      ],
+      "dependency_ids": ["TEST-02", "TEST-07"],
+      "consumers": [".github/workflows/ci.yml"],
+      "test_refs": ["package.json"],
+      "evidence_ref": "package.json",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "foundation:accept"
+      }
+    },
+    {
+      "id": "TEST-07",
+      "name": "Architecture verification",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "scripts/check-architecture.mjs",
+      "public_contracts": ["compiler API import rules and fixtures"],
+      "dependency_ids": ["CORE-04"],
+      "consumers": [".github/workflows/ci.yml"],
+      "test_refs": ["scripts/check-architecture.mjs"],
+      "evidence_ref": "scripts/check-architecture.mjs",
+      "verification_mode": "local",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "@architecture-fixture"
+      }
+    },
+    {
+      "id": "TEST-08",
+      "name": "Concurrency verification",
+      "tier": "R",
+      "status": "verified",
+      "owner_path": "apps/api/tests/integration/reference-workflows.test.ts",
+      "public_contracts": [
+        "one booking commits and the contending booking is rejected"
+      ],
+      "dependency_ids": ["TEST-01"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": null,
+      "promotion_reason": null,
+      "limitations": null,
+      "evidence": {
+        "contains": "api_foundation_seed.sql"
+      }
+    }
+  ]
+}

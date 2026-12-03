@@ -1,0 +1,98 @@
+import type { Database } from '../../foundation/database.js';
+import { withPrincipal } from '../../foundation/context.js';
+import { ApiError } from '../../foundation/errors.js';
+import {
+  decodeCursor,
+  instant,
+  limitOf,
+  pageOf,
+} from '../../foundation/http.js';
+import * as repository from './repository.js';
+
+function classItem(row: repository.ClassRow) {
+  return {
+    id: row.id,
+    title: row.title,
+    state: row.state,
+    deliveryMode: row.delivery_mode,
+    startsAt: instant(row.starts_at),
+    endsAt: instant(row.ends_at),
+  };
+}
+
+export function createInstructionService(database: Database) {
+  return {
+    teaching(credential: string, query: { limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.teachingClasses(sql, limit + 1, after);
+        const page = pageOf(rows.rows, limit, (row) => row.id);
+        return {
+          items: page.items.map((row) => classItem(row)),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    learning(credential: string, query: { limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.learningClasses(sql, limit + 1, after);
+        const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
+        return {
+          items: page.items.map((row) => classItem(row)),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    async roster(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const access = await repository.classAccess(sql, classId);
+        const row = access.rows[0];
+        if (!row?.as_teacher) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const rows = await repository.roster(sql, classId, limit + 1, after);
+        const page = pageOf(rows.rows, limit, (item) => item.id);
+        return {
+          items: page.items.map((item) => ({
+            id: item.id,
+            personId: item.person_id,
+            givenName: item.given_name,
+            familyName: item.family_name,
+            state: item.state,
+            creditMode: item.credit_mode,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    schedule(credential: string, classId: string) {
+      return withPrincipal(database, credential, true, async (sql) => {
+        const access = await repository.classAccess(sql, classId);
+        if (!access.rows[0]) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const rows = await repository.schedule(sql, classId);
+        return {
+          items: rows.rows.map((item) => ({
+            id: item.id,
+            state: item.state,
+            deliveryMode: item.delivery_mode,
+            title: item.event_title,
+            startsAt: instant(item.scheduled_start),
+            endsAt: instant(item.scheduled_end),
+          })),
+          nextCursor: null,
+        };
+      });
+    },
+  };
+}

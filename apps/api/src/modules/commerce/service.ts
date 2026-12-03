@@ -1,0 +1,109 @@
+import type { Database } from '../../foundation/database.js';
+import { withPrincipal } from '../../foundation/context.js';
+import { ApiError } from '../../foundation/errors.js';
+import {
+  decodeCursor,
+  instant,
+  limitOf,
+  numericText,
+  pageOf,
+} from '../../foundation/http.js';
+import * as repository from './repository.js';
+
+function money(value: string): string {
+  return numericText(value);
+}
+
+export function createCommerceService(database: Database) {
+  return {
+    invoices(credential: string, query: { limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.myInvoices(sql, limit + 1, after);
+        const page = pageOf(rows.rows, limit, (row) => row.id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.id,
+            issuerId: row.issuer_id,
+            currency: row.currency,
+            state: row.state,
+            issuedAt: instant(row.issued_at),
+            total: money(row.total),
+            allocated: money(row.allocated),
+            outstanding: money(row.outstanding),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    async invoice(credential: string, invoiceId: string) {
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.invoiceDetail(sql, invoiceId);
+        const first = rows.rows[0];
+        if (!first) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return {
+          id: first.invoice_id,
+          issuerId: first.issuer_id,
+          issuerName: first.issuer_name,
+          payerPersonId: first.payer_person_id,
+          payerOrganizationId: first.payer_organization_id,
+          currency: first.currency,
+          state: first.state,
+          issuedAt: instant(first.issued_at),
+          total: money(first.total),
+          allocated: money(first.allocated),
+          outstanding: money(first.outstanding),
+          lines: rows.rows
+            .filter((row) => row.line_id)
+            .map((row) => ({
+              id: row.line_id,
+              description: row.description,
+              amount: row.line_amount === null ? null : money(row.line_amount),
+              allocated:
+                row.line_allocated === null ? null : money(row.line_allocated),
+              outstanding:
+                row.line_outstanding === null
+                  ? null
+                  : money(row.line_outstanding),
+            })),
+        };
+      });
+    },
+    organizationInvoices(
+      credential: string,
+      organizationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.organizationInvoices(
+          sql,
+          organizationId,
+          limit + 1,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.id,
+            issuerId: row.issuer_id,
+            issuerName: row.issuer_name,
+            payerOrganizationId: row.payer_organization_id,
+            payerName: row.payer_name,
+            currency: row.currency,
+            state: row.state,
+            issuedAt: instant(row.issued_at),
+            total: money(row.total),
+            allocated: money(row.allocated),
+            outstanding: money(row.outstanding),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+  };
+}

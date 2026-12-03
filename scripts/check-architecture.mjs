@@ -1,0 +1,175 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, normalize, relative } from 'node:path';
+import process from 'node:process';
+import { fileURLToPath, URL } from 'node:url';
+import ts from 'typescript';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+
+function walk(directory, files = []) {
+  for (const name of readdirSync(directory)) {
+    const path = join(directory, name);
+    if (statSync(path).isDirectory()) {
+      if (
+        name === 'dist' ||
+        name === 'node_modules' ||
+        name === 'architecture'
+      ) {
+        continue;
+      }
+      walk(path, files);
+      continue;
+    }
+    if (
+      name.endsWith('.ts') ||
+      name.endsWith('.tsx') ||
+      name.endsWith('.mjs')
+    ) {
+      files.push(path);
+    }
+  }
+  return files;
+}
+
+function specifierText(node) {
+  if (!node || !ts.isStringLiteral(node.moduleSpecifier)) {
+    return undefined;
+  }
+  return node.moduleSpecifier.text;
+}
+
+function importSpecifiers(filePath, text) {
+  const source = ts.createSourceFile(
+    filePath,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    filePath.endsWith('.mjs') ? ts.ScriptKind.JS : ts.ScriptKind.TS,
+  );
+  const specifiers = [];
+  const visit = (node) => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier
+    ) {
+      const value = specifierText(node);
+      if (value) {
+        specifiers.push(value);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return specifiers;
+}
+
+function resolveSpecifier(filePath, specifier) {
+  if (!specifier.startsWith('.')) {
+    return specifier;
+  }
+  return normalize(join(dirname(filePath), specifier)).replaceAll('\\', '/');
+}
+
+function moduleName(path) {
+  const match = path.match(/\/apps\/api\/src\/modules\/([^/]+)\//);
+  return match?.[1];
+}
+
+function architectureViolations(filePath, text) {
+  const specifiers = importSpecifiers(filePath, text);
+  const problems = [];
+  const currentModule = moduleName(filePath);
+  const foundation = filePath.includes('/apps/api/src/foundation/');
+  const route = filePath.endsWith('/routes.ts');
+  for (const specifier of specifiers) {
+    const resolved = resolveSpecifier(filePath, specifier);
+    const importedModule = moduleName(resolved);
+    if (
+      foundation &&
+      (resolved.includes('/apps/api/src/modules/') ||
+        specifier.includes('/modules/'))
+    ) {
+      problems.push(`${filePath} foundation imports module ${specifier}`);
+    }
+    if (currentModule && importedModule && importedModule !== currentModule) {
+      problems.push(
+        `${filePath} imports private module ${importedModule} via ${specifier}`,
+      );
+    }
+    if (
+      route &&
+      (specifier.includes('repository') ||
+        specifier === 'pg' ||
+        specifier.startsWith('pg/'))
+    ) {
+      problems.push(`${filePath} route imports persistence ${specifier}`);
+    }
+    if (
+      (filePath.includes('/apps/api/') ||
+        filePath.includes('/packages/sdk/')) &&
+      specifier.includes('brentwood')
+    ) {
+      problems.push(`${filePath} imports Brentwood ${specifier}`);
+    }
+  }
+  return problems;
+}
+
+function fixturePath(text, fallback) {
+  const declared = text.match(/@architecture-path\s+(\S+)/)?.[1];
+  return declared ? `/${declared.replace(/^\/+/, '')}` : fallback;
+}
+
+const productFiles = [
+  ...walk(join(root, 'apps/api/src')),
+  ...walk(join(root, 'packages/sdk/src')),
+];
+const productProblems = [];
+for (const file of productFiles) {
+  const text = readFileSync(file, 'utf8');
+  productProblems.push(
+    ...architectureViolations(
+      relative(root, file).replaceAll('\\', '/').replace(/^/, '/'),
+      text,
+    ),
+  );
+}
+
+const fixtureDirectory = join(root, 'apps/api/architecture');
+const fixtureProblems = [];
+for (const name of readdirSync(fixtureDirectory)) {
+  if (!name.endsWith('.ts')) {
+    continue;
+  }
+  const text = readFileSync(join(fixtureDirectory, name), 'utf8');
+  const kind = text.match(/@architecture-fixture\s+(allowed|forbidden)/)?.[1];
+  if (!kind) {
+    fixtureProblems.push(`${name} is missing an architecture fixture marker`);
+    continue;
+  }
+  const violations = architectureViolations(
+    fixturePath(text, `/${name}`),
+    text,
+  );
+  if (kind === 'forbidden' && violations.length === 0) {
+    fixtureProblems.push(
+      `${name} was marked forbidden but no rule detected the import`,
+    );
+  }
+  if (kind === 'allowed' && violations.length > 0) {
+    fixtureProblems.push(
+      `${name} was marked allowed but a rule fired: ${violations.join('; ')}`,
+    );
+  }
+}
+
+if (productProblems.length > 0 || fixtureProblems.length > 0) {
+  for (const problem of [...productProblems, ...fixtureProblems]) {
+    process.stderr.write(`${problem}\n`);
+  }
+  process.exit(1);
+}
+
+process.stdout.write(
+  `Architecture imports are valid (${productFiles.length} product files, fixture rules exercised).\n`,
+);

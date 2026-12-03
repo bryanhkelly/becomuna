@@ -1,0 +1,120 @@
+export interface ApiErrorDetails {
+  fields?: Record<string, string[]>;
+}
+
+export class ApiError extends Error {
+  readonly statusCode: number;
+  readonly code: string;
+  readonly details: ApiErrorDetails | undefined;
+
+  constructor(
+    statusCode: number,
+    code: string,
+    message: string,
+    details?: ApiErrorDetails,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+interface PgLike {
+  code?: string;
+  message?: string;
+}
+
+function pgLike(error: unknown): PgLike | undefined {
+  if (!error || typeof error !== 'object') {
+    return undefined;
+  }
+  const record = error as Record<string, unknown>;
+  return {
+    ...(typeof record['code'] === 'string' ? { code: record['code'] } : {}),
+    ...(typeof record['message'] === 'string'
+      ? { message: record['message'] }
+      : {}),
+  };
+}
+
+export function translateDatabaseError(error: unknown): ApiError {
+  const pgError = pgLike(error);
+  const code = pgError?.code ?? '';
+  const message = pgError?.message ?? '';
+
+  if (code === '42501' || message.includes('invalid command session')) {
+    if (message.includes('invalid command session')) {
+      return new ApiError(
+        401,
+        'unauthenticated',
+        'Authentication is required.',
+      );
+    }
+    if (message.includes('active self context')) {
+      return new ApiError(
+        403,
+        'context_required',
+        'Choose an authorized self context before this action.',
+      );
+    }
+    if (
+      message.includes('identity not bound') ||
+      message.includes('account disabled') ||
+      message.includes('actor grant invalid')
+    ) {
+      return new ApiError(403, 'forbidden', 'The identity is not authorized.');
+    }
+    return new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+
+  if (
+    code === '02000' ||
+    code === 'P0002' ||
+    message.includes('context not found')
+  ) {
+    return new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+
+  if (
+    code === '40001' ||
+    message.includes('revision conflict') ||
+    message.includes('could not serialize')
+  ) {
+    return new ApiError(
+      409,
+      'conflict_revision',
+      'The record changed. Refresh the latest state before trying again.',
+    );
+  }
+
+  if (code === '23505' || message.includes('credential conflict')) {
+    return new ApiError(
+      409,
+      'conflict',
+      'The request conflicts with an existing record.',
+    );
+  }
+
+  if (code === '23514' || code === '23503' || code === 'P0001') {
+    if (message.includes('capacity') || message.includes('already booked')) {
+      return new ApiError(
+        409,
+        'conflict',
+        'The requested capacity is no longer available.',
+      );
+    }
+    return new ApiError(
+      422,
+      'invalid_precondition',
+      'The operation is not valid for the current state.',
+    );
+  }
+
+  if (code === '25006') {
+    return new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+  }
+
+  return new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+}
