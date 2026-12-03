@@ -332,4 +332,23 @@ export function registerCommunicationsRoutes(
     },
   );
 
+
+  app.post(
+    '/api/v1/conference-bookings/:bookingId/notification-invalidation',
+    {
+      schema: {
+        operationId: 'invalidateCancelledConferenceBookingNotification',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: bookingParams,
+        response: { 200: outcomeSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.invalidateCancelledBooking(
+        bearerCredential(request.headers.authorization),
+        (request.params as { bookingId: string }).bookingId,
+      ),
+  );
+
 }
