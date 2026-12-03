@@ -107,3 +107,77 @@ REVOKE ALL ON FUNCTION becomuna_auth.ws06_list_tasks(uuid,uuid,uuid,uuid,integer
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_create_launch(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_create_task(uuid,text,uuid,uuid,uuid,uuid,uuid,text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_list_tasks(uuid,uuid,uuid,uuid,integer,uuid) TO becomuna_app;
+
+-- All task mutations serialize on the launch row, including dependency creation.
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_add_task_dependency(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_launch uuid, p_task uuid, p_prerequisite uuid, p_id uuid
+) RETURNS TABLE(id uuid, task_id uuid, prerequisite_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE target uuid; existing work_task_dependencies%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  target := becomuna_auth.ws06_launch_scope(p_organization, p_operation, p_site);
+  PERFORM 1 FROM launch_workflows w WHERE w.id = p_launch AND w.owner_id = p_organization
+    AND w.operation_id = p_operation AND w.site_id = p_site FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'launch not found' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM work_tasks t WHERE t.id = p_task AND t.launch_id = p_launch AND t.scope_id = target)
+    OR NOT EXISTS (SELECT 1 FROM work_tasks t WHERE t.id = p_prerequisite AND t.launch_id = p_launch AND t.scope_id = target) THEN
+    RAISE EXCEPTION 'task not found' USING ERRCODE = '42501';
+  END IF;
+  SELECT * INTO existing FROM work_task_dependencies d WHERE d.id = p_id;
+  IF FOUND THEN
+    IF existing.task_id IS DISTINCT FROM p_task OR existing.prerequisite_id IS DISTINCT FROM p_prerequisite THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = '23505';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.task_id, existing.prerequisite_id;
+    RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM launch_workflows w WHERE w.id = p_launch AND w.state IN ('draft','in_progress'))
+    OR EXISTS (SELECT 1 FROM work_tasks t WHERE t.id = p_task AND t.state NOT IN ('pending','blocked')) THEN
+    RAISE EXCEPTION 'task cannot accept prerequisites' USING ERRCODE = '23514';
+  END IF;
+  IF p_task = p_prerequisite OR EXISTS (
+    WITH RECURSIVE upstream(id) AS (
+      SELECT p_prerequisite UNION
+      SELECT d.prerequisite_id FROM work_task_dependencies d JOIN upstream u ON d.task_id = u.id
+    ) SELECT 1 FROM upstream WHERE upstream.id = p_task
+  ) THEN RAISE EXCEPTION 'cyclic task dependency' USING ERRCODE = '23514'; END IF;
+  INSERT INTO work_task_dependencies(id, task_id, prerequisite_id)
+    VALUES(p_id,p_task,p_prerequisite) RETURNING * INTO existing;
+  RETURN QUERY SELECT existing.id, existing.task_id, existing.prerequisite_id;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_complete_task(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_launch uuid, p_task uuid
+) RETURNS TABLE(id uuid, state text, title text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE target uuid; existing work_tasks%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  target := becomuna_auth.ws06_launch_scope(p_organization, p_operation, p_site);
+  PERFORM 1 FROM launch_workflows w WHERE w.id = p_launch AND w.owner_id = p_organization
+    AND w.operation_id = p_operation AND w.site_id = p_site FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'launch not found' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO existing FROM work_tasks t WHERE t.id = p_task AND t.launch_id = p_launch
+    AND t.scope_id = target FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'task not found' USING ERRCODE = '42501'; END IF;
+  IF existing.state <> 'completed' THEN
+    IF existing.state NOT IN ('pending','in_progress','blocked')
+      OR NOT EXISTS (SELECT 1 FROM launch_workflows w WHERE w.id = p_launch AND w.state IN ('draft','in_progress'))
+      OR EXISTS (SELECT 1 FROM work_task_dependencies d JOIN work_tasks p ON p.id = d.prerequisite_id
+        WHERE d.task_id = p_task AND p.state <> 'completed') THEN
+      RAISE EXCEPTION 'task prerequisites not satisfied' USING ERRCODE = '23514';
+    END IF;
+    UPDATE work_tasks t SET state = 'completed' WHERE t.id = p_task RETURNING * INTO existing;
+  END IF;
+  RETURN QUERY SELECT existing.id, existing.state, existing.title;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_add_task_dependency(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_complete_task(uuid,text,uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_add_task_dependency(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_complete_task(uuid,text,uuid,uuid,uuid,uuid,uuid) TO becomuna_app;
