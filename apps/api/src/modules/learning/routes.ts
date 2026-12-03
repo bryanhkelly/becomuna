@@ -46,7 +46,12 @@ export function registerLearningRoutes(
           properties: { classId: uuidSchema },
         },
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema, 404: errorSchema },
+        response: {
+          200: collection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request) => {
@@ -119,7 +124,12 @@ export function registerLearningRoutes(
           properties: { classId: uuidSchema },
         },
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema, 404: errorSchema },
+        response: {
+          200: collection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request) => {
@@ -163,6 +173,7 @@ export function registerLearningRoutes(
         response: {
           200: { type: 'object', additionalProperties: true },
           401: errorSchema,
+          403: errorSchema,
           404: errorSchema,
           409: errorSchema,
           422: errorSchema,
@@ -229,7 +240,12 @@ export function registerLearningRoutes(
           properties: { classId: uuidSchema },
         },
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema, 404: errorSchema },
+        response: {
+          200: collection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request) => {

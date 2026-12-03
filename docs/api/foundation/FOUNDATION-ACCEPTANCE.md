@@ -7,15 +7,15 @@ Recommendation: the foundation is ready for continued development. It is not acc
 - `npm run check` passed: lint, format, typecheck, architecture imports, registry structure, schema compile, build, unit tests, and SDK smoke. Smoke expects readiness 503 when the database and issuer are unset.
 - Disposable schema verification passed on `becomuna_test_core`: 400 tables, 3,004 columns, 47 triggers, 38 forced-RLS tables. The runner reports `production_ready=false`.
 - All 16 scenario files passed, plus the four concurrency races: conference capacity, funding cap, held class seat, and benefit cap.
-- Fresh installation and upgrade from the historical `0001-v047` artifact produce the same `becomuna_auth` catalog as compiled `schema.sql`. A second run skips both versions. A tampered `0002` checksum is rejected before SQL.
-- `0002-api-foundation` records schema `0a500e5bd29aa9a4a74ecb575627d9852176e06daec7310de48d6057c97cd059`, the digest of `api_foundation.sql`.
+- Fresh installation and upgrade from the historical `0001-v047` artifact produce the same `becomuna_auth` catalog as compiled `schema.sql`. A second run skips `0001`, `0002`, and `0003`. A tampered `0002` checksum is rejected before SQL. A failing forward change rolls back its ledger row and function.
+- `0001-v047` and `0002-api-foundation` stay frozen. `0002` records schema `0a500e5bd29aa9a4a74ecb575627d9852176e06daec7310de48d6057c97cd059`. `0003-request-context` records schema `02a991b816f64ad32a4b61d3846b56da7ab68149dc68c73ba56e85e9c62d3d12`. The runner pins each artifact checksum and does not require the current logical model to equal a historical model checksum.
 - `apps/api/tests/integration/reference-workflows.test.ts` names and passes REF-01 through REF-06 through the generated SDK and an independent SQL session. The direct application-role insert was rejected. A read-only transaction rejected a session write. Partial pagination reports `complete: false`.
 - On December 3, 2026 at 7:36 AM Pacific Time, Neon branch `br-wispy-silence-bewrqjpq` kept the historical `0001-v047` row, applied only `0002`, and passed all 16 scenario files plus four concurrency races on `becomuna_test_core`. Primary `becomuna_v1` (`br-quiet-surf-bedh51zp`) then received the same `0002` apply. Baseline DDL was not replayed.
+- On December 3, 2026 at 8:21 AM Pacific Time, branch `api-foundation-ref-http` (`br-tiny-sky-be0ebgpr`) was created from `br-quiet-surf-bedh51zp`. Its `becomuna_v1` skipped `0001` and `0002` and applied only `0003-request-context`, recording schema `02a991b816f6`. REF-01 through REF-06 passed through the generated SDK against disposable `becomuna_test_api` on that branch, including the repeated run at 8:30 AM Pacific Time after the selection, forged-scope, and revoked-grant checks. The harness used the existing `becomuna_api_runtime` login and granted connect on that disposable database only. It did not create, alter, or reset the login. The runtime role remained `rolsuper=false`, `rolbypassrls=false`, and `rolcanlogin=true`. Primary `becomuna_v1` then received the same `0003` apply. Its ledger is `0001` schema `3b222904f400`, `0002` schema `0a500e5bd29a`, and `0003` schema `02a991b816f6`.
 
 ## External blockers
 
 - Live identity-provider approval and credentials are absent. AUTH-01 is verified only as `test-issuer` through the same `jwtVerify` path.
-- HTTP reference workflows were not repeated on Neon. The runtime login is shared by the project, and the harness must not change its password.
 
 ## Not started
 

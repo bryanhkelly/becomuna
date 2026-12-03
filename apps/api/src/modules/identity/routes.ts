@@ -1,6 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { ApiError } from '../../foundation/errors.js';
-import { errorSchema, uuidPattern, uuidSchema } from '../../foundation/http.js';
+import { readOrganizationHeader } from '../../foundation/context.js';
+import {
+  actorSchema,
+  contextGrantSchema,
+  errorSchema,
+  organizationSchema,
+  representationSchema,
+  uuidSchema,
+  workspaceSchema,
+} from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { IdentityService } from './service.js';
 
@@ -19,6 +27,7 @@ const sessionSchema = {
     'actor',
     'representation',
     'workspace',
+    'organizations',
   ],
   properties: {
     credential: { type: 'string' },
@@ -29,34 +38,19 @@ const sessionSchema = {
     sessionId: uuidSchema,
     expiresAt: { type: 'string' },
     authenticationMethod: { type: 'string' },
-    context: { type: 'object', additionalProperties: true },
-    actor: { type: 'object', additionalProperties: true },
-    representation: { type: 'object', additionalProperties: true },
-    workspace: { type: 'object', additionalProperties: true },
+    context: contextGrantSchema,
+    actor: actorSchema,
+    representation: representationSchema,
+    workspace: workspaceSchema,
     organizations: {
       type: 'array',
-      items: { type: 'object', additionalProperties: true },
+      items: organizationSchema,
     },
   },
 } as const;
 
 function selectedOrganization(request: FastifyRequest): string | undefined {
-  const header = request.headers['x-becomuna-organization'];
-  if (header === undefined) {
-    return undefined;
-  }
-  const value = Array.isArray(header) ? header[0] : header;
-  if (!value || !uuidPattern.test(value)) {
-    throw new ApiError(
-      400,
-      'invalid_request',
-      'The organization selection is invalid.',
-      {
-        fields: { 'X-Becomuna-Organization': ['uuid'] },
-      },
-    );
-  }
-  return value;
+  return readOrganizationHeader(request.headers['x-becomuna-organization']);
 }
 
 export function registerIdentityRoutes(
@@ -125,7 +119,28 @@ export function registerIdentityRoutes(
             properties: {
               items: {
                 type: 'array',
-                items: { type: 'object', additionalProperties: true },
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'grantId',
+                    'personId',
+                    'givenName',
+                    'familyName',
+                    'grantKind',
+                    'selected',
+                  ],
+                  properties: {
+                    grantId: uuidSchema,
+                    personId: uuidSchema,
+                    givenName: { type: 'string' },
+                    familyName: { type: 'string' },
+                    grantKind: { type: 'string' },
+                    purpose: { type: 'string', nullable: true },
+                    validTo: { type: 'string', nullable: true },
+                    selected: { type: 'boolean' },
+                  },
+                },
               },
               nextCursor: { type: 'string', nullable: true },
             },

@@ -1,6 +1,8 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
+  requireTeacherWorkspace,
+  requireWorkspaceSelection,
   withPrincipal,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
@@ -121,38 +123,40 @@ export function createLearningService(database: Database) {
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql) => {
-        const access = await repository.classAccess(sql, classId);
-        if (!access.rows[0]?.as_teacher) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
-        const rows = await repository.submissions(
-          sql,
-          classId,
-          limit + 1,
-          after,
-        );
-        const page = pageOf(rows.rows, limit, (row) => row.submission_id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.submission_id,
-            revisionId: row.revision_id,
-            recipientId: row.recipient_id,
-            assignmentId: row.assignment_id,
-            evaluationId: row.evaluation_id,
-            learnerPersonId: row.learner_person_id,
-            givenName: row.given_name,
-            familyName: row.family_name,
-            state: row.state,
-            revision: row.revision,
-            expectedHead: row.expected_head,
-            points: row.points === null ? null : numericText(row.points),
-            feedback: row.feedback,
-            releasedAt: instant(row.released_at),
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          const rows = await repository.submissions(
+            sql,
+            classId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.submission_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.submission_id,
+              revisionId: row.revision_id,
+              recipientId: row.recipient_id,
+              assignmentId: row.assignment_id,
+              evaluationId: row.evaluation_id,
+              learnerPersonId: row.learner_person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              state: row.state,
+              revision: row.revision,
+              expectedHead: row.expected_head,
+              points: row.points === null ? null : numericText(row.points),
+              feedback: row.feedback,
+              releasedAt: instant(row.released_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
 
     async grade(
@@ -182,6 +186,7 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
           const teaching = await repository.teachingClasses(sql);
           let found: repository.SubmissionRow | undefined;
           let classId = '';
@@ -196,6 +201,7 @@ export function createLearningService(database: Database) {
           if (!found?.evaluation_id) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
+          await requireTeacherWorkspace(sql, principal, classId);
           const revisionId = deterministicId([
             'grade',
             principal.actorPersonId,

@@ -103,16 +103,18 @@ recreate(fresh);
 const first = migrate(fresh);
 if (
   !first.includes('applied 0001-v047') ||
-  !first.includes('applied 0002-api-foundation')
+  !first.includes('applied 0002-api-foundation') ||
+  !first.includes('applied 0003-request-context')
 ) {
-  throw new Error(`fresh migration did not apply both versions:\n${first}`);
+  throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
 const second = migrate(fresh);
 if (
   !second.includes('skipped 0001-v047') ||
-  !second.includes('skipped 0002-api-foundation')
+  !second.includes('skipped 0002-api-foundation') ||
+  !second.includes('skipped 0003-request-context')
 ) {
-  throw new Error(`second migration did not skip both versions:\n${second}`);
+  throw new Error(`second migration did not skip every version:\n${second}`);
 }
 psql(fresh, [
   '-c',
@@ -151,10 +153,11 @@ psql(upgraded, [
 const upgrade = migrate(upgraded);
 if (
   !upgrade.includes('skipped 0001-v047') ||
-  !upgrade.includes('applied 0002-api-foundation')
+  !upgrade.includes('applied 0002-api-foundation') ||
+  !upgrade.includes('applied 0003-request-context')
 ) {
   throw new Error(
-    `upgrade did not apply only the forward migration:\n${upgrade}`,
+    `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
   );
 }
 
@@ -167,6 +170,38 @@ const compiledCatalog = catalog(compiled);
 if (freshCatalog !== upgradeCatalog || freshCatalog !== compiledCatalog) {
   throw new Error(
     'Fresh, upgraded, and compiled authorization catalogs differ.',
+  );
+}
+let aborted = false;
+try {
+  psql(fresh, [
+    '-c',
+    `BEGIN;
+     INSERT INTO public.becomuna_migration_history(version, model_sha256, schema_sha256)
+     VALUES ('0004-rollback-probe', 'model', 'schema');
+     CREATE FUNCTION becomuna_auth.rollback_probe() RETURNS integer LANGUAGE sql AS $$ SELECT 1 $$;
+     SELECT 1/0;
+     COMMIT;`,
+  ]);
+} catch (error) {
+  aborted = String(error).includes('division by zero');
+}
+if (!aborted) {
+  throw new Error('A failing forward change was not aborted.');
+}
+const leftover = psql(fresh, [
+  '-At',
+  '-c',
+  `SELECT count(*) FROM public.becomuna_migration_history WHERE version = '0004-rollback-probe'`,
+]).trim();
+const probe = psql(fresh, [
+  '-At',
+  '-c',
+  `SELECT to_regprocedure('becomuna_auth.rollback_probe()') IS NOT NULL`,
+]).trim();
+if (leftover !== '0' || probe !== 'f') {
+  throw new Error(
+    'A failing forward change left a ledger row or function behind.',
   );
 }
 process.stdout.write(
