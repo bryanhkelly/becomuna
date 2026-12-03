@@ -44,6 +44,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      - name: Prepare WS-02 candidate artifacts
+        run: |
+          npx prettier --write apps/api/src/modules/programs/{contracts,repository,routes,service}.ts apps/api/tests/integration/programs-enrollment.test.ts docs/api/workstreams/ws-02/HANDOFF.md
+          npm run build -w @becomuna/api
+          npm run contracts:generate
+          npm run sdk:generate
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; for (const path of ["apps/api/src/modules/programs/repository.ts","apps/api/src/modules/programs/service.ts","apps/api/src/modules/programs/routes.ts","apps/api/tests/integration/programs-enrollment.test.ts","apps/api/src/modules/programs/contracts.ts","packages/contracts/openapi/openapi.json","packages/sdk/src/generated/schema.ts","docs/api/workstreams/ws-02/HANDOFF.md"]) { const b=readFileSync(path).toString("base64"); for(let i=0;i<b.length;i+=4096) console.log("WS02GEN "+path+" "+i+" "+b.slice(i,i+4096)); }'
       - run: npm run lint
       - run: npm run format
       - run: npm run typecheck

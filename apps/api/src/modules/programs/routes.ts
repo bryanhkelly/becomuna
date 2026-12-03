@@ -7,27 +7,11 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createProgramsService } from './service.js';
-
-const collection = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['items', 'nextCursor'],
-  properties: {
-    items: {
-      type: 'array',
-      items: { type: 'object', additionalProperties: true },
-    },
-    nextCursor: { type: 'string', nullable: true },
-  },
-} as const;
+import { programResponses } from './contracts.js';
 
 const key = { type: 'string', pattern: '^[A-Za-z0-9._:-]{8,128}$' } as const;
 const text = { type: 'string', minLength: 1, maxLength: 200 } as const;
 const instant = { type: 'string', minLength: 1, maxLength: 64 } as const;
-const outcome = {
-  type: 'object',
-  additionalProperties: true,
-} as const;
 const classParams = {
   type: 'object',
   additionalProperties: false,
@@ -51,7 +35,7 @@ export function registerProgramsRoutes(
         tags: ['Programs'],
         security: bearer,
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema },
+        response: { 200: programResponses.listPrograms, 401: errorSchema },
       },
     },
     async (request) =>
@@ -68,7 +52,7 @@ export function registerProgramsRoutes(
         tags: ['Programs'],
         security: bearer,
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema },
+        response: { 200: programResponses.listOfferings, 401: errorSchema },
       },
     },
     async (request) =>
@@ -85,7 +69,7 @@ export function registerProgramsRoutes(
         tags: ['Programs'],
         security: bearer,
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema },
+        response: { 200: programResponses.listDeployments, 401: errorSchema },
       },
     },
     async (request) =>
@@ -107,7 +91,7 @@ export function registerProgramsRoutes(
           required: ['deploymentId'],
           properties: { deploymentId: uuidSchema },
         },
-        response: { 200: outcome, 401: errorSchema, 404: errorSchema },
+        response: { 200: programResponses.getDeployment, 401: errorSchema, 404: errorSchema },
       },
     },
     async (request) => {
@@ -126,7 +110,7 @@ export function registerProgramsRoutes(
         tags: ['Programs'],
         security: bearer,
         params: classParams,
-        response: { 200: outcome, 401: errorSchema, 404: errorSchema },
+        response: { 200: programResponses.getClassRegistration, 401: errorSchema, 404: errorSchema },
       },
     },
     async (request) => {
@@ -145,7 +129,7 @@ export function registerProgramsRoutes(
         tags: ['Programs'],
         security: bearer,
         params: classParams,
-        response: { 200: outcome, 401: errorSchema, 404: errorSchema },
+        response: { 200: programResponses.getClassCurriculum, 401: errorSchema, 404: errorSchema },
       },
     },
     async (request) => {
@@ -164,7 +148,7 @@ export function registerProgramsRoutes(
         tags: ['Programs'],
         security: bearer,
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema },
+        response: { 200: programResponses.listEnrollmentPlacements, 401: errorSchema },
       },
     },
     async (request) =>
@@ -204,7 +188,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.publishOffering,
           400: errorSchema,
           401: errorSchema,
           403: errorSchema,
@@ -258,7 +242,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.deployOffering,
           400: errorSchema,
           401: errorSchema,
           404: errorSchema,
@@ -320,7 +304,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.placeClass,
           400: errorSchema,
           401: errorSchema,
           404: errorSchema,
@@ -364,7 +348,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.setClassRegistration,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -404,7 +388,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.submitApplication,
           401: errorSchema,
           403: errorSchema,
           409: errorSchema,
@@ -450,7 +434,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.decideApplication,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -496,7 +480,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.enrollInClass,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -543,7 +527,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.holdClassSeat,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -589,7 +573,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.joinClassWaitlist,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -640,7 +624,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.claimClassSeat,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -678,7 +662,7 @@ export function registerProgramsRoutes(
           properties: { reservationId: uuidSchema },
         },
         response: {
-          200: outcome,
+          200: programResponses.releaseClassSeat,
           401: errorSchema,
           404: errorSchema,
           422: errorSchema,
@@ -708,7 +692,7 @@ export function registerProgramsRoutes(
           properties: { classEnrollmentId: uuidSchema },
         },
         response: {
-          200: outcome,
+          200: programResponses.withdrawClassEnrollment,
           401: errorSchema,
           404: errorSchema,
           422: errorSchema,
@@ -744,7 +728,7 @@ export function registerProgramsRoutes(
           properties: { targetClassId: uuidSchema, idempotencyKey: key },
         },
         response: {
-          200: outcome,
+          200: programResponses.transferClassEnrollment,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -780,7 +764,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.authorizeClassRepeat,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -818,7 +802,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.openCohort,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -859,7 +843,7 @@ export function registerProgramsRoutes(
           properties: { enrollmentId: uuidSchema, idempotencyKey: key },
         },
         response: {
-          200: outcome,
+          200: programResponses.joinCohort,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -897,7 +881,7 @@ export function registerProgramsRoutes(
           properties: { classId: uuidSchema, idempotencyKey: key },
         },
         response: {
-          200: outcome,
+          200: programResponses.associateCohortClass,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -940,7 +924,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.registerContentAsset,
           400: errorSchema,
           401: errorSchema,
           404: errorSchema,
@@ -980,7 +964,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.grantContentRights,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -1027,7 +1011,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.authorCurriculum,
           400: errorSchema,
           401: errorSchema,
           404: errorSchema,
@@ -1084,7 +1068,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.reviewCurriculum,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -1122,7 +1106,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.publishCurriculum,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -1156,7 +1140,7 @@ export function registerProgramsRoutes(
           properties: { courseVersionId: uuidSchema, idempotencyKey: key },
         },
         response: {
-          200: outcome,
+          200: programResponses.adoptCurriculum,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -1192,7 +1176,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.withdrawCurriculum,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -1211,6 +1195,19 @@ export function registerProgramsRoutes(
       ),
   );
 
+  app.get('/api/v1/classes/:classId/instructional-tracks',{
+    schema:{operationId:'listInstructionalTracks',tags:['Programs'],security:bearer,params:classParams,
+      response:{200:programResponses.listInstructionalTracks,401:errorSchema,404:errorSchema}},
+  },async (request)=>service.listTracks(credential(request.headers.authorization),(request.params as {classId:string}).classId));
+
+  app.post('/api/v1/classes/:classId/instructional-tracks',{
+    schema:{operationId:'publishInstructionalTrack',tags:['Programs'],security:bearer,params:classParams,
+      body:{type:'object',additionalProperties:false,required:['title','learnerChoiceEnabled','switchingEnabled','idempotencyKey'],
+        properties:{title:text,learnerChoiceEnabled:{type:'boolean'},switchingEnabled:{type:'boolean'},idempotencyKey:key}},
+      response:{200:programResponses.publishInstructionalTrack,400:errorSchema,401:errorSchema,403:errorSchema,404:errorSchema,409:errorSchema,422:errorSchema}},
+  },async (request)=>service.publishTrack(credential(request.headers.authorization),(request.params as {classId:string}).classId,
+    request.body as {title:string;learnerChoiceEnabled:boolean;switchingEnabled:boolean;idempotencyKey:string}));
+
   app.post(
     '/api/v1/class-enrollments/:classEnrollmentId/track-selections',
     {
@@ -1227,11 +1224,11 @@ export function registerProgramsRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['title', 'idempotencyKey'],
-          properties: { title: text, idempotencyKey: key },
+          required: ['trackAdoptionId', 'idempotencyKey'],
+          properties: { trackAdoptionId: uuidSchema, idempotencyKey: key },
         },
         response: {
-          200: outcome,
+          200: programResponses.chooseInstructionalTrack,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -1244,7 +1241,7 @@ export function registerProgramsRoutes(
       return service.chooseTrack(
         credential(request.headers.authorization),
         params.classEnrollmentId,
-        request.body as { title: string; idempotencyKey: string },
+        request.body as { trackAdoptionId: string; idempotencyKey: string },
       );
     },
   );
@@ -1268,7 +1265,7 @@ export function registerProgramsRoutes(
           },
         },
         response: {
-          200: outcome,
+          200: programResponses.publishCurriculumSupplement,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -1308,7 +1305,7 @@ export function registerProgramsRoutes(
           properties: { idempotencyKey: key },
         },
         response: {
-          200: outcome,
+          200: programResponses.startCourseAttempt,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,

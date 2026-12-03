@@ -259,13 +259,14 @@ export function setRegistration(
   input: Command & {
     classId: string;
     windowId: string;
+    commandId: string;
     open: boolean;
     audience: string;
   },
 ) {
   return sql.query(
     `SELECT window_id, class_id, state, audience, offering_status
-     FROM becomuna_auth.set_registration($1,$2,$3,$4,$5,$6)`,
+     FROM becomuna_auth.set_registration_command($1,$2,$3,$4,$5,$6,$7)`,
     [
       input.sessionId,
       input.digest,
@@ -273,6 +274,7 @@ export function setRegistration(
       input.windowId,
       input.open,
       input.audience,
+      input.commandId,
     ],
   );
 }
@@ -708,32 +710,30 @@ export function withdrawCurriculum(
   );
 }
 
+export function publishTrack(
+  sql: Sql,
+  input: Command & { classId: string; trackId: string; trackVersionId: string; policyId: string; trackAdoptionId: string; title: string; learnerChoiceEnabled: boolean; switchingEnabled: boolean },
+) {
+  return sql.query(
+    `SELECT track_id, track_version_id, track_adoption_id, policy_id, title, learner_choice_enabled
+     FROM becomuna_auth.publish_instructional_track($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [input.sessionId,input.digest,input.classId,input.trackId,input.trackVersionId,input.policyId,input.trackAdoptionId,input.title,input.learnerChoiceEnabled,input.switchingEnabled],
+  );
+}
+
+export function listTracks(sql: Sql,classId: string) {
+  return sql.query(`SELECT track_adoption_id, track_version_id, title, learner_choice_enabled, switching_enabled
+    FROM becomuna_auth.list_class_instructional_tracks($1)`,[classId]);
+}
+
 export function chooseTrack(
   sql: Sql,
-  input: Command & {
-    classEnrollmentId: string;
-    trackId: string;
-    trackVersionId: string;
-    policyId: string;
-    trackAdoptionId: string;
-    selectionId: string;
-    title: string;
-  },
+  input: Command & { classEnrollmentId: string; trackAdoptionId: string; selectionId: string },
 ) {
   return sql.query(
     `SELECT selection_id, class_enrollment_id, policy_id, learner_choice
-     FROM becomuna_auth.choose_track($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-    [
-      input.sessionId,
-      input.digest,
-      input.classEnrollmentId,
-      input.trackId,
-      input.trackVersionId,
-      input.policyId,
-      input.trackAdoptionId,
-      input.selectionId,
-      input.title,
-    ],
+     FROM becomuna_auth.select_instructional_track($1,$2,$3,$4,$5)`,
+    [input.sessionId,input.digest,input.classEnrollmentId,input.trackAdoptionId,input.selectionId],
   );
 }
 

@@ -68,6 +68,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0007-programs-integrity and recorded its artifact checksum",
       "skippedMessage": "skipped 0007-programs-integrity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0008-programs-contracts",
+      "sql": "0008-programs-contracts.sql",
+      "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+      "schemaSha256": "fd50f97b7f4e2fe36bfbdce62951812158950b6b0798062577691769f2a6aef0",
+      "artifact": "../forward/0008-programs-contracts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0008-programs-contracts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0008-programs-contracts; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -1021,52 +1021,31 @@ void test(
         },
       });
       assert.equal(prop(supplement.data, 'state'), 'published');
-      // A learner cannot create a track or institutional choice policy.
       await signIn('outsider');
-      const unapprovedTrack = await client.POST(
-        '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
-        {
-          params: { path: { classEnrollmentId: umaEnrollment } },
-          body: { title: 'Guided track', idempotencyKey: 'ws02-denied-track' },
-        },
-      );
-      assert.equal(unapprovedTrack.response.status, 422);
-      assert.equal(
-        read(`SELECT count(*) FROM learner_track_selections WHERE class_enrollment_id = '${umaEnrollment}'`),
-        '0',
-      );
-      // Existing approved track and policy are an explicit synthetic catalog fixture.
-      read(`
-        INSERT INTO instructional_tracks(id,course_id,presenter_id,producer_id,title)
-        SELECT 'f2100000-0000-4000-8000-000000000001',cv.course_id,ca.approved_by,o.operator_id,'Guided track'
-        FROM course_adoptions ca JOIN course_versions cv ON cv.id=ca.course_version_id
-        JOIN operations o ON o.id=ca.operation_id
-        JOIN class_curriculum_adoptions cca ON cca.adoption_id=ca.id
-        WHERE cca.class_id='${classId}';
-        INSERT INTO instructional_track_versions(id,track_id,course_version_id,revision,state,approved_by,published_at)
-        SELECT 'f2100000-0000-4000-8000-000000000002','f2100000-0000-4000-8000-000000000001',ca.course_version_id,1,'published',ca.approved_by,now()
-        FROM course_adoptions ca JOIN class_curriculum_adoptions cca ON cca.adoption_id=ca.id WHERE cca.class_id='${classId}';
-        INSERT INTO instructional_track_policies(id,course_adoption_id,revision,authoring_enabled,learner_choice_enabled,switching_enabled,practice_enabled,delivery_enabled,selection_rules,state,approved_by,published_at,valid_from)
-        SELECT 'f2100000-0000-4000-8000-000000000003',ca.id,1,false,true,false,true,true,'{}','published',ca.approved_by,now(),now()
-        FROM course_adoptions ca JOIN class_curriculum_adoptions cca ON cca.adoption_id=ca.id WHERE cca.class_id='${classId}';
-        INSERT INTO track_adoptions(id,track_version_id,course_adoption_id,approved_by,valid_from)
-        SELECT 'f2100000-0000-4000-8000-000000000004','f2100000-0000-4000-8000-000000000002',ca.id,ca.approved_by,now()
-        FROM course_adoptions ca JOIN class_curriculum_adoptions cca ON cca.adoption_id=ca.id WHERE cca.class_id='${classId}';
-      `);
-      const track = await client.POST(
-        '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
-        {
-          params: { path: { classEnrollmentId: umaEnrollment } },
-          body: { title: 'Guided track', idempotencyKey: 'ws02-uma-track' },
-        },
-      );
-      assert.equal(prop(track.data, 'learnerChoice'), true);
+      const deniedTrack = await client.POST('/api/v1/classes/{classId}/instructional-tracks',{
+        params:{path:{classId}},body:{title:'Guided track',learnerChoiceEnabled:true,switchingEnabled:false,idempotencyKey:'ws02-denied-track'},
+      });
+      assert.equal(deniedTrack.response.status,404);
+      await signIn('staff-a');
+      const approvedTrack=await client.POST('/api/v1/classes/{classId}/instructional-tracks',{
+        params:{path:{classId}},body:{title:'Guided track',learnerChoiceEnabled:true,switchingEnabled:false,idempotencyKey:'ws02-approved-track'},
+      });
+      assert.equal(approvedTrack.response.status,200);
+      const trackAdoptionId=text(approvedTrack.data,'trackAdoptionId');
+      await signIn('outsider');
+      const availableTracks=await client.GET('/api/v1/classes/{classId}/instructional-tracks',{params:{path:{classId}}});
+      assert.equal(availableTracks.response.status,200);
+      assert.equal(availableTracks.data?.items[0]?.trackAdoptionId,trackAdoptionId);
+      const track=await client.POST('/api/v1/class-enrollments/{classEnrollmentId}/track-selections',{
+        params:{path:{classEnrollmentId:umaEnrollment}},body:{trackAdoptionId,idempotencyKey:'ws02-uma-track'},
+      });
+      assert.equal(prop(track.data,'learnerChoice'),true);
       await signIn('finance-a');
       const otherTrack = await client.POST(
         '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
         {
           params: { path: { classEnrollmentId: umaEnrollment } },
-          body: { title: 'Other track', idempotencyKey: 'ws02-fern-track' },
+          body: { trackAdoptionId, idempotencyKey: 'ws02-fern-track' },
         },
       );
       assert.equal(otherTrack.response.status, 404);
@@ -1299,6 +1278,17 @@ void test(
       );
       assert.equal(prop(closed.data, 'state'), 'closed');
       assert.equal(prop(closed.data, 'offeringStatus'), 'available');
+      const oldRegistration = await client.POST('/api/v1/classes/{classId}/registration', {
+        params: { path: { classId } },
+        body: { open: true, audience: 'open', idempotencyKey: 'ws02-workshop-open' },
+      });
+      assert.equal(oldRegistration.response.status, 200);
+      assert.equal(read(`SELECT state FROM registration_windows WHERE class_id='${classId}'`),'closed');
+      const conflictingRegistration = await client.POST('/api/v1/classes/{classId}/registration', {
+        params: { path: { classId } },
+        body: { open: true, audience: 'open', idempotencyKey: 'ws02-close' },
+      });
+      assert.equal(conflictingRegistration.response.status, 409);
       const afterClose = await client.POST('/api/v1/class-enrollments', {
         body: {
           personId: FERN,
