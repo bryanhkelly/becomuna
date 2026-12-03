@@ -16,6 +16,43 @@ function money(value: string): string {
 
 export function createCommerceService(database: Database) {
   return {
+    entitlements(credential: string, query: { limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.myEntitlements(sql, limit + 1, after);
+        const page = pageOf(rows.rows, limit, (row) => row.entitlement_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.entitlement_id,
+            offeringVersionId: row.offering_version_id,
+            title: row.title,
+            state: row.state,
+            validFrom: instant(row.valid_from),
+            validTo: instant(row.valid_to),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    benefitBalance(credential: string, benefitId: string) {
+      return withPrincipal(database, credential, true, async (sql) => {
+        const result = await repository.myBenefitBalance(sql, benefitId);
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return {
+          id: row.benefit_id,
+          unit: row.unit,
+          currency: row.currency,
+          authorizedQuantity: money(row.authorized_quantity),
+          remaining: money(row.remaining),
+          validFrom: instant(row.valid_from),
+          validTo: instant(row.valid_to),
+        };
+      });
+    },
     invoices(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
