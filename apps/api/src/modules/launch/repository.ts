@@ -205,3 +205,44 @@ export function evaluateRequirement(
     ],
   );
 }
+
+export function launchReadiness(sql: Sql, scope: LaunchScope, launchId: string) {
+  return sql.query<{
+    id: string;
+    state: string;
+    total_tasks: number;
+    completed_tasks: number;
+    blocked_tasks: number;
+    next_task_id: string | null;
+  }>(
+    'SELECT * FROM becomuna_auth.ws06_launch_readiness($1,$2,$3,$4)',
+    [scope.organizationId, scope.operationId, scope.siteId, launchId],
+  );
+}
+
+export function listRequirementEvaluations(
+  sql: Sql,
+  scope: LaunchScope,
+  versionId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    id: string;
+    requirement_version_id: string;
+    subject_id: string;
+    state: string;
+    actor_id: string;
+    evaluated_at: Date;
+  }>(
+    'SELECT * FROM becomuna_auth.ws06_list_requirement_evaluations($1,$2,$3,$4,$5,$6)',
+    [
+      scope.organizationId,
+      scope.operationId,
+      scope.siteId,
+      versionId,
+      limit,
+      after,
+    ],
+  );
+}
