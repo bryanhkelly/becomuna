@@ -32,7 +32,7 @@ const outcomeSchema = {
   required: ['notificationId', 'state'],
   properties: {
     notificationId: uuidSchema,
-    state: { type: 'string', enum: ['unread', 'read'] },
+    state: { type: 'string', enum: ['unread', 'read', 'archived'] },
   },
 } as const;
 const params = {
