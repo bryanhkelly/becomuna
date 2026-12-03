@@ -118,6 +118,18 @@ const campaignScheduleOutcomeSchema = {
   },
 } as const;
 
+
+const deliveryDecisionSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['deliveryId', 'state', 'providerAccepted'],
+  properties: {
+    deliveryId: uuidSchema,
+    state: { type: 'string', enum: ['queued', 'suppressed'] },
+    providerAccepted: { type: 'boolean', enum: [false] },
+  },
+} as const;
+
 const organizationParams = {
   type: 'object',
   additionalProperties: false,
@@ -349,6 +361,41 @@ export function registerCommunicationsRoutes(
         bearerCredential(request.headers.authorization),
         (request.params as { bookingId: string }).bookingId,
       ),
+  );
+
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId/delivery-intents',
+    {
+      schema: {
+        operationId: 'prepareCampaignDeliveryIntent',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['recipientId', 'deliveryId'],
+          properties: {
+            recipientId: uuidSchema,
+            deliveryId: uuidSchema,
+          },
+        },
+        response: { 200: deliveryDecisionSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.prepareDelivery(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+        request.body as { recipientId: string; deliveryId: string },
+      );
+    },
   );
 
 }
