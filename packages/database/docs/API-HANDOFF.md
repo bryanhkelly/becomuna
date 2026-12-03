@@ -10,6 +10,9 @@
 - Canonical runtime namespace: `public`
 - Authorization namespace: `becomuna_auth`
 - Application role: `becomuna_app`
+- Accepted WS-01 revision: main `559c0917da6f4d11f5f1c7c973b44dbadf4c13bd`
+- Primary ledger through `0005-identity-binding`, schema `418b6c3efdc3036f94ad715c13f3adf8c0ce6e4a58d4a241f7a1d292a86445d1`
+- Next unused migration id: `0006`
 
 ## Runtime boundary
 
