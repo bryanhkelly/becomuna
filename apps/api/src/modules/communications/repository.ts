@@ -11,7 +11,11 @@ export interface NotificationRow extends QueryResultRow {
 }
 
 /** Only restricted becomuna_auth functions; never query notification tables as app. */
-export function listNotifications(sql: Sql, limit: number, after: string | null) {
+export function listNotifications(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
   return sql.query<NotificationRow>(
     `SELECT id, person_id, kind, state, payload, created_at
        FROM becomuna_auth.my_notifications($1, $2)`,
@@ -25,7 +29,7 @@ export function enqueueConferenceBooking(
 ) {
   return sql.query<{ id: string; state: 'unread' | 'read' | 'archived' }>(
     `SELECT notification_id AS id, notification_state AS state
-       FROM becomuna_auth.enqueue_conference_booking_notification($1, $2)`, 
+       FROM becomuna_auth.enqueue_conference_booking_notification($1, $2)`,
     [input.bookingId, input.notificationId],
   );
 }
@@ -34,5 +38,125 @@ export function markRead(sql: Sql, notificationId: string) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.mark_my_notification_read($1) AS id`,
     [notificationId],
+  );
+}
+
+export interface CampaignRow extends QueryResultRow {
+  id: string;
+  owner_id: string;
+  sender_id: string;
+  title: string;
+  state: 'draft' | 'scheduled' | 'sending' | 'completed' | 'cancelled';
+  scheduled_at: Date | null;
+  created_at: Date;
+}
+
+export function createDraftCampaign(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    campaignId: string;
+    senderId: string;
+    title: string;
+  },
+) {
+  return sql.query<{ campaign_id: string; campaign_state: string }>(
+    `SELECT campaign_id, campaign_state
+       FROM becomuna_auth.create_draft_campaign($1, $2, $3, $4)`,
+    [input.organizationId, input.campaignId, input.senderId, input.title],
+  );
+}
+
+export function listCampaigns(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<CampaignRow>(
+    `SELECT id, owner_id, sender_id, title, state, scheduled_at, created_at
+       FROM becomuna_auth.organization_campaigns($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function campaignDetail(
+  sql: Sql,
+  organizationId: string,
+  campaignId: string,
+) {
+  return sql.query<CampaignRow>(
+    `SELECT id, owner_id, sender_id, title, state, scheduled_at, created_at
+       FROM becomuna_auth.organization_campaign_detail($1, $2)`,
+    [organizationId, campaignId],
+  );
+}
+
+export function scheduleCampaignFromList(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    campaignId: string;
+    listId: string;
+    scheduledAt: string;
+  },
+) {
+  return sql.query<{
+    campaign_id: string;
+    campaign_state: string;
+    recipient_count: number;
+  }>(
+    `SELECT campaign_id, campaign_state, recipient_count
+       FROM becomuna_auth.schedule_campaign_from_list($1, $2, $3, $4)`,
+    [
+      input.organizationId,
+      input.campaignId,
+      input.listId,
+      input.scheduledAt,
+    ],
+  );
+}
+
+export function cancelCampaign(
+  sql: Sql,
+  organizationId: string,
+  campaignId: string,
+) {
+  return sql.query<{ campaign_id: string; campaign_state: string }>(
+    `SELECT campaign_id, campaign_state
+       FROM becomuna_auth.cancel_draft_or_scheduled_campaign($1, $2)`,
+    [organizationId, campaignId],
+  );
+}
+
+export function invalidateCancelledBookingNotification(
+  sql: Sql,
+  input: { bookingId: string; notificationId: string },
+) {
+  return sql.query<{ id: string; state: 'archived' }>(
+    `SELECT notification_id AS id, notification_state AS state
+       FROM becomuna_auth.invalidate_cancelled_booking_notification($1, $2)`,
+    [input.bookingId, input.notificationId],
+  );
+}
+
+export function prepareCampaignDelivery(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    campaignId: string;
+    recipientId: string;
+    deliveryId: string;
+  },
+) {
+  return sql.query<{ delivery_id: string; delivery_state: string }>(
+    `SELECT delivery_id, delivery_state
+       FROM becomuna_auth.prepare_campaign_delivery_intent($1,$2,$3,$4)`,
+    [
+      input.organizationId,
+      input.campaignId,
+      input.recipientId,
+      input.deliveryId,
+    ],
   );
 }

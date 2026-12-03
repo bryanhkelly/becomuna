@@ -257,4 +257,163 @@ export function registerLearningRoutes(
       );
     },
   );
+
+  app.post(
+    '/api/v1/assessment-administrations/:administrationId/attempts',
+    {
+      schema: {
+        operationId: 'startFixedAssessment',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['administrationId'],
+          properties: { administrationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId', 'idempotencyKey'],
+          properties: {
+            enrollmentId: uuidSchema,
+            grantId: uuidSchema,
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['attemptId'],
+            properties: { attemptId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { administrationId } = request.params as {
+        administrationId: string;
+      };
+      const result = await service.startAssessment(
+        bearerCredential(request.headers.authorization),
+        administrationId,
+        request.body as {
+          enrollmentId: string;
+          grantId?: string;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-attempts/:attemptId/items/:itemId/responses',
+    {
+      schema: {
+        operationId: 'saveAssessmentResponse',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['attemptId', 'itemId'],
+          properties: { attemptId: uuidSchema, itemId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedRevision', 'response', 'idempotencyKey'],
+          properties: {
+            expectedRevision: { type: 'integer', minimum: 0 },
+            response: { type: 'object', additionalProperties: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['responseId', 'attemptId', 'itemId'],
+            properties: {
+              responseId: uuidSchema,
+              attemptId: uuidSchema,
+              itemId: uuidSchema,
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { attemptId, itemId } = request.params as {
+        attemptId: string;
+        itemId: string;
+      };
+      const result = await service.saveAssessment(
+        bearerCredential(request.headers.authorization),
+        attemptId,
+        itemId,
+        request.body as {
+          expectedRevision: number;
+          response: Record<string, unknown>;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-attempts/:attemptId/submit',
+    {
+      schema: {
+        operationId: 'submitFixedAssessment',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['attemptId'],
+          properties: { attemptId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['attemptId', 'state'],
+            properties: {
+              attemptId: uuidSchema,
+              state: { type: 'string', enum: ['submitted'] },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { attemptId } = request.params as { attemptId: string };
+      return service.submitAssessment(
+        bearerCredential(request.headers.authorization),
+        attemptId,
+      );
+    },
+  );
 }

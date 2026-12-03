@@ -35,6 +35,8 @@ export interface ScheduleRow extends QueryResultRow {
   event_title: string | null;
   scheduled_start: Date | null;
   scheduled_end: Date | null;
+  actual_start: Date | null;
+  actual_end: Date | null;
 }
 
 export function teachingClasses(sql: Sql, limit: number, after: string | null) {
@@ -75,11 +77,16 @@ export function roster(
   );
 }
 
-export function schedule(sql: Sql, classId: string) {
+export function schedule(
+  sql: Sql,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
   return sql.query<ScheduleRow>(
-    `SELECT session_id AS id, state, delivery_mode, event_title, scheduled_start, scheduled_end
-     FROM becomuna_auth.class_schedule_upcoming($1, 4)`,
-    [classId],
+    `SELECT session_id AS id, state, delivery_mode, event_title, scheduled_start, scheduled_end, actual_start, actual_end
+     FROM becomuna_auth.class_schedule($1, $2, $3)`,
+    [classId, limit, after],
   );
 }
 
@@ -110,5 +117,192 @@ export function recordPresence(sql: Sql, input: {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.record_room_presence($1,$2,$3,$4,$5,$6) AS id`,
     [input.sessionId, input.digest, input.blockId, input.enrollmentId, input.presenceId, input.depart],
+  );
+}
+
+export interface SupervisionRow extends QueryResultRow {
+  assignment_id: string;
+  block_id: string;
+  operation_id: string;
+  role: string;
+  space_name: string;
+  starts_at: Date;
+  ends_at: Date;
+  assigned_at: Date;
+  released_at: Date | null;
+}
+
+export function supervision(sql: Sql, limit: number, after: string | null) {
+  return sql.query<SupervisionRow>(
+    `SELECT assignment_id, block_id, operation_id, role, space_name,
+            starts_at, ends_at, assigned_at, released_at
+     FROM becomuna_auth.my_supervision($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function presenceState(sql: Sql, id: string) {
+  return sql.query<{ id: string; departed_at: Date | null }>(
+    `SELECT id, departed_at FROM physical_presence WHERE id = $1`,
+    [id],
+  );
+}
+
+export function openDelivery(
+  sql: Sql,
+  input: { sessionId: string; digest: string; occurrenceId: string; runId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.open_instructional_session($1, $2, $3, $4) AS id`,
+    [input.sessionId, input.digest, input.occurrenceId, input.runId],
+  );
+}
+
+export function finishDelivery(
+  sql: Sql,
+  input: { sessionId: string; digest: string; runId: string; eventId: string; requestId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.finish_instructional_session($1, $2, $3, $4, $5) AS id`,
+    [input.sessionId, input.digest, input.runId, input.eventId, input.requestId],
+  );
+}
+
+export function acceptHandoff(
+  sql: Sql,
+  input: { sessionId: string; digest: string; blockId: string; outgoingId: string; incomingId: string; newPrimaryId: string; eventId: string; requestId: string; reason: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.accept_room_handoff($1, $2, $3, $4, $5, $6, $7, $8, $9) AS id`,
+    [input.sessionId, input.digest, input.blockId, input.outgoingId, input.incomingId, input.newPrimaryId, input.eventId, input.requestId, input.reason],
+  );
+}
+
+// These narrow projections are supplied by the WS-00 forward integration.
+// Do not fall back to an unrestricted table query when they are unavailable.
+export function deliveryScope(sql: Sql, occurrenceId: string, runId: string | null) {
+  return sql.query<{ class_id: string; organization_id: string; operation_id: string; site_id: string | null }>(
+    `SELECT class_id, organization_id, operation_id, site_id
+       FROM becomuna_auth.instruction_delivery_scope($1, $2)`,
+    [occurrenceId, runId],
+  );
+}
+
+export function supervisionScope(sql: Sql, blockId: string) {
+  return sql.query<{ organization_id: string; operation_id: string; site_id: string }>(
+    `SELECT organization_id, operation_id, site_id
+       FROM becomuna_auth.instruction_supervision_scope($1)`,
+    [blockId],
+  );
+}
+
+export interface ClassStaffInput {
+  personId: string;
+  assignmentId: string;
+  role: string;
+  validFrom: string;
+  validTo?: string | null;
+}
+
+export interface OccurrenceInput {
+  occurrenceId: string;
+  eventId: string;
+  calendarId: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+interface CommandScope {
+  sessionId: string;
+  digest: string;
+  organizationId: string;
+  operationId: string;
+}
+
+export function assignClassStaff(
+  sql: Sql,
+  scope: CommandScope,
+  classId: string,
+  input: ClassStaffInput,
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_assign_class_staff(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+     ) AS id`,
+    [
+      scope.sessionId, scope.digest, classId, input.personId,
+      input.assignmentId, input.role, input.validFrom, input.validTo ?? null,
+      scope.organizationId, scope.operationId,
+    ],
+  );
+}
+
+export function scheduleOccurrence(
+  sql: Sql,
+  scope: CommandScope,
+  classId: string,
+  input: OccurrenceInput,
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_schedule_occurrence(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11
+     ) AS id`,
+    [
+      scope.sessionId, scope.digest, classId, input.occurrenceId,
+      input.eventId, input.calendarId, input.title, input.startsAt,
+      input.endsAt, scope.organizationId, scope.operationId,
+    ],
+  );
+}
+
+export function reserveRoom(
+  sql: Sql,
+  scope: CommandScope,
+  occurrenceId: string,
+  siteId: string,
+  input: { spaceId: string; reservationId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_reserve_room(
+       $1,$2,$3,$4,$5,$6,$7,$8
+     ) AS id`,
+    [
+      scope.sessionId, scope.digest, occurrenceId, input.spaceId,
+      input.reservationId, scope.organizationId, scope.operationId, siteId,
+    ],
+  );
+}
+
+export interface ScheduleChangeInput {
+  expectedStart: string;
+  expectedEnd: string;
+  startsAt?: string;
+  endsAt?: string;
+}
+
+export function changeOccurrence(
+  sql: Sql,
+  scope: CommandScope,
+  occurrenceId: string,
+  input: ScheduleChangeInput,
+  cancel: boolean,
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_change_occurrence(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+     ) AS id`,
+    [
+      scope.sessionId,
+      scope.digest,
+      occurrenceId,
+      scope.organizationId,
+      scope.operationId,
+      input.expectedStart,
+      input.expectedEnd,
+      input.startsAt ?? null,
+      input.endsAt ?? null,
+      cancel,
+    ],
   );
 }

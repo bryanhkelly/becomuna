@@ -57,14 +57,41 @@ void describe('WS-07 external delivery policy', () => {
   void it('refuses uncertain retry and respects attempt and time limits', () => {
     const firstAttemptAt = new Date('2026-12-03T12:00:00Z');
     const now = new Date('2026-12-03T13:00:00Z');
-    assert.equal(canRetry({ attempts: 3, firstAttemptAt, now, unresolvedProviderOutcome: false }), true);
-    assert.equal(canRetry({ attempts: 4, firstAttemptAt, now, unresolvedProviderOutcome: false }), false);
-    assert.equal(canRetry({ attempts: 1, firstAttemptAt, now, unresolvedProviderOutcome: true }), false);
-    assert.equal(canRetry({
-      attempts: 1,
-      firstAttemptAt,
-      now: new Date('2026-12-05T12:00:00Z'),
-      unresolvedProviderOutcome: false,
-    }), false);
+    assert.equal(
+      canRetry({
+        attempts: 3,
+        firstAttemptAt,
+        now,
+        unresolvedProviderOutcome: false,
+      }),
+      true,
+    );
+    assert.equal(
+      canRetry({
+        attempts: 4,
+        firstAttemptAt,
+        now,
+        unresolvedProviderOutcome: false,
+      }),
+      false,
+    );
+    assert.equal(
+      canRetry({
+        attempts: 1,
+        firstAttemptAt,
+        now,
+        unresolvedProviderOutcome: true,
+      }),
+      false,
+    );
+    assert.equal(
+      canRetry({
+        attempts: 1,
+        firstAttemptAt,
+        now: new Date('2026-12-05T12:00:00Z'),
+        unresolvedProviderOutcome: false,
+      }),
+      false,
+    );
   });
 });

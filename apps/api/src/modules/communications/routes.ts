@@ -1,7 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import { errorSchema, pageQuerySchema, uuidSchema } from '../../foundation/http.js';
+import {
+  errorSchema,
+  pageQuerySchema,
+  uuidSchema,
+} from '../../foundation/http.js';
 import { createCommunicationsService } from './service.js';
 
 const notificationSchema = {
@@ -56,44 +60,342 @@ const errors = {
   503: errorSchema,
 } as const;
 
-export function registerCommunicationsRoutes(app: FastifyInstance, database: Database): void {
+const campaignSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'id',
+    'organizationId',
+    'senderId',
+    'title',
+    'state',
+    'scheduledAt',
+    'createdAt',
+  ],
+  properties: {
+    id: uuidSchema,
+    organizationId: uuidSchema,
+    senderId: uuidSchema,
+    title: { type: 'string' },
+    state: {
+      type: 'string',
+      enum: ['draft', 'scheduled', 'sending', 'completed', 'cancelled'],
+    },
+    scheduledAt: { type: 'string', format: 'date-time', nullable: true },
+    createdAt: { type: 'string', format: 'date-time' },
+  },
+} as const;
+const campaignCollectionSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items', 'nextCursor'],
+  properties: {
+    items: { type: 'array', items: campaignSchema },
+    nextCursor: { type: 'string', nullable: true },
+  },
+} as const;
+const campaignOutcomeSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['campaignId', 'state'],
+  properties: {
+    campaignId: uuidSchema,
+    state: {
+      type: 'string',
+      enum: ['draft', 'scheduled', 'sending', 'completed', 'cancelled'],
+    },
+  },
+} as const;
+
+const campaignScheduleOutcomeSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['campaignId', 'state', 'recipientCount'],
+  properties: {
+    campaignId: uuidSchema,
+    state: { type: 'string', enum: ['scheduled'] },
+    recipientCount: { type: 'integer', minimum: 1, maximum: 1000 },
+  },
+} as const;
+
+
+const deliveryDecisionSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['deliveryId', 'state', 'providerAccepted'],
+  properties: {
+    deliveryId: uuidSchema,
+    state: { type: 'string', enum: ['queued', 'suppressed'] },
+    providerAccepted: { type: 'boolean', enum: [false] },
+  },
+} as const;
+
+const organizationParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId'],
+  properties: { organizationId: uuidSchema },
+} as const;
+const campaignParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId', 'campaignId'],
+  properties: {
+    organizationId: uuidSchema,
+    campaignId: uuidSchema,
+  },
+} as const;
+
+export function registerCommunicationsRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
   const service = createCommunicationsService(database);
-  app.get('/api/v1/me/notifications', {
-    schema: {
-      operationId: 'listMyNotifications',
-      tags: ['Communications'],
-      security: [{ bearerAuth: [] }],
-      querystring: pageQuerySchema,
-      response: { 200: collectionSchema, ...errors },
+  app.get(
+    '/api/v1/me/notifications',
+    {
+      schema: {
+        operationId: 'listMyNotifications',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: { 200: collectionSchema, ...errors },
+      },
     },
-  }, async (request) => service.list(
-    bearerCredential(request.headers.authorization),
-    request.query as { limit?: number; cursor?: string },
-  ));
+    async (request) =>
+      service.list(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
 
-  app.post('/api/v1/conference-bookings/:bookingId/notification-intent', {
-    schema: {
-      operationId: 'enqueueConferenceBookingNotification',
-      tags: ['Communications'],
-      security: [{ bearerAuth: [] }],
-      params: bookingParams,
-      response: { 200: outcomeSchema, ...errors },
+  app.post(
+    '/api/v1/conference-bookings/:bookingId/notification-intent',
+    {
+      schema: {
+        operationId: 'enqueueConferenceBookingNotification',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: bookingParams,
+        response: { 200: outcomeSchema, ...errors },
+      },
     },
-  }, async (request) => service.enqueueBooking(
-    bearerCredential(request.headers.authorization),
-    (request.params as { bookingId: string }).bookingId,
-  ));
+    async (request) =>
+      service.enqueueBooking(
+        bearerCredential(request.headers.authorization),
+        (request.params as { bookingId: string }).bookingId,
+      ),
+  );
 
-  app.post('/api/v1/me/notifications/:notificationId/read', {
-    schema: {
-      operationId: 'markMyNotificationRead',
-      tags: ['Communications'],
-      security: [{ bearerAuth: [] }],
-      params,
-      response: { 200: outcomeSchema, ...errors },
+  app.post(
+    '/api/v1/me/notifications/:notificationId/read',
+    {
+      schema: {
+        operationId: 'markMyNotificationRead',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params,
+        response: { 200: outcomeSchema, ...errors },
+      },
     },
-  }, async (request) => service.markRead(
-    bearerCredential(request.headers.authorization),
-    (request.params as { notificationId: string }).notificationId,
-  ));
+    async (request) =>
+      service.markRead(
+        bearerCredential(request.headers.authorization),
+        (request.params as { notificationId: string }).notificationId,
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/campaigns',
+    {
+      schema: {
+        operationId: 'listOrganizationCampaigns',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: pageQuerySchema,
+        response: { 200: campaignCollectionSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.listCampaigns(
+        bearerCredential(request.headers.authorization),
+        (request.params as { organizationId: string }).organizationId,
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId',
+    {
+      schema: {
+        operationId: 'getOrganizationCampaign',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        response: { 200: campaignSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.getCampaign(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns',
+    {
+      schema: {
+        operationId: 'createDraftCampaign',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'senderId', 'title'],
+          properties: {
+            id: uuidSchema,
+            senderId: uuidSchema,
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: { 201: campaignOutcomeSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        id: string;
+        senderId: string;
+        title: string;
+      };
+      const result = await service.createCampaign(
+        bearerCredential(request.headers.authorization),
+        (request.params as { organizationId: string }).organizationId,
+        body,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId/schedule',
+    {
+      schema: {
+        operationId: 'scheduleOrganizationCampaign',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['listId', 'scheduledAt'],
+          properties: {
+            listId: uuidSchema,
+            scheduledAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: { 200: campaignScheduleOutcomeSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.scheduleCampaign(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+        request.body as { listId: string; scheduledAt: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId/cancellation',
+    {
+      schema: {
+        operationId: 'cancelOrganizationCampaign',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        response: { 200: campaignOutcomeSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.cancelCampaign(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+      );
+    },
+  );
+
+
+  app.post(
+    '/api/v1/conference-bookings/:bookingId/notification-invalidation',
+    {
+      schema: {
+        operationId: 'invalidateCancelledConferenceBookingNotification',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: bookingParams,
+        response: { 200: outcomeSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.invalidateCancelledBooking(
+        bearerCredential(request.headers.authorization),
+        (request.params as { bookingId: string }).bookingId,
+      ),
+  );
+
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId/delivery-intents',
+    {
+      schema: {
+        operationId: 'prepareCampaignDeliveryIntent',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['recipientId', 'deliveryId'],
+          properties: {
+            recipientId: uuidSchema,
+            deliveryId: uuidSchema,
+          },
+        },
+        response: { 200: deliveryDecisionSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.prepareDelivery(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+        request.body as { recipientId: string; deliveryId: string },
+      );
+    },
+  );
+
 }
