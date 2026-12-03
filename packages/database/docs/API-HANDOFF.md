@@ -36,6 +36,15 @@ receive table grants or `BYPASSRLS`.
 | Book conference | `becomuna_auth.book_conference` | verified session + learner authority | booking/replacement |
 | Cancel conference | `becomuna_auth.cancel_conference` | verified session + booking | booking |
 | Transfer class | `becomuna_auth.transfer_class` | verified registrar/authorized context | prior/target/new |
+| Publish offering | `becomuna_auth.publish_offering` | registrar write_catalog on the operation | idempotency key plus operation |
+| Deploy offering | `becomuna_auth.deploy_offering` | registrar write_catalog; published offering | key plus offering version |
+| Place class | `becomuna_auth.place_class` | approved operating authorization | key plus deployment and session index |
+| Set registration | `becomuna_auth.set_registration` | registrar; one window per class | class id, not the request key |
+| Enroll class | `becomuna_auth.enroll_class` | learner or registrar; open window | key plus class and person |
+| Claim reserved seat | `becomuna_auth.claim_reserved_seat` | holder of the reservation | reservation plus claim id |
+| Author and publish curriculum | `becomuna_auth.author_curriculum`, `review_curriculum`, `publish_curriculum` | registrar, authored structure, approved review, and an active instruction grant | key plus operation and course version |
+| Adopt curriculum | `becomuna_auth.adopt_curriculum` | registrar; published unwithdrawn version | key plus class and version |
+| Start course attempt | `becomuna_auth.start_course_attempt` | enrolled learner | key plus class enrollment |
 | Record room presence | `becomuna_auth.record_room_presence` | active supervision duty | presence/request |
 | Start fixed assessment | `becomuna_auth.start_fixed_assessment` | learner session + administration | attempt/grant |
 | Save assessment response | `becomuna_auth.save_assessment_response` | learner attempt | response/revision |
@@ -72,6 +81,11 @@ Current projections:
 `my_benefit_balance`, `my_teaching_classes`, `class_roster`, `my_conferences`,
 `my_dependents`, `my_supervision`, `my_invoices`, `my_entitlements`, and
 `becomuna_auth.invoice_balance`.
+
+Programs projections: `visible_programs`, `visible_offerings`, `visible_deployments`,
+`deployment_detail`, `deployment_classes`, `class_registration`, `class_curriculum`, and
+`my_enrollment_placements`. An open registration window makes that deployment visible. Curriculum
+reads require a catalog role or a class enrollment. Cohort membership does not.
 
 Read functions cap page sizes, use UUID cursor ordering and require a valid asserted actor.
 Positive and negative authorization remains persona-specific; raw protected tables are not HTTP

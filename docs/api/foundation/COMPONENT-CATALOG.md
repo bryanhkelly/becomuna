@@ -6,7 +6,9 @@ Required components CORE-01 through CORE-09, AUTH-01 through AUTH-08, DATA-01, D
 
 BIZ-01 through BIZ-05 are the scheduling, capacity, revision, evidence, and money slices those workflows use. DATA-02 is implemented only as the published query parameters.
 
-DATA-05 through DATA-07, BIZ-06 through BIZ-08, and PLAT-01 through PLAT-06 stay deferred. They have no routes. The acceptance check fails if OpenAPI grows a tasks, notifications, files, search, preferences, or geography path.
+BIZ-08, versioned publication, is consumed by the programs module. Offering publication and curriculum publication pin a version that was authored and reviewed. Registration, price, and enrollment stay separate commands. Deployment binds an existing operating authorization.
+
+DATA-05 through DATA-07, BIZ-06, BIZ-07, and PLAT-01 through PLAT-06 stay deferred. They have no routes. The acceptance check fails if OpenAPI grows a tasks, notifications, files, search, preferences, or geography path.
 
 AUTH-01 is verified with `verification_mode: test-issuer`. The verifier is `jose` `jwtVerify` with the configured issuer, audience, and JWKS URI. The test issuer is not a second verification path and is not a production issuer.
 

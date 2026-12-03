@@ -814,7 +814,7 @@ void test(
         const ids = (dependents.data?.items ?? []).map((row) =>
           text(row, 'personId'),
         );
-        assert.deepEqual(ids.sort(), [IDS.ada, IDS.nia].sort());
+        assert.deepEqual(ids.sort(), [IDS.ada, IDS.nia, IDS.una].sort());
         const nia = (dependents.data?.items ?? []).find(
           (row) => text(row, 'personId') === IDS.nia,
         );
@@ -824,7 +824,14 @@ void test(
             ? (nia as Record<string, unknown>)['scope']
             : null;
         assert.equal(JSON.stringify(scope), '{"learning":true}');
-        assert.equal(ids.includes(IDS.una), false);
+        const una = (dependents.data?.items ?? []).find(
+          (row) => text(row, 'personId') === IDS.una,
+        );
+        const enrollmentScope =
+          una && typeof una === 'object'
+            ? (una as Record<string, unknown>)['scope']
+            : null;
+        assert.equal(JSON.stringify(enrollmentScope), '{"enrollment":true}');
         const switched = await client.POST('/api/v1/auth/context', {
           body: { grantId: IDS.delegated },
         });
@@ -856,7 +863,7 @@ void test(
         const remaining = await client.GET('/api/v1/guardian-authorities');
         assert.deepEqual(
           (remaining.data?.items ?? []).map((row) => text(row, 'personId')),
-          [IDS.ada],
+          [IDS.ada, IDS.una],
         );
       });
 

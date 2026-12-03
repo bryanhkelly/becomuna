@@ -48,6 +48,46 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0005-identity-binding and recorded its artifact checksum",
       "skippedMessage": "skipped 0005-identity-binding; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0006-programs-enrollment",
+      "sql": "0006-programs-enrollment.sql",
+      "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+      "schemaSha256": "ea86c0d69b577726309754988a8a18104de8a5065fc4a8c92d474067673af673",
+      "artifact": "../forward/0006-programs-enrollment.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0006-programs-enrollment and recorded its artifact checksum",
+      "skippedMessage": "skipped 0006-programs-enrollment; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0007-programs-integrity",
+      "sql": "0007-programs-integrity.sql",
+      "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+      "schemaSha256": "0abead32319556cd525096dc1fec0dc80373eabdeca152ad05c23cf9a0eff432",
+      "artifact": "../forward/0007-programs-integrity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0007-programs-integrity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0007-programs-integrity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0008-programs-contracts",
+      "sql": "0008-programs-contracts.sql",
+      "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+      "schemaSha256": "fd50f97b7f4e2fe36bfbdce62951812158950b6b0798062577691769f2a6aef0",
+      "artifact": "../forward/0008-programs-contracts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0008-programs-contracts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0008-programs-contracts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0009-programs-permissions",
+      "sql": "0009-programs-permissions.sql",
+      "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+      "schemaSha256": "2ca781a810ec1e479c143de0c9bc1d2504d5769d38f916f32cb71405ade0a6a8",
+      "artifact": "../forward/0009-programs-permissions.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0009-programs-permissions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0009-programs-permissions; recorded checksum matches the forward artifact"
     }
   ]
 }

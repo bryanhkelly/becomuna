@@ -644,18 +644,21 @@
     {
       "id": "BIZ-08",
       "name": "Versioned publication",
-      "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": null,
-      "promoted_from_tier": null,
-      "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "tier": "V",
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/programs/service.ts",
+      "public_contracts": ["offering publication and curriculum version pins"],
+      "dependency_ids": ["AUTH-05", "BIZ-01"],
+      "consumers": ["apps/api/src/modules/programs/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/programs-enrollment.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/programs-enrollment.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": "D",
+      "promotion_reason": "Programs publication pins offering and curriculum versions without opening registration.",
+      "limitations": "Paid entitlement issuance remains WS-08. Curriculum consent text, teacher guides, and marketplace publication stay deferred.",
+      "evidence": {
+        "contains": "WS02-01 noncredit workshop"
+      }
     },
     {
       "id": "PLAT-01",

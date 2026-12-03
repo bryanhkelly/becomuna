@@ -24,6 +24,7 @@ import { createIdentityService } from './modules/identity/service.js';
 import { registerOrganizationRoutes } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
+import { registerProgramsRoutes } from './modules/programs/routes.js';
 
 const healthResponseSchema = {
   type: 'object',
@@ -169,6 +170,11 @@ export async function createApp(
         },
         { name: 'Conferences', description: 'Authorized conference booking' },
         { name: 'Commerce', description: 'Scoped invoice reads' },
+        {
+          name: 'Programs',
+          description:
+            'Programs, offerings, curriculum, deployment, and enrollment',
+        },
       ],
       components: {
         securitySchemes: {
@@ -282,6 +288,7 @@ export async function createApp(
   registerLearningRoutes(app, database);
   registerConferenceRoutes(app, database);
   registerCommerceRoutes(app, database);
+  registerProgramsRoutes(app, database);
 
   return app;
 }

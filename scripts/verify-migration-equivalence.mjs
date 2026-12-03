@@ -94,6 +94,8 @@ const catalog = (name) =>
     '-At',
     '-c',
     `SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')=' || md5(p.prosrc)
+       || '|' || has_function_privilege('becomuna_app',p.oid,'EXECUTE')
+       || '|' || has_function_privilege('public',p.oid,'EXECUTE')
      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE n.nspname = 'becomuna_auth'
      ORDER BY 1`,
@@ -104,7 +106,13 @@ const first = migrate(fresh);
 if (
   !first.includes('applied 0001-v047') ||
   !first.includes('applied 0002-api-foundation') ||
-  !first.includes('applied 0003-request-context')
+  !first.includes('applied 0003-request-context') ||
+  !first.includes('applied 0004-identity-organizations') ||
+  !first.includes('applied 0005-identity-binding') ||
+  !first.includes('applied 0006-programs-enrollment') ||
+  !first.includes('applied 0007-programs-integrity') ||
+  !first.includes('applied 0008-programs-contracts') ||
+  !first.includes('applied 0009-programs-permissions')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -112,7 +120,13 @@ const second = migrate(fresh);
 if (
   !second.includes('skipped 0001-v047') ||
   !second.includes('skipped 0002-api-foundation') ||
-  !second.includes('skipped 0003-request-context')
+  !second.includes('skipped 0003-request-context') ||
+  !second.includes('skipped 0004-identity-organizations') ||
+  !second.includes('skipped 0005-identity-binding') ||
+  !second.includes('skipped 0006-programs-enrollment') ||
+  !second.includes('skipped 0007-programs-integrity') ||
+  !second.includes('skipped 0008-programs-contracts') ||
+  !second.includes('skipped 0009-programs-permissions')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -154,7 +168,13 @@ const upgrade = migrate(upgraded);
 if (
   !upgrade.includes('skipped 0001-v047') ||
   !upgrade.includes('applied 0002-api-foundation') ||
-  !upgrade.includes('applied 0003-request-context')
+  !upgrade.includes('applied 0003-request-context') ||
+  !upgrade.includes('applied 0004-identity-organizations') ||
+  !upgrade.includes('applied 0005-identity-binding') ||
+  !upgrade.includes('applied 0006-programs-enrollment') ||
+  !upgrade.includes('applied 0007-programs-integrity') ||
+  !upgrade.includes('applied 0008-programs-contracts') ||
+  !upgrade.includes('applied 0009-programs-permissions')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
@@ -171,6 +191,17 @@ if (freshCatalog !== upgradeCatalog || freshCatalog !== compiledCatalog) {
   throw new Error(
     'Fresh, upgraded, and compiled authorization catalogs differ.',
   );
+}
+for (const name of [fresh, upgraded, compiled]) {
+  const exposed = psql(name, [
+    '-At',
+    '-c',
+    `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'becomuna_auth' AND has_function_privilege('public',p.oid,'EXECUTE')`,
+  ]).trim();
+  if (exposed !== '0') {
+    throw new Error(`Unexpected PUBLIC function execution in ${name}`);
+  }
 }
 let aborted = false;
 try {

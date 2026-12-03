@@ -1,0 +1,1357 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import {
+  becomunaError,
+  createBecomunaClient,
+  credentialStore,
+} from '../../../../packages/sdk/src/index.js';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
+
+const DATABASE = 'becomuna_test_api';
+const ISSUER = 'https://identity.test.becomuna.local';
+const AUDIENCE = 'becomuna-api';
+const PASSWORD = 'foundation-test';
+const runtimeUrl =
+  process.env['BECOMUNA_RUNTIME_URL'] ??
+  `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
+
+const FIELDS_ORG = 'f1000000-0000-4000-8000-000000000002';
+const HARBOR = 'f1000000-0000-4000-8000-000000000006';
+const FIELDS = 'f1000000-0000-4000-8000-000000000007';
+const HARBOR_AUTHORIZATION = 'f1000000-0000-4000-8000-0000000000fe';
+const FIELDS_AUTHORIZATION = 'f1000000-0000-4000-8000-0000000000ff';
+const UNA = 'f1000000-0000-4000-8000-00000000002a';
+const MILO_PROFILE = 'f1000000-0000-4000-8000-000000000101';
+const ASSET_DIGEST = 'ab'.repeat(32);
+const HARBOR_DEPLOYMENT = 'f1000000-0000-4000-8000-000000000010';
+const ADA = 'f1000000-0000-4000-8000-000000000020';
+const UMA = 'f1000000-0000-4000-8000-000000000027';
+const FERN = 'f1000000-0000-4000-8000-000000000025';
+const MILO = 'f1000000-0000-4000-8000-000000000023';
+const WRITING = 'f1000000-0000-4000-8000-000000000030';
+const ADA_WRITING = 'f1000000-0000-4000-8000-000000000035';
+const FIELDS_CLASS = 'f1000000-0000-4000-8000-000000000032';
+
+function assertDisposable(name: string): void {
+  if (
+    name === 'becomuna_v1' ||
+    name === 'becomuna_dev' ||
+    name === 'becomuna_integration' ||
+    !name.startsWith('becomuna_test_')
+  ) {
+    throw new Error(`Refusing to use database ${name}.`);
+  }
+  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
+    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
+  }
+}
+
+function psql(database: string, sql: string): string {
+  if (database !== 'postgres') {
+    assertDisposable(database);
+  }
+  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X', '-At', '-c', sql];
+  if (process.env['BECOMUNA_ADMIN_URL']) {
+    const url = new URL(process.env['BECOMUNA_ADMIN_URL']);
+    url.pathname = `/${database}`;
+    return execFileSync('psql', ['-d', url.toString(), ...prefix], {
+      encoding: 'utf8',
+    });
+  }
+  return execFileSync(
+    'sudo',
+    ['-u', 'postgres', 'psql', '-d', database, ...prefix],
+    { encoding: 'utf8' },
+  );
+}
+
+function resetDatabase(): void {
+  assertDisposable(DATABASE);
+  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+  psql('postgres', `CREATE DATABASE ${DATABASE}`);
+  const migrationUrl = process.env['BECOMUNA_ADMIN_URL']
+    ? new URL(process.env['BECOMUNA_ADMIN_URL'])
+    : new URL(`postgresql:///${DATABASE}`);
+  migrationUrl.pathname = `/${DATABASE}`;
+  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: migrationUrl.toString(),
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+    stdio: 'inherit',
+  });
+  psql(
+    DATABASE,
+    `DO $$ BEGIN
+       CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
+         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+     EXCEPTION WHEN duplicate_object THEN
+       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
+     END $$;
+     GRANT becomuna_app TO becomuna_api_runtime;
+     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
+  );
+  const seed = fileURLToPath(
+    new URL(
+      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
+      import.meta.url,
+    ),
+  );
+  execFileSync(
+    process.env['BECOMUNA_ADMIN_URL'] ? 'psql' : 'sudo',
+    process.env['BECOMUNA_ADMIN_URL']
+      ? [
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-d',
+          (() => {
+            const url = new URL(process.env['BECOMUNA_ADMIN_URL'] ?? '');
+            url.pathname = `/${DATABASE}`;
+            return url.toString();
+          })(),
+          '-f',
+          seed,
+        ]
+      : [
+          '-u',
+          'postgres',
+          'psql',
+          '-v',
+          'ON_ERROR_STOP=1',
+          '-d',
+          DATABASE,
+          '-f',
+          seed,
+        ],
+    { encoding: 'utf8' },
+  );
+}
+
+function read(sql: string): string {
+  return psql(DATABASE, sql).trim();
+}
+
+function prop(value: unknown, key: string): string | number | boolean | null {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const item = (value as { [key: string]: unknown })[key];
+  if (
+    typeof item === 'string' ||
+    typeof item === 'number' ||
+    typeof item === 'boolean'
+  ) {
+    return item;
+  }
+  return null;
+}
+
+function text(
+  data: { [key: string]: unknown } | undefined,
+  key: string,
+): string {
+  const value = data?.[key];
+  if (typeof value === 'string' || typeof value === 'number') {
+    return String(value);
+  }
+  throw new Error(`Expected ${key} on ${JSON.stringify(data)}`);
+}
+
+if (
+  process.env['CI'] === 'true' &&
+  process.env['BECOMUNA_DISPOSABLE'] !== '1'
+) {
+  throw new Error('CI must run the disposable API integration suite.');
+}
+
+void test(
+  'WS-02 programs, curriculum, deployment, and enrollment journeys',
+  {
+    skip:
+      process.env['BECOMUNA_DISPOSABLE'] === '1'
+        ? false
+        : 'disposable database not requested',
+  },
+  async () => {
+    resetDatabase();
+    const { publicKey, privateKey } = await generateKeyPair('RS256', {
+      extractable: true,
+    });
+    const jwk = await exportJWK(publicKey);
+    const published: JWK = {
+      ...jwk,
+      alg: 'RS256',
+      use: 'sig',
+      kid: 'foundation-test',
+    };
+    const jwks = createServer((request, response) => {
+      if (request.url === '/jwks') {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify({ keys: [published] }));
+        return;
+      }
+      response.statusCode = 404;
+      response.end();
+    });
+    const jwksPort = await new Promise<number>((resolve) => {
+      jwks.listen(0, '127.0.0.1', () => {
+        const address = jwks.address();
+        if (!address || typeof address === 'string') {
+          throw new Error('JWKS did not bind.');
+        }
+        resolve(address.port);
+      });
+    });
+    const app = await createApp(
+      loadConfig({
+        NODE_ENV: 'test',
+        HOST: '127.0.0.1',
+        PORT: '3000',
+        LOG_LEVEL: 'fatal',
+        DATABASE_URL: runtimeUrl,
+        DATABASE_NAME: DATABASE,
+        DB_POOL_MAX: '4',
+        OIDC_ISSUER: ISSUER,
+        OIDC_AUDIENCE: AUDIENCE,
+        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
+      }),
+    );
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const bound = app.server.address();
+    if (!bound || typeof bound === 'string') {
+      throw new Error('API did not bind a TCP port.');
+    }
+    const credentials = credentialStore();
+    const client = createBecomunaClient({
+      baseUrl: `http://127.0.0.1:${bound.port}`,
+      accessToken: credentials.accessToken,
+    });
+    const sign = (subject: string) =>
+      new SignJWT({ sub: subject })
+        .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
+        .setIssuer(ISSUER)
+        .setAudience(AUDIENCE)
+        .setIssuedAt()
+        .setExpirationTime('1h')
+        .sign(privateKey);
+    const signIn = async (subject: string) => {
+      const created = await client.POST('/api/v1/auth/sessions', {
+        body: { idToken: await sign(subject) },
+      });
+      assert.equal(created.response.status, 201);
+      credentials.replace(created.data?.credential ?? '');
+    };
+    const starts = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const ends = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+
+    try {
+      await signIn('staff-a');
+      const hidden = await client.POST('/api/v1/offerings/publications', {
+        body: {
+          operationId: FIELDS,
+          programTitle: 'Hidden cross-tenant program',
+          offeringTitle: 'Hidden offering',
+          description: 'Must not publish.',
+          revision: 1,
+          creditEligible: false,
+          idempotencyKey: 'ws02-hidden-publish',
+        },
+      });
+      assert.equal(hidden.response.status, 404);
+      assert.equal(becomunaError(hidden.error)?.code, 'not_found');
+      assert.equal(
+        read(
+          `SELECT count(*) FROM programs WHERE title = 'Hidden cross-tenant program'`,
+        ),
+        '0',
+      );
+
+      const publishedOffering = await client.POST(
+        '/api/v1/offerings/publications',
+        {
+          body: {
+            operationId: HARBOR,
+            programTitle: 'AI digital skills',
+            offeringTitle: 'Four-session workshop',
+            description: 'Noncredit community workshop.',
+            revision: 1,
+            creditEligible: false,
+            idempotencyKey: 'ws02-workshop-publish',
+          },
+        },
+      );
+      assert.equal(publishedOffering.response.status, 200);
+      assert.equal(prop(publishedOffering.data, 'registrationOpen'), false);
+      assert.equal(prop(publishedOffering.data, 'creditEligible'), false);
+      assert.equal(prop(publishedOffering.data, 'versionState'), 'published');
+      const offeringVersionId = text(
+        publishedOffering.data,
+        'offeringVersionId',
+      );
+      const replay = await client.POST('/api/v1/offerings/publications', {
+        body: {
+          operationId: HARBOR,
+          programTitle: 'AI digital skills',
+          offeringTitle: 'Four-session workshop',
+          description: 'Noncredit community workshop.',
+          revision: 1,
+          creditEligible: false,
+          idempotencyKey: 'ws02-workshop-publish',
+        },
+      });
+      assert.equal(text(replay.data, 'offeringVersionId'), offeringVersionId);
+      const conflict = await client.POST('/api/v1/offerings/publications', {
+        body: {
+          operationId: HARBOR,
+          programTitle: 'AI digital skills changed',
+          offeringTitle: 'Four-session workshop',
+          description: 'Noncredit community workshop.',
+          revision: 1,
+          creditEligible: false,
+          idempotencyKey: 'ws02-workshop-publish',
+        },
+      });
+      assert.equal(conflict.response.status, 409);
+      assert.equal(
+        read(
+          `SELECT title FROM programs WHERE title LIKE 'AI digital skills%'`,
+        ),
+        'AI digital skills',
+      );
+
+      const deployed = await client.POST('/api/v1/deployments', {
+        body: {
+          operationId: HARBOR,
+          offeringVersionId,
+          authorizationId: HARBOR_AUTHORIZATION,
+          name: 'Harbor AI workshop',
+          startsAt: starts,
+          endsAt: ends,
+          idempotencyKey: 'ws02-workshop-deploy',
+        },
+      });
+      assert.equal(deployed.response.status, 200);
+      assert.equal(prop(deployed.data, 'authorizationState'), 'approved');
+      const deploymentId = text(deployed.data, 'deploymentId');
+      const placed = await client.POST('/api/v1/classes', {
+        body: {
+          deploymentId,
+          title: 'AI workshop',
+          deliveryMode: 'facilitated',
+          capacity: 12,
+          startsAt: starts,
+          endsAt: ends,
+          sessionCount: 4,
+          idempotencyKey: 'ws02-workshop-class',
+        },
+      });
+      assert.equal(placed.response.status, 200);
+      assert.equal(prop(placed.data, 'sessionCount'), 4);
+      const classId = text(placed.data, 'classId');
+      const detail = await client.GET('/api/v1/deployments/{deploymentId}', {
+        params: { path: { deploymentId } },
+      });
+      assert.equal(detail.response.status, 200);
+      assert.equal(prop(detail.data, 'timezone'), 'America/Los_Angeles');
+      assert.equal(prop(detail.data, 'offeringVersionId'), offeringVersionId);
+      const registration = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: { classId } },
+          body: {
+            open: true,
+            audience: 'open',
+            idempotencyKey: 'ws02-workshop-open',
+          },
+        },
+      );
+      assert.equal(prop(registration.data, 'state'), 'open');
+      assert.equal(prop(registration.data, 'offeringStatus'), 'available');
+
+      await signIn('outsider');
+      const application = await client.POST('/api/v1/applications', {
+        body: {
+          deploymentId,
+          personId: UMA,
+          idempotencyKey: 'ws02-uma-application',
+        },
+      });
+      assert.equal(application.response.status, 200);
+      const applicationId = text(application.data, 'applicationId');
+      await signIn('staff-a');
+      const decision = await client.POST(
+        '/api/v1/applications/{applicationId}/decisions',
+        {
+          params: { path: { applicationId } },
+          body: {
+            decision: 'admit',
+            reason: 'Eligible community learner.',
+            idempotencyKey: 'ws02-uma-admit',
+          },
+        },
+      );
+      assert.equal(prop(decision.data, 'decision'), 'admit');
+      const offerId = text(decision.data, 'offerId');
+      const enrolled = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: UMA,
+          classId,
+          creditMode: 'noncredit',
+          admissionOfferId: offerId,
+          idempotencyKey: 'ws02-uma-enroll',
+        },
+      });
+      assert.equal(enrolled.response.status, 200, 'WS02-01 noncredit workshop');
+      assert.equal(prop(enrolled.data, 'creditMode'), 'noncredit');
+      const umaEnrollment = text(enrolled.data, 'classEnrollmentId');
+      assert.equal(
+        read(
+          `SELECT credit_mode || ':' || state FROM class_enrollments WHERE id = '${umaEnrollment}'`,
+        ),
+        'noncredit:active',
+      );
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_sessions WHERE class_id = '${classId}'`,
+        ),
+        '4',
+      );
+      await signIn('guardian-a');
+      const dependentApplication = await client.POST('/api/v1/applications', {
+        body: {
+          deploymentId,
+          personId: UNA,
+          idempotencyKey: 'ws02-una-application',
+        },
+      });
+      assert.equal(dependentApplication.response.status, 200);
+      await signIn('staff-a');
+      const dependentDecision = await client.POST(
+        '/api/v1/applications/{applicationId}/decisions',
+        {
+          params: {
+            path: {
+              applicationId: text(dependentApplication.data, 'applicationId'),
+            },
+          },
+          body: {
+            decision: 'admit',
+            reason: 'Guardian applicant.',
+            idempotencyKey: 'ws02-una-admit',
+          },
+        },
+      );
+      await signIn('guardian-a');
+      const dependentEnrollment = await client.POST(
+        '/api/v1/class-enrollments',
+        {
+          body: {
+            personId: UNA,
+            classId,
+            creditMode: 'noncredit',
+            admissionOfferId: text(dependentDecision.data, 'offerId'),
+            idempotencyKey: 'ws02-una-enroll',
+          },
+        },
+      );
+      assert.equal(dependentEnrollment.response.status, 200);
+      assert.equal(
+        read(
+          `SELECT person_id || ':' || credit_mode FROM class_enrollments WHERE id = '${text(dependentEnrollment.data, 'classEnrollmentId')}'`,
+        ),
+        `${UNA}:noncredit`,
+      );
+      await signIn('staff-a');
+      const creditDenied = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: UMA,
+          classId,
+          creditMode: 'credit',
+          idempotencyKey: 'ws02-uma-credit',
+        },
+      });
+      assert.equal(creditDenied.response.status, 422);
+      assert.equal(
+        becomunaError(creditDenied.error)?.code,
+        'invalid_precondition',
+      );
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE person_id = '${UMA}' AND class_id = '${classId}' AND credit_mode = 'credit'`,
+        ),
+        '0',
+      );
+
+      await signIn('teacher-b');
+      const formal = await client.POST('/api/v1/offerings/publications', {
+        body: {
+          operationId: FIELDS,
+          programTitle: 'Fields composition',
+          offeringTitle: 'Formal credit composition',
+          description: 'School credit offering.',
+          revision: 1,
+          creditEligible: true,
+          idempotencyKey: 'ws02-formal-publish',
+        },
+      });
+      const formalVersion = text(formal.data, 'offeringVersionId');
+      const formalDeployment = await client.POST('/api/v1/deployments', {
+        body: {
+          operationId: FIELDS,
+          offeringVersionId: formalVersion,
+          authorizationId: FIELDS_AUTHORIZATION,
+          name: 'Fields credit term',
+          startsAt: starts,
+          endsAt: ends,
+          idempotencyKey: 'ws02-formal-deploy',
+        },
+      });
+      const formalDeploymentId = text(formalDeployment.data, 'deploymentId');
+      const formalClass = await client.POST('/api/v1/classes', {
+        body: {
+          deploymentId: formalDeploymentId,
+          title: 'Formal composition',
+          deliveryMode: 'online_live',
+          capacity: 20,
+          startsAt: starts,
+          endsAt: ends,
+          sessionCount: 1,
+          idempotencyKey: 'ws02-formal-class',
+        },
+      });
+      const formalClassId = text(formalClass.data, 'classId');
+      await client.POST('/api/v1/classes/{classId}/registration', {
+        params: { path: { classId: formalClassId } },
+        body: {
+          open: true,
+          audience: 'open',
+          idempotencyKey: 'ws02-formal-open',
+        },
+      });
+      await signIn('learner-b');
+      const miloApplication = await client.POST('/api/v1/applications', {
+        body: {
+          deploymentId: formalDeploymentId,
+          personId: MILO,
+          idempotencyKey: 'ws02-milo-application',
+        },
+      });
+      await signIn('teacher-b');
+      const miloDecision = await client.POST(
+        '/api/v1/applications/{applicationId}/decisions',
+        {
+          params: {
+            path: {
+              applicationId: text(miloApplication.data, 'applicationId'),
+            },
+          },
+          body: {
+            decision: 'admit',
+            reason: 'School applicant.',
+            idempotencyKey: 'ws02-milo-admit',
+          },
+        },
+      );
+      await signIn('outsider');
+      const profile = await client.PUT(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+        {
+          params: {
+            path: {
+              organizationId: FIELDS_ORG,
+              operationId: FIELDS,
+              profileId: MILO_PROFILE,
+            },
+          },
+          body: {
+            personId: MILO,
+            displayName: 'Milo Learner',
+            localIdentifier: 'FIELDS-034',
+          },
+          headers: {
+            'Idempotency-Key': MILO_PROFILE,
+            'X-Becomuna-Organization': FIELDS_ORG,
+          },
+        },
+      );
+      assert.equal(profile.response.status, 200);
+      assert.equal(
+        read(
+          `SELECT local_identifier FROM person_operation_profiles WHERE id = '${MILO_PROFILE}'`,
+        ),
+        'FIELDS-034',
+      );
+      await signIn('teacher-b');
+      const credit = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: MILO,
+          classId: formalClassId,
+          creditMode: 'credit',
+          admissionOfferId: text(miloDecision.data, 'offerId'),
+          idempotencyKey: 'ws02-milo-enroll',
+        },
+      });
+      assert.equal(credit.response.status, 200);
+      assert.equal(prop(credit.data, 'creditMode'), 'credit');
+      assert.equal(
+        read(
+          `SELECT credit_mode FROM class_enrollments WHERE id = '${text(credit.data, 'classEnrollmentId')}'`,
+        ),
+        'credit',
+      );
+
+      await signIn('teacher-a');
+      const teacherPublish = await client.POST(
+        '/api/v1/offerings/publications',
+        {
+          body: {
+            operationId: HARBOR,
+            programTitle: 'Teacher cannot publish',
+            offeringTitle: 'Denied offering',
+            description: 'No catalog authority.',
+            revision: 1,
+            creditEligible: false,
+            idempotencyKey: 'ws02-teacher-publish',
+          },
+        },
+      );
+      assert.equal(teacherPublish.response.status, 404);
+      assert.equal(
+        read(
+          `SELECT count(*) FROM programs WHERE title = 'Teacher cannot publish'`,
+        ),
+        '0',
+      );
+
+      await signIn('staff-a');
+      const seatClass = await client.POST('/api/v1/classes', {
+        body: {
+          deploymentId: HARBOR_DEPLOYMENT,
+          title: 'One seat studio',
+          deliveryMode: 'facilitated',
+          capacity: 1,
+          startsAt: starts,
+          endsAt: ends,
+          sessionCount: 1,
+          idempotencyKey: 'ws02-seat-class',
+        },
+      });
+      const seatClassId = text(seatClass.data, 'classId');
+      await client.POST('/api/v1/classes/{classId}/registration', {
+        params: { path: { classId: seatClassId } },
+        body: {
+          open: true,
+          audience: 'open',
+          idempotencyKey: 'ws02-seat-open',
+        },
+      });
+      await signIn('outsider');
+      const hold = await client.POST('/api/v1/seat-reservations', {
+        body: {
+          personId: UMA,
+          classId: seatClassId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws02-uma-hold',
+        },
+      });
+      assert.equal(hold.response.status, 200);
+      const reservationId = text(hold.data, 'reservationId');
+      await signIn('finance-a');
+      const secondHold = await client.POST('/api/v1/seat-reservations', {
+        body: {
+          personId: FERN,
+          classId: seatClassId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws02-fern-hold',
+        },
+      });
+      assert.equal(secondHold.response.status, 409);
+      const waiting = await client.POST('/api/v1/waitlist-entries', {
+        body: {
+          personId: FERN,
+          classId: seatClassId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws02-fern-wait',
+        },
+      });
+      assert.equal(prop(waiting.data, 'state'), 'waiting');
+      await signIn('outsider');
+      const raced = await Promise.all([
+        client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
+          params: { path: { reservationId } },
+          body: {
+            personId: UMA,
+            creditMode: 'noncredit',
+            idempotencyKey: 'ws02-claim-a',
+          },
+        }),
+        client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
+          params: { path: { reservationId } },
+          body: {
+            personId: UMA,
+            creditMode: 'noncredit',
+            idempotencyKey: 'ws02-claim-b',
+          },
+        }),
+      ]);
+      const statuses = raced.map((item) => item.response.status).sort();
+      assert.deepEqual(statuses, [200, 422]);
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE class_id = '${seatClassId}' AND state = 'active'`,
+        ),
+        '1',
+      );
+      const winner = raced.find((item) => item.response.status === 200);
+      const umaSeat = text(winner?.data, 'classEnrollmentId');
+      await signIn('finance-a');
+      const stolen = await client.POST(
+        '/api/v1/seat-reservations/{reservationId}/claim',
+        {
+          params: { path: { reservationId } },
+          body: {
+            personId: FERN,
+            creditMode: 'noncredit',
+            idempotencyKey: 'ws02-fern-claim',
+          },
+        },
+      );
+      assert.equal(stolen.response.status, 404);
+      await signIn('outsider');
+      const withdrawn = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/withdrawal',
+        { params: { path: { classEnrollmentId: umaSeat } } },
+      );
+      assert.equal(prop(withdrawn.data, 'state'), 'withdrawn');
+      const promoted = text(withdrawn.data, 'promotedReservationId');
+      await signIn('finance-a');
+      const promotedClaim = await client.POST(
+        '/api/v1/seat-reservations/{reservationId}/claim',
+        {
+          params: { path: { reservationId: promoted } },
+          body: {
+            personId: FERN,
+            creditMode: 'noncredit',
+            idempotencyKey: 'ws02-fern-promoted',
+          },
+        },
+      );
+      assert.equal(promotedClaim.response.status, 200);
+      assert.equal(
+        read(`SELECT state FROM class_enrollments WHERE id = '${umaSeat}'`),
+        'withdrawn',
+      );
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE class_id = '${seatClassId}' AND state = 'active'`,
+        ),
+        '1',
+      );
+
+      await signIn('staff-a');
+      await client.POST('/api/v1/classes/{classId}/registration', {
+        params: { path: { classId: WRITING } },
+        body: {
+          open: true,
+          audience: 'open',
+          idempotencyKey: 'ws02-writing-open',
+        },
+      });
+      const duplicate = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: ADA,
+          classId: WRITING,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws02-ada-duplicate',
+        },
+      });
+      assert.equal(duplicate.response.status, 409);
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE person_id = '${ADA}' AND class_id = '${WRITING}' AND state = 'active'`,
+        ),
+        '1',
+      );
+      const cross = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/transfer',
+        {
+          params: { path: { classEnrollmentId: ADA_WRITING } },
+          body: {
+            targetClassId: FIELDS_CLASS,
+            idempotencyKey: 'ws02-cross-transfer',
+          },
+        },
+      );
+      assert.equal(cross.response.status, 404);
+      assert.equal(
+        read(`SELECT state FROM class_enrollments WHERE id = '${ADA_WRITING}'`),
+        'active',
+      );
+      const target = await client.POST('/api/v1/classes', {
+        body: {
+          deploymentId: HARBOR_DEPLOYMENT,
+          title: 'Transfer target',
+          deliveryMode: 'facilitated',
+          capacity: 8,
+          startsAt: starts,
+          endsAt: ends,
+          sessionCount: 1,
+          idempotencyKey: 'ws02-transfer-target',
+        },
+      });
+      const targetId = text(target.data, 'classId');
+      const transferred = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/transfer',
+        {
+          params: { path: { classEnrollmentId: ADA_WRITING } },
+          body: {
+            targetClassId: targetId,
+            idempotencyKey: 'ws02-ada-transfer',
+          },
+        },
+      );
+      assert.equal(transferred.response.status, 200);
+      const transferredId = text(transferred.data, 'classEnrollmentId');
+      assert.equal(
+        read(
+          `SELECT state || ':' || coalesce(previous_id::text, '') FROM class_enrollments WHERE id = '${ADA_WRITING}'
+           UNION ALL
+           SELECT state || ':' || coalesce(previous_id::text, '') FROM class_enrollments WHERE id = '${transferredId}'`,
+        ),
+        `transferred:\nactive:${ADA_WRITING}`,
+      );
+      const repeat = await client.POST('/api/v1/class-repeat-authorizations', {
+        body: {
+          priorClassEnrollmentId: ADA_WRITING,
+          idempotencyKey: 'ws02-ada-repeat',
+        },
+      });
+      assert.equal(text(repeat.data, 'personId'), ADA);
+      const repeatId = text(repeat.data, 'authorizationId');
+      const repeated = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: ADA,
+          classId: WRITING,
+          creditMode: 'noncredit',
+          repeatAuthorizationId: repeatId,
+          idempotencyKey: 'ws02-ada-repeat-enroll',
+        },
+      });
+      assert.equal(repeated.response.status, 200);
+      assert.equal(text(repeated.data, 'previousId'), ADA_WRITING);
+      const reused = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: FERN,
+          classId: WRITING,
+          creditMode: 'noncredit',
+          repeatAuthorizationId: repeatId,
+          idempotencyKey: 'ws02-fern-reuse-repeat',
+        },
+      });
+      assert.equal(reused.response.status, 409);
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE person_id = '${FERN}' AND class_id = '${WRITING}'`,
+        ),
+        '0',
+      );
+
+      const asset = await client.POST('/api/v1/curriculum/assets', {
+        body: {
+          operationId: HARBOR,
+          storageKey: 'harbor/curriculum/workshop-guide.pdf',
+          mimeType: 'application/pdf',
+          digest: ASSET_DIGEST,
+          idempotencyKey: 'ws02-asset',
+        },
+      });
+      assert.equal(asset.response.status, 200);
+      const assetId = text(asset.data, 'assetId');
+      assert.equal(
+        read(`SELECT storage_key FROM assets WHERE id = '${assetId}'`),
+        'harbor/curriculum/workshop-guide.pdf',
+      );
+      const rights = await client.POST('/api/v1/curriculum/rights', {
+        body: {
+          operationId: HARBOR,
+          assetId,
+          idempotencyKey: 'ws02-rights',
+        },
+      });
+      assert.equal(rights.response.status, 200);
+      const draft = await client.POST('/api/v1/curriculum/drafts', {
+        body: {
+          operationId: HARBOR,
+          title: 'Workshop curriculum',
+          code: 'AI-WORKSHOP',
+          revision: 1,
+          units: [
+            {
+              title: 'Digital practice',
+              lessons: [
+                {
+                  title: 'Use the guide',
+                  activities: [
+                    {
+                      title: 'Read the workshop guide',
+                      kind: 'reading',
+                      assetId,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'ws02-curriculum',
+        },
+      });
+      assert.equal(prop(draft.data, 'state'), 'draft');
+      const courseVersionId = text(draft.data, 'courseVersionId');
+      const review = await client.POST('/api/v1/curriculum/reviews', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId,
+          decision: 'approved',
+          idempotencyKey: 'ws02-curriculum-review',
+        },
+      });
+      assert.equal(prop(review.data, 'decision'), 'approved');
+      const curriculum = await client.POST('/api/v1/curriculum/publications', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId,
+          idempotencyKey: 'ws02-curriculum-publish',
+        },
+      });
+      assert.equal(prop(curriculum.data, 'reviewDecision'), 'approved');
+      assert.equal(
+        read(
+          `SELECT count(*) FROM assets WHERE storage_key LIKE 'synthetic/%'`,
+        ),
+        '0',
+      );
+      const bare = await client.POST('/api/v1/curriculum/drafts', {
+        body: {
+          operationId: HARBOR,
+          title: 'Unapproved curriculum',
+          code: 'AI-UNAPPROVED',
+          revision: 1,
+          units: [
+            {
+              title: 'Missing rights',
+              lessons: [
+                {
+                  title: 'Blocked lesson',
+                  activities: [
+                    {
+                      title: 'Read without a grant',
+                      kind: 'reading',
+                      assetId,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'ws02-curriculum-denied',
+        },
+      });
+      const bareVersion = text(bare.data, 'courseVersionId');
+      await client.POST('/api/v1/curriculum/rights', {
+        body: {
+          operationId: HARBOR,
+          assetId,
+          idempotencyKey: 'ws02-rights-revoke-standin',
+        },
+      });
+      read(
+        `UPDATE asset_rights_grants SET revoked_at = now(), revoked_by = '${ADA}' WHERE asset_id = '${assetId}'`,
+      );
+      const deniedReview = await client.POST('/api/v1/curriculum/reviews', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId: bareVersion,
+          decision: 'approved',
+          idempotencyKey: 'ws02-denied-review',
+        },
+      });
+      assert.equal(deniedReview.response.status, 200);
+      const deniedRights = await client.POST(
+        '/api/v1/curriculum/publications',
+        {
+          body: {
+            operationId: HARBOR,
+            courseVersionId: bareVersion,
+            idempotencyKey: 'ws02-curriculum-denied-publish',
+          },
+        },
+      );
+      assert.equal(deniedRights.response.status, 422);
+      assert.equal(
+        read(`SELECT state FROM course_versions WHERE id = '${bareVersion}'`),
+        'draft',
+      );
+      read(
+        `UPDATE asset_rights_grants SET revoked_at = NULL, revoked_by = NULL WHERE asset_id = '${assetId}'`,
+      );
+      const adopted = await client.POST(
+        '/api/v1/classes/{classId}/curriculum-adoptions',
+        {
+          params: { path: { classId } },
+          body: {
+            courseVersionId,
+            idempotencyKey: 'ws02-adopt',
+          },
+        },
+      );
+      assert.equal(adopted.response.status, 200);
+      const supplement = await client.POST('/api/v1/curriculum/supplements', {
+        body: {
+          classId,
+          courseVersionId,
+          title: 'Local practice',
+          idempotencyKey: 'ws02-supplement',
+        },
+      });
+      assert.equal(prop(supplement.data, 'state'), 'published');
+      await signIn('outsider');
+      const deniedTrack = await client.POST(
+        '/api/v1/classes/{classId}/instructional-tracks',
+        {
+          params: { path: { classId } },
+          body: {
+            title: 'Guided track',
+            learnerChoiceEnabled: true,
+            switchingEnabled: false,
+            idempotencyKey: 'ws02-denied-track',
+          },
+        },
+      );
+      assert.equal(deniedTrack.response.status, 404);
+      await signIn('staff-a');
+      const approvedTrack = await client.POST(
+        '/api/v1/classes/{classId}/instructional-tracks',
+        {
+          params: { path: { classId } },
+          body: {
+            title: 'Guided track',
+            learnerChoiceEnabled: true,
+            switchingEnabled: false,
+            idempotencyKey: 'ws02-approved-track',
+          },
+        },
+      );
+      assert.equal(approvedTrack.response.status, 200);
+      const trackAdoptionId = text(approvedTrack.data, 'trackAdoptionId');
+      await signIn('outsider');
+      const availableTracks = await client.GET(
+        '/api/v1/classes/{classId}/instructional-tracks',
+        { params: { path: { classId } } },
+      );
+      assert.equal(availableTracks.response.status, 200);
+      assert.equal(
+        availableTracks.data?.items[0]?.trackAdoptionId,
+        trackAdoptionId,
+      );
+      const track = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
+        {
+          params: { path: { classEnrollmentId: umaEnrollment } },
+          body: { trackAdoptionId, idempotencyKey: 'ws02-uma-track' },
+        },
+      );
+      assert.equal(prop(track.data, 'learnerChoice'), true);
+      await signIn('finance-a');
+      const otherTrack = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
+        {
+          params: { path: { classEnrollmentId: umaEnrollment } },
+          body: { trackAdoptionId, idempotencyKey: 'ws02-fern-track' },
+        },
+      );
+      assert.equal(otherTrack.response.status, 404);
+      assert.equal(
+        read(
+          `SELECT count(*) FROM learner_track_selections s
+           JOIN class_enrollments ce ON ce.id = s.class_enrollment_id
+           WHERE ce.person_id = '${FERN}'`,
+        ),
+        '0',
+      );
+      await signIn('outsider');
+      const firstAttempt = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/course-attempts',
+        {
+          params: { path: { classEnrollmentId: umaEnrollment } },
+          body: { idempotencyKey: 'ws02-attempt-1' },
+        },
+      );
+      const secondAttempt = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/course-attempts',
+        {
+          params: { path: { classEnrollmentId: umaEnrollment } },
+          body: { idempotencyKey: 'ws02-attempt-2' },
+        },
+      );
+      assert.equal(prop(firstAttempt.data, 'attemptNo'), 1);
+      assert.equal(prop(secondAttempt.data, 'attemptNo'), 2);
+      assert.equal(
+        read(
+          `SELECT string_agg(state, ',' ORDER BY attempt_no) FROM course_attempts WHERE class_enrollment_id = '${umaEnrollment}'`,
+        ),
+        'abandoned,started',
+      );
+      await signIn('staff-a');
+      const withdrawal = await client.POST('/api/v1/curriculum/withdrawals', {
+        body: {
+          courseVersionId,
+          reason: 'Rights review closed the version.',
+          idempotencyKey: 'ws02-withdraw-curriculum',
+        },
+      });
+      assert.equal(Number(prop(withdrawal.data, 'pinnedAdoptions')), 1);
+      await signIn('outsider');
+      const pinned = await client.GET('/api/v1/classes/{classId}/curriculum', {
+        params: { path: { classId } },
+      });
+      assert.equal(prop(pinned.data, 'courseVersionId'), courseVersionId);
+      assert.equal(prop(pinned.data, 'pinned'), true);
+      assert.equal(prop(pinned.data, 'withdrawn'), true);
+      await signIn('staff-a');
+      const otherDraft = await client.POST('/api/v1/curriculum/drafts', {
+        body: {
+          operationId: HARBOR,
+          title: 'Replacement curriculum',
+          code: 'AI-REPLACEMENT',
+          revision: 1,
+          units: [
+            {
+              title: 'Replacement unit',
+              lessons: [
+                {
+                  title: 'Replacement lesson',
+                  activities: [
+                    { title: 'Replacement reading', kind: 'reading', assetId },
+                  ],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'ws02-curriculum-two',
+        },
+      });
+      const otherVersion = text(otherDraft.data, 'courseVersionId');
+      await client.POST('/api/v1/curriculum/reviews', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId: otherVersion,
+          decision: 'approved',
+          idempotencyKey: 'ws02-curriculum-two-review',
+        },
+      });
+      const otherCourse = await client.POST('/api/v1/curriculum/publications', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId: otherVersion,
+          idempotencyKey: 'ws02-curriculum-two-publish',
+        },
+      });
+      const mismatched = await client.POST(
+        '/api/v1/classes/{classId}/curriculum-adoptions',
+        {
+          params: { path: { classId } },
+          body: {
+            courseVersionId: text(otherCourse.data, 'courseVersionId'),
+            idempotencyKey: 'ws02-adopt-mismatch',
+          },
+        },
+      );
+      assert.equal(mismatched.response.status, 422);
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_curriculum_adoptions WHERE class_id = '${classId}'`,
+        ),
+        '1',
+      );
+
+      const selfPaced = await client.POST('/api/v1/classes', {
+        body: {
+          deploymentId,
+          title: 'Self-paced studio',
+          deliveryMode: 'self_paced',
+          capacity: null,
+          startsAt: null,
+          endsAt: null,
+          sessionCount: 0,
+          idempotencyKey: 'ws02-self-paced',
+        },
+      });
+      assert.equal(selfPaced.response.status, 200);
+      assert.equal(prop(selfPaced.data, 'sessionCount'), 0);
+      const selfPacedId = text(selfPaced.data, 'classId');
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_sessions WHERE class_id = '${selfPacedId}'`,
+        ),
+        '0',
+      );
+      const artificial = await client.POST('/api/v1/classes', {
+        body: {
+          deploymentId,
+          title: 'Self-paced with sessions',
+          deliveryMode: 'self_paced',
+          capacity: null,
+          startsAt: starts,
+          endsAt: ends,
+          sessionCount: 1,
+          idempotencyKey: 'ws02-self-paced-sessions',
+        },
+      });
+      assert.equal(artificial.response.status, 422);
+
+      const cohort = await client.POST('/api/v1/cohorts', {
+        body: {
+          deploymentId,
+          code: 'ai-1',
+          title: 'Optional cohort',
+          capacity: 10,
+          idempotencyKey: 'ws02-cohort',
+        },
+      });
+      const cohortId = text(cohort.data, 'cohortId');
+      await client.POST('/api/v1/cohorts/{cohortId}/classes', {
+        params: { path: { cohortId } },
+        body: { classId: selfPacedId, idempotencyKey: 'ws02-cohort-class' },
+      });
+      const umaDeploymentEnrollment = read(
+        `SELECT enrollment_id FROM class_enrollments WHERE id = '${umaEnrollment}'`,
+      );
+      await signIn('outsider');
+      const member = await client.POST('/api/v1/cohorts/{cohortId}/members', {
+        params: { path: { cohortId } },
+        body: {
+          enrollmentId: umaDeploymentEnrollment,
+          idempotencyKey: 'ws02-uma-cohort',
+        },
+      });
+      assert.equal(prop(member.data, 'classEnrollmentCreated'), false);
+      const schedule = await client.GET('/api/v1/classes/{classId}/schedule', {
+        params: { path: { classId: selfPacedId } },
+      });
+      assert.equal(schedule.response.status, 404);
+      const learning = await client.GET('/api/v1/learning-classes');
+      const learningIds = (learning.data?.items ?? []).map((item) =>
+        String((item as { id?: string }).id),
+      );
+      assert.equal(learningIds.includes(selfPacedId), false);
+      assert.equal(learningIds.includes(classId), true);
+
+      read(
+        `INSERT INTO prices (id, offering_version_id, amount, currency, valid_from)
+         VALUES ('f1000000-0000-4000-8000-0000000000f1', '${offeringVersionId}', 25.000000, 'USD', now() - interval '1 hour');
+         INSERT INTO entitlements (id, offering_version_id, person_id, valid_from, valid_to, state)
+         VALUES ('f1000000-0000-4000-8000-0000000000f2', '${offeringVersionId}', '${FERN}', now() - interval '3 days', now() - interval '1 day', 'expired');`,
+      );
+      await signIn('staff-a');
+      const paidClass = await client.POST('/api/v1/classes', {
+        body: {
+          deploymentId,
+          title: 'Priced section',
+          deliveryMode: 'self_paced',
+          capacity: 5,
+          startsAt: null,
+          endsAt: null,
+          sessionCount: 0,
+          idempotencyKey: 'ws02-priced-class',
+        },
+      });
+      const paidClassId = text(paidClass.data, 'classId');
+      await client.POST('/api/v1/classes/{classId}/registration', {
+        params: { path: { classId: paidClassId } },
+        body: {
+          open: true,
+          audience: 'open',
+          idempotencyKey: 'ws02-priced-open',
+        },
+      });
+      const priced = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: FERN,
+          classId: paidClassId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws02-priced-enroll',
+        },
+      });
+      assert.equal(priced.response.status, 422);
+      assert.equal(becomunaError(priced.error)?.code, 'invalid_precondition');
+      assert.equal(
+        read(
+          `SELECT count(*) FROM class_enrollments WHERE class_id = '${paidClassId}'`,
+        ),
+        '0',
+      );
+      const closed = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: { classId } },
+          body: { open: false, audience: 'open', idempotencyKey: 'ws02-close' },
+        },
+      );
+      assert.equal(prop(closed.data, 'state'), 'closed');
+      assert.equal(prop(closed.data, 'offeringStatus'), 'available');
+      const oldRegistration = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: { classId } },
+          body: {
+            open: true,
+            audience: 'open',
+            idempotencyKey: 'ws02-workshop-open',
+          },
+        },
+      );
+      assert.equal(oldRegistration.response.status, 200);
+      assert.equal(
+        read(
+          `SELECT state FROM registration_windows WHERE class_id='${classId}'`,
+        ),
+        'closed',
+      );
+      const conflictingRegistration = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: { classId } },
+          body: { open: true, audience: 'open', idempotencyKey: 'ws02-close' },
+        },
+      );
+      assert.equal(conflictingRegistration.response.status, 409);
+      const afterClose = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: FERN,
+          classId,
+          creditMode: 'noncredit',
+          idempotencyKey: 'ws02-after-close',
+        },
+      });
+      assert.equal(afterClose.response.status, 422);
+      assert.equal(
+        read(
+          `SELECT status FROM offerings WHERE title = 'Four-session workshop'`,
+        ),
+        'available',
+      );
+    } finally {
+      await app.close();
+      await new Promise<void>((resolve, reject) => {
+        jwks.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  },
+);
