@@ -21,6 +21,43 @@ const collection = {
   },
 } as const;
 
+// Public conference contracts are fixed-shape. Do not expose unrestricted
+// database columns (including private preparation or outcome notes).
+const bookingOutcome = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['bookingId', 'slotId', 'learnerId', 'state'],
+  properties: {
+    bookingId: uuidSchema,
+    slotId: uuidSchema,
+    learnerId: uuidSchema,
+    state: { type: 'string', enum: ['booked'] },
+  },
+} as const;
+
+const replacementOutcome = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['bookingId', 'replacedBookingId', 'slotId', 'learnerId', 'state'],
+  properties: {
+    bookingId: uuidSchema,
+    replacedBookingId: uuidSchema,
+    slotId: uuidSchema,
+    learnerId: uuidSchema,
+    state: { type: 'string', enum: ['booked'] },
+  },
+} as const;
+
+const cancellationOutcome = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['bookingId', 'state'],
+  properties: {
+    bookingId: uuidSchema,
+    state: { type: 'string', enum: ['cancelled'] },
+  },
+} as const;
+
 const idempotency = {
   type: 'string',
   pattern: '^[A-Za-z0-9._:-]{8,128}$',
@@ -119,7 +156,7 @@ export function registerConferenceRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: bookingOutcome,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -165,7 +202,7 @@ export function registerConferenceRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: replacementOutcome,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -201,7 +238,7 @@ export function registerConferenceRoutes(
           properties: { bookingId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: cancellationOutcome,
           401: errorSchema,
           404: errorSchema,
           422: errorSchema,
