@@ -143,3 +143,65 @@ export function assignTask(
     ],
   );
 }
+
+export interface RequirementInput {
+  code: string;
+  title: string;
+  criterion: string;
+  idempotencyKey: string;
+}
+
+export function publishRequirement(
+  sql: Sql,
+  input: { sessionId: string; digest: string; organizationId: string },
+  requirementId: string,
+  versionId: string,
+  body: RequirementInput,
+) {
+  return sql.query<{
+    id: string;
+    version_id: string;
+    state: string;
+    revision: number;
+  }>(
+    'SELECT * FROM becomuna_auth.ws06_publish_requirement($1,$2,$3,$4,$5,$6,$7,$8)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      requirementId,
+      versionId,
+      body.code,
+      body.title,
+      body.criterion,
+    ],
+  );
+}
+
+export function evaluateRequirement(
+  sql: Sql,
+  input: LaunchCommand,
+  versionId: string,
+  id: string,
+  state: 'pending' | 'unsatisfied',
+) {
+  return sql.query<{
+    id: string;
+    requirement_version_id: string;
+    subject_id: string;
+    state: string;
+    actor_id: string;
+  }>(
+    'SELECT * FROM becomuna_auth.ws06_evaluate_requirement($1,$2,$3,$4,$5,$6,$7,$8)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+      versionId,
+      id,
+      state,
+    ],
+  );
+}
