@@ -41,6 +41,14 @@
 - Notification API collection `{ items, nextCursor }`, 1–99 requested page size; route ID/name contract above is proposed until generated from combined source. The list ordering is unique `notifications.id`.
 - WS-05/04 should publish actual domain event identity, recipient authority, occurrence/version and cancellation lineage; WS-07 cannot infer booking/assignment decisions from a generic client payload.
 
+## Isolated PG18 evidence (after source candidate revision)
+
+- Isolated Neon branch: `br-nameless-darkness-beiq3alw` / `ws07-notification-isolated-20261203`, derived from primary but never the primary branch itself. Candidate applied as three functions and six privilege statements, **without adding migration ledger rows**. Fixed search paths and function execution grants independently checked.
+- A runtime-role query with no actor was rejected (`42501`). Synthetic actor `10000000-0000-4000-8000-000000001001` saw only notification `70070000-0000-4000-8000-000000000001`; actor `...1002` only `...0002`; actor `...1003` none. Actor `...1001` could not mark `...0002` read and the record remained unchanged.
+- Actor `...1001` successfully marked its own `...0001` read through `becomuna_auth.mark_my_notification_read` under the restricted runtime role; independently read back `state = read`.
+- Attempt to materialize notification `70070000-0000-4000-8000-000000000099` for nonexistent conference booking `...9999` returned `42501` and independent readback showed zero created records.
+- These are isolated **direct SQL contract checks** with synthetic fixture bootstrap, not business journeys through canonical HTTP/SDK. Positive booking event emission and idempotent enqueue still await real booking fixtures and WS-00 API integration.
+
 ## Blockers
 - `WS07-DB-01` — owner WS-00 + WS-07; dependency restricted SQL function review, forward migration allocation and actor/security tests; attempted candidate `4b01c92`; affected CAP-001–003; independent service/route/policy code committed; remaining migration, registration, SDK, database execution and receipts.
 - `WS07-EVENT-02` — owner WS-05 / WS-04; dependency real booking/release event/public composition; attempted current bookings contract inspection; affected automatic WS07-02; independent booking-specific intent command implemented; remaining canonical producer invocation and cancellation invalidation.
