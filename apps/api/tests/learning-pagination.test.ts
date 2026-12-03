@@ -10,36 +10,40 @@ import {
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
-// Backing becomuna_auth projections cap each result at 100 and use UUID
-// keyset cursors. This stub models those same query boundaries.
+// Model the 100-row limit and UUID keyset pagination of the authorized
+// becomuna_auth projections without accessing or mutating a database.
 function pagedSql(
   classes: Array<{ id: string; cursor_id: string }>,
   records: Array<{ id: string; assignment_id?: string; submission_id?: string }>,
+  recordClassId: string,
 ): Sql {
   return {
     async query<T extends QueryResultRow>(
       statement: string,
       values: readonly unknown[] = [],
     ): Promise<QueryResult<T>> {
-      const after = (statement.includes('my_classes(') ||
-      statement.includes('my_teaching_classes(')
-        ? values[0]
-        : values[2]) as string | null;
-      const source =
+      const isClasses =
         statement.includes('my_classes(') ||
-        statement.includes('my_teaching_classes(')
-          ? classes
-          : records;
-      const key = source === classes ? 'cursor_id' : 'id';
+        statement.includes('my_teaching_classes(');
+      const after = (isClasses ? values[0] : values[2]) as string | null;
+      const selectedClassId = values[0];
+      const source = isClasses
+        ? classes
+        : selectedClassId === recordClassId
+          ? records
+          : [];
       const rows = source
-        .filter((item) => !after || item[key] > after)
+        .filter((item) => {
+          const cursor = 'cursor_id' in item ? item.cursor_id : item.id;
+          return !after || cursor > after;
+        })
         .slice(0, 100);
       return { rows } as unknown as QueryResult<T>;
     },
   };
 }
 
-void test('assignment lookup traverses every class and assignment page', async () => {
+void test('assignment lookup traverses class and assignment pages', async () => {
   const classes = Array.from({ length: 101 }, (_, index) => ({
     id: id(index + 1),
     cursor_id: id(index + 1001),
@@ -49,13 +53,10 @@ void test('assignment lookup traverses every class and assignment page', async (
     assignment_id: id(index + 3001),
   }));
   const target = assignments[100]!;
-  const sql = pagedSql(classes, assignments);
+  const sql = pagedSql(classes, assignments, classes[100]!.id);
   const found = await findRecipient(sql, target.assignment_id);
   assert.equal(found?.id, target.id);
-  assert.equal(
-    await findRecipient(sql, id(9999)),
-    undefined,
-  );
+  assert.equal(await findRecipient(sql, id(9999)), undefined);
 });
 
 void test('teacher submission lookup traverses every submission page', async () => {
@@ -66,7 +67,7 @@ void test('teacher submission lookup traverses every submission page', async () 
   }));
   const target = submissions[100]!;
   const found = await findTeacherSubmission(
-    pagedSql(classes, submissions),
+    pagedSql(classes, submissions, classes[0]!.id),
     target.submission_id,
   );
   assert.equal(found?.classId, classes[0]?.id);
