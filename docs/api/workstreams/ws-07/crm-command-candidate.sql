@@ -50,6 +50,10 @@ BEGIN
     RAISE EXCEPTION 'Prospect contact not authorized or consented'
       USING ERRCODE = '23514';
   END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(
+    'ws07:prospect:' || p_organization::text || ':' || p_person::text || ':'
+    || lower(btrim(p_contact_value)), 0
+  ));
   IF EXISTS (
     SELECT 1 FROM public.prospects p
     WHERE p.owner_id = p_organization AND p.person_id = p_person
