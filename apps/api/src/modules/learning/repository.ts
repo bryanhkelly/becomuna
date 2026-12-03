@@ -39,15 +39,19 @@ export interface GradebookRow extends QueryResultRow {
   released_at: Date;
 }
 
-export function learningClasses(sql: Sql) {
-  return sql.query<{ id: string }>(
-    `SELECT class_id AS id FROM becomuna_auth.my_classes(100, NULL)`,
+export function learningClasses(sql: Sql, after: string | null = null) {
+  return sql.query<{ id: string; cursor_id: string }>(
+    `SELECT class_id AS id, class_enrollment_id AS cursor_id
+     FROM becomuna_auth.my_classes(100, $1)`,
+    [after],
   );
 }
 
-export function teachingClasses(sql: Sql) {
-  return sql.query<{ id: string }>(
-    `SELECT class_id AS id FROM becomuna_auth.my_teaching_classes(100, NULL)`,
+export function teachingClasses(sql: Sql, after: string | null = null) {
+  return sql.query<{ id: string; cursor_id: string }>(
+    `SELECT class_id AS id, class_id AS cursor_id
+     FROM becomuna_auth.my_teaching_classes(100, $1)`,
+    [after],
   );
 }
 
