@@ -454,6 +454,27 @@ void test(
 
       await test('REF-02 teacher roster and class submissions', async () => {
         await signIn('teacher-a');
+        const upper = await client.GET('/api/v1/auth/sessions/current', {
+          headers: { 'x-becomuna-organization': IDS.harbor.toUpperCase() },
+        });
+        assert.equal(upper.response.status, 200);
+        assert.equal(upper.data?.workspace.organizationId, IDS.harbor);
+        const sessionsBeforeScope = psql(
+          DATABASE,
+          'SELECT count(*) FROM auth_sessions',
+        ).trim();
+        const rejectedScope = await client.POST('/api/v1/auth/sessions', {
+          body: { idToken: await sign('teacher-a') },
+          headers: {
+            'x-becomuna-organization': IDS.harbor,
+            'x-becomuna-operation': 'f1000000-0000-4000-8000-000000000007',
+          },
+        });
+        assert.equal(rejectedScope.response.status, 404);
+        assert.equal(
+          psql(DATABASE, 'SELECT count(*) FROM auth_sessions').trim(),
+          sessionsBeforeScope,
+        );
         const unresolved = await client.GET('/api/v1/auth/sessions/current');
         assert.equal(unresolved.data?.workspace.state, 'selection_required');
         assert.equal(unresolved.data?.workspace.organizationId, null);
@@ -537,6 +558,17 @@ void test(
         });
         assert.equal(roster.response.status, 200);
         assert.equal(roster.data?.items.length, 1);
+        const operationRoster = await client.GET(
+          '/api/v1/classes/{classId}/roster',
+          {
+            params: { path: { classId: IDS.writing } },
+            headers: {
+              'x-becomuna-organization': IDS.harbor,
+              'x-becomuna-operation': 'f1000000-0000-4000-8000-000000000006',
+            },
+          },
+        );
+        assert.equal(operationRoster.response.status, 200);
         assert.equal(field(roster.data?.items[0] ?? {}, 'personId'), IDS.ada);
         const foreignRoster = await client.GET(
           '/api/v1/classes/{classId}/roster',

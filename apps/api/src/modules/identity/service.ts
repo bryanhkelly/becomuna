@@ -70,7 +70,10 @@ export function createIdentityService(
           [row.person_id],
         );
         const workspaces = await repository.listWorkspaces(sql);
-        return { row, workspaces: workspaces.rows };
+        return {
+          row,
+          projected: projectWorkspace(workspaces.rows, organizationId),
+        };
       });
       return {
         credential: credential.credential,
@@ -90,7 +93,7 @@ export function createIdentityService(
             grantKind: 'self',
             purpose: null,
           },
-          projectWorkspace(opened.workspaces, organizationId),
+          opened.projected,
         ),
       };
     },

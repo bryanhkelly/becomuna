@@ -38,6 +38,7 @@ export interface Workspace {
   roles: string[];
   capabilities: string[];
   operationIds: string[];
+  organizationWide: boolean;
 }
 
 export interface Principal extends SessionPrincipal {
@@ -80,7 +81,7 @@ function readScopeHeader(
       { fields: { [name]: ['uuid'] } },
     );
   }
-  return value;
+  return value.toLowerCase();
 }
 
 export function readRequestSelection(headers: {
@@ -174,12 +175,10 @@ export function projectWorkspace(
   }
   const operationRows = requested.operationId
     ? organizationRows.filter(
-        (row) => row.operation_id === requested.operationId,
+        (row) =>
+          row.operation_id === requested.operationId || !row.operation_id,
       )
     : organizationRows;
-  const visibleOperations = requested.operationId
-    ? operations.filter((item) => item.operationId === requested.operationId)
-    : operations;
   const sites = unique(
     operationRows
       .filter((row) => row.site_id)
@@ -193,11 +192,25 @@ export function projectWorkspace(
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
   const scoped = requested.siteId
-    ? operationRows.filter((row) => row.site_id === requested.siteId)
+    ? operationRows.filter(
+        (row) => row.site_id === requested.siteId || !row.site_id,
+      )
     : operationRows;
-  const visibleSites = requested.siteId
-    ? sites.filter((item) => item.siteId === requested.siteId)
-    : sites;
+  const visibleOperations = unique(
+    scoped
+      .filter((row) => row.operation_id)
+      .map((row) => ({
+        operationId: row.operation_id as string,
+        name: row.operation_name,
+      })),
+    'operationId',
+  );
+  const visibleSites = unique(
+    scoped
+      .filter((row) => row.site_id)
+      .map((row) => ({ siteId: row.site_id as string, name: row.site_name })),
+    'siteId',
+  );
   const activeOperation =
     visibleOperations.length === 1 ? visibleOperations[0] : undefined;
   const activeSite = visibleSites.length === 1 ? visibleSites[0] : undefined;
@@ -222,6 +235,7 @@ export function projectWorkspace(
       roles: [...new Set(scoped.map((row) => row.role_code))],
       capabilities: [...new Set(scoped.map((row) => row.permission_code))],
       operationIds: visibleOperations.map((item) => item.operationId),
+      organizationWide: scoped.some((row) => !row.operation_id),
     },
   };
 }
@@ -333,6 +347,7 @@ export function requireWorkspaceSelection(principal: Principal): void {
 
 interface ClassScopeRow extends QueryResultRow {
   organization_id: string;
+  operation_id: string;
   as_teacher: boolean;
   as_learner: boolean;
 }
@@ -342,11 +357,33 @@ export async function classScope(
   classId: string,
 ): Promise<ClassScopeRow | undefined> {
   const result = await sql.query<ClassScopeRow>(
-    `SELECT organization_id, as_teacher, as_learner
+    `SELECT organization_id, operation_id, as_teacher, as_learner
      FROM becomuna_auth.class_scope($1)`,
     [classId],
   );
   return result.rows[0];
+}
+
+export function classInWorkspace(
+  principal: Principal,
+  scope: { organization_id: string; operation_id: string },
+): boolean {
+  if (principal.workspace.state !== 'resolved') {
+    return true;
+  }
+  if (principal.workspace.organizationId !== scope.organization_id) {
+    return false;
+  }
+  if (
+    principal.workspace.operationId &&
+    principal.workspace.operationId !== scope.operation_id
+  ) {
+    return false;
+  }
+  return (
+    principal.workspace.organizationWide ||
+    principal.workspace.operationIds.includes(scope.operation_id)
+  );
 }
 
 export async function requireTeacherWorkspace(
@@ -359,10 +396,7 @@ export async function requireTeacherWorkspace(
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
   requireWorkspaceSelection(principal);
-  if (
-    principal.workspace.state === 'resolved' &&
-    principal.workspace.organizationId !== scope.organization_id
-  ) {
+  if (!classInWorkspace(principal, scope)) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
 }

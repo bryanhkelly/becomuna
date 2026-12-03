@@ -1,5 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
+  classInWorkspace,
+  classScope,
   requireTeacherWorkspace,
   requireWorkspaceSelection,
   withPrincipal,
@@ -35,13 +37,28 @@ export function createInstructionService(database: Database) {
         true,
         async (sql, principal) => {
           requireWorkspaceSelection(principal);
-          const rows = await repository.teachingClasses(sql, limit + 1, after);
-          const visible =
-            principal.workspace.state === 'resolved'
-              ? rows.rows.filter((row) =>
-                  principal.workspace.operationIds.includes(row.operation_id),
-                )
-              : rows.rows;
+          const visible: Array<repository.ClassRow & { operation_id: string }> =
+            [];
+          let cursor = after;
+          for (;;) {
+            const batch = await repository.teachingClasses(sql, 100, cursor);
+            if (batch.rows.length === 0) {
+              break;
+            }
+            for (const row of batch.rows) {
+              const scope = await classScope(sql, row.id);
+              if (scope?.as_teacher && classInWorkspace(principal, scope)) {
+                visible.push(row);
+              }
+              if (visible.length > limit) {
+                break;
+              }
+            }
+            cursor = batch.rows[batch.rows.length - 1]?.id ?? cursor;
+            if (visible.length > limit || batch.rows.length < 100) {
+              break;
+            }
+          }
           const page = pageOf(visible, limit, (row) => row.id);
           return {
             items: page.items.map((row) => classItem(row)),
