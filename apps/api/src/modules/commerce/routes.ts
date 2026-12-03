@@ -141,6 +141,56 @@ export function registerCommerceRoutes(
     },
   );
 
+  app.post(
+    '/api/v1/purchases/:orderId/invoice',
+    {
+      schema: {
+        operationId: 'invoicePersonalPurchase',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['orderId'],
+          properties: { orderId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'orderId', 'invoiceId', 'invoiceLineId', 'obligationId',
+              'currency', 'total', 'state',
+            ],
+            properties: {
+              orderId: uuidSchema,
+              invoiceId: uuidSchema,
+              invoiceLineId: uuidSchema,
+              obligationId: uuidSchema,
+              currency: { type: 'string' },
+              total: { type: 'string' },
+              state: { type: 'string' },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { orderId } = request.params as { orderId: string };
+      assertIdempotencyKey(request, orderId);
+      return service.invoicePersonalPurchase(
+        bearerCredential(request.headers.authorization),
+        orderId,
+      );
+    },
+  );
+
   app.get(
     '/api/v1/entitlements',
     {
