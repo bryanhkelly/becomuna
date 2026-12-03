@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-The workspace pins Node 24.22.1 and npm 11.19.1 in the local/runtime metadata and GitHub Actions. Python 3.11.9 is pinned for the imported compiler and verification scripts. Dependency versions are exact and `package-lock.json` is the only install resolution.
+The workspace pins Node 24.22.1 and npm 11.19.1 in the local/runtime metadata and GitHub Actions. Python 3.11.18 is pinned for the imported compiler and verification scripts. That patch is available on the current GitHub-hosted Ubuntu image. Dependency versions are exact and `package-lock.json` is the only install resolution.
 
 ## Boundaries
 

@@ -5,7 +5,7 @@ Greenfield engineering foundation for the Becomuna rebuild. This repository curr
 ## Prerequisites
 
 - Node 24.22.1 and npm 11.19.1
-- Python 3.11.9
+- Python 3.11.18
 - PostgreSQL 18 client and a disposable PostgreSQL 18 instance for catalog/scenario checks
 
 Node, npm, and Python versions are pinned in [.nvmrc](.nvmrc), [package.json](package.json), and [.python-version](.python-version). No live third-party credential is needed for installation or ordinary code checks.
