@@ -1,11 +1,7 @@
 import pg from 'pg';
 import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { ApiError, translateDatabaseError } from './errors.js';
-import {
-  baselineModelSha256,
-  baselineSchemaSha256,
-  foundationSchemaSha256,
-} from './migration-state.js';
+import { migrationCatalog } from './migration-state.js';
 
 const { Pool: PgPool } = pg;
 
@@ -206,18 +202,22 @@ export function createDatabase(target: DatabaseTarget): Database {
         await assertRuntimeSession(client, target);
         await client.query('BEGIN');
         await client.query(`SET LOCAL ROLE ${target.appRole}`);
+        const catalog = migrationCatalog();
+        const migrationChecks = catalog
+          .map(
+            (_migration, index) =>
+              `(SELECT count(*) FROM becomuna_migration_history
+                 WHERE version = $${index * 3 + 1}
+                   AND model_sha256 = $${index * 3 + 2}
+                   AND schema_sha256 = $${index * 3 + 3}) = 1`,
+          )
+          .join('\n             AND ');
+        const roleIndex = catalog.length * 3;
         const probe = await client.query<{ ready: boolean }>(
           `SELECT
-             (SELECT count(*) FROM becomuna_migration_history
-               WHERE version = '0001-v047'
-                 AND model_sha256 = $1
-                 AND schema_sha256 = $2) = 1
-             AND (SELECT count(*) FROM becomuna_migration_history
-               WHERE version = '0002-api-foundation'
-                 AND model_sha256 = $3
-                 AND schema_sha256 = $4) = 1
-             AND session_user = $5
-             AND current_user = $6
+             ${migrationChecks}
+             AND session_user = $${roleIndex + 1}
+             AND current_user = $${roleIndex + 2}
              AND has_function_privilege(
                current_user,
                'becomuna_auth.open_oidc_session(text,text,text,timestamptz,uuid,uuid)',
@@ -225,10 +225,11 @@ export function createDatabase(target: DatabaseTarget): Database {
              AND NOT has_table_privilege(current_user, 'public.persons', 'INSERT')
              AS ready`,
           [
-            baselineModelSha256,
-            baselineSchemaSha256,
-            baselineModelSha256,
-            foundationSchemaSha256,
+            ...catalog.flatMap((migration) => [
+              migration.version,
+              migration.modelSha256,
+              migration.schemaSha256,
+            ]),
             target.runtimeRole,
             target.appRole,
           ],

@@ -38,8 +38,8 @@ export interface ScheduleRow extends QueryResultRow {
 }
 
 export function teachingClasses(sql: Sql, limit: number, after: string | null) {
-  return sql.query<ClassRow>(
-    `SELECT class_id AS id, title, state, delivery_mode, starts_at, ends_at
+  return sql.query<ClassRow & { operation_id: string }>(
+    `SELECT class_id AS id, title, state, delivery_mode, starts_at, ends_at, operation_id
      FROM becomuna_auth.my_teaching_classes($1, $2)`,
     [limit, after],
   );

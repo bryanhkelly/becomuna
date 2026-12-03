@@ -5,8 +5,20 @@ import {
   newId,
   type IdentityVerifier,
 } from '../../foundation/identity.js';
-import { instant } from '../../foundation/http.js';
-import { withPrincipal, type Principal } from '../../foundation/context.js';
+import {
+  decodeCursor,
+  instant,
+  limitOf,
+  pageOf,
+} from '../../foundation/http.js';
+import {
+  projectWorkspace,
+  requireCommandAttribution,
+  withPrincipal,
+  type OrganizationChoice,
+  type Principal,
+  type Workspace,
+} from '../../foundation/context.js';
 import * as repository from './repository.js';
 
 export interface IdentityService {
@@ -25,6 +37,14 @@ export interface IdentityService {
     organizationId?: string,
   ): Promise<Record<string, unknown>>;
   revoke(credential: string): Promise<void>;
+  dependents(
+    credential: string,
+    query: { limit?: number; cursor?: string },
+  ): Promise<Record<string, unknown>>;
+  revokeGuardian(
+    credential: string,
+    authorityId: string,
+  ): Promise<Record<string, unknown>>;
 }
 
 export function createIdentityService(
@@ -64,7 +84,10 @@ export function createIdentityService(
           [row.person_id],
         );
         const workspaces = await repository.listWorkspaces(sql);
-        return { row, workspaces: workspaces.rows };
+        return {
+          row,
+          projected: projectWorkspace(workspaces.rows, organizationId),
+        };
       });
       return {
         credential: credential.credential,
@@ -84,8 +107,7 @@ export function createIdentityService(
             grantKind: 'self',
             purpose: null,
           },
-          opened.workspaces,
-          organizationId,
+          opened.projected,
         ),
       };
     },
@@ -95,10 +117,8 @@ export function createIdentityService(
         database,
         credential,
         true,
-        async (sql, principal) => {
-          const workspaces = await repository.listWorkspaces(sql);
-          return sessionView(principal, workspaces.rows, organizationId);
-        },
+        (_sql, principal) => Promise.resolve(sessionView(principal)),
+        organizationId,
       );
     },
 
@@ -178,11 +198,11 @@ export function createIdentityService(
                 grantKind: row.grant_kind,
                 purpose: row.purpose,
               },
-              workspaces.rows,
-              organizationId,
+              projectWorkspace(workspaces.rows, organizationId),
             ),
           };
         },
+        organizationId,
       );
     },
 
@@ -197,6 +217,65 @@ export function createIdentityService(
             principal.sessionId,
             principal.digest,
           );
+        },
+      );
+    },
+
+    async dependents(
+      credential: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.listGuardianAuthorities(
+            sql,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.authority_id);
+          return {
+            items: page.items.map((row) => ({
+              authorityId: row.authority_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              scope: row.scope,
+              verifiedBy: row.verified_by,
+              validFrom: instant(row.valid_from),
+              validTo: instant(row.valid_to),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    async revokeGuardian(credential: string, authorityId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const revoked = await repository.revokeGuardianAuthority(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            authorityId,
+          });
+          const row = revoked.rows[0];
+          if (!row) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return {
+            authorityId: row.authority_id,
+            revokedAt: instant(row.revoked_at),
+          };
         },
       );
     },
@@ -219,11 +298,7 @@ interface SessionFacts {
   purpose: string | null;
 }
 
-function sessionView(
-  principal: Principal,
-  rows: repository.WorkspaceRow[],
-  organizationId?: string,
-): Record<string, unknown> {
+function sessionView(principal: Principal): Record<string, unknown> {
   return sessionBody(
     {
       accountId: principal.accountId,
@@ -240,52 +315,28 @@ function sessionView(
       grantKind: principal.grantKind,
       purpose: principal.purpose,
     },
-    rows,
-    organizationId,
+    {
+      workspace: principal.workspace,
+      organizations: principal.organizations,
+    },
   );
 }
 
 function sessionBody(
   facts: SessionFacts,
-  rows: repository.WorkspaceRow[],
-  organizationId?: string,
+  projected: { workspace: Workspace; organizations: OrganizationChoice[] },
 ): Record<string, unknown> {
-  const organizations = uniqueOrganizations(rows);
-  if (
-    organizationId &&
-    !organizations.some((item) => item.organizationId === organizationId)
-  ) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-  const selected =
-    organizationId ??
-    (organizations.length === 1 ? organizations[0]?.organizationId : undefined);
-  const scoped = selected
-    ? rows.filter((row) => row.organization_id === selected)
-    : [];
-  const operations = unique(
-    scoped
-      .filter((row) => row.operation_id)
-      .map((row) => ({
-        operationId: row.operation_id as string,
-        name: row.operation_name,
-      })),
-    'operationId',
-  );
-  const sites = unique(
-    scoped
-      .filter((row) => row.site_id)
-      .map((row) => ({ siteId: row.site_id as string, name: row.site_name })),
-    'siteId',
-  );
-  const activeOperation = operations.length === 1 ? operations[0] : undefined;
-  const activeSite = sites.length === 1 ? sites[0] : undefined;
-  const state =
-    organizations.length === 0
-      ? 'none'
-      : selected
-        ? 'resolved'
-        : 'selection_required';
+  const workspace = {
+    state: projected.workspace.state,
+    organizationId: projected.workspace.organizationId,
+    organizationName: projected.workspace.organizationName,
+    operationId: projected.workspace.operationId,
+    operationName: projected.workspace.operationName,
+    siteId: projected.workspace.siteId,
+    siteName: projected.workspace.siteName,
+    roles: projected.workspace.roles,
+    capabilities: projected.workspace.capabilities,
+  };
   return {
     accountId: facts.accountId,
     personId: facts.personId,
@@ -315,45 +366,7 @@ function sessionBody(
       grantKind: facts.grantKind,
       purpose: facts.purpose,
     },
-    workspace: {
-      state,
-      organizationId: selected ?? null,
-      organizationName:
-        organizations.find((item) => item.organizationId === selected)?.name ??
-        null,
-      operationId: activeOperation?.operationId ?? null,
-      operationName: activeOperation?.name ?? null,
-      siteId: activeSite?.siteId ?? null,
-      siteName: activeSite?.name ?? null,
-      roles: [...new Set(scoped.map((row) => row.role_code))],
-      capabilities: [...new Set(scoped.map((row) => row.permission_code))],
-    },
-    organizations,
+    workspace,
+    organizations: projected.organizations,
   };
-}
-
-function uniqueOrganizations(
-  rows: repository.WorkspaceRow[],
-): Array<{ organizationId: string; name: string }> {
-  return unique(
-    rows.map((row) => ({
-      organizationId: row.organization_id,
-      name: row.organization_name,
-    })),
-    'organizationId',
-  );
-}
-
-function unique<T extends Record<string, unknown>>(
-  rows: T[],
-  key: keyof T,
-): T[] {
-  const seen = new Set<unknown>();
-  return rows.filter((row) => {
-    if (seen.has(row[key])) {
-      return false;
-    }
-    seen.add(row[key]);
-    return true;
-  });
 }

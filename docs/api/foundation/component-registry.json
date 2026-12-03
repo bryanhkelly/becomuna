@@ -248,10 +248,13 @@
       "name": "Context resolution",
       "tier": "R",
       "status": "verified",
-      "owner_path": "apps/api/src/modules/identity",
-      "public_contracts": ["self and delegated representation grants"],
+      "owner_path": "apps/api/src/foundation/context.ts",
+      "public_contracts": [
+        "self and delegated representation grants",
+        "workspace on the shared principal"
+      ],
       "dependency_ids": ["AUTH-02"],
-      "consumers": ["apps/api/src/foundation/context.ts"],
+      "consumers": ["apps/api/src/modules/instruction/service.ts"],
       "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
@@ -364,7 +367,7 @@
       "promotion_reason": null,
       "limitations": null,
       "evidence": {
-        "contains": "prop(learner?.workspace, 'state')"
+        "contains": "learner.workspace.state"
       }
     },
     {
@@ -652,7 +655,7 @@
       "verification_mode": "local-postgres",
       "promoted_from_tier": "D",
       "promotion_reason": "Programs publication pins offering and curriculum versions without opening registration.",
-      "limitations": "Paid entitlement issuance remains WS-08. Migration 0003 is not applied to live Neon becomuna_v1.",
+      "limitations": "Paid entitlement issuance remains WS-08. Curriculum consent text, teacher guides, and marketplace publication stay deferred.",
       "evidence": {
         "contains": "WS02-01 noncredit workshop"
       }

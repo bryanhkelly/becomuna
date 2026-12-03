@@ -7,8 +7,12 @@ import {
   emptyDatabase,
   type Database,
 } from './foundation/database.js';
+import {
+  enterRequestSelection,
+  readRequestSelection,
+} from './foundation/context.js';
 import { ApiError } from './foundation/errors.js';
-import { validationFields } from './foundation/http.js';
+import { uuidPattern, validationFields } from './foundation/http.js';
 import {
   createIdentityVerifier,
   type IdentityVerifier,
@@ -17,6 +21,7 @@ import { registerCommerceRoutes } from './modules/commerce/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { createIdentityService } from './modules/identity/service.js';
+import { registerOrganizationRoutes } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
@@ -114,6 +119,34 @@ export async function createApp(
   });
 
   await app.register(swagger, {
+    transform: ({ schema, url }) => {
+      if (url.startsWith('/api/v1/') && !url.startsWith('/api/v1/health')) {
+        return {
+          url,
+          schema: {
+            ...schema,
+            headers: schema.headers ?? {
+              type: 'object',
+              properties: {
+                'x-becomuna-organization': {
+                  type: 'string',
+                  pattern: uuidPattern.source,
+                },
+                'x-becomuna-operation': {
+                  type: 'string',
+                  pattern: uuidPattern.source,
+                },
+                'x-becomuna-site': {
+                  type: 'string',
+                  pattern: uuidPattern.source,
+                },
+              },
+            },
+          },
+        };
+      }
+      return { schema, url };
+    },
     openapi: {
       openapi: '3.1.0',
       info: {
@@ -125,6 +158,11 @@ export async function createApp(
       tags: [
         { name: 'Health', description: 'Process liveness and readiness' },
         { name: 'Identity', description: 'Session and represented context' },
+        {
+          name: 'Organization',
+          description:
+            'Organizations, sites, roles, networks, tags, and channel choices',
+        },
         { name: 'Instruction', description: 'Classes, roster and schedule' },
         {
           name: 'Learning',
@@ -155,6 +193,7 @@ export async function createApp(
         : request.id;
     request.id = requestId;
     reply.header('x-request-id', requestId);
+    enterRequestSelection(readRequestSelection(request.headers));
   });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
@@ -244,6 +283,7 @@ export async function createApp(
   );
 
   registerIdentityRoutes(app, createIdentityService(database, verifier));
+  registerOrganizationRoutes(app, database);
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerConferenceRoutes(app, database);

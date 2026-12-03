@@ -250,6 +250,7 @@ export function registerProgramsRoutes(
           properties: {
             operationId: uuidSchema,
             offeringVersionId: uuidSchema,
+            authorizationId: uuidSchema,
             name: text,
             startsAt: instant,
             endsAt: instant,
@@ -272,6 +273,7 @@ export function registerProgramsRoutes(
         request.body as {
           operationId: string;
           offeringVersionId: string;
+          authorizationId: string;
           name: string;
           startsAt: string;
           endsAt: string;
@@ -527,10 +529,16 @@ export function registerProgramsRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['personId', 'classId', 'idempotencyKey'],
+          required: ['personId', 'classId', 'creditMode', 'idempotencyKey'],
           properties: {
             personId: uuidSchema,
             classId: uuidSchema,
+            creditMode: {
+              type: 'string',
+              enum: ['credit', 'noncredit', 'audit'],
+            },
+            admissionOfferId: uuidSchema,
+            repeatAuthorizationId: uuidSchema,
             idempotencyKey: key,
           },
         },
@@ -549,6 +557,9 @@ export function registerProgramsRoutes(
         request.body as {
           personId: string;
           classId: string;
+          creditMode: string;
+          admissionOfferId?: string;
+          repeatAuthorizationId?: string;
           idempotencyKey: string;
         },
       ),
@@ -564,10 +575,16 @@ export function registerProgramsRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['personId', 'classId', 'idempotencyKey'],
+          required: ['personId', 'classId', 'creditMode', 'idempotencyKey'],
           properties: {
             personId: uuidSchema,
             classId: uuidSchema,
+            creditMode: {
+              type: 'string',
+              enum: ['credit', 'noncredit', 'audit'],
+            },
+            admissionOfferId: uuidSchema,
+            repeatAuthorizationId: uuidSchema,
             idempotencyKey: key,
           },
         },
@@ -586,6 +603,9 @@ export function registerProgramsRoutes(
         request.body as {
           personId: string;
           classId: string;
+          creditMode: string;
+          admissionOfferId?: string;
+          repeatAuthorizationId?: string;
           idempotencyKey: string;
         },
       ),
@@ -614,6 +634,8 @@ export function registerProgramsRoutes(
               type: 'string',
               enum: ['credit', 'noncredit', 'audit'],
             },
+            admissionOfferId: uuidSchema,
+            repeatAuthorizationId: uuidSchema,
             idempotencyKey: key,
           },
         },
@@ -634,6 +656,8 @@ export function registerProgramsRoutes(
         request.body as {
           personId: string;
           creditMode: string;
+          admissionOfferId?: string;
+          repeatAuthorizationId?: string;
           idempotencyKey: string;
         },
       );
@@ -891,6 +915,196 @@ export function registerProgramsRoutes(
   );
 
   app.post(
+    '/api/v1/curriculum/assets',
+    {
+      schema: {
+        operationId: 'registerContentAsset',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'storageKey',
+            'mimeType',
+            'digest',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            storageKey: text,
+            mimeType: text,
+            digest: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          400: errorSchema,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.registerContentAsset(
+        credential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          storageKey: string;
+          mimeType: string;
+          digest: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/curriculum/rights',
+    {
+      schema: {
+        operationId: 'grantContentRights',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'assetId', 'idempotencyKey'],
+          properties: {
+            operationId: uuidSchema,
+            assetId: uuidSchema,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.grantContentRights(
+        credential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          assetId: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/curriculum/drafts',
+    {
+      schema: {
+        operationId: 'authorCurriculum',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'title',
+            'code',
+            'revision',
+            'units',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            title: text,
+            code: text,
+            revision: { type: 'integer', minimum: 1 },
+            units: { type: 'array', minItems: 1 },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          400: errorSchema,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.authorCurriculum(
+        credential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          title: string;
+          code: string;
+          revision: number;
+          units: Array<{
+            title: string;
+            lessons: Array<{
+              title: string;
+              activities: Array<{
+                title: string;
+                kind: string;
+                assetId?: string;
+              }>;
+            }>;
+          }>;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/curriculum/reviews',
+    {
+      schema: {
+        operationId: 'reviewCurriculum',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'courseVersionId',
+            'decision',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            courseVersionId: uuidSchema,
+            decision: { type: 'string', enum: ['approved', 'rejected'] },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.reviewCurriculum(
+        credential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          courseVersionId: string;
+          decision: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
     '/api/v1/curriculum/publications',
     {
       schema: {
@@ -900,16 +1114,10 @@ export function registerProgramsRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: [
-            'operationId',
-            'title',
-            'rightsApproved',
-            'idempotencyKey',
-          ],
+          required: ['operationId', 'courseVersionId', 'idempotencyKey'],
           properties: {
             operationId: uuidSchema,
-            title: text,
-            rightsApproved: { type: 'boolean' },
+            courseVersionId: uuidSchema,
             idempotencyKey: key,
           },
         },
@@ -927,8 +1135,7 @@ export function registerProgramsRoutes(
         credential(request.headers.authorization),
         request.body as {
           operationId: string;
-          title: string;
-          rightsApproved: boolean;
+          courseVersionId: string;
           idempotencyKey: string;
         },
       ),

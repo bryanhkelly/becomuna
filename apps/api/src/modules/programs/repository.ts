@@ -360,11 +360,14 @@ export function holdSeat(
     waitlistId: string;
     reservationId: string;
     expiresAt: Date;
+    creditMode: string;
+    offerId: string | null;
+    repeatId: string | null;
   },
 ) {
   return sql.query(
     `SELECT reservation_id, waitlist_id, class_id, person_id, state
-     FROM becomuna_auth.hold_seat($1,$2,$3,$4,$5,$6,$7)`,
+     FROM becomuna_auth.hold_seat($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
     [
       input.sessionId,
       input.digest,
@@ -373,6 +376,9 @@ export function holdSeat(
       input.waitlistId,
       input.reservationId,
       input.expiresAt,
+      input.creditMode,
+      input.offerId,
+      input.repeatId,
     ],
   );
 }
@@ -383,17 +389,23 @@ export function joinWaitlist(
     personId: string;
     classId: string;
     waitlistId: string;
+    creditMode: string;
+    offerId: string | null;
+    repeatId: string | null;
   },
 ) {
   return sql.query(
     `SELECT waitlist_id, class_id, person_id, state
-     FROM becomuna_auth.join_waitlist($1,$2,$3,$4,$5)`,
+     FROM becomuna_auth.join_waitlist($1,$2,$3,$4,$5,$6,$7,$8)`,
     [
       input.sessionId,
       input.digest,
       input.personId,
       input.classId,
       input.waitlistId,
+      input.creditMode,
+      input.offerId,
+      input.repeatId,
     ],
   );
 }
@@ -406,11 +418,13 @@ export function claimSeat(
     enrollmentId: string;
     classEnrollmentId: string;
     creditMode: string;
+    offerId: string | null;
+    repeatId: string | null;
   },
 ) {
   return sql.query(
     `SELECT class_enrollment_id, enrollment_id, reservation_state, credit_mode
-     FROM becomuna_auth.claim_reserved_seat($1,$2,$3,$4,$5,$6,$7)`,
+     FROM becomuna_auth.claim_reserved_seat($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
     [
       input.sessionId,
       input.digest,
@@ -419,6 +433,8 @@ export function claimSeat(
       input.enrollmentId,
       input.classEnrollmentId,
       input.creditMode,
+      input.offerId,
+      input.repeatId,
     ],
   );
 }
@@ -531,43 +547,119 @@ export function associateCohortClass(
   );
 }
 
-export function publishCurriculum(
+export function registerContentAsset(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    assetId: string;
+    storageKey: string;
+    mimeType: string;
+    contentDigest: string;
+  },
+) {
+  return sql.query(
+    `SELECT asset_id, storage_key, digest
+     FROM becomuna_auth.register_content_asset($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.assetId,
+      input.storageKey,
+      input.mimeType,
+      input.contentDigest,
+    ],
+  );
+}
+
+export function grantContentRights(
+  sql: Sql,
+  input: Command & { operationId: string; assetId: string; grantId: string },
+) {
+  return sql.query(
+    `SELECT grant_id, asset_id, purpose
+     FROM becomuna_auth.grant_content_rights($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.assetId,
+      input.grantId,
+    ],
+  );
+}
+
+export function authorCurriculum(
   sql: Sql,
   input: Command & {
     operationId: string;
     courseId: string;
     courseVersionId: string;
-    unitId: string;
-    lessonId: string;
-    activityId: string;
-    assetId: string;
-    rightsId: string;
-    manifestId: string;
-    itemId: string;
-    reviewId: string;
     title: string;
-    rightsApproved: boolean;
+    code: string;
+    revision: number;
+    structure: unknown;
   },
 ) {
   return sql.query(
-    `SELECT course_version_id, state, manifest_id, review_decision
-     FROM becomuna_auth.publish_curriculum($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+    `SELECT course_version_id, state, unit_count
+     FROM becomuna_auth.author_curriculum($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
     [
       input.sessionId,
       input.digest,
       input.operationId,
       input.courseId,
       input.courseVersionId,
-      input.unitId,
-      input.lessonId,
-      input.activityId,
-      input.assetId,
-      input.rightsId,
-      input.manifestId,
-      input.itemId,
-      input.reviewId,
       input.title,
-      input.rightsApproved,
+      input.code,
+      input.revision,
+      JSON.stringify(input.structure),
+    ],
+  );
+}
+
+export function reviewCurriculum(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    courseVersionId: string;
+    reviewId: string;
+    decision: string;
+    claimKey: string;
+  },
+) {
+  return sql.query(
+    `SELECT review_id, course_version_id, decision
+     FROM becomuna_auth.review_curriculum($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.courseVersionId,
+      input.reviewId,
+      input.decision,
+      input.claimKey,
+    ],
+  );
+}
+
+export function publishCurriculum(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    courseVersionId: string;
+    manifestId: string;
+  },
+) {
+  return sql.query(
+    `SELECT course_version_id, state, manifest_id, review_decision
+     FROM becomuna_auth.publish_curriculum($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.courseVersionId,
+      input.manifestId,
     ],
   );
 }

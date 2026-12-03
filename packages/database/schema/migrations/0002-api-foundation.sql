@@ -2,7 +2,7 @@
 \set ON_ERROR_STOP on
 
 -- One transaction: refuse an existing row, apply the forward artifact, then record it.
--- The recorded schema digest is the sha256 of api_foundation.sql, the file executed here.
+-- The recorded schema digest is the sha256 of the frozen artifact executed here.
 BEGIN;
 
 DO $$
@@ -24,7 +24,7 @@ BEGIN
 END
 $$;
 
-\ir ../api_foundation.sql
+\ir 0002-api-foundation.artifact.sql
 
 GRANT SELECT ON TABLE public.becomuna_migration_history TO becomuna_app;
 

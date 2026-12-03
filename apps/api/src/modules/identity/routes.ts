@@ -1,6 +1,14 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { ApiError } from '../../foundation/errors.js';
-import { errorSchema, uuidPattern, uuidSchema } from '../../foundation/http.js';
+import { readOrganizationHeader } from '../../foundation/context.js';
+import {
+  actorSchema,
+  contextGrantSchema,
+  errorSchema,
+  organizationSchema,
+  representationSchema,
+  uuidSchema,
+  workspaceSchema,
+} from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import type { IdentityService } from './service.js';
 
@@ -19,6 +27,7 @@ const sessionSchema = {
     'actor',
     'representation',
     'workspace',
+    'organizations',
   ],
   properties: {
     credential: { type: 'string' },
@@ -29,34 +38,19 @@ const sessionSchema = {
     sessionId: uuidSchema,
     expiresAt: { type: 'string' },
     authenticationMethod: { type: 'string' },
-    context: { type: 'object', additionalProperties: true },
-    actor: { type: 'object', additionalProperties: true },
-    representation: { type: 'object', additionalProperties: true },
-    workspace: { type: 'object', additionalProperties: true },
+    context: contextGrantSchema,
+    actor: actorSchema,
+    representation: representationSchema,
+    workspace: workspaceSchema,
     organizations: {
       type: 'array',
-      items: { type: 'object', additionalProperties: true },
+      items: organizationSchema,
     },
   },
 } as const;
 
 function selectedOrganization(request: FastifyRequest): string | undefined {
-  const header = request.headers['x-becomuna-organization'];
-  if (header === undefined) {
-    return undefined;
-  }
-  const value = Array.isArray(header) ? header[0] : header;
-  if (!value || !uuidPattern.test(value)) {
-    throw new ApiError(
-      400,
-      'invalid_request',
-      'The organization selection is invalid.',
-      {
-        fields: { 'X-Becomuna-Organization': ['uuid'] },
-      },
-    );
-  }
-  return value;
+  return readOrganizationHeader(request.headers['x-becomuna-organization']);
 }
 
 export function registerIdentityRoutes(
@@ -125,7 +119,28 @@ export function registerIdentityRoutes(
             properties: {
               items: {
                 type: 'array',
-                items: { type: 'object', additionalProperties: true },
+                items: {
+                  type: 'object',
+                  additionalProperties: false,
+                  required: [
+                    'grantId',
+                    'personId',
+                    'givenName',
+                    'familyName',
+                    'grantKind',
+                    'selected',
+                  ],
+                  properties: {
+                    grantId: uuidSchema,
+                    personId: uuidSchema,
+                    givenName: { type: 'string' },
+                    familyName: { type: 'string' },
+                    grantKind: { type: 'string' },
+                    purpose: { type: 'string', nullable: true },
+                    validTo: { type: 'string', nullable: true },
+                    selected: { type: 'boolean' },
+                  },
+                },
               },
               nextCursor: { type: 'string', nullable: true },
             },
@@ -177,6 +192,85 @@ export function registerIdentityRoutes(
     async (request, reply) => {
       await service.revoke(bearerCredential(request.headers.authorization));
       return reply.status(204).send();
+    },
+  );
+
+  app.get(
+    '/api/v1/guardian-authorities',
+    {
+      schema: {
+        operationId: 'listGuardianAuthorities',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items', 'nextCursor'],
+            properties: {
+              items: {
+                type: 'array',
+                items: { type: 'object', additionalProperties: true },
+              },
+              nextCursor: { type: 'string', nullable: true },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.dependents(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.post(
+    '/api/v1/guardian-authorities/:authorityId/revocation',
+    {
+      schema: {
+        operationId: 'revokeGuardianAuthority',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['authorityId'],
+          properties: { authorityId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['authorityId', 'revokedAt'],
+            properties: {
+              authorityId: uuidSchema,
+              revokedAt: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { authorityId: string };
+      return service.revokeGuardian(
+        bearerCredential(request.headers.authorization),
+        params.authorityId,
+      );
     },
   );
 }

@@ -258,6 +258,7 @@ export function createProgramsService(database: Database) {
       body: {
         operationId: string;
         offeringVersionId: string;
+        authorizationId: string;
         name: string;
         startsAt: string;
         endsAt: string;
@@ -278,12 +279,7 @@ export function createProgramsService(database: Database) {
               body.operationId,
               body.offeringVersionId,
             ),
-            authorizationId: idFor(
-              'authorization',
-              key,
-              body.operationId,
-              body.offeringVersionId,
-            ),
+            authorizationId: body.authorizationId,
             name: body.name,
             startsAt: at(body.startsAt, 'startsAt'),
             endsAt: at(body.endsAt, 'endsAt'),
@@ -481,7 +477,14 @@ export function createProgramsService(database: Database) {
     },
     holdSeat(
       credential: string,
-      body: { personId: string; classId: string; idempotencyKey: string },
+      body: {
+        personId: string;
+        classId: string;
+        creditMode: string;
+        admissionOfferId?: string;
+        repeatAuthorizationId?: string;
+        idempotencyKey: string;
+      },
     ) {
       return command(database, credential, async (sql, principal) => {
         const held = row(
@@ -503,6 +506,9 @@ export function createProgramsService(database: Database) {
               body.personId,
             ),
             expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            creditMode: body.creditMode,
+            offerId: body.admissionOfferId ?? null,
+            repeatId: body.repeatAuthorizationId ?? null,
           }),
         );
         return {
@@ -516,7 +522,14 @@ export function createProgramsService(database: Database) {
     },
     joinWaitlist(
       credential: string,
-      body: { personId: string; classId: string; idempotencyKey: string },
+      body: {
+        personId: string;
+        classId: string;
+        creditMode: string;
+        admissionOfferId?: string;
+        repeatAuthorizationId?: string;
+        idempotencyKey: string;
+      },
     ) {
       return command(database, credential, async (sql, principal) => {
         const joined = row(
@@ -531,6 +544,9 @@ export function createProgramsService(database: Database) {
               body.classId,
               body.personId,
             ),
+            creditMode: body.creditMode,
+            offerId: body.admissionOfferId ?? null,
+            repeatId: body.repeatAuthorizationId ?? null,
           }),
         );
         return {
@@ -544,7 +560,13 @@ export function createProgramsService(database: Database) {
     claimSeat(
       credential: string,
       reservationId: string,
-      body: { personId: string; creditMode: string; idempotencyKey: string },
+      body: {
+        personId: string;
+        creditMode: string;
+        admissionOfferId?: string;
+        repeatAuthorizationId?: string;
+        idempotencyKey: string;
+      },
     ) {
       return command(database, credential, async (sql, principal) => {
         const claimed = row(
@@ -566,6 +588,8 @@ export function createProgramsService(database: Database) {
               body.personId,
             ),
             creditMode: body.creditMode,
+            offerId: body.admissionOfferId ?? null,
+            repeatId: body.repeatAuthorizationId ?? null,
           }),
         );
         return {
@@ -750,34 +774,186 @@ export function createProgramsService(database: Database) {
         };
       });
     },
-    publishCurriculum(
+    registerContentAsset(
+      credential: string,
+      body: {
+        operationId: string;
+        storageKey: string;
+        mimeType: string;
+        digest: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const recorded = row(
+          await repository.registerContentAsset(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            assetId: idFor('asset', body.idempotencyKey, body.operationId),
+            storageKey: body.storageKey,
+            mimeType: body.mimeType,
+            contentDigest: body.digest,
+          }),
+        );
+        return {
+          assetId: recorded['asset_id'],
+          storageKey: recorded['storage_key'],
+          digest: recorded['digest'],
+        };
+      });
+    },
+    grantContentRights(
+      credential: string,
+      body: { operationId: string; assetId: string; idempotencyKey: string },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const granted = row(
+          await repository.grantContentRights(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            assetId: body.assetId,
+            grantId: idFor(
+              'rights',
+              body.idempotencyKey,
+              body.operationId,
+              body.assetId,
+            ),
+          }),
+        );
+        return {
+          grantId: granted['grant_id'],
+          assetId: granted['asset_id'],
+          purpose: granted['purpose'],
+        };
+      });
+    },
+    authorCurriculum(
       credential: string,
       body: {
         operationId: string;
         title: string;
-        rightsApproved: boolean;
+        code: string;
+        revision: number;
+        units: Array<{
+          title: string;
+          lessons: Array<{
+            title: string;
+            activities: Array<{
+              title: string;
+              kind: string;
+              assetId?: string;
+            }>;
+          }>;
+        }>;
         idempotencyKey: string;
       },
     ) {
       return command(database, credential, async (sql, principal) => {
         const key = body.idempotencyKey;
-        const published = row(
-          await repository.publishCurriculum(sql, {
+        const structure = body.units.map((unit, unitIndex) => ({
+          id: idFor('unit', key, String(unitIndex)),
+          title: unit.title,
+          lessons: unit.lessons.map((lesson, lessonIndex) => ({
+            id: idFor('lesson', key, String(unitIndex), String(lessonIndex)),
+            title: lesson.title,
+            activities: lesson.activities.map((activity, activityIndex) => ({
+              id: idFor(
+                'activity',
+                key,
+                String(unitIndex),
+                String(lessonIndex),
+                String(activityIndex),
+              ),
+              title: activity.title,
+              kind: activity.kind,
+              assetId: activity.assetId ?? null,
+              linkId: activity.assetId
+                ? idFor(
+                    'asset-link',
+                    key,
+                    String(unitIndex),
+                    String(lessonIndex),
+                    String(activityIndex),
+                  )
+                : null,
+            })),
+          })),
+        }));
+        const authored = row(
+          await repository.authorCurriculum(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
             operationId: body.operationId,
             courseId: idFor('course', key, body.operationId),
             courseVersionId: idFor('course-version', key, body.operationId),
-            unitId: idFor('unit', key, body.operationId),
-            lessonId: idFor('lesson', key, body.operationId),
-            activityId: idFor('activity', key, body.operationId),
-            assetId: idFor('asset', key, body.operationId),
-            rightsId: idFor('rights', key, body.operationId),
-            manifestId: idFor('manifest', key, body.operationId),
-            itemId: idFor('manifest-item', key, body.operationId),
-            reviewId: idFor('review', key, body.operationId),
             title: body.title,
-            rightsApproved: body.rightsApproved,
+            code: body.code,
+            revision: body.revision,
+            structure,
+          }),
+        );
+        return {
+          courseId: idFor('course', key, body.operationId),
+          courseVersionId: authored['course_version_id'],
+          state: authored['state'],
+          unitCount: authored['unit_count'],
+        };
+      });
+    },
+    reviewCurriculum(
+      credential: string,
+      body: {
+        operationId: string;
+        courseVersionId: string;
+        decision: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const reviewed = row(
+          await repository.reviewCurriculum(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            courseVersionId: body.courseVersionId,
+            reviewId: idFor(
+              'review',
+              body.idempotencyKey,
+              body.courseVersionId,
+            ),
+            decision: body.decision,
+            claimKey: body.idempotencyKey,
+          }),
+        );
+        return {
+          reviewId: reviewed['review_id'],
+          courseVersionId: reviewed['course_version_id'],
+          decision: reviewed['decision'],
+        };
+      });
+    },
+    publishCurriculum(
+      credential: string,
+      body: {
+        operationId: string;
+        courseVersionId: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const published = row(
+          await repository.publishCurriculum(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            courseVersionId: body.courseVersionId,
+            manifestId: idFor(
+              'manifest',
+              body.idempotencyKey,
+              body.courseVersionId,
+            ),
           }),
         );
         return {

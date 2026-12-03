@@ -20,8 +20,14 @@ const runtimeUrl =
   process.env['BECOMUNA_RUNTIME_URL'] ??
   `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
 
+const FIELDS_ORG = 'f1000000-0000-4000-8000-000000000002';
 const HARBOR = 'f1000000-0000-4000-8000-000000000006';
 const FIELDS = 'f1000000-0000-4000-8000-000000000007';
+const HARBOR_AUTHORIZATION = 'f1000000-0000-4000-8000-0000000000fe';
+const FIELDS_AUTHORIZATION = 'f1000000-0000-4000-8000-0000000000ff';
+const UNA = 'f1000000-0000-4000-8000-00000000002a';
+const MILO_PROFILE = 'f1000000-0000-4000-8000-000000000101';
+const ASSET_DIGEST = 'ab'.repeat(32);
 const HARBOR_DEPLOYMENT = 'f1000000-0000-4000-8000-000000000010';
 const ADA = 'f1000000-0000-4000-8000-000000000020';
 const UMA = 'f1000000-0000-4000-8000-000000000027';
@@ -324,6 +330,7 @@ void test(
         body: {
           operationId: HARBOR,
           offeringVersionId,
+          authorizationId: HARBOR_AUTHORIZATION,
           name: 'Harbor AI workshop',
           startsAt: starts,
           endsAt: ends,
@@ -416,6 +423,52 @@ void test(
         ),
         '4',
       );
+      await signIn('guardian-a');
+      const dependentApplication = await client.POST('/api/v1/applications', {
+        body: {
+          deploymentId,
+          personId: UNA,
+          idempotencyKey: 'ws02-una-application',
+        },
+      });
+      assert.equal(dependentApplication.response.status, 200);
+      await signIn('staff-a');
+      const dependentDecision = await client.POST(
+        '/api/v1/applications/{applicationId}/decisions',
+        {
+          params: {
+            path: {
+              applicationId: text(dependentApplication.data, 'applicationId'),
+            },
+          },
+          body: {
+            decision: 'admit',
+            reason: 'Guardian applicant.',
+            idempotencyKey: 'ws02-una-admit',
+          },
+        },
+      );
+      await signIn('guardian-a');
+      const dependentEnrollment = await client.POST(
+        '/api/v1/class-enrollments',
+        {
+          body: {
+            personId: UNA,
+            classId,
+            creditMode: 'noncredit',
+            admissionOfferId: text(dependentDecision.data, 'offerId'),
+            idempotencyKey: 'ws02-una-enroll',
+          },
+        },
+      );
+      assert.equal(dependentEnrollment.response.status, 200);
+      assert.equal(
+        read(
+          `SELECT person_id || ':' || credit_mode FROM class_enrollments WHERE id = '${text(dependentEnrollment.data, 'classEnrollmentId')}'`,
+        ),
+        `${UNA}:noncredit`,
+      );
+      await signIn('staff-a');
       const creditDenied = await client.POST('/api/v1/class-enrollments', {
         body: {
           personId: UMA,
@@ -453,6 +506,7 @@ void test(
         body: {
           operationId: FIELDS,
           offeringVersionId: formalVersion,
+          authorizationId: FIELDS_AUTHORIZATION,
           name: 'Fields credit term',
           startsAt: starts,
           endsAt: ends,
@@ -505,6 +559,36 @@ void test(
           },
         },
       );
+      await signIn('outsider');
+      const profile = await client.PUT(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+        {
+          params: {
+            path: {
+              organizationId: FIELDS_ORG,
+              operationId: FIELDS,
+              profileId: MILO_PROFILE,
+            },
+          },
+          body: {
+            personId: MILO,
+            displayName: 'Milo Learner',
+            localIdentifier: 'FIELDS-034',
+          },
+          headers: {
+            'Idempotency-Key': MILO_PROFILE,
+            'X-Becomuna-Organization': FIELDS_ORG,
+          },
+        },
+      );
+      assert.equal(profile.response.status, 200);
+      assert.equal(
+        read(
+          `SELECT local_identifier FROM person_operation_profiles WHERE id = '${MILO_PROFILE}'`,
+        ),
+        'FIELDS-034',
+      );
+      await signIn('teacher-b');
       const credit = await client.POST('/api/v1/class-enrollments', {
         body: {
           personId: MILO,
@@ -573,6 +657,7 @@ void test(
         body: {
           personId: UMA,
           classId: seatClassId,
+          creditMode: 'noncredit',
           idempotencyKey: 'ws02-uma-hold',
         },
       });
@@ -583,6 +668,7 @@ void test(
         body: {
           personId: FERN,
           classId: seatClassId,
+          creditMode: 'noncredit',
           idempotencyKey: 'ws02-fern-hold',
         },
       });
@@ -591,6 +677,7 @@ void test(
         body: {
           personId: FERN,
           classId: seatClassId,
+          creditMode: 'noncredit',
           idempotencyKey: 'ws02-fern-wait',
         },
       });
@@ -776,33 +863,143 @@ void test(
         '0',
       );
 
-      const curriculum = await client.POST('/api/v1/curriculum/publications', {
+      const asset = await client.POST('/api/v1/curriculum/assets', {
+        body: {
+          operationId: HARBOR,
+          storageKey: 'harbor/curriculum/workshop-guide.pdf',
+          mimeType: 'application/pdf',
+          digest: ASSET_DIGEST,
+          idempotencyKey: 'ws02-asset',
+        },
+      });
+      assert.equal(asset.response.status, 200);
+      const assetId = text(asset.data, 'assetId');
+      assert.equal(
+        read(`SELECT storage_key FROM assets WHERE id = '${assetId}'`),
+        'harbor/curriculum/workshop-guide.pdf',
+      );
+      const rights = await client.POST('/api/v1/curriculum/rights', {
+        body: {
+          operationId: HARBOR,
+          assetId,
+          idempotencyKey: 'ws02-rights',
+        },
+      });
+      assert.equal(rights.response.status, 200);
+      const draft = await client.POST('/api/v1/curriculum/drafts', {
         body: {
           operationId: HARBOR,
           title: 'Workshop curriculum',
-          rightsApproved: true,
+          code: 'AI-WORKSHOP',
+          revision: 1,
+          units: [
+            {
+              title: 'Digital practice',
+              lessons: [
+                {
+                  title: 'Use the guide',
+                  activities: [
+                    {
+                      title: 'Read the workshop guide',
+                      kind: 'reading',
+                      assetId,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
           idempotencyKey: 'ws02-curriculum',
         },
       });
+      assert.equal(prop(draft.data, 'state'), 'draft');
+      const courseVersionId = text(draft.data, 'courseVersionId');
+      const review = await client.POST('/api/v1/curriculum/reviews', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId,
+          decision: 'approved',
+          idempotencyKey: 'ws02-curriculum-review',
+        },
+      });
+      assert.equal(prop(review.data, 'decision'), 'approved');
+      const curriculum = await client.POST('/api/v1/curriculum/publications', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId,
+          idempotencyKey: 'ws02-curriculum-publish',
+        },
+      });
       assert.equal(prop(curriculum.data, 'reviewDecision'), 'approved');
-      const courseVersionId = text(curriculum.data, 'courseVersionId');
+      assert.equal(
+        read(
+          `SELECT count(*) FROM assets WHERE storage_key LIKE 'synthetic/%'`,
+        ),
+        '0',
+      );
+      const bare = await client.POST('/api/v1/curriculum/drafts', {
+        body: {
+          operationId: HARBOR,
+          title: 'Unapproved curriculum',
+          code: 'AI-UNAPPROVED',
+          revision: 1,
+          units: [
+            {
+              title: 'Missing rights',
+              lessons: [
+                {
+                  title: 'Blocked lesson',
+                  activities: [
+                    {
+                      title: 'Read without a grant',
+                      kind: 'reading',
+                      assetId,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'ws02-curriculum-denied',
+        },
+      });
+      const bareVersion = text(bare.data, 'courseVersionId');
+      await client.POST('/api/v1/curriculum/rights', {
+        body: {
+          operationId: HARBOR,
+          assetId,
+          idempotencyKey: 'ws02-rights-revoke-standin',
+        },
+      });
+      read(
+        `UPDATE asset_rights_grants SET revoked_at = now(), revoked_by = '${ADA}' WHERE asset_id = '${assetId}'`,
+      );
+      const deniedReview = await client.POST('/api/v1/curriculum/reviews', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId: bareVersion,
+          decision: 'approved',
+          idempotencyKey: 'ws02-denied-review',
+        },
+      });
+      assert.equal(deniedReview.response.status, 200);
       const deniedRights = await client.POST(
         '/api/v1/curriculum/publications',
         {
           body: {
             operationId: HARBOR,
-            title: 'Unapproved curriculum',
-            rightsApproved: false,
-            idempotencyKey: 'ws02-curriculum-denied',
+            courseVersionId: bareVersion,
+            idempotencyKey: 'ws02-curriculum-denied-publish',
           },
         },
       );
       assert.equal(deniedRights.response.status, 422);
       assert.equal(
-        read(
-          `SELECT count(*) FROM courses WHERE title = 'Unapproved curriculum'`,
-        ),
-        '0',
+        read(`SELECT state FROM course_versions WHERE id = '${bareVersion}'`),
+        'draft',
+      );
+      read(
+        `UPDATE asset_rights_grants SET revoked_at = NULL, revoked_by = NULL WHERE asset_id = '${assetId}'`,
       );
       const adopted = await client.POST(
         '/api/v1/classes/{classId}/curriculum-adoptions',
@@ -890,12 +1087,42 @@ void test(
       assert.equal(prop(pinned.data, 'pinned'), true);
       assert.equal(prop(pinned.data, 'withdrawn'), true);
       await signIn('staff-a');
-      const otherCourse = await client.POST('/api/v1/curriculum/publications', {
+      const otherDraft = await client.POST('/api/v1/curriculum/drafts', {
         body: {
           operationId: HARBOR,
           title: 'Replacement curriculum',
-          rightsApproved: true,
+          code: 'AI-REPLACEMENT',
+          revision: 1,
+          units: [
+            {
+              title: 'Replacement unit',
+              lessons: [
+                {
+                  title: 'Replacement lesson',
+                  activities: [
+                    { title: 'Replacement reading', kind: 'reading', assetId },
+                  ],
+                },
+              ],
+            },
+          ],
           idempotencyKey: 'ws02-curriculum-two',
+        },
+      });
+      const otherVersion = text(otherDraft.data, 'courseVersionId');
+      await client.POST('/api/v1/curriculum/reviews', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId: otherVersion,
+          decision: 'approved',
+          idempotencyKey: 'ws02-curriculum-two-review',
+        },
+      });
+      const otherCourse = await client.POST('/api/v1/curriculum/publications', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId: otherVersion,
+          idempotencyKey: 'ws02-curriculum-two-publish',
         },
       });
       const mismatched = await client.POST(

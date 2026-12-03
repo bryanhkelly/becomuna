@@ -1,9 +1,11 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { QueryResultRow } from 'pg';
 import type { Database, Sql } from './database.js';
 import { ApiError } from './errors.js';
+import { uuidPattern } from './http.js';
 import { digestCredential } from './identity.js';
 
-export interface Principal {
+export interface SessionPrincipal {
   sessionId: string;
   accountId: string;
   actorPersonId: string;
@@ -18,6 +20,238 @@ export interface Principal {
   representedFamilyName: string;
   expiresAt: string;
   authenticationMethod: string;
+}
+
+export interface OrganizationChoice {
+  organizationId: string;
+  name: string;
+}
+
+export interface Workspace {
+  state: 'none' | 'resolved' | 'selection_required';
+  organizationId: string | null;
+  organizationName: string | null;
+  operationId: string | null;
+  operationName: string | null;
+  siteId: string | null;
+  siteName: string | null;
+  roles: string[];
+  capabilities: string[];
+  operationIds: string[];
+  organizationWide: boolean;
+}
+
+export interface Principal extends SessionPrincipal {
+  workspace: Workspace;
+  organizations: OrganizationChoice[];
+}
+
+interface WorkspaceRow extends QueryResultRow {
+  organization_id: string;
+  organization_name: string;
+  operation_id: string | null;
+  operation_name: string | null;
+  site_id: string | null;
+  site_name: string | null;
+  role_code: string;
+  permission_code: string;
+}
+
+export interface RequestSelection {
+  organizationId?: string;
+  operationId?: string;
+  siteId?: string;
+}
+
+const requestSelection = new AsyncLocalStorage<RequestSelection>();
+
+function readScopeHeader(
+  name: string,
+  header: string | string[] | undefined,
+): string | undefined {
+  if (header === undefined) {
+    return undefined;
+  }
+  const value = Array.isArray(header) ? header[0] : header;
+  if (!value || !uuidPattern.test(value)) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'The workspace selection is invalid.',
+      { fields: { [name]: ['uuid'] } },
+    );
+  }
+  return value.toLowerCase();
+}
+
+export function readRequestSelection(headers: {
+  [key: string]: string | string[] | undefined;
+}): RequestSelection {
+  const selection: RequestSelection = {};
+  const organizationId = readScopeHeader(
+    'X-Becomuna-Organization',
+    headers['x-becomuna-organization'],
+  );
+  const operationId = readScopeHeader(
+    'X-Becomuna-Operation',
+    headers['x-becomuna-operation'],
+  );
+  const siteId = readScopeHeader('X-Becomuna-Site', headers['x-becomuna-site']);
+  if (organizationId) {
+    selection.organizationId = organizationId;
+  }
+  if (operationId) {
+    selection.operationId = operationId;
+  }
+  if (siteId) {
+    selection.siteId = siteId;
+  }
+  return selection;
+}
+
+export function readOrganizationHeader(
+  header: string | string[] | undefined,
+): string | undefined {
+  return readScopeHeader('X-Becomuna-Organization', header);
+}
+
+export function enterRequestSelection(selection: RequestSelection): void {
+  requestSelection.enterWith(selection);
+}
+
+function activeSelection(
+  override?: string | RequestSelection,
+): RequestSelection {
+  const stored = requestSelection.getStore() ?? {};
+  if (!override) {
+    return stored;
+  }
+  if (typeof override === 'string') {
+    return { ...stored, organizationId: override };
+  }
+  return { ...stored, ...override };
+}
+
+export function projectWorkspace(
+  rows: WorkspaceRow[],
+  selection?: string | RequestSelection,
+): { workspace: Workspace; organizations: OrganizationChoice[] } {
+  const requested = activeSelection(selection);
+  const organizations = unique(
+    rows.map((row) => ({
+      organizationId: row.organization_id,
+      name: row.organization_name,
+    })),
+    'organizationId',
+  );
+  if (
+    requested.organizationId &&
+    !organizations.some(
+      (item) => item.organizationId === requested.organizationId,
+    )
+  ) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  const selected =
+    requested.organizationId ??
+    (organizations.length === 1 ? organizations[0]?.organizationId : undefined);
+  const organizationRows = selected
+    ? rows.filter((row) => row.organization_id === selected)
+    : [];
+  const operations = unique(
+    organizationRows
+      .filter((row) => row.operation_id)
+      .map((row) => ({
+        operationId: row.operation_id as string,
+        name: row.operation_name,
+      })),
+    'operationId',
+  );
+  if (
+    requested.operationId &&
+    !operations.some((item) => item.operationId === requested.operationId)
+  ) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  const operationRows = requested.operationId
+    ? organizationRows.filter(
+        (row) =>
+          row.operation_id === requested.operationId || !row.operation_id,
+      )
+    : organizationRows;
+  const sites = unique(
+    operationRows
+      .filter((row) => row.site_id)
+      .map((row) => ({ siteId: row.site_id as string, name: row.site_name })),
+    'siteId',
+  );
+  if (
+    requested.siteId &&
+    !sites.some((item) => item.siteId === requested.siteId)
+  ) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  const scoped = requested.siteId
+    ? operationRows.filter(
+        (row) => row.site_id === requested.siteId || !row.site_id,
+      )
+    : operationRows;
+  const visibleOperations = unique(
+    scoped
+      .filter((row) => row.operation_id)
+      .map((row) => ({
+        operationId: row.operation_id as string,
+        name: row.operation_name,
+      })),
+    'operationId',
+  );
+  const visibleSites = unique(
+    scoped
+      .filter((row) => row.site_id)
+      .map((row) => ({ siteId: row.site_id as string, name: row.site_name })),
+    'siteId',
+  );
+  const activeOperation =
+    visibleOperations.length === 1 ? visibleOperations[0] : undefined;
+  const activeSite = visibleSites.length === 1 ? visibleSites[0] : undefined;
+  const state =
+    organizations.length === 0
+      ? 'none'
+      : selected
+        ? 'resolved'
+        : 'selection_required';
+  return {
+    organizations,
+    workspace: {
+      state,
+      organizationId: selected ?? null,
+      organizationName:
+        organizations.find((item) => item.organizationId === selected)?.name ??
+        null,
+      operationId: activeOperation?.operationId ?? null,
+      operationName: activeOperation?.name ?? null,
+      siteId: activeSite?.siteId ?? null,
+      siteName: activeSite?.name ?? null,
+      roles: [...new Set(scoped.map((row) => row.role_code))],
+      capabilities: [...new Set(scoped.map((row) => row.permission_code))],
+      operationIds: visibleOperations.map((item) => item.operationId),
+      organizationWide: scoped.some((row) => !row.operation_id),
+    },
+  };
+}
+
+function unique<T extends Record<string, unknown>>(
+  rows: T[],
+  key: keyof T,
+): T[] {
+  const seen = new Set<unknown>();
+  return rows.filter((row) => {
+    if (seen.has(row[key])) {
+      return false;
+    }
+    seen.add(row[key]);
+    return true;
+  });
 }
 
 interface SessionRow extends QueryResultRow {
@@ -41,7 +275,7 @@ interface SessionRow extends QueryResultRow {
 export async function resolvePrincipal(
   sql: Sql,
   digest: string,
-): Promise<Principal> {
+): Promise<SessionPrincipal> {
   const result = await sql.query<SessionRow>(
     `SELECT session_id, account_id, actor_person_id, represented_person_id, grant_id, grant_kind,
             purpose, given_name, family_name, represented_given_name, represented_family_name,
@@ -81,15 +315,90 @@ export async function withPrincipal<T>(
   credential: string,
   readOnly: boolean,
   work: (sql: Sql, principal: Principal) => Promise<T>,
+  organizationId?: string,
 ): Promise<T> {
   const digest = digestCredential(credential);
+  const selected = activeSelection(organizationId);
   return database.run({ readOnly }, async (sql) => {
-    const principal = await resolvePrincipal(sql, digest);
+    const session = await resolvePrincipal(sql, digest);
     await sql.query(`SELECT set_config('becomuna.actor_person_id', $1, true)`, [
-      principal.actorPersonId,
+      session.actorPersonId,
     ]);
-    return work(sql, principal);
+    const workspaces = await sql.query<WorkspaceRow>(
+      `SELECT organization_id, organization_name, operation_id, operation_name,
+              site_id, site_name, role_code, permission_code
+       FROM becomuna_auth.actor_workspaces()`,
+    );
+    const projected = projectWorkspace(workspaces.rows, selected);
+    return work(sql, { ...session, ...projected });
   });
+}
+
+export function requireWorkspaceSelection(principal: Principal): void {
+  if (principal.workspace.state === 'selection_required') {
+    throw new ApiError(
+      403,
+      'context_required',
+      'Choose an organization workspace before this action.',
+      { fields: { 'X-Becomuna-Organization': ['organization'] } },
+    );
+  }
+}
+
+interface ClassScopeRow extends QueryResultRow {
+  organization_id: string;
+  operation_id: string;
+  as_teacher: boolean;
+  as_learner: boolean;
+}
+
+export async function classScope(
+  sql: Sql,
+  classId: string,
+): Promise<ClassScopeRow | undefined> {
+  const result = await sql.query<ClassScopeRow>(
+    `SELECT organization_id, operation_id, as_teacher, as_learner
+     FROM becomuna_auth.class_scope($1)`,
+    [classId],
+  );
+  return result.rows[0];
+}
+
+export function classInWorkspace(
+  principal: Principal,
+  scope: { organization_id: string; operation_id: string },
+): boolean {
+  if (principal.workspace.state !== 'resolved') {
+    return true;
+  }
+  if (principal.workspace.organizationId !== scope.organization_id) {
+    return false;
+  }
+  if (
+    principal.workspace.operationId &&
+    principal.workspace.operationId !== scope.operation_id
+  ) {
+    return false;
+  }
+  return (
+    principal.workspace.organizationWide ||
+    principal.workspace.operationIds.includes(scope.operation_id)
+  );
+}
+
+export async function requireTeacherWorkspace(
+  sql: Sql,
+  principal: Principal,
+  classId: string,
+): Promise<void> {
+  const scope = await classScope(sql, classId);
+  if (!scope?.as_teacher) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  requireWorkspaceSelection(principal);
+  if (!classInWorkspace(principal, scope)) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
 }
 
 export function requireCommandAttribution(principal: Principal): void {

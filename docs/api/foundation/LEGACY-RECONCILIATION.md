@@ -20,7 +20,7 @@ The canonical schema, migration ledger, authorization functions, and command fun
 
 ## Deployed Neon database
 
-On December 3, 2026 at 7:36 AM Pacific Time, isolated branch `api-foundation-0002-verify` (`br-wispy-silence-bewrqjpq`) was created from `br-quiet-surf-bedh51zp`. Its `becomuna_v1` already matched `0001-v047`. The runner skipped that baseline and applied only `0002-api-foundation`, recording schema `0a500e5bd29a`. A second run skipped both versions. The 16 scenario files and four concurrency races passed on that branch’s `becomuna_test_core`. The same forward migration was then applied to primary `becomuna_v1`. No baseline DDL was replayed and no database was reset. HTTP reference workflows were verified locally against this migration because the Neon runtime login is project-scoped and the harness must not change its password. Live identity-provider acceptance remains open.
+On December 3, 2026 at 7:36 AM Pacific Time, isolated branch `api-foundation-0002-verify` (`br-wispy-silence-bewrqjpq`) was created from `br-quiet-surf-bedh51zp`. Its `becomuna_v1` already matched `0001-v047`. The runner skipped that baseline and applied only `0002-api-foundation`, recording schema `0a500e5bd29a`. A second run skipped both versions. The 16 scenario files and four concurrency races passed on that branch’s `becomuna_test_core`. The same forward migration was then applied to primary `becomuna_v1`. No baseline DDL was replayed and no database was reset. HTTP reference workflows REF-01 through REF-06 later passed on isolated branch `br-tiny-sky-be0ebgpr` without changing the runtime login. Live identity-provider acceptance remains open.
 
 ## Brentwood
 

@@ -1,6 +1,43 @@
-export const baselineModelSha256 =
-  'e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8';
-export const baselineSchemaSha256 =
-  '3b222904f400509731b68871c8216ae5675b4dd6a2068553c1ca4623e5b30192';
-export const foundationSchemaSha256 =
-  '0a500e5bd29aa9a4a74ecb575627d9852176e06daec7310de48d6057c97cd059';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+export interface MigrationPin {
+  version: string;
+  modelSha256: string;
+  schemaSha256: string;
+}
+
+export function migrationCatalog(): MigrationPin[] {
+  const manifest = JSON.parse(
+    readFileSync(
+      fileURLToPath(
+        new URL(
+          '../../../../packages/database/schema/migrations/manifest.json',
+          import.meta.url,
+        ),
+      ),
+      'utf8',
+    ),
+  ) as { migrations: MigrationPin[] };
+  return manifest.migrations.map((migration) => ({
+    version: migration.version,
+    modelSha256: migration.modelSha256,
+    schemaSha256: migration.schemaSha256,
+  }));
+}
+
+const catalog = migrationCatalog();
+const pin = (version: string): MigrationPin => {
+  const found = catalog.find((migration) => migration.version === version);
+  if (!found) {
+    throw new Error(`Migration ${version} is not in the canonical manifest.`);
+  }
+  return found;
+};
+
+export const baselineModelSha256 = pin('0001-v047').modelSha256;
+export const baselineSchemaSha256 = pin('0001-v047').schemaSha256;
+export const foundationSchemaSha256 = pin('0002-api-foundation').schemaSha256;
+export const requestContextSchemaSha256 = pin(
+  '0003-request-context',
+).schemaSha256;

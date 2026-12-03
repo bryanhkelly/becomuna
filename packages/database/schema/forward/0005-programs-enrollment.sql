@@ -1,21 +1,269 @@
 -- Programs, curriculum, deployment, and enrollment commands.
 -- Security definer, fixed search path, executable only by becomuna_app.
--- Publication, registration, entitlement, and enrollment stay separate.
+-- Uses the shared principal, operation scope, guardian authority, and one enrollment eligibility contract.
+-- 0001 through 0004 stay immutable. This file is applied by 0005-programs-enrollment.
 
-CREATE FUNCTION becomuna_auth.require_scoped_actor(
+
+CREATE OR REPLACE FUNCTION becomuna_auth.staff_role(p_code text, p_scope_kind text)
+RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE role_id uuid;
+BEGIN
+  IF p_code = 'organization_administrator' THEN
+    IF p_scope_kind IS DISTINCT FROM 'organization' THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('organization_administrator', 'Organization administrator');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_organization');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_directory');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'partner_administrator' THEN
+    IF p_scope_kind IS DISTINCT FROM 'organization' THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('partner_administrator', 'Partner administrator');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_directory');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'coordinate_partner');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'registrar' THEN
+    IF p_scope_kind NOT IN ('organization', 'operation', 'site', 'network') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('registrar', 'Registrar');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_directory');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_catalog');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_catalog');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'write_enrollment');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'site_leader' THEN
+    IF p_scope_kind IS DISTINCT FROM 'site' THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('site_leader', 'Site leader');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_organization');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'room_facilitator' THEN
+    IF p_scope_kind NOT IN ('operation', 'site') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('room_facilitator', 'Room facilitator');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'facilitate_room');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'teacher' THEN
+    IF p_scope_kind NOT IN ('operation', 'site', 'class') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    SELECT id INTO role_id FROM roles WHERE code = 'teacher';
+    IF role_id IS NULL THEN
+      RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN role_id;
+  END IF;
+  IF p_code = 'learner' THEN
+    IF p_scope_kind NOT IN ('operation', 'site', 'class') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('learner', 'Learner');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_learner');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'guardian' THEN
+    IF p_scope_kind NOT IN ('organization', 'operation') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('guardian', 'Guardian');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'guardian_relationship');
+    RETURN role_id;
+  END IF;
+  RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+END $$;
+
+CREATE FUNCTION becomuna_auth.require_operation_actor(
   p_session uuid, p_digest text, p_operation uuid, p_deployment uuid, p_class uuid, p_permission text
 ) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
-
-DECLARE actor_id uuid;
+DECLARE
+  actor_id uuid;
+  operator uuid;
+  operation_ref uuid;
 BEGIN
   actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
-  IF NOT becomuna_auth.has_role_permission(p_operation, p_deployment, p_class, p_permission) THEN
+  SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
+  IF operator IS NULL THEN
+    RAISE EXCEPTION 'catalog action not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  operation_ref := becomuna_auth.resolve_scope_ref(operator, 'operation', p_operation);
+  IF NOT (
+    becomuna_auth.actor_covers(operation_ref, p_permission)
+    OR becomuna_auth.has_role_permission(p_operation, p_deployment, p_class, p_permission)
+    OR becomuna_auth.actor_has_organization_permission(operator, p_permission)
+  ) THEN
     RAISE EXCEPTION 'catalog action not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
   RETURN actor_id;
 END $$;
+
+CREATE FUNCTION becomuna_auth.enrollment_actor_may_represent(
+  p_actor uuid, p_person uuid, p_operation uuid, p_deployment uuid, p_class uuid
+) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  operator uuid;
+  operation_ref uuid;
+BEGIN
+  IF p_actor = p_person THEN
+    RETURN true;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM guardian_authorities authority
+    WHERE authority.guardian_id = p_actor
+      AND authority.dependent_id = p_person
+      AND authority.revoked_at IS NULL
+      AND authority.valid_from <= now()
+      AND (authority.valid_to IS NULL OR authority.valid_to > now())
+      AND authority.scope @> '{"enrollment":true}'::jsonb
+  ) THEN
+    RETURN true;
+  END IF;
+  SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
+  IF operator IS NULL THEN
+    RETURN false;
+  END IF;
+  operation_ref := becomuna_auth.resolve_scope_ref(operator, 'operation', p_operation);
+  RETURN becomuna_auth.actor_covers(operation_ref, 'write_enrollment')
+    OR becomuna_auth.has_role_permission(p_operation, p_deployment, p_class, 'write_enrollment')
+    OR becomuna_auth.effective_grant(p_person, p_operation, p_deployment, p_class, 'write_enrollment');
+END $$;
+
+CREATE FUNCTION becomuna_auth.assert_class_enrollment_eligible(
+  p_actor uuid, p_person uuid, p_class uuid, p_credit_mode text, p_offer uuid, p_repeat uuid,
+  p_class_enrollment uuid, p_purpose text
+) RETURNS TABLE (prior_enrollment_id uuid, local_identifier text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  op operations%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  credit_ok boolean;
+  price_amount numeric;
+  prior_id uuid;
+  authz class_repeat_authorizations%ROWTYPE;
+  offer_person uuid;
+  offer_deployment uuid;
+  offer_decision text;
+  offer_state text;
+  offer_expires timestamptz;
+  profile_identifier text;
+BEGIN
+  SELECT * INTO cls FROM classes WHERE id = p_class;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  SELECT * INTO op FROM operations WHERE id = dep.operation_id;
+  IF cls.id IS NULL OR dep.state <> 'active' OR cls.state <> 'active' OR op.id IS NULL THEN
+    RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT becomuna_auth.enrollment_actor_may_represent(p_actor, p_person, dep.operation_id, dep.id, cls.id) THEN
+    RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_credit_mode NOT IN ('credit', 'noncredit', 'audit') THEN
+    RAISE EXCEPTION 'credit mode is not eligible' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT (ov.configuration->>'creditEligible')::boolean INTO credit_ok
+  FROM offering_versions ov WHERE ov.id = dep.offering_version_id;
+  IF p_credit_mode = 'credit' AND (credit_ok IS DISTINCT FROM true OR op.kind <> 'school') THEN
+    RAISE EXCEPTION 'credit mode is not eligible' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT profile.local_identifier INTO profile_identifier
+  FROM person_operation_profiles profile
+  WHERE profile.person_id = p_person AND profile.operation_id = dep.operation_id;
+  IF p_credit_mode = 'credit' AND profile_identifier IS NULL AND NOT EXISTS (
+    SELECT 1 FROM person_operation_profiles profile
+    WHERE profile.person_id = p_person AND profile.operation_id = dep.operation_id
+  ) THEN
+    RAISE EXCEPTION 'learner profile is required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_purpose IS DISTINCT FROM 'transfer' THEN
+    SELECT * INTO win FROM registration_windows
+    WHERE class_id = cls.id AND state = 'open' AND opens_at <= now() AND (closes_at IS NULL OR closes_at > now())
+    ORDER BY opens_at DESC LIMIT 1;
+    IF win.id IS NULL THEN
+      RAISE EXCEPTION 'registration is closed' USING ERRCODE = 'check_violation';
+    END IF;
+    IF win.audience = 'enrolled' AND NOT EXISTS (
+      SELECT 1 FROM enrollments enrolled
+      WHERE enrolled.person_id = p_person AND enrolled.deployment_id = dep.id
+        AND enrolled.state IN ('pending', 'active', 'completed')
+    ) THEN
+      RAISE EXCEPTION 'registration audience is not eligible' USING ERRCODE = 'check_violation';
+    END IF;
+    IF win.audience = 'invited' AND NOT EXISTS (
+      SELECT 1 FROM person_operation_profiles profile
+      WHERE profile.person_id = p_person AND profile.operation_id = dep.operation_id
+    ) THEN
+      RAISE EXCEPTION 'registration audience is not eligible' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF p_credit_mode = 'credit' AND p_offer IS NULL THEN
+    RAISE EXCEPTION 'admission offer is required' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT amount INTO price_amount FROM prices
+  WHERE offering_version_id = dep.offering_version_id
+    AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now())
+  ORDER BY amount DESC LIMIT 1;
+  IF price_amount IS NOT NULL AND price_amount > 0 AND NOT EXISTS (
+    SELECT 1 FROM entitlements entitlement
+    WHERE entitlement.offering_version_id = dep.offering_version_id AND entitlement.state = 'active'
+      AND entitlement.valid_from <= now() AND (entitlement.valid_to IS NULL OR entitlement.valid_to > now())
+      AND (entitlement.person_id = p_person OR entitlement.organization_id = op.operator_id)
+  ) THEN
+    RAISE EXCEPTION 'entitlement required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_offer IS NOT NULL THEN
+    SELECT ap.person_id, ap.deployment_id, ad.decision, ao.state, ao.expires_at
+      INTO offer_person, offer_deployment, offer_decision, offer_state, offer_expires
+    FROM admission_offers ao
+    JOIN admission_decisions ad ON ad.id = ao.decision_id
+    JOIN applications ap ON ap.id = ad.application_id
+    WHERE ao.id = p_offer;
+    IF offer_person IS DISTINCT FROM p_person OR offer_deployment IS DISTINCT FROM dep.id
+       OR offer_decision <> 'admit' OR offer_state NOT IN ('pending', 'accepted') THEN
+      RAISE EXCEPTION 'admission offer is not available' USING ERRCODE = 'check_violation';
+    END IF;
+    IF offer_expires IS NOT NULL AND offer_expires <= now() THEN
+      RAISE EXCEPTION 'admission offer is expired' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF p_purpose IS DISTINCT FROM 'transfer' THEN
+    SELECT id INTO prior_id FROM class_enrollments
+    WHERE class_id = cls.id AND person_id = p_person AND state NOT IN ('pending', 'active')
+    ORDER BY created_at DESC LIMIT 1;
+    IF prior_id IS NOT NULL THEN
+      IF p_repeat IS NULL THEN
+        RAISE EXCEPTION 'repeat authorization required' USING ERRCODE = 'check_violation';
+      END IF;
+      SELECT * INTO authz FROM class_repeat_authorizations WHERE id = p_repeat;
+      IF authz.id IS NULL OR authz.person_id <> p_person OR authz.prior_enrollment_id <> prior_id
+         OR authz.revoked_at IS NOT NULL OR (authz.expires_at IS NOT NULL AND authz.expires_at <= now())
+         OR (authz.consumed_by_enrollment_id IS NOT NULL AND authz.consumed_by_enrollment_id IS DISTINCT FROM p_class_enrollment) THEN
+        RAISE EXCEPTION 'repeat authorization belongs to another learner' USING ERRCODE = 'insufficient_privilege';
+      END IF;
+    ELSIF p_repeat IS NOT NULL THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  END IF;
+  prior_enrollment_id := prior_id;
+  local_identifier := profile_identifier;
+  RETURN NEXT;
+END $$;
+
 
 CREATE FUNCTION becomuna_auth.can_see_deployment(p_deployment uuid) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -84,7 +332,7 @@ DECLARE
   existing_program programs%ROWTYPE;
   existing_version offering_versions%ROWTYPE;
 BEGIN
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
   SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
   IF operator IS NULL OR p_revision < 1 OR btrim(p_program_title) = '' OR btrim(p_offering_title) = '' OR btrim(p_description) = '' THEN
     RAISE EXCEPTION 'publication payload is invalid' USING ERRCODE = 'check_violation';
@@ -147,8 +395,9 @@ DECLARE
   version_row offering_versions%ROWTYPE;
   offering_row offerings%ROWTYPE;
   existing deployments%ROWTYPE;
+  auth_row operating_authorizations%ROWTYPE;
 BEGIN
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
   IF btrim(p_name) = '' OR p_ends <= p_starts THEN
     RAISE EXCEPTION 'deployment payload is invalid' USING ERRCODE = 'check_violation';
   END IF;
@@ -157,22 +406,33 @@ BEGIN
   IF version_row.state <> 'published' OR offering_row.status <> 'available' THEN
     RAISE EXCEPTION 'offering is not published' USING ERRCODE = 'check_violation';
   END IF;
+  SELECT * INTO auth_row FROM operating_authorizations WHERE id = p_authorization FOR UPDATE;
+  IF auth_row.id IS NULL OR auth_row.operation_id <> p_operation
+     OR auth_row.state <> 'approved' OR auth_row.kind NOT IN ('program', 'institutional')
+     OR auth_row.valid_from > now()
+     OR (auth_row.valid_to IS NOT NULL AND auth_row.valid_to <= now()) THEN
+    RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF auth_row.qualification_decision_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM qualification_decisions decision
+    WHERE decision.id = auth_row.qualification_decision_id
+      AND decision.is_current AND decision.decision = 'approved'
+      AND (decision.valid_to IS NULL OR decision.valid_to > now())
+  ) THEN
+    RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+  END IF;
   SELECT * INTO existing FROM deployments WHERE id = p_deployment;
   IF NOT FOUND THEN
+    IF auth_row.deployment_id IS NOT NULL THEN
+      RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+    END IF;
     INSERT INTO deployments (id, operation_id, offering_version_id, name, state, starts_at, ends_at)
     VALUES (p_deployment, p_operation, p_offering_version, p_name, 'active', p_starts, p_ends);
+    UPDATE operating_authorizations SET deployment_id = p_deployment WHERE id = auth_row.id;
   ELSIF existing.operation_id <> p_operation OR existing.offering_version_id <> p_offering_version
-     OR existing.name <> p_name OR existing.state <> 'active' THEN
-    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
-  END IF;
-  INSERT INTO operating_authorizations (id, operation_id, issuer_id, kind, valid_from, state, deployment_id)
-  SELECT p_authorization, p_operation, o.operator_id, 'program', p_starts, 'approved', p_deployment
-  FROM operations o WHERE o.id = p_operation
-  ON CONFLICT (id) DO NOTHING;
-  IF NOT EXISTS (
-    SELECT 1 FROM operating_authorizations
-    WHERE id = p_authorization AND deployment_id = p_deployment AND operation_id = p_operation AND state = 'approved'
-  ) THEN
+     OR existing.name <> p_name OR existing.state <> 'active'
+     OR existing.starts_at IS DISTINCT FROM p_starts OR existing.ends_at IS DISTINCT FROM p_ends
+     OR auth_row.deployment_id IS DISTINCT FROM p_deployment THEN
     RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
   END IF;
   RETURN QUERY
@@ -201,7 +461,7 @@ BEGIN
   IF dep.id IS NULL THEN
     RAISE EXCEPTION 'catalog action not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_catalog');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_catalog');
   IF dep.state <> 'active' OR btrim(p_title) = '' OR p_capacity IS NOT NULL AND p_capacity < 1 THEN
     RAISE EXCEPTION 'class placement is invalid' USING ERRCODE = 'check_violation';
   END IF;
@@ -228,7 +488,8 @@ BEGIN
     INSERT INTO classes (id, deployment_id, title, state, delivery_mode, capacity, starts_at, ends_at)
     VALUES (p_class, dep.id, p_title, 'active', p_delivery_mode, p_capacity, p_starts, p_ends);
   ELSIF existing.deployment_id <> dep.id OR existing.title <> p_title OR existing.delivery_mode <> p_delivery_mode
-     OR existing.capacity IS DISTINCT FROM p_capacity OR existing.state <> 'active' THEN
+     OR existing.capacity IS DISTINCT FROM p_capacity OR existing.state <> 'active'
+     OR existing.starts_at IS DISTINCT FROM p_starts OR existing.ends_at IS DISTINCT FROM p_ends THEN
     RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
   END IF;
   SELECT count(*) INTO placed FROM class_sessions WHERE class_id = p_class;
@@ -273,7 +534,7 @@ BEGIN
   IF cls.id IS NULL THEN
     RAISE EXCEPTION 'catalog action not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, dep.operation_id, dep.id, cls.id, 'write_enrollment');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, cls.id, 'write_enrollment');
   IF p_audience NOT IN ('enrolled', 'invited', 'open') THEN
     RAISE EXCEPTION 'registration payload is invalid' USING ERRCODE = 'check_violation';
   END IF;
@@ -316,7 +577,7 @@ DECLARE actor_id uuid; dep deployments%ROWTYPE; existing applications%ROWTYPE;
 BEGIN
   actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
   SELECT * INTO dep FROM deployments WHERE id = p_deployment AND state = 'active';
-  IF actor_id <> p_person OR dep.id IS NULL THEN
+  IF dep.id IS NULL OR NOT becomuna_auth.enrollment_actor_may_represent(actor_id, p_person, dep.operation_id, dep.id, NULL) THEN
     RAISE EXCEPTION 'application is unavailable' USING ERRCODE = 'check_violation';
   END IF;
   SELECT * INTO existing FROM applications WHERE id = p_application;
@@ -347,7 +608,7 @@ BEGIN
   IF app.id IS NULL OR p_decision NOT IN ('admit', 'deny', 'waitlist', 'defer') OR btrim(p_reason) = '' THEN
     RAISE EXCEPTION 'admission decision is invalid' USING ERRCODE = 'check_violation';
   END IF;
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
   INSERT INTO admission_decisions (id, application_id, actor_id, decision, reason, decided_at)
   VALUES (p_decision_id, app.id, actor_id, p_decision, p_reason, now())
   ON CONFLICT (id) DO NOTHING;
@@ -408,71 +669,16 @@ BEGIN
   IF cls.id IS NULL OR dep.state <> 'active' OR cls.state <> 'active' THEN
     RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF actor_id <> p_person AND NOT becomuna_auth.has_role_permission(dep.operation_id, dep.id, cls.id, 'write_enrollment') THEN
-    RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
-  END IF;
-  IF p_credit_mode NOT IN ('credit', 'noncredit', 'audit') THEN
-    RAISE EXCEPTION 'credit mode is not eligible' USING ERRCODE = 'check_violation';
-  END IF;
-  SELECT (ov.configuration->>'creditEligible')::boolean INTO credit_ok
-  FROM offering_versions ov WHERE ov.id = dep.offering_version_id;
-  IF p_credit_mode = 'credit' AND (credit_ok IS DISTINCT FROM true OR op.kind <> 'school') THEN
-    RAISE EXCEPTION 'credit mode is not eligible' USING ERRCODE = 'check_violation';
-  END IF;
-  IF p_credit_mode = 'credit' AND op.kind = 'school' AND p_offer IS NULL THEN
-    RAISE EXCEPTION 'admission offer is required' USING ERRCODE = 'check_violation';
-  END IF;
-  SELECT * INTO win FROM registration_windows
-  WHERE class_id = cls.id AND state = 'open' AND opens_at <= now() AND (closes_at IS NULL OR closes_at > now())
-  ORDER BY opens_at DESC LIMIT 1;
-  IF win.id IS NULL THEN
-    RAISE EXCEPTION 'registration is closed' USING ERRCODE = 'check_violation';
-  END IF;
-  SELECT amount INTO price_amount FROM prices
-  WHERE offering_version_id = dep.offering_version_id
-    AND valid_from <= now() AND (valid_to IS NULL OR valid_to > now())
-  ORDER BY amount DESC LIMIT 1;
-  IF price_amount IS NOT NULL AND price_amount > 0 AND NOT EXISTS (
-    SELECT 1 FROM entitlements e
-    WHERE e.offering_version_id = dep.offering_version_id AND e.state = 'active'
-      AND e.valid_from <= now() AND (e.valid_to IS NULL OR e.valid_to > now())
-      AND (e.person_id = p_person OR e.organization_id = op.operator_id)
-  ) THEN
-    RAISE EXCEPTION 'entitlement required' USING ERRCODE = 'check_violation';
-  END IF;
+  SELECT eligible.prior_enrollment_id INTO prior_id
+  FROM becomuna_auth.assert_class_enrollment_eligible(
+    actor_id, p_person, cls.id, p_credit_mode, p_offer, p_repeat, p_class_enrollment, 'enroll'
+  ) AS eligible;
   IF p_offer IS NOT NULL THEN
-    SELECT ap.person_id, ap.deployment_id, ad.decision, ao.state
-      INTO offer_person, offer_deployment, offer_decision, offer_state
-    FROM admission_offers ao
-    JOIN admission_decisions ad ON ad.id = ao.decision_id
-    JOIN applications ap ON ap.id = ad.application_id
-    WHERE ao.id = p_offer
-    FOR UPDATE OF ao;
-    IF offer_person IS DISTINCT FROM p_person OR offer_deployment IS DISTINCT FROM dep.id
-       OR offer_decision <> 'admit' OR offer_state NOT IN ('pending', 'accepted') THEN
-      RAISE EXCEPTION 'admission offer is not available' USING ERRCODE = 'check_violation';
-    END IF;
-    IF offer_state = 'pending' THEN
-      UPDATE admission_offers SET state = 'accepted' WHERE id = p_offer;
-    END IF;
+    UPDATE admission_offers SET state = 'accepted'
+    WHERE id = p_offer AND state = 'pending';
   END IF;
-  SELECT id INTO prior_id FROM class_enrollments
-  WHERE class_id = cls.id AND person_id = p_person AND state NOT IN ('pending', 'active')
-  ORDER BY created_at DESC LIMIT 1;
-  IF prior_id IS NOT NULL THEN
-    IF p_repeat IS NULL THEN
-      RAISE EXCEPTION 'repeat authorization required' USING ERRCODE = 'check_violation';
-    END IF;
+  IF p_repeat IS NOT NULL THEN
     SELECT * INTO authz FROM class_repeat_authorizations WHERE id = p_repeat FOR UPDATE;
-    IF authz.id IS NULL OR authz.person_id <> p_person OR authz.prior_enrollment_id <> prior_id
-       OR authz.revoked_at IS NOT NULL OR (authz.expires_at IS NOT NULL AND authz.expires_at <= now()) THEN
-      RAISE EXCEPTION 'repeat authorization belongs to another learner' USING ERRCODE = 'insufficient_privilege';
-    END IF;
-    IF authz.consumed_by_enrollment_id IS NOT NULL AND authz.consumed_by_enrollment_id <> p_class_enrollment THEN
-      RAISE EXCEPTION 'repeat authorization belongs to another learner' USING ERRCODE = 'insufficient_privilege';
-    END IF;
-  ELSIF p_repeat IS NOT NULL THEN
-    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
   END IF;
   SELECT * INTO existing FROM class_enrollments WHERE id = p_class_enrollment;
   IF FOUND THEN
@@ -508,7 +714,8 @@ BEGIN
 END $$;
 
 CREATE FUNCTION becomuna_auth.hold_seat(
-  p_session uuid, p_digest text, p_person uuid, p_class uuid, p_waitlist uuid, p_reservation uuid, p_expires timestamptz
+  p_session uuid, p_digest text, p_person uuid, p_class uuid, p_waitlist uuid, p_reservation uuid, p_expires timestamptz,
+  p_credit_mode text, p_offer uuid, p_repeat uuid
 ) RETURNS TABLE (reservation_id uuid, waitlist_id uuid, class_id uuid, person_id uuid, state text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
@@ -523,9 +730,12 @@ BEGIN
   actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
   SELECT * INTO cls FROM classes WHERE id = p_class FOR UPDATE;
   SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
-  IF cls.id IS NULL OR (actor_id <> p_person AND NOT becomuna_auth.has_role_permission(dep.operation_id, dep.id, cls.id, 'write_enrollment')) THEN
+  IF cls.id IS NULL THEN
     RAISE EXCEPTION 'reservation not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  PERFORM becomuna_auth.assert_class_enrollment_eligible(
+    actor_id, p_person, cls.id, p_credit_mode, p_offer, p_repeat, NULL, 'enroll'
+  );
   SELECT * INTO win FROM registration_windows
   WHERE class_id = cls.id AND state = 'open' AND opens_at <= now() AND (closes_at IS NULL OR closes_at > now())
   ORDER BY opens_at DESC LIMIT 1;
@@ -551,7 +761,8 @@ BEGIN
 END $$;
 
 CREATE FUNCTION becomuna_auth.join_waitlist(
-  p_session uuid, p_digest text, p_person uuid, p_class uuid, p_waitlist uuid
+  p_session uuid, p_digest text, p_person uuid, p_class uuid, p_waitlist uuid,
+  p_credit_mode text, p_offer uuid, p_repeat uuid
 ) RETURNS TABLE (waitlist_id uuid, class_id uuid, person_id uuid, state text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
@@ -566,9 +777,12 @@ BEGIN
   actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
   SELECT * INTO cls FROM classes WHERE id = p_class;
   SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
-  IF cls.id IS NULL OR actor_id <> p_person THEN
+  IF cls.id IS NULL THEN
     RAISE EXCEPTION 'reservation not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  PERFORM becomuna_auth.assert_class_enrollment_eligible(
+    actor_id, p_person, cls.id, p_credit_mode, p_offer, p_repeat, NULL, 'enroll'
+  );
   SELECT * INTO win FROM registration_windows
   WHERE class_id = cls.id AND state = 'open' AND opens_at <= now() AND (closes_at IS NULL OR closes_at > now())
   ORDER BY opens_at DESC LIMIT 1;
@@ -590,7 +804,7 @@ END $$;
 
 CREATE FUNCTION becomuna_auth.claim_reserved_seat(
   p_session uuid, p_digest text, p_reservation uuid, p_person uuid, p_enrollment uuid,
-  p_class_enrollment uuid, p_credit_mode text
+  p_class_enrollment uuid, p_credit_mode text, p_offer uuid, p_repeat uuid
 ) RETURNS TABLE (class_enrollment_id uuid, enrollment_id uuid, reservation_state text, credit_mode text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
@@ -609,12 +823,14 @@ BEGIN
   SELECT * INTO entry FROM waitlist_entries WHERE id = hold.waitlist_id;
   SELECT * INTO win FROM registration_windows WHERE id = entry.window_id;
   SELECT * INTO dep FROM deployments WHERE id = win.deployment_id;
-  IF hold.id IS NULL OR entry.person_id <> p_person
-     OR (actor_id <> p_person AND NOT becomuna_auth.has_role_permission(dep.operation_id, dep.id, win.class_id, 'write_enrollment')) THEN
+  IF hold.id IS NULL OR entry.person_id <> p_person OR win.class_id IS NULL THEN
     RAISE EXCEPTION 'reservation not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF p_credit_mode NOT IN ('credit', 'noncredit', 'audit') THEN
-    RAISE EXCEPTION 'credit mode is not eligible' USING ERRCODE = 'check_violation';
+  PERFORM becomuna_auth.assert_class_enrollment_eligible(
+    actor_id, p_person, win.class_id, p_credit_mode, p_offer, p_repeat, p_class_enrollment, 'enroll'
+  );
+  IF p_offer IS NOT NULL THEN
+    UPDATE admission_offers SET state = 'accepted' WHERE id = p_offer AND state = 'pending';
   END IF;
   SELECT id INTO live_enrollment FROM enrollments
   WHERE person_id = p_person AND deployment_id = dep.id AND state IN ('pending', 'active');
@@ -624,6 +840,11 @@ BEGIN
     live_enrollment := p_enrollment;
   END IF;
   claimed := claim_class_seat(p_reservation, p_person, live_enrollment, p_class_enrollment, p_credit_mode);
+  IF p_repeat IS NOT NULL THEN
+    UPDATE class_repeat_authorizations
+    SET consumed_by_enrollment_id = claimed
+    WHERE id = p_repeat AND consumed_by_enrollment_id IS NULL;
+  END IF;
   RETURN QUERY SELECT claimed, live_enrollment, 'consumed'::text, p_credit_mode;
 END $$;
 
@@ -715,7 +936,7 @@ BEGIN
   IF prior.id IS NULL OR prior.state IN ('pending', 'active') THEN
     RAISE EXCEPTION 'repeat authorization required' USING ERRCODE = 'check_violation';
   END IF;
-  actor_id := becomuna_auth.require_scoped_actor(
+  actor_id := becomuna_auth.require_operation_actor(
     p_session, p_digest, prior.operation_id, prior.deployment_id, prior.class_id, 'write_enrollment'
   );
   SELECT * INTO existing FROM class_repeat_authorizations WHERE id = p_authorization;
@@ -739,7 +960,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE actor_id uuid; dep deployments%ROWTYPE; existing cohorts%ROWTYPE;
 BEGIN
   SELECT * INTO dep FROM deployments WHERE id = p_deployment;
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_enrollment');
   IF dep.state <> 'active' OR btrim(p_code) = '' OR btrim(p_title) = '' OR p_capacity IS NOT NULL AND p_capacity < 1 THEN
     RAISE EXCEPTION 'cohort payload is invalid' USING ERRCODE = 'check_violation';
   END IF;
@@ -808,7 +1029,7 @@ BEGIN
   IF cohort_row.id IS NULL OR cls.deployment_id IS DISTINCT FROM cohort_row.deployment_id THEN
     RAISE EXCEPTION 'cohort membership not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  actor_id := becomuna_auth.require_scoped_actor(
+  actor_id := becomuna_auth.require_operation_actor(
     p_session, p_digest, (SELECT operation_id FROM deployments WHERE id = cohort_row.deployment_id),
     cohort_row.deployment_id, cls.id, 'write_enrollment'
   );
@@ -823,53 +1044,271 @@ BEGIN
   RETURN QUERY SELECT p_link, cohort_row.id, cls.id;
 END $$;
 
-CREATE FUNCTION becomuna_auth.publish_curriculum(
-  p_session uuid, p_digest text, p_operation uuid, p_course uuid, p_course_version uuid, p_unit uuid,
-  p_lesson uuid, p_activity uuid, p_asset uuid, p_rights uuid, p_manifest uuid, p_item uuid, p_review uuid,
-  p_title text, p_rights_approved boolean
-) RETURNS TABLE (course_version_id uuid, state text, manifest_id uuid, review_decision text)
+CREATE FUNCTION becomuna_auth.register_content_asset(
+  p_session uuid, p_digest text, p_operation uuid, p_asset uuid, p_storage_key text, p_mime text, p_digest_value text
+) RETURNS TABLE (asset_id uuid, storage_key text, digest text)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
+DECLARE actor_id uuid; operator uuid; existing assets%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
+  IF operator IS NULL OR btrim(p_storage_key) = '' OR btrim(p_mime) = ''
+     OR p_storage_key LIKE 'synthetic/%' OR p_digest_value !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'content asset is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM assets WHERE id = p_asset;
+  IF FOUND THEN
+    IF existing.owner_id <> operator OR existing.storage_key <> p_storage_key
+       OR existing.mime_type <> p_mime OR existing.digest <> p_digest_value THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO assets (id, owner_id, storage_key, mime_type, digest, rights_state)
+    VALUES (p_asset, operator, p_storage_key, p_mime, p_digest_value, 'restricted');
+  END IF;
+  RETURN QUERY SELECT p_asset, p_storage_key, p_digest_value;
+END $$;
 
+CREATE FUNCTION becomuna_auth.grant_content_rights(
+  p_session uuid, p_digest text, p_operation uuid, p_asset uuid, p_grant uuid
+) RETURNS TABLE (grant_id uuid, asset_id uuid, purpose text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE actor_id uuid; operator uuid; asset assets%ROWTYPE; existing asset_rights_grants%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
+  SELECT * INTO asset FROM assets WHERE id = p_asset AND owner_id = operator;
+  IF asset.id IS NULL THEN
+    RAISE EXCEPTION 'content rights are not approved' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM asset_rights_grants WHERE id = p_grant;
+  IF FOUND THEN
+    IF existing.asset_id <> asset.id OR existing.grantee_id <> operator OR existing.purpose <> 'instruction'
+       OR existing.revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO asset_rights_grants (id, asset_id, grantee_id, purpose, valid_from)
+    VALUES (p_grant, asset.id, operator, 'instruction', now());
+    UPDATE assets SET rights_state = 'granted' WHERE id = asset.id;
+  END IF;
+  RETURN QUERY SELECT p_grant, asset.id, 'instruction'::text;
+END $$;
+
+CREATE FUNCTION becomuna_auth.author_curriculum(
+  p_session uuid, p_digest text, p_operation uuid, p_course uuid, p_course_version uuid,
+  p_title text, p_code text, p_revision integer, p_structure jsonb
+) RETURNS TABLE (course_version_id uuid, state text, unit_count integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
 DECLARE
   actor_id uuid;
   operator uuid;
   existing course_versions%ROWTYPE;
+  unit jsonb;
+  lesson jsonb;
+  activity jsonb;
+  unit_count integer := 0;
+  lesson_count integer := 0;
+  activity_count integer := 0;
+  asset_id uuid;
 BEGIN
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
   SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
-  IF operator IS NULL OR btrim(p_title) = '' THEN
+  IF operator IS NULL OR btrim(p_title) = '' OR btrim(p_code) = '' OR p_revision < 1
+     OR jsonb_typeof(p_structure) IS DISTINCT FROM 'array' OR jsonb_array_length(p_structure) < 1 THEN
     RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
   END IF;
   SELECT * INTO existing FROM course_versions WHERE id = p_course_version;
   IF FOUND THEN
-    IF NOT p_rights_approved OR NOT EXISTS (SELECT 1 FROM courses WHERE id = p_course AND publisher_id = operator AND title = p_title) THEN
+    IF existing.course_id <> p_course OR existing.title <> p_title OR existing.revision <> p_revision THEN
       RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
     END IF;
-    RETURN QUERY SELECT existing.id, existing.state, p_manifest, 'approved'::text;
+    IF (SELECT count(*) FROM course_units WHERE course_version_id = existing.id) <> jsonb_array_length(p_structure) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.state, jsonb_array_length(p_structure);
     RETURN;
   END IF;
-  IF NOT p_rights_approved THEN
+  INSERT INTO courses (id, publisher_id, title, code) VALUES (p_course, operator, p_title, p_code);
+  INSERT INTO course_versions (id, course_id, revision, title, state)
+  VALUES (p_course_version, p_course, p_revision, p_title, 'draft');
+  FOR unit IN SELECT value FROM jsonb_array_elements(p_structure) LOOP
+    unit_count := unit_count + 1;
+    IF btrim(unit->>'title') = '' OR unit->>'id' IS NULL THEN
+      RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
+    END IF;
+    INSERT INTO course_units (id, course_version_id, title, position)
+    VALUES ((unit->>'id')::uuid, p_course_version, unit->>'title', unit_count);
+    lesson_count := 0;
+    IF jsonb_typeof(unit->'lessons') IS DISTINCT FROM 'array' OR jsonb_array_length(unit->'lessons') < 1 THEN
+      RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
+    END IF;
+    FOR lesson IN SELECT value FROM jsonb_array_elements(unit->'lessons') LOOP
+      lesson_count := lesson_count + 1;
+      IF btrim(lesson->>'title') = '' OR lesson->>'id' IS NULL THEN
+        RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
+      END IF;
+      INSERT INTO lessons (id, unit_id, title, position)
+      VALUES ((lesson->>'id')::uuid, (unit->>'id')::uuid, lesson->>'title', lesson_count);
+      activity_count := 0;
+      IF jsonb_typeof(lesson->'activities') IS DISTINCT FROM 'array' OR jsonb_array_length(lesson->'activities') < 1 THEN
+        RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
+      END IF;
+      FOR activity IN SELECT value FROM jsonb_array_elements(lesson->'activities') LOOP
+        activity_count := activity_count + 1;
+        IF btrim(activity->>'title') = '' OR activity->>'id' IS NULL
+           OR activity->>'kind' NOT IN ('reading', 'video', 'exercise', 'discussion', 'project', 'practice', 'other') THEN
+          RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
+        END IF;
+        INSERT INTO activities (id, lesson_id, title, kind, position, configuration)
+        VALUES ((activity->>'id')::uuid, (lesson->>'id')::uuid, activity->>'title', activity->>'kind', activity_count, '{}'::jsonb);
+        IF NULLIF(activity->>'assetId', '') IS NOT NULL THEN
+          asset_id := (activity->>'assetId')::uuid;
+          IF NOT EXISTS (SELECT 1 FROM assets WHERE id = asset_id AND owner_id = operator) THEN
+            RAISE EXCEPTION 'content asset is invalid' USING ERRCODE = 'check_violation';
+          END IF;
+          INSERT INTO activity_assets (id, activity_id, asset_id, position)
+          VALUES ((activity->>'linkId')::uuid, (activity->>'id')::uuid, asset_id, 1);
+        END IF;
+      END LOOP;
+    END LOOP;
+  END LOOP;
+  RETURN QUERY SELECT p_course_version, 'draft'::text, unit_count;
+END $$;
+
+CREATE FUNCTION becomuna_auth.review_curriculum(
+  p_session uuid, p_digest text, p_operation uuid, p_course_version uuid, p_review uuid, p_decision text, p_claim text
+) RETURNS TABLE (review_id uuid, course_version_id uuid, decision text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE actor_id uuid; version_row course_versions%ROWTYPE; existing publication_review_decisions%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  SELECT * INTO version_row FROM course_versions WHERE id = p_course_version;
+  IF version_row.id IS NULL OR p_decision NOT IN ('approved', 'rejected') OR btrim(p_claim) = ''
+     OR NOT EXISTS (
+       SELECT 1 FROM courses course_row
+       JOIN operations operation_row ON operation_row.operator_id = course_row.publisher_id
+       WHERE course_row.id = version_row.course_id AND operation_row.id = p_operation
+     ) THEN
+    RAISE EXCEPTION 'curriculum review is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM publication_review_decisions WHERE id = p_review;
+  IF FOUND THEN
+    IF existing.course_version_id IS DISTINCT FROM p_course_version OR existing.decision <> p_decision
+       OR existing.claim_key <> p_claim OR existing.reviewer_id <> actor_id THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO publication_review_decisions (id, reviewer_id, decision, claim_key, decided_at, course_version_id)
+    VALUES (p_review, actor_id, p_decision, p_claim, now(), p_course_version);
+  END IF;
+  RETURN QUERY SELECT p_review, p_course_version, p_decision;
+END $$;
+
+CREATE FUNCTION becomuna_auth.publish_curriculum(
+  p_session uuid, p_digest text, p_operation uuid, p_course_version uuid, p_manifest uuid
+) RETURNS TABLE (course_version_id uuid, state text, manifest_id uuid, review_decision text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  operator uuid;
+  version_row course_versions%ROWTYPE;
+  review_decision text;
+  reviewer uuid;
+  asset_count integer;
+  manifest_digest text;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
+  SELECT * INTO version_row FROM course_versions WHERE id = p_course_version;
+  IF version_row.id IS NULL OR operator IS NULL OR NOT EXISTS (
+    SELECT 1 FROM courses WHERE id = version_row.course_id AND publisher_id = operator
+  ) THEN
+    RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM activities activity
+    JOIN lessons lesson ON lesson.id = activity.lesson_id
+    JOIN course_units unit ON unit.id = lesson.unit_id
+    WHERE unit.course_version_id = version_row.id
+  ) THEN
+    RAISE EXCEPTION 'curriculum payload is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT decision.decision, decision.reviewer_id INTO review_decision, reviewer
+  FROM publication_review_decisions decision
+  WHERE decision.course_version_id = version_row.id
+  ORDER BY decision.decided_at DESC, decision.id DESC
+  LIMIT 1;
+  IF review_decision IS DISTINCT FROM 'approved' THEN
     RAISE EXCEPTION 'content rights are not approved' USING ERRCODE = 'check_violation';
   END IF;
-  INSERT INTO courses (id, publisher_id, title, code) VALUES (p_course, operator, p_title, 'ws02-' || left(p_course::text, 8));
-  INSERT INTO course_versions (id, course_id, revision, title, state, published_at)
-  VALUES (p_course_version, p_course, 1, p_title, 'published', now());
-  INSERT INTO course_units (id, course_version_id, title, position) VALUES (p_unit, p_course_version, 'Unit 1', 1);
-  INSERT INTO lessons (id, unit_id, title, position) VALUES (p_lesson, p_unit, 'Lesson 1', 1);
-  INSERT INTO activities (id, lesson_id, title, kind, position, configuration)
-  VALUES (p_activity, p_lesson, 'Practice', 'reading', 1, '{}'::jsonb);
-  INSERT INTO assets (id, owner_id, storage_key, mime_type, digest, rights_state)
-  VALUES (p_asset, operator, 'synthetic/' || p_asset::text, 'text/plain', 'sha256:synthetic', 'granted');
-  INSERT INTO asset_rights_grants (id, asset_id, grantee_id, purpose, valid_from)
-  VALUES (p_rights, p_asset, operator, 'instruction', now());
-  INSERT INTO content_manifests (id, course_version_id, digest, approved_by, published_at)
-  VALUES (p_manifest, p_course_version, 'sha256:manifest', actor_id, now());
-  INSERT INTO content_manifest_items (id, manifest_id, asset_id, rights_grant_id, digest, usage_kind)
-  VALUES (p_item, p_manifest, p_asset, p_rights, 'sha256:item', 'instruction');
-  INSERT INTO publication_review_decisions (id, reviewer_id, decision, claim_key, decided_at, course_version_id)
-  VALUES (p_review, actor_id, 'approved', 'curriculum:' || p_course_version::text, now(), p_course_version);
-  RETURN QUERY SELECT p_course_version, 'published'::text, p_manifest, 'approved'::text;
+  SELECT count(*) INTO asset_count
+  FROM activity_assets link
+  JOIN activities activity ON activity.id = link.activity_id
+  JOIN lessons lesson ON lesson.id = activity.lesson_id
+  JOIN course_units unit ON unit.id = lesson.unit_id
+  WHERE unit.course_version_id = version_row.id;
+  IF asset_count > 0 AND EXISTS (
+    SELECT 1
+    FROM activity_assets link
+    JOIN activities activity ON activity.id = link.activity_id
+    JOIN lessons lesson ON lesson.id = activity.lesson_id
+    JOIN course_units unit ON unit.id = lesson.unit_id
+    JOIN assets asset ON asset.id = link.asset_id
+    WHERE unit.course_version_id = version_row.id
+      AND NOT EXISTS (
+        SELECT 1 FROM asset_rights_grants grant_row
+        WHERE grant_row.asset_id = asset.id AND grant_row.grantee_id = operator
+          AND grant_row.purpose = 'instruction' AND grant_row.revoked_at IS NULL
+          AND grant_row.valid_from <= now() AND (grant_row.valid_to IS NULL OR grant_row.valid_to > now())
+      )
+  ) THEN
+    RAISE EXCEPTION 'content rights are not approved' USING ERRCODE = 'check_violation';
+  END IF;
+  IF version_row.state = 'draft' THEN
+    UPDATE course_versions SET state = 'published', published_at = now() WHERE id = version_row.id;
+  ELSIF version_row.state <> 'published' THEN
+    RAISE EXCEPTION 'curriculum is withdrawn' USING ERRCODE = 'check_violation';
+  END IF;
+  IF asset_count > 0 THEN
+    SELECT string_agg(asset.digest, ',' ORDER BY asset.digest) INTO manifest_digest
+    FROM activity_assets link
+    JOIN activities activity ON activity.id = link.activity_id
+    JOIN lessons lesson ON lesson.id = activity.lesson_id
+    JOIN course_units unit ON unit.id = lesson.unit_id
+    JOIN assets asset ON asset.id = link.asset_id
+    WHERE unit.course_version_id = version_row.id;
+    INSERT INTO content_manifests (id, course_version_id, digest, approved_by, published_at)
+    VALUES (p_manifest, version_row.id, manifest_digest, reviewer, now())
+    ON CONFLICT (id) DO NOTHING;
+    INSERT INTO content_manifest_items (id, manifest_id, asset_id, rights_grant_id, digest, usage_kind)
+    SELECT gen_random_uuid(), p_manifest, asset.id, grant_row.id, asset.digest, 'instruction'
+    FROM activity_assets link
+    JOIN activities activity ON activity.id = link.activity_id
+    JOIN lessons lesson ON lesson.id = activity.lesson_id
+    JOIN course_units unit ON unit.id = lesson.unit_id
+    JOIN assets asset ON asset.id = link.asset_id
+    JOIN LATERAL (
+      SELECT grant_row.id
+      FROM asset_rights_grants grant_row
+      WHERE grant_row.asset_id = asset.id AND grant_row.grantee_id = operator
+        AND grant_row.purpose = 'instruction' AND grant_row.revoked_at IS NULL
+        AND grant_row.valid_from <= now() AND (grant_row.valid_to IS NULL OR grant_row.valid_to > now())
+      ORDER BY grant_row.valid_from, grant_row.id
+      LIMIT 1
+    ) grant_row ON true
+    WHERE unit.course_version_id = version_row.id
+      AND NOT EXISTS (
+        SELECT 1 FROM content_manifest_items item
+        WHERE item.manifest_id = p_manifest AND item.asset_id = asset.id AND item.usage_kind = 'instruction'
+      );
+  END IF;
+  RETURN QUERY SELECT version_row.id, 'published'::text, CASE WHEN asset_count > 0 THEN p_manifest ELSE NULL END, 'approved'::text;
 END $$;
 
 CREATE FUNCTION becomuna_auth.adopt_curriculum(
@@ -890,7 +1329,7 @@ BEGIN
   IF cls.id IS NULL THEN
     RAISE EXCEPTION 'catalog action not authorized' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, dep.operation_id, dep.id, cls.id, 'write_catalog');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, cls.id, 'write_catalog');
   SELECT * INTO version_row FROM course_versions WHERE id = p_course_version;
   IF version_row.state IS DISTINCT FROM 'published' THEN
     RAISE EXCEPTION 'mismatched curriculum' USING ERRCODE = 'check_violation';
@@ -966,7 +1405,7 @@ BEGIN
   IF version_row.id IS NULL OR op_id IS NULL OR btrim(p_reason) = '' THEN
     RAISE EXCEPTION 'curriculum is withdrawn' USING ERRCODE = 'check_violation';
   END IF;
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, op_id, NULL, NULL, 'write_catalog');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, op_id, NULL, NULL, 'write_catalog');
   SELECT m.id INTO manifest_id FROM content_manifests m WHERE m.course_version_id = version_row.id ORDER BY m.published_at LIMIT 1;
   IF manifest_id IS NULL THEN
     RAISE EXCEPTION 'mismatched curriculum' USING ERRCODE = 'check_violation';
@@ -1073,7 +1512,7 @@ DECLARE
 BEGIN
   SELECT * INTO cls FROM classes WHERE id = p_class;
   SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
-  actor_id := becomuna_auth.require_scoped_actor(p_session, p_digest, dep.operation_id, dep.id, cls.id, 'write_catalog');
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, cls.id, 'write_catalog');
   SELECT l.id INTO lesson_id
   FROM class_curriculum_adoptions cca
   JOIN course_adoptions ca ON ca.id = cca.adoption_id
@@ -1330,11 +1769,65 @@ RETURNS TABLE (
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   SELECT ce.enrollment_id, ce.deployment_id, ce.id, ce.class_id, ce.state, ce.credit_mode
   FROM class_enrollments ce
-  WHERE ce.person_id = becomuna_auth.actor()
+  WHERE (
+      ce.person_id = becomuna_auth.actor()
+      OR EXISTS (
+        SELECT 1 FROM guardian_authorities authority
+        WHERE authority.guardian_id = becomuna_auth.actor()
+          AND authority.dependent_id = ce.person_id
+          AND authority.revoked_at IS NULL
+          AND authority.valid_from <= now()
+          AND (authority.valid_to IS NULL OR authority.valid_to > now())
+          AND authority.scope @> '{"enrollment":true}'::jsonb
+      )
+    )
     AND (p_after IS NULL OR ce.id > p_after)
   ORDER BY ce.id
   LIMIT GREATEST(1, LEAST(COALESCE(p_limit, 50), 100));
 $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.transfer_class(p_session uuid,p_digest text,p_prior uuid,p_target uuid,p_new uuid)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE actor_id uuid; prior class_enrollments%ROWTYPE; target classes%ROWTYPE; parent enrollments%ROWTYPE; operator uuid; operation_ref uuid; covered boolean := false;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO prior FROM class_enrollments WHERE id=p_prior FOR UPDATE;
+ SELECT * INTO target FROM classes WHERE id=p_target;
+ IF prior.id IS NULL OR target.id IS NULL OR target.deployment_id<>prior.deployment_id THEN
+   RAISE EXCEPTION 'class transfer not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT operator_id INTO operator FROM operations WHERE id = prior.operation_id AND status = 'active';
+ IF operator IS NOT NULL THEN
+   BEGIN
+     operation_ref := becomuna_auth.resolve_scope_ref(operator, 'operation', prior.operation_id);
+     covered := becomuna_auth.actor_covers(operation_ref, 'write_enrollment');
+   EXCEPTION WHEN insufficient_privilege THEN
+     covered := false;
+   END;
+ END IF;
+ IF NOT covered
+    AND NOT becomuna_auth.has_role_permission(prior.operation_id, prior.deployment_id, target.id, 'write_enrollment')
+    AND NOT becomuna_auth.effective_grant(prior.person_id, prior.operation_id, prior.deployment_id, target.id, 'write_enrollment') THEN
+   RAISE EXCEPTION 'class transfer not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ PERFORM becomuna_auth.assert_class_enrollment_eligible(
+   actor_id, prior.person_id, target.id, prior.credit_mode, NULL, NULL, NULL, 'transfer'
+ );
+ IF EXISTS(SELECT 1 FROM class_enrollments WHERE id=p_new AND previous_id=prior.id AND class_id=target.id AND person_id=prior.person_id) THEN RETURN p_new; END IF;
+ PERFORM id FROM classes WHERE id IN (prior.class_id,target.id) ORDER BY id FOR UPDATE;
+ SELECT * INTO target FROM classes WHERE id=p_target;
+ SELECT * INTO parent FROM enrollments WHERE id=prior.enrollment_id FOR SHARE;
+ IF prior.state<>'active' OR prior.class_id=target.id OR target.state<>'active' OR
+  (target.ends_at IS NOT NULL AND target.ends_at<=now()) OR parent.state<>'active' OR
+  (parent.ends_at IS NOT NULL AND parent.ends_at<=now()) OR prior.starts_at>=now()
+ THEN RAISE EXCEPTION 'class transfer is unavailable' USING ERRCODE='check_violation'; END IF;
+ UPDATE class_enrollments SET state='transferred',ends_at=now() WHERE id=prior.id;
+ INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,previous_id,deployment_id,operation_id)
+ VALUES(p_new,target.id,parent.id,prior.person_id,'active',prior.credit_mode,now(),prior.id,prior.deployment_id,prior.operation_id);
+ RETURN p_new;
+END $$;
+
 
 DO $$
 DECLARE fn oid; name text;
@@ -1342,13 +1835,14 @@ DECLARE granted text[] := ARRAY[
   'publish_offering', 'deploy_offering', 'place_class', 'set_registration', 'submit_application',
   'decide_application', 'enroll_class', 'hold_seat', 'join_waitlist', 'claim_reserved_seat',
   'release_seat', 'withdraw_class_enrollment', 'authorize_repeat', 'open_cohort', 'join_cohort',
-  'associate_cohort_class', 'publish_curriculum', 'adopt_curriculum', 'withdraw_curriculum',
+  'associate_cohort_class', 'register_content_asset', 'grant_content_rights', 'author_curriculum',
+  'review_curriculum', 'publish_curriculum', 'adopt_curriculum', 'withdraw_curriculum',
   'choose_track', 'publish_supplement', 'start_course_attempt', 'visible_programs', 'visible_offerings',
   'visible_deployments', 'deployment_detail', 'deployment_classes', 'class_registration',
   'class_curriculum', 'my_enrollment_placements'
 ];
 BEGIN
-  FOREACH name IN ARRAY granted || ARRAY['require_scoped_actor', 'can_see_deployment', 'promote_waitlist']
+  FOREACH name IN ARRAY granted || ARRAY['require_operation_actor', 'can_see_deployment', 'promote_waitlist']
   LOOP
     FOR fn IN
       SELECT p.oid FROM pg_proc p

@@ -1,60 +1,35 @@
 # WS-02 programs, curriculum, deployment, and enrollment
 
-One programs module on the existing Fastify API. Routes call the service. The service calls `becomuna_auth` functions through the transaction manager. There is no second server, no generic CRUD, and no screen in this change.
+One programs module on the existing Fastify API. Routes call the service. The service calls `becomuna_auth` through the transaction manager. There is no second server, no generic CRUD, and no screen in this change.
 
-Migration `0003-programs-enrollment` installs `programs_enrollment.sql`. It adds functions only. Table DDL and the logical-model hash stay at the `0001-v047` baseline. `0003` is verified on local disposable PostgreSQL 18. It is not applied to Neon project `bitter-shadow-86164679`, branch `br-quiet-surf-bedh51zp`, database `becomuna_v1`.
+Migration `0005-programs-enrollment` applies `packages/database/schema/forward/0005-programs-enrollment.sql`. Its schema digest is `0b40b3a7db9b270f9f9cf8617a912986264f24756e7d90cdafae1c0c5cee1947`. The logical model digest is unchanged. Migrations `0001` through `0004` were not edited. `0003-programs-enrollment` is not a migration id. `0003-request-context` remains the request-context migration.
 
-## Legacy disposition
+Authorization uses `require_command_actor`, `resolve_scope_ref`, `actor_covers`, `has_role_permission`, `effective_grant`, and guardian authority with `scope` containing `enrollment`. The registrar role grants `read_directory`, `read_catalog`, `write_catalog`, and `write_enrollment`. Organization administration does not imply catalog writes.
 
-| Item                                             | Disposition | Reason                                                     |
-| ------------------------------------------------ | ----------- | ---------------------------------------------------------- |
-| Sections and Class Versions                      | Retired     | The class is the placement unit                            |
-| Separate noncredit tables                        | Retired     | `class_enrollments.credit_mode` is `credit` or `noncredit` |
-| Cohort membership as class access                | Retired     | `join_cohort` does not insert a class enrollment           |
-| Publication opening registration                 | Retired     | `set_registration` is its own command                      |
-| FullFlow and QA flags                            | Retired     | Journeys are HTTP scenarios, not branch triggers           |
-| Existing `transfer_class` and `claim_class_seat` | Kept        | The module calls them; it does not copy them               |
+`assert_class_enrollment_eligible` is the shared gate for direct enrollment, seat holds, waitlist joins, and reservation claims. It checks actor authority, an open registration window, audience, credit eligibility, a school admission offer, a person-operation profile for credit, a positive-price entitlement, and an unconsumed repeat authorization. Transfer uses the same function with purpose `transfer`: it still checks authority, credit, admission, profile, and entitlement, and it does not require a new registration window or a new repeat authorization because it moves an existing active enrollment inside the same deployment.
 
-## Capability matrix
+Curriculum publication does not insert units, lessons, activities, assets, or rights. `register_content_asset` rejects a `synthetic/` storage key and requires a 64-character hex digest. `grant_content_rights` records an instruction grant. `author_curriculum` stores the caller’s units, lessons, and activities. `review_curriculum` records the actor’s decision. `publish_curriculum` requires authored activities, a latest approved review, and an active instruction grant for every referenced asset, then pins a manifest of those asset digests.
 
-| Child id      | Capability                                          | Operation                                                                                             | Command                                                                                          |
-| ------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| ws-02-CAP-001 | Publish an offering without opening registration    | `publishOffering`                                                                                     | `publish_offering`                                                                               |
-| ws-02-CAP-002 | Deploy a published offering                         | `deployOffering`                                                                                      | `deploy_offering`                                                                                |
-| ws-02-CAP-003 | Place a class, including session count              | `placeClass`                                                                                          | `place_class`                                                                                    |
-| ws-02-CAP-004 | Open or close registration                          | `setClassRegistration`                                                                                | `set_registration`                                                                               |
-| ws-02-CAP-005 | Apply, admit, and enroll                            | `submitApplication`, `decideApplication`, `enrollInClass`                                             | `submit_application`, `decide_application`, `enroll_class`                                       |
-| ws-02-CAP-006 | Hold, wait, claim, release, and withdraw a seat     | `holdClassSeat`, `joinClassWaitlist`, `claimClassSeat`, `releaseClassSeat`, `withdrawClassEnrollment` | `hold_seat`, `join_waitlist`, `claim_reserved_seat`, `release_seat`, `withdraw_class_enrollment` |
-| ws-02-CAP-007 | Transfer a class enrollment                         | `transferClassEnrollment`                                                                             | `transfer_class`                                                                                 |
-| ws-02-CAP-008 | Authorize a repeat and start another attempt        | `authorizeClassRepeat`, `startCourseAttempt`                                                          | `authorize_repeat`, `start_course_attempt`                                                       |
-| ws-02-CAP-009 | Open a cohort without granting class access         | `openCohort`, `joinCohort`, `associateCohortClass`                                                    | `open_cohort`, `join_cohort`, `associate_cohort_class`                                           |
-| ws-02-CAP-010 | Publish, adopt, supplement, and withdraw curriculum | `publishCurriculum`, `adoptCurriculum`, `publishCurriculumSupplement`, `withdrawCurriculum`           | `publish_curriculum`, `adopt_curriculum`, `publish_supplement`, `withdraw_curriculum`            |
-| ws-02-CAP-011 | Choose an instructional track                       | `chooseInstructionalTrack`                                                                            | `choose_track`                                                                                   |
+`deploy_offering` binds an existing approved program or institutional operating authorization. It does not insert one. When that authorization names a qualification decision, the decision must be current, approved, and unexpired. A replay compares the operation, offering version, name, state, start, and end.
 
-Reads: `listPrograms`, `listOfferings`, `listDeployments`, `getDeployment`, `getClassRegistration`, `getClassCurriculum`, `listEnrollmentPlacements`.
+## What dependents can call
 
-## Consumer contract
+- Offering publication, deployment against an existing authorization, class placement, and registration open or close.
+- Application, admission, and class enrollment for the actor, an enrollment-scoped dependent, or a person inside a `write_enrollment` scope.
+- Seat hold, waitlist, claim, release, withdrawal, and transfer. Holds and claims use the same eligibility contract as enrollment.
+- Repeat authorization and the next course attempt on the same class enrollment.
+- Cohort membership that does not create a class enrollment.
+- Content asset, rights grant, curriculum draft, review, publication, adoption, supplement, and withdrawal.
+- Reads: `listPrograms`, `listOfferings`, `listDeployments`, `getDeployment`, `getClassRegistration`, `getClassCurriculum`, `listEnrollmentPlacements`. Placement lists include the actor and enrollment-scoped dependents.
 
-Commands return HTTP 200, including a replay of the same idempotency key and payload. A different payload for the same key is HTTP 409 and leaves the stored row unchanged. Unknown or unauthorized resources are HTTP 404. Closed registration, missing entitlement, ineligible credit, unapproved rights, withdrawn or mismatched curriculum, and a self-paced class with sessions are HTTP 422. A second held seat past capacity is HTTP 409.
+## Still open
 
-Collections return `{ items, nextCursor }`. Instants are UTC. The actor is the authenticated person. Registrar actions require `write_catalog` or `write_enrollment` on the operation. A learner enrolls only as themselves.
+| Id            | Dependency                 | Attempted                                       | Affected scope     | Work continued                                      | Remaining                                                              | Owner               |
+| ------------- | -------------------------- | ----------------------------------------------- | ------------------ | --------------------------------------------------- | ---------------------------------------------------------------------- | ------------------- |
+| ws-02-BLK-001 | Primary becomuna_v1        | Local disposable PostgreSQL 18 through 0005     | Ledger and HTTP    | 0001 through 0004 unchanged                         | Apply only `0005-programs-enrollment` after this verification          | WS-02               |
+| ws-02-BLK-002 | Live identity provider     | Test issuer through `jwtVerify`                 | Session creation   | Existing AUTH-01 test-issuer path                   | Approved issuer credentials                                            | Foundation identity |
+| ws-02-BLK-003 | WS-08 entitlement issuance | Reject a positive price without an active grant | Paid enrollment    | Free path and expired-entitlement rejection         | Purchase, price creation, and settlement                               | WS-08               |
+| ws-02-BLK-004 | Consent text and digest    | Read CAN OS noncredit and guardian consent      | Enrollment consent | Enrollment still requires eligibility and authority | Exact consent version and sha256 are not stored on `class_enrollments` | WS-02 later         |
+| ws-02-BLK-005 | Launch Studio authoring    | Read final curriculum authoring contract        | Teacher guides     | Units, lessons, activities, assets, rights, review  | Standards blueprints, teacher guides, and marketplace publication      | Later curriculum    |
 
-Publication does not deploy a class and does not open registration. A positive current price requires an active unexpired entitlement. This module does not create prices, purchases, or entitlements. That issuance stays in WS-08. A free offering, one with no positive price, enrolls when the other gates pass.
-
-Credit enrollment requires an offering marked credit-eligible, a school operation, and an admission offer. A community operation rejects credit mode. Formal SIS placement remains WS-05. Session operations remain WS-03. Gradebook remains WS-04.
-
-## Scenario register
-
-| Scenario | What the disposable HTTP test shows                                                                                                                                                                                                                                                                                                                                                                      |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WS02-01  | Harbor registrar publishes a noncredit four-session workshop, deploys it, places the class, then opens registration. An outsider applies, is admitted, and enrolls `noncredit`. Credit mode on that class is rejected. A Fields school registrar publishes a credit-eligible offering and enrolls a learner as `credit`. A teacher cannot publish.                                                       |
-| WS02-02  | A capacity-one class accepts one hold and rejects the second. Two claims of the same reservation produce one success and one rejection. Withdrawal keeps the prior row and promotes the waiting person, who then claims the seat. Duplicate active enrollment is rejected. Cross-deployment transfer is rejected. A same-deployment transfer keeps the prior row as `transferred` and links the new row. |
-| WS02-03  | Curriculum publishes only with approved rights. Adoption, a supplement, and a track selection are recorded. Withdrawal leaves the class pin in place and marks it withdrawn. A different course version cannot replace that pin. Another learner cannot select the first learner's track.                                                                                                                |
-| WS02-04  | A repeat authorization is consumed by the prior learner and rejected for someone else. A second course attempt abandons the started attempt and inserts the next number on the same class enrollment. Cohort membership does not create a class enrollment and does not reveal that class schedule. A self-paced class has zero sessions; a session count of one is rejected.                            |
-| WS02-05  | Closing registration leaves the offering `available` and rejects a later enrollment. A positive price with only an expired entitlement is rejected and writes no class enrollment. Purchase and entitlement issuance are not implemented here.                                                                                                                                                           |
-
-## Verification boundary
-
-Local disposable PostgreSQL 18, `BECOMUNA_DISPOSABLE=1`, database `becomuna_test_api`, test issuer `https://identity.test.becomuna.local`. Readback uses SQL outside the API. REF-01 through REF-06 stay in `reference-workflows.test.ts`.
-
-Not verified: live Neon HTTP, a live identity provider, applying `0003` to `becomuna_v1`, and WS-08 checkout. Those remain external. This record is not production acceptance.
+This record is not production acceptance.

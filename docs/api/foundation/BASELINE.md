@@ -10,9 +10,11 @@ The deployed database baseline remains migration `0001-v047`.
 
 `0001-initial.sql` applies the immutable artifact `migrations/0001-v047-schema.sql` and records those historical hashes. It does not apply the current compiled `schema.sql`. Already-recorded checksums are verified before any migration SQL. A mismatch is rejected. A match is skipped.
 
-Forward migration `0002-api-foundation` executes `api_foundation.sql` and the ledger insert in one transaction. Its recorded schema digest is the sha256 of that executed file, `0a500e5bd29aa9a4a74ecb575627d9852176e06daec7310de48d6057c97cd059`. The model digest stays `e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8`. `db:verify` checks that `schema.sql` matches `compile_schema.py`, not a stored catalog digest and not the `0002` ledger value. Fresh installation and upgrade from the historical artifact produce the same `becomuna_auth` catalog.
+`0001-v047` and `0002-api-foundation` are frozen. `0002` executes `migrations/0002-api-foundation.artifact.sql`, a byte copy of the deployed foundation functions, and records schema `0a500e5bd29aa9a4a74ecb575627d9852176e06daec7310de48d6057c97cd059` with model `e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8`. `0003-request-context` adds `becomuna_auth.class_scope` and records schema `02a991b816f64ad32a4b61d3846b56da7ab68149dc68c73ba56e85e9c62d3d12` against the same model digest. Later model changes do not rewrite those rows. Fresh installation and upgrade from the historical artifact produce the same `becomuna_auth` catalog.
 
-`0003-programs-enrollment` appends `programs_enrollment.sql` after that catalog. Its ledger schema digest is the sha256 of `programs_enrollment.sql`. The logical model is unchanged. The migration is part of a fresh local install and is not applied to live Neon `becomuna_v1`.
+`0004-identity-organizations` executes `forward/0004-identity-organizations.sql` and records schema `0763d8497f9c1c70cabb5b621d63879491fcb77fd48fe56e57f68287d4913653`. It does not change the logical model or the frozen ledger rows. Isolated Neon branch `ws01-scope-correction` and primary `becomuna_v1` accepted this file on top of the historical ledger.
+
+`0005-programs-enrollment` executes `forward/0005-programs-enrollment.sql`. It does not change the logical model or migrations `0001` through `0004`. `db:verify` checks that `schema.sql` matches `compile_schema.py`. The compiled catalog digest is not a migration ledger value.
 
 Historical databases `becomuna_dev` and `becomuna_integration` are not migration targets. Disposable verification uses names beginning with `becomuna_test_` and requires `BECOMUNA_DISPOSABLE=1`.
 
