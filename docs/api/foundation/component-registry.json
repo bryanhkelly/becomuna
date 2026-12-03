@@ -700,17 +700,22 @@
       "id": "PLAT-01",
       "name": "Notifications",
       "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
+      "status": "implemented",
+      "owner_path": "apps/api/src/modules/communications/service.ts",
+      "public_contracts": ["listMyNotifications", "markMyNotificationRead"],
+      "dependency_ids": ["AUTH-05", "PLAT-05"],
+      "consumers": ["apps/api/src/modules/communications/routes.ts"],
+      "test_refs": ["apps/api/tests/communications-policy.test.ts"],
       "evidence_ref": null,
       "verification_mode": null,
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "limitations": "Routes and restricted contracts are implemented. Disposable PostgreSQL HTTP/SDK execution remains pending coordinator integration evidence.",
+      "activation": {
+        "workstream": "WS-07",
+        "reason": "The communications module now owns the notification feed and idempotent read-state surface.",
+        "operation_ids": ["listMyNotifications", "markMyNotificationRead"]
+      }
     },
     {
       "id": "PLAT-02",

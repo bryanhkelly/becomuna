@@ -1,5 +1,16 @@
 # WS-07: Communications integration and execution evidence
 
+## Recovery integration state — `copilot/ws-07`
+
+- Branch base: latest `origin/main` `d3033542ad4a4992def99d8b121587d2ce1aef74`.
+- The `communications` module is the single retained notification and campaign owner. The duplicate `notifications` and `campaigns` modules and their `ws07_*` repository calls are removed.
+- Communications, CRM and survey routes are registered in the canonical Fastify app; OpenAPI and the generated SDK are current.
+- Candidate restricted contracts are assembled into proposed forward migration `0010-communications`. WS-00 must allocate/confirm the migration version at combined integration; the primary ledger was not changed.
+- Conference booking and cancellation are now event producers in their database transaction. A trigger atomically creates the canonical event, notification, and queued or suppressed delivery intent; no public manual notification creation operation remains.
+- PLAT-01 is activated at `implemented`, not `verified`. Disposable database HTTP/SDK execution is pending because this worktree has no authorized database URL.
+- Verified locally in this branch: lint, API/SDK/web typecheck, schema compilation, API build, contract/SDK drift, unit tests, architecture check and non-acceptance foundation registry validation.
+- Still not claimed: public purpose-token interest capture, real provider transport/receipt, survey aggregate/export under WS-09 policy, WS-06 assurance journey, primary migration, or Neon/production HTTP execution.
+
 ## Source and environment
 
 - Starting accepted baseline: `17ea6f92acbdd8d2b318409eedbd89d50bfb3966`, green verify [47188634368](https://github.com/bryanhkelly/becomuna/actions/runs/47188634368) (December 3, 2026).
@@ -53,7 +64,6 @@
 - Attempt to materialize notification `70070000-0000-4000-8000-000000000099` for nonexistent conference booking `...9999` returned `42501` and independent readback showed zero created records.
 - These are isolated **direct SQL contract checks** with synthetic fixture bootstrap, not business journeys through canonical HTTP/SDK. Positive booking event emission and idempotent enqueue still await real booking fixtures and WS-00 API integration.
 
-
 ## Additional WS-07 execution slices (December 3, 2026)
 
 **Environment:** PG18 isolated Neon branch `br-nameless-darkness-beiq3alw`, synthetic fixtures only, `becomuna_api_runtime` followed by `SET LOCAL ROLE becomuna_app` and transaction-local signed-session actor setting. No primary migration, provider delivery, HTTP request or generated SDK action was executed. Current SQL candidate files are not canonical applied migrations, and all `Surveys` and `Communications` Fastify handlers remain unregistered pending WS-00's shared `app.ts` integration.
@@ -82,7 +92,6 @@
 - Authorized respondent's own `my_survey_invitation_form(...1521)` returned published questions, branch predicates and invitation state; unrelated actor denied `42501`. The projection excludes tokens, responses, persons and identity escrow.
 - No public bearer-token redemption, external invitation send, authorized aggregate/export, or full HTTP/SDK execution. Small-cell aggregate disclosure belongs WS-09; remain withheld until reviewed.
 
-
 ### WS07-01b CRM and consent-aware delivery intent
 
 - Four restricted SQL CRM functions in `crm-command-candidate.sql` (not an applied migration), exposed through new `apps/api/src/modules/crm/` routes: `createConsentedProspect`, `listOrganizationProspects`, `createRecruitmentList`, `addRecruitmentListMember`. Manager-only creation uses existing verified person contact, current marketing consent and opt-in. Existing prospect identity must be reused; advisory transaction lock serializes same person/contact claims. No anonymous public prospect creation or identity bypass.
@@ -91,7 +100,6 @@
 - Synthetic due-time fixtures used only on isolated branch: eligible campaign `...1202` recipient `3e200cc4-02c6-4350-a1f7-b41a6b3fb9fe` produced queued intent `...1701`, provider reference null. After opt-out, campaign `...1203` recipient `0cc192d5-573f-44f6-9a81-0f6830f67965` produced suppressed intent `...1702`; same replay returned suppressed; differing delivery ID rejected `23505`; independent readback one intent, one decision event.
 - All **23** WS-07 restricted functions installed on isolated PG18 branch pass catalog audit for SECURITY DEFINER, fixed `search_path=public, pg_temp`, `becomuna_app` execute, and no PUBLIC execute. **No WS-07 function is installed on primary.**
 - Remaining CRM gap: verified public interest capture purpose-token from WS-06 website forms; external email/SMS provider transport and authenticated receipt ingestion; WS-01 invite conversion, and WS-09 aggregate disclosure.
-
 
 ### Integration status
 

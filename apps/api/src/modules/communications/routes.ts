@@ -45,12 +45,6 @@ const params = {
   required: ['notificationId'],
   properties: { notificationId: uuidSchema },
 } as const;
-const bookingParams = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['bookingId'],
-  properties: { bookingId: uuidSchema },
-} as const;
 const errors = {
   401: errorSchema,
   403: errorSchema,
@@ -118,7 +112,6 @@ const campaignScheduleOutcomeSchema = {
   },
 } as const;
 
-
 const deliveryDecisionSchema = {
   type: 'object',
   additionalProperties: false,
@@ -166,24 +159,6 @@ export function registerCommunicationsRoutes(
       service.list(
         bearerCredential(request.headers.authorization),
         request.query as { limit?: number; cursor?: string },
-      ),
-  );
-
-  app.post(
-    '/api/v1/conference-bookings/:bookingId/notification-intent',
-    {
-      schema: {
-        operationId: 'enqueueConferenceBookingNotification',
-        tags: ['Communications'],
-        security: [{ bearerAuth: [] }],
-        params: bookingParams,
-        response: { 200: outcomeSchema, ...errors },
-      },
-    },
-    async (request) =>
-      service.enqueueBooking(
-        bearerCredential(request.headers.authorization),
-        (request.params as { bookingId: string }).bookingId,
       ),
   );
 
@@ -285,7 +260,6 @@ export function registerCommunicationsRoutes(
     },
   );
 
-
   app.post(
     '/api/v1/organizations/:organizationId/campaigns/:campaignId/schedule',
     {
@@ -344,26 +318,6 @@ export function registerCommunicationsRoutes(
     },
   );
 
-
-  app.post(
-    '/api/v1/conference-bookings/:bookingId/notification-invalidation',
-    {
-      schema: {
-        operationId: 'invalidateCancelledConferenceBookingNotification',
-        tags: ['Communications'],
-        security: [{ bearerAuth: [] }],
-        params: bookingParams,
-        response: { 200: outcomeSchema, ...errors },
-      },
-    },
-    async (request) =>
-      service.invalidateCancelledBooking(
-        bearerCredential(request.headers.authorization),
-        (request.params as { bookingId: string }).bookingId,
-      ),
-  );
-
-
   app.post(
     '/api/v1/organizations/:organizationId/campaigns/:campaignId/delivery-intents',
     {
@@ -397,5 +351,4 @@ export function registerCommunicationsRoutes(
       );
     },
   );
-
 }

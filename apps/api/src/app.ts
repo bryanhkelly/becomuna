@@ -18,13 +18,16 @@ import {
   type IdentityVerifier,
 } from './foundation/identity.js';
 import { registerCommerceRoutes } from './modules/commerce/routes.js';
+import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
+import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { createIdentityService } from './modules/identity/service.js';
 import { registerOrganizationRoutes } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
+import { registerSurveyRoutes } from './modules/surveys/routes.js';
 
 const healthResponseSchema = {
   type: 'object',
@@ -171,6 +174,16 @@ export async function createApp(
         { name: 'Conferences', description: 'Authorized conference booking' },
         { name: 'Commerce', description: 'Scoped invoice reads' },
         {
+          name: 'Communications',
+          description:
+            'Notifications, campaigns and controlled delivery decisions',
+        },
+        {
+          name: 'CRM',
+          description: 'Consented prospects and recruitment audiences',
+        },
+        { name: 'Surveys', description: 'Versioned survey collection' },
+        {
           name: 'Programs',
           description:
             'Programs, offerings, curriculum, deployment, and enrollment',
@@ -288,7 +301,10 @@ export async function createApp(
   registerLearningRoutes(app, database);
   registerConferenceRoutes(app, database);
   registerCommerceRoutes(app, database);
+  registerCommunicationsRoutes(app, database);
+  registerCrmRoutes(app, database);
   registerProgramsRoutes(app, database);
+  registerSurveyRoutes(app, database);
 
   return app;
 }
