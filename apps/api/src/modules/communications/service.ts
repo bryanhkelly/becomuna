@@ -1,5 +1,8 @@
 import type { Database } from '../../foundation/database.js';
-import { requireCommandAttribution, withPrincipal } from '../../foundation/context.js';
+import {
+  requireCommandAttribution,
+  withPrincipal,
+} from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { decodeCursor, instant, limitOf, pageOf } from '../../foundation/http.js';
 import * as repository from './repository.js';
@@ -30,7 +33,11 @@ export function createCommunicationsService(database: Database) {
       });
     },
     enqueueBooking(credential: string, bookingId: string) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
         requireCommandAttribution(principal);
         // The scoped DB command must independently verify the current booked
         // state and booking authority; actorPersonId is from the signed session.
@@ -47,14 +54,20 @@ export function createCommunicationsService(database: Database) {
           notificationId: result.rows[0]?.id ?? notificationId,
           state: result.rows[0]?.state ?? 'unread',
         };
-      });
+        },
+      );
     },
     markRead(credential: string, notificationId: string) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
         requireCommandAttribution(principal);
         await repository.markRead(sql, notificationId);
         return { notificationId, state: 'read' as const };
-      });
+        },
+      );
     },
   };
 }
