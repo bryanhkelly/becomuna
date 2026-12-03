@@ -13,7 +13,7 @@
     "becomunaConsolidationSha": "6558933775fbfd188bdc9386d4812cad5176866f",
     "becomunaReconciliationSha": "c6d19f1f75a9f3220f9504899c7994c0805b7084",
     "sourceCiRun": "https://github.com/bryanhkelly/new-db/actions/runs/47064205408",
-    "becomunaCiRun": "https://github.com/bryanhkelly/becomuna/actions/runs/47068997214",
+    "becomunaCiRun": "https://github.com/bryanhkelly/becomuna/actions/runs/47118632068",
     "targetPostgresMajor": 18,
     "ciPostgresVersion": "18.7",
     "livePostgresVersion": "18.7",

@@ -43,7 +43,7 @@ The canonical model and executable schema bytes match the deployed source exactl
 
 ## Consolidated verification
 
-Reconciled Becomuna CI [47068997214](https://github.com/bryanhkelly/becomuna/actions/runs/47068997214)
+Reconciled Becomuna CI [47118632068](https://github.com/bryanhkelly/becomuna/actions/runs/47118632068)
 passed after consolidation and migration reconciliation. Fresh
 PostgreSQL 18.7 catalog verification reported 400 tables, 3,004 columns, 70 partial unique
 indexes, 47 triggers and 38 forced-RLS tables. All 16 registered scenarios and concurrency

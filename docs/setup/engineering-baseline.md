@@ -35,7 +35,7 @@ No production host, worker, queue, or deployment target is selected. The Fastify
 
 ## Verification
 
-Becomuna run [47068997214](https://github.com/bryanhkelly/becomuna/actions/runs/47068997214)
+Becomuna run [47118632068](https://github.com/bryanhkelly/becomuna/actions/runs/47118632068)
 is green after migration reconciliation. It completed fresh installation,
 lint, format, typecheck, deterministic generation, PostgreSQL 18.7 catalog comparison,
 16 registered database scenarios plus concurrency, initial migration and history verification,
