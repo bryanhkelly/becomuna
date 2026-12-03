@@ -261,6 +261,73 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
         request.body,
       ),
   );
+  app.get<{ Params: LaunchScope & { launchId: string } }>(
+    base + '/:launchId/readiness',
+    {
+      schema: {
+        operationId: 'getLaunchReadiness',
+        tags,
+        security,
+        params: record({ ...scope, launchId: uuidSchema }),
+        response: {
+          200: record({
+            id: uuidSchema,
+            state: { type: 'string' },
+            totalTasks: { type: 'integer', minimum: 0 },
+            completedTasks: { type: 'integer', minimum: 0 },
+            blockedTasks: { type: 'integer', minimum: 0 },
+            nextTaskId: { ...uuidSchema, nullable: true },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.launchReadiness(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.launchId,
+      ),
+  );
+  app.get<{
+    Params: LaunchScope & { versionId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/requirements/:versionId/evaluations',
+    {
+      schema: {
+        operationId: 'listSiteRequirementEvaluations',
+        tags,
+        security,
+        params: record({ ...scope, versionId: uuidSchema }),
+        querystring: pageQuerySchema,
+        response: {
+          200: record({
+            items: {
+              type: 'array',
+              items: record({
+                id: uuidSchema,
+                requirementVersionId: uuidSchema,
+                subjectId: uuidSchema,
+                actorId: uuidSchema,
+                state: { type: 'string' },
+                evaluatedAt: { type: 'string', format: 'date-time' },
+              }),
+            },
+            nextCursor: { type: 'string', nullable: true },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listRequirementEvaluations(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.versionId,
+        request.query,
+      ),
+  );
   app.get<{
     Params: LaunchScope & { launchId: string };
     Querystring: { limit?: number; cursor?: string };
