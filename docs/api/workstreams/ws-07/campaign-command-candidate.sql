@@ -305,3 +305,121 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.schedule_campaign_from_list(uuid, uuid, 
   TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_draft_or_scheduled_campaign(uuid, uuid)
   TO becomuna_app;
+
+
+-- Prepare a single scheduled recipient for eventual delivery, NEVER send to
+-- a provider. Rechecks preferences, explicit consent, verified sender and
+-- suppression after audience freeze. An external sender must recheck again at
+-- actual send time and record a verifiable provider receipt separately.
+CREATE OR REPLACE FUNCTION becomuna_auth.prepare_campaign_delivery_intent(
+  p_organization uuid, p_campaign uuid,
+  p_recipient uuid, p_delivery uuid
+) RETURNS TABLE (delivery_id uuid, delivery_state text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_campaign public.campaigns%ROWTYPE;
+  v_recipient public.campaign_recipients%ROWTYPE;
+  v_person uuid;
+  v_sender_ok boolean;
+  v_eligible boolean;
+  v_current public.campaign_deliveries%ROWTYPE;
+  v_state text;
+  v_reason text;
+BEGIN
+  IF becomuna_auth.actor() IS NULL
+     OR NOT becomuna_auth.actor_has_organization_permission(
+       p_organization, 'manage_organization'
+     ) THEN
+    RAISE EXCEPTION 'Campaign unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT c.* INTO v_campaign FROM public.campaigns c
+  WHERE c.id=p_campaign AND c.owner_id=p_organization
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Campaign unavailable' USING ERRCODE = '42501';
+  END IF;
+  IF v_campaign.state <> 'scheduled'
+     OR v_campaign.scheduled_at IS NULL
+     OR v_campaign.scheduled_at > now() THEN
+    RAISE EXCEPTION 'Campaign is not due for preparation'
+      USING ERRCODE = '23514';
+  END IF;
+  SELECT r.* INTO v_recipient FROM public.campaign_recipients r
+  WHERE r.id=p_recipient AND r.campaign_id=p_campaign FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Campaign recipient unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT d.* INTO v_current FROM public.campaign_deliveries d
+  WHERE d.recipient_id=p_recipient ORDER BY d.created_at,d.id LIMIT 1;
+  IF FOUND THEN
+    IF v_current.id IS DISTINCT FROM p_delivery THEN
+      RAISE EXCEPTION 'Delivery intent replay conflict' USING ERRCODE = '23505';
+    END IF;
+    RETURN QUERY SELECT v_current.id, v_current.state;
+    RETURN;
+  END IF;
+  SELECT p.person_id INTO v_person FROM public.prospects p
+  WHERE p.id = v_recipient.prospect_id AND p.owner_id = p_organization
+    AND p.status <> 'closed'
+    AND p.contact_kind = 'email'
+    AND lower(btrim(p.contact_value)) = v_recipient.normalized_destination;
+  SELECT EXISTS (
+    SELECT 1 FROM public.sender_identities s
+    WHERE s.id=v_campaign.sender_id AND s.organization_id=p_organization
+      AND s.channel='email' AND s.verified_at IS NOT NULL
+  ) INTO v_sender_ok;
+  SELECT v_person IS NOT NULL
+     AND EXISTS (
+       SELECT 1 FROM public.person_contacts pc
+       WHERE pc.person_id=v_person
+         AND pc.kind='email' AND pc.verified_at IS NOT NULL
+         AND lower(btrim(pc.value))=v_recipient.normalized_destination
+     )
+     AND EXISTS (
+       SELECT 1 FROM public.communication_preferences pref
+       WHERE pref.person_id=v_person AND pref.channel='email'
+         AND pref.purpose='marketing' AND pref.state='opted_in'
+     )
+     AND EXISTS (
+       SELECT 1 FROM public.consents c
+       JOIN public.consent_scopes cs ON cs.id=c.consent_scope_id
+       WHERE c.subject_id=v_person AND c.purpose='marketing'
+         AND cs.purpose='marketing' AND cs.controller_id=p_organization
+         AND c.decision='granted' AND c.is_current
+         AND (c.expires_at IS NULL OR c.expires_at > now())
+     )
+     AND NOT EXISTS (
+       SELECT 1 FROM public.contact_suppressions sup
+       WHERE sup.organization_id=p_organization AND sup.channel='email'
+         AND lower(btrim(sup.address))=v_recipient.normalized_destination
+     ) INTO v_eligible;
+  v_state := CASE WHEN v_sender_ok AND v_eligible
+                  THEN 'queued' ELSE 'suppressed' END;
+  v_reason := CASE WHEN NOT v_sender_ok THEN 'sender_unverified'
+                   WHEN NOT v_eligible THEN 'recipient_not_eligible'
+                   ELSE 'eligible_at_preparation' END;
+  INSERT INTO public.campaign_deliveries (
+    id, recipient_id, provider_ref, state, attempted_at
+  ) VALUES (
+    p_delivery, p_recipient, NULL, v_state, now()
+  );
+  INSERT INTO public.domain_events (
+    id, event_kind, aggregate_type, aggregate_id, occurred_at, payload
+  ) VALUES (
+    gen_random_uuid(), 'campaign.delivery.intent_recorded',
+    'campaign_recipient', p_recipient, now(),
+    jsonb_build_object(
+      'deliveryId',p_delivery::text,
+      'campaignId',p_campaign::text,
+      'state',v_state,
+      'decision',v_reason,
+      'providerAccepted',false
+    )
+  );
+  RETURN QUERY SELECT p_delivery, v_state;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.prepare_campaign_delivery_intent(uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.prepare_campaign_delivery_intent(uuid,uuid,uuid,uuid) TO becomuna_app;
