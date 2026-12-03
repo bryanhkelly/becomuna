@@ -17,7 +17,7 @@ export function requireReceipt(
   actual: string | undefined,
   expected: string,
 ): void {
-  if (actual !== expected) {
+  if (actual !== expected.toLowerCase()) {
     throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
   }
 }
