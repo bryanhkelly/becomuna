@@ -23,6 +23,7 @@
     "db:verify": "python packages/database/schema/compile_schema.py --check",
     "db:apply": "python packages/database/schema/verify_schema.py",
     "db:scenarios": "python packages/database/schema/run_scenarios.py",
+    "db:seed": "psql -v ON_ERROR_STOP=1 -f packages/database/schema/seed_synthetic_ecosystem.sql",
     "db:migrate": "node scripts/db-migrate.mjs",
     "contracts:generate": "node packages/contracts/scripts/generate-contract.mjs --write",
     "contracts:check": "node packages/contracts/scripts/generate-contract.mjs --check",

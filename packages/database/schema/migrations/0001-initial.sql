@@ -1,4 +1,4 @@
-\echo 'Becomuna accepted migration baseline 0001-v047'
+\echo 'Becomuna initial migration 0001-initial'
 \set ON_ERROR_STOP on
 
 CREATE TABLE IF NOT EXISTS becomuna_migration_history (
@@ -9,14 +9,14 @@ CREATE TABLE IF NOT EXISTS becomuna_migration_history (
   applied_by text NOT NULL DEFAULT current_user
 );
 
-\ir ../v0.4.7.sql
+\ir ../schema.sql
 
 INSERT INTO becomuna_migration_history(
   version,
   model_sha256,
   schema_sha256
 ) VALUES (
-  '0001-v047',
-  '15f5cfd83f2bef73412404c682459311e525340c7a4f63fd3507f5639226f6fc',
-  '874631cab3364ad2a870a9af688b4f571003b4cc4e3684aacba9d357e03f1827'
-) ON CONFLICT (version) DO NOTHING;
+  '0001-initial',
+  'e8eaed182ba0ae1599445882b3aba0d4a1025cc30fffb5c321c2b7e4b5c1d5dc',
+  '836c2d4a0fcc87cd99226843bd77cba7efe7321cf3d4f040e3f7b03b627bf829'
+);

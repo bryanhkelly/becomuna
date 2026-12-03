@@ -49,4 +49,16 @@ INSERT INTO operation_sites(id,operation_id,site_id,valid_from) VALUES
   ('10000000-0000-4000-8000-000000004004','10000000-0000-4000-8000-000000003004','10000000-0000-4000-8000-000000002004',now())
 ON CONFLICT(id) DO NOTHING;
 
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM organizations WHERE id::text LIKE '10000000-%') <> 10
+     OR (SELECT count(*) FROM persons WHERE id::text LIKE '10000000-%') <> 10
+     OR (SELECT count(*) FROM sites WHERE id::text LIKE '10000000-%') <> 4
+     OR (SELECT count(*) FROM operations WHERE id::text LIKE '10000000-%') <> 4
+     OR (SELECT count(*) FROM operation_sites WHERE id::text LIKE '10000000-%') <> 4 THEN
+    RAISE EXCEPTION 'synthetic ecosystem seed verification failed';
+  END IF;
+END
+$$;
+
 COMMIT;

@@ -1,4 +1,4 @@
--- Core business transactions against schema/v0.4.7.sql.
+-- Core business transactions against the canonical generated schema.
 -- Successful paths commit facts. Invalid paths must be rejected.
 -- Affiliation and guardianship must not reveal learner rows.
 

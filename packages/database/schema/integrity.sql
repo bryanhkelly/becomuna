@@ -191,6 +191,26 @@ BEGIN
     RAISE EXCEPTION 'activity event is for a different enrollment'
       USING ERRCODE = 'check_violation';
   END IF;
+  IF study.auth_session_id IS NULL THEN
+    RAISE EXCEPTION 'activity requires an authenticated study session'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM class_enrollments ce
+    JOIN class_curriculum_adoptions cca
+      ON cca.class_id = ce.class_id
+     AND cca.valid_from <= NEW.occurred_at
+     AND (cca.valid_to IS NULL OR cca.valid_to > NEW.occurred_at)
+    JOIN course_adoptions ca ON ca.id = cca.adoption_id
+    JOIN course_units cu ON cu.course_version_id = ca.course_version_id
+    JOIN lessons le ON le.unit_id = cu.id
+    JOIN activities act ON act.lesson_id = le.id AND act.id = NEW.activity_id
+    WHERE ce.id = NEW.class_enrollment_id
+  ) THEN
+    RAISE EXCEPTION 'activity is not in the class curriculum'
+      USING ERRCODE = 'check_violation';
+  END IF;
   IF NEW.occurred_at < study.started_at THEN
     RAISE EXCEPTION 'activity is before the study interval'
       USING ERRCODE = 'check_violation';
@@ -199,13 +219,11 @@ BEGIN
     RAISE EXCEPTION 'activity is after the study interval'
       USING ERRCODE = 'check_violation';
   END IF;
-  IF study.auth_session_id IS NOT NULL THEN
-    SELECT * INTO sess FROM auth_sessions WHERE id = study.auth_session_id;
-    IF NEW.occurred_at > sess.expires_at
-       OR (sess.revoked_at IS NOT NULL AND NEW.occurred_at > sess.revoked_at) THEN
-      RAISE EXCEPTION 'activity is outside the auth session'
-        USING ERRCODE = 'check_violation';
-    END IF;
+  SELECT * INTO sess FROM auth_sessions WHERE id = study.auth_session_id;
+  IF NEW.occurred_at > sess.expires_at
+     OR (sess.revoked_at IS NOT NULL AND NEW.occurred_at > sess.revoked_at) THEN
+    RAISE EXCEPTION 'activity is outside the auth session'
+      USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END;
@@ -219,11 +237,11 @@ DECLARE
   study learner_study_sessions%ROWTYPE;
 BEGIN
   SELECT * INTO study FROM learner_study_sessions WHERE id = NEW.study_session_id;
-  IF study.state = 'active' AND NEW.occurred_at > study.last_activity_at THEN
-    UPDATE learner_study_sessions
-    SET last_activity_at = NEW.occurred_at
-    WHERE id = study.id;
-  END IF;
+  UPDATE learner_study_sessions
+  SET last_activity_at = NEW.occurred_at
+  WHERE id = study.id
+    AND state = 'active'
+    AND last_activity_at < NEW.occurred_at;
   IF study.auth_session_id IS NOT NULL THEN
     UPDATE auth_sessions
     SET last_activity_at = NEW.occurred_at
@@ -237,7 +255,7 @@ END;
 $$;
 
 CREATE TRIGGER learner_activity_events_interval
-  BEFORE INSERT OR UPDATE OF occurred_at, study_session_id, class_enrollment_id
+  BEFORE INSERT OR UPDATE OF occurred_at, study_session_id, class_enrollment_id, activity_id
   ON learner_activity_events
   FOR EACH ROW
   EXECUTE FUNCTION enforce_activity_event();
@@ -332,6 +350,17 @@ SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF NEW.state = 'void' AND OLD.state IS DISTINCT FROM 'void' THEN
+    IF EXISTS (
+      SELECT 1
+      FROM invoice_lines l
+      JOIN payment_line_allocations a ON a.invoice_line_id = l.id
+      WHERE l.invoice_id = NEW.id
+      GROUP BY l.id
+      HAVING COALESCE(SUM(CASE WHEN a.refund_id IS NULL THEN a.amount ELSE -a.amount END), 0) <> 0
+    ) THEN
+      RAISE EXCEPTION 'void requires allocations to be reversed'
+        USING ERRCODE = 'check_violation';
+    END IF;
     SET CONSTRAINTS invoice_lines_invoice_payer DEFERRED;
   END IF;
   RETURN NEW;

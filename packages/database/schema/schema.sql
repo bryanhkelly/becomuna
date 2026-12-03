@@ -1,6 +1,6 @@
--- Becomuna PostgreSQL schema V0.4.7
--- Source: model-v0.4.7/logical-model.json
--- SHA256: e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8
+-- Becomuna canonical PostgreSQL schema
+-- Source: model/logical-model.json
+-- SHA256: e8eaed182ba0ae1599445882b3aba0d4a1025cc30fffb5c321c2b7e4b5c1d5dc
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -8,7 +8,7 @@
 -- Integrity includes declarative constraints and business triggers.
 --
 -- Apply to an empty database:
---   psql -v ON_ERROR_STOP=1 -f schema/v0.4.7.sql
+--   psql -v ON_ERROR_STOP=1 -f schema/schema.sql
 
 BEGIN;
 
@@ -8358,11 +8358,14 @@ SET search_path = public, pg_temp
 AS $$
   SELECT l.amount,
          COALESCE(SUM(CASE WHEN a.refund_id IS NULL THEN a.amount ELSE -a.amount END), 0),
-         l.amount - COALESCE(SUM(CASE WHEN a.refund_id IS NULL THEN a.amount ELSE -a.amount END), 0)
+         CASE
+           WHEN l.invoice_state = 'void' THEN 0
+           ELSE l.amount - COALESCE(SUM(CASE WHEN a.refund_id IS NULL THEN a.amount ELSE -a.amount END), 0)
+         END
   FROM invoice_lines l
   LEFT JOIN payment_line_allocations a ON a.invoice_line_id = l.id
   WHERE l.id = p_line
-  GROUP BY l.amount
+  GROUP BY l.amount, l.invoice_state
 $$;
 
 CREATE FUNCTION session_status(p_session uuid, p_at timestamptz)
@@ -8659,6 +8662,26 @@ BEGIN
     RAISE EXCEPTION 'activity event is for a different enrollment'
       USING ERRCODE = 'check_violation';
   END IF;
+  IF study.auth_session_id IS NULL THEN
+    RAISE EXCEPTION 'activity requires an authenticated study session'
+      USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM class_enrollments ce
+    JOIN class_curriculum_adoptions cca
+      ON cca.class_id = ce.class_id
+     AND cca.valid_from <= NEW.occurred_at
+     AND (cca.valid_to IS NULL OR cca.valid_to > NEW.occurred_at)
+    JOIN course_adoptions ca ON ca.id = cca.adoption_id
+    JOIN course_units cu ON cu.course_version_id = ca.course_version_id
+    JOIN lessons le ON le.unit_id = cu.id
+    JOIN activities act ON act.lesson_id = le.id AND act.id = NEW.activity_id
+    WHERE ce.id = NEW.class_enrollment_id
+  ) THEN
+    RAISE EXCEPTION 'activity is not in the class curriculum'
+      USING ERRCODE = 'check_violation';
+  END IF;
   IF NEW.occurred_at < study.started_at THEN
     RAISE EXCEPTION 'activity is before the study interval'
       USING ERRCODE = 'check_violation';
@@ -8667,13 +8690,11 @@ BEGIN
     RAISE EXCEPTION 'activity is after the study interval'
       USING ERRCODE = 'check_violation';
   END IF;
-  IF study.auth_session_id IS NOT NULL THEN
-    SELECT * INTO sess FROM auth_sessions WHERE id = study.auth_session_id;
-    IF NEW.occurred_at > sess.expires_at
-       OR (sess.revoked_at IS NOT NULL AND NEW.occurred_at > sess.revoked_at) THEN
-      RAISE EXCEPTION 'activity is outside the auth session'
-        USING ERRCODE = 'check_violation';
-    END IF;
+  SELECT * INTO sess FROM auth_sessions WHERE id = study.auth_session_id;
+  IF NEW.occurred_at > sess.expires_at
+     OR (sess.revoked_at IS NOT NULL AND NEW.occurred_at > sess.revoked_at) THEN
+    RAISE EXCEPTION 'activity is outside the auth session'
+      USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END;
@@ -8687,11 +8708,11 @@ DECLARE
   study learner_study_sessions%ROWTYPE;
 BEGIN
   SELECT * INTO study FROM learner_study_sessions WHERE id = NEW.study_session_id;
-  IF study.state = 'active' AND NEW.occurred_at > study.last_activity_at THEN
-    UPDATE learner_study_sessions
-    SET last_activity_at = NEW.occurred_at
-    WHERE id = study.id;
-  END IF;
+  UPDATE learner_study_sessions
+  SET last_activity_at = NEW.occurred_at
+  WHERE id = study.id
+    AND state = 'active'
+    AND last_activity_at < NEW.occurred_at;
   IF study.auth_session_id IS NOT NULL THEN
     UPDATE auth_sessions
     SET last_activity_at = NEW.occurred_at
@@ -8705,7 +8726,7 @@ END;
 $$;
 
 CREATE TRIGGER learner_activity_events_interval
-  BEFORE INSERT OR UPDATE OF occurred_at, study_session_id, class_enrollment_id
+  BEFORE INSERT OR UPDATE OF occurred_at, study_session_id, class_enrollment_id, activity_id
   ON learner_activity_events
   FOR EACH ROW
   EXECUTE FUNCTION enforce_activity_event();
@@ -8800,6 +8821,17 @@ SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF NEW.state = 'void' AND OLD.state IS DISTINCT FROM 'void' THEN
+    IF EXISTS (
+      SELECT 1
+      FROM invoice_lines l
+      JOIN payment_line_allocations a ON a.invoice_line_id = l.id
+      WHERE l.invoice_id = NEW.id
+      GROUP BY l.id
+      HAVING COALESCE(SUM(CASE WHEN a.refund_id IS NULL THEN a.amount ELSE -a.amount END), 0) <> 0
+    ) THEN
+      RAISE EXCEPTION 'void requires allocations to be reversed'
+        USING ERRCODE = 'check_violation';
+    END IF;
     SET CONSTRAINTS invoice_lines_invoice_payer DEFERRED;
   END IF;
   RETURN NEW;
@@ -9385,9 +9417,44 @@ $$;
 CREATE FUNCTION becomuna_auth.can_read_presence(subject uuid,enrollment uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT becomuna_auth.can_read_resource(subject,d.operation_id,d.id,NULL,'read_presence') FROM enrollments e JOIN deployments d ON d.id=e.deployment_id WHERE e.id=enrollment AND e.person_id=subject
 $$;
-CREATE FUNCTION becomuna_auth.can_read_invoice(invoice uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
- SELECT becomuna_auth.can_read_subject(i.payer_person_id) FROM invoices i WHERE i.id=invoice
-$$;
+CREATE FUNCTION becomuna_auth.can_read_invoice(invoice uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE inv invoices%ROWTYPE;
+BEGIN
+  SELECT * INTO inv FROM invoices WHERE id=invoice;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF inv.payer_person_id IS NOT NULL AND inv.payer_person_id=becomuna_auth.actor() THEN RETURN true; END IF;
+  IF inv.payer_person_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM operations o
+    WHERE o.operator_id=inv.issuer_id
+      AND becomuna_auth.effective_grant(inv.payer_person_id,o.id,NULL,NULL,'read_finance')
+  ) THEN RETURN true; END IF;
+  IF inv.payer_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM operations o
+    WHERE o.operator_id IN (inv.issuer_id,inv.payer_id)
+      AND becomuna_auth.has_role_permission(o.id,NULL,NULL,'read_finance')
+  ) THEN RETURN true; END IF;
+  RETURN false;
+END $$;
+CREATE FUNCTION becomuna_auth.can_read_obligation(obligation uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE ob financial_obligations%ROWTYPE;
+BEGIN
+  SELECT * INTO ob FROM financial_obligations WHERE id=obligation;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF ob.payer_person_id IS NOT NULL AND ob.payer_person_id=becomuna_auth.actor() THEN RETURN true; END IF;
+  IF ob.payer_person_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM operations o
+    WHERE o.operator_id=ob.issuer_id
+      AND becomuna_auth.effective_grant(ob.payer_person_id,o.id,NULL,NULL,'read_finance')
+  ) THEN RETURN true; END IF;
+  IF ob.payer_organization_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM operations o
+    WHERE o.operator_id IN (ob.issuer_id,ob.payer_organization_id)
+      AND becomuna_auth.has_role_permission(o.id,NULL,NULL,'read_finance')
+  ) THEN RETURN true; END IF;
+  RETURN false;
+END $$;
 CREATE FUNCTION becomuna_auth.can_read_attendance(participant uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT becomuna_auth.can_read_class_enrollment(sp.class_enrollment_id) FROM session_participants sp WHERE sp.id=participant
 $$;
@@ -9525,7 +9592,7 @@ GRANT SELECT ON session_attendance TO becomuna_app;
 
 ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE invoices FORCE ROW LEVEL SECURITY;
-CREATE POLICY learner_record ON invoices FOR SELECT TO becomuna_app USING (becomuna_auth.can_read_subject(payer_person_id));
+CREATE POLICY learner_record ON invoices FOR SELECT TO becomuna_app USING (becomuna_auth.can_read_invoice(id));
 REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON invoices FROM becomuna_app;
 GRANT SELECT ON invoices TO becomuna_app;
 
@@ -9543,7 +9610,7 @@ GRANT SELECT ON payment_line_allocations TO becomuna_app;
 
 ALTER TABLE financial_obligations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE financial_obligations FORCE ROW LEVEL SECURITY;
-CREATE POLICY learner_record ON financial_obligations FOR SELECT TO becomuna_app USING (becomuna_auth.can_read_subject(payer_person_id));
+CREATE POLICY learner_record ON financial_obligations FOR SELECT TO becomuna_app USING (becomuna_auth.can_read_obligation(id));
 REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON financial_obligations FROM becomuna_app;
 GRANT SELECT ON financial_obligations TO becomuna_app;
 

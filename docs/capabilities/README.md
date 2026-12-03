@@ -7,7 +7,7 @@ Status vocabulary: `identified`, `mapped`, `accepted`, `implemented`, `executed`
 Primary source references:
 
 - Historical CAN OS reference revision `e8a513cded5e3140551f92e2ef464444b49f3324`
-- Database source `488667ab9d31ce1b2e03f3ee466b2f12f35c95c0`
+- Database source `42d994c0d4cab9b2deacb8e3a7b39b8b82a51784`
 - Brentwood candidate `c47d407dab84e714c7955c5b8bf28b51920da61a`
 - Imported database coverage materials and API handoff under `packages/database`
 

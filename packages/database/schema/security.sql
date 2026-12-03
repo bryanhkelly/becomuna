@@ -70,9 +70,44 @@ $$;
 CREATE FUNCTION becomuna_auth.can_read_presence(subject uuid,enrollment uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT becomuna_auth.can_read_resource(subject,d.operation_id,d.id,NULL,'read_presence') FROM enrollments e JOIN deployments d ON d.id=e.deployment_id WHERE e.id=enrollment AND e.person_id=subject
 $$;
-CREATE FUNCTION becomuna_auth.can_read_invoice(invoice uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
- SELECT becomuna_auth.can_read_subject(i.payer_person_id) FROM invoices i WHERE i.id=invoice
-$$;
+CREATE FUNCTION becomuna_auth.can_read_invoice(invoice uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE inv invoices%ROWTYPE;
+BEGIN
+  SELECT * INTO inv FROM invoices WHERE id=invoice;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF inv.payer_person_id IS NOT NULL AND inv.payer_person_id=becomuna_auth.actor() THEN RETURN true; END IF;
+  IF inv.payer_person_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM operations o
+    WHERE o.operator_id=inv.issuer_id
+      AND becomuna_auth.effective_grant(inv.payer_person_id,o.id,NULL,NULL,'read_finance')
+  ) THEN RETURN true; END IF;
+  IF inv.payer_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM operations o
+    WHERE o.operator_id IN (inv.issuer_id,inv.payer_id)
+      AND becomuna_auth.has_role_permission(o.id,NULL,NULL,'read_finance')
+  ) THEN RETURN true; END IF;
+  RETURN false;
+END $$;
+CREATE FUNCTION becomuna_auth.can_read_obligation(obligation uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE ob financial_obligations%ROWTYPE;
+BEGIN
+  SELECT * INTO ob FROM financial_obligations WHERE id=obligation;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF ob.payer_person_id IS NOT NULL AND ob.payer_person_id=becomuna_auth.actor() THEN RETURN true; END IF;
+  IF ob.payer_person_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM operations o
+    WHERE o.operator_id=ob.issuer_id
+      AND becomuna_auth.effective_grant(ob.payer_person_id,o.id,NULL,NULL,'read_finance')
+  ) THEN RETURN true; END IF;
+  IF ob.payer_organization_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM operations o
+    WHERE o.operator_id IN (ob.issuer_id,ob.payer_organization_id)
+      AND becomuna_auth.has_role_permission(o.id,NULL,NULL,'read_finance')
+  ) THEN RETURN true; END IF;
+  RETURN false;
+END $$;
 CREATE FUNCTION becomuna_auth.can_read_attendance(participant uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT becomuna_auth.can_read_class_enrollment(sp.class_enrollment_id) FROM session_participants sp WHERE sp.id=participant
 $$;
@@ -210,7 +245,7 @@ GRANT SELECT ON session_attendance TO becomuna_app;
 
 ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE invoices FORCE ROW LEVEL SECURITY;
-CREATE POLICY learner_record ON invoices FOR SELECT TO becomuna_app USING (becomuna_auth.can_read_subject(payer_person_id));
+CREATE POLICY learner_record ON invoices FOR SELECT TO becomuna_app USING (becomuna_auth.can_read_invoice(id));
 REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON invoices FROM becomuna_app;
 GRANT SELECT ON invoices TO becomuna_app;
 
@@ -228,7 +263,7 @@ GRANT SELECT ON payment_line_allocations TO becomuna_app;
 
 ALTER TABLE financial_obligations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE financial_obligations FORCE ROW LEVEL SECURITY;
-CREATE POLICY learner_record ON financial_obligations FOR SELECT TO becomuna_app USING (becomuna_auth.can_read_subject(payer_person_id));
+CREATE POLICY learner_record ON financial_obligations FOR SELECT TO becomuna_app USING (becomuna_auth.can_read_obligation(id));
 REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON financial_obligations FROM becomuna_app;
 GRANT SELECT ON financial_obligations TO becomuna_app;
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile model-v0.4.7/logical-model.json into schema/v0.4.7.sql.
+"""Compile model/logical-model.json into schema/schema.sql.
 
 The logical model is the authored source. The SQL file is the executable
 implementation and must match this compiler byte for byte.
@@ -13,8 +13,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL_PATH = ROOT / "model-v0.4.7" / "logical-model.json"
-SQL_PATH = ROOT / "schema" / "v0.4.7.sql"
+MODEL_PATH = ROOT / "model" / "logical-model.json"
+SQL_PATH = ROOT / "schema" / "schema.sql"
 
 TYPE_SQL = {
     "uuid": "uuid",
@@ -97,8 +97,8 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
     order = table_order(model)
     used: set[str] = set()
     lines: list[str] = [
-        "-- Becomuna PostgreSQL schema V0.4.7",
-        "-- Source: model-v0.4.7/logical-model.json",
+        "-- Becomuna canonical PostgreSQL schema",
+        "-- Source: model/logical-model.json",
         f"-- SHA256: {digest}",
         "-- Compiled by schema/compile_schema.py. Do not edit by hand.",
         "--",
@@ -107,7 +107,7 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
         "-- Integrity includes declarative constraints and business triggers.",
         "--",
         "-- Apply to an empty database:",
-        "--   psql -v ON_ERROR_STOP=1 -f schema/v0.4.7.sql",
+        "--   psql -v ON_ERROR_STOP=1 -f schema/schema.sql",
         "",
         "BEGIN;",
         "",
@@ -228,8 +228,8 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true", help="fail if schema/v0.4.7.sql drifted")
-    parser.add_argument("--write", action="store_true", help="write schema/v0.4.7.sql")
+    parser.add_argument("--check", action="store_true", help="fail if schema/schema.sql drifted")
+    parser.add_argument("--write", action="store_true", help="write schema/schema.sql")
     args = parser.parse_args()
     model_bytes = MODEL_PATH.read_bytes()
     model = json.loads(model_bytes)
@@ -250,7 +250,7 @@ def main() -> None:
                 min(len(current), len(sql)),
             )
             raise SystemExit(
-                "schema/v0.4.7.sql does not match the logical model "
+                "schema/schema.sql does not match the logical model "
                 f"(model_sha256={model_digest}, current_sha256={sql_digest}, "
                 f"compiled_sha256={compiled_digest}, current_chars={len(current)}, "
                 f"compiled_chars={len(sql)}, first_diff={first_diff})"

@@ -1,24 +1,48 @@
-# Becomuna — new database
+# Becomuna database foundation
 
-Greenfield database only. Legacy schema is a capability reference, not a migration target. No legacy records, compatibility layers, Sections, Class Versions or separate noncredit enrollment models.
+This is the authoritative Becomuna database foundation. Historical versions remain in
+`bryanhkelly/new-db`; this repository retains one logical model, one generated schema and one
+initial migration.
 
-Order: database → design system → API → screens.
+## Canonical artifacts
 
-## Current state — V0.4.7
+- [Logical model](model/logical-model.json): 400 tables and 3,004 columns.
+- [Generated schema](schema/schema.sql): compiler output, never hand-edited.
+- [Schema compiler](schema/compile_schema.py): the only writer of `schema.sql`.
+- [Initial migration](schema/migrations/0001-initial.sql): records the model and schema SHA-256
+  digests in `becomuna_migration_history`.
+- [Integrity SQL](schema/integrity.sql), [decisions](schema/decisions.sql), and
+  [security SQL](schema/security.sql): generated-schema support for business rules and
+  authorization.
+- [Scenarios](schema/scenarios/), [concurrency checks](schema/concurrency_scenarios.py), and
+  [synthetic ecosystem seed](schema/seed_synthetic_ecosystem.sql): executable verification data.
+- [API handoff](docs/API-HANDOFF.md), [access classification](docs/ACCESS-CLASSIFICATION.md), and
+  [scenario contract](docs/SCENARIOS.md): retained runtime contracts.
 
-- [Current logical model](model-v0.4.7/logical-model.json): 400 tables, 3004 columns in the accepted baseline. PostgreSQL 18 is the supported acceptance target.
-- [Executable schema](schema/v0.4.7.sql), compiled from that model by [schema/compile_schema.py](schema/compile_schema.py). Verified catalog baseline: 400 tables, 3004 columns, 47 triggers and 38 forced-RLS policies.
-- `participation_decision(person, class, at)` is the `may_participate` read. `registration_availability`, `invoice_line_balance`, and `session_status` are the same kind of read for registration, an invoice line, and an auth session. A denial returns the failing gate. Capacity and participation share `held_seats(class, at)`.
-- Forced row-level security covers 18 tables: learner records, auth sessions and contexts, study activity, attendance, and the invoice, line, allocation, and obligation rows those scenarios write. The actor reads their own rows. An affiliated organization or a guardian authority does not. Everyone else needs an unexpired `individual_access_grant`, and revoking that grant removes the rows. The other 379 tables are not isolated. This database is not production-ready.
-- [Core scenarios](schema/scenarios/core.sql) persist a church learning center, a four-week program, a noncredit enrollment and completion, a capacity rejection, an over-allocation rejection, and the access boundary above. [Session scenarios](schema/scenarios/sessions.sql) persist an auth session and its study activity, a facilitated class session with attendance, a consumed same-person repeat, a partial payment, an invoice void and reissue, and one consent grant that is then revoked. School day, semester, conference, funding, launch, and impact-report scenarios are not replayed.
-- [Reviewable delta](model-v0.4.7/delta.json), [design decisions](model-v0.4.7/README.md), [static validation](model-v0.4.7/VALIDATION.md), [verification additions](model-v0.4.7/VERIFICATION-ADDITIONS.md).
-- Prior candidate [V0.4.6](model-v0.4.6/) retained.
-- [Legacy catalog](coverage/legacy-catalog.json) and [708-table coverage matrix](coverage/LEGACY-COVERAGE-MATRIX.csv).
-- [Coverage status](coverage/CAPABILITY-COVERAGE.md), [open gaps](coverage/COVERAGE-GAPS.md), [business verbs](coverage/BUSINESS-VERB-COVERAGE.md), [deliberate exclusions](coverage/RETIREMENT-REGISTER.md).
-- Prior logical candidates [V0.4.5](model-v0.4.5/), [V0.4.4](model-v0.4.4/) and [V0.4.3 baseline](baseline/v0.4.3/) retained. Older dictionaries and SQL fragments are not the current model. Verification plans are cumulative.
+The accepted catalog target is PostgreSQL 18. The verifier compares the model to all 400
+tables and 3,004 columns, plus declared constraints, indexes, 47 triggers, security functions,
+38 forced-RLS tables and the `btree_gist` extension.
 
-## Gate
+## Verification
 
-All 708 legacy tables have candidate dispositions, not proven functional parity. The logical model and `schema/v0.4.7.sql` are the canonical executable candidate. Acceptance is standardized on PostgreSQL 18. The existing 15 suites plus the canonical commercial replay pass against the registered local/CI environment. Live Neon replay and catalog convergence remain environment-dependent until authorized credentials are available.
+```sh
+npm run db:verify
+npm run db:apply
+npm run db:scenarios
+npm run db:migrate
+npm run db:seed
+```
 
-Database API contracts are in [reconciliation/API-HANDOFF.md](reconciliation/API-HANDOFF.md), access classification is in [reconciliation/ACCESS-CLASSIFICATION.md](reconciliation/ACCESS-CLASSIFICATION.md), and the accepted schema baseline is [schema/migrations/0001-v047-baseline.sql](schema/migrations/0001-v047-baseline.sql).
+The apply and scenario commands only recreate explicitly disposable
+`becomuna_canonical` or `becomuna_test_*` databases. Migration and seed commands require an
+explicitly configured target.
+
+## Authority and readiness
+
+The canonical model was selected from `bryanhkelly/new-db` main at
+`42d994c0d4cab9b2deacb8e3a7b39b8b82a51784`. The source model is preserved through a canonical
+metadata cleanup; its generated behavior and all six source-revision additions are retained.
+
+All 708 legacy inventory rows retain candidate dispositions, not proven parity. Forced RLS
+exists only on the classified 38-table set. The 362 unprotected tables still require specific
+runtime contracts. Clean CI replay is foundation evidence, not production-readiness evidence.

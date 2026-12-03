@@ -346,11 +346,14 @@ SET search_path = public, pg_temp
 AS $$
   SELECT l.amount,
          COALESCE(SUM(CASE WHEN a.refund_id IS NULL THEN a.amount ELSE -a.amount END), 0),
-         l.amount - COALESCE(SUM(CASE WHEN a.refund_id IS NULL THEN a.amount ELSE -a.amount END), 0)
+         CASE
+           WHEN l.invoice_state = 'void' THEN 0
+           ELSE l.amount - COALESCE(SUM(CASE WHEN a.refund_id IS NULL THEN a.amount ELSE -a.amount END), 0)
+         END
   FROM invoice_lines l
   LEFT JOIN payment_line_allocations a ON a.invoice_line_id = l.id
   WHERE l.id = p_line
-  GROUP BY l.amount
+  GROUP BY l.amount, l.invoice_state
 $$;
 
 CREATE FUNCTION session_status(p_session uuid, p_at timestamptz)

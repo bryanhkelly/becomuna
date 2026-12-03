@@ -34,6 +34,7 @@ Copy [.env.example](.env.example) to `.env` only when runtime configuration is n
 | `npm run db:verify`          | Recompile the logical model and check generated SQL drift                                    |
 | `npm run db:apply`           | Apply and catalog-verify the schema on an explicitly disposable PostgreSQL 18 database       |
 | `npm run db:scenarios`       | Replay all registered database scenarios on a disposable database                            |
+| `npm run db:seed`            | Load the deterministic synthetic ecosystem into the configured disposable database           |
 | `npm run db:migrate`         | Apply the append-only baseline migration after an explicit two-variable target confirmation  |
 | `npm run contracts:generate` | Regenerate the code-first OpenAPI document                                                   |
 | `npm run contracts:check`    | Fail on contract drift                                                                       |
@@ -46,7 +47,7 @@ Database commands use libpq variables documented in [.env.example](.env.example)
 
 - `apps/api`: HTTP host and composition root. This setup contains health operations only.
 - `apps/web`: isolated build-time consumer proving the Brentwood package contract; it is not an application screen.
-- `packages/database`: canonical imported model, compiler, SQL, migrations, and source evidence.
+- `packages/database`: one canonical model, compiler, SQL, initial migration and verification evidence.
 - `packages/contracts`: the canonical generated OpenAPI artifact.
 - `packages/sdk`: TypeScript types generated from OpenAPI plus the typed HTTP client.
 

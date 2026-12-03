@@ -6,7 +6,7 @@ The workspace pins Node 24.22.1 and npm 11.19.1 in the local/runtime metadata an
 
 ## Boundaries
 
-The monorepo uses npm workspaces and ESM. Backend code cannot import the Brentwood package because the dependency exists only in `apps/web`. The database remains a separately owned source tree under Becomuna, while contracts and SDK packages consume the API contract rather than implementation internals.
+The monorepo uses npm workspaces and ESM. Backend code cannot import the Brentwood package because the dependency exists only in `apps/web`. Becomuna owns the canonical database tree, while contracts and SDK packages consume the API contract rather than implementation internals.
 
 ## HTTP baseline
 
@@ -35,4 +35,4 @@ No production host, worker, queue, or deployment target is selected. The Fastify
 
 ## Verification
 
-Becomuna CI run [47064436804](https://github.com/bryanhkelly/becomuna/actions/runs/47064436804) is green on `244f7c04623bba46efd44661f3903afac747cf8a`. It completed deterministic installation, lint, format, strict typecheck, database generation and clean PostgreSQL 18.7 catalog checks, 16 registered scenario files with concurrency checks, production package builds, contract/SDK drift checks, two API tests, and the live generated-SDK smoke.
+Prior Becomuna run [47064436804](https://github.com/bryanhkelly/becomuna/actions/runs/47064436804) is green on the earlier imported source. The consolidated canonical database run must independently establish deterministic installation, PostgreSQL 18 catalog/migration/scenario/seed execution and all solution checks before this evidence is updated.

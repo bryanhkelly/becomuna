@@ -173,6 +173,57 @@ BEGIN
   END;
 END $$;
 
+INSERT INTO courses (id, publisher_id, title) VALUES
+  ('00000000-0000-4000-8000-0000000000c0', '00000000-0000-4000-8000-000000000001', 'Unadopted');
+INSERT INTO course_versions (id, course_id, revision, title, state, published_at) VALUES
+  ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c0', 1,
+   'Unadopted', 'published', '2026-02-01 00:00:00+00');
+INSERT INTO course_units (id, course_version_id, title, position) VALUES
+  ('00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-0000000000c1', 'Elsewhere', 1);
+INSERT INTO lessons (id, unit_id, title, position) VALUES
+  ('00000000-0000-4000-8000-0000000000c3', '00000000-0000-4000-8000-0000000000c2', 'Not this class', 1);
+INSERT INTO activities (id, lesson_id, title, kind, position, configuration) VALUES
+  ('00000000-0000-4000-8000-0000000000c4', '00000000-0000-4000-8000-0000000000c3', 'Outside primer', 'reading', 1, '{}');
+INSERT INTO learner_study_sessions (
+  id, class_enrollment_id, client_instance_id, started_at, last_activity_at, ended_at,
+  estimated_active_seconds, state
+) VALUES (
+  '00000000-0000-4000-8000-0000000000b4', '00000000-0000-4000-8000-000000000019',
+  '00000000-0000-4000-8000-0000000000b5',
+  '2026-06-01 12:00:00+00', '2026-06-01 12:00:00+00', '2026-06-01 12:00:00+00',
+  0, 'ended'
+);
+
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO learner_activity_events (
+      id, class_enrollment_id, activity_id, event_kind, occurred_at, payload, study_session_id, client_event_key
+    ) VALUES (
+      '00000000-0000-4000-8000-0000000000b6', '00000000-0000-4000-8000-000000000019',
+      '00000000-0000-4000-8000-000000000088', 'started', '2026-06-01 12:00:00+00', '{}',
+      '00000000-0000-4000-8000-0000000000b4', 'evt-no-auth'
+    );
+    RAISE EXCEPTION 'activity without an auth session was accepted';
+  EXCEPTION
+    WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%authenticated study session%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO learner_activity_events (
+      id, class_enrollment_id, activity_id, event_kind, occurred_at, payload, study_session_id, client_event_key
+    ) VALUES (
+      '00000000-0000-4000-8000-0000000000b7', '00000000-0000-4000-8000-000000000019',
+      '00000000-0000-4000-8000-0000000000c4', 'started', '2026-06-01 12:20:00+00', '{}',
+      '00000000-0000-4000-8000-000000000089', 'evt-foreign'
+    );
+    RAISE EXCEPTION 'activity outside the class curriculum was accepted';
+  EXCEPTION
+    WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%not in the class curriculum%' THEN RAISE; END IF;
+  END;
+END $$;
+
 INSERT INTO calendars (id, operation_id, name, timezone) VALUES
   ('00000000-0000-4000-8000-000000000090', '00000000-0000-4000-8000-000000000004', 'Harbor', 'America/Los_Angeles');
 INSERT INTO calendar_events (id, calendar_id, title, kind, starts_at, ends_at, state) VALUES
@@ -286,10 +337,46 @@ BEGIN
   IF due <> 20 THEN
     RAISE EXCEPTION 'outstanding balance is %', due;
   END IF;
-  UPDATE invoices SET state = 'void' WHERE id = '00000000-0000-4000-8000-00000000009c';
-  IF (SELECT invoice_state FROM invoice_lines WHERE id = '00000000-0000-4000-8000-00000000009d') <> 'void' THEN
+  BEGIN
+    UPDATE invoices SET state = 'void' WHERE id = '00000000-0000-4000-8000-00000000009c';
+    RAISE EXCEPTION 'void of an allocated invoice was accepted';
+  EXCEPTION
+    WHEN check_violation THEN
+      IF SQLERRM NOT LIKE '%void requires allocations to be reversed%' THEN RAISE; END IF;
+  END;
+END $$;
+
+INSERT INTO financial_obligations (
+  id, issuer_id, payer_person_id, payer_key, reference, description, amount, currency, state
+) VALUES (
+  '00000000-0000-4000-8000-0000000000b8', '00000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-00000000000b', 'person:00000000-0000-4000-8000-00000000000b',
+  'ob-void', 'Materials reprint', 30, 'USD', 'open'
+);
+INSERT INTO invoices (
+  id, issuer_id, payer_person_id, payer_key, currency, state, issued_at
+) VALUES (
+  '00000000-0000-4000-8000-0000000000b9', '00000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-00000000000b', 'person:00000000-0000-4000-8000-00000000000b',
+  'USD', 'issued', '2026-06-04 00:00:00+00'
+);
+INSERT INTO invoice_lines (
+  id, invoice_id, issuer_id, payer_key, invoice_state, description, amount, currency, obligation_id
+) VALUES (
+  '00000000-0000-4000-8000-0000000000ba', '00000000-0000-4000-8000-0000000000b9',
+  '00000000-0000-4000-8000-000000000001', 'person:00000000-0000-4000-8000-00000000000b',
+  'issued', 'Materials reprint', 30, 'USD', '00000000-0000-4000-8000-0000000000b8'
+);
+UPDATE invoices SET state = 'void' WHERE id = '00000000-0000-4000-8000-0000000000b9';
+
+DO $$
+DECLARE due numeric;
+BEGIN
+  IF (SELECT invoice_state FROM invoice_lines WHERE id = '00000000-0000-4000-8000-0000000000ba') <> 'void' THEN
     RAISE EXCEPTION 'voiding the invoice left the line issued';
   END IF;
+  SELECT outstanding INTO due FROM invoice_line_balance('00000000-0000-4000-8000-0000000000ba');
+  IF due <> 0 THEN RAISE EXCEPTION 'voided line outstanding is %', due; END IF;
 END $$;
 
 INSERT INTO invoices (
@@ -304,7 +391,7 @@ INSERT INTO invoice_lines (
 ) VALUES (
   '00000000-0000-4000-8000-0000000000a3', '00000000-0000-4000-8000-0000000000a2',
   '00000000-0000-4000-8000-000000000001', 'person:00000000-0000-4000-8000-00000000000b',
-  'issued', 'Materials reissued', 30, 'USD', '00000000-0000-4000-8000-00000000009b'
+  'issued', 'Materials reissued', 30, 'USD', '00000000-0000-4000-8000-0000000000b8'
 );
 
 INSERT INTO entity_refs (id, operation_id, kind) VALUES
@@ -413,8 +500,36 @@ BEGIN
   SELECT count(*) INTO n FROM auth_sessions;
   IF n <> 1 THEN RAISE EXCEPTION 'learner saw % auth sessions', n; END IF;
   SELECT count(*) INTO n FROM invoices;
-  IF n <> 3 THEN RAISE EXCEPTION 'learner saw % invoices', n; END IF;
+  IF n <> 4 THEN RAISE EXCEPTION 'learner saw % invoices', n; END IF;
   SELECT outstanding INTO due FROM becomuna_auth.invoice_balance('00000000-0000-4000-8000-0000000000a3');
   IF due <> 30 THEN RAISE EXCEPTION 'reissued balance is %', due; END IF;
 END $$;
 RESET ROLE;
+
+INSERT INTO permissions (id, code) VALUES
+  ('00000000-0000-4000-8000-0000000000bd', 'read_finance');
+INSERT INTO role_permissions (id, role_id, permission_id) VALUES
+  ('00000000-0000-4000-8000-0000000000c6', '00000000-0000-4000-8000-0000000000a5',
+   '00000000-0000-4000-8000-0000000000bd');
+INSERT INTO invoices (
+  id, issuer_id, payer_id, payer_key, currency, state, issued_at
+) VALUES (
+  '00000000-0000-4000-8000-0000000000bb', '00000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000002', 'org:00000000-0000-4000-8000-000000000002',
+  'USD', 'issued', '2026-06-05 00:00:00+00'
+);
+SET ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id', '00000000-0000-4000-8000-00000000000c', false);
+DO $$
+DECLARE n int;
+BEGIN
+  SELECT count(*) INTO n FROM invoices;
+  IF n <> 1 THEN RAISE EXCEPTION 'finance role saw % invoices', n; END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM invoices WHERE id = '00000000-0000-4000-8000-0000000000bb'
+  ) THEN
+    RAISE EXCEPTION 'finance role did not see the organization invoice';
+  END IF;
+END $$;
+RESET ROLE;
+DELETE FROM role_permissions WHERE id = '00000000-0000-4000-8000-0000000000c6';

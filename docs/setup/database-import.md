@@ -1,51 +1,50 @@
-# Database import and acceptance status
+# Database selection and consolidation
 
 ## Source selection
 
-The current `new-db/main` head was rechecked before import:
+| Item              | Evidence                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| Source repository | `bryanhkelly/new-db`                                                                        |
+| Branch            | `main`                                                                                      |
+| Previous source   | `488667ab9d31ce1b2e03f3ee466b2f12f35c95c0`                                                  |
+| Selected source   | `42d994c0d4cab9b2deacb8e3a7b39b8b82a51784`                                                  |
+| Source CI         | [run 47064205408](https://github.com/bryanhkelly/new-db/actions/runs/47064205408) — success |
+| Target PostgreSQL | 18                                                                                          |
 
-| Item                      | Evidence                                                                                    |
-| ------------------------- | ------------------------------------------------------------------------------------------- |
-| Source repository         | `bryanhkelly/new-db`                                                                        |
-| Branch                    | `main`                                                                                      |
-| Source SHA                | `488667ab9d31ce1b2e03f3ee466b2f12f35c95c0`                                                  |
-| Source CI                 | [run 47058397592](https://github.com/bryanhkelly/new-db/actions/runs/47058397592) — success |
-| Schema version            | V0.4.7                                                                                      |
-| Target PostgreSQL         | 18                                                                                          |
-| Destination import commit | `b666a764861486c6527642ae0fbddcd518394e3d`                                                  |
+The selected source is the latest verified `new-db/main` head. Its six-file delta was inspected
+before consolidation. It requires authenticated study sessions, curriculum-valid activities,
+forward-only activity clocks, invoice-void allocation rejection, zero balance for voided lines,
+and scoped organizational financial visibility.
 
-All 94 files in `packages/database` were compared byte-for-byte with the selected source tree. The import excluded `.git` only. No source script was adapted in the import commit.
+## Canonical paths
+
+Becomuna retains the selected model semantically, but removes source-history artifacts:
+
+- `packages/database/model/logical-model.json`
+- `packages/database/schema/schema.sql`
+- `packages/database/schema/compile_schema.py`
+- `packages/database/schema/migrations/0001-initial.sql`
+- `packages/database/schema/scenarios`
+
+Historical model versions, version deltas, baseline modeling, generated historical catalogs and
+the nested `new-db` workflow are not retained. Current coverage, access classification,
+lifecycle definitions and API contracts remain under canonical database paths.
 
 ## Integrity
 
-- Logical model SHA-256: `e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8`
-- Generated schema SHA-256: `1dcef954e385ac0535504b29f20afcd3d552a68d2426bf8bbc1d8bdb521944c0`
-- Source reports 400 tables, 3,004 columns, 47 triggers, and 38 forced-RLS tables.
-- `python packages/database/schema/compile_schema.py --check` passes locally.
-- The model remains authoritative; generated SQL is not independently edited.
+| Artifact                         | SHA-256                                                            |
+| -------------------------------- | ------------------------------------------------------------------ |
+| Selected source logical model    | `e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8` |
+| Selected source generated schema | `3b222904f400509731b68871c8216ae5675b4dd6a2068553c1ca4623e5b30192` |
+| Canonical logical model          | `e8eaed182ba0ae1599445882b3aba0d4a1025cc30fffb5c321c2b7e4b5c1d5dc` |
+| Canonical generated schema       | `836c2d4a0fcc87cd99226843bd77cba7efe7321cf3d4f040e3f7b03b627bf829` |
 
-The baseline migration is [0001-v047-baseline.sql](../../packages/database/schema/migrations/0001-v047-baseline.sql). Later migrations must be append-only and retain the schema compiler/model authority.
+The canonical model digest differs only because versioned source baseline metadata was removed.
+The migration stores and `db:migrate` verifies the canonical digests.
 
-## Verification completed
+## Acceptance boundary
 
-1. Current source main and matching successful source CI were inspected.
-2. The exact source revision was cloned and copied without file modifications.
-3. Every imported file hash was compared with the source copy.
-4. Local deterministic model-to-SQL verification passed.
-5. Becomuna CI run [47064436804](https://github.com/bryanhkelly/becomuna/actions/runs/47064436804) applied the schema to clean PostgreSQL 18.7, compared its catalog, and replayed all 16 registered SQL scenario files plus concurrency rejection checks.
-
-## Not accepted
-
-This is a provisional source import, not an accepted production database handoff. The source documentation explicitly states:
-
-- The database is not production-ready.
-- The remaining 362 non-protected tables require disposition and specific runtime contracts rather than a table-count shortcut.
-- School-day, formal-semester, conference, funding, launch, and impact-report scenarios remain un-replayed in the source gate summary.
-- Live Neon replay remains blocked on authorized libpq configuration.
-- The selected role and every sensitive table still require negative cross-tenant, revoked-access, and pooled-session-context acceptance.
-
-The clean CI database verifies the imported source checks, but it is not a live Neon or owner-acceptance result. No authorized database URL was available, so migration application, full policy review, pooled-runtime isolation, and live Neon verification remain unexecuted. The source still identifies scenarios and commercial/authorization decisions outside the registered replay.
-
-## Ownership and cutover
-
-`new-db` remains the source authority until owner/source handoff. No bidirectional synchronization exists. After explicit acceptance, future model/schema changes belong exclusively to Becomuna, the old repository can remain read-only, and the cutover must record the accepted source and destination SHAs.
+Clean PostgreSQL 18 catalog, migration, scenario, concurrency, seed, contract and solution checks
+are verification evidence. They do not by themselves establish production readiness. Live
+credentials, deployment roles, complete tenant isolation, external identity behavior and owner
+acceptance remain separate gates.

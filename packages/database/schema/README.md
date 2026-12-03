@@ -1,22 +1,22 @@
 # Executable schema
 
-`v0.4.7.sql` is the PostgreSQL implementation of [the V0.4.7 logical model](../model-v0.4.7/logical-model.json). `compile_schema.py` is the only writer. It appends `decisions.sql`, `integrity.sql`, and `security.sql` after the tables.
+`schema.sql` is the PostgreSQL implementation of [the canonical logical model](../model/logical-model.json). `compile_schema.py` is the only writer. It appends `decisions.sql`, `integrity.sql`, and `security.sql` after the tables.
 
-`verify_schema.py` recompiles, refuses a drift, and compares the catalog, including check expressions, exclusion expressions, partial-index predicates, ordinary indexes, the intended triggers, and the 38 `learner_record` policies. It drops a database only when `BECOMUNA_DISPOSABLE=1` and the name is `becomuna_v047` or `becomuna_test_*`.
+`verify_schema.py` recompiles, refuses drift, and compares the catalog, including check expressions, exclusion expressions, partial-index predicates, ordinary indexes, the intended triggers, and the 38 `learner_record` policies. It drops a database only when `BECOMUNA_DISPOSABLE=1` and the name is `becomuna_canonical` or `becomuna_test_*`.
 
 `run_scenarios.py` applies that schema to `becomuna_test_core` and runs all registered SQL scenario files, followed by the concurrent-transaction checks in `concurrency_scenarios.py`.
 
 The supported acceptance target is PostgreSQL 18. GitHub Actions uses `postgres:18`. The verifier expects 400 tables, 47 triggers and 38 forced-RLS tables. RLS coverage is deliberately classified by sensitivity rather than used as a table-count target.
 
 ```bash
-python3 schema/compile_schema.py --check
-BECOMUNA_DISPOSABLE=1 python3 schema/verify_schema.py
-BECOMUNA_DISPOSABLE=1 python3 schema/run_scenarios.py
+npm run db:verify
+BECOMUNA_DISPOSABLE=1 npm run db:apply
+BECOMUNA_DISPOSABLE=1 npm run db:scenarios
 ```
 
 `participation_decision(person, class, at)`, `registration_availability(person, class, at)`, and `session_status(session, at)` return `allowed`, `code`, and `detail`. `invoice_line_balance(line)` returns `line_amount`, `allocated`, and `outstanding`. A denial names the failing gate. The actor GUC is `becomuna.actor_person_id`. `becomuna_app` is the non-owner role used to read the protected rows.
 
-An auth session is usable only while it is unrevoked and the time is from `authenticated_at` through `expires_at`. An active study session requires that auth session, and the session actor must be the enrolled person. Activity events sit inside the study interval and cannot follow session expiry or revocation. Recording an event advances study `last_activity_at` and auth `last_activity_at`; neither clock moves backward or past expiry. Revoking the auth session ends its open context and its active study sessions. Attendance is accepted only while the class session is `in_progress` or `completed`. Voiding an invoice voids its lines in the same statement; the payer foreign key is deferrable for that statement only.
+An auth session is usable only while the account and self grant are effective, the session is unrevoked, and the time is from `authenticated_at` through `expires_at`. A registered device also has to satisfy its site policy, including the idle limit. Activity events require an authenticated study session and an activity in the curriculum adopted for that class. Recording an event advances both clocks only forward. Voiding an invoice is rejected while a line still has a net allocation. A void with no allocation voids the lines in the same statement, and the voided line's outstanding balance is zero. A payer reads their own invoices. An organization invoice is visible to a `read_finance` role scoped to the issuer or payer. `token_digest` is not granted to the application role.
 
 The seat claim function is a database-owner/trusted-service operation (no public execute grant). It locks the Class and offer, converts the unexpired class-specific hold atomically, pins the resulting enrollment, and supports retry with the same enrollment identifier. It is not an application authorization boundary. Deployment-wide offers, entitlement checks at claim, and role-based access remain separate work. Managed-device status now checks effective device policy and idle expiry. Ending a running delivery closes its device connections automatically.
 

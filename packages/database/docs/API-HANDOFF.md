@@ -2,10 +2,10 @@
 
 ## Accepted database baseline
 
-- Logical source: `model-v0.4.7/logical-model.json`
-- Executable source: `schema/v0.4.7.sql`
+- Logical source: `model/logical-model.json`
+- Executable source: `schema/schema.sql`
 - Generator: `schema/compile_schema.py`
-- Migration baseline: `schema/migrations/0001-v047-baseline.sql`
+- Migration baseline: `schema/migrations/0001-initial.sql`
 - Synthetic seed: `schema/seed_synthetic_ecosystem.sql`
 - Canonical runtime namespace: `public`
 - Authorization namespace: `becomuna_auth`

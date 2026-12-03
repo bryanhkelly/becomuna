@@ -19,7 +19,7 @@ The following was observed through GitHub on December 2, 2026. These are discove
 
 | Repository | Observed revision / status | Purpose |
 |---|---|---|
-| [`bryanhkelly/new-db`](https://github.com/bryanhkelly/new-db) | [`583dfb7af0407b61f7c32621310dc6f896c5b8ed`](https://github.com/bryanhkelly/new-db/commit/583dfb7af0407b61f7c32621310dc6f896c5b8ed), V0.4.7 candidate | Database source to transfer |
+| [`bryanhkelly/new-db`](https://github.com/bryanhkelly/new-db) | [`42d994c0d4cab9b2deacb8e3a7b39b8b82a51784`](https://github.com/bryanhkelly/new-db/commit/42d994c0d4cab9b2deacb8e3a7b39b8b82a51784), verified source CI | Database source transferred and consolidated |
 | [`bryanhkelly/design-system`](https://github.com/bryanhkelly/design-system) | [`c47d407dab84e714c7955c5b8bf28b51920da61a`](https://github.com/bryanhkelly/design-system/commit/c47d407dab84e714c7955c5b8bf28b51920da61a), Brentwood V1 alpha | Independent presentation package; owner will rename repo |
 | [`bryanhkelly/can-os`](https://github.com/bryanhkelly/can-os) | Historical functional reference; Brentwood README cites `e8a513cded5e3140551f92e2ef464444b49f3324` as its source baseline | Product requirements and comparison only |
 | `bryanhkelly/becomuna` | Proposed target; GitHub returned not found during discovery | New primary solution |
@@ -29,8 +29,8 @@ The two existing source repositories were confirmed private with `main` as the d
 
 ### Known open acceptance conditions
 
-- `new-db` README identifies V0.4.7, 397 tables, 2,977 columns and incomplete RLS. Recent agent feedback reports 2,978 observed columns and 38 protected tables rather than the README's 18. Treat counts as unresolved until regenerated from the exact selected revision and deployed catalog. Do not substitute missing grants for a tenant authorization design.
-- The database README records PostgreSQL 16 verification and outstanding school-day, formal-semester, conference, funding, launch and impact-report replay. Prior agent feedback identifies Neon PostgreSQL 18 and a CI SQL/model mismatch; verify actual target version and fresh green checks, rather than assuming these are fixed.
+- The selected model and fresh generated catalog contain 400 tables, 3,004 columns and 38 protected tables. PostgreSQL 18 is the supported target. The remaining 362 tables are not established as tenant-isolated by a table count.
+- The consolidated Becomuna verification covers all 16 registered SQL scenarios and concurrency checks. Outstanding live-environment, complete authorization and external-provider acceptance remains documented rather than treated as a catalog or CI shortcut.
 - Brentwood's README describes an alpha candidate and non-reporting integration readiness; visual signoff and analytics/intelligence acceptance remain open. Its package is currently private, `@becomuna/brentwood@1.0.0-alpha.1`, with Node `>=24 <25` and React/React DOM peers `^19.2.0`. Do not claim stable `1.0.0` or a whole-system lock without the appropriate acceptance.
 - The source integration document contains a local V1 candidate pin and an older green artifact using the retired package name `@becomuna/design-system`. Do not confuse them or use the older package as the new V1 dependency. Select the exact green V1 tarball with current package name, provenance and checksum.
 
@@ -45,7 +45,7 @@ Source documentation: [database README](https://github.com/bryanhkelly/new-db/bl
 | API, authorization, domain logic, persistence, generated SDK, application, reporting semantics | Becomuna | One canonical HTTP API and generated SDK |
 | Existing CAN OS | Historical reference | Read-only; no legacy migrations or compatibility layer |
 
-`new-db` remains the database authoring authority until the baseline is accepted and the cutover is documented. After cutover, all model and schema changes occur in Becomuna. The old database repo may remain available as a read-only historical reference; archive only with owner approval. Do not create bidirectional synchronization, a runtime git submodule for the database, or parallel schema definitions. Brentwood remains independently maintained, and Becomuna consumes it one-way. Backend packages must never import Brentwood or React UI components.
+The selected revision is now an audited source input. Becomuna owns the canonical model, schema, compiler and subsequent changes; `new-db` remains historical source evidence. Do not create bidirectional synchronization, a runtime git submodule for the database, or parallel schema definitions. Brentwood remains independently maintained, and Becomuna consumes it one-way. Backend packages must never import Brentwood or React UI components.
 
 ## 4. Target solution layout
 
@@ -100,10 +100,10 @@ Retain the database's internal relative paths when importing; adapt the root com
 
 ### B1. Select and verify the source
 
-Inspect latest `new-db/main` and the current accepted candidate. For V0.4.7 the known paths include:
+The selected `new-db/main` revision is consolidated at canonical paths:
 
-- `model-v0.4.7/logical-model.json`, associated decisions, deltas and validation evidence;
-- `schema/v0.4.7.sql`, `schema/compile_schema.py`, verification tooling, database functions, triggers and RLS;
+- `model/logical-model.json`, decisions and validation evidence;
+- `schema/schema.sql`, `schema/compile_schema.py`, verification tooling, database functions, triggers and RLS;
 - `schema/scenarios/` and cumulative scenario/acceptance documentation;
 - `coverage/legacy-catalog.json`, `coverage/LEGACY-COVERAGE-MATRIX.csv`, `coverage/CAPABILITY-COVERAGE.md`, `coverage/COVERAGE-GAPS.md`, `coverage/BUSINESS-VERB-COVERAGE.md`, and `coverage/RETIREMENT-REGISTER.md`.
 

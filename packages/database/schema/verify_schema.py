@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Apply schema/v0.4.7.sql to a disposable database and compare the catalog.
+"""Apply schema/schema.sql to a disposable database and compare the catalog.
 
-The database name must be becomuna_v047 or becomuna_test_*. The script drops
+The database name must be becomuna_canonical or becomuna_test_*. The script drops
 and recreates it only when BECOMUNA_DISPOSABLE=1 is set. It refuses postgres,
 template0, and template1.
 
@@ -38,7 +38,7 @@ TYPE_SQL = {
 }
 
 FORBIDDEN = {"postgres", "template0", "template1"}
-DISPOSABLE = re.compile(r"^becomuna_(v047|test_[a-z0-9_]+)$")
+DISPOSABLE = re.compile(r"^becomuna_(canonical|test_[a-z0-9_]+)$")
 PROTECTED = {
     "person_operation_profiles",
     "enrollments",
@@ -135,7 +135,7 @@ def assert_disposable(database: str) -> None:
         raise SystemExit("refusing to drop a database without BECOMUNA_DISPOSABLE=1")
     if database in FORBIDDEN or not DISPOSABLE.match(database):
         raise SystemExit(
-            f"refusing database name {database}; use becomuna_v047 or becomuna_test_*"
+            f"refusing database name {database}; use becomuna_canonical or becomuna_test_*"
         )
 
 
@@ -243,9 +243,9 @@ def main() -> None:
     model = json.loads(model_bytes)
     sql = compile_sql(model, model_bytes)
     if not SQL_PATH.exists() or SQL_PATH.read_text() != sql:
-        raise SystemExit("schema/v0.4.7.sql does not match the logical model; run compile_schema.py --write")
+        raise SystemExit("schema/schema.sql does not match the logical model; run compile_schema.py --write")
 
-    database = os.environ.get("BECOMUNA_DATABASE", "becomuna_v047")
+    database = os.environ.get("BECOMUNA_DATABASE", "becomuna_canonical")
     assert_disposable(database)
 
     maintenance = os.environ.get("PGDATABASE", "postgres")
@@ -322,7 +322,8 @@ WHERE n.nspname IN ('public', 'becomuna_auth')
     'enforce_study_session_auth', 'enforce_activity_event', 'advance_activity_clocks',
     'enforce_session_activity_order', 'end_session_activity', 'enforce_attendance_session',
     'defer_invoice_void', 'void_invoice_lines',
-    'can_read_learner', 'can_read_subject'
+    'can_read_learner', 'can_read_subject', 'can_read_invoice',
+    'can_read_obligation'
   )
 ORDER BY 1;
 
@@ -499,6 +500,8 @@ WHERE extname = 'btree_gist';
         "public.void_invoice_lines",
         "becomuna_auth.can_read_learner",
         "becomuna_auth.can_read_subject",
+        "becomuna_auth.can_read_invoice",
+        "becomuna_auth.can_read_obligation",
     }
     if functions != expected_functions:
         raise SystemExit(f"function mismatch: {sorted(functions)}")
@@ -507,7 +510,7 @@ WHERE extname = 'btree_gist';
 
     column_count = sum(len(table["columns"]) for table in expected_tables.values())
     print(
-        "applied schema/v0.4.7.sql "
+        "applied schema/schema.sql "
         f"tables={len(tables)} columns={column_count} "
         f"partial_uniques={len(partials)} triggers={len(triggers)} "
         f"row_level_security={len(PROTECTED)} production_ready=false"
