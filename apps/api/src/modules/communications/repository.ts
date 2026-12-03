@@ -128,3 +128,14 @@ export function cancelCampaign(
     [organizationId, campaignId],
   );
 }
+
+export function invalidateCancelledBookingNotification(
+  sql: Sql,
+  input: { bookingId: string; notificationId: string },
+) {
+  return sql.query<{ id: string; state: 'archived' }>(
+    `SELECT notification_id AS id, notification_state AS state
+       FROM becomuna_auth.invalidate_cancelled_booking_notification($1, $2)`,
+    [input.bookingId, input.notificationId],
+  );
+}
