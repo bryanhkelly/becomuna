@@ -179,52 +179,7 @@ BEGIN
     RAISE EXCEPTION 'Verified email sender unavailable' USING ERRCODE = '42501';
   END IF;
 
-  -- Count unique eligible normalized destinations before any recipient insert.
-  WITH eligible AS (
-    SELECT DISTINCT lower(btrim(p.contact_value)) AS destination
-    FROM public.campaign_list_members lm
-    JOIN public.prospects p ON p.id = lm.prospect_id
-    WHERE lm.list_id = p_list AND p.owner_id = p_organization
-      AND p.status <> 'closed'
-      AND p.person_id IS NOT NULL
-      AND p.contact_kind = 'email'
-      AND length(p.contact_value) <= 254
-      AND btrim(p.contact_value) ~* '^[^[:space:]@]+@[^[:space:]@]+[.][[:alpha:]]{2,63}$'
-      AND EXISTS (
-        SELECT 1 FROM public.person_contacts pc
-        WHERE pc.person_id = p.person_id
-          AND pc.kind = 'email'
-          AND lower(btrim(pc.value)) = lower(btrim(p.contact_value))
-          AND pc.verified_at IS NOT NULL
-      )
-      AND EXISTS (
-        SELECT 1 FROM public.communication_preferences pref
-        WHERE pref.person_id = p.person_id AND pref.channel = 'email'
-          AND pref.purpose = 'marketing' AND pref.state = 'opted_in'
-      )
-      AND EXISTS (
-        SELECT 1 FROM public.consents c
-        JOIN public.consent_scopes cs ON cs.id = c.consent_scope_id
-        WHERE c.subject_id = p.person_id
-          AND c.purpose = 'marketing' AND cs.purpose = 'marketing'
-          AND cs.controller_id = p_organization
-          AND c.decision = 'granted' AND c.is_current
-          AND c.recorded_at <= now()
-          AND (c.expires_at IS NULL OR c.expires_at > now())
-      )
-      AND NOT EXISTS (
-        SELECT 1 FROM public.contact_suppressions sup
-        WHERE sup.organization_id = p_organization
-          AND sup.channel = 'email'
-          AND lower(btrim(sup.address)) = lower(btrim(p.contact_value))
-      )
-    LIMIT 1001
-  )
-  SELECT count(*)::integer INTO v_total FROM eligible;
-  IF v_total < 1 OR v_total > 1000 THEN
-    RAISE EXCEPTION 'Eligible recipient count out of range' USING ERRCODE = '23514';
-  END IF;
-
+  -- Freeze one statement snapshot. The reported count MUST match inserted rows.
   INSERT INTO public.campaign_recipients (
     id, campaign_id, prospect_id, address, normalized_destination
   )
@@ -271,7 +226,12 @@ BEGIN
           AND lower(btrim(sup.address)) = lower(btrim(p.contact_value))
       )
     ORDER BY lower(btrim(p.contact_value)), p.id
-  ) eligible;
+  ) eligible
+  LIMIT 1001;
+  GET DIAGNOSTICS v_total = ROW_COUNT;
+  IF v_total < 1 OR v_total > 1000 THEN
+    RAISE EXCEPTION 'Eligible recipient count out of range' USING ERRCODE = '23514';
+  END IF;
 
   UPDATE public.campaigns c
   SET state = 'scheduled', scheduled_at = p_scheduled_at
