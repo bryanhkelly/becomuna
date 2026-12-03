@@ -126,6 +126,41 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
         request.params.taskId,
       ),
   );
+  app.put<{
+    Params: LaunchScope & { launchId: string; taskId: string };
+    Body: { assigneeId: string | null; expectedAssigneeId: string | null };
+  }>(
+    base + '/:launchId/tasks/:taskId/assignee',
+    {
+      schema: {
+        operationId: 'assignLaunchTask',
+        tags,
+        security,
+        params: record({ ...scope, launchId: uuidSchema, taskId: uuidSchema }),
+        body: record({
+          assigneeId: { ...uuidSchema, nullable: true },
+          expectedAssigneeId: { ...uuidSchema, nullable: true },
+        }),
+        response: {
+          200: record({
+            id: uuidSchema,
+            state: { type: 'string' },
+            title,
+            assigneeId: { ...uuidSchema, nullable: true },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.assignTask(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.launchId,
+        request.params.taskId,
+        request.body,
+      ),
+  );
   app.get<{
     Params: LaunchScope & { launchId: string };
     Querystring: { limit?: number; cursor?: string };
