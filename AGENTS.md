@@ -8,3 +8,5 @@ The API foundation in `docs/api/foundation/` is the current backend standard. `d
 - Activate demand-driven components through the component registry when a real business consumer exists; unactivated components remain unregistered.
 - WS-00 owns migration allocation and application to primary `becomuna_v1`. Verify on an approved isolated target first and use the existing migration runner with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`.
 - Disposable tests require `BECOMUNA_DISPOSABLE=1`.
+
+- For WS-03 through WS-08, read `docs/api/workstreams/00-EXECUTION-AND-COORDINATION.md` and the relevant `ws-XX/DIRECTIVE.md`. WS-00 serializes shared integration, not independent domain development.
