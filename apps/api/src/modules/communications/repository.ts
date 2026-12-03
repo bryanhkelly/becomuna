@@ -40,3 +40,54 @@ export function markRead(sql: Sql, notificationId: string) {
     [notificationId],
   );
 }
+
+export interface CampaignRow extends QueryResultRow {
+  id: string;
+  owner_id: string;
+  sender_id: string;
+  title: string;
+  state: 'draft' | 'scheduled' | 'sending' | 'completed' | 'cancelled';
+  scheduled_at: Date | null;
+  created_at: Date;
+}
+
+export function createDraftCampaign(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    campaignId: string;
+    senderId: string;
+    title: string;
+  },
+) {
+  return sql.query<{ campaign_id: string; campaign_state: string }>(
+    `SELECT campaign_id, campaign_state
+       FROM becomuna_auth.create_draft_campaign($1, $2, $3, $4)`,
+    [input.organizationId, input.campaignId, input.senderId, input.title],
+  );
+}
+
+export function listCampaigns(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<CampaignRow>(
+    `SELECT id, owner_id, sender_id, title, state, scheduled_at, created_at
+       FROM becomuna_auth.organization_campaigns($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function campaignDetail(
+  sql: Sql,
+  organizationId: string,
+  campaignId: string,
+) {
+  return sql.query<CampaignRow>(
+    `SELECT id, owner_id, sender_id, title, state, scheduled_at, created_at
+       FROM becomuna_auth.organization_campaign_detail($1, $2)`,
+    [organizationId, campaignId],
+  );
+}
