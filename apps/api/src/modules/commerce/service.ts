@@ -1,5 +1,6 @@
 import type { Database } from '../../foundation/database.js';
-import { withPrincipal } from '../../foundation/context.js';
+import { requireCommandAttribution, withPrincipal } from '../../foundation/context.js';
+import { deterministicId } from '../../foundation/identity.js';
 import { ApiError } from '../../foundation/errors.js';
 import {
   decodeCursor,
@@ -16,6 +17,40 @@ function money(value: string): string {
 
 export function createCommerceService(database: Database) {
   return {
+    submitPersonalPurchase(
+      credential: string,
+      body: { deploymentId: string; priceId: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-purchase', principal.actorPersonId, body.idempotencyKey,
+        ]);
+        const result = await repository.submitPersonalPurchase(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          deploymentId: body.deploymentId,
+          priceId: body.priceId,
+          orderId: deterministicId(['ws08-order', requestId]),
+          lineId: deterministicId(['ws08-line', requestId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          orderId: row.order_id,
+          lineId: row.line_id,
+          offeringVersionId: row.offering_version_id,
+          priceId: row.price_id,
+          currency: row.currency,
+          unitAmount: money(row.unit_amount),
+          quantity: row.quantity,
+          state: row.state,
+        };
+      });
+    },
     entitlements(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
