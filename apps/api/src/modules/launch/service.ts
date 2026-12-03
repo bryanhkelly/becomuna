@@ -222,6 +222,55 @@ export function createLaunchService(database: Database) {
         };
       });
     },
+    launchReadiness(
+      credential: string,
+      scope: repository.LaunchScope,
+      launchId: string,
+    ) {
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireScope(principal, scope);
+        const row = one((await repository.launchReadiness(sql, scope, launchId)).rows);
+        return {
+          id: row.id,
+          state: row.state,
+          totalTasks: row.total_tasks,
+          completedTasks: row.completed_tasks,
+          blockedTasks: row.blocked_tasks,
+          nextTaskId: row.next_task_id,
+        };
+      });
+    },
+    listRequirementEvaluations(
+      credential: string,
+      scope: repository.LaunchScope,
+      versionId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireScope(principal, scope);
+        const limit = limitOf(query.limit);
+        const after = query.cursor ? decodeCursor(query.cursor) : null;
+        const result = await repository.listRequirementEvaluations(
+          sql,
+          scope,
+          versionId,
+          limit + 1,
+          after,
+        );
+        const page = pageOf(result.rows, limit, (item) => item.id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.id,
+            requirementVersionId: row.requirement_version_id,
+            subjectId: row.subject_id,
+            actorId: row.actor_id,
+            state: row.state,
+            evaluatedAt: row.evaluated_at.toISOString(),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
     listTasks(
       credential: string,
       scope: repository.LaunchScope,
