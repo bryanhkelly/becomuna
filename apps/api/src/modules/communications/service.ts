@@ -18,7 +18,7 @@ export function createCommunicationsService(database: Database) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
       return withPrincipal(database, credential, true, async (sql) => {
-        const result = await repository.listNotifications(sql, limit + 1, after);
+          const result = await repository.listNotifications(sql, limit + 1, after);
         const page = pageOf(result.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
@@ -38,22 +38,22 @@ export function createCommunicationsService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-        requireCommandAttribution(principal);
-        // The scoped DB command must independently verify the current booked
-        // state and booking authority; actorPersonId is from the signed session.
-        const notificationId = deterministicId([
-          'ws07-conference-booking-notification-v1',
-          bookingId,
-          principal.actorPersonId,
-        ]);
-        const result = await repository.enqueueConferenceBooking(sql, {
-          bookingId,
-          notificationId,
-        });
-        return {
-          notificationId: result.rows[0]?.id ?? notificationId,
-          state: result.rows[0]?.state ?? 'unread',
-        };
+          requireCommandAttribution(principal);
+          // The scoped DB command must independently verify the current booked
+          // state and booking authority; actorPersonId is from the signed session.
+          const notificationId = deterministicId([
+            'ws07-conference-booking-notification-v1',
+            bookingId,
+            principal.actorPersonId,
+          ]);
+          const result = await repository.enqueueConferenceBooking(sql, {
+            bookingId,
+            notificationId,
+          });
+          return {
+            notificationId: result.rows[0]?.id ?? notificationId,
+            state: result.rows[0]?.state ?? 'unread',
+          };
         },
       );
     },
@@ -64,8 +64,8 @@ export function createCommunicationsService(database: Database) {
         false,
         async (sql, principal) => {
         requireCommandAttribution(principal);
-        await repository.markRead(sql, notificationId);
-        return { notificationId, state: 'read' as const };
+          await repository.markRead(sql, notificationId);
+          return { notificationId, state: 'read' as const };
         },
       );
     },
