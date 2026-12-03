@@ -129,6 +129,32 @@ export function createLaunchService(database: Database) {
         return one(result.rows);
       });
     },
+    assignTask(
+      credential: string,
+      scope: repository.LaunchScope,
+      launchId: string,
+      taskId: string,
+      body: { assigneeId: string | null; expectedAssigneeId: string | null },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireScope(principal, scope);
+        const result = await repository.assignTask(
+          sql,
+          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
+          launchId,
+          taskId,
+          body.assigneeId,
+          body.expectedAssigneeId,
+        );
+        const row = one(result.rows);
+        return {
+          id: row.id,
+          state: row.state,
+          title: row.title,
+          assigneeId: row.assignee_id,
+        };
+      });
+    },
     listTasks(
       credential: string,
       scope: repository.LaunchScope,
