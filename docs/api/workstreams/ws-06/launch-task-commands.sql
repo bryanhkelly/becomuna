@@ -181,3 +181,41 @@ REVOKE ALL ON FUNCTION becomuna_auth.ws06_add_task_dependency(uuid,text,uuid,uui
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_complete_task(uuid,text,uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_add_task_dependency(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_complete_task(uuid,text,uuid,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_assign_task(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_launch uuid, p_task uuid, p_assignee uuid, p_expected_assignee uuid
+) RETURNS TABLE(id uuid, state text, title text, assignee_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE target uuid; existing work_tasks%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  target := becomuna_auth.ws06_launch_scope(p_organization, p_operation, p_site);
+  PERFORM 1 FROM launch_workflows w WHERE w.id = p_launch AND w.owner_id = p_organization
+    AND w.operation_id = p_operation AND w.site_id = p_site FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'launch not found' USING ERRCODE = '42501'; END IF;
+  SELECT * INTO existing FROM work_tasks t WHERE t.id = p_task AND t.launch_id = p_launch
+    AND t.scope_id = target FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'task not found' USING ERRCODE = '42501'; END IF;
+  IF p_assignee IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM role_assignments ra WHERE ra.person_id = p_assignee
+      AND ra.revoked_at IS NULL AND ra.valid_from <= now()
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND becomuna_auth.scope_covers(ra.scope_id, target)
+  ) THEN RAISE EXCEPTION 'assignee not in scope' USING ERRCODE = '23514'; END IF;
+  IF existing.assignee_id IS DISTINCT FROM p_assignee THEN
+    IF existing.assignee_id IS DISTINCT FROM p_expected_assignee THEN
+      RAISE EXCEPTION 'revision conflict' USING ERRCODE = '40001';
+    END IF;
+    IF existing.state NOT IN ('pending','in_progress','blocked')
+      OR NOT EXISTS (SELECT 1 FROM launch_workflows w WHERE w.id = p_launch AND w.state IN ('draft','in_progress')) THEN
+      RAISE EXCEPTION 'task is closed' USING ERRCODE = '23514';
+    END IF;
+    UPDATE work_tasks t SET assignee_id = p_assignee WHERE t.id = p_task RETURNING * INTO existing;
+  END IF;
+  RETURN QUERY SELECT existing.id, existing.state, existing.title, existing.assignee_id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_assign_task(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_assign_task(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid) TO becomuna_app;
