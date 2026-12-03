@@ -243,3 +243,23 @@ export function allocatePersonalPurchasePayment(
     ],
   );
 }
+
+export function fulfillPaidPersonalPurchase(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    orderId: string;
+    entitlementId: string;
+    fulfillmentId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<FulfillmentRow>(
+    `SELECT order_id, line_id, entitlement_id, fulfillment_id, offering_version_id, state
+     FROM becomuna_auth.fulfill_paid_personal_purchase($1,$2,$3,$4,$5,$6)`,
+    [input.sessionId, input.digest, input.orderId, input.entitlementId,
+      input.fulfillmentId, input.requestId],
+  );
+}
+
