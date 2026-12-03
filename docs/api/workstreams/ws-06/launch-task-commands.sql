@@ -219,3 +219,80 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_assign_task(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_assign_task(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+-- Initial site requirement definition and immutable first published version.
+-- Organization-wide authoring is intentionally distinct from site evaluation.
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_publish_requirement(
+  p_session uuid, p_digest text, p_organization uuid, p_requirement uuid,
+  p_version uuid, p_code text, p_title text, p_criterion text
+) RETURNS TABLE(id uuid, version_id uuid, state text, revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE existing requirements%ROWTYPE; v requirement_versions%ROWTYPE;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  PERFORM becomuna_auth.require_manager(p_organization);
+  IF p_code IS NULL OR p_code !~ '^[a-z][a-z0-9_-]{1,79}$'
+    OR p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 200
+    OR p_criterion IS NULL OR char_length(btrim(p_criterion)) NOT BETWEEN 1 AND 2000 THEN
+    RAISE EXCEPTION 'invalid requirement' USING ERRCODE = '23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws06:requirement:' || p_organization::text || ':' || p_code, 0));
+  SELECT * INTO existing FROM requirements r WHERE r.id = p_requirement;
+  IF FOUND THEN
+    SELECT * INTO v FROM requirement_versions rv WHERE rv.id = p_version AND rv.requirement_id = p_requirement;
+    IF existing.owner_id IS DISTINCT FROM p_organization OR existing.code IS DISTINCT FROM p_code
+      OR existing.title IS DISTINCT FROM btrim(p_title) OR v.id IS NULL
+      OR v.criteria IS DISTINCT FROM jsonb_build_object('description', btrim(p_criterion)) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = '23505';
+    END IF;
+  ELSE
+    INSERT INTO requirements(id,owner_id,code,title)
+      VALUES(p_requirement,p_organization,p_code,btrim(p_title)) RETURNING * INTO existing;
+    INSERT INTO requirement_versions(id,requirement_id,revision,criteria,state)
+      VALUES(p_version,p_requirement,1,jsonb_build_object('description',btrim(p_criterion)),'published')
+      RETURNING * INTO v;
+  END IF;
+  RETURN QUERY SELECT existing.id,v.id,v.state,v.revision;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_evaluate_requirement(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_version uuid, p_id uuid, p_state text
+) RETURNS TABLE(id uuid, requirement_version_id uuid, subject_id uuid, state text, actor_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE target uuid; actor uuid; existing requirement_evaluations%ROWTYPE;
+BEGIN
+  actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  target := becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  -- Only organization managers can make this manual review decision.
+  PERFORM becomuna_auth.require_manager(p_organization);
+  IF NOT EXISTS (SELECT 1 FROM requirement_versions v JOIN requirements r ON r.id=v.requirement_id
+    WHERE v.id=p_version AND r.owner_id=p_organization) THEN
+    RAISE EXCEPTION 'requirement not found' USING ERRCODE='42501';
+  END IF;
+  IF p_state IS NULL OR p_state NOT IN ('pending','unsatisfied') THEN
+    RAISE EXCEPTION 'positive decisions require evidence review' USING ERRCODE='23514';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws06:evaluation:' || target::text || ':' || p_version::text,0));
+  SELECT * INTO existing FROM requirement_evaluations e WHERE e.id=p_id;
+  IF FOUND THEN
+    IF existing.requirement_version_id IS DISTINCT FROM p_version OR existing.subject_id IS DISTINCT FROM target
+      OR existing.actor_id IS DISTINCT FROM actor OR existing.state IS DISTINCT FROM p_state THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE='23505';
+    END IF;
+  ELSE
+    IF NOT EXISTS (SELECT 1 FROM requirement_versions v WHERE v.id=p_version AND v.state='published') THEN
+      RAISE EXCEPTION 'requirement is not published' USING ERRCODE='23514';
+    END IF;
+    INSERT INTO requirement_evaluations(id,requirement_version_id,subject_id,actor_id,state,evaluated_at)
+      VALUES(p_id,p_version,target,actor,p_state,clock_timestamp()) RETURNING * INTO existing;
+  END IF;
+  RETURN QUERY SELECT existing.id,existing.requirement_version_id,existing.subject_id,existing.state,existing.actor_id;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_publish_requirement(uuid,text,uuid,uuid,uuid,text,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_evaluate_requirement(uuid,text,uuid,uuid,uuid,uuid,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_publish_requirement(uuid,text,uuid,uuid,uuid,text,text,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_evaluate_requirement(uuid,text,uuid,uuid,uuid,uuid,uuid,text) TO becomuna_app;
