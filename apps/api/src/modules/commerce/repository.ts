@@ -146,3 +146,31 @@ export function submitPersonalPurchase(
     ],
   );
 }
+
+export interface FulfillmentRow extends QueryResultRow {
+  order_id: string;
+  line_id: string;
+  entitlement_id: string;
+  fulfillment_id: string;
+  offering_version_id: string;
+  state: string;
+}
+
+export function fulfillFreePersonalPurchase(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    orderId: string;
+    entitlementId: string;
+    fulfillmentId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<FulfillmentRow>(
+    `SELECT order_id, line_id, entitlement_id, fulfillment_id, offering_version_id, state
+     FROM becomuna_auth.fulfill_free_personal_purchase($1,$2,$3,$4,$5,$6)`,
+    [input.sessionId, input.digest, input.orderId, input.entitlementId,
+      input.fulfillmentId, input.requestId],
+  );
+}
