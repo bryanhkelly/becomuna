@@ -39,7 +39,7 @@ receive table grants or `BYPASSRLS`.
 | Publish offering | `becomuna_auth.publish_offering` | registrar write_catalog on the operation | idempotency key plus operation |
 | Deploy offering | `becomuna_auth.deploy_offering` | registrar write_catalog; published offering | key plus offering version |
 | Place class | `becomuna_auth.place_class` | approved operating authorization | key plus deployment and session index |
-| Set registration | `becomuna_auth.set_registration` | registrar; one window per class | class id, not the request key |
+| Set registration | `becomuna_auth.set_registration_command` | registrar; one window per class | durable command id; exact replay returns saved result |
 | Enroll class | `becomuna_auth.enroll_class` | learner or registrar; open window | key plus class and person |
 | Claim reserved seat | `becomuna_auth.claim_reserved_seat` | holder of the reservation | reservation plus claim id |
 | Author and publish curriculum | `becomuna_auth.author_curriculum`, `review_curriculum`, `publish_curriculum` | registrar, authored structure, approved review, and an active instruction grant | key plus operation and course version |
@@ -117,3 +117,7 @@ and replay keys.
 ## Live Neon development target
 
 Use `becomuna_v1` in the `becomuna-v2-db` Neon project, not either older database. Connect as `becomuna_api_runtime` and use transaction-local `SET LOCAL ROLE becomuna_app` and verified actor assertion. The owner is migration-only. Configure the runtime connection string as a secret; never commit it. See [PROVENANCE.md](../PROVENANCE.md) for actual execution evidence and outstanding acceptance gates.
+
+## WS-02 corrective contracts
+
+`assert_class_enrollment_eligible` and `enrollment_actor_may_represent` are private implementation helpers, not application-callable functions. Enrollment commands share eligibility and preserve audit-backed command receipts for exact replay. Authorized catalog publication uses `publish_instructional_track`; learner selection uses `select_instructional_track` against an approved adoption and policy. `list_class_instructional_tracks` is the scoped projection. These contracts are represented in the generated OpenAPI and SDK.
