@@ -172,6 +172,38 @@ export function createCommerceService(database: Database) {
         };
       });
     },
+
+    reconcilePersonalPurchaseRefund(
+      credential: string,
+      orderId: string,
+      body: { refundId: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-refund-allocation', principal.actorPersonId, body.idempotencyKey,
+        ]);
+        const result = await repository.reconcilePersonalPurchaseRefund(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          orderId,
+          refundId: body.refundId,
+          allocationId: deterministicId(['ws08-refund-allocation-id', requestId, orderId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          allocationId: row.allocation_id,
+          invoiceLineId: row.invoice_line_id,
+          amount: money(row.amount),
+          allocated: money(row.allocated),
+          outstanding: money(row.outstanding),
+        };
+      });
+    },
     entitlements(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
