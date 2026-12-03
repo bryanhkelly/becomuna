@@ -292,5 +292,46 @@ export function createCommunicationsService(database: Database) {
         },
       );
     },
+
+    prepareDelivery(
+      credential: string,
+      organizationId: string,
+      campaignId: string,
+      body: { recipientId: string; deliveryId: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const result = await repository.prepareCampaignDelivery(sql, {
+            organizationId,
+            campaignId,
+            recipientId: body.recipientId,
+            deliveryId: body.deliveryId,
+          });
+          const row = result.rows[0];
+          if (
+            !row ||
+            row.delivery_id !== body.deliveryId ||
+            !['queued', 'suppressed'].includes(row.delivery_state)
+          ) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The campaign delivery decision could not be verified.',
+            );
+          }
+          return {
+            deliveryId: row.delivery_id,
+            state: row.delivery_state,
+            providerAccepted: false as const,
+          };
+        },
+        organizationId,
+      );
+    },
   };
 }
