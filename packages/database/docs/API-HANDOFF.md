@@ -39,6 +39,21 @@ receive table grants or `BYPASSRLS`.
 | Submit fixed assessment | `becomuna_auth.submit_fixed_assessment` | learner attempt | attempt |
 | Issue transcript | `becomuna_auth.issue_transcript` | registrar academic-record authority | issuance/prior |
 
+Organization and access commands, added by `0004-identity-organizations`:
+
+| Stable verb | Function | Required context | Idempotency |
+|---|---|---|---|
+| Establish organization | `becomuna_auth.establish_organization` | `establish_organization` | organization id |
+| Establish operation, site, space, network, tag | `establish_operation`, `establish_site`, `establish_space`, `establish_network`, `establish_tag` | `manage_organization` | resource id |
+| Invite, bind, accept, revoke, assign role | `invite_staff`, `bind_staff_identity`, `accept_role_assignment`, `revoke_role_assignment`, `assign_role` | manager, or the invited person for acceptance | assignment or identity id |
+| Propose, accept, revoke affiliation | `propose_affiliation`, `accept_affiliation`, `revoke_affiliation` | manager of the relevant organization | relationship id |
+| Assign or remove tag | `assign_tag`, `remove_tag` | `manage_organization` | entity-tag id |
+| Set channel choice | `set_channel_choice` | own person | preference id |
+| Set account status | `set_account_status` | `manage_organization`, not self | person and requested status |
+| Revoke guardian authority | `revoke_guardian_authority` | verifying person | authority id |
+
+Tags and affiliations do not grant role permissions. Reads include `list_organizations`, `get_organization`, `list_operations`, `list_sites`, `list_spaces`, `list_people`, `list_role_assignments`, `list_networks`, `list_affiliations`, `list_tags`, `list_records`, `list_channel_choices`, `organization_account`, and `my_guardian_authorities`.
+
 The database owns state transitions, uniqueness, immutable evidence, balance, capacity and
 expected-head constraints. The API owns IdP/OIDC verification, provider verification, provider
 credentials, HTTP idempotency headers, notifications and external payment/provider retries.

@@ -1,0 +1,865 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createServer, type Server } from 'node:http';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import {
+  becomunaError,
+  createBecomunaClient,
+  credentialStore,
+} from '../../../../packages/sdk/src/index.js';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
+
+const DATABASE = 'becomuna_test_ws01';
+const ISSUER = 'https://identity.test.becomuna.local';
+const AUDIENCE = 'becomuna-api';
+const PASSWORD = 'foundation-test';
+const runtimeUrl =
+  process.env['BECOMUNA_RUNTIME_URL'] ??
+  `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
+
+const IDS = {
+  harbor: 'f1000000-0000-4000-8000-000000000001',
+  fields: 'f1000000-0000-4000-8000-000000000002',
+  unrelated: 'f1000000-0000-4000-8000-000000000003',
+  harborSite: 'f1000000-0000-4000-8000-000000000004',
+  ada: 'f1000000-0000-4000-8000-000000000020',
+  grace: 'f1000000-0000-4000-8000-000000000021',
+  ruth: 'f1000000-0000-4000-8000-000000000022',
+  nia: 'f1000000-0000-4000-8000-000000000029',
+  una: 'f1000000-0000-4000-8000-00000000002a',
+  sam: 'f1000000-0000-4000-8000-000000000026',
+  uma: 'f1000000-0000-4000-8000-000000000027',
+  niaAuthority: 'f1000000-0000-4000-8000-000000000055',
+  delegated: 'f1000000-0000-4000-8000-0000000000b3',
+  org: 'f2000000-0000-4000-8000-000000000001',
+  operation: 'f2000000-0000-4000-8000-000000000002',
+  site: 'f2000000-0000-4000-8000-000000000003',
+  space: 'f2000000-0000-4000-8000-000000000004',
+  teacherAssignment: 'f2000000-0000-4000-8000-000000000010',
+  teacher: 'f2000000-0000-4000-8000-000000000011',
+  teacherAccount: 'f2000000-0000-4000-8000-000000000012',
+  teacherGrant: 'f2000000-0000-4000-8000-000000000013',
+  teacherContact: 'f2000000-0000-4000-8000-000000000014',
+  teacherIdentity: 'f2000000-0000-4000-8000-000000000015',
+  registrarAssignment: 'f2000000-0000-4000-8000-000000000016',
+  registrar: 'f2000000-0000-4000-8000-000000000017',
+  registrarAccount: 'f2000000-0000-4000-8000-000000000018',
+  registrarGrant: 'f2000000-0000-4000-8000-000000000019',
+  registrarContact: 'f2000000-0000-4000-8000-00000000001a',
+  registrarIdentity: 'f2000000-0000-4000-8000-00000000001b',
+  network: 'f2000000-0000-4000-8000-000000000020',
+  membership: 'f2000000-0000-4000-8000-000000000021',
+  affiliation: 'f2000000-0000-4000-8000-000000000022',
+  tag: 'f2000000-0000-4000-8000-000000000023',
+  entityTag: 'f2000000-0000-4000-8000-000000000024',
+  choice: 'f2000000-0000-4000-8000-000000000025',
+  crossAssignment: 'f2000000-0000-4000-8000-000000000026',
+} as const;
+
+function assertDisposable(name: string): void {
+  if (
+    name === 'becomuna_v1' ||
+    name === 'becomuna_dev' ||
+    name === 'becomuna_integration' ||
+    !name.startsWith('becomuna_test_')
+  ) {
+    throw new Error(`Refusing to use database ${name}.`);
+  }
+  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
+    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
+  }
+}
+
+function psql(database: string, sql: string, file?: string): string {
+  if (database !== 'postgres') {
+    assertDisposable(database);
+  }
+  const command = file ? ['-f', file] : ['-At', '-c', sql];
+  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X'];
+  if (process.env['BECOMUNA_ADMIN_URL']) {
+    const url = new URL(process.env['BECOMUNA_ADMIN_URL']);
+    url.pathname = `/${database}`;
+    return execFileSync('psql', [...prefix, '-d', url.toString(), ...command], {
+      encoding: 'utf8',
+    });
+  }
+  return execFileSync(
+    'sudo',
+    ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
+    { encoding: 'utf8' },
+  );
+}
+
+function resetDatabase(): void {
+  assertDisposable(DATABASE);
+  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+  psql('postgres', `CREATE DATABASE ${DATABASE}`);
+  const seed = fileURLToPath(
+    new URL(
+      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
+      import.meta.url,
+    ),
+  );
+  const migrationUrl = process.env['BECOMUNA_ADMIN_URL']
+    ? new URL(process.env['BECOMUNA_ADMIN_URL'])
+    : new URL(`postgresql:///${DATABASE}`);
+  if (process.env['BECOMUNA_ADMIN_URL']) {
+    migrationUrl.pathname = `/${DATABASE}`;
+  }
+  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: migrationUrl.toString(),
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+    stdio: 'inherit',
+  });
+  psql(
+    DATABASE,
+    `DO $$ BEGIN
+       CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
+         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+     EXCEPTION WHEN duplicate_object THEN
+       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
+     END $$;
+     GRANT becomuna_app TO becomuna_api_runtime;
+     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
+  );
+  psql(DATABASE, '', seed);
+}
+
+async function listen(server: Server): Promise<number> {
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('Test server did not bind a TCP port.');
+  }
+  return address.port;
+}
+
+function text(value: unknown, key: string): string {
+  if (!value || typeof value !== 'object') {
+    throw new Error(`Missing ${key}`);
+  }
+  const item = (value as { [key: string]: unknown })[key];
+  if (typeof item === 'string' || typeof item === 'number') {
+    return String(item);
+  }
+  throw new Error(`Missing ${key}`);
+}
+
+if (
+  process.env['CI'] === 'true' &&
+  process.env['BECOMUNA_DISPOSABLE'] !== '1'
+) {
+  throw new Error('CI must run the disposable API integration suite.');
+}
+
+void test(
+  'WS-01 organization, role, network, tag, and guardian journeys',
+  {
+    skip:
+      process.env['BECOMUNA_DISPOSABLE'] === '1'
+        ? false
+        : 'disposable database not requested',
+  },
+  async () => {
+    resetDatabase();
+    const { publicKey, privateKey } = await generateKeyPair('RS256', {
+      extractable: true,
+    });
+    const jwk = await exportJWK(publicKey);
+    const published: JWK = {
+      ...jwk,
+      alg: 'RS256',
+      use: 'sig',
+      kid: 'foundation-test',
+    };
+    const jwks = createServer((request, response) => {
+      if (request.url === '/jwks') {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify({ keys: [published] }));
+        return;
+      }
+      response.statusCode = 404;
+      response.end();
+    });
+    const jwksPort = await listen(jwks);
+    const app = await createApp(
+      loadConfig({
+        NODE_ENV: 'test',
+        HOST: '127.0.0.1',
+        PORT: '3000',
+        LOG_LEVEL: 'fatal',
+        DATABASE_URL: runtimeUrl,
+        DATABASE_NAME: DATABASE,
+        DB_POOL_MAX: '2',
+        OIDC_ISSUER: ISSUER,
+        OIDC_AUDIENCE: AUDIENCE,
+        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
+      }),
+    );
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const bound = app.server.address();
+    if (!bound || typeof bound === 'string') {
+      throw new Error('API did not bind a TCP port.');
+    }
+    const credentials = credentialStore();
+    const client = createBecomunaClient({
+      baseUrl: `http://127.0.0.1:${bound.port}`,
+      accessToken: credentials.accessToken,
+    });
+    const sign = (subject: string) =>
+      new SignJWT({ sub: subject })
+        .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
+        .setIssuer(ISSUER)
+        .setAudience(AUDIENCE)
+        .setIssuedAt()
+        .setExpirationTime('1h')
+        .sign(privateKey);
+    const signIn = async (subject: string, organizationId?: string) => {
+      const created = await client.POST('/api/v1/auth/sessions', {
+        body: { idToken: await sign(subject) },
+        ...(organizationId
+          ? { headers: { 'X-Becomuna-Organization': organizationId } }
+          : {}),
+      });
+      assert.equal(created.response.status, 201, subject);
+      credentials.replace(created.data?.credential ?? '');
+      return created.data;
+    };
+
+    try {
+      await test('WS01-02 workspace selection rejects a forged organization', async () => {
+        const grace = await signIn('teacher-a');
+        assert.equal(grace?.personId, IDS.grace);
+        assert.equal(text(grace?.workspace, 'state'), 'selection_required');
+        const harbor = await client.GET('/api/v1/auth/sessions/current', {
+          headers: { 'X-Becomuna-Organization': IDS.harbor },
+        });
+        assert.equal(harbor.response.status, 200);
+        assert.equal(
+          text(harbor.data?.workspace, 'organizationId'),
+          IDS.harbor,
+        );
+        const fields = await client.GET('/api/v1/auth/sessions/current', {
+          headers: { 'X-Becomuna-Organization': IDS.fields },
+        });
+        assert.equal(
+          text(fields.data?.workspace, 'organizationId'),
+          IDS.fields,
+        );
+        assert.equal(text(fields.data?.actor, 'personId'), IDS.grace);
+        const forged = await client.GET('/api/v1/auth/sessions/current', {
+          headers: { 'X-Becomuna-Organization': IDS.unrelated },
+        });
+        assert.equal(forged.response.status, 404);
+        assert.equal(becomunaError(forged.error)?.code, 'not_found');
+      });
+
+      await test('WS01-01 administrator provisions, accepts, and revokes staff', async () => {
+        await signIn('staff-a', IDS.harbor);
+        const created = await client.POST('/api/v1/organizations', {
+          body: {
+            id: IDS.org,
+            name: 'North Studio',
+            legalName: 'North Studio',
+          },
+          headers: { 'Idempotency-Key': IDS.org },
+        });
+        assert.equal(
+          created.response.status,
+          201,
+          JSON.stringify(created.error),
+        );
+        assert.equal(text(created.data, 'status'), 'active');
+        const entityRefId = text(created.data, 'entityRefId');
+        assert.match(entityRefId, /^[0-9a-f-]{36}$/);
+        const replay = await client.POST('/api/v1/organizations', {
+          body: {
+            id: IDS.org,
+            name: 'North Studio',
+            legalName: 'North Studio',
+          },
+          headers: { 'Idempotency-Key': IDS.org },
+        });
+        assert.equal(replay.response.status, 201);
+        assert.equal(text(replay.data, 'entityRefId'), entityRefId);
+        const conflict = await client.POST('/api/v1/organizations', {
+          body: {
+            id: IDS.org,
+            name: 'Other Studio',
+            legalName: 'North Studio',
+          },
+        });
+        assert.equal(conflict.response.status, 409);
+        assert.equal(becomunaError(conflict.error)?.code, 'conflict');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM organizations WHERE id = '${IDS.org}'`,
+          ).trim(),
+          '1',
+        );
+
+        const operation = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.operation,
+              name: 'North Learning',
+              kind: 'community_learning',
+            },
+          },
+        );
+        assert.equal(operation.response.status, 201);
+        assert.equal(text(operation.data, 'organizationId'), IDS.org);
+        const site = await client.POST(
+          '/api/v1/organizations/{organizationId}/sites',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.site,
+              operationId: IDS.operation,
+              name: 'North Hall',
+              kind: 'physical',
+              timezone: 'America/Los_Angeles',
+            },
+          },
+        );
+        assert.equal(site.response.status, 201);
+        assert.equal(text(site.data, 'timezone'), 'America/Los_Angeles');
+        const space = await client.POST(
+          '/api/v1/organizations/{organizationId}/spaces',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.space,
+              siteId: IDS.site,
+              name: 'Room 1',
+              kind: 'classroom',
+              capacity: 24,
+            },
+          },
+        );
+        assert.equal(space.response.status, 201);
+
+        const invite = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: IDS.teacherAssignment,
+              personId: IDS.teacher,
+              accountId: IDS.teacherAccount,
+              grantId: IDS.teacherGrant,
+              contactId: IDS.teacherContact,
+              givenName: 'Tess',
+              familyName: 'Teacher',
+              email: 'tess.teacher@example.test',
+              roleCode: 'teacher',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            },
+          },
+        );
+        assert.equal(invite.response.status, 201);
+        assert.equal(text(invite.data, 'state'), 'pending');
+        const registrar = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: IDS.registrarAssignment,
+              personId: IDS.registrar,
+              accountId: IDS.registrarAccount,
+              grantId: IDS.registrarGrant,
+              contactId: IDS.registrarContact,
+              givenName: 'Reg',
+              familyName: 'Registrar',
+              email: 'reg.registrar@example.test',
+              roleCode: 'registrar',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            },
+          },
+        );
+        assert.equal(registrar.response.status, 201);
+        const pendingHidden = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        assert.equal(
+          pendingHidden.data?.items.some(
+            (row) => text(row, 'personId') === IDS.teacher,
+          ),
+          false,
+        );
+        const binding = await client.POST(
+          '/api/v1/organizations/{organizationId}/identity-bindings',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.teacherIdentity,
+              personId: IDS.teacher,
+              issuer: ISSUER,
+              subject: 'teacher-invited',
+            },
+          },
+        );
+        assert.equal(binding.response.status, 201);
+        assert.equal(text(binding.data, 'accountStatus'), 'active');
+        assert.equal(binding.data && 'subject' in binding.data, false);
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/identity-bindings',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.registrarIdentity,
+              personId: IDS.registrar,
+              issuer: ISSUER,
+              subject: 'registrar-invited',
+            },
+          },
+        );
+
+        const teacher = await signIn('teacher-invited');
+        assert.equal(teacher?.personId, IDS.teacher);
+        assert.equal(text(teacher?.workspace, 'state'), 'none');
+        const accepted = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          { params: { path: { assignmentId: IDS.teacherAssignment } } },
+        );
+        assert.equal(accepted.response.status, 200);
+        assert.equal(text(accepted.data, 'state'), 'active');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT verified_at IS NOT NULL FROM person_contacts WHERE id = '${IDS.teacherContact}'`,
+          ).trim(),
+          't',
+        );
+        const teacherSession = await client.GET(
+          '/api/v1/auth/sessions/current',
+          {
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        assert.equal(
+          text(teacherSession.data?.workspace, 'organizationId'),
+          IDS.org,
+        );
+        const teacherPeople = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        assert.equal(teacherPeople.response.status, 404);
+
+        await signIn('registrar-invited');
+        const registrarAccepted = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          { params: { path: { assignmentId: IDS.registrarAssignment } } },
+        );
+        assert.equal(registrarAccepted.response.status, 200);
+        const directory = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        assert.equal(directory.response.status, 200);
+        const people = (directory.data?.items ?? []).map((row) =>
+          text(row, 'personId'),
+        );
+        assert.equal(people.includes(IDS.teacher), true);
+        assert.equal(people.includes(IDS.registrar), true);
+        assert.equal(people.includes(IDS.ada), false);
+
+        await signIn('teacher-b');
+        const denied = await client.GET(
+          '/api/v1/organizations/{organizationId}',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        assert.equal(denied.response.status, 404);
+        const deniedInvite = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: 'f2000000-0000-4000-8000-000000000099',
+              personId: 'f2000000-0000-4000-8000-000000000098',
+              accountId: 'f2000000-0000-4000-8000-000000000097',
+              grantId: 'f2000000-0000-4000-8000-000000000096',
+              contactId: 'f2000000-0000-4000-8000-000000000095',
+              givenName: 'No',
+              familyName: 'Access',
+              email: 'no.access@example.test',
+              roleCode: 'teacher',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            },
+          },
+        );
+        assert.equal(deniedInvite.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM persons WHERE id = 'f2000000-0000-4000-8000-000000000098'`,
+          ).trim(),
+          '0',
+        );
+
+        await signIn('staff-a');
+        const revoked = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          { params: { path: { assignmentId: IDS.teacherAssignment } } },
+        );
+        assert.equal(revoked.response.status, 200);
+        assert.equal(text(revoked.data, 'state'), 'revoked');
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT revoked_at IS NOT NULL FROM role_assignments WHERE id = '${IDS.teacherAssignment}'`,
+          ).trim(),
+          't',
+        );
+        await signIn('teacher-invited');
+        const afterRevoke = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: { path: { organizationId: IDS.org } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        assert.equal(afterRevoke.response.status, 404);
+      });
+
+      await test('WS01-04 network affiliation does not grant access and tags do not either', async () => {
+        await signIn('staff-a');
+        const before = psql(
+          DATABASE,
+          'SELECT count(*) FROM role_assignments',
+        ).trim();
+        const network = await client.POST(
+          '/api/v1/organizations/{organizationId}/networks',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: { id: IDS.network, name: 'North Network' },
+          },
+        );
+        assert.equal(network.response.status, 201);
+        assert.match(text(network.data, 'entityRefId'), /^[0-9a-f-]{36}$/);
+        const membership = await client.POST('/api/v1/affiliations', {
+          body: {
+            id: IDS.membership,
+            typeCode: 'member_of',
+            sourceOrganizationId: IDS.org,
+            targetKind: 'network',
+            targetId: IDS.network,
+          },
+        });
+        assert.equal(membership.response.status, 201);
+        assert.equal(text(membership.data, 'state'), 'proposed');
+        const acceptedMembership = await client.POST(
+          '/api/v1/affiliations/{relationshipId}/acceptance',
+          { params: { path: { relationshipId: IDS.membership } } },
+        );
+        assert.equal(acceptedMembership.response.status, 200);
+        assert.equal(text(acceptedMembership.data, 'state'), 'accepted');
+        assert.equal(text(acceptedMembership.data, 'acceptedBy'), IDS.sam);
+
+        const proposed = await client.POST('/api/v1/affiliations', {
+          body: {
+            id: IDS.affiliation,
+            typeCode: 'affiliated_with',
+            sourceOrganizationId: IDS.org,
+            targetKind: 'organization',
+            targetId: IDS.fields,
+          },
+        });
+        assert.equal(proposed.response.status, 201);
+        await signIn('outsider');
+        const fieldsAccept = await client.POST(
+          '/api/v1/affiliations/{relationshipId}/acceptance',
+          { params: { path: { relationshipId: IDS.affiliation } } },
+        );
+        assert.equal(fieldsAccept.response.status, 200);
+        assert.equal(text(fieldsAccept.data, 'acceptedBy'), IDS.uma);
+        const fieldsPeople = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId: IDS.fields } } },
+        );
+        assert.equal(fieldsPeople.response.status, 200);
+        const harborPeople = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId: IDS.harbor } } },
+        );
+        assert.equal(harborPeople.response.status, 404);
+
+        await signIn('staff-a');
+        const tag = await client.POST(
+          '/api/v1/organizations/{organizationId}/tags',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: { id: IDS.tag, label: 'studio' },
+          },
+        );
+        assert.equal(tag.response.status, 201);
+        const assigned = await client.POST(
+          '/api/v1/organizations/{organizationId}/tag-assignments',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.entityTag,
+              tagId: IDS.tag,
+              kind: 'site',
+              entityId: IDS.site,
+            },
+          },
+        );
+        assert.equal(assigned.response.status, 201);
+        assert.equal(text(assigned.data, 'entityKind'), 'site');
+        const filtered = await client.GET(
+          '/api/v1/organizations/{organizationId}/records',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { tagId: IDS.tag },
+            },
+          },
+        );
+        assert.equal(filtered.response.status, 200);
+        assert.deepEqual(
+          (filtered.data?.items ?? []).map((row) => text(row, 'entityId')),
+          [IDS.site],
+        );
+        assert.equal(
+          psql(DATABASE, 'SELECT count(*) FROM role_assignments').trim(),
+          before,
+        );
+        const removed = await client.DELETE(
+          '/api/v1/organizations/{organizationId}/tag-assignments/{entityTagId}',
+          {
+            params: {
+              path: { organizationId: IDS.org, entityTagId: IDS.entityTag },
+            },
+          },
+        );
+        assert.equal(removed.response.status, 200);
+        const afterRemoval = await client.GET(
+          '/api/v1/organizations/{organizationId}/records',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { tagId: IDS.tag },
+            },
+          },
+        );
+        assert.equal(afterRemoval.data?.items.length, 0);
+
+        await signIn('teacher-b');
+        const tagDenied = await client.GET(
+          '/api/v1/organizations/{organizationId}/records',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { tagId: IDS.tag },
+            },
+          },
+        );
+        assert.equal(tagDenied.response.status, 404);
+      });
+
+      await test('WS01-02 explicit cross-organization grant is revocable', async () => {
+        await signIn('outsider');
+        const grant = await client.POST(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: { path: { organizationId: IDS.fields } },
+            body: {
+              assignmentId: IDS.crossAssignment,
+              personId: IDS.sam,
+              roleCode: 'organization_administrator',
+              scopeKind: 'organization',
+              scopeId: IDS.fields,
+            },
+          },
+        );
+        assert.equal(grant.response.status, 201);
+        assert.equal(text(grant.data, 'state'), 'active');
+        await signIn('staff-a');
+        const fields = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: { path: { organizationId: IDS.fields } },
+            headers: { 'X-Becomuna-Organization': IDS.fields },
+          },
+        );
+        assert.equal(fields.response.status, 200);
+        assert.equal(
+          (fields.data?.items ?? []).some(
+            (row) => text(row, 'personId') === IDS.uma,
+          ),
+          true,
+        );
+        const harborOnly = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            headers: { 'X-Becomuna-Organization': IDS.fields },
+          },
+        );
+        assert.equal(harborOnly.response.status, 404);
+        await signIn('outsider');
+        const revoked = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          { params: { path: { assignmentId: IDS.crossAssignment } } },
+        );
+        assert.equal(revoked.response.status, 200);
+        await signIn('staff-a');
+        const denied = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId: IDS.fields } } },
+        );
+        assert.equal(denied.response.status, 404);
+      });
+
+      await test('WS01-03 guardian authority stays purpose-bound and revocable', async () => {
+        const ruth = await signIn('guardian-a');
+        assert.equal(ruth?.personId, IDS.ruth);
+        const dependents = await client.GET('/api/v1/guardian-authorities');
+        assert.equal(dependents.response.status, 200);
+        const ids = (dependents.data?.items ?? []).map((row) =>
+          text(row, 'personId'),
+        );
+        assert.deepEqual(ids.sort(), [IDS.ada, IDS.nia].sort());
+        const nia = (dependents.data?.items ?? []).find(
+          (row) => text(row, 'personId') === IDS.nia,
+        );
+        assert.equal(text(nia, 'verifiedBy'), IDS.grace);
+        const scope =
+          nia && typeof nia === 'object'
+            ? (nia as Record<string, unknown>)['scope']
+            : null;
+        assert.equal(JSON.stringify(scope), '{"learning":true}');
+        assert.equal(ids.includes(IDS.una), false);
+        const switched = await client.POST('/api/v1/auth/context', {
+          body: { grantId: IDS.delegated },
+        });
+        assert.equal(switched.response.status, 200);
+        credentials.replace(switched.data?.credential ?? '');
+        assert.equal(switched.data?.personId, IDS.ruth);
+        const represented = await client.GET('/api/v1/guardian-authorities');
+        assert.equal(represented.response.status, 403);
+        assert.equal(
+          becomunaError(represented.error)?.code,
+          'context_required',
+        );
+
+        await signIn('teacher-a');
+        const revoke = await client.POST(
+          '/api/v1/guardian-authorities/{authorityId}/revocation',
+          { params: { path: { authorityId: IDS.niaAuthority } } },
+        );
+        assert.equal(revoke.response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT revoked_at IS NOT NULL FROM guardian_authorities WHERE id = '${IDS.niaAuthority}'`,
+          ).trim(),
+          't',
+        );
+        const stillRuth = await signIn('guardian-a');
+        assert.equal(stillRuth?.personId, IDS.ruth);
+        const remaining = await client.GET('/api/v1/guardian-authorities');
+        assert.deepEqual(
+          (remaining.data?.items ?? []).map((row) => text(row, 'personId')),
+          [IDS.ada],
+        );
+      });
+
+      await test('WS01-05 account status and channel choice keep secrets out of the contract', async () => {
+        await signIn('staff-a');
+        const choice = await client.PUT('/api/v1/me/channel-choices', {
+          body: {
+            id: IDS.choice,
+            channel: 'email',
+            purpose: 'instruction',
+            state: 'opted_out',
+          },
+          headers: { 'Idempotency-Key': IDS.choice },
+        });
+        assert.equal(choice.response.status, 200);
+        assert.equal(text(choice.data, 'state'), 'opted_out');
+        const replay = await client.PUT('/api/v1/me/channel-choices', {
+          body: {
+            id: IDS.choice,
+            channel: 'email',
+            purpose: 'instruction',
+            state: 'opted_out',
+          },
+        });
+        assert.equal(replay.response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM communication_preferences WHERE person_id = '${IDS.sam}'`,
+          ).trim(),
+          '1',
+        );
+        const review = await client.GET(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        assert.equal(review.response.status, 200);
+        const teacherRow = (review.data?.items ?? []).find(
+          (row) => text(row, 'assignmentId') === IDS.teacherAssignment,
+        );
+        assert.equal(text(teacherRow, 'state'), 'revoked');
+        const disabled = await client.POST(
+          '/api/v1/organizations/{organizationId}/accounts/{personId}/disable',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.registrar },
+            },
+          },
+        );
+        assert.equal(disabled.response.status, 200);
+        assert.equal(text(disabled.data, 'status'), 'disabled');
+        assert.equal('token' in (disabled.data ?? {}), false);
+        const blocked = await client.POST('/api/v1/auth/sessions', {
+          body: { idToken: await sign('registrar-invited') },
+        });
+        assert.equal(blocked.response.status, 403);
+        await signIn('staff-a');
+        const enabled = await client.POST(
+          '/api/v1/organizations/{organizationId}/accounts/{personId}/enable',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.registrar },
+            },
+          },
+        );
+        assert.equal(enabled.response.status, 200);
+        assert.equal(text(enabled.data, 'status'), 'active');
+        const restored = await signIn('registrar-invited');
+        assert.equal(restored?.personId, IDS.registrar);
+        const stored = psql(
+          DATABASE,
+          `SELECT status FROM accounts WHERE id = '${IDS.registrarAccount}'`,
+        ).trim();
+        assert.equal(stored, 'active');
+      });
+    } finally {
+      await app.close();
+      await new Promise<void>((resolve, reject) => {
+        jwks.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  },
+);

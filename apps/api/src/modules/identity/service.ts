@@ -5,9 +5,15 @@ import {
   newId,
   type IdentityVerifier,
 } from '../../foundation/identity.js';
-import { instant } from '../../foundation/http.js';
+import {
+  decodeCursor,
+  instant,
+  limitOf,
+  pageOf,
+} from '../../foundation/http.js';
 import {
   projectWorkspace,
+  requireCommandAttribution,
   withPrincipal,
   type OrganizationChoice,
   type Principal,
@@ -31,6 +37,14 @@ export interface IdentityService {
     organizationId?: string,
   ): Promise<Record<string, unknown>>;
   revoke(credential: string): Promise<void>;
+  dependents(
+    credential: string,
+    query: { limit?: number; cursor?: string },
+  ): Promise<Record<string, unknown>>;
+  revokeGuardian(
+    credential: string,
+    authorityId: string,
+  ): Promise<Record<string, unknown>>;
 }
 
 export function createIdentityService(
@@ -203,6 +217,65 @@ export function createIdentityService(
             principal.sessionId,
             principal.digest,
           );
+        },
+      );
+    },
+
+    async dependents(
+      credential: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.listGuardianAuthorities(
+            sql,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.authority_id);
+          return {
+            items: page.items.map((row) => ({
+              authorityId: row.authority_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              scope: row.scope,
+              verifiedBy: row.verified_by,
+              validFrom: instant(row.valid_from),
+              validTo: instant(row.valid_to),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    async revokeGuardian(credential: string, authorityId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const revoked = await repository.revokeGuardianAuthority(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            authorityId,
+          });
+          const row = revoked.rows[0];
+          if (!row) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return {
+            authorityId: row.authority_id,
+            revokedAt: instant(row.revoked_at),
+          };
         },
       );
     },

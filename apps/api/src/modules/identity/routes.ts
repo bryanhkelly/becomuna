@@ -194,4 +194,83 @@ export function registerIdentityRoutes(
       return reply.status(204).send();
     },
   );
+
+  app.get(
+    '/api/v1/guardian-authorities',
+    {
+      schema: {
+        operationId: 'listGuardianAuthorities',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items', 'nextCursor'],
+            properties: {
+              items: {
+                type: 'array',
+                items: { type: 'object', additionalProperties: true },
+              },
+              nextCursor: { type: 'string', nullable: true },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.dependents(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.post(
+    '/api/v1/guardian-authorities/:authorityId/revocation',
+    {
+      schema: {
+        operationId: 'revokeGuardianAuthority',
+        tags: ['Identity'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['authorityId'],
+          properties: { authorityId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['authorityId', 'revokedAt'],
+            properties: {
+              authorityId: uuidSchema,
+              revokedAt: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { authorityId: string };
+      return service.revokeGuardian(
+        bearerCredential(request.headers.authorization),
+        params.authorityId,
+      );
+    },
+  );
 }

@@ -211,6 +211,40 @@ INSERT INTO account_person_grants (id, account_id, person_id, grant_kind, purpos
   ('f1000000-0000-4000-8000-0000000000b8', 'f1000000-0000-4000-8000-0000000000a7', 'f1000000-0000-4000-8000-000000000027', 'self', NULL, now() - interval '10 days', NULL),
   ('f1000000-0000-4000-8000-0000000000b9', 'f1000000-0000-4000-8000-0000000000a8', 'f1000000-0000-4000-8000-000000000028', 'self', NULL, now() - interval '10 days', NULL);
 
+INSERT INTO persons (id, given_name, family_name, status) VALUES
+  ('f1000000-0000-4000-8000-000000000029', 'Nia', 'Learner', 'active'),
+  ('f1000000-0000-4000-8000-00000000002a', 'Una', 'Child', 'active');
+
+INSERT INTO guardian_authorities (id, guardian_id, dependent_id, scope, verified_by, valid_from) VALUES
+  ('f1000000-0000-4000-8000-000000000055', 'f1000000-0000-4000-8000-000000000022', 'f1000000-0000-4000-8000-000000000029', '{"learning":true}', 'f1000000-0000-4000-8000-000000000021', now() - interval '20 days');
+
+INSERT INTO entity_refs (id, organization_id, kind) VALUES
+  ('f1000000-0000-4000-8000-0000000000e1', 'f1000000-0000-4000-8000-000000000001', 'organization'),
+  ('f1000000-0000-4000-8000-0000000000e2', 'f1000000-0000-4000-8000-000000000002', 'organization');
+
+INSERT INTO entity_refs (id, site_id, kind) VALUES
+  ('f1000000-0000-4000-8000-0000000000ee', 'f1000000-0000-4000-8000-000000000004', 'site'),
+  ('f1000000-0000-4000-8000-0000000000ef', 'f1000000-0000-4000-8000-000000000005', 'site');
+
+INSERT INTO permissions (id, code) VALUES
+  ('f1000000-0000-4000-8000-0000000000e3', 'establish_organization'),
+  ('f1000000-0000-4000-8000-0000000000e4', 'manage_organization'),
+  ('f1000000-0000-4000-8000-0000000000e5', 'read_directory');
+
+INSERT INTO roles (id, code, name) VALUES
+  ('f1000000-0000-4000-8000-0000000000e6', 'organization_administrator', 'Organization administrator'),
+  ('f1000000-0000-4000-8000-0000000000e7', 'platform_operator', 'Platform operator');
+
+INSERT INTO role_permissions (id, role_id, permission_id) VALUES
+  ('f1000000-0000-4000-8000-0000000000e8', 'f1000000-0000-4000-8000-0000000000e6', 'f1000000-0000-4000-8000-0000000000e4'),
+  ('f1000000-0000-4000-8000-0000000000e9', 'f1000000-0000-4000-8000-0000000000e6', 'f1000000-0000-4000-8000-0000000000e5'),
+  ('f1000000-0000-4000-8000-0000000000ea', 'f1000000-0000-4000-8000-0000000000e7', 'f1000000-0000-4000-8000-0000000000e3');
+
+INSERT INTO role_assignments (id, person_id, role_id, scope_id, valid_from) VALUES
+  ('f1000000-0000-4000-8000-0000000000eb', 'f1000000-0000-4000-8000-000000000026', 'f1000000-0000-4000-8000-0000000000e7', 'f1000000-0000-4000-8000-0000000000e1', now() - interval '12 days'),
+  ('f1000000-0000-4000-8000-0000000000ec', 'f1000000-0000-4000-8000-000000000026', 'f1000000-0000-4000-8000-0000000000e6', 'f1000000-0000-4000-8000-0000000000e1', now() - interval '12 days'),
+  ('f1000000-0000-4000-8000-0000000000ed', 'f1000000-0000-4000-8000-000000000027', 'f1000000-0000-4000-8000-0000000000e6', 'f1000000-0000-4000-8000-0000000000e2', now() - interval '12 days');
+
 INSERT INTO auth_identities (id, account_id, issuer, subject) VALUES
   ('f1000000-0000-4000-8000-0000000000c0', 'f1000000-0000-4000-8000-0000000000a0', 'https://identity.test.becomuna.local', 'learner-a'),
   ('f1000000-0000-4000-8000-0000000000c1', 'f1000000-0000-4000-8000-0000000000a1', 'https://identity.test.becomuna.local', 'teacher-a'),

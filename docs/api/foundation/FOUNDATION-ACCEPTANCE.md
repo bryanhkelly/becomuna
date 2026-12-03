@@ -17,6 +17,10 @@ Recommendation: the foundation is ready for continued development. It is not acc
 
 - Live identity-provider approval and credentials are absent. AUTH-01 is verified only as `test-issuer` through the same `jwtVerify` path.
 
+## WS-01 local evidence
+
+`0004-identity-organizations` records schema `3b83a95a2998efb33817dc4300d9753050d2a6ac68df4cc74fa2e2010e2b3e1e`. It follows frozen `0003-request-context` and has not been applied to live `becomuna_v1`. Disposable migration equivalence, WS01-01 through WS01-05, and REF-01 through REF-06 were run on local PostgreSQL 16.15. The HTTP journeys were not repeated on Neon. This does not change the production recommendation above.
+
 ## Not started
 
-Broad business APIs and application screens remain out of scope. Deferred components have no routes.
+Application screens remain out of scope. Deferred components have no routes. Favorites, geography, person-operation profiles, and provider account recovery remain open under WS-01.
