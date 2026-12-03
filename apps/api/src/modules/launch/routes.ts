@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { errorSchema, pageQuerySchema, uuidSchema } from '../../foundation/http.js';
-import type { LaunchScope } from './repository.js';
+import type { LaunchScope, RequirementInput } from './repository.js';
 import { createLaunchService } from './service.js';
 
 const scope = {
@@ -158,6 +158,106 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
         request.params,
         request.params.launchId,
         request.params.taskId,
+        request.body,
+      ),
+  );
+  app.post<{
+    Params: { organizationId: string };
+    Body: RequirementInput;
+  }>(
+    '/api/v1/organizations/:organizationId/requirements',
+    {
+      schema: {
+        operationId: 'publishSiteRequirement',
+        tags,
+        security,
+        params: record({ organizationId: uuidSchema }),
+        body: record({
+          code: { type: 'string', pattern: '^[a-z][a-z0-9_-]{1,79}
+    Params: LaunchScope & { launchId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    base + '/:launchId/tasks',
+    {
+      schema: {
+        operationId: 'listLaunchTasks',
+        tags,
+        security,
+        params: record({ ...scope, launchId: uuidSchema }),
+        querystring: pageQuerySchema,
+        response: {
+          200: record({
+            items: { type: 'array', items: task },
+            nextCursor: { type: 'string', nullable: true },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listTasks(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.launchId,
+        request.query,
+      ),
+  );
+}
+ },
+          title,
+          criterion: { type: 'string', minLength: 1, maxLength: 2000 },
+          idempotencyKey: key,
+        }),
+        response: {
+          200: record({
+            id: uuidSchema,
+            versionId: uuidSchema,
+            state: { type: 'string' },
+            revision: { type: 'integer' },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.publishRequirement(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.body,
+      ),
+  );
+  app.post<{
+    Params: LaunchScope & { versionId: string };
+    Body: { state: 'pending' | 'unsatisfied'; idempotencyKey: string };
+  }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/requirements/:versionId/evaluations',
+    {
+      schema: {
+        operationId: 'evaluateSiteRequirement',
+        tags,
+        security,
+        params: record({ ...scope, versionId: uuidSchema }),
+        body: record({
+          state: { type: 'string', enum: ['pending', 'unsatisfied'] },
+          idempotencyKey: key,
+        }),
+        response: {
+          200: record({
+            id: uuidSchema,
+            requirementVersionId: uuidSchema,
+            subjectId: uuidSchema,
+            actorId: uuidSchema,
+            state: { type: 'string' },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.evaluateRequirement(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.versionId,
         request.body,
       ),
   );
