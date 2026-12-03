@@ -88,11 +88,12 @@ export function createConferenceService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
+          // The idempotency identity must not depend on the request payload.
+          // A repeated key with a changed slot or learner must collide at the
+          // authoritative command rather than silently create another booking.
           const bookingId = deterministicId([
             'booking',
             principal.actorPersonId,
-            body.learnerId,
-            body.slotId,
             body.idempotencyKey,
           ]);
           await repository.book(sql, {
