@@ -449,3 +449,262 @@ REVOKE ALL ON FUNCTION becomuna_auth.invite_survey_recipient(uuid, uuid, uuid, u
 GRANT EXECUTE ON FUNCTION becomuna_auth.create_survey_campaign(uuid, uuid, uuid, uuid, text, timestamptz, timestamptz, integer) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.open_survey_campaign(uuid, uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.invite_survey_recipient(uuid, uuid, uuid, uuid, text, timestamptz) TO becomuna_app;
+
+
+-- Invited response submission. The invitation is one-use and bound to the
+-- authenticated actor, but an anonymous response has neither person_id nor
+-- invitation_id. Confidential identity lives only in the escrow table.
+-- No raw response or identity export is authorized by this function.
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_invited_survey_response(
+  p_campaign uuid, p_invitation uuid, p_response uuid, p_receipt uuid,
+  p_answers jsonb, p_confidential_consent uuid DEFAULT NULL
+) RETURNS TABLE (response_id uuid, response_state text, receipt_key uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_campaign public.survey_campaigns%ROWTYPE;
+  v_invitation public.survey_invitations%ROWTYPE;
+  v_existing public.survey_responses%ROWTYPE;
+  v_question public.survey_questions%ROWTYPE;
+  v_map jsonb;
+  v_old_map jsonb;
+  v_value jsonb;
+  v_has_branch boolean;
+  v_visible boolean;
+  v_is_answered boolean;
+BEGIN
+  IF becomuna_auth.actor() IS NULL THEN
+    RAISE EXCEPTION 'Authenticated recipient required' USING ERRCODE = '42501';
+  END IF;
+  SELECT s.* INTO v_campaign FROM public.survey_campaigns s
+  WHERE s.id = p_campaign FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Survey campaign unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT i.* INTO v_invitation FROM public.survey_invitations i
+  WHERE i.id = p_invitation AND i.campaign_id = p_campaign
+    AND i.recipient_id = becomuna_auth.actor()
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Survey invitation unavailable' USING ERRCODE = '42501';
+  END IF;
+  IF jsonb_typeof(p_answers) IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'Survey answers must be an array' USING ERRCODE = '22023';
+  END IF;
+  IF jsonb_array_length(p_answers) < 1
+     OR jsonb_array_length(p_answers) > 100 THEN
+    RAISE EXCEPTION 'Invalid survey answer count' USING ERRCODE = '22023';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_answers) a(x)
+    WHERE jsonb_typeof(a.x) IS DISTINCT FROM 'object'
+      OR jsonb_typeof(a.x->'questionId') IS DISTINCT FROM 'string'
+      OR a.x->'value' IS NULL
+  ) OR EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_answers) a(x)
+    GROUP BY a.x->>'questionId' HAVING count(*) > 1
+  ) OR EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_answers) a(x)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM public.survey_questions q
+      WHERE q.version_id = v_campaign.version_id
+        AND q.id::text = a.x->>'questionId'
+    )
+  ) THEN
+    RAISE EXCEPTION 'Unknown or repeated survey answers' USING ERRCODE = '23514';
+  END IF;
+  SELECT jsonb_object_agg(a.x->>'questionId', a.x->'value')
+    INTO v_map FROM jsonb_array_elements(p_answers) a(x);
+  SELECT r.* INTO v_existing FROM public.survey_responses r
+  WHERE r.id = p_response OR (
+    r.campaign_id = p_campaign AND r.receipt_key = p_receipt
+  ) FOR UPDATE;
+  IF FOUND THEN
+    SELECT coalesce(jsonb_object_agg(a.question_id::text, a.value), '{}'::jsonb)
+      INTO v_old_map FROM public.survey_answers a
+      WHERE a.response_id = v_existing.id;
+    IF v_existing.id IS DISTINCT FROM p_response
+       OR v_existing.campaign_id IS DISTINCT FROM p_campaign
+       OR v_existing.receipt_key IS DISTINCT FROM p_receipt
+       OR v_old_map IS DISTINCT FROM v_map
+       OR (v_campaign.mode = 'identified'
+         AND v_existing.person_id IS DISTINCT FROM becomuna_auth.actor())
+       OR (v_campaign.mode <> 'identified'
+         AND v_existing.person_id IS NOT NULL)
+       OR v_invitation.redeemed_at IS NULL THEN
+      RAISE EXCEPTION 'Survey response replay conflict' USING ERRCODE = '23505';
+    END IF;
+    RETURN QUERY SELECT v_existing.id, 'submitted'::text, v_existing.receipt_key;
+    RETURN;
+  END IF;
+  IF v_invitation.redeemed_at IS NOT NULL THEN
+    RAISE EXCEPTION 'Survey invitation already redeemed' USING ERRCODE = '23505';
+  END IF;
+  IF v_campaign.state <> 'open'
+     OR v_campaign.starts_at > now()
+     OR (v_campaign.ends_at IS NOT NULL AND v_campaign.ends_at <= now())
+     OR v_invitation.expires_at <= now() THEN
+    RAISE EXCEPTION 'Survey campaign or invitation not active' USING ERRCODE = '23514';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.consents c
+    JOIN public.consent_scopes cs ON cs.id = c.consent_scope_id
+    WHERE c.subject_id = becomuna_auth.actor()
+      AND c.purpose = 'survey' AND cs.purpose = 'survey'
+      AND cs.controller_id = v_campaign.owner_id
+      AND c.decision = 'granted' AND c.is_current
+      AND (c.expires_at IS NULL OR c.expires_at > now())
+  ) THEN
+    RAISE EXCEPTION 'Survey consent withdrawn' USING ERRCODE = '23514';
+  END IF;
+  IF v_campaign.mode = 'confidential' THEN
+    IF p_confidential_consent IS NULL OR NOT EXISTS (
+      SELECT 1 FROM public.consents c
+      JOIN public.consent_scopes cs ON cs.id = c.consent_scope_id
+      WHERE c.id = p_confidential_consent
+        AND c.subject_id = becomuna_auth.actor()
+        AND c.purpose = 'survey_confidential_identity'
+        AND cs.purpose = 'survey_confidential_identity'
+        AND cs.controller_id = v_campaign.owner_id
+        AND c.decision = 'granted' AND c.is_current
+        AND (c.expires_at IS NULL OR c.expires_at > now())
+    ) THEN
+      RAISE EXCEPTION 'Confidential identity escrow consent required'
+        USING ERRCODE = '23514';
+    END IF;
+  ELSIF p_confidential_consent IS NOT NULL THEN
+    RAISE EXCEPTION 'Identity escrow forbidden in this survey mode'
+      USING ERRCODE = '23514';
+  END IF;
+
+  FOR v_question IN
+    SELECT q.* FROM public.survey_questions q
+    WHERE q.version_id = v_campaign.version_id
+    ORDER BY q.position, q.id
+  LOOP
+    v_is_answered := v_map ? v_question.id::text;
+    v_value := v_map->(v_question.id::text);
+    SELECT EXISTS (
+      SELECT 1 FROM public.survey_branch_rules b
+      WHERE b.version_id = v_campaign.version_id
+        AND b.target_question_id = v_question.id
+    ) INTO v_has_branch;
+    IF v_has_branch THEN
+      SELECT EXISTS (
+        SELECT 1 FROM public.survey_branch_rules b
+        WHERE b.version_id = v_campaign.version_id
+          AND b.target_question_id = v_question.id
+          AND (
+            v_map->(b.source_question_id::text) = b.predicate->'value'
+            OR (
+              jsonb_typeof(v_map->(b.source_question_id::text)) = 'array'
+              AND (v_map->(b.source_question_id::text))
+                  @> jsonb_build_array(b.predicate->'value')
+            )
+          )
+      ) INTO v_visible;
+    ELSE
+      v_visible := true;
+    END IF;
+    IF NOT v_visible AND v_is_answered THEN
+      RAISE EXCEPTION 'Answer supplied for hidden question'
+        USING ERRCODE = '23514';
+    END IF;
+    IF v_visible AND v_question.required AND NOT v_is_answered THEN
+      RAISE EXCEPTION 'Required survey answer missing'
+        USING ERRCODE = '23514';
+    END IF;
+    IF NOT v_visible OR NOT v_is_answered THEN
+      CONTINUE;
+    END IF;
+    IF v_question.kind = 'text' THEN
+      IF jsonb_typeof(v_value) <> 'string'
+         OR length(v_value #>> '{}') > 4000
+         OR (v_question.required
+             AND length(btrim(v_value #>> '{}')) = 0) THEN
+        RAISE EXCEPTION 'Invalid survey text answer' USING ERRCODE = '23514';
+      END IF;
+    ELSIF v_question.kind IN ('number','rating') THEN
+      IF jsonb_typeof(v_value) <> 'number' THEN
+        RAISE EXCEPTION 'Invalid survey numeric answer' USING ERRCODE = '23514';
+      END IF;
+      IF (
+        v_question.configuration ? 'min'
+        AND (v_value #>> '{}')::numeric <
+            (v_question.configuration->>'min')::numeric
+      ) OR (
+        v_question.configuration ? 'max'
+        AND (v_value #>> '{}')::numeric >
+            (v_question.configuration->>'max')::numeric
+      ) THEN
+        RAISE EXCEPTION 'Survey numeric answer outside allowed range'
+          USING ERRCODE = '23514';
+      END IF;
+    ELSIF v_question.kind = 'single_choice' THEN
+      IF jsonb_typeof(v_value) <> 'string'
+         OR NOT (
+           (v_question.configuration->'options')
+              @> jsonb_build_array(v_value)
+         ) THEN
+        RAISE EXCEPTION 'Unknown survey option' USING ERRCODE = '23514';
+      END IF;
+    ELSIF v_question.kind = 'multiple_choice' THEN
+      IF jsonb_typeof(v_value) <> 'array' THEN
+        RAISE EXCEPTION 'Survey answer must be a list' USING ERRCODE = '23514';
+      END IF;
+      IF jsonb_array_length(v_value) < 1
+         OR jsonb_array_length(v_value) > 40
+         OR NOT (v_question.configuration->'options' @> v_value)
+         OR (
+           SELECT count(DISTINCT x.item)
+           FROM jsonb_array_elements(v_value) x(item)
+         ) <> jsonb_array_length(v_value) THEN
+        RAISE EXCEPTION 'Invalid survey multiple-choice answer'
+          USING ERRCODE = '23514';
+      END IF;
+    ELSIF v_question.kind = 'boolean' THEN
+      IF jsonb_typeof(v_value) <> 'boolean' THEN
+        RAISE EXCEPTION 'Survey boolean answer invalid' USING ERRCODE = '23514';
+      END IF;
+    END IF;
+  END LOOP;
+
+  INSERT INTO public.survey_responses (
+    id, campaign_id, person_id, receipt_key, submitted_at
+  ) VALUES (
+    p_response, p_campaign,
+    CASE WHEN v_campaign.mode = 'identified'
+      THEN becomuna_auth.actor() ELSE NULL END,
+    p_receipt, now()
+  );
+  FOR v_question IN
+    SELECT q.* FROM public.survey_questions q
+    WHERE q.version_id = v_campaign.version_id
+    ORDER BY q.position, q.id
+  LOOP
+    IF v_map ? v_question.id::text THEN
+      INSERT INTO public.survey_answers (id, response_id, question_id, value)
+      VALUES (
+        gen_random_uuid(), p_response, v_question.id,
+        v_map->(v_question.id::text)
+      );
+    END IF;
+  END LOOP;
+  IF v_campaign.mode = 'confidential' THEN
+    INSERT INTO public.survey_confidential_links (
+      id, response_id, person_id, consent_id
+    ) VALUES (
+      gen_random_uuid(), p_response, becomuna_auth.actor(),
+      p_confidential_consent
+    );
+  END IF;
+  UPDATE public.survey_invitations i
+  SET redeemed_at = CASE WHEN v_campaign.mode = 'anonymous'
+      THEN date_trunc('day', now()) ELSE now() END
+  WHERE i.id = p_invitation;
+  RETURN QUERY SELECT p_response, 'submitted'::text, p_receipt;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.submit_invited_survey_response(uuid, uuid, uuid, uuid, jsonb, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.submit_invited_survey_response(uuid, uuid, uuid, uuid, jsonb, uuid) TO becomuna_app;
