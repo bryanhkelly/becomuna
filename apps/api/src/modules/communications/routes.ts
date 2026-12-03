@@ -1,7 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import { errorSchema, pageQuerySchema, uuidSchema } from '../../foundation/http.js';
+import {
+  errorSchema,
+  pageQuerySchema,
+  uuidSchema,
+} from '../../foundation/http.js';
 import { createCommunicationsService } from './service.js';
 
 const notificationSchema = {
@@ -56,44 +60,62 @@ const errors = {
   503: errorSchema,
 } as const;
 
-export function registerCommunicationsRoutes(app: FastifyInstance, database: Database): void {
+export function registerCommunicationsRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
   const service = createCommunicationsService(database);
-  app.get('/api/v1/me/notifications', {
-    schema: {
-      operationId: 'listMyNotifications',
-      tags: ['Communications'],
-      security: [{ bearerAuth: [] }],
-      querystring: pageQuerySchema,
-      response: { 200: collectionSchema, ...errors },
+  app.get(
+    '/api/v1/me/notifications',
+    {
+      schema: {
+        operationId: 'listMyNotifications',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: { 200: collectionSchema, ...errors },
+      },
     },
-  }, async (request) => service.list(
-    bearerCredential(request.headers.authorization),
-    request.query as { limit?: number; cursor?: string },
-  ));
+    async (request) =>
+      service.list(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
 
-  app.post('/api/v1/conference-bookings/:bookingId/notification-intent', {
-    schema: {
-      operationId: 'enqueueConferenceBookingNotification',
-      tags: ['Communications'],
-      security: [{ bearerAuth: [] }],
-      params: bookingParams,
-      response: { 200: outcomeSchema, ...errors },
+  app.post(
+    '/api/v1/conference-bookings/:bookingId/notification-intent',
+    {
+      schema: {
+        operationId: 'enqueueConferenceBookingNotification',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: bookingParams,
+        response: { 200: outcomeSchema, ...errors },
+      },
     },
-  }, async (request) => service.enqueueBooking(
-    bearerCredential(request.headers.authorization),
-    (request.params as { bookingId: string }).bookingId,
-  ));
+    async (request) =>
+      service.enqueueBooking(
+        bearerCredential(request.headers.authorization),
+        (request.params as { bookingId: string }).bookingId,
+      ),
+  );
 
-  app.post('/api/v1/me/notifications/:notificationId/read', {
-    schema: {
-      operationId: 'markMyNotificationRead',
-      tags: ['Communications'],
-      security: [{ bearerAuth: [] }],
-      params,
-      response: { 200: outcomeSchema, ...errors },
+  app.post(
+    '/api/v1/me/notifications/:notificationId/read',
+    {
+      schema: {
+        operationId: 'markMyNotificationRead',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params,
+        response: { 200: outcomeSchema, ...errors },
+      },
     },
-  }, async (request) => service.markRead(
-    bearerCredential(request.headers.authorization),
-    (request.params as { notificationId: string }).notificationId,
-  ));
+    async (request) =>
+      service.markRead(
+        bearerCredential(request.headers.authorization),
+        (request.params as { notificationId: string }).notificationId,
+      ),
+  );
 }
