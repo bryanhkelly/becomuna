@@ -119,3 +119,27 @@ export function completeTask(
     ],
   );
 }
+
+export function assignTask(
+  sql: Sql,
+  input: LaunchCommand,
+  launchId: string,
+  taskId: string,
+  assigneeId: string | null,
+  expectedAssigneeId: string | null,
+) {
+  return sql.query<TaskRow & { assignee_id: string | null }>(
+    'SELECT * FROM becomuna_auth.ws06_assign_task($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+      launchId,
+      taskId,
+      assigneeId,
+      expectedAssigneeId,
+    ],
+  );
+}
