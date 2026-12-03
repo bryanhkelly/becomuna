@@ -78,6 +78,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0008-programs-contracts and recorded its artifact checksum",
       "skippedMessage": "skipped 0008-programs-contracts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0009-programs-permissions",
+      "sql": "0009-programs-permissions.sql",
+      "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+      "schemaSha256": "2ca781a810ec1e479c143de0c9bc1d2504d5769d38f916f32cb71405ade0a6a8",
+      "artifact": "../forward/0009-programs-permissions.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0009-programs-permissions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0009-programs-permissions; recorded checksum matches the forward artifact"
     }
   ]
 }

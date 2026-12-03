@@ -15232,7 +15232,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.assert_class_enrollment_eligible(
   p_actor uuid, p_person uuid, p_class uuid, p_credit_mode text, p_offer uuid, p_repeat uuid,
   p_class_enrollment uuid, p_purpose text
 ) RETURNS TABLE (prior_enrollment_id uuid, local_identifier text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
   cls classes%ROWTYPE;
@@ -15357,7 +15357,7 @@ BEGIN
   prior_enrollment_id := prior_id;
   local_identifier := profile_identifier;
   RETURN NEXT;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.place_class(
   p_session uuid, p_digest text, p_deployment uuid, p_class uuid, p_title text, p_delivery_mode text,
@@ -15366,7 +15366,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.place_class(
 ) RETURNS TABLE (
   class_id uuid, deployment_id uuid, delivery_mode text, session_count integer, state text, capacity integer
 )
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15436,13 +15436,13 @@ BEGIN
   END IF;
   RETURN QUERY
   SELECT p_class, dep.id, p_delivery_mode, p_session_count, 'active'::text, p_capacity;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.decide_application(
   p_session uuid, p_digest text, p_application uuid, p_decision_id uuid, p_offer_id uuid,
   p_decision text, p_reason text
 ) RETURNS TABLE (application_id uuid, decision text, offer_id uuid, offer_state text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15482,12 +15482,12 @@ BEGIN
   END IF;
   UPDATE applications SET state = 'decided' WHERE id = app.id AND state IN ('submitted', 'under_review', 'decided');
   RETURN QUERY SELECT app.id, p_decision, CASE WHEN p_decision = 'admit' THEN p_offer_id ELSE NULL END, offer_state;
-END $;
+END $$;
 
 CREATE FUNCTION becomuna_auth.ensure_program_enrollment(
   p_person uuid, p_deployment uuid, p_enrollment uuid, p_offer uuid
 ) RETURNS uuid
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_id uuid;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('becomuna/enrollment/' || p_person::text || '/' || p_deployment::text, 0));
@@ -15505,7 +15505,7 @@ BEGIN
     UPDATE enrollments SET admission_offer_id = COALESCE(admission_offer_id,p_offer) WHERE id=v_id;
   END IF;
   RETURN v_id;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.ensure_program_enrollment(uuid,uuid,uuid,uuid) FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.enroll_class(
@@ -15515,7 +15515,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.enroll_class(
   enrollment_id uuid, class_enrollment_id uuid, class_id uuid, person_id uuid, state text,
   credit_mode text, previous_id uuid
 )
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15575,13 +15575,13 @@ BEGIN
   END IF;
   RETURN QUERY
   SELECT live_enrollment, p_class_enrollment, cls.id, p_person, 'active'::text, p_credit_mode, prior_id;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.hold_seat(
   p_session uuid, p_digest text, p_person uuid, p_class uuid, p_waitlist uuid, p_reservation uuid, p_expires timestamptz,
   p_credit_mode text, p_offer uuid, p_repeat uuid
 ) RETURNS TABLE (reservation_id uuid, waitlist_id uuid, class_id uuid, person_id uuid, state text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15623,13 +15623,13 @@ BEGIN
   INSERT INTO seat_reservations (id, waitlist_id, expires_at, state)
   VALUES (p_reservation, p_waitlist, p_expires, 'held');
   RETURN QUERY SELECT p_reservation, p_waitlist, cls.id, p_person, 'held'::text;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.join_waitlist(
   p_session uuid, p_digest text, p_person uuid, p_class uuid, p_waitlist uuid,
   p_credit_mode text, p_offer uuid, p_repeat uuid
 ) RETURNS TABLE (waitlist_id uuid, class_id uuid, person_id uuid, state text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15665,13 +15665,13 @@ BEGIN
   INSERT INTO waitlist_entries (id, window_id, person_id, state, queued_at)
   VALUES (p_waitlist, win.id, p_person, 'waiting', now());
   RETURN QUERY SELECT p_waitlist, cls.id, p_person, 'waiting'::text;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.claim_reserved_seat(
   p_session uuid, p_digest text, p_reservation uuid, p_person uuid, p_enrollment uuid,
   p_class_enrollment uuid, p_credit_mode text, p_offer uuid, p_repeat uuid
 ) RETURNS TABLE (class_enrollment_id uuid, enrollment_id uuid, reservation_state text, credit_mode text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15723,12 +15723,12 @@ BEGIN
     WHERE id = p_repeat AND consumed_by_enrollment_id IS NULL;
   END IF;
   RETURN QUERY SELECT claimed, live_enrollment, 'consumed'::text, p_credit_mode;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.release_seat(
   p_session uuid, p_digest text, p_reservation uuid, p_promoted uuid
 ) RETURNS TABLE (reservation_id uuid, state text, promoted_reservation_id uuid)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15763,12 +15763,12 @@ BEGIN
   UPDATE waitlist_entries SET state = 'cancelled' WHERE id = entry.id AND state = 'offered';
   promoted := becomuna_auth.promote_waitlist(win.id, p_promoted);
   RETURN QUERY SELECT hold.id, 'released'::text, promoted;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.withdraw_class_enrollment(
   p_session uuid, p_digest text, p_class_enrollment uuid, p_promoted uuid
 ) RETURNS TABLE (class_enrollment_id uuid, state text, promoted_reservation_id uuid)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15799,12 +15799,12 @@ BEGIN
   ORDER BY opens_at DESC LIMIT 1;
   promoted := becomuna_auth.promote_waitlist(win_id, p_promoted);
   RETURN QUERY SELECT row_ce.id, 'withdrawn'::text, promoted;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.join_cohort(
   p_session uuid, p_digest text, p_cohort uuid, p_enrollment uuid, p_member uuid
 ) RETURNS TABLE (member_id uuid, cohort_id uuid, enrollment_id uuid, class_enrollment_created boolean)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15845,12 +15845,12 @@ BEGIN
   VALUES (p_member, cohort_row.id, enr.id, cohort_row.deployment_id, now());
   SELECT count(*) INTO after_count FROM class_enrollments WHERE enrollment_id = enr.id;
   RETURN QUERY SELECT p_member, cohort_row.id, enr.id, after_count > before_count;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.adopt_curriculum(
   p_session uuid, p_digest text, p_class uuid, p_course_version uuid, p_adoption uuid, p_class_adoption uuid
 ) RETURNS TABLE (adoption_id uuid, class_adoption_id uuid, course_version_id uuid, class_id uuid)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15946,12 +15946,12 @@ BEGIN
     RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
   END IF;
   RETURN QUERY SELECT actual_adoption, p_class_adoption, version_row.id, cls.id;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.withdraw_curriculum(
   p_session uuid, p_digest text, p_course_version uuid, p_withdrawal uuid, p_reason text
 ) RETURNS TABLE (withdrawal_id uuid, course_version_id uuid, pinned_adoptions integer)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -15986,12 +15986,12 @@ BEGIN
   JOIN course_adoptions ca ON ca.id = cca.adoption_id
   WHERE ca.course_version_id = version_row.id AND cca.valid_to IS NULL;
   RETURN QUERY SELECT p_withdrawal, version_row.id, pins;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.start_course_attempt(
   p_session uuid, p_digest text, p_class_enrollment uuid, p_attempt uuid
 ) RETURNS TABLE (attempt_id uuid, class_enrollment_id uuid, attempt_no integer, state text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -16036,10 +16036,10 @@ BEGIN
     p_attempt, ce.id, ce.class_id, class_adoption, adoption, next_no, 'started', now()
   );
   RETURN QUERY SELECT p_attempt, ce.id, next_no, 'started'::text;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.transfer_class(p_session uuid,p_digest text,p_prior uuid,p_target uuid,p_new uuid)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE actor_id uuid; prior class_enrollments%ROWTYPE; target classes%ROWTYPE; parent enrollments%ROWTYPE; operator uuid; operation_ref uuid; covered boolean := false;
 BEGIN
@@ -16080,13 +16080,13 @@ BEGIN
  INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,previous_id,deployment_id,operation_id)
  VALUES(p_new,target.id,parent.id,prior.person_id,'active',prior.credit_mode,now(),prior.id,prior.deployment_id,prior.operation_id);
  RETURN p_new;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.choose_track(
   p_session uuid,p_digest text,p_class_enrollment uuid,p_track uuid,p_track_version uuid,
   p_policy uuid,p_track_adoption uuid,p_selection uuid,p_title text
 ) RETURNS TABLE(selection_id uuid,class_enrollment_id uuid,policy_id uuid,learner_choice boolean)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; ce class_enrollments%ROWTYPE; v_adoption uuid; v_policy instructional_track_policies%ROWTYPE;
   v_track uuid; v_count integer; existing learner_track_selections%ROWTYPE;
 BEGIN
@@ -16132,14 +16132,14 @@ BEGIN
   INSERT INTO learner_track_selections(id,class_enrollment_id,track_adoption_id,selected_by,valid_from,policy_id,course_adoption_id)
   VALUES(p_selection,ce.id,v_track,v_actor,now(),v_policy.id,v_adoption);
   RETURN QUERY SELECT p_selection,ce.id,v_policy.id,true;
-END $;
+END $$;
 
 -- forward/0008-programs-contracts.sql
 -- WS-02 durable replay and catalog/learner track boundary.
 
 -- Durable command receipts use the existing audit record, not a parallel business store.
 CREATE FUNCTION becomuna_auth.assert_program_replay(p_id uuid,p_action text,p_request jsonb)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE saved audit_events%ROWTYPE;
 BEGIN
   SELECT * INTO saved FROM audit_events WHERE id=p_id;
@@ -16149,22 +16149,22 @@ BEGIN
     OR saved.details->'request' IS DISTINCT FROM p_request THEN
     RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
   END IF;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.assert_program_replay(uuid,text,jsonb) FROM PUBLIC;
 
 CREATE FUNCTION becomuna_auth.record_program_receipt(p_id uuid,p_session uuid,p_action text,p_request jsonb,p_result jsonb)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
   INSERT INTO audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
   VALUES(p_id,becomuna_auth.actor(),p_action,'program_command',p_id,now(),
     jsonb_build_object('request',p_request,'result',p_result),p_session);
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.record_program_receipt(uuid,uuid,text,jsonb,jsonb) FROM PUBLIC;
 
 CREATE FUNCTION becomuna_auth.set_registration_command(
   p_session uuid,p_digest text,p_class uuid,p_window uuid,p_open boolean,p_audience text,p_command uuid
 ) RETURNS TABLE(window_id uuid,class_id uuid,state text,audience text,offering_status text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE cls classes%ROWTYPE; dep deployments%ROWTYPE; v_actor uuid; saved jsonb; request_data jsonb; result_row record;
 BEGIN
   SELECT * INTO cls FROM classes WHERE id=p_class FOR UPDATE;
@@ -16182,7 +16182,7 @@ BEGIN
   PERFORM becomuna_auth.record_program_receipt(p_command,p_session,'set_registration',request_data,
     jsonb_build_object('windowId',result_row.window_id,'state',result_row.state,'audience',result_row.audience,'offeringStatus',result_row.offering_status));
   RETURN QUERY SELECT result_row.window_id,result_row.class_id,result_row.state,result_row.audience,result_row.offering_status;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.set_registration_command(uuid,text,uuid,uuid,boolean,text,uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION becomuna_auth.set_registration(uuid,text,uuid,uuid,boolean,text) FROM becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.set_registration_command(uuid,text,uuid,uuid,boolean,text,uuid) TO becomuna_app;
@@ -16194,7 +16194,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.enroll_class(
   enrollment_id uuid, class_enrollment_id uuid, class_id uuid, person_id uuid, state text,
   credit_mode text, previous_id uuid
 )
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -16258,13 +16258,13 @@ BEGIN
   PERFORM becomuna_auth.record_program_receipt(p_class_enrollment,p_session,'enroll_class',request_data,'{}'::jsonb);
   RETURN QUERY
   SELECT live_enrollment, p_class_enrollment, cls.id, p_person, 'active'::text, p_credit_mode, prior_id;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.hold_seat(
   p_session uuid, p_digest text, p_person uuid, p_class uuid, p_waitlist uuid, p_reservation uuid, p_expires timestamptz,
   p_credit_mode text, p_offer uuid, p_repeat uuid
 ) RETURNS TABLE (reservation_id uuid, waitlist_id uuid, class_id uuid, person_id uuid, state text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -16310,13 +16310,13 @@ BEGIN
   VALUES (p_reservation, p_waitlist, p_expires, 'held');
   PERFORM becomuna_auth.record_program_receipt(p_reservation,p_session,'hold_seat',request_data,'{}'::jsonb);
   RETURN QUERY SELECT p_reservation, p_waitlist, cls.id, p_person, 'held'::text;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.join_waitlist(
   p_session uuid, p_digest text, p_person uuid, p_class uuid, p_waitlist uuid,
   p_credit_mode text, p_offer uuid, p_repeat uuid
 ) RETURNS TABLE (waitlist_id uuid, class_id uuid, person_id uuid, state text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -16356,13 +16356,13 @@ BEGIN
   VALUES (p_waitlist, win.id, p_person, 'waiting', now());
   PERFORM becomuna_auth.record_program_receipt(p_waitlist,p_session,'join_waitlist',request_data,'{}'::jsonb);
   RETURN QUERY SELECT p_waitlist, cls.id, p_person, 'waiting'::text;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.claim_reserved_seat(
   p_session uuid, p_digest text, p_reservation uuid, p_person uuid, p_enrollment uuid,
   p_class_enrollment uuid, p_credit_mode text, p_offer uuid, p_repeat uuid
 ) RETURNS TABLE (class_enrollment_id uuid, enrollment_id uuid, reservation_state text, credit_mode text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 
 DECLARE
@@ -16418,10 +16418,10 @@ BEGIN
   END IF;
   PERFORM becomuna_auth.record_program_receipt(p_class_enrollment,p_session,'claim_reserved_seat',request_data,'{}'::jsonb);
   RETURN QUERY SELECT claimed, live_enrollment, 'consumed'::text, p_credit_mode;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.transfer_class(p_session uuid,p_digest text,p_prior uuid,p_target uuid,p_new uuid)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE actor_id uuid; prior class_enrollments%ROWTYPE; target classes%ROWTYPE; parent enrollments%ROWTYPE; operator uuid; operation_ref uuid; covered boolean := false;
 BEGIN
@@ -16463,13 +16463,13 @@ BEGIN
  INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,previous_id,deployment_id,operation_id)
  VALUES(p_new,target.id,parent.id,prior.person_id,'active',prior.credit_mode,now(),prior.id,prior.deployment_id,prior.operation_id);
  RETURN p_new;
-END $;
+END $$;
 
 CREATE FUNCTION becomuna_auth.publish_instructional_track(
   p_session uuid,p_digest text,p_class uuid,p_track uuid,p_track_version uuid,
   p_policy uuid,p_track_adoption uuid,p_title text,p_choice boolean,p_switching boolean
 ) RETURNS TABLE(track_id uuid,track_version_id uuid,track_adoption_id uuid,policy_id uuid,title text,learner_choice_enabled boolean)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; cls classes%ROWTYPE; dep deployments%ROWTYPE; ca course_adoptions%ROWTYPE;
   cv course_versions%ROWTYPE; v_policy instructional_track_policies%ROWTYPE; v_operator uuid;
   existing track_adoptions%ROWTYPE;
@@ -16516,14 +16516,14 @@ BEGIN
   INSERT INTO track_adoptions(id,track_version_id,course_adoption_id,approved_by,valid_from)
   VALUES(p_track_adoption,p_track_version,ca.id,v_actor,now());
   RETURN QUERY SELECT p_track,p_track_version,p_track_adoption,v_policy.id,p_title,p_choice;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.publish_instructional_track(uuid,text,uuid,uuid,uuid,uuid,uuid,text,boolean,boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.publish_instructional_track(uuid,text,uuid,uuid,uuid,uuid,uuid,text,boolean,boolean) TO becomuna_app;
 
 CREATE FUNCTION becomuna_auth.select_instructional_track(
   p_session uuid,p_digest text,p_class_enrollment uuid,p_track_adoption uuid,p_selection uuid
 ) RETURNS TABLE(selection_id uuid,class_enrollment_id uuid,policy_id uuid,learner_choice boolean)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; ce class_enrollments%ROWTYPE; v_adoption uuid; v_policy instructional_track_policies%ROWTYPE;
   existing learner_track_selections%ROWTYPE;
 BEGIN
@@ -16562,14 +16562,14 @@ BEGIN
   INSERT INTO learner_track_selections(id,class_enrollment_id,track_adoption_id,selected_by,valid_from,policy_id,course_adoption_id)
   VALUES(p_selection,ce.id,p_track_adoption,v_actor,now(),v_policy.id,v_adoption);
   RETURN QUERY SELECT p_selection,ce.id,v_policy.id,true;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.select_instructional_track(uuid,text,uuid,uuid,uuid) FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION becomuna_auth.choose_track(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,text) FROM becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.select_instructional_track(uuid,text,uuid,uuid,uuid) TO becomuna_app;
 
 CREATE FUNCTION becomuna_auth.list_class_instructional_tracks(p_class uuid)
 RETURNS TABLE(track_adoption_id uuid,track_version_id uuid,title text,learner_choice_enabled boolean,switching_enabled boolean)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT ta.id,tv.id,t.title,ip.learner_choice_enabled,ip.switching_enabled
  FROM classes c JOIN deployments d ON d.id=c.deployment_id
  JOIN class_curriculum_adoptions cca ON cca.class_id=c.id
@@ -16587,8 +16587,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $
      OR EXISTS (SELECT 1 FROM class_enrollments ce WHERE ce.class_id=c.id AND ce.state='active'
        AND becomuna_auth.enrollment_actor_may_represent(becomuna_auth.actor(),ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id)))
  ORDER BY t.title,ta.id;
-$;
+$$;
 REVOKE ALL ON FUNCTION becomuna_auth.list_class_instructional_tracks(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_class_instructional_tracks(uuid) TO becomuna_app;
+
+-- forward/0009-programs-permissions.sql
+-- Keep internal enrollment checks private to their owning security-definer commands.
+REVOKE ALL ON FUNCTION becomuna_auth.assert_class_enrollment_eligible(uuid,uuid,uuid,text,uuid,uuid,uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.enrollment_actor_may_represent(uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
 
 COMMIT;
