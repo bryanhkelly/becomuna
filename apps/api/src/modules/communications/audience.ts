@@ -53,11 +53,17 @@ export function previewEmailAudience(
   )) {
     const address = normalizeCampaignEmail(candidate.destination);
     if (!address) {
-      excluded.push({ prospectId: candidate.prospectId, reason: 'invalid_destination' });
+      excluded.push({
+        prospectId: candidate.prospectId,
+        reason: 'invalid_destination',
+      });
       continue;
     }
     if (seen.has(address)) {
-      excluded.push({ prospectId: candidate.prospectId, reason: 'duplicate_destination' });
+      excluded.push({
+        prospectId: candidate.prospectId,
+        reason: 'duplicate_destination',
+      });
       continue;
     }
     seen.add(address);
@@ -71,7 +77,10 @@ export function previewEmailAudience(
       excluded.push({ prospectId: candidate.prospectId, reason: decision.reason });
       continue;
     }
-    eligible.push({ prospectId: candidate.prospectId, normalizedDestination: address });
+    eligible.push({
+      prospectId: candidate.prospectId,
+      normalizedDestination: address,
+    });
   }
   return { eligible, excluded, complete };
 }
