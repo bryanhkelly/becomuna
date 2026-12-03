@@ -103,6 +103,100 @@ const recipientBody = {
   },
 } as const;
 
+
+const invitedFormSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'invitationId',
+    'campaignId',
+    'versionId',
+    'mode',
+    'state',
+    'questions',
+    'branches',
+  ],
+  properties: {
+    invitationId: uuidSchema,
+    campaignId: uuidSchema,
+    versionId: uuidSchema,
+    mode: {
+      type: 'string',
+      enum: ['identified', 'anonymous', 'confidential'],
+    },
+    state: { type: 'string', enum: ['issued', 'redeemed'] },
+    questions: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'id',
+          'key',
+          'position',
+          'prompt',
+          'kind',
+          'required',
+          'configuration',
+        ],
+        properties: {
+          id: uuidSchema,
+          key: { type: 'string' },
+          position: { type: 'integer' },
+          prompt: { type: 'string' },
+          kind: {
+            type: 'string',
+            enum: [
+              'text',
+              'number',
+              'single_choice',
+              'multiple_choice',
+              'rating',
+              'boolean',
+            ],
+          },
+          required: { type: 'boolean' },
+          configuration: { type: 'object', additionalProperties: true },
+        },
+      },
+    },
+    branches: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'sourceId', 'targetId', 'predicate'],
+        properties: {
+          id: uuidSchema,
+          sourceId: uuidSchema,
+          targetId: uuidSchema,
+          predicate: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['op', 'value'],
+            properties: {
+              op: { type: 'string', enum: ['equals'] },
+              value: {
+                anyOf: [
+                  { type: 'string' },
+                  { type: 'number' },
+                  { type: 'boolean' },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+} as const;
+const myInvitationParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['invitationId'],
+  properties: { invitationId: uuidSchema },
+} as const;
+
 export function registerSurveyRoutes(
   app: FastifyInstance,
   database: Database,
@@ -498,4 +592,23 @@ export function registerSurveyRoutes(
       return reply.status(201).send(result);
     },
   );
+
+  app.get(
+    '/api/v1/me/survey-invitations/:invitationId/form',
+    {
+      schema: {
+        operationId: 'getMySurveyInvitationForm',
+        tags: ['Surveys'],
+        security: [{ bearerAuth: [] }],
+        params: myInvitationParams,
+        response: { 200: invitedFormSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.myInvitationForm(
+        credential(request.headers.authorization),
+        (request.params as { invitationId: string }).invitationId,
+      ),
+  );
+
 }
