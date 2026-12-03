@@ -6,7 +6,7 @@ import {
   decideExternalDelivery,
 } from '../src/modules/communications/policy.js';
 
-describe('WS-07 external delivery policy', () => {
+void describe('WS-07 external delivery policy', () => {
   const eligible = {
     senderVerified: true,
     consentGranted: true,
@@ -14,14 +14,14 @@ describe('WS-07 external delivery policy', () => {
     destinationSuppressed: false,
   };
 
-  it('queues only a fully eligible destination', () => {
+  void it('queues only a fully eligible destination', () => {
     assert.deepEqual(decideExternalDelivery(eligible), {
       state: 'queued',
       reason: null,
     });
   });
 
-  it('honors revoked or missing consent, suppression, preferences and sender', () => {
+  void it('honors revoked or missing consent, suppression, preferences and sender', () => {
     for (const [override, reason] of [
       [{ senderVerified: false }, 'sender_unverified'],
       [{ consentGranted: false }, 'consent_missing'],
@@ -36,7 +36,7 @@ describe('WS-07 external delivery policy', () => {
     }
   });
 
-  it('does not turn ambiguous provider failure into definitive rejection', () => {
+  void it('does not turn ambiguous provider failure into definitive rejection', () => {
     assert.deepEqual(classifyProviderFailure(500), {
       retryable: true,
       outcomeUnconfirmed: true,
@@ -54,7 +54,7 @@ describe('WS-07 external delivery policy', () => {
     });
   });
 
-  it('refuses uncertain retry and respects attempt and time limits', () => {
+  void it('refuses uncertain retry and respects attempt and time limits', () => {
     const firstAttemptAt = new Date('2026-12-03T12:00:00Z');
     const now = new Date('2026-12-03T13:00:00Z');
     assert.equal(canRetry({ attempts: 3, firstAttemptAt, now, unresolvedProviderOutcome: false }), true);
