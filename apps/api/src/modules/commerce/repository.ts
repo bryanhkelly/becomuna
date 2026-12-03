@@ -288,3 +288,33 @@ export function fulfillPaidPersonalPurchase(
   );
 }
 
+
+export interface BenefitEntryRow extends QueryResultRow {
+  entry_id: string;
+  benefit_id: string;
+  kind: string;
+  quantity: string;
+  remaining: string;
+}
+
+export function reserveOrReleaseLearnerBenefit(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    benefitId: string;
+    enrollmentId: string;
+    kind: 'reserve' | 'release';
+    quantity: string;
+    predecessorId: string | null;
+    entryId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<BenefitEntryRow>(
+    `SELECT entry_id, benefit_id, kind, quantity::text, remaining::text
+     FROM becomuna_auth.reserve_or_release_learner_benefit($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [input.sessionId, input.digest, input.benefitId, input.enrollmentId,
+      input.kind, input.quantity, input.predecessorId, input.entryId, input.requestId],
+  );
+}
