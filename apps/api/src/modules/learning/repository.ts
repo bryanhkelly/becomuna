@@ -260,3 +260,67 @@ export function assessmentItems(
     ],
   );
 }
+
+export function startStudy(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    enrollmentId: string;
+    studyId: string;
+    clientId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.start_learner_study($1, $2, $3, $4, $5) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.enrollmentId,
+      input.studyId,
+      input.clientId,
+    ],
+  );
+}
+
+export function recordStudyActivity(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    studyId: string;
+    eventId: string;
+    activityId: string;
+    eventKey: string;
+    kind: string;
+    occurredAt: string;
+    payload: Record<string, unknown>;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.record_learner_activity(
+       $1, $2, $3, $4, $5, $6, $7, $8::timestamptz, $9::jsonb
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.studyId,
+      input.eventId,
+      input.activityId,
+      input.eventKey,
+      input.kind,
+      input.occurredAt,
+      JSON.stringify(input.payload),
+    ],
+  );
+}
+
+export function endStudy(
+  sql: Sql,
+  input: { sessionId: string; digest: string; studyId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.end_learner_study($1, $2, $3) AS id`,
+    [input.sessionId, input.digest, input.studyId],
+  );
+}
