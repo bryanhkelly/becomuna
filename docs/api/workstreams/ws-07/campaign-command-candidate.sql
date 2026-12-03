@@ -139,6 +139,8 @@ DECLARE
   v_channel text;
   v_total integer;
   v_stored integer;
+  v_expected_payload jsonb;
+  v_existing_payload jsonb;
 BEGIN
   IF becomuna_auth.actor() IS NULL
      OR NOT becomuna_auth.actor_has_organization_permission(
@@ -152,8 +154,18 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Campaign unavailable' USING ERRCODE = '42501';
   END IF;
+  v_expected_payload := jsonb_build_object(
+    'listId', p_list::text, 'scheduledAt', p_scheduled_at
+  );
   IF v_campaign.state = 'scheduled'
      AND v_campaign.scheduled_at IS NOT DISTINCT FROM p_scheduled_at THEN
+    SELECT d.payload INTO v_existing_payload FROM public.domain_events d
+    WHERE d.aggregate_type = 'campaign'
+      AND d.aggregate_id = p_campaign
+      AND d.event_kind = 'campaign.scheduled';
+    IF NOT FOUND OR v_existing_payload IS DISTINCT FROM v_expected_payload THEN
+      RAISE EXCEPTION 'Campaign schedule replay conflict' USING ERRCODE = '23505';
+    END IF;
     SELECT count(*)::integer INTO v_stored
     FROM public.campaign_recipients cr WHERE cr.campaign_id = p_campaign;
     RETURN QUERY SELECT p_campaign, v_campaign.state, v_stored;
@@ -236,6 +248,12 @@ BEGIN
   UPDATE public.campaigns c
   SET state = 'scheduled', scheduled_at = p_scheduled_at
   WHERE c.id = p_campaign;
+  INSERT INTO public.domain_events (
+    id, event_kind, aggregate_type, aggregate_id, occurred_at, payload
+  ) VALUES (
+    gen_random_uuid(), 'campaign.scheduled', 'campaign',
+    p_campaign, now(), v_expected_payload
+  );
   RETURN QUERY SELECT p_campaign, 'scheduled'::text, v_total;
 END;
 $$;
@@ -269,6 +287,12 @@ BEGIN
   END IF;
   UPDATE public.campaigns c SET state = 'cancelled'
   WHERE c.id = p_campaign;
+  INSERT INTO public.domain_events (
+    id, event_kind, aggregate_type, aggregate_id, occurred_at, payload
+  ) VALUES (
+    gen_random_uuid(), 'campaign.cancelled', 'campaign',
+    p_campaign, now(), jsonb_build_object('reason', 'operator_cancelled')
+  );
   RETURN QUERY SELECT p_campaign, 'cancelled'::text;
 END;
 $$;
