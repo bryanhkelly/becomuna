@@ -82,3 +82,33 @@ export function schedule(sql: Sql, classId: string) {
     [classId],
   );
 }
+
+/** Restricted, session-attributed attendance revision; no direct table mutation. */
+export function recordAttendance(sql: Sql, input: {
+  sessionId: string;
+  digest: string;
+  participantId: string;
+  revisionId: string;
+  expectedHead: string | null;
+  state: string;
+}) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.record_attendance($1,$2,$3,$4,$5,$6) AS id`,
+    [input.sessionId, input.digest, input.participantId, input.revisionId, input.expectedHead, input.state],
+  );
+}
+
+/** Onsite evidence, not an official daily-attendance or custody decision. */
+export function recordPresence(sql: Sql, input: {
+  sessionId: string;
+  digest: string;
+  blockId: string;
+  enrollmentId: string;
+  presenceId: string;
+  depart: boolean;
+}) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.record_room_presence($1,$2,$3,$4,$5,$6) AS id`,
+    [input.sessionId, input.digest, input.blockId, input.enrollmentId, input.presenceId, input.depart],
+  );
+}
