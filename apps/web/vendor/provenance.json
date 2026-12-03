@@ -1,0 +1,13 @@
+{
+  "name": "@becomuna/brentwood",
+  "version": "1.0.0-alpha.1",
+  "filename": "becomuna-brentwood-1.0.0-alpha.1.tgz",
+  "integrity": "sha512-hURBHDDXByXg+yO/9HGHjQQjHw8vO/EfOO3bWamy6bY+kloeuTwnn+emQLARTnv11qfqt7OrCMJccHb/61igOA==",
+  "sha256": "956e96d12b93b46fedf62b41c033ec49e168814f40e22ff472e1f40e0b4f8f25",
+  "sourceRevision": "c47d407dab84e714c7955c5b8bf28b51920da61a",
+  "sourceClean": true,
+  "node": "v24.22.3",
+  "ciRunId": "47043607705",
+  "ciRunAttempt": "1",
+  "verification": "installed package, typed production consumer and browser workflow at 320/1280"
+}

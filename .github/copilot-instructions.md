@@ -1,0 +1,11 @@
+# Becomuna engineering instructions
+
+- Preserve the rebuild order: database, design system, API, then application screens.
+- Becomuna owns the canonical model, generated SQL, migrations, domain rules, HTTP API, authorization, and generated SDK.
+- Brentwood owns design tokens and presentation components. Consume its immutable package; never copy its source or create a parallel component library.
+- The database logical model is authoritative. The compiler is the only SQL writer, and schema changes require deterministic generation plus clean-catalog verification.
+- The HTTP API is the single mutation boundary. Do not create direct browser/database access, an alternate RPC API, or QA-only bypasses.
+- Generate the OpenAPI document and TypeScript SDK from one source. Do not hand-edit generated contract or client artifacts.
+- Do not introduce Sections, invented Class Versions, separate noncredit enrollment/gradebook architecture, or legacy compatibility layers.
+- Establish authorization and tenant isolation with non-owner roles and negative cases; enabled RLS alone is not proof.
+- Continue independent setup work through blocked dependencies, and mark blockers with evidence rather than silently accepting them.

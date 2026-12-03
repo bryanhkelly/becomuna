@@ -1,0 +1,44 @@
+{
+  "name": "becomuna",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/contracts",
+    "packages/sdk"
+  ],
+  "engines": {
+    "node": "24.22.1",
+    "npm": "11.19.1"
+  },
+  "packageManager": "npm@11.19.1",
+  "scripts": {
+    "build": "npm run build -w @becomuna/api && npm run contracts:check && npm run sdk:check && npm run build -w @becomuna/sdk && npm run build -w @becomuna/web",
+    "typecheck": "npm run typecheck -w @becomuna/api && npm run typecheck -w @becomuna/sdk && npm run typecheck -w @becomuna/web",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --check .",
+    "format:write": "prettier --write .",
+    "test": "npm run test --workspaces --if-present",
+    "db:verify": "python packages/database/schema/compile_schema.py --check",
+    "db:apply": "python packages/database/schema/verify_schema.py",
+    "db:scenarios": "python packages/database/schema/run_scenarios.py",
+    "db:migrate": "node scripts/db-migrate.mjs",
+    "contracts:generate": "node packages/contracts/scripts/generate-contract.mjs --write",
+    "contracts:check": "node packages/contracts/scripts/generate-contract.mjs --check",
+    "sdk:generate": "openapi-typescript packages/contracts/openapi/openapi.json -o packages/sdk/src/generated/schema.ts",
+    "sdk:check": "node scripts/check-sdk.mjs",
+    "smoke": "node scripts/smoke.mjs",
+    "check": "npm run lint && npm run format && npm run typecheck && npm run db:verify && npm run build && npm test && npm run smoke"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.3",
+    "@types/node": "24.0.0",
+    "eslint": "9.39.3",
+    "openapi-typescript": "7.13.0",
+    "prettier": "3.10.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

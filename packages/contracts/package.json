@@ -1,0 +1,9 @@
+{
+  "name": "@becomuna/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@becomuna/api": "0.0.0"
+  }
+}

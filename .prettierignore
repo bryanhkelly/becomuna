@@ -1,0 +1,6 @@
+package-lock.json
+apps/web/vendor/
+packages/database/
+packages/sdk/src/generated/
+packages/contracts/openapi/
+docs/setup/SOLUTION-SETUP.md

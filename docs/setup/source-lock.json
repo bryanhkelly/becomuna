@@ -1,0 +1,36 @@
+{
+  "generatedAt": "2026-12-03T07:51:00Z",
+  "database": {
+    "repository": "bryanhkelly/new-db",
+    "branch": "main",
+    "sourceSha": "488667ab9d31ce1b2e03f3ee466b2f12f35c95c0",
+    "importCommitSha": "b666a764861486c6527642ae0fbddcd518394e3d",
+    "schemaVersion": "0.4.7",
+    "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+    "schemaSha256": "1dcef954e385ac0535504b29f20afcd3d552a68d2426bf8bbc1d8bdb521944c0",
+    "sourceCiRun": "https://github.com/bryanhkelly/new-db/actions/runs/47058397592",
+    "targetPostgresMajor": 18,
+    "livePostgresVersion": null,
+    "migrationResult": "unexecuted",
+    "scenarioResult": "source-ci-green-local-unexecuted",
+    "status": "provisional-import-blocked-acceptance"
+  },
+  "brentwood": {
+    "repository": "bryanhkelly/brentwood",
+    "renamedFrom": "bryanhkelly/design-system",
+    "sourceSha": "c47d407dab84e714c7955c5b8bf28b51920da61a",
+    "packageName": "@becomuna/brentwood",
+    "packageVersion": "1.0.0-alpha.1",
+    "artifactId": 15689687274,
+    "artifactName": "integration-candidate",
+    "artifactDigestSha256": "16499ba024422f2b08c6c1ec244a625351025785e8faa6c50294626cbd2919c3",
+    "artifactUri": "https://github.com/bryanhkelly/brentwood/actions/runs/47043607705/artifacts/15689687274",
+    "tarball": "becomuna-brentwood-1.0.0-alpha.1.tgz",
+    "tarballSha256": "956e96d12b93b46fedf62b41c033ec49e168814f40e22ff472e1f40e0b4f8f25",
+    "npmIntegrity": "sha512-hURBHDDXByXg+yO/9HGHjQQjHw8vO/EfOO3bWamy6bY+kloeuTwnn+emQLARTnv11qfqt7OrCMJccHb/61igOA==",
+    "ciRun": "https://github.com/bryanhkelly/brentwood/actions/runs/47043607705",
+    "peerReact": "^19.2.0",
+    "localNode": "24.22.1",
+    "status": "provisional-candidate-not-whole-system-locked"
+  }
+}
