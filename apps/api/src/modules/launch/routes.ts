@@ -1,0 +1,112 @@
+import type { FastifyInstance } from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import { errorSchema, pageQuerySchema, uuidSchema } from '../../foundation/http.js';
+import type { LaunchScope } from './repository.js';
+import { createLaunchService } from './service.js';
+
+const scope = {
+  organizationId: uuidSchema,
+  operationId: uuidSchema,
+  siteId: uuidSchema,
+} as const;
+const record = (properties: Record<string, object>) => ({
+  type: 'object',
+  additionalProperties: false,
+  required: Object.keys(properties),
+  properties,
+});
+const key = { type: 'string', pattern: '^[A-Za-z0-9._:-]{8,128}$' };
+const title = { type: 'string', minLength: 1, maxLength: 200 };
+const launch = record({ id: uuidSchema, state: { type: 'string' } });
+const task = record({
+  id: uuidSchema,
+  state: { type: 'string' },
+  title,
+});
+const base = '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/launches';
+const security = [{ bearerAuth: [] }];
+const tags = ['Launch'];
+const errors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+  409: errorSchema,
+  422: errorSchema,
+};
+
+export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
+  const service = createLaunchService(database);
+  app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(
+    base,
+    {
+      schema: {
+        operationId: 'createSiteLaunch',
+        tags,
+        security,
+        params: record(scope),
+        body: record({ idempotencyKey: key }),
+        response: { 200: launch, ...errors },
+      },
+    },
+    (request) =>
+      service.createLaunch(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.body.idempotencyKey,
+      ),
+  );
+  app.post<{
+    Params: LaunchScope & { launchId: string };
+    Body: { title: string; idempotencyKey: string };
+  }>(
+    base + '/:launchId/tasks',
+    {
+      schema: {
+        operationId: 'createLaunchTask',
+        tags,
+        security,
+        params: record({ ...scope, launchId: uuidSchema }),
+        body: record({ title, idempotencyKey: key }),
+        response: { 200: task, ...errors },
+      },
+    },
+    (request) =>
+      service.createTask(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.launchId,
+        request.body,
+      ),
+  );
+  app.get<{
+    Params: LaunchScope & { launchId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    base + '/:launchId/tasks',
+    {
+      schema: {
+        operationId: 'listLaunchTasks',
+        tags,
+        security,
+        params: record({ ...scope, launchId: uuidSchema }),
+        querystring: pageQuerySchema,
+        response: {
+          200: record({
+            items: { type: 'array', items: task },
+            nextCursor: { type: 'string', nullable: true },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listTasks(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.launchId,
+        request.query,
+      ),
+  );
+}
