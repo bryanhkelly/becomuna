@@ -204,6 +204,46 @@ export function createCommerceService(database: Database) {
         };
       });
     },
+    reserveOrReleaseLearnerBenefit(
+      credential: string,
+      benefitId: string,
+      body: {
+        enrollmentId: string;
+        kind: 'reserve' | 'release';
+        quantity: string;
+        predecessorId?: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-benefit-entry', principal.actorPersonId, body.idempotencyKey,
+        ]);
+        const result = await repository.reserveOrReleaseLearnerBenefit(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          benefitId,
+          enrollmentId: body.enrollmentId,
+          kind: body.kind,
+          quantity: body.quantity,
+          predecessorId: body.predecessorId ?? null,
+          entryId: deterministicId(['ws08-benefit-entry-id', requestId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          entryId: row.entry_id,
+          benefitId: row.benefit_id,
+          kind: row.kind,
+          quantity: money(row.quantity),
+          remaining: money(row.remaining),
+        };
+      });
+    },
     entitlements(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
