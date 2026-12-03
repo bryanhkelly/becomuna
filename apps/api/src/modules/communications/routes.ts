@@ -60,6 +60,68 @@ const errors = {
   503: errorSchema,
 } as const;
 
+const campaignSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'id',
+    'organizationId',
+    'senderId',
+    'title',
+    'state',
+    'scheduledAt',
+    'createdAt',
+  ],
+  properties: {
+    id: uuidSchema,
+    organizationId: uuidSchema,
+    senderId: uuidSchema,
+    title: { type: 'string' },
+    state: {
+      type: 'string',
+      enum: ['draft', 'scheduled', 'sending', 'completed', 'cancelled'],
+    },
+    scheduledAt: { type: 'string', format: 'date-time', nullable: true },
+    createdAt: { type: 'string', format: 'date-time' },
+  },
+} as const;
+const campaignCollectionSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items', 'nextCursor'],
+  properties: {
+    items: { type: 'array', items: campaignSchema },
+    nextCursor: { type: 'string', nullable: true },
+  },
+} as const;
+const campaignOutcomeSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['campaignId', 'state'],
+  properties: {
+    campaignId: uuidSchema,
+    state: {
+      type: 'string',
+      enum: ['draft', 'scheduled', 'sending', 'completed', 'cancelled'],
+    },
+  },
+} as const;
+const organizationParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId'],
+  properties: { organizationId: uuidSchema },
+} as const;
+const campaignParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId', 'campaignId'],
+  properties: {
+    organizationId: uuidSchema,
+    campaignId: uuidSchema,
+  },
+} as const;
+
 export function registerCommunicationsRoutes(
   app: FastifyInstance,
   database: Database,
@@ -118,4 +180,85 @@ export function registerCommunicationsRoutes(
         (request.params as { notificationId: string }).notificationId,
       ),
   );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/campaigns',
+    {
+      schema: {
+        operationId: 'listOrganizationCampaigns',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        querystring: pageQuerySchema,
+        response: { 200: campaignCollectionSchema, ...errors },
+      },
+    },
+    async (request) =>
+      service.listCampaigns(
+        bearerCredential(request.headers.authorization),
+        (request.params as { organizationId: string }).organizationId,
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId',
+    {
+      schema: {
+        operationId: 'getOrganizationCampaign',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        response: { 200: campaignSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.getCampaign(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns',
+    {
+      schema: {
+        operationId: 'createDraftCampaign',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'senderId', 'title'],
+          properties: {
+            id: uuidSchema,
+            senderId: uuidSchema,
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: { 201: campaignOutcomeSchema, ...errors },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        id: string;
+        senderId: string;
+        title: string;
+      };
+      const result = await service.createCampaign(
+        bearerCredential(request.headers.authorization),
+        (request.params as { organizationId: string }).organizationId,
+        body,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
 }
