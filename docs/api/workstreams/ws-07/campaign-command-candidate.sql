@@ -121,3 +121,203 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.organization_campaigns(uuid, integer, uu
   TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.organization_campaign_detail(uuid, uuid)
   TO becomuna_app;
+
+
+-- Membership and contact eligibility are snapshotted atomically under the
+-- campaign row lock. This schedules no provider send. Re-check opt-outs,
+-- suppression, sender validity and consent at actual dispatch.
+CREATE OR REPLACE FUNCTION becomuna_auth.schedule_campaign_from_list(
+  p_organization uuid,
+  p_campaign uuid,
+  p_list uuid,
+  p_scheduled_at timestamptz
+) RETURNS TABLE (campaign_id uuid, campaign_state text, recipient_count integer)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_campaign public.campaigns%ROWTYPE;
+  v_channel text;
+  v_total integer;
+  v_stored integer;
+BEGIN
+  IF becomuna_auth.actor() IS NULL
+     OR NOT becomuna_auth.actor_has_organization_permission(
+       p_organization, 'manage_organization'
+     ) THEN
+    RAISE EXCEPTION 'Campaign resource unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT c.* INTO v_campaign FROM public.campaigns c
+  WHERE c.id = p_campaign AND c.owner_id = p_organization
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Campaign unavailable' USING ERRCODE = '42501';
+  END IF;
+  IF v_campaign.state = 'scheduled'
+     AND v_campaign.scheduled_at IS NOT DISTINCT FROM p_scheduled_at THEN
+    SELECT count(*)::integer INTO v_stored
+    FROM public.campaign_recipients WHERE campaign_id = p_campaign;
+    RETURN QUERY SELECT p_campaign, v_campaign.state, v_stored;
+    RETURN;
+  END IF;
+  IF v_campaign.state <> 'draft' THEN
+    RAISE EXCEPTION 'Campaign cannot be scheduled' USING ERRCODE = '23514';
+  END IF;
+  IF p_scheduled_at IS NULL OR p_scheduled_at <= now() THEN
+    RAISE EXCEPTION 'Schedule must be in the future' USING ERRCODE = '23514';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.campaign_lists l
+    WHERE l.id = p_list AND l.owner_id = p_organization
+  ) THEN
+    RAISE EXCEPTION 'Recipient list unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT s.channel INTO v_channel FROM public.sender_identities s
+  WHERE s.id = v_campaign.sender_id
+    AND s.organization_id = p_organization
+    AND s.verified_at IS NOT NULL;
+  IF v_channel IS DISTINCT FROM 'email' THEN
+    RAISE EXCEPTION 'Verified email sender unavailable' USING ERRCODE = '42501';
+  END IF;
+
+  -- Count unique eligible normalized destinations before any recipient insert.
+  WITH eligible AS (
+    SELECT DISTINCT lower(btrim(p.contact_value)) AS destination
+    FROM public.campaign_list_members lm
+    JOIN public.prospects p ON p.id = lm.prospect_id
+    WHERE lm.list_id = p_list AND p.owner_id = p_organization
+      AND p.status <> 'closed'
+      AND p.person_id IS NOT NULL
+      AND p.contact_kind = 'email'
+      AND length(p.contact_value) <= 254
+      AND btrim(p.contact_value) ~* '^[^[:space:]@]+@[^[:space:]@]+[.][[:alpha:]]{2,63}$'
+      AND EXISTS (
+        SELECT 1 FROM public.person_contacts pc
+        WHERE pc.person_id = p.person_id
+          AND pc.kind = 'email'
+          AND lower(btrim(pc.value)) = lower(btrim(p.contact_value))
+          AND pc.verified_at IS NOT NULL
+      )
+      AND EXISTS (
+        SELECT 1 FROM public.communication_preferences pref
+        WHERE pref.person_id = p.person_id AND pref.channel = 'email'
+          AND pref.purpose = 'marketing' AND pref.state = 'opted_in'
+      )
+      AND EXISTS (
+        SELECT 1 FROM public.consents c
+        JOIN public.consent_scopes cs ON cs.id = c.consent_scope_id
+        WHERE c.subject_id = p.person_id
+          AND c.purpose = 'marketing' AND cs.purpose = 'marketing'
+          AND cs.controller_id = p_organization
+          AND c.decision = 'granted' AND c.is_current
+          AND c.recorded_at <= now()
+          AND (c.expires_at IS NULL OR c.expires_at > now())
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM public.contact_suppressions sup
+        WHERE sup.organization_id = p_organization
+          AND sup.channel = 'email'
+          AND lower(btrim(sup.address)) = lower(btrim(p.contact_value))
+      )
+    LIMIT 1001
+  )
+  SELECT count(*)::integer INTO v_total FROM eligible;
+  IF v_total < 1 OR v_total > 1000 THEN
+    RAISE EXCEPTION 'Eligible recipient count out of range' USING ERRCODE = '23514';
+  END IF;
+
+  INSERT INTO public.campaign_recipients (
+    id, campaign_id, prospect_id, address, normalized_destination
+  )
+  SELECT gen_random_uuid(), p_campaign, eligible.prospect_id,
+         eligible.address, eligible.destination
+  FROM (
+    SELECT DISTINCT ON (lower(btrim(p.contact_value)))
+       p.id AS prospect_id,
+       p.contact_value AS address,
+       lower(btrim(p.contact_value)) AS destination
+    FROM public.campaign_list_members lm
+    JOIN public.prospects p ON p.id = lm.prospect_id
+    WHERE lm.list_id = p_list AND p.owner_id = p_organization
+      AND p.status <> 'closed'
+      AND p.person_id IS NOT NULL
+      AND p.contact_kind = 'email'
+      AND length(p.contact_value) <= 254
+      AND btrim(p.contact_value) ~* '^[^[:space:]@]+@[^[:space:]@]+[.][[:alpha:]]{2,63}$'
+      AND EXISTS (
+        SELECT 1 FROM public.person_contacts pc
+        WHERE pc.person_id = p.person_id AND pc.kind = 'email'
+          AND lower(btrim(pc.value)) = lower(btrim(p.contact_value))
+          AND pc.verified_at IS NOT NULL
+      )
+      AND EXISTS (
+        SELECT 1 FROM public.communication_preferences pref
+        WHERE pref.person_id = p.person_id AND pref.channel = 'email'
+          AND pref.purpose = 'marketing' AND pref.state = 'opted_in'
+      )
+      AND EXISTS (
+        SELECT 1 FROM public.consents c
+        JOIN public.consent_scopes cs ON cs.id = c.consent_scope_id
+        WHERE c.subject_id = p.person_id
+          AND c.purpose = 'marketing' AND cs.purpose = 'marketing'
+          AND cs.controller_id = p_organization
+          AND c.decision = 'granted' AND c.is_current
+          AND c.recorded_at <= now()
+          AND (c.expires_at IS NULL OR c.expires_at > now())
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM public.contact_suppressions sup
+        WHERE sup.organization_id = p_organization
+          AND sup.channel = 'email'
+          AND lower(btrim(sup.address)) = lower(btrim(p.contact_value))
+      )
+    ORDER BY lower(btrim(p.contact_value)), p.id
+  ) eligible;
+
+  UPDATE public.campaigns c
+  SET state = 'scheduled', scheduled_at = p_scheduled_at
+  WHERE c.id = p_campaign;
+  RETURN QUERY SELECT p_campaign, 'scheduled'::text, v_total;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.cancel_draft_or_scheduled_campaign(
+  p_organization uuid,
+  p_campaign uuid
+) RETURNS TABLE (campaign_id uuid, campaign_state text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_campaign public.campaigns%ROWTYPE;
+BEGIN
+  IF becomuna_auth.actor() IS NULL
+     OR NOT becomuna_auth.actor_has_organization_permission(
+       p_organization, 'manage_organization'
+     ) THEN
+    RAISE EXCEPTION 'Campaign resource unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT c.* INTO v_campaign FROM public.campaigns c
+  WHERE c.id = p_campaign AND c.owner_id = p_organization FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Campaign unavailable' USING ERRCODE = '42501';
+  END IF;
+  IF v_campaign.state = 'cancelled' THEN
+    RETURN QUERY SELECT p_campaign, 'cancelled'::text;
+    RETURN;
+  END IF;
+  IF v_campaign.state NOT IN ('draft', 'scheduled') THEN
+    RAISE EXCEPTION 'Campaign cannot be cancelled' USING ERRCODE = '23514';
+  END IF;
+  UPDATE public.campaigns c SET state = 'cancelled'
+  WHERE c.id = p_campaign;
+  RETURN QUERY SELECT p_campaign, 'cancelled'::text;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.schedule_campaign_from_list(uuid, uuid, uuid, timestamptz)
+  FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.cancel_draft_or_scheduled_campaign(uuid, uuid)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.schedule_campaign_from_list(uuid, uuid, uuid, timestamptz)
+  TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_draft_or_scheduled_campaign(uuid, uuid)
+  TO becomuna_app;
