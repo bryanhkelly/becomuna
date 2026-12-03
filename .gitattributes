@@ -1,0 +1,3 @@
+packages/database/**/*.sql text eol=lf
+packages/database/**/*.py text eol=lf
+packages/database/**/*.json text eol=lf

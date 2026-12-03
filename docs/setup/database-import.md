@@ -36,15 +36,12 @@ lifecycle definitions and API contracts remain under canonical database paths.
 | -------------------------------- | ------------------------------------------------------------------ |
 | Selected source logical model    | `e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8` |
 | Selected source generated schema | `3b222904f400509731b68871c8216ae5675b4dd6a2068553c1ca4623e5b30192` |
-| Canonical logical model          | `e8eaed182ba0ae1599445882b3aba0d4a1025cc30fffb5c321c2b7e4b5c1d5dc` |
-| Canonical generated schema       | `836c2d4a0fcc87cd99226843bd77cba7efe7321cf3d4f040e3f7b03b627bf829` |
+| Canonical logical model          | `e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8` |
+| Canonical generated schema       | `3b222904f400509731b68871c8216ae5675b4dd6a2068553c1ca4623e5b30192` |
 
-The canonical model digest differs only because versioned source baseline metadata was removed.
-The migration stores and `db:migrate` verifies the canonical digests.
+The canonical model and executable schema bytes match the deployed source exactly. Historical header and metadata are provenance, not active paths. The migration retains the deployed ledger ID `0001-v047`; `db:migrate` verifies the exact digests. It refuses a mismatched or nonempty unrecorded target.
 
 ## Acceptance boundary
 
 Clean PostgreSQL 18 catalog, migration, scenario, concurrency, seed, contract and solution checks
-are verification evidence. They do not by themselves establish production readiness. Live
-credentials, deployment roles, complete tenant isolation, external identity behavior and owner
-acceptance remain separate gates.
+are verification evidence. They do not by themselves establish production readiness. The Neon development database and restricted login are provisioned. Complete live replay, application secret configuration, tenant isolation, external identity behavior and owner acceptance remain separate gates. See [live database provenance](../../packages/database/PROVENANCE.md).

@@ -31903,7 +31903,10 @@
       ]
     }
   },
+  "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
+  "dictionary_version": "0.4.7",
   "artifacts": {
+    "baseline": "../model-v0.4.6/",
     "coverage": "../coverage/LEGACY-COVERAGE-MATRIX.csv",
     "gaps": "../coverage/COVERAGE-GAPS.md",
     "validation": "VALIDATION.md",

@@ -40,8 +40,7 @@ explicitly configured target.
 ## Authority and readiness
 
 The canonical model was selected from `bryanhkelly/new-db` main at
-`42d994c0d4cab9b2deacb8e3a7b39b8b82a51784`. The source model is preserved through a canonical
-metadata cleanup; its generated behavior and all six source-revision additions are retained.
+`42d994c0d4cab9b2deacb8e3a7b39b8b82a51784`. The exact source model and generated SQL bytes are preserved, including source metadata and header, so the deployed ledger hashes match. Historical versions are not retained. See [live database provenance](PROVENANCE.md).
 
 All 708 legacy inventory rows retain candidate dispositions, not proven parity. Forced RLS
 exists only on the classified 38-table set. The 362 unprotected tables still require specific

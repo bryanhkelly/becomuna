@@ -8,16 +8,24 @@
     "schemaVersion": "canonical",
     "sourceModelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
     "sourceSchemaSha256": "3b222904f400509731b68871c8216ae5675b4dd6a2068553c1ca4623e5b30192",
-    "modelSha256": "e8eaed182ba0ae1599445882b3aba0d4a1025cc30fffb5c321c2b7e4b5c1d5dc",
-    "schemaSha256": "836c2d4a0fcc87cd99226843bd77cba7efe7321cf3d4f040e3f7b03b627bf829",
+    "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+    "schemaSha256": "3b222904f400509731b68871c8216ae5675b4dd6a2068553c1ca4623e5b30192",
     "sourceCiRun": "https://github.com/bryanhkelly/new-db/actions/runs/47064205408",
     "becomunaCiRun": null,
     "targetPostgresMajor": 18,
     "ciPostgresVersion": "18.7",
-    "livePostgresVersion": null,
-    "migrationResult": "pending-consolidated-verification",
-    "scenarioResult": "pending-consolidated-verification",
-    "status": "canonical-foundation-verification-pending"
+    "livePostgresVersion": "18.7",
+    "migrationResult": "deployed-and-ledger-verified-on-becomuna_v1",
+    "scenarioResult": "eight-registered-sql-files-passed-on-isolated-neon-branch; remainder pending",
+    "status": "development-baseline-deployed; production-acceptance-open",
+    "liveTarget": {
+      "projectId": "bitter-shadow-86164679",
+      "branchId": "br-quiet-surf-bedh51zp",
+      "database": "becomuna_v1",
+      "runtimeLogin": "becomuna_api_runtime",
+      "scenarioBranchId": "br-rapid-hall-beszuwqb",
+      "scenarioDatabase": "becomuna_test_core"
+    }
   },
   "brentwood": {
     "repository": "bryanhkelly/brentwood",

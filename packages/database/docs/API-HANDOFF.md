@@ -79,10 +79,6 @@ No real provider, email, SMS, payout or IdP side effect is inferred from synthet
 Those integrations remain in the API/application layer and receive durable database receipts
 and replay keys.
 
-## Live Neon acceptance blocker
+## Live Neon development target
 
-Live replay of `becomuna_integration` remains blocked until authorized libpq configuration
-is available for the existing Neon project, branch and database. The repository has an
-out-of-repository template at
-`C:\Users\bryan\.copilot\session-state\1aec69c9-3b15-40ef-b049-f9ac3174164c\files\neon-integration.env.template`.
-Do not commit credentials or connection strings.
+Use `becomuna_v1` in the `becomuna-v2-db` Neon project, not either older database. Connect as `becomuna_api_runtime` and use transaction-local `SET LOCAL ROLE becomuna_app` and verified actor assertion. The owner is migration-only. Configure the runtime connection string as a secret; never commit it. See [PROVENANCE.md](../PROVENANCE.md) for actual execution evidence and outstanding acceptance gates.

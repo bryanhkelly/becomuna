@@ -1,6 +1,6 @@
--- Becomuna canonical PostgreSQL schema
--- Source: model/logical-model.json
--- SHA256: e8eaed182ba0ae1599445882b3aba0d4a1025cc30fffb5c321c2b7e4b5c1d5dc
+-- Becomuna PostgreSQL schema V0.4.7
+-- Source: model-v0.4.7/logical-model.json
+-- SHA256: e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -8,7 +8,7 @@
 -- Integrity includes declarative constraints and business triggers.
 --
 -- Apply to an empty database:
---   psql -v ON_ERROR_STOP=1 -f schema/schema.sql
+--   psql -v ON_ERROR_STOP=1 -f schema/v0.4.7.sql
 
 BEGIN;
 

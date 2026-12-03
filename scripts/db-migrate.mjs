@@ -53,7 +53,7 @@ if (result.status !== 0) {
       '-X',
       '-At',
       '-c',
-      `SELECT version, model_sha256, schema_sha256 FROM becomuna_migration_history WHERE version = '0001-initial';`,
+      `SELECT version, model_sha256, schema_sha256 FROM becomuna_migration_history WHERE version = '0001-v047';`,
     ],
     { encoding: 'utf8' },
   );
@@ -64,7 +64,7 @@ if (result.status !== 0) {
     process.stderr.write(verification.stderr);
     process.exitCode = verification.status ?? 1;
   } else {
-    const expected = `0001-initial|${expectedModelDigest}|${expectedSchemaDigest}`;
+    const expected = `0001-v047|${expectedModelDigest}|${expectedSchemaDigest}`;
     const actual = verification.stdout.trim();
     if (actual !== expected) {
       throw new Error(

@@ -96,9 +96,10 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
     tables = model["tables"]
     order = table_order(model)
     used: set[str] = set()
+    # Preserve the source baseline header byte-for-byte for migration provenance.
     lines: list[str] = [
-        "-- Becomuna canonical PostgreSQL schema",
-        "-- Source: model/logical-model.json",
+        "-- Becomuna PostgreSQL schema V0.4.7",
+        "-- Source: model-v0.4.7/logical-model.json",
         f"-- SHA256: {digest}",
         "-- Compiled by schema/compile_schema.py. Do not edit by hand.",
         "--",
@@ -107,7 +108,7 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
         "-- Integrity includes declarative constraints and business triggers.",
         "--",
         "-- Apply to an empty database:",
-        "--   psql -v ON_ERROR_STOP=1 -f schema/schema.sql",
+        "--   psql -v ON_ERROR_STOP=1 -f schema/v0.4.7.sql",
         "",
         "BEGIN;",
         "",

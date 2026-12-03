@@ -8,3 +8,5 @@ coverage/
 *.tgz.tmp
 artifacts/
 .DS_Store
+__pycache__/
+*.pyc
