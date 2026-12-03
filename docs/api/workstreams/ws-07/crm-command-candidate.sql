@@ -50,6 +50,16 @@ BEGIN
     RAISE EXCEPTION 'Prospect contact not authorized or consented'
       USING ERRCODE = '23514';
   END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.prospects p
+    WHERE p.owner_id = p_organization AND p.person_id = p_person
+      AND p.contact_kind = p_contact_kind
+      AND lower(btrim(p.contact_value)) = lower(btrim(p_contact_value))
+      AND p.id <> p_prospect
+  ) THEN
+    RAISE EXCEPTION 'Existing prospect must be reused'
+      USING ERRCODE = '23505';
+  END IF;
   INSERT INTO public.prospects (
     id, owner_id, person_id, contact_kind, contact_value, status
   ) VALUES (
