@@ -41,6 +41,18 @@ lifecycle definitions and API contracts remain under canonical database paths.
 
 The canonical model and executable schema bytes match the deployed source exactly. Historical header and metadata are provenance, not active paths. The migration retains the deployed ledger ID `0001-v047`; `db:migrate` verifies the exact digests. It refuses a mismatched or nonempty unrecorded target.
 
+## Consolidated verification
+
+Reconciled Becomuna CI [47068997214](https://github.com/bryanhkelly/becomuna/actions/runs/47068997214)
+passed after consolidation and migration reconciliation. Fresh
+PostgreSQL 18.7 catalog verification reported 400 tables, 3,004 columns, 70 partial unique
+indexes, 47 triggers and 38 forced-RLS tables. All 16 registered scenarios and concurrency
+checks passed. `0001-v047` applied and its two canonical SHA-256 values were verified in
+migration history. The synthetic ecosystem seed completed with its internal inventory assertion.
+
+The run also passed deterministic installation, lint, format, typecheck, OpenAPI and SDK drift
+checks, production builds, API tests and generated-SDK smoke.
+
 ## Acceptance boundary
 
 Clean PostgreSQL 18 catalog, migration, scenario, concurrency, seed, contract and solution checks

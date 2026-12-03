@@ -35,4 +35,8 @@ No production host, worker, queue, or deployment target is selected. The Fastify
 
 ## Verification
 
-Prior Becomuna run [47064436804](https://github.com/bryanhkelly/becomuna/actions/runs/47064436804) is green on the earlier imported source. The consolidated canonical database run must independently establish deterministic installation, PostgreSQL 18 catalog/migration/scenario/seed execution and all solution checks before this evidence is updated.
+Becomuna run [47068997214](https://github.com/bryanhkelly/becomuna/actions/runs/47068997214)
+is green after migration reconciliation. It completed fresh installation,
+lint, format, typecheck, deterministic generation, PostgreSQL 18.7 catalog comparison,
+16 registered database scenarios plus concurrency, initial migration and history verification,
+synthetic seed, package builds, OpenAPI/SDK drift, API tests and live generated-SDK smoke.

@@ -55,4 +55,7 @@ The domain and authorization implementation packages are intentionally absent un
 
 ## Reproducibility and readiness
 
-See [SETUP-READINESS.md](docs/setup/SETUP-READINESS.md) for gate status and blockers. Database and Brentwood provisional imports are not acceptance claims. Live Neon replay, full authorization acceptance, owner visual signoff, and whole-system design lock remain open.
+See [SETUP-READINESS.md](docs/setup/SETUP-READINESS.md) for gate status and blockers. The
+canonical database foundation is green in root CI, but this is not a production-readiness claim.
+Live Neon replay, complete authorization acceptance, Brentwood owner signoff and whole-system
+design lock remain open.
