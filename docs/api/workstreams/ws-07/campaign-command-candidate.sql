@@ -155,7 +155,7 @@ BEGIN
   IF v_campaign.state = 'scheduled'
      AND v_campaign.scheduled_at IS NOT DISTINCT FROM p_scheduled_at THEN
     SELECT count(*)::integer INTO v_stored
-    FROM public.campaign_recipients WHERE campaign_id = p_campaign;
+    FROM public.campaign_recipients cr WHERE cr.campaign_id = p_campaign;
     RETURN QUERY SELECT p_campaign, v_campaign.state, v_stored;
     RETURN;
   END IF;
