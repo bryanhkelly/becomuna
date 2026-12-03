@@ -191,6 +191,59 @@ export function registerCommerceRoutes(
     },
   );
 
+  app.post(
+    '/api/v1/purchases/:orderId/payment-allocations',
+    {
+      schema: {
+        operationId: 'allocatePersonalPurchasePayment',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['orderId'],
+          properties: { orderId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['paymentId', 'idempotencyKey'],
+          properties: { paymentId: uuidSchema, idempotencyKey: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['allocationId', 'invoiceLineId', 'amount', 'allocated', 'outstanding'],
+            properties: {
+              allocationId: uuidSchema,
+              invoiceLineId: uuidSchema,
+              amount: { type: 'string' },
+              allocated: { type: 'string' },
+              outstanding: { type: 'string' },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { orderId } = request.params as { orderId: string };
+      const body = request.body as { paymentId: string; idempotencyKey: string };
+      assertIdempotencyKey(request, body.idempotencyKey);
+      return service.allocatePersonalPurchasePayment(
+        bearerCredential(request.headers.authorization),
+        orderId,
+        body,
+      );
+    },
+  );
+
   app.get(
     '/api/v1/entitlements',
     {
