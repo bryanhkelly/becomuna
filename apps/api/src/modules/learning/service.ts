@@ -279,6 +279,42 @@ export function createLearningService(database: Database) {
       );
     },
 
+    assessmentItems(
+      credential: string,
+      attemptId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.assessmentItems(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            attemptId,
+            limit: limit + 1,
+            after,
+          });
+          const page = pageOf(rows.rows, limit, (row) => row.item_id);
+          return {
+            items: page.items.map((row) => ({
+              itemId: row.item_id,
+              position: row.position,
+              maxPoints: numericText(row.max_points),
+              prompt: row.prompt,
+              responseRevision: row.response_revision,
+              response: row.response,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
     startAssessment(
       credential: string,
       administrationId: string,
