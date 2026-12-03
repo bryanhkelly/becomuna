@@ -31,8 +31,8 @@ export function createCommerceService(database: Database) {
           digest: principal.digest,
           deploymentId: body.deploymentId,
           priceId: body.priceId,
-          orderId: deterministicId(['ws08-order', requestId]),
-          lineId: deterministicId(['ws08-line', requestId]),
+          orderId: deterministicId(['ws08-order', requestId, body.deploymentId]),
+          lineId: deterministicId(['ws08-line', requestId, body.deploymentId]),
           requestId,
         });
         const row = result.rows[0];
