@@ -16,7 +16,7 @@
     "ciPostgresVersion": "18.7",
     "livePostgresVersion": "18.7",
     "migrationResult": "deployed-and-ledger-verified-on-becomuna_v1",
-    "scenarioResult": "eight-registered-sql-files-passed-on-isolated-neon-branch; remainder pending",
+    "scenarioResult": "ten-of-sixteen-registered-sql-files-and-four-of-four-concurrency-checks-passed-on-isolated-neon-branch; six files pending",
     "status": "development-baseline-deployed; production-acceptance-open",
     "liveTarget": {
       "projectId": "bitter-shadow-86164679",
