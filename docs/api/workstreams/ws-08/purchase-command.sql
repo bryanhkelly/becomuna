@@ -197,3 +197,71 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.invoice_personal_purchase(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.invoice_personal_purchase(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+-- Apply an existing settled payment to its single purchase invoice line.
+-- This does not create or mark payments settled. Provider ingestion is separate.
+CREATE FUNCTION becomuna_auth.allocate_personal_purchase_payment(
+ p_session uuid,p_digest text,p_order uuid,p_payment uuid,p_allocation uuid,p_request uuid
+) RETURNS TABLE(allocation_id uuid,invoice_line_id uuid,amount numeric,allocated numeric,outstanding numeric)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+ a uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+ il invoice_lines%ROWTYPE; inv invoices%ROWTYPE; pay payments%ROWTYPE;
+ prior payment_line_allocations%ROWTYPE; due numeric; available numeric; applied numeric;
+BEGIN
+ a:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
+ IF NOT FOUND OR po.buyer_person_id IS DISTINCT FROM a THEN
+  RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ IF (SELECT count(*) FROM purchase_order_lines WHERE order_id=p_order)<>1 THEN
+  RAISE EXCEPTION 'single line required' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO pl FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
+ SELECT * INTO pay FROM payments WHERE id=p_payment;
+ IF NOT FOUND THEN RAISE EXCEPTION 'payment not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO inv FROM invoices WHERE id=pay.invoice_id FOR UPDATE;
+ IF inv.payer_person_id IS DISTINCT FROM a OR inv.issuer_id IS DISTINCT FROM po.seller_organization_id
+    OR inv.currency IS DISTINCT FROM po.currency THEN
+  RAISE EXCEPTION 'payment not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT l.* INTO il FROM invoice_lines l JOIN financial_obligations o ON o.id=l.obligation_id
+ WHERE l.invoice_id=inv.id AND o.issuer_id=po.seller_organization_id
+   AND o.reference='purchase-line:'||pl.id::text AND o.payer_person_id=a
+   AND l.price_id=pl.price_id AND l.amount=pl.unit_amount*pl.quantity
+   AND l.currency=po.currency FOR UPDATE OF l;
+ IF NOT FOUND OR (SELECT count(*) FROM invoice_lines WHERE invoice_id=inv.id)<>1 THEN
+  RAISE EXCEPTION 'payment not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT * INTO pay FROM payments WHERE id=p_payment AND invoice_id=inv.id FOR UPDATE;
+ SELECT * INTO prior FROM payment_line_allocations WHERE payment_id=p_payment AND request_key=p_request;
+ IF FOUND THEN
+  IF prior.id IS DISTINCT FROM p_allocation OR prior.invoice_line_id IS DISTINCT FROM il.id
+    OR prior.refund_id IS NOT NULL OR prior.allocated_by IS DISTINCT FROM a THEN
+   RAISE EXCEPTION 'allocation payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN QUERY SELECT prior.id,il.id,prior.amount,b.allocated,b.outstanding FROM invoice_line_balance(il.id) b;
+  RETURN;
+ END IF;
+ IF po.state<>'accepted' OR pl.state<>'open' OR inv.state<>'issued' OR il.invoice_state<>'issued'
+    OR pay.state IS DISTINCT FROM 'settled' OR pay.currency IS DISTINCT FROM po.currency THEN
+  RAISE EXCEPTION 'payment not allocatable' USING ERRCODE='check_violation';
+ END IF;
+ SELECT b.outstanding INTO due FROM invoice_line_balance(il.id) b;
+ SELECT pay.amount-COALESCE(sum(x.amount) FILTER(WHERE x.refund_id IS NULL),0)
+ INTO available FROM payment_line_allocations x WHERE x.payment_id=pay.id;
+ -- Do not reallocate money subject to a pending or settled refund.
+ IF EXISTS(SELECT 1 FROM refunds f WHERE f.payment_id=pay.id AND f.state IN ('pending','settled')) THEN
+  RAISE EXCEPTION 'payment subject to refund' USING ERRCODE='check_violation';
+ END IF;
+ applied:=least(due,available);
+ IF applied IS NULL OR applied<=0 THEN
+  RAISE EXCEPTION 'no allocatable balance' USING ERRCODE='check_violation';
+ END IF;
+ INSERT INTO payment_line_allocations(id,payment_id,invoice_id,invoice_line_id,currency,amount,allocated_at,allocated_by,request_key)
+ VALUES(p_allocation,p_payment,inv.id,il.id,po.currency,applied,now(),a,p_request);
+ RETURN QUERY SELECT p_allocation,il.id,applied,b.allocated,b.outstanding FROM invoice_line_balance(il.id) b;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.allocate_personal_purchase_payment(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.allocate_personal_purchase_payment(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
