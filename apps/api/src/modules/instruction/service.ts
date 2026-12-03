@@ -73,6 +73,28 @@ function requireAdministrativeScope(principal: Principal, siteSpecific: boolean)
 
 export function createInstructionService(database: Database) {
   return {
+    changeOccurrence(
+      credential: string,
+      occurrenceId: string,
+      body: repository.ScheduleChangeInput,
+      cancel: boolean,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requireAdministrativeScope(principal, false);
+          const result = await repository.changeOccurrence(
+            sql, scope, occurrenceId, body, cancel,
+          );
+          return {
+            occurrenceId: requireReceipt(result.rows[0]?.id, occurrenceId),
+            state: cancel ? 'cancelled' : 'scheduled',
+          };
+        },
+      );
+    },
     assignClassStaff(
       credential: string,
       classId: string,

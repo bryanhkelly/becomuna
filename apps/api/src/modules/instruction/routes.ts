@@ -561,4 +561,111 @@ export function registerInstructionDeliveryRoutes(
       );
     },
   );
+  app.post(
+    '/api/v1/class-sessions/:occurrenceId/reschedule',
+    {
+      schema: {
+        operationId: 'rescheduleClassOccurrence',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedStart', 'expectedEnd', 'startsAt', 'endsAt'],
+          properties: {
+            expectedStart: { type: 'string', format: 'date-time' },
+            expectedEnd: { type: 'string', format: 'date-time' },
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['occurrenceId', 'state'],
+            properties: {
+              occurrenceId: uuidSchema,
+              state: { type: 'string', enum: ['scheduled'] },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { occurrenceId } = request.params as { occurrenceId: string };
+      return service.changeOccurrence(
+        bearerCredential(request.headers.authorization),
+        occurrenceId,
+        request.body as { expectedStart: string; expectedEnd: string; startsAt: string; endsAt: string },
+        false,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-sessions/:occurrenceId/cancel',
+    {
+      schema: {
+        operationId: 'cancelClassOccurrence',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedStart', 'expectedEnd'],
+          properties: {
+            expectedStart: { type: 'string', format: 'date-time' },
+            expectedEnd: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['occurrenceId', 'state'],
+            properties: {
+              occurrenceId: uuidSchema,
+              state: { type: 'string', enum: ['cancelled'] },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { occurrenceId } = request.params as { occurrenceId: string };
+      return service.changeOccurrence(
+        bearerCredential(request.headers.authorization),
+        occurrenceId,
+        request.body as { expectedStart: string; expectedEnd: string },
+        true,
+      );
+    },
+  );
 }

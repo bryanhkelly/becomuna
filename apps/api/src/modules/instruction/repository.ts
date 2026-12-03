@@ -273,3 +273,36 @@ export function reserveRoom(
     ],
   );
 }
+
+export interface ScheduleChangeInput {
+  expectedStart: string;
+  expectedEnd: string;
+  startsAt?: string;
+  endsAt?: string;
+}
+
+export function changeOccurrence(
+  sql: Sql,
+  scope: CommandScope,
+  occurrenceId: string,
+  input: ScheduleChangeInput,
+  cancel: boolean,
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_change_occurrence(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+     ) AS id`,
+    [
+      scope.sessionId,
+      scope.digest,
+      occurrenceId,
+      scope.organizationId,
+      scope.operationId,
+      input.expectedStart,
+      input.expectedEnd,
+      input.startsAt ?? null,
+      input.endsAt ?? null,
+      cancel,
+    ],
+  );
+}
