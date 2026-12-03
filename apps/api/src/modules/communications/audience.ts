@@ -74,7 +74,10 @@ export function previewEmailAudience(
       destinationSuppressed: candidate.suppressed,
     });
     if (decision.state === 'suppressed') {
-      excluded.push({ prospectId: candidate.prospectId, reason: decision.reason });
+      excluded.push({
+        prospectId: candidate.prospectId,
+        reason: decision.reason,
+      });
       continue;
     }
     eligible.push({
