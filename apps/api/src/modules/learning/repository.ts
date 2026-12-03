@@ -227,3 +227,36 @@ export function submitFixedAssessment(
     [input.sessionId, input.digest, input.attemptId],
   );
 }
+
+export interface AssessmentItemRow extends QueryResultRow {
+  item_id: string;
+  position: number;
+  max_points: string;
+  prompt: unknown;
+  response_revision: number;
+  response: unknown;
+}
+
+export function assessmentItems(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    attemptId: string;
+    limit: number;
+    after: string | null;
+  },
+) {
+  return sql.query<AssessmentItemRow>(
+    `SELECT item_id, position, max_points::text, prompt,
+            response_revision, response
+     FROM becomuna_auth.my_fixed_assessment_items($1, $2, $3, $4, $5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.attemptId,
+      input.limit,
+      input.after,
+    ],
+  );
+}
