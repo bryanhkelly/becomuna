@@ -69,3 +69,41 @@ export function invoiceDetail(sql: Sql, invoiceId: string) {
     [invoiceId],
   );
 }
+
+export interface EntitlementRow extends QueryResultRow {
+  entitlement_id: string;
+  offering_version_id: string;
+  title: string;
+  state: string;
+  valid_from: Date | null;
+  valid_to: Date | null;
+}
+
+export interface BenefitBalanceRow extends QueryResultRow {
+  benefit_id: string;
+  unit: string;
+  currency: string | null;
+  authorized_quantity: string;
+  remaining: string;
+  valid_from: Date | null;
+  valid_to: Date | null;
+}
+
+/** The database projection enforces actor ownership, not caller-supplied person IDs. */
+export function myEntitlements(sql: Sql, limit: number, after: string | null) {
+  return sql.query<EntitlementRow>(
+    `SELECT entitlement_id, offering_version_id, title, state, valid_from, valid_to
+     FROM becomuna_auth.my_entitlements($1, $2)`,
+    [limit, after],
+  );
+}
+
+/** Restricted to benefits owned by the authenticated actor. */
+export function myBenefitBalance(sql: Sql, benefitId: string) {
+  return sql.query<BenefitBalanceRow>(
+    `SELECT benefit_id, unit, currency, authorized_quantity::text, remaining::text,
+            valid_from, valid_to
+     FROM becomuna_auth.my_benefit_balance($1)`,
+    [benefitId],
+  );
+}
