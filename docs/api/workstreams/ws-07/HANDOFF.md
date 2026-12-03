@@ -1,6 +1,7 @@
 # WS-07: Communications integration and execution evidence
 
 ## Source and environment
+
 - Starting accepted baseline: `17ea6f92acbdd8d2b318409eedbd89d50bfb3966`, green verify [47188634368](https://github.com/bryanhkelly/becomuna/actions/runs/47188634368) (December 3, 2026).
 - Observed latest main before domain development: `40f0ca003f85ccb2f3181d64ba979d52c10f8bf7`. Concurrent WS-03/04/05/06/08 integration continues. No exclusive main ownership is assumed.
 - Domain source commits: `9bb8e12` repository, `c9fe031` service, `d3651be` routes, `423d86a` policy, `72a8043` policy tests. SQL candidate: `4b01c92`. All written to main through GitHub API.
@@ -22,6 +23,7 @@
 | ws-07-CAP-008 | Assurance task/evidence and Classroom Connect delivery               | WS-06/05 owners and WS-07    | Consumer-only; no duplicate task/conference implementation                                            | Not implemented                                                                                          | Owner contract dependency                           | Restricted notes never in external payload                                                                                            |
 
 ## Scenario register and status
+
 - **WS07-02**, actual booking event, notification intent, duplicate/retry/cancel: code drafted, **not executed** by canonical HTTP/SDK; pending WS-00 integration, real booking event producer, isolation test and independent SQL readback.
 - **API-E2E-09 / WS07-01**, interest/invite, freeze/send, unsubscribe and delivery receipt: **not executed**, sender/campaign/consent commands missing.
 - **API-E2E-14 / WS07-03**, survey publish/invite/respond/aggregate: **not executed**, WS-09 small-cell disclosure policy unavailable.
@@ -30,12 +32,14 @@
 - PG18 fresh/upgrade equivalence, 16 DB scenarios, four races, SDK generation/drift, independent Neon HTTP/SQL, external provider sandbox: **not executed for this source revision**. No provider credential has been used and no receipt has been fabricated.
 
 ## Actual existing contracts and legacy disposition
+
 - WS-01 owns `listChannelChoices` and `setChannelChoice`, plus invitations and guardian authority. Consume rather than duplicate. WS-05 owns real conference booking state; WS-07 may only materialize a notification from its validated business event. WS-06 owns tasks and publication. WS-09 owns cross-domain disclosure and metrics.
 - CAN OS `cfd7346` `src/domain/campaign-policy.ts` included four-attempt, 20-hour retry limits and tracked ambiguous provider outcomes; those decision semantics were recast in `communications/policy.ts` and tests. No claim of full legacy parity.
 - CAN OS `cfd7346` `src/domain/campaign-unsubscribe.ts` used a POST-only RFC 8058 one-click request validation. Safe public unsubscribe still needs a purpose-bound token and durable suppression command; not reintroduced prematurely.
 - CAN OS current code-search references `apps/api/src/campaign.controller.ts`, `src/modules/communication/campaign-store.server.ts`, and `src/modules/operations/class-survey-campaigns.server.ts`; no blanket parity claim until both requested historical revisions are reconciled.
 
 ## Downstream consumer contract and facts for WS-09
+
 - Notification identity: `notificationId`, `personId` (restricted), booking/source aggregate ID, kind, createdAt, state. A queued/feed notification is **not** evidence of provider acceptance/delivery.
 - Delivery sources (once implemented): notification ID, channel, sender scope, consent/policy version, suppression reason, attempt/receipt timestamps, provider signed event ID, revision/correction. Audit/analytics must not carry PII, private conference notes or anonymous survey identity links.
 - Notification API collection `{ items, nextCursor }`, 1–99 requested page size; route ID/name contract above is proposed until generated from combined source. The list ordering is unique `notifications.id`.
@@ -50,6 +54,7 @@
 - These are isolated **direct SQL contract checks** with synthetic fixture bootstrap, not business journeys through canonical HTTP/SDK. Positive booking event emission and idempotent enqueue still await real booking fixtures and WS-00 API integration.
 
 ## Blockers
+
 - `WS07-DB-01` — owner WS-00 + WS-07; dependency restricted SQL function review, forward migration allocation and actor/security tests; attempted candidate `4b01c92`; affected CAP-001–003; independent service/route/policy code committed; remaining migration, registration, SDK, database execution and receipts.
 - `WS07-EVENT-02` — owner WS-05 / WS-04; dependency real booking/release event/public composition; attempted current bookings contract inspection; affected automatic WS07-02; independent booking-specific intent command implemented; remaining canonical producer invocation and cancellation invalidation.
 - `WS07-CAMPAIGN-03` — owner WS-07 + WS-00; dependency consent/sender verification and scoped CRM/campaign DB contracts; attempted legacy and model inspection; affected API-E2E-09; independent suppression/retry policy added; remaining all end-to-end operations.
