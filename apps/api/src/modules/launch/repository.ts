@@ -75,3 +75,47 @@ export function listTasks(
     ],
   );
 }
+
+export function addTaskDependency(
+  sql: Sql,
+  input: LaunchCommand,
+  launchId: string,
+  taskId: string,
+  prerequisiteId: string,
+  id: string,
+) {
+  return sql.query<{ id: string; task_id: string; prerequisite_id: string }>(
+    'SELECT * FROM becomuna_auth.ws06_add_task_dependency($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+      launchId,
+      taskId,
+      prerequisiteId,
+      id,
+    ],
+  );
+}
+
+export function completeTask(
+  sql: Sql,
+  input: LaunchCommand,
+  launchId: string,
+  taskId: string,
+) {
+  return sql.query<TaskRow>(
+    'SELECT * FROM becomuna_auth.ws06_complete_task($1,$2,$3,$4,$5,$6,$7)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+      launchId,
+      taskId,
+    ],
+  );
+}
