@@ -32,7 +32,7 @@
     "sdk:check": "node scripts/check-sdk.mjs",
     "architecture:check": "node scripts/check-architecture.mjs",
     "foundation:check": "node scripts/check-foundation-registry.mjs",
-    "foundation:accept": "node scripts/check-foundation-registry.mjs --acceptance",
+    "foundation:accept": "node --test scripts/operation-access.test.mjs && node scripts/check-foundation-registry.mjs --acceptance",
     "test:integration": "npm run test:integration -w @becomuna/api",
     "smoke": "node scripts/smoke.mjs",
     "check": "npm run lint && npm run format && npm run typecheck && npm run architecture:check && npm run foundation:check && npm run db:verify && npm run build && npm test && npm run smoke"

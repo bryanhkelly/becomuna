@@ -17,3 +17,5 @@ These rules apply to every later API change.
 - Generate the OpenAPI document and SDK. Do not hand-edit `openapi.json` or `packages/sdk/src/generated/schema.ts`.
 - Do not import Brentwood from the API or SDK.
 - Tests that mutate a database require `BECOMUNA_DISPOSABLE=1` and a `becomuna_test_` name. They refuse `becomuna_v1`, `becomuna_dev`, and `becomuna_integration`.
+
+- For legitimate non-session operations use the explicit access-policy registry contract in `API-CONVENTIONS.md`. Preserve bearer authentication by default and run `foundation:accept` with its access-policy regression tests. No generic public bypass.

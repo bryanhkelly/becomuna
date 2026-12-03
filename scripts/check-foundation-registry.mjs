@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
+import { operationAccessProblems } from './operation-access.mjs';
 
 const acceptance = process.argv.includes('--acceptance');
 const registry = JSON.parse(
@@ -161,13 +162,6 @@ for (const component of components ?? []) {
           problems.push(`${component.id} references unknown operation ${id}`);
           continue;
         }
-        const security = entry.operation.security ?? openapi.security ?? [];
-        if (
-          security.length === 0 ||
-          !security.every((scheme) => Object.hasOwn(scheme, 'bearerAuth'))
-        ) {
-          problems.push(`${component.id} operation ${id} is not authenticated`);
-        }
         if (!entry.operation.responses) {
           problems.push(`${component.id} operation ${id} lacks responses`);
         }
@@ -257,6 +251,22 @@ for (const [id, entry] of operations) {
     }
   }
 }
+
+problems.push(
+  ...operationAccessProblems({
+    openapi,
+    operations,
+    components: components ?? [],
+    activeOperations,
+    readEvidence: (path) =>
+      repoFile(path)
+        ? readFileSync(
+            fileURLToPath(new URL(`../${path}`, import.meta.url)),
+            'utf8',
+          )
+        : '',
+  }),
+);
 
 if (acceptance) {
   for (const component of components ?? []) {
