@@ -296,3 +296,56 @@ REVOKE ALL ON FUNCTION becomuna_auth.ws06_publish_requirement(uuid,text,uuid,uui
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_evaluate_requirement(uuid,text,uuid,uuid,uuid,uuid,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_publish_requirement(uuid,text,uuid,uuid,uuid,text,text,text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_evaluate_requirement(uuid,text,uuid,uuid,uuid,uuid,uuid,text) TO becomuna_app;
+
+-- Read the actual launch state and task counts; this is not operating authorization.
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_launch_readiness(
+  p_organization uuid, p_operation uuid, p_site uuid, p_launch uuid
+) RETURNS TABLE(id uuid, state text, total_tasks integer, completed_tasks integer,
+  blocked_tasks integer, next_task_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE target uuid;
+BEGIN
+  target := becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  IF NOT EXISTS (SELECT 1 FROM launch_workflows w WHERE w.id=p_launch
+    AND w.owner_id=p_organization AND w.operation_id=p_operation AND w.site_id=p_site) THEN
+    RAISE EXCEPTION 'launch not found' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT w.id,w.state,
+    (SELECT count(*)::integer FROM work_tasks t WHERE t.launch_id=w.id AND t.scope_id=target),
+    (SELECT count(*)::integer FROM work_tasks t WHERE t.launch_id=w.id AND t.scope_id=target AND t.state='completed'),
+    (SELECT count(*)::integer FROM work_tasks t WHERE t.launch_id=w.id AND t.scope_id=target
+      AND (t.state='blocked' OR (t.state IN ('pending','in_progress') AND EXISTS (
+        SELECT 1 FROM work_task_dependencies d JOIN work_tasks p ON p.id=d.prerequisite_id
+        WHERE d.task_id=t.id AND p.state<>'completed')))),
+    (SELECT t.id FROM work_tasks t WHERE t.launch_id=w.id AND t.scope_id=target
+      AND t.state IN ('pending','in_progress') AND NOT EXISTS (
+        SELECT 1 FROM work_task_dependencies d JOIN work_tasks p ON p.id=d.prerequisite_id
+        WHERE d.task_id=t.id AND p.state<>'completed')
+      ORDER BY t.due_at NULLS LAST,t.id LIMIT 1)
+  FROM launch_workflows w WHERE w.id=p_launch;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_list_requirement_evaluations(
+  p_organization uuid, p_operation uuid, p_site uuid, p_version uuid,
+  p_limit integer, p_after uuid
+) RETURNS TABLE(id uuid, requirement_version_id uuid, subject_id uuid, state text,
+  actor_id uuid, evaluated_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO public, pg_temp
+AS $$
+DECLARE target uuid;
+BEGIN
+  target := becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  IF NOT EXISTS (SELECT 1 FROM requirement_versions v JOIN requirements r ON r.id=v.requirement_id
+    WHERE v.id=p_version AND r.owner_id=p_organization) THEN
+    RAISE EXCEPTION 'requirement not found' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT e.id,e.requirement_version_id,e.subject_id,e.state,e.actor_id,e.evaluated_at
+    FROM requirement_evaluations e WHERE e.subject_id=target AND e.requirement_version_id=p_version
+    AND (p_after IS NULL OR e.id>p_after) ORDER BY e.id LIMIT least(greatest(p_limit,1),100);
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_launch_readiness(uuid,uuid,uuid,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_list_requirement_evaluations(uuid,uuid,uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_launch_readiness(uuid,uuid,uuid,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_list_requirement_evaluations(uuid,uuid,uuid,uuid,integer,uuid) TO becomuna_app;
