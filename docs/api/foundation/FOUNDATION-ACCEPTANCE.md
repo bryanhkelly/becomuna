@@ -27,4 +27,4 @@ WS-01 is accepted for continued development at main `559c0917da6f4d11f5f1c7c973b
 
 ## Not started
 
-Application screens remain out of scope. Deferred components have no routes. Favorites, geography, and provider account recovery remain outside this acceptance. Person-operation profiles are part of the accepted WS-01 contract.
+Application screens remain out of scope. Unactivated demand-driven components have no routes; existing WS-01 tagging, affiliations, and channel choices are activated in the component registry. Favorites, geography, and provider account recovery remain outside this acceptance. Person-operation profiles are part of the accepted WS-01 contract.

@@ -1,6 +1,6 @@
 # Becomuna
 
-Greenfield engineering foundation for the Becomuna rebuild. This repository currently provides the database candidate, an API transport baseline, one generated OpenAPI contract, a generated TypeScript SDK, and an isolated Brentwood package consumer. It does not implement business endpoints or product screens.
+Greenfield engineering foundation for the Becomuna rebuild. This repository currently provides the database candidate, an API transport baseline, one generated OpenAPI contract, a generated TypeScript SDK, and an isolated Brentwood package consumer. It implements the accepted API foundation, identity and organizations, programs and enrollment, and reference business workflows. Product screens remain outside this phase.
 
 ## Prerequisites
 
@@ -45,9 +45,9 @@ Database commands use libpq variables documented in [.env.example](.env.example)
 
 ## Package boundaries
 
-- `apps/api`: HTTP host and composition root. This setup contains health operations only.
+- `apps/api`: HTTP host and composition root. Includes health, identity, organization, programs, instruction, learning, conferences, and commerce reference routes.
 - `apps/web`: isolated build-time consumer proving the Brentwood package contract; it is not an application screen.
-- `packages/database`: one canonical model, compiler, SQL, initial migration and verification evidence.
+- `packages/database`: one canonical model, compiler, SQL, immutable forward migrations and verification evidence.
 - `packages/contracts`: the canonical generated OpenAPI artifact.
 - `packages/sdk`: TypeScript types generated from OpenAPI plus the typed HTTP client.
 
@@ -57,5 +57,4 @@ The domain and authorization implementation packages are intentionally absent un
 
 See [SETUP-READINESS.md](docs/setup/SETUP-READINESS.md) for gate status and blockers. The
 canonical database foundation is green in root CI, but this is not a production-readiness claim.
-Live Neon replay, complete authorization acceptance, Brentwood owner signoff and whole-system
-design lock remain open.
+WS-00, WS-01, and WS-02 have development acceptance; see [WS-00](docs/api/workstreams/WS-00.md). Live WS-02 Neon HTTP replay, provider integration, complete production authorization acceptance, Brentwood owner signoff and whole-system design lock remain open.

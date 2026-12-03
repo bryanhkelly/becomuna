@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 
@@ -99,8 +99,28 @@ const components = registry.components;
 if (!Array.isArray(components)) {
   problems.push('components must be an array');
 }
+const operations = new Map();
+for (const [path, methods] of Object.entries(openapi.paths ?? {})) {
+  for (const [method, operation] of Object.entries(methods)) {
+    if (operation.operationId) {
+      if (operations.has(operation.operationId)) {
+        problems.push(`Duplicate operationId ${operation.operationId}`);
+      }
+      operations.set(operation.operationId, { path, method, operation });
+    }
+  }
+}
+const activeOperations = new Map();
+const repoFile = (path) =>
+  typeof path === 'string' &&
+  !path.startsWith('/') &&
+  !path.split('/').includes('..') &&
+  existsSync(fileURLToPath(new URL(`../${path}`, import.meta.url)));
 const seen = new Set();
 for (const component of components ?? []) {
+  if (seen.has(component.id)) {
+    problems.push(`Duplicate component ${component.id}`);
+  }
   seen.add(component.id);
   if (tiers[component.id] !== component.tier) {
     problems.push(
@@ -111,7 +131,52 @@ for (const component of components ?? []) {
     problems.push(`${component.id} has unknown status ${component.status}`);
   }
   if (component.tier === 'D' && component.status !== 'deferred') {
-    problems.push(`${component.id} is D and must stay deferred`);
+    const activation = component.activation;
+    if (
+      !activation ||
+      !/^WS-0[1-9]$/.test(activation.workstream ?? '') ||
+      typeof activation.reason !== 'string' ||
+      activation.reason.length < 12 ||
+      !Array.isArray(activation.operation_ids) ||
+      !repoFile(component.owner_path) ||
+      component.owner_path.startsWith('docs/') ||
+      !Array.isArray(component.consumers) ||
+      !component.consumers.some(
+        (consumer) => repoFile(consumer) && !consumer.startsWith('docs/'),
+      ) ||
+      !Array.isArray(component.public_contracts) ||
+      !component.public_contracts.some((contract) => contract !== 'deferred') ||
+      !Array.isArray(component.test_refs) ||
+      component.test_refs.length === 0 ||
+      !component.test_refs.every(repoFile)
+    ) {
+      problems.push(`${component.id} has no complete activation contract`);
+    } else {
+      if (acceptance && component.status !== 'verified') {
+        problems.push(`${component.id} activation is not verified`);
+      }
+      for (const id of activation.operation_ids) {
+        const entry = operations.get(id);
+        if (!entry) {
+          problems.push(`${component.id} references unknown operation ${id}`);
+          continue;
+        }
+        const security = entry.operation.security ?? openapi.security ?? [];
+        if (
+          security.length === 0 ||
+          !security.every((scheme) => Object.hasOwn(scheme, 'bearerAuth'))
+        ) {
+          problems.push(`${component.id} operation ${id} is not authenticated`);
+        }
+        if (!entry.operation.responses) {
+          problems.push(`${component.id} operation ${id} lacks responses`);
+        }
+        if (activeOperations.has(id)) {
+          problems.push(`Operation ${id} has multiple activation owners`);
+        }
+        activeOperations.set(id, component.id);
+      }
+    }
   }
   if (component.tier === 'R' && component.status === 'deferred') {
     problems.push(`${component.id} was relabeled away from the required tier`);
@@ -176,17 +241,20 @@ for (const id of Object.keys(tiers)) {
   }
 }
 
-const paths = Object.keys(openapi.paths ?? {}).join('\n');
-for (const fragment of [
-  '/tasks',
-  '/notifications',
-  '/files',
-  '/search',
-  '/preferences',
-  '/geography',
-]) {
-  if (paths.includes(fragment)) {
-    problems.push(`OpenAPI exposes deferred surface ${fragment}`);
+const demandDrivenSurfaces = {
+  tasks: 'BIZ-06',
+  notifications: 'PLAT-01',
+  files: 'PLAT-03',
+  search: 'DATA-05',
+  preferences: 'PLAT-05',
+  geography: 'PLAT-06',
+};
+for (const [id, entry] of operations) {
+  for (const segment of entry.path.split('/')) {
+    const owner = demandDrivenSurfaces[segment];
+    if (owner && activeOperations.get(id) !== owner) {
+      problems.push(`OpenAPI operation ${id} has no activation for ${owner}`);
+    }
   }
 }
 

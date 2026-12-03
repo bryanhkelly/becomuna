@@ -444,33 +444,69 @@
       "id": "DATA-06",
       "name": "Tagging",
       "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": null,
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/organization/service.ts",
+      "public_contracts": [
+        "createTag",
+        "assignTag",
+        "removeTagAssignment",
+        "listOrganizationRecords"
+      ],
+      "dependency_ids": ["AUTH-05"],
+      "consumers": ["apps/api/src/modules/organization/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/organization-journeys.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/organization-journeys.test.ts",
+      "verification_mode": "local-postgres",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "limitations": "Tags classify records; they never grant access.",
+      "evidence": {
+        "contains": "WS01-04 network affiliation does not grant access and tags do not either"
+      },
+      "activation": {
+        "workstream": "WS-01",
+        "reason": "Scoped organization record filtering consumes tag assignments.",
+        "operation_ids": [
+          "createTag",
+          "assignTag",
+          "removeTagAssignment",
+          "listOrganizationRecords"
+        ]
+      }
     },
     {
       "id": "DATA-07",
       "name": "Relationships",
       "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": null,
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/organization/service.ts",
+      "public_contracts": [
+        "proposeAffiliation",
+        "acceptAffiliation",
+        "revokeAffiliation",
+        "listAffiliations"
+      ],
+      "dependency_ids": ["AUTH-05"],
+      "consumers": ["apps/api/src/modules/organization/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/organization-journeys.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/organization-journeys.test.ts",
+      "verification_mode": "local-postgres",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "limitations": "Affiliations do not grant roles or access.",
+      "evidence": {
+        "contains": "WS01-04 network affiliation does not grant access and tags do not either"
+      },
+      "activation": {
+        "workstream": "WS-01",
+        "reason": "Organization and network affiliation commands consume formal relationships.",
+        "operation_ids": [
+          "proposeAffiliation",
+          "acceptAffiliation",
+          "revokeAffiliation",
+          "listAffiliations"
+        ]
+      }
     },
     {
       "id": "REL-01",
@@ -728,17 +764,25 @@
       "id": "PLAT-05",
       "name": "Preferences",
       "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": null,
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/organization/service.ts",
+      "public_contracts": ["setChannelChoice", "listChannelChoices"],
+      "dependency_ids": ["AUTH-05"],
+      "consumers": ["apps/api/src/modules/organization/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/organization-journeys.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/organization-journeys.test.ts",
+      "verification_mode": "local-postgres",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "limitations": "Channel choices only; delivery is WS-07 and favorites remain deferred.",
+      "evidence": {
+        "contains": "WS01-05 account status and channel choice keep secrets out of the contract"
+      },
+      "activation": {
+        "workstream": "WS-01",
+        "reason": "Personal channel choices are consumed by the communications domain.",
+        "operation_ids": ["setChannelChoice", "listChannelChoices"]
+      }
     },
     {
       "id": "PLAT-06",

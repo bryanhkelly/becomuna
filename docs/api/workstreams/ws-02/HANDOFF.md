@@ -24,13 +24,11 @@ Curriculum publication does not insert units, lessons, activities, assets, or ri
 
 ## Still open
 
-| Id            | Dependency                 | Attempted                                                     | Affected scope     | Work continued                                      | Remaining                                                                             | Owner               |
-| ------------- | -------------------------- | ------------------------------------------------------------- | ------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------- |
-| ws-02-BLK-001 | Primary becomuna_v1        | Migration runner on December 3, 2026 at 10:44 AM Pacific Time | Ledger             | 0001 through 0005 unchanged                         | Live runtime HTTP still needs the provisioned login password | WS-02               |
-| ws-02-BLK-002 | Live identity provider     | Test issuer through `jwtVerify`                               | Session creation   | Existing AUTH-01 test-issuer path                   | Approved issuer credentials                                                           | Foundation identity |
-| ws-02-BLK-003 | WS-08 entitlement issuance | Reject a positive price without an active grant               | Paid enrollment    | Free path and expired-entitlement rejection         | Purchase, price creation, and settlement                                              | WS-08               |
-| ws-02-BLK-004 | Consent text and digest    | Read CAN OS noncredit and guardian consent                    | Enrollment consent | Enrollment still requires eligibility and authority | Exact consent version and sha256 are not stored on `class_enrollments`                | WS-02 later         |
-| ws-02-BLK-005 | Launch Studio authoring    | Read final curriculum authoring contract                      | Teacher guides     | Units, lessons, activities, assets, rights, review  | Standards blueprints, teacher guides, and marketplace publication                     | Later curriculum    |
+- **ws-02-BLK-001 — Live HTTP replay:** primary schema is ledger-verified through 0009. WS-02 must replay its SDK journeys using the approved runtime secret on an isolated Neon branch.
+- **ws-02-BLK-002 — Identity provider:** foundation identity owns approved issuer credentials and live verification.
+- **ws-02-BLK-003 — Paid enrollment:** WS-08 owns price, purchase, settlement, and entitlement issuance. WS-02 retains the shared eligibility gate.
+- **ws-02-BLK-004 — Consent:** WS-02 owns the enrollment acceptance contract, coordinated with WS-05. Preserve the immutable consent version and digest, authenticated accepting actor, represented learner, timestamp, and enrollment lineage. Direct enrollment and reserved-seat claim must share the contract; transfer preserves applicable evidence. Do not treat eligibility or guardian authority as acceptance.
+- **ws-02-BLK-005 — Curriculum extensions:** WS-04 owns teacher guides and standards blueprints using the existing curriculum publication contract; WS-06 and WS-08 coordinate marketplace publication.
 
 This record is not production acceptance.
 
