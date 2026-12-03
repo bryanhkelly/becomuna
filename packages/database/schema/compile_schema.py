@@ -222,6 +222,12 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
         lines.append(f"-- {extra}")
         lines.append(body)
         lines.append("")
+    forward = ROOT / "schema" / "forward"
+    for path in sorted(forward.glob("*.sql")):
+        body = path.read_text().strip()
+        lines.append(f"-- forward/{path.name}")
+        lines.append(body)
+        lines.append("")
     lines.append("COMMIT;")
     lines.append("")
     return "\n".join(lines)

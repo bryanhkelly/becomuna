@@ -1,6 +1,6 @@
 # Becomuna agent notes
 
-The API foundation in `docs/api/foundation/` is the current backend standard.
+The API foundation in `docs/api/foundation/` is the current backend standard. `docs/api/foundation/DEVELOPMENT-STANDARDS.md` is the permanent rule for later API changes. `docs/api/workstreams/WS-00.md` records shared ownership of the foundation contracts.
 
 - Extend `apps/api` through a module that follows `MODULE-TEMPLATE.md`.
 - Keep one generated SDK in `packages/sdk`.

@@ -33,6 +33,97 @@ export const uuidSchema = {
   pattern: uuidPattern.source,
 } as const;
 
+const nullableUuidSchema = {
+  type: 'string',
+  pattern: uuidPattern.source,
+  nullable: true,
+} as const;
+
+export const actorSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['personId', 'givenName', 'familyName'],
+  properties: {
+    personId: uuidSchema,
+    givenName: { type: 'string' },
+    familyName: { type: 'string' },
+  },
+} as const;
+
+export const representationSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['grantId', 'personId', 'givenName', 'familyName', 'grantKind'],
+  properties: {
+    grantId: uuidSchema,
+    personId: uuidSchema,
+    givenName: { type: 'string' },
+    familyName: { type: 'string' },
+    grantKind: { type: 'string' },
+    purpose: { type: 'string', nullable: true },
+  },
+} as const;
+
+export const contextGrantSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'grantId',
+    'representedPersonId',
+    'givenName',
+    'familyName',
+    'grantKind',
+  ],
+  properties: {
+    grantId: uuidSchema,
+    representedPersonId: uuidSchema,
+    givenName: { type: 'string' },
+    familyName: { type: 'string' },
+    grantKind: { type: 'string' },
+    purpose: { type: 'string', nullable: true },
+  },
+} as const;
+
+export const workspaceSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'state',
+    'organizationId',
+    'organizationName',
+    'operationId',
+    'operationName',
+    'siteId',
+    'siteName',
+    'roles',
+    'capabilities',
+  ],
+  properties: {
+    state: {
+      type: 'string',
+      enum: ['none', 'resolved', 'selection_required'],
+    },
+    organizationId: nullableUuidSchema,
+    organizationName: { type: 'string', nullable: true },
+    operationId: nullableUuidSchema,
+    operationName: { type: 'string', nullable: true },
+    siteId: nullableUuidSchema,
+    siteName: { type: 'string', nullable: true },
+    roles: { type: 'array', items: { type: 'string' } },
+    capabilities: { type: 'array', items: { type: 'string' } },
+  },
+} as const;
+
+export const organizationSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['organizationId', 'name'],
+  properties: {
+    organizationId: uuidSchema,
+    name: { type: 'string' },
+  },
+} as const;
+
 export const pageQuerySchema = {
   type: 'object',
   additionalProperties: false,

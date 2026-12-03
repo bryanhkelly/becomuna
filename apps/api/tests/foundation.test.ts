@@ -10,6 +10,7 @@ import {
   baselineModelSha256,
   baselineSchemaSha256,
   foundationSchemaSha256,
+  requestContextSchemaSha256,
 } from '../src/foundation/migration-state.js';
 
 void test('fails closed when production identity or database configuration is missing', () => {
@@ -69,21 +70,57 @@ void test('rejects a cursor that is not an opaque identifier', () => {
   assert.throws(() => decodeCursor(encodeCursor('not-a-uuid')), /validated/);
 });
 
-void test('readiness hashes match the immutable baseline and the forward artifact', () => {
+void test('frozen migration artifacts match the manifest independently of the current model', () => {
   const digest = (relative: string) =>
     createHash('sha256')
       .update(readFileSync(fileURLToPath(new URL(relative, import.meta.url))))
       .digest('hex');
+  const manifest = JSON.parse(
+    readFileSync(
+      fileURLToPath(
+        new URL(
+          '../../../packages/database/schema/migrations/manifest.json',
+          import.meta.url,
+        ),
+      ),
+      'utf8',
+    ),
+  ) as {
+    migrations: Array<{
+      version: string;
+      schemaSha256: string;
+      modelSha256: string;
+      artifact: string;
+    }>;
+  };
+  const pinned = Object.fromEntries(
+    manifest.migrations.map((migration) => [migration.version, migration]),
+  );
+  assert.equal(pinned['0001-v047']?.modelSha256, baselineModelSha256);
+  assert.equal(pinned['0001-v047']?.schemaSha256, baselineSchemaSha256);
   assert.equal(
-    digest('../../../packages/database/model/logical-model.json'),
-    baselineModelSha256,
+    pinned['0002-api-foundation']?.schemaSha256,
+    foundationSchemaSha256,
   );
   assert.equal(
-    digest('../../../packages/database/schema/migrations/0001-v047-schema.sql'),
-    baselineSchemaSha256,
+    pinned['0003-request-context']?.schemaSha256,
+    requestContextSchemaSha256,
   );
+  for (const migration of manifest.migrations) {
+    assert.equal(
+      digest(
+        `../../../packages/database/schema/migrations/${migration.artifact}`,
+      ),
+      migration.schemaSha256,
+    );
+  }
   assert.equal(
     digest('../../../packages/database/schema/api_foundation.sql'),
     foundationSchemaSha256,
   );
+  const runner = readFileSync(
+    fileURLToPath(new URL('../../../scripts/db-migrate.mjs', import.meta.url)),
+    'utf8',
+  );
+  assert.equal(runner.includes('logical-model.json'), false);
 });

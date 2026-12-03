@@ -7,8 +7,12 @@ import {
   emptyDatabase,
   type Database,
 } from './foundation/database.js';
+import {
+  enterRequestSelection,
+  readRequestSelection,
+} from './foundation/context.js';
 import { ApiError } from './foundation/errors.js';
-import { validationFields } from './foundation/http.js';
+import { uuidPattern, validationFields } from './foundation/http.js';
 import {
   createIdentityVerifier,
   type IdentityVerifier,
@@ -113,6 +117,34 @@ export async function createApp(
   });
 
   await app.register(swagger, {
+    transform: ({ schema, url }) => {
+      if (url.startsWith('/api/v1/') && !url.startsWith('/api/v1/health')) {
+        return {
+          url,
+          schema: {
+            ...schema,
+            headers: schema.headers ?? {
+              type: 'object',
+              properties: {
+                'x-becomuna-organization': {
+                  type: 'string',
+                  pattern: uuidPattern.source,
+                },
+                'x-becomuna-operation': {
+                  type: 'string',
+                  pattern: uuidPattern.source,
+                },
+                'x-becomuna-site': {
+                  type: 'string',
+                  pattern: uuidPattern.source,
+                },
+              },
+            },
+          },
+        };
+      }
+      return { schema, url };
+    },
     openapi: {
       openapi: '3.1.0',
       info: {
@@ -149,6 +181,7 @@ export async function createApp(
         : request.id;
     request.id = requestId;
     reply.header('x-request-id', requestId);
+    enterRequestSelection(readRequestSelection(request.headers));
   });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {

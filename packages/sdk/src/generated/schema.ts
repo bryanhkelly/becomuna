@@ -490,7 +490,11 @@ export interface operations {
     createAuthSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -518,19 +522,41 @@ export interface operations {
                         expiresAt: string;
                         authenticationMethod: string;
                         context: {
-                            [key: string]: unknown;
+                            grantId: string;
+                            representedPersonId: string;
+                            givenName: string;
+                            familyName: string;
+                            grantKind: string;
+                            purpose?: string | null;
                         };
                         actor: {
-                            [key: string]: unknown;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
                         };
                         representation: {
-                            [key: string]: unknown;
+                            grantId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            grantKind: string;
+                            purpose?: string | null;
                         };
                         workspace: {
-                            [key: string]: unknown;
+                            /** @enum {string} */
+                            state: "none" | "resolved" | "selection_required";
+                            organizationId: string | null;
+                            organizationName: string | null;
+                            operationId: string | null;
+                            operationName: string | null;
+                            siteId: string | null;
+                            siteName: string | null;
+                            roles: string[];
+                            capabilities: string[];
                         };
-                        organizations?: {
-                            [key: string]: unknown;
+                        organizations: {
+                            organizationId: string;
+                            name: string;
                         }[];
                     };
                 };
@@ -594,7 +620,11 @@ export interface operations {
     getCurrentSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -616,19 +646,41 @@ export interface operations {
                         expiresAt: string;
                         authenticationMethod: string;
                         context: {
-                            [key: string]: unknown;
+                            grantId: string;
+                            representedPersonId: string;
+                            givenName: string;
+                            familyName: string;
+                            grantKind: string;
+                            purpose?: string | null;
                         };
                         actor: {
-                            [key: string]: unknown;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
                         };
                         representation: {
-                            [key: string]: unknown;
+                            grantId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            grantKind: string;
+                            purpose?: string | null;
                         };
                         workspace: {
-                            [key: string]: unknown;
+                            /** @enum {string} */
+                            state: "none" | "resolved" | "selection_required";
+                            organizationId: string | null;
+                            organizationName: string | null;
+                            operationId: string | null;
+                            operationName: string | null;
+                            siteId: string | null;
+                            siteName: string | null;
+                            roles: string[];
+                            capabilities: string[];
                         };
-                        organizations?: {
-                            [key: string]: unknown;
+                        organizations: {
+                            organizationId: string;
+                            name: string;
                         }[];
                     };
                 };
@@ -656,7 +708,11 @@ export interface operations {
     deleteCurrentSession: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -692,7 +748,11 @@ export interface operations {
     listAuthContexts: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -706,7 +766,14 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            grantId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            grantKind: string;
+                            purpose?: string | null;
+                            validTo?: string | null;
+                            selected: boolean;
                         }[];
                         nextCursor: string | null;
                     };
@@ -735,7 +802,11 @@ export interface operations {
     selectAuthContext: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -763,19 +834,41 @@ export interface operations {
                         expiresAt: string;
                         authenticationMethod: string;
                         context: {
-                            [key: string]: unknown;
+                            grantId: string;
+                            representedPersonId: string;
+                            givenName: string;
+                            familyName: string;
+                            grantKind: string;
+                            purpose?: string | null;
                         };
                         actor: {
-                            [key: string]: unknown;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
                         };
                         representation: {
-                            [key: string]: unknown;
+                            grantId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            grantKind: string;
+                            purpose?: string | null;
                         };
                         workspace: {
-                            [key: string]: unknown;
+                            /** @enum {string} */
+                            state: "none" | "resolved" | "selection_required";
+                            organizationId: string | null;
+                            organizationName: string | null;
+                            operationId: string | null;
+                            operationName: string | null;
+                            siteId: string | null;
+                            siteName: string | null;
+                            roles: string[];
+                            capabilities: string[];
                         };
-                        organizations?: {
-                            [key: string]: unknown;
+                        organizations: {
+                            organizationId: string;
+                            name: string;
                         }[];
                     };
                 };
@@ -824,7 +917,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -880,6 +977,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
         };
     };
     listLearningClasses: {
@@ -888,7 +1003,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -952,7 +1071,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 classId: string;
             };
@@ -976,6 +1099,24 @@ export interface operations {
             };
             /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1015,7 +1156,11 @@ export interface operations {
     getClassSchedule: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 classId: string;
             };
@@ -1039,6 +1184,24 @@ export interface operations {
             };
             /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1081,7 +1244,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 classId: string;
             };
@@ -1122,6 +1289,24 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1144,7 +1329,11 @@ export interface operations {
     createAssignmentSubmission: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 assignmentId: string;
             };
@@ -1252,7 +1441,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 classId: string;
             };
@@ -1293,6 +1486,24 @@ export interface operations {
                 };
             };
             /** @description Default Response */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1315,7 +1526,11 @@ export interface operations {
     recordSubmissionGrade: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 submissionId: string;
             };
@@ -1346,6 +1561,24 @@ export interface operations {
             };
             /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1421,7 +1654,11 @@ export interface operations {
     releaseGradeRevision: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 revisionId: string;
             };
@@ -1502,7 +1739,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 classId: string;
             };
@@ -1526,6 +1767,24 @@ export interface operations {
             };
             /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1568,7 +1827,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1615,7 +1878,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1679,7 +1946,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1722,7 +1993,11 @@ export interface operations {
     createConferenceBooking: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1842,7 +2117,11 @@ export interface operations {
     replaceConferenceBooking: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 bookingId: string;
             };
@@ -1946,7 +2225,11 @@ export interface operations {
     cancelConferenceBooking: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 bookingId: string;
             };
@@ -2027,7 +2310,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -2070,7 +2357,11 @@ export interface operations {
     getInvoice: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 invoiceId: string;
             };
@@ -2133,7 +2424,11 @@ export interface operations {
                 limit?: number;
                 cursor?: string;
             };
-            header?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
             path: {
                 organizationId: string;
             };

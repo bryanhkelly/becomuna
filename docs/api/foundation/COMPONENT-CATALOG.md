@@ -9,3 +9,5 @@ BIZ-01 through BIZ-05 are the scheduling, capacity, revision, evidence, and mone
 DATA-05 through DATA-07, BIZ-06 through BIZ-08, and PLAT-01 through PLAT-06 stay deferred. They have no routes. The acceptance check fails if OpenAPI grows a tasks, notifications, files, search, preferences, or geography path.
 
 AUTH-01 is verified with `verification_mode: test-issuer`. The verifier is `jose` `jwtVerify` with the configured issuer, audience, and JWKS URI. The test issuer is not a second verification path and is not a production issuer.
+
+The shared principal in `apps/api/src/foundation/context.ts` carries the authenticated actor, the represented subject, and the resolved workspace: organization, operation, site, effective roles, and capabilities. Business services receive that workspace through `withPrincipal`. Twelve demand-driven components stay deferred until a business API has a consumption requirement.

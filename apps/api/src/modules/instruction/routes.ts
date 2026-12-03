@@ -34,7 +34,12 @@ export function registerInstructionRoutes(
         tags: ['Instruction'],
         security: [{ bearerAuth: [] }],
         querystring: pageQuerySchema,
-        response: { 200: collection, 400: errorSchema, 401: errorSchema },
+        response: {
+          200: collection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
       },
     },
     async (request) =>
@@ -74,7 +79,12 @@ export function registerInstructionRoutes(
           properties: { classId: uuidSchema },
         },
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema, 404: errorSchema },
+        response: {
+          200: collection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request) => {
@@ -99,7 +109,12 @@ export function registerInstructionRoutes(
           required: ['classId'],
           properties: { classId: uuidSchema },
         },
-        response: { 200: collection, 401: errorSchema, 404: errorSchema },
+        response: {
+          200: collection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request) => {

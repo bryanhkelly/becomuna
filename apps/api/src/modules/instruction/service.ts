@@ -1,5 +1,9 @@
 import type { Database } from '../../foundation/database.js';
-import { withPrincipal } from '../../foundation/context.js';
+import {
+  requireTeacherWorkspace,
+  requireWorkspaceSelection,
+  withPrincipal,
+} from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
 import {
   decodeCursor,
@@ -25,14 +29,26 @@ export function createInstructionService(database: Database) {
     teaching(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql) => {
-        const rows = await repository.teachingClasses(sql, limit + 1, after);
-        const page = pageOf(rows.rows, limit, (row) => row.id);
-        return {
-          items: page.items.map((row) => classItem(row)),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireWorkspaceSelection(principal);
+          const rows = await repository.teachingClasses(sql, limit + 1, after);
+          const visible =
+            principal.workspace.state === 'resolved'
+              ? rows.rows.filter((row) =>
+                  principal.workspace.operationIds.includes(row.operation_id),
+                )
+              : rows.rows;
+          const page = pageOf(visible, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => classItem(row)),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     learning(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
@@ -53,46 +69,56 @@ export function createInstructionService(database: Database) {
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql) => {
-        const access = await repository.classAccess(sql, classId);
-        const row = access.rows[0];
-        if (!row?.as_teacher) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
-        const rows = await repository.roster(sql, classId, limit + 1, after);
-        const page = pageOf(rows.rows, limit, (item) => item.id);
-        return {
-          items: page.items.map((item) => ({
-            id: item.id,
-            personId: item.person_id,
-            givenName: item.given_name,
-            familyName: item.family_name,
-            state: item.state,
-            creditMode: item.credit_mode,
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireTeacherWorkspace(sql, principal, classId);
+          const rows = await repository.roster(sql, classId, limit + 1, after);
+          const page = pageOf(rows.rows, limit, (item) => item.id);
+          return {
+            items: page.items.map((item) => ({
+              id: item.id,
+              personId: item.person_id,
+              givenName: item.given_name,
+              familyName: item.family_name,
+              state: item.state,
+              creditMode: item.credit_mode,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     schedule(credential: string, classId: string) {
-      return withPrincipal(database, credential, true, async (sql) => {
-        const access = await repository.classAccess(sql, classId);
-        if (!access.rows[0]) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
-        const rows = await repository.schedule(sql, classId);
-        return {
-          items: rows.rows.map((item) => ({
-            id: item.id,
-            state: item.state,
-            deliveryMode: item.delivery_mode,
-            title: item.event_title,
-            startsAt: instant(item.scheduled_start),
-            endsAt: instant(item.scheduled_end),
-          })),
-          nextCursor: null,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const access = await repository.classAccess(sql, classId);
+          const row = access.rows[0];
+          if (!row) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          if (!row.as_learner) {
+            await requireTeacherWorkspace(sql, principal, classId);
+          }
+          const rows = await repository.schedule(sql, classId);
+          return {
+            items: rows.rows.map((item) => ({
+              id: item.id,
+              state: item.state,
+              deliveryMode: item.delivery_mode,
+              title: item.event_title,
+              startsAt: instant(item.scheduled_start),
+              endsAt: instant(item.scheduled_end),
+            })),
+            nextCursor: null,
+          };
+        },
+      );
     },
   };
 }

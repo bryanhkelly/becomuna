@@ -6,7 +6,13 @@ import {
   type IdentityVerifier,
 } from '../../foundation/identity.js';
 import { instant } from '../../foundation/http.js';
-import { withPrincipal, type Principal } from '../../foundation/context.js';
+import {
+  projectWorkspace,
+  withPrincipal,
+  type OrganizationChoice,
+  type Principal,
+  type Workspace,
+} from '../../foundation/context.js';
 import * as repository from './repository.js';
 
 export interface IdentityService {
@@ -84,8 +90,7 @@ export function createIdentityService(
             grantKind: 'self',
             purpose: null,
           },
-          opened.workspaces,
-          organizationId,
+          projectWorkspace(opened.workspaces, organizationId),
         ),
       };
     },
@@ -95,10 +100,8 @@ export function createIdentityService(
         database,
         credential,
         true,
-        async (sql, principal) => {
-          const workspaces = await repository.listWorkspaces(sql);
-          return sessionView(principal, workspaces.rows, organizationId);
-        },
+        (_sql, principal) => Promise.resolve(sessionView(principal)),
+        organizationId,
       );
     },
 
@@ -178,11 +181,11 @@ export function createIdentityService(
                 grantKind: row.grant_kind,
                 purpose: row.purpose,
               },
-              workspaces.rows,
-              organizationId,
+              projectWorkspace(workspaces.rows, organizationId),
             ),
           };
         },
+        organizationId,
       );
     },
 
@@ -219,11 +222,7 @@ interface SessionFacts {
   purpose: string | null;
 }
 
-function sessionView(
-  principal: Principal,
-  rows: repository.WorkspaceRow[],
-  organizationId?: string,
-): Record<string, unknown> {
+function sessionView(principal: Principal): Record<string, unknown> {
   return sessionBody(
     {
       accountId: principal.accountId,
@@ -240,52 +239,28 @@ function sessionView(
       grantKind: principal.grantKind,
       purpose: principal.purpose,
     },
-    rows,
-    organizationId,
+    {
+      workspace: principal.workspace,
+      organizations: principal.organizations,
+    },
   );
 }
 
 function sessionBody(
   facts: SessionFacts,
-  rows: repository.WorkspaceRow[],
-  organizationId?: string,
+  projected: { workspace: Workspace; organizations: OrganizationChoice[] },
 ): Record<string, unknown> {
-  const organizations = uniqueOrganizations(rows);
-  if (
-    organizationId &&
-    !organizations.some((item) => item.organizationId === organizationId)
-  ) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-  const selected =
-    organizationId ??
-    (organizations.length === 1 ? organizations[0]?.organizationId : undefined);
-  const scoped = selected
-    ? rows.filter((row) => row.organization_id === selected)
-    : [];
-  const operations = unique(
-    scoped
-      .filter((row) => row.operation_id)
-      .map((row) => ({
-        operationId: row.operation_id as string,
-        name: row.operation_name,
-      })),
-    'operationId',
-  );
-  const sites = unique(
-    scoped
-      .filter((row) => row.site_id)
-      .map((row) => ({ siteId: row.site_id as string, name: row.site_name })),
-    'siteId',
-  );
-  const activeOperation = operations.length === 1 ? operations[0] : undefined;
-  const activeSite = sites.length === 1 ? sites[0] : undefined;
-  const state =
-    organizations.length === 0
-      ? 'none'
-      : selected
-        ? 'resolved'
-        : 'selection_required';
+  const workspace = {
+    state: projected.workspace.state,
+    organizationId: projected.workspace.organizationId,
+    organizationName: projected.workspace.organizationName,
+    operationId: projected.workspace.operationId,
+    operationName: projected.workspace.operationName,
+    siteId: projected.workspace.siteId,
+    siteName: projected.workspace.siteName,
+    roles: projected.workspace.roles,
+    capabilities: projected.workspace.capabilities,
+  };
   return {
     accountId: facts.accountId,
     personId: facts.personId,
@@ -315,45 +290,7 @@ function sessionBody(
       grantKind: facts.grantKind,
       purpose: facts.purpose,
     },
-    workspace: {
-      state,
-      organizationId: selected ?? null,
-      organizationName:
-        organizations.find((item) => item.organizationId === selected)?.name ??
-        null,
-      operationId: activeOperation?.operationId ?? null,
-      operationName: activeOperation?.name ?? null,
-      siteId: activeSite?.siteId ?? null,
-      siteName: activeSite?.name ?? null,
-      roles: [...new Set(scoped.map((row) => row.role_code))],
-      capabilities: [...new Set(scoped.map((row) => row.permission_code))],
-    },
-    organizations,
+    workspace,
+    organizations: projected.organizations,
   };
-}
-
-function uniqueOrganizations(
-  rows: repository.WorkspaceRow[],
-): Array<{ organizationId: string; name: string }> {
-  return unique(
-    rows.map((row) => ({
-      organizationId: row.organization_id,
-      name: row.organization_name,
-    })),
-    'organizationId',
-  );
-}
-
-function unique<T extends Record<string, unknown>>(
-  rows: T[],
-  key: keyof T,
-): T[] {
-  const seen = new Set<unknown>();
-  return rows.filter((row) => {
-    if (seen.has(row[key])) {
-      return false;
-    }
-    seen.add(row[key]);
-    return true;
-  });
 }

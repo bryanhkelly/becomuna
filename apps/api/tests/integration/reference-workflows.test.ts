@@ -107,17 +107,24 @@ function resetDatabase(): void {
     },
     stdio: 'inherit',
   });
-  psql(
-    DATABASE,
-    `DO $$ BEGIN
-       CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
-         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
-     EXCEPTION WHEN duplicate_object THEN
-       ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
-     END $$;
-     GRANT becomuna_app TO becomuna_api_runtime;
-     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
-  );
+  if (process.env['BECOMUNA_RUNTIME_URL']) {
+    psql(
+      DATABASE,
+      `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime`,
+    );
+  } else {
+    psql(
+      DATABASE,
+      `DO $$ BEGIN
+         CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
+           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+       EXCEPTION WHEN duplicate_object THEN
+         ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
+       END $$;
+       GRANT becomuna_app TO becomuna_api_runtime;
+       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
+    );
+  }
   psql(DATABASE, '', seed);
 }
 
@@ -130,17 +137,6 @@ async function listen(server: Server): Promise<number> {
     throw new Error('Test server did not bind a TCP port.');
   }
   return address.port;
-}
-
-function prop(value: unknown, key: string): string | null {
-  if (!value || typeof value !== 'object') {
-    return null;
-  }
-  const item = (value as { [key: string]: unknown })[key];
-  if (typeof item === 'string' || typeof item === 'number') {
-    return String(item);
-  }
-  return null;
 }
 
 function field(row: { [key: string]: unknown }, key: string): string {
@@ -217,9 +213,21 @@ void test(
     }
     const apiPort = bound.port;
     const credentials = credentialStore();
+    let workspaceOrganization: string | undefined;
     const client = createBecomunaClient({
       baseUrl: `http://127.0.0.1:${apiPort}`,
       accessToken: credentials.accessToken,
+    });
+    client.use({
+      onRequest({ request }) {
+        if (
+          workspaceOrganization &&
+          !request.headers.has('x-becomuna-organization')
+        ) {
+          request.headers.set('x-becomuna-organization', workspaceOrganization);
+        }
+        return request;
+      },
     });
 
     const sign = async (subject: string, audience = AUDIENCE) =>
@@ -232,6 +240,7 @@ void test(
         .sign(privateKey);
 
     const signIn = async (subject: string) => {
+      workspaceOrganization = undefined;
       const created = await client.POST('/api/v1/auth/sessions', {
         body: { idToken: await sign(subject) },
       });
@@ -275,12 +284,31 @@ void test(
         });
         assert.equal(disabled.response.status, 403);
 
+        const sessionsBefore = psql(
+          DATABASE,
+          'SELECT count(*) FROM auth_sessions',
+        ).trim();
+        const invalidScope = await client.POST('/api/v1/auth/sessions', {
+          body: { idToken: await sign('learner-a') },
+          headers: { 'x-becomuna-organization': 'not-a-uuid' },
+        });
+        assert.equal(invalidScope.response.status, 400);
+        assert.equal(
+          becomunaError(invalidScope.error)?.code,
+          'invalid_request',
+        );
+        assert.equal(
+          psql(DATABASE, 'SELECT count(*) FROM auth_sessions').trim(),
+          sessionsBefore,
+        );
+
         const learner = await signIn('learner-a');
-        assert.equal(learner?.personId, IDS.ada);
-        assert.equal(learner?.authenticationMethod, 'oidc');
-        assert.equal(prop(learner?.actor, 'personId'), IDS.ada);
-        assert.equal(prop(learner?.representation, 'personId'), IDS.ada);
-        assert.equal(prop(learner?.workspace, 'state'), 'none');
+        assert.ok(learner);
+        assert.equal(learner.personId, IDS.ada);
+        assert.equal(learner.authenticationMethod, 'oidc');
+        assert.equal(learner.actor.personId, IDS.ada);
+        assert.equal(learner.representation.personId, IDS.ada);
+        assert.equal(learner.workspace.state, 'none');
         const current = await client.GET('/api/v1/auth/sessions/current');
         assert.equal(current.response.status, 200);
         assert.equal(current.data?.credential, undefined);
@@ -427,11 +455,61 @@ void test(
       await test('REF-02 teacher roster and class submissions', async () => {
         await signIn('teacher-a');
         const unresolved = await client.GET('/api/v1/auth/sessions/current');
-        assert.equal(
-          prop(unresolved.data?.workspace, 'state'),
-          'selection_required',
+        assert.equal(unresolved.data?.workspace.state, 'selection_required');
+        assert.equal(unresolved.data?.workspace.organizationId, null);
+        const forged = await client.GET('/api/v1/auth/sessions/current', {
+          headers: { 'x-becomuna-organization': IDS.unrelated },
+        });
+        assert.equal(forged.response.status, 404);
+        const unchanged = await client.GET('/api/v1/auth/sessions/current');
+        assert.equal(unchanged.data?.workspace.state, 'selection_required');
+        const wrongSite = await client.GET('/api/v1/auth/sessions/current', {
+          headers: {
+            'x-becomuna-organization': IDS.harbor,
+            'x-becomuna-site': 'f1000000-0000-4000-8000-000000000005',
+          },
+        });
+        assert.equal(wrongSite.response.status, 404);
+        psql(
+          DATABASE,
+          `UPDATE role_assignments SET valid_to = now() - interval '1 minute'
+           WHERE id = 'f1000000-0000-4000-8000-00000000008c'`,
         );
-        assert.equal(prop(unresolved.data?.workspace, 'organizationId'), null);
+        const revoked = await client.GET('/api/v1/auth/sessions/current');
+        assert.equal(revoked.data?.workspace.state, 'resolved');
+        assert.equal(revoked.data?.workspace.organizationId, IDS.harbor);
+        psql(
+          DATABASE,
+          `UPDATE role_assignments SET valid_to = NULL
+           WHERE id = 'f1000000-0000-4000-8000-00000000008c'`,
+        );
+        const restoredScope = await client.GET('/api/v1/auth/sessions/current');
+        assert.equal(restoredScope.data?.workspace.state, 'selection_required');
+        const blockedTeaching = await client.GET('/api/v1/teaching-classes');
+        assert.equal(blockedTeaching.response.status, 403);
+        assert.equal(
+          becomunaError(blockedTeaching.error)?.code,
+          'context_required',
+        );
+        const otherWorkspace = await client.GET('/api/v1/teaching-classes', {
+          headers: { 'x-becomuna-organization': IDS.fields },
+        });
+        assert.equal(otherWorkspace.response.status, 200);
+        assert.equal(
+          otherWorkspace.data?.items.some(
+            (row) => field(row, 'id') === IDS.writing,
+          ),
+          false,
+        );
+        const otherRoster = await client.GET(
+          '/api/v1/classes/{classId}/roster',
+          {
+            params: { path: { classId: IDS.writing } },
+            headers: { 'x-becomuna-organization': IDS.fields },
+          },
+        );
+        assert.equal(otherRoster.response.status, 404);
+        workspaceOrganization = IDS.harbor;
         const harborWorkspace = await client.GET(
           '/api/v1/auth/sessions/current',
           {
@@ -439,19 +517,16 @@ void test(
           },
         );
         assert.equal(harborWorkspace.response.status, 200);
+        assert.equal(harborWorkspace.data?.workspace.state, 'resolved');
         assert.equal(
-          prop(harborWorkspace.data?.workspace, 'state'),
-          'resolved',
-        );
-        assert.equal(
-          prop(harborWorkspace.data?.workspace, 'organizationId'),
+          harborWorkspace.data?.workspace.organizationId,
           IDS.harbor,
         );
         assert.equal(
-          prop(harborWorkspace.data?.workspace, 'siteId'),
+          harborWorkspace.data?.workspace.siteId,
           'f1000000-0000-4000-8000-000000000004',
         );
-        assert.equal(prop(harborWorkspace.data?.actor, 'personId'), IDS.grace);
+        assert.equal(harborWorkspace.data?.actor.personId, IDS.grace);
         const teaching = await client.GET('/api/v1/teaching-classes');
         assert.equal(teaching.response.status, 200);
         assert.ok(
@@ -605,16 +680,13 @@ void test(
         });
         assert.equal(delegated.response.status, 200);
         credentials.replace(delegated.data?.credential ?? '');
-        assert.equal(prop(delegated.data?.actor, 'personId'), IDS.ruth);
-        assert.equal(prop(delegated.data?.representation, 'personId'), IDS.ada);
+        assert.equal(delegated.data?.actor.personId, IDS.ruth);
+        assert.equal(delegated.data?.representation.personId, IDS.ada);
         assert.equal(
-          prop(delegated.data?.representation, 'grantKind'),
+          delegated.data?.representation.grantKind,
           'delegated_representation',
         );
-        assert.notEqual(
-          prop(delegated.data?.workspace, 'organizationId'),
-          IDS.ada,
-        );
+        assert.notEqual(delegated.data?.workspace.organizationId, IDS.ada);
         const delegatedWrite = await client.POST(
           '/api/v1/conference-bookings',
           {
@@ -636,7 +708,7 @@ void test(
         assert.equal(restored.response.status, 200);
         credentials.replace(restored.data?.credential ?? '');
         assert.equal(guardian?.personId, IDS.ruth);
-        assert.equal(prop(restored.data?.representation, 'personId'), IDS.ruth);
+        assert.equal(restored.data?.representation.personId, IDS.ruth);
 
         const booked = await client.POST('/api/v1/conference-bookings', {
           body: {
