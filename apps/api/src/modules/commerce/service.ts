@@ -83,6 +83,32 @@ export function createCommerceService(database: Database) {
         };
       });
     },
+    invoicePersonalPurchase(credential: string, orderId: string) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const result = await repository.invoicePersonalPurchase(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          orderId,
+          invoiceId: deterministicId(['ws08-invoice', orderId]),
+          invoiceLineId: deterministicId(['ws08-invoice-line', orderId]),
+          obligationId: deterministicId(['ws08-obligation', orderId]),
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          orderId: row.order_id,
+          invoiceId: row.invoice_id,
+          invoiceLineId: row.invoice_line_id,
+          obligationId: row.obligation_id,
+          currency: row.currency,
+          total: money(row.total),
+          state: row.state,
+        };
+      });
+    },
     entitlements(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
