@@ -1,5 +1,6 @@
 import type { Database } from '../../foundation/database.js';
-import { withPrincipal } from '../../foundation/context.js';
+import { requireCommandAttribution, withPrincipal } from '../../foundation/context.js';
+import { deterministicId } from '../../foundation/identity.js';
 import { ApiError } from '../../foundation/errors.js';
 import {
   decodeCursor,
@@ -16,6 +17,270 @@ function money(value: string): string {
 
 export function createCommerceService(database: Database) {
   return {
+    submitPersonalPurchase(
+      credential: string,
+      body: { deploymentId: string; priceId: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-purchase', principal.actorPersonId, body.idempotencyKey,
+        ]);
+        const result = await repository.submitPersonalPurchase(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          deploymentId: body.deploymentId,
+          priceId: body.priceId,
+          orderId: deterministicId(['ws08-order', requestId, body.deploymentId]),
+          lineId: deterministicId(['ws08-line', requestId, body.deploymentId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          orderId: row.order_id,
+          lineId: row.line_id,
+          offeringVersionId: row.offering_version_id,
+          priceId: row.price_id,
+          currency: row.currency,
+          unitAmount: money(row.unit_amount),
+          quantity: row.quantity,
+          state: row.state,
+        };
+      });
+    },
+    fulfillFreePersonalPurchase(
+      credential: string,
+      orderId: string,
+      idempotencyKey: string,
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-free-fulfillment', principal.actorPersonId, idempotencyKey,
+        ]);
+        const result = await repository.fulfillFreePersonalPurchase(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          orderId,
+          entitlementId: deterministicId(['ws08-entitlement', requestId, orderId]),
+          fulfillmentId: deterministicId(['ws08-fulfillment', requestId, orderId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          orderId: row.order_id,
+          lineId: row.line_id,
+          entitlementId: row.entitlement_id,
+          fulfillmentId: row.fulfillment_id,
+          offeringVersionId: row.offering_version_id,
+          state: row.state,
+        };
+      });
+    },
+    fulfillPaidPersonalPurchase(
+      credential: string,
+      orderId: string,
+      idempotencyKey: string,
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-paid-fulfillment', principal.actorPersonId, idempotencyKey,
+        ]);
+        const result = await repository.fulfillPaidPersonalPurchase(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          orderId,
+          entitlementId: deterministicId(['ws08-entitlement', requestId, orderId]),
+          fulfillmentId: deterministicId(['ws08-fulfillment', requestId, orderId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          orderId: row.order_id,
+          lineId: row.line_id,
+          entitlementId: row.entitlement_id,
+          fulfillmentId: row.fulfillment_id,
+          offeringVersionId: row.offering_version_id,
+          state: row.state,
+        };
+      });
+    },
+    invoicePersonalPurchase(credential: string, orderId: string) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const result = await repository.invoicePersonalPurchase(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          orderId,
+          invoiceId: deterministicId(['ws08-invoice', orderId]),
+          invoiceLineId: deterministicId(['ws08-invoice-line', orderId]),
+          obligationId: deterministicId(['ws08-obligation', orderId]),
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          orderId: row.order_id,
+          invoiceId: row.invoice_id,
+          invoiceLineId: row.invoice_line_id,
+          obligationId: row.obligation_id,
+          currency: row.currency,
+          total: money(row.total),
+          state: row.state,
+        };
+      });
+    },
+    allocatePersonalPurchasePayment(
+      credential: string,
+      orderId: string,
+      body: { paymentId: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-payment-allocation', principal.actorPersonId, body.idempotencyKey,
+        ]);
+        const result = await repository.allocatePersonalPurchasePayment(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          orderId,
+          paymentId: body.paymentId,
+          allocationId: deterministicId(['ws08-allocation', requestId, orderId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          allocationId: row.allocation_id,
+          invoiceLineId: row.invoice_line_id,
+          amount: money(row.amount),
+          allocated: money(row.allocated),
+          outstanding: money(row.outstanding),
+        };
+      });
+    },
+
+    reconcilePersonalPurchaseRefund(
+      credential: string,
+      orderId: string,
+      body: { refundId: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-refund-allocation', principal.actorPersonId, body.idempotencyKey,
+        ]);
+        const result = await repository.reconcilePersonalPurchaseRefund(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          orderId,
+          refundId: body.refundId,
+          allocationId: deterministicId(['ws08-refund-allocation-id', requestId, orderId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          allocationId: row.allocation_id,
+          invoiceLineId: row.invoice_line_id,
+          amount: money(row.amount),
+          allocated: money(row.allocated),
+          outstanding: money(row.outstanding),
+        };
+      });
+    },
+    reserveOrReleaseLearnerBenefit(
+      credential: string,
+      benefitId: string,
+      body: {
+        enrollmentId: string;
+        kind: 'reserve' | 'release';
+        quantity: string;
+        predecessorId?: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-benefit-entry', principal.actorPersonId, body.idempotencyKey,
+        ]);
+        const result = await repository.reserveOrReleaseLearnerBenefit(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          benefitId,
+          enrollmentId: body.enrollmentId,
+          kind: body.kind,
+          quantity: body.quantity,
+          predecessorId: body.predecessorId ?? null,
+          entryId: deterministicId(['ws08-benefit-entry-id', requestId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          entryId: row.entry_id,
+          benefitId: row.benefit_id,
+          kind: row.kind,
+          quantity: money(row.quantity),
+          remaining: money(row.remaining),
+        };
+      });
+    },
+    entitlements(credential: string, query: { limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.myEntitlements(sql, limit + 1, after);
+        const page = pageOf(rows.rows, limit, (row) => row.entitlement_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.entitlement_id,
+            offeringVersionId: row.offering_version_id,
+            title: row.title,
+            state: row.state,
+            validFrom: instant(row.valid_from),
+            validTo: instant(row.valid_to),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    benefitBalance(credential: string, benefitId: string) {
+      return withPrincipal(database, credential, true, async (sql) => {
+        const result = await repository.myBenefitBalance(sql, benefitId);
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return {
+          id: row.benefit_id,
+          unit: row.unit,
+          currency: row.currency,
+          authorizedQuantity: money(row.authorized_quantity),
+          remaining: money(row.remaining),
+          validFrom: instant(row.valid_from),
+          validTo: instant(row.valid_to),
+        };
+      });
+    },
     invoices(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
