@@ -5,7 +5,12 @@ import {
   withPrincipal,
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
-import { decodeCursor, instant, limitOf, pageOf } from '../../foundation/http.js';
+import {
+  decodeCursor,
+  instant,
+  limitOf,
+  pageOf,
+} from '../../foundation/http.js';
 import * as repository from './repository.js';
 
 /**
@@ -19,7 +24,11 @@ export function createCommunicationsService(database: Database) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
       return withPrincipal(database, credential, true, async (sql) => {
-        const result = await repository.listNotifications(sql, limit + 1, after);
+        const result = await repository.listNotifications(
+          sql,
+          limit + 1,
+          after,
+        );
         const page = pageOf(result.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
