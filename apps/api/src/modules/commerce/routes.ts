@@ -353,6 +353,191 @@ export function registerCommerceRoutes(
     },
   );
 
+  app.post(
+    '/api/v1/benefits/:benefitId/reservations',
+    {
+      schema: {
+        operationId: 'reserveOrReleaseLearnerBenefit',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['benefitId'],
+          properties: { benefitId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId', 'kind', 'quantity', 'idempotencyKey'],
+          properties: {
+            enrollmentId: uuidSchema,
+            kind: { type: 'string', enum: ['reserve', 'release'] },
+            quantity: { type: 'string', pattern: '^[0-9]{1,12}(\\.[0-9]{1,6})?
+    {
+      schema: {
+        operationId: 'listMyEntitlements',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) =>
+      service.entitlements(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
+    '/api/v1/benefits/:benefitId/balance',
+    {
+      schema: {
+        operationId: 'getMyBenefitBalance',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['benefitId'],
+          properties: { benefitId: uuidSchema },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { benefitId: string };
+      return service.benefitBalance(
+        bearerCredential(request.headers.authorization),
+        params.benefitId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/invoices',
+    {
+      schema: {
+        operationId: 'listInvoices',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) =>
+      service.invoices(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
+    '/api/v1/invoices/:invoiceId',
+    {
+      schema: {
+        operationId: 'getInvoice',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['invoiceId'],
+          properties: { invoiceId: uuidSchema },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { invoiceId: string };
+      return service.invoice(
+        bearerCredential(request.headers.authorization),
+        params.invoiceId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/invoices',
+    {
+      schema: {
+        operationId: 'listOrganizationInvoices',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId'],
+          properties: { organizationId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) => {
+      const params = request.params as { organizationId: string };
+      return service.organizationInvoices(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+}
+ },
+            predecessorId: uuidSchema,
+            idempotencyKey: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['entryId', 'benefitId', 'kind', 'quantity', 'remaining'],
+            properties: {
+              entryId: uuidSchema,
+              benefitId: uuidSchema,
+              kind: { type: 'string', enum: ['reserve', 'release'] },
+              quantity: { type: 'string' },
+              remaining: { type: 'string' },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { benefitId } = request.params as { benefitId: string };
+      const body = request.body as {
+        enrollmentId: string;
+        kind: 'reserve' | 'release';
+        quantity: string;
+        predecessorId?: string;
+        idempotencyKey: string;
+      };
+      assertIdempotencyKey(request, body.idempotencyKey);
+      return service.reserveOrReleaseLearnerBenefit(
+        bearerCredential(request.headers.authorization),
+        benefitId,
+        body,
+      );
+    },
+  );
+
   app.get(
     '/api/v1/entitlements',
     {
