@@ -39,9 +39,9 @@ $$;
 CREATE OR REPLACE FUNCTION becomuna_auth.enqueue_conference_booking_notification(
   p_booking uuid,
   p_notification uuid
-) RETURNS uuid
+) RETURNS TABLE (notification_id uuid, notification_state text)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = public, pg_temp AS $$
+SET search_path = public, pg_temp AS $
 DECLARE
   v_booker uuid;
   v_state text;
@@ -76,9 +76,9 @@ BEGIN
   THEN
     RAISE EXCEPTION 'Notification replay conflict' USING ERRCODE = '23505';
   END IF;
-  RETURN p_notification;
+  RETURN QUERY SELECT n.id, n.state FROM public.notifications n WHERE n.id = p_notification;
 END;
-$$;
+$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.mark_my_notification_read(
   p_notification uuid
