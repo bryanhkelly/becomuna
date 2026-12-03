@@ -1,0 +1,55 @@
+import type { Database } from '../../foundation/database.js';
+import { withPrincipal } from '../../foundation/context.js';
+import { deterministicId } from '../../foundation/identity.js';
+import { decodeCursor, instant, limitOf, pageOf } from '../../foundation/http.js';
+import * as repository from './repository.js';
+
+/**
+ * Conference booking notifications use booking+recipient identity to deduplicate.
+ * The database must validate the booking and recipient independently. No external
+ * delivery/acceptance is claimed by materializing a feed notification.
+ */
+export function createCommunicationsService(database: Database) {
+  return {
+    list(credential: string, query: { limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const result = await repository.listNotifications(sql, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.id,
+            kind: row.kind,
+            state: row.state,
+            payload: row.payload,
+            createdAt: instant(row.created_at),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    enqueueBooking(credential: string, bookingId: string) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        // The scoped DB command must independently verify the current booked
+        // state and booking authority; actorPersonId is from the signed session.
+        const notificationId = deterministicId([
+          'ws07-conference-booking-notification-v1',
+          bookingId,
+          principal.actorPersonId,
+        ]);
+        const result = await repository.enqueueConferenceBooking(sql, {
+          bookingId,
+          notificationId,
+        });
+        return { notificationId: result.rows[0]?.id ?? notificationId, state: 'unread' as const };
+      });
+    },
+    markRead(credential: string, notificationId: string) {
+      return withPrincipal(database, credential, false, async (sql) => {
+        await repository.markRead(sql, notificationId);
+        return { notificationId, state: 'read' as const };
+      });
+    },
+  };
+}
