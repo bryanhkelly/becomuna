@@ -210,3 +210,36 @@ export function invoicePersonalPurchase(
     ],
   );
 }
+
+export interface AllocationRow extends QueryResultRow {
+  allocation_id: string;
+  invoice_line_id: string;
+  amount: string;
+  allocated: string;
+  outstanding: string;
+}
+
+export function allocatePersonalPurchasePayment(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    orderId: string;
+    paymentId: string;
+    allocationId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<AllocationRow>(
+    `SELECT allocation_id, invoice_line_id, amount::text, allocated::text, outstanding::text
+     FROM becomuna_auth.allocate_personal_purchase_payment($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.orderId,
+      input.paymentId,
+      input.allocationId,
+      input.requestId,
+    ],
+  );
+}
