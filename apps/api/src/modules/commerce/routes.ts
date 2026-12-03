@@ -85,6 +85,60 @@ export function registerCommerceRoutes(
     },
   );
 
+  app.post(
+    '/api/v1/purchases/:orderId/free-fulfillment',
+    {
+      schema: {
+        operationId: 'fulfillFreePersonalPurchase',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['orderId'],
+          properties: { orderId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['idempotencyKey'],
+          properties: { idempotencyKey: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['orderId', 'lineId', 'entitlementId', 'fulfillmentId',
+              'offeringVersionId', 'state'],
+            properties: {
+              orderId: uuidSchema,
+              lineId: uuidSchema,
+              entitlementId: uuidSchema,
+              fulfillmentId: uuidSchema,
+              offeringVersionId: uuidSchema,
+              state: { type: 'string' },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { orderId } = request.params as { orderId: string };
+      const { idempotencyKey } = request.body as { idempotencyKey: string };
+      assertIdempotencyKey(request, idempotencyKey);
+      return service.fulfillFreePersonalPurchase(
+        bearerCredential(request.headers.authorization),
+        orderId,
+        idempotencyKey,
+      );
+    },
+  );
+
   app.get(
     '/api/v1/entitlements',
     {
