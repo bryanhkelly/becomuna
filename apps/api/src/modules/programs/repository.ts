@@ -1,0 +1,682 @@
+import type { QueryResultRow } from 'pg';
+import type { Sql } from '../../foundation/database.js';
+
+export interface ProgramRow extends QueryResultRow {
+  id: string;
+  title: string;
+  status: string;
+  publisher_id: string;
+}
+
+export interface OfferingRow extends QueryResultRow {
+  offering_id: string;
+  offering_version_id: string;
+  program_id: string;
+  title: string;
+  status: string;
+  version_state: string;
+  revision: number;
+  credit_eligible: boolean;
+}
+
+export interface DeploymentRow extends QueryResultRow {
+  id: string;
+  name: string;
+  state: string;
+  operation_id: string;
+  offering_version_id: string;
+}
+
+export interface DeploymentDetailRow extends DeploymentRow {
+  offering_id: string;
+  program_id: string;
+  credit_eligible: boolean;
+  authorization_state: string | null;
+  starts_at: Date | null;
+  ends_at: Date | null;
+  timezone: string | null;
+}
+
+export interface DeploymentClassRow extends QueryResultRow {
+  id: string;
+  title: string;
+  state: string;
+  delivery_mode: string;
+  capacity: number | null;
+  session_count: number;
+}
+
+export interface RegistrationRow extends QueryResultRow {
+  class_id: string;
+  title: string;
+  delivery_mode: string;
+  state: string;
+  capacity: number | null;
+  occupied: number;
+  held: number;
+  remaining: number | null;
+  window_id: string | null;
+  window_state: string | null;
+  audience: string | null;
+  credit_eligible: boolean;
+  entitlement_required: boolean;
+  session_count: number;
+}
+
+export interface CurriculumRow extends QueryResultRow {
+  class_id: string;
+  course_version_id: string;
+  course_title: string;
+  adoption_id: string;
+  class_adoption_id: string;
+  pinned: boolean;
+  withdrawn: boolean;
+}
+
+export interface PlacementRow extends QueryResultRow {
+  enrollment_id: string;
+  deployment_id: string;
+  class_enrollment_id: string;
+  class_id: string;
+  state: string;
+  credit_mode: string;
+}
+
+interface Command {
+  sessionId: string;
+  digest: string;
+}
+
+export function programs(sql: Sql, limit: number, after: string | null) {
+  return sql.query<ProgramRow>(
+    `SELECT id, title, status, publisher_id
+     FROM becomuna_auth.visible_programs($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function offerings(sql: Sql, limit: number, after: string | null) {
+  return sql.query<OfferingRow>(
+    `SELECT offering_id, offering_version_id, program_id, title, status, version_state,
+            revision, credit_eligible
+     FROM becomuna_auth.visible_offerings($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function deployments(sql: Sql, limit: number, after: string | null) {
+  return sql.query<DeploymentRow>(
+    `SELECT id, name, state, operation_id, offering_version_id
+     FROM becomuna_auth.visible_deployments($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function deployment(sql: Sql, deploymentId: string) {
+  return sql.query<DeploymentDetailRow>(
+    `SELECT id, name, state, operation_id, offering_version_id, offering_id, program_id,
+            credit_eligible, authorization_state, starts_at, ends_at, timezone
+     FROM becomuna_auth.deployment_detail($1)`,
+    [deploymentId],
+  );
+}
+
+export function deploymentClasses(sql: Sql, deploymentId: string) {
+  return sql.query<DeploymentClassRow>(
+    `SELECT id, title, state, delivery_mode, capacity, session_count
+     FROM becomuna_auth.deployment_classes($1)`,
+    [deploymentId],
+  );
+}
+
+export function registration(sql: Sql, classId: string) {
+  return sql.query<RegistrationRow>(
+    `SELECT class_id, title, delivery_mode, state, capacity, occupied, held, remaining,
+            window_id, window_state, audience, credit_eligible, entitlement_required, session_count
+     FROM becomuna_auth.class_registration($1)`,
+    [classId],
+  );
+}
+
+export function curriculum(sql: Sql, classId: string) {
+  return sql.query<CurriculumRow>(
+    `SELECT class_id, course_version_id, course_title, adoption_id, class_adoption_id, pinned, withdrawn
+     FROM becomuna_auth.class_curriculum($1)`,
+    [classId],
+  );
+}
+
+export function placements(sql: Sql, limit: number, after: string | null) {
+  return sql.query<PlacementRow>(
+    `SELECT enrollment_id, deployment_id, class_enrollment_id, class_id, state, credit_mode
+     FROM becomuna_auth.my_enrollment_placements($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function publishOffering(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    programId: string;
+    programVersionId: string;
+    offeringId: string;
+    offeringVersionId: string;
+    programTitle: string;
+    offeringTitle: string;
+    description: string;
+    revision: number;
+    creditEligible: boolean;
+  },
+) {
+  return sql.query(
+    `SELECT program_id, program_version_id, offering_id, offering_version_id, offering_status,
+            version_state, credit_eligible, registration_open
+     FROM becomuna_auth.publish_offering($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.programId,
+      input.programVersionId,
+      input.offeringId,
+      input.offeringVersionId,
+      input.programTitle,
+      input.offeringTitle,
+      input.description,
+      input.revision,
+      input.creditEligible,
+    ],
+  );
+}
+
+export function deployOffering(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    offeringVersionId: string;
+    deploymentId: string;
+    authorizationId: string;
+    name: string;
+    startsAt: Date;
+    endsAt: Date;
+  },
+) {
+  return sql.query(
+    `SELECT deployment_id, deployment_state, offering_version_id, authorization_id, authorization_state
+     FROM becomuna_auth.deploy_offering($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.offeringVersionId,
+      input.deploymentId,
+      input.authorizationId,
+      input.name,
+      input.startsAt,
+      input.endsAt,
+    ],
+  );
+}
+
+export function placeClass(
+  sql: Sql,
+  input: Command & {
+    deploymentId: string;
+    classId: string;
+    title: string;
+    deliveryMode: string;
+    capacity: number | null;
+    startsAt: Date | null;
+    endsAt: Date | null;
+    sessionCount: number;
+    sessionIds: string[];
+    eventIds: string[];
+  },
+) {
+  return sql.query(
+    `SELECT class_id, deployment_id, delivery_mode, session_count, state, capacity
+     FROM becomuna_auth.place_class($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.deploymentId,
+      input.classId,
+      input.title,
+      input.deliveryMode,
+      input.capacity,
+      input.startsAt,
+      input.endsAt,
+      input.sessionCount,
+      input.sessionIds,
+      input.eventIds,
+    ],
+  );
+}
+
+export function setRegistration(
+  sql: Sql,
+  input: Command & {
+    classId: string;
+    windowId: string;
+    open: boolean;
+    audience: string;
+  },
+) {
+  return sql.query(
+    `SELECT window_id, class_id, state, audience, offering_status
+     FROM becomuna_auth.set_registration($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.windowId,
+      input.open,
+      input.audience,
+    ],
+  );
+}
+
+export function submitApplication(
+  sql: Sql,
+  input: Command & {
+    deploymentId: string;
+    applicationId: string;
+    personId: string;
+  },
+) {
+  return sql.query(
+    `SELECT application_id, deployment_id, person_id, state
+     FROM becomuna_auth.submit_application($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.deploymentId,
+      input.applicationId,
+      input.personId,
+    ],
+  );
+}
+
+export function decideApplication(
+  sql: Sql,
+  input: Command & {
+    applicationId: string;
+    decisionId: string;
+    offerId: string;
+    decision: string;
+    reason: string;
+  },
+) {
+  return sql.query(
+    `SELECT application_id, decision, offer_id, offer_state
+     FROM becomuna_auth.decide_application($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.applicationId,
+      input.decisionId,
+      input.offerId,
+      input.decision,
+      input.reason,
+    ],
+  );
+}
+
+export function enrollClass(
+  sql: Sql,
+  input: Command & {
+    personId: string;
+    classId: string;
+    enrollmentId: string;
+    classEnrollmentId: string;
+    creditMode: string;
+    offerId: string | null;
+    repeatId: string | null;
+  },
+) {
+  return sql.query(
+    `SELECT enrollment_id, class_enrollment_id, class_id, person_id, state, credit_mode, previous_id
+     FROM becomuna_auth.enroll_class($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.personId,
+      input.classId,
+      input.enrollmentId,
+      input.classEnrollmentId,
+      input.creditMode,
+      input.offerId,
+      input.repeatId,
+    ],
+  );
+}
+
+export function holdSeat(
+  sql: Sql,
+  input: Command & {
+    personId: string;
+    classId: string;
+    waitlistId: string;
+    reservationId: string;
+    expiresAt: Date;
+  },
+) {
+  return sql.query(
+    `SELECT reservation_id, waitlist_id, class_id, person_id, state
+     FROM becomuna_auth.hold_seat($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.personId,
+      input.classId,
+      input.waitlistId,
+      input.reservationId,
+      input.expiresAt,
+    ],
+  );
+}
+
+export function joinWaitlist(
+  sql: Sql,
+  input: Command & {
+    personId: string;
+    classId: string;
+    waitlistId: string;
+  },
+) {
+  return sql.query(
+    `SELECT waitlist_id, class_id, person_id, state
+     FROM becomuna_auth.join_waitlist($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.personId,
+      input.classId,
+      input.waitlistId,
+    ],
+  );
+}
+
+export function claimSeat(
+  sql: Sql,
+  input: Command & {
+    reservationId: string;
+    personId: string;
+    enrollmentId: string;
+    classEnrollmentId: string;
+    creditMode: string;
+  },
+) {
+  return sql.query(
+    `SELECT class_enrollment_id, enrollment_id, reservation_state, credit_mode
+     FROM becomuna_auth.claim_reserved_seat($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.reservationId,
+      input.personId,
+      input.enrollmentId,
+      input.classEnrollmentId,
+      input.creditMode,
+    ],
+  );
+}
+
+export function releaseSeat(
+  sql: Sql,
+  input: Command & { reservationId: string; promotedId: string },
+) {
+  return sql.query(
+    `SELECT reservation_id, state, promoted_reservation_id
+     FROM becomuna_auth.release_seat($1,$2,$3,$4)`,
+    [input.sessionId, input.digest, input.reservationId, input.promotedId],
+  );
+}
+
+export function withdrawEnrollment(
+  sql: Sql,
+  input: Command & { classEnrollmentId: string; promotedId: string },
+) {
+  return sql.query(
+    `SELECT class_enrollment_id, state, promoted_reservation_id
+     FROM becomuna_auth.withdraw_class_enrollment($1,$2,$3,$4)`,
+    [input.sessionId, input.digest, input.classEnrollmentId, input.promotedId],
+  );
+}
+
+export function transferClass(
+  sql: Sql,
+  input: Command & { priorId: string; targetClassId: string; nextId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.transfer_class($1,$2,$3,$4,$5) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.priorId,
+      input.targetClassId,
+      input.nextId,
+    ],
+  );
+}
+
+export function authorizeRepeat(
+  sql: Sql,
+  input: Command & { priorId: string; authorizationId: string },
+) {
+  return sql.query(
+    `SELECT authorization_id, person_id, prior_enrollment_id, consumed_by_enrollment_id
+     FROM becomuna_auth.authorize_repeat($1,$2,$3,$4)`,
+    [input.sessionId, input.digest, input.priorId, input.authorizationId],
+  );
+}
+
+export function openCohort(
+  sql: Sql,
+  input: Command & {
+    deploymentId: string;
+    cohortId: string;
+    code: string;
+    title: string;
+    capacity: number | null;
+  },
+) {
+  return sql.query(
+    `SELECT cohort_id, deployment_id, state
+     FROM becomuna_auth.open_cohort($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.deploymentId,
+      input.cohortId,
+      input.code,
+      input.title,
+      input.capacity,
+    ],
+  );
+}
+
+export function joinCohort(
+  sql: Sql,
+  input: Command & { cohortId: string; enrollmentId: string; memberId: string },
+) {
+  return sql.query(
+    `SELECT member_id, cohort_id, enrollment_id, class_enrollment_created
+     FROM becomuna_auth.join_cohort($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.cohortId,
+      input.enrollmentId,
+      input.memberId,
+    ],
+  );
+}
+
+export function associateCohortClass(
+  sql: Sql,
+  input: Command & { cohortId: string; classId: string; linkId: string },
+) {
+  return sql.query(
+    `SELECT link_id, cohort_id, class_id
+     FROM becomuna_auth.associate_cohort_class($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.cohortId,
+      input.classId,
+      input.linkId,
+    ],
+  );
+}
+
+export function publishCurriculum(
+  sql: Sql,
+  input: Command & {
+    operationId: string;
+    courseId: string;
+    courseVersionId: string;
+    unitId: string;
+    lessonId: string;
+    activityId: string;
+    assetId: string;
+    rightsId: string;
+    manifestId: string;
+    itemId: string;
+    reviewId: string;
+    title: string;
+    rightsApproved: boolean;
+  },
+) {
+  return sql.query(
+    `SELECT course_version_id, state, manifest_id, review_decision
+     FROM becomuna_auth.publish_curriculum($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.courseId,
+      input.courseVersionId,
+      input.unitId,
+      input.lessonId,
+      input.activityId,
+      input.assetId,
+      input.rightsId,
+      input.manifestId,
+      input.itemId,
+      input.reviewId,
+      input.title,
+      input.rightsApproved,
+    ],
+  );
+}
+
+export function adoptCurriculum(
+  sql: Sql,
+  input: Command & {
+    classId: string;
+    courseVersionId: string;
+    adoptionId: string;
+    classAdoptionId: string;
+  },
+) {
+  return sql.query(
+    `SELECT adoption_id, class_adoption_id, course_version_id, class_id
+     FROM becomuna_auth.adopt_curriculum($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.courseVersionId,
+      input.adoptionId,
+      input.classAdoptionId,
+    ],
+  );
+}
+
+export function withdrawCurriculum(
+  sql: Sql,
+  input: Command & {
+    courseVersionId: string;
+    withdrawalId: string;
+    reason: string;
+  },
+) {
+  return sql.query(
+    `SELECT withdrawal_id, course_version_id, pinned_adoptions
+     FROM becomuna_auth.withdraw_curriculum($1,$2,$3,$4,$5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.courseVersionId,
+      input.withdrawalId,
+      input.reason,
+    ],
+  );
+}
+
+export function chooseTrack(
+  sql: Sql,
+  input: Command & {
+    classEnrollmentId: string;
+    trackId: string;
+    trackVersionId: string;
+    policyId: string;
+    trackAdoptionId: string;
+    selectionId: string;
+    title: string;
+  },
+) {
+  return sql.query(
+    `SELECT selection_id, class_enrollment_id, policy_id, learner_choice
+     FROM becomuna_auth.choose_track($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classEnrollmentId,
+      input.trackId,
+      input.trackVersionId,
+      input.policyId,
+      input.trackAdoptionId,
+      input.selectionId,
+      input.title,
+    ],
+  );
+}
+
+export function publishSupplement(
+  sql: Sql,
+  input: Command & {
+    classId: string;
+    courseVersionId: string;
+    supplementId: string;
+    revisionId: string;
+    title: string;
+  },
+) {
+  return sql.query(
+    `SELECT supplement_id, revision_id, state, course_version_id
+     FROM becomuna_auth.publish_supplement($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.courseVersionId,
+      input.supplementId,
+      input.revisionId,
+      input.title,
+    ],
+  );
+}
+
+export function startCourseAttempt(
+  sql: Sql,
+  input: Command & { classEnrollmentId: string; attemptId: string },
+) {
+  return sql.query(
+    `SELECT attempt_id, class_enrollment_id, attempt_no, state
+     FROM becomuna_auth.start_course_attempt($1,$2,$3,$4)`,
+    [input.sessionId, input.digest, input.classEnrollmentId, input.attemptId],
+  );
+}

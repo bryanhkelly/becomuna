@@ -57,7 +57,7 @@ const tiers = {
   'BIZ-05': 'V',
   'BIZ-06': 'D',
   'BIZ-07': 'D',
-  'BIZ-08': 'D',
+  'BIZ-08': 'V',
   'PLAT-01': 'D',
   'PLAT-02': 'D',
   'PLAT-03': 'D',

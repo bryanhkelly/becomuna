@@ -5,6 +5,9 @@ can-os f31dfc8,browser OpenAPI projection and second client,retired,A second SDK
 can-os e8a513c,FullFlow runners and branch triggers,retired,The final CAN OS commit already removed them
 can-os e8a513c,native Class credit and noncredit enrollment,kept,class_enrollments.credit_mode stays on the same class
 becomuna schema,Sections and Class Versions,retired,Retirement register forbids restoring them
+WS-02,separate noncredit enrollment tables,retired,Noncredit and credit share class_enrollments.credit_mode
+WS-02,cohort membership as class access,retired,Joining a cohort does not insert a class enrollment
+WS-02,publication opening registration,retired,setClassRegistration is a separate command from publishOffering
 becomuna schema,authorization and command functions,kept,API commands call the existing functions
 neon becomuna_v1,0001-v047 ledger hashes,kept,Historical checksums stay immutable
 can-os cfd7346,apps/api/src/role-workspaces.controller.ts,retired,Role workspaces became a computed actor workspace, not a second session actor

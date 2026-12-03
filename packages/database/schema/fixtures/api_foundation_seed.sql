@@ -211,6 +211,50 @@ INSERT INTO account_person_grants (id, account_id, person_id, grant_kind, purpos
   ('f1000000-0000-4000-8000-0000000000b8', 'f1000000-0000-4000-8000-0000000000a7', 'f1000000-0000-4000-8000-000000000027', 'self', NULL, now() - interval '10 days', NULL),
   ('f1000000-0000-4000-8000-0000000000b9', 'f1000000-0000-4000-8000-0000000000a8', 'f1000000-0000-4000-8000-000000000028', 'self', NULL, now() - interval '10 days', NULL);
 
+INSERT INTO permissions (id, code) VALUES
+  ('f1000000-0000-4000-8000-0000000000e1', 'read_catalog'),
+  ('f1000000-0000-4000-8000-0000000000e2', 'write_catalog'),
+  ('f1000000-0000-4000-8000-0000000000e3', 'write_enrollment');
+
+INSERT INTO roles (id, code, name) VALUES
+  ('f1000000-0000-4000-8000-0000000000e4', 'registrar', 'Registrar');
+
+INSERT INTO role_permissions (id, role_id, permission_id) VALUES
+  ('f1000000-0000-4000-8000-0000000000e5', 'f1000000-0000-4000-8000-0000000000e4', 'f1000000-0000-4000-8000-0000000000e1'),
+  ('f1000000-0000-4000-8000-0000000000e6', 'f1000000-0000-4000-8000-0000000000e4', 'f1000000-0000-4000-8000-0000000000e2'),
+  ('f1000000-0000-4000-8000-0000000000e7', 'f1000000-0000-4000-8000-0000000000e4', 'f1000000-0000-4000-8000-0000000000e3');
+
+INSERT INTO role_assignments (id, person_id, role_id, scope_id, valid_from) VALUES
+  ('f1000000-0000-4000-8000-0000000000e8', 'f1000000-0000-4000-8000-000000000026', 'f1000000-0000-4000-8000-0000000000e4', 'f1000000-0000-4000-8000-000000000071', now() - interval '12 days'),
+  ('f1000000-0000-4000-8000-0000000000e9', 'f1000000-0000-4000-8000-000000000024', 'f1000000-0000-4000-8000-0000000000e4', 'f1000000-0000-4000-8000-000000000072', now() - interval '12 days');
+
+INSERT INTO operating_authorizations (id, operation_id, issuer_id, kind, valid_from, state, deployment_id) VALUES
+  ('f1000000-0000-4000-8000-0000000000ea', 'f1000000-0000-4000-8000-000000000006', 'f1000000-0000-4000-8000-000000000001', 'program', now() - interval '20 days', 'approved', 'f1000000-0000-4000-8000-000000000010'),
+  ('f1000000-0000-4000-8000-0000000000eb', 'f1000000-0000-4000-8000-000000000007', 'f1000000-0000-4000-8000-000000000002', 'program', now() - interval '20 days', 'approved', 'f1000000-0000-4000-8000-000000000011');
+
+INSERT INTO consent_scopes (id, controller_id, purpose, policy_version) VALUES
+  ('f1000000-0000-4000-8000-0000000000ec', 'f1000000-0000-4000-8000-000000000001', 'enrollment', '2026-01');
+
+INSERT INTO consents (id, subject_id, actor_id, purpose, policy_revision, decision, recorded_at, is_current, consent_scope_id) VALUES
+  ('f1000000-0000-4000-8000-0000000000ed', 'f1000000-0000-4000-8000-000000000020', 'f1000000-0000-4000-8000-000000000020', 'enrollment', '2026-01', 'granted', now() - interval '12 days', true, 'f1000000-0000-4000-8000-0000000000ec');
+
+INSERT INTO individual_access_grants (
+  id, subject_id, grantee_id, scope_id, role_assignment_id, permission_id, granted_by, purpose, basis, consent_id, valid_from, valid_to
+) VALUES (
+  'f1000000-0000-4000-8000-0000000000ee',
+  'f1000000-0000-4000-8000-000000000020',
+  'f1000000-0000-4000-8000-000000000026',
+  'f1000000-0000-4000-8000-000000000071',
+  'f1000000-0000-4000-8000-0000000000e8',
+  'f1000000-0000-4000-8000-0000000000e3',
+  'f1000000-0000-4000-8000-000000000020',
+  'enrollment',
+  'consent',
+  'f1000000-0000-4000-8000-0000000000ed',
+  now() - interval '2 days',
+  now() + interval '60 days'
+);
+
 INSERT INTO auth_identities (id, account_id, issuer, subject) VALUES
   ('f1000000-0000-4000-8000-0000000000c0', 'f1000000-0000-4000-8000-0000000000a0', 'https://identity.test.becomuna.local', 'learner-a'),
   ('f1000000-0000-4000-8000-0000000000c1', 'f1000000-0000-4000-8000-0000000000a1', 'https://identity.test.becomuna.local', 'teacher-a'),

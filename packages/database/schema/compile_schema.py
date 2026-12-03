@@ -216,7 +216,13 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
     lines.extend(indexes)
     if indexes:
         lines.append("")
-    for extra in ("decisions.sql", "integrity.sql", "security.sql", "api_foundation.sql"):
+    for extra in (
+        "decisions.sql",
+        "integrity.sql",
+        "security.sql",
+        "api_foundation.sql",
+        "programs_enrollment.sql",
+    ):
         path = ROOT / "schema" / extra
         body = path.read_text().strip()
         lines.append(f"-- {extra}")

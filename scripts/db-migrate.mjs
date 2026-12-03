@@ -157,3 +157,37 @@ if (!foundation) {
     'skipped 0002-api-foundation; recorded checksum matches the forward artifact\n',
   );
 }
+
+const programsSql = fileURLToPath(
+  new URL(
+    '../packages/database/schema/programs_enrollment.sql',
+    import.meta.url,
+  ),
+);
+const programsDigest = digest(programsSql);
+const programs = recorded('0003-programs-enrollment');
+const expectedPrograms = `0003-programs-enrollment|${modelDigest}|${programsDigest}`;
+if (programs && programs !== expectedPrograms) {
+  throw new Error(
+    `0003-programs-enrollment checksum mismatch before execution: expected ${expectedPrograms}, received ${programs}`,
+  );
+}
+if (!programs) {
+  runFile(artifact('0003-programs-enrollment.sql'), {
+    model_sha256: modelDigest,
+    schema_sha256: programsDigest,
+  });
+  const applied = recorded('0003-programs-enrollment');
+  if (applied !== expectedPrograms) {
+    throw new Error(
+      `0003-programs-enrollment ledger does not match the executed artifact: ${applied}`,
+    );
+  }
+  process.stdout.write(
+    'applied 0003-programs-enrollment and recorded its artifact checksum\n',
+  );
+} else {
+  process.stdout.write(
+    'skipped 0003-programs-enrollment; recorded checksum matches the forward artifact\n',
+  );
+}

@@ -1,0 +1,1121 @@
+import type { FastifyInstance } from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import {
+  errorSchema,
+  pageQuerySchema,
+  uuidSchema,
+} from '../../foundation/http.js';
+import { createProgramsService } from './service.js';
+
+const collection = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items', 'nextCursor'],
+  properties: {
+    items: {
+      type: 'array',
+      items: { type: 'object', additionalProperties: true },
+    },
+    nextCursor: { type: 'string', nullable: true },
+  },
+} as const;
+
+const key = { type: 'string', pattern: '^[A-Za-z0-9._:-]{8,128}$' } as const;
+const text = { type: 'string', minLength: 1, maxLength: 200 } as const;
+const instant = { type: 'string', minLength: 1, maxLength: 64 } as const;
+const outcome = {
+  type: 'object',
+  additionalProperties: true,
+} as const;
+const classParams = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['classId'],
+  properties: { classId: uuidSchema },
+} as const;
+const bearer = [{ bearerAuth: [] }] as const;
+
+export function registerProgramsRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createProgramsService(database);
+  const credential = (header: string | undefined) => bearerCredential(header);
+
+  app.get(
+    '/api/v1/programs',
+    {
+      schema: {
+        operationId: 'listPrograms',
+        tags: ['Programs'],
+        security: bearer,
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) =>
+      service.programs(
+        credential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+  app.get(
+    '/api/v1/offerings',
+    {
+      schema: {
+        operationId: 'listOfferings',
+        tags: ['Programs'],
+        security: bearer,
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) =>
+      service.offerings(
+        credential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+  app.get(
+    '/api/v1/deployments',
+    {
+      schema: {
+        operationId: 'listDeployments',
+        tags: ['Programs'],
+        security: bearer,
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) =>
+      service.deployments(
+        credential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+  app.get(
+    '/api/v1/deployments/:deploymentId',
+    {
+      schema: {
+        operationId: 'getDeployment',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['deploymentId'],
+          properties: { deploymentId: uuidSchema },
+        },
+        response: { 200: outcome, 401: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request) => {
+      const params = request.params as { deploymentId: string };
+      return service.deployment(
+        credential(request.headers.authorization),
+        params.deploymentId,
+      );
+    },
+  );
+  app.get(
+    '/api/v1/classes/:classId/registration',
+    {
+      schema: {
+        operationId: 'getClassRegistration',
+        tags: ['Programs'],
+        security: bearer,
+        params: classParams,
+        response: { 200: outcome, 401: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classId: string };
+      return service.registration(
+        credential(request.headers.authorization),
+        params.classId,
+      );
+    },
+  );
+  app.get(
+    '/api/v1/classes/:classId/curriculum',
+    {
+      schema: {
+        operationId: 'getClassCurriculum',
+        tags: ['Programs'],
+        security: bearer,
+        params: classParams,
+        response: { 200: outcome, 401: errorSchema, 404: errorSchema },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classId: string };
+      return service.curriculum(
+        credential(request.headers.authorization),
+        params.classId,
+      );
+    },
+  );
+  app.get(
+    '/api/v1/enrollments',
+    {
+      schema: {
+        operationId: 'listEnrollmentPlacements',
+        tags: ['Programs'],
+        security: bearer,
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) =>
+      service.placements(
+        credential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.post(
+    '/api/v1/offerings/publications',
+    {
+      schema: {
+        operationId: 'publishOffering',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'programTitle',
+            'offeringTitle',
+            'description',
+            'revision',
+            'creditEligible',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            programTitle: text,
+            offeringTitle: text,
+            description: text,
+            revision: { type: 'integer', minimum: 1, maximum: 1000 },
+            creditEligible: { type: 'boolean' },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.publishOffering(
+        credential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          programTitle: string;
+          offeringTitle: string;
+          description: string;
+          revision: number;
+          creditEligible: boolean;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/deployments',
+    {
+      schema: {
+        operationId: 'deployOffering',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'offeringVersionId',
+            'name',
+            'startsAt',
+            'endsAt',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            offeringVersionId: uuidSchema,
+            name: text,
+            startsAt: instant,
+            endsAt: instant,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          400: errorSchema,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.deployOffering(
+        credential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          offeringVersionId: string;
+          name: string;
+          startsAt: string;
+          endsAt: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/classes',
+    {
+      schema: {
+        operationId: 'placeClass',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'deploymentId',
+            'title',
+            'deliveryMode',
+            'sessionCount',
+            'idempotencyKey',
+          ],
+          properties: {
+            deploymentId: uuidSchema,
+            title: text,
+            deliveryMode: {
+              type: 'string',
+              enum: [
+                'onsite',
+                'online_live',
+                'self_paced',
+                'blended',
+                'facilitated',
+              ],
+            },
+            capacity: { type: 'integer', minimum: 1, nullable: true },
+            startsAt: { ...instant, nullable: true },
+            endsAt: { ...instant, nullable: true },
+            sessionCount: { type: 'integer', minimum: 0, maximum: 12 },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          400: errorSchema,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.placeClass(
+        credential(request.headers.authorization),
+        request.body as {
+          deploymentId: string;
+          title: string;
+          deliveryMode: string;
+          capacity: number | null;
+          startsAt: string | null;
+          endsAt: string | null;
+          sessionCount: number;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/registration',
+    {
+      schema: {
+        operationId: 'setClassRegistration',
+        tags: ['Programs'],
+        security: bearer,
+        params: classParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['open', 'audience', 'idempotencyKey'],
+          properties: {
+            open: { type: 'boolean' },
+            audience: { type: 'string', enum: ['enrolled', 'invited', 'open'] },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classId: string };
+      return service.setRegistration(
+        credential(request.headers.authorization),
+        params.classId,
+        request.body as {
+          open: boolean;
+          audience: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/applications',
+    {
+      schema: {
+        operationId: 'submitApplication',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['deploymentId', 'personId', 'idempotencyKey'],
+          properties: {
+            deploymentId: uuidSchema,
+            personId: uuidSchema,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.submitApplication(
+        credential(request.headers.authorization),
+        request.body as {
+          deploymentId: string;
+          personId: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/applications/:applicationId/decisions',
+    {
+      schema: {
+        operationId: 'decideApplication',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['applicationId'],
+          properties: { applicationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['decision', 'reason', 'idempotencyKey'],
+          properties: {
+            decision: {
+              type: 'string',
+              enum: ['admit', 'deny', 'waitlist', 'defer'],
+            },
+            reason: text,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { applicationId: string };
+      return service.decideApplication(
+        credential(request.headers.authorization),
+        params.applicationId,
+        request.body as {
+          decision: string;
+          reason: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-enrollments',
+    {
+      schema: {
+        operationId: 'enrollInClass',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId', 'classId', 'creditMode', 'idempotencyKey'],
+          properties: {
+            personId: uuidSchema,
+            classId: uuidSchema,
+            creditMode: {
+              type: 'string',
+              enum: ['credit', 'noncredit', 'audit'],
+            },
+            admissionOfferId: { ...uuidSchema, nullable: true },
+            repeatAuthorizationId: { ...uuidSchema, nullable: true },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.enroll(
+        credential(request.headers.authorization),
+        request.body as {
+          personId: string;
+          classId: string;
+          creditMode: string;
+          admissionOfferId?: string | null;
+          repeatAuthorizationId?: string | null;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/seat-reservations',
+    {
+      schema: {
+        operationId: 'holdClassSeat',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId', 'classId', 'idempotencyKey'],
+          properties: {
+            personId: uuidSchema,
+            classId: uuidSchema,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.holdSeat(
+        credential(request.headers.authorization),
+        request.body as {
+          personId: string;
+          classId: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/waitlist-entries',
+    {
+      schema: {
+        operationId: 'joinClassWaitlist',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId', 'classId', 'idempotencyKey'],
+          properties: {
+            personId: uuidSchema,
+            classId: uuidSchema,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.joinWaitlist(
+        credential(request.headers.authorization),
+        request.body as {
+          personId: string;
+          classId: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/seat-reservations/:reservationId/claim',
+    {
+      schema: {
+        operationId: 'claimClassSeat',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reservationId'],
+          properties: { reservationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId', 'creditMode', 'idempotencyKey'],
+          properties: {
+            personId: uuidSchema,
+            creditMode: {
+              type: 'string',
+              enum: ['credit', 'noncredit', 'audit'],
+            },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { reservationId: string };
+      return service.claimSeat(
+        credential(request.headers.authorization),
+        params.reservationId,
+        request.body as {
+          personId: string;
+          creditMode: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/seat-reservations/:reservationId/release',
+    {
+      schema: {
+        operationId: 'releaseClassSeat',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reservationId'],
+          properties: { reservationId: uuidSchema },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { reservationId: string };
+      return service.releaseSeat(
+        credential(request.headers.authorization),
+        params.reservationId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-enrollments/:classEnrollmentId/withdrawal',
+    {
+      schema: {
+        operationId: 'withdrawClassEnrollment',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classEnrollmentId'],
+          properties: { classEnrollmentId: uuidSchema },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classEnrollmentId: string };
+      return service.withdraw(
+        credential(request.headers.authorization),
+        params.classEnrollmentId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-enrollments/:classEnrollmentId/transfer',
+    {
+      schema: {
+        operationId: 'transferClassEnrollment',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classEnrollmentId'],
+          properties: { classEnrollmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['targetClassId', 'idempotencyKey'],
+          properties: { targetClassId: uuidSchema, idempotencyKey: key },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classEnrollmentId: string };
+      return service.transfer(
+        credential(request.headers.authorization),
+        params.classEnrollmentId,
+        request.body as { targetClassId: string; idempotencyKey: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-repeat-authorizations',
+    {
+      schema: {
+        operationId: 'authorizeClassRepeat',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['priorClassEnrollmentId', 'idempotencyKey'],
+          properties: {
+            priorClassEnrollmentId: uuidSchema,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.authorizeRepeat(
+        credential(request.headers.authorization),
+        request.body as {
+          priorClassEnrollmentId: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/cohorts',
+    {
+      schema: {
+        operationId: 'openCohort',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['deploymentId', 'code', 'title', 'idempotencyKey'],
+          properties: {
+            deploymentId: uuidSchema,
+            code: text,
+            title: text,
+            capacity: { type: 'integer', minimum: 1, nullable: true },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.openCohort(
+        credential(request.headers.authorization),
+        request.body as {
+          deploymentId: string;
+          code: string;
+          title: string;
+          capacity: number | null;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/cohorts/:cohortId/members',
+    {
+      schema: {
+        operationId: 'joinCohort',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['cohortId'],
+          properties: { cohortId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId', 'idempotencyKey'],
+          properties: { enrollmentId: uuidSchema, idempotencyKey: key },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { cohortId: string };
+      return service.joinCohort(
+        credential(request.headers.authorization),
+        params.cohortId,
+        request.body as { enrollmentId: string; idempotencyKey: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/cohorts/:cohortId/classes',
+    {
+      schema: {
+        operationId: 'associateCohortClass',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['cohortId'],
+          properties: { cohortId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'idempotencyKey'],
+          properties: { classId: uuidSchema, idempotencyKey: key },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { cohortId: string };
+      return service.associateCohortClass(
+        credential(request.headers.authorization),
+        params.cohortId,
+        request.body as { classId: string; idempotencyKey: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/curriculum/publications',
+    {
+      schema: {
+        operationId: 'publishCurriculum',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'title',
+            'rightsApproved',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            title: text,
+            rightsApproved: { type: 'boolean' },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.publishCurriculum(
+        credential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          title: string;
+          rightsApproved: boolean;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/curriculum-adoptions',
+    {
+      schema: {
+        operationId: 'adoptCurriculum',
+        tags: ['Programs'],
+        security: bearer,
+        params: classParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['courseVersionId', 'idempotencyKey'],
+          properties: { courseVersionId: uuidSchema, idempotencyKey: key },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classId: string };
+      return service.adoptCurriculum(
+        credential(request.headers.authorization),
+        params.classId,
+        request.body as { courseVersionId: string; idempotencyKey: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/curriculum/withdrawals',
+    {
+      schema: {
+        operationId: 'withdrawCurriculum',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['courseVersionId', 'reason', 'idempotencyKey'],
+          properties: {
+            courseVersionId: uuidSchema,
+            reason: text,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.withdrawCurriculum(
+        credential(request.headers.authorization),
+        request.body as {
+          courseVersionId: string;
+          reason: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/class-enrollments/:classEnrollmentId/track-selections',
+    {
+      schema: {
+        operationId: 'chooseInstructionalTrack',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classEnrollmentId'],
+          properties: { classEnrollmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'idempotencyKey'],
+          properties: { title: text, idempotencyKey: key },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classEnrollmentId: string };
+      return service.chooseTrack(
+        credential(request.headers.authorization),
+        params.classEnrollmentId,
+        request.body as { title: string; idempotencyKey: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/curriculum/supplements',
+    {
+      schema: {
+        operationId: 'publishCurriculumSupplement',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'courseVersionId', 'title', 'idempotencyKey'],
+          properties: {
+            classId: uuidSchema,
+            courseVersionId: uuidSchema,
+            title: text,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.publishSupplement(
+        credential(request.headers.authorization),
+        request.body as {
+          classId: string;
+          courseVersionId: string;
+          title: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/class-enrollments/:classEnrollmentId/course-attempts',
+    {
+      schema: {
+        operationId: 'startCourseAttempt',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classEnrollmentId'],
+          properties: { classEnrollmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['idempotencyKey'],
+          properties: { idempotencyKey: key },
+        },
+        response: {
+          200: outcome,
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classEnrollmentId: string };
+      return service.startCourseAttempt(
+        credential(request.headers.authorization),
+        params.classEnrollmentId,
+        request.body as { idempotencyKey: string },
+      );
+    },
+  );
+}

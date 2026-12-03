@@ -103,16 +103,18 @@ recreate(fresh);
 const first = migrate(fresh);
 if (
   !first.includes('applied 0001-v047') ||
-  !first.includes('applied 0002-api-foundation')
+  !first.includes('applied 0002-api-foundation') ||
+  !first.includes('applied 0003-programs-enrollment')
 ) {
-  throw new Error(`fresh migration did not apply both versions:\n${first}`);
+  throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
 const second = migrate(fresh);
 if (
   !second.includes('skipped 0001-v047') ||
-  !second.includes('skipped 0002-api-foundation')
+  !second.includes('skipped 0002-api-foundation') ||
+  !second.includes('skipped 0003-programs-enrollment')
 ) {
-  throw new Error(`second migration did not skip both versions:\n${second}`);
+  throw new Error(`second migration did not skip every version:\n${second}`);
 }
 psql(fresh, [
   '-c',
@@ -151,10 +153,11 @@ psql(upgraded, [
 const upgrade = migrate(upgraded);
 if (
   !upgrade.includes('skipped 0001-v047') ||
-  !upgrade.includes('applied 0002-api-foundation')
+  !upgrade.includes('applied 0002-api-foundation') ||
+  !upgrade.includes('applied 0003-programs-enrollment')
 ) {
   throw new Error(
-    `upgrade did not apply only the forward migration:\n${upgrade}`,
+    `upgrade did not apply only the forward migrations:\n${upgrade}`,
   );
 }
 
