@@ -47,8 +47,77 @@ function requireReceipt(actual: string | undefined, expected: string) {
   return actual;
 }
 
+// Class-wide administration is operation scoped; a site-only selection
+// cannot authorize an operation-wide assignment or calendar mutation.
+function requireAdministrativeScope(principal: Principal, siteSpecific: boolean) {
+  requireCommandAttribution(principal);
+  requireWorkspaceSelection(principal);
+  const workspace = principal.workspace;
+  if (
+    workspace.state !== 'resolved' ||
+    !workspace.organizationId ||
+    !workspace.operationId ||
+    !workspace.operationIds.includes(workspace.operationId) ||
+    !workspace.capabilities.includes('write_catalog') ||
+    (!siteSpecific && !workspace.organizationWide && workspace.siteId !== null)
+  ) {
+    throw new ApiError(403, 'context_required', 'An authorized operation workspace is required.');
+  }
+  return {
+    sessionId: principal.sessionId,
+    digest: principal.digest,
+    organizationId: workspace.organizationId,
+    operationId: workspace.operationId,
+  };
+}
+
 export function createInstructionService(database: Database) {
   return {
+    assignClassStaff(
+      credential: string,
+      classId: string,
+      body: repository.ClassStaffInput,
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        const scope = requireAdministrativeScope(principal, false);
+        const result = await repository.assignClassStaff(sql, scope, classId, body);
+        return { assignmentId: requireReceipt(result.rows[0]?.id, body.assignmentId), classId };
+      });
+    },
+    scheduleOccurrence(
+      credential: string,
+      classId: string,
+      body: repository.OccurrenceInput,
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        const scope = requireAdministrativeScope(principal, false);
+        const result = await repository.scheduleOccurrence(sql, scope, classId, body);
+        return {
+          occurrenceId: requireReceipt(result.rows[0]?.id, body.occurrenceId),
+          classId,
+          eventId: body.eventId,
+        };
+      });
+    },
+    reserveRoom(
+      credential: string,
+      occurrenceId: string,
+      body: { spaceId: string; reservationId: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        const scope = requireAdministrativeScope(principal, true);
+        const siteId = principal.workspace.siteId;
+        if (!siteId) {
+          throw new ApiError(403, 'context_required', 'Choose a site before reserving a room.');
+        }
+        const result = await repository.reserveRoom(sql, scope, occurrenceId, siteId, body);
+        return {
+          reservationId: requireReceipt(result.rows[0]?.id, body.reservationId),
+          occurrenceId,
+          spaceId: body.spaceId,
+        };
+      });
+    },
     openDelivery(credential: string, occurrenceId: string, runId: string) {
       return withPrincipal(database, credential, false, async (sql, principal) => {
         requireCommandAttribution(principal);

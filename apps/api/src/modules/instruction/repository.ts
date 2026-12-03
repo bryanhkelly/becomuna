@@ -195,3 +195,81 @@ export function supervisionScope(sql: Sql, blockId: string) {
     [blockId],
   );
 }
+
+export interface ClassStaffInput {
+  personId: string;
+  assignmentId: string;
+  role: string;
+  validFrom: string;
+  validTo?: string | null;
+}
+
+export interface OccurrenceInput {
+  occurrenceId: string;
+  eventId: string;
+  calendarId: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+interface CommandScope {
+  sessionId: string;
+  digest: string;
+  organizationId: string;
+  operationId: string;
+}
+
+export function assignClassStaff(
+  sql: Sql,
+  scope: CommandScope,
+  classId: string,
+  input: ClassStaffInput,
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_assign_class_staff(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+     ) AS id`,
+    [
+      scope.sessionId, scope.digest, classId, input.personId,
+      input.assignmentId, input.role, input.validFrom, input.validTo ?? null,
+      scope.organizationId, scope.operationId,
+    ],
+  );
+}
+
+export function scheduleOccurrence(
+  sql: Sql,
+  scope: CommandScope,
+  classId: string,
+  input: OccurrenceInput,
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_schedule_occurrence(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11
+     ) AS id`,
+    [
+      scope.sessionId, scope.digest, classId, input.occurrenceId,
+      input.eventId, input.calendarId, input.title, input.startsAt,
+      input.endsAt, scope.organizationId, scope.operationId,
+    ],
+  );
+}
+
+export function reserveRoom(
+  sql: Sql,
+  scope: CommandScope,
+  occurrenceId: string,
+  siteId: string,
+  input: { spaceId: string; reservationId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_reserve_room(
+       $1,$2,$3,$4,$5,$6,$7,$8
+     ) AS id`,
+    [
+      scope.sessionId, scope.digest, occurrenceId, input.spaceId,
+      input.reservationId, scope.organizationId, scope.operationId, siteId,
+    ],
+  );
+}

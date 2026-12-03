@@ -408,4 +408,157 @@ export function registerInstructionDeliveryRoutes(
       );
     },
   );
+  app.post(
+    '/api/v1/classes/:classId/staff-assignments',
+    {
+      schema: {
+        operationId: 'assignClassStaff',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId', 'assignmentId', 'role', 'validFrom'],
+          properties: {
+            personId: uuidSchema,
+            assignmentId: uuidSchema,
+            role: { type: 'string', enum: ['teacher', 'instructor', 'facilitator', 'tutor', 'assistant', 'grader'] },
+            validFrom: { type: 'string', format: 'date-time' },
+            validTo: { type: 'string', format: 'date-time', nullable: true },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assignmentId', 'classId'],
+            properties: { assignmentId: uuidSchema, classId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.assignClassStaff(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.body as { personId: string; assignmentId: string; role: string; validFrom: string; validTo?: string | null },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/sessions',
+    {
+      schema: {
+        operationId: 'scheduleClassOccurrence',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId', 'eventId', 'calendarId', 'title', 'startsAt', 'endsAt'],
+          properties: {
+            occurrenceId: uuidSchema,
+            eventId: uuidSchema,
+            calendarId: uuidSchema,
+            title: { type: 'string', minLength: 1, maxLength: 250 },
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['occurrenceId', 'classId', 'eventId'],
+            properties: { occurrenceId: uuidSchema, classId: uuidSchema, eventId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.scheduleOccurrence(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.body as { occurrenceId: string; eventId: string; calendarId: string; title: string; startsAt: string; endsAt: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-sessions/:occurrenceId/room-reservations',
+    {
+      schema: {
+        operationId: 'reserveInstructionRoom',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['spaceId', 'reservationId'],
+          properties: {
+            spaceId: uuidSchema,
+            reservationId: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['reservationId', 'occurrenceId', 'spaceId'],
+            properties: { reservationId: uuidSchema, occurrenceId: uuidSchema, spaceId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { occurrenceId } = request.params as { occurrenceId: string };
+      return service.reserveRoom(
+        bearerCredential(request.headers.authorization),
+        occurrenceId,
+        request.body as { spaceId: string; reservationId: string },
+      );
+    },
+  );
 }
