@@ -8,6 +8,27 @@ import {
 import { createInstructionService } from './service.js';
 import type { Database } from '../../foundation/database.js';
 
+const presenceBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['enrollmentId', 'presenceId'],
+  properties: {
+    enrollmentId: uuidSchema,
+    presenceId: uuidSchema,
+  },
+} as const;
+
+const attendanceBody = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['revisionId', 'state'],
+  properties: {
+    revisionId: uuidSchema,
+    expectedHead: { ...uuidSchema, nullable: true },
+    state: { type: 'string', minLength: 1, maxLength: 32 },
+  },
+} as const;
+
 const collection = {
   type: 'object',
   additionalProperties: false,
@@ -122,6 +143,88 @@ export function registerInstructionRoutes(
       return service.schedule(
         bearerCredential(request.headers.authorization),
         params.classId,
+      );
+    },
+  );
+  app.post(
+    '/api/v1/session-participants/:participantId/attendance',
+    {
+      schema: {
+        operationId: 'recordSessionAttendance',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['participantId'],
+          properties: { participantId: uuidSchema },
+        },
+        body: attendanceBody,
+        response: {
+          200: { type: 'object', additionalProperties: false, required: ['participantId', 'revisionId', 'state'], properties: { participantId: uuidSchema, revisionId: uuidSchema, state: { type: 'string' } } },
+          400: errorSchema, 401: errorSchema, 403: errorSchema,
+          404: errorSchema, 409: errorSchema, 422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { participantId: string };
+      return service.recordAttendance(
+        bearerCredential(request.headers.authorization),
+        params.participantId,
+        request.body as { revisionId: string; expectedHead?: string | null; state: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/supervision-blocks/:blockId/presence/check-in',
+    {
+      schema: {
+        operationId: 'checkInRoomPresence',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: { type: 'object', additionalProperties: false, required: ['blockId'], properties: { blockId: uuidSchema } },
+        body: presenceBody,
+        response: {
+          200: { type: 'object', additionalProperties: false, required: ['presenceId', 'blockId', 'enrollmentId', 'state'], properties: { presenceId: uuidSchema, blockId: uuidSchema, enrollmentId: uuidSchema, state: { type: 'string', enum: ['present'] } } },
+          400: errorSchema, 401: errorSchema, 403: errorSchema, 404: errorSchema, 422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { blockId: string };
+      return service.recordPresence(
+        bearerCredential(request.headers.authorization),
+        params.blockId,
+        request.body as { enrollmentId: string; presenceId: string },
+        false,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/supervision-blocks/:blockId/presence/check-out',
+    {
+      schema: {
+        operationId: 'checkOutRoomPresence',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: { type: 'object', additionalProperties: false, required: ['blockId'], properties: { blockId: uuidSchema } },
+        body: presenceBody,
+        response: {
+          200: { type: 'object', additionalProperties: false, required: ['presenceId', 'blockId', 'enrollmentId', 'state'], properties: { presenceId: uuidSchema, blockId: uuidSchema, enrollmentId: uuidSchema, state: { type: 'string', enum: ['departed'] } } },
+          400: errorSchema, 401: errorSchema, 403: errorSchema, 404: errorSchema, 422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { blockId: string };
+      return service.recordPresence(
+        bearerCredential(request.headers.authorization),
+        params.blockId,
+        request.body as { enrollmentId: string; presenceId: string },
+        true,
       );
     },
   );
