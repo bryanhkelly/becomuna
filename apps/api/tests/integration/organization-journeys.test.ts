@@ -278,6 +278,41 @@ void test(
       credentials.replace(created.data?.credential ?? '');
       return created.data;
     };
+    const provisionIdentity = async (input: {
+      organizationId: string;
+      personId: string;
+      identityId: string;
+      subject: string;
+      email?: string;
+      emailVerified?: boolean;
+    }) => {
+      const claims: Record<string, string | boolean> = { sub: input.subject };
+      if (input.email) {
+        claims['email'] = input.email;
+        if (input.emailVerified !== false) {
+          claims['email_verified'] = true;
+        }
+      }
+      const idToken = await new SignJWT(claims)
+        .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
+        .setIssuer(ISSUER)
+        .setAudience(AUDIENCE)
+        .setIssuedAt()
+        .setExpirationTime('1h')
+        .sign(privateKey);
+      return client.POST(
+        '/api/v1/organizations/{organizationId}/identity-bindings',
+        {
+          params: { path: { organizationId: input.organizationId } },
+          headers: { 'X-Becomuna-Organization': input.organizationId },
+          body: {
+            id: input.identityId,
+            personId: input.personId,
+            idToken,
+          },
+        },
+      );
+    };
 
     try {
       await test('WS01-02 workspace selection rejects a forged organization', async () => {
@@ -446,33 +481,29 @@ void test(
           ),
           false,
         );
-        const binding = await client.POST(
-          '/api/v1/organizations/{organizationId}/identity-bindings',
-          {
-            params: { path: { organizationId: IDS.org } },
-            body: {
-              id: IDS.teacherIdentity,
-              personId: IDS.teacher,
-              issuer: ISSUER,
-              subject: 'teacher-invited',
-            },
-          },
-        );
+        const binding = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: IDS.teacher,
+          identityId: IDS.teacherIdentity,
+          subject: 'teacher-invited',
+          email: 'tess.teacher@example.test',
+        });
         assert.equal(binding.response.status, 201);
         assert.equal(text(binding.data, 'accountStatus'), 'active');
         assert.equal(binding.data && 'subject' in binding.data, false);
-        await client.POST(
-          '/api/v1/organizations/{organizationId}/identity-bindings',
-          {
-            params: { path: { organizationId: IDS.org } },
-            body: {
-              id: IDS.registrarIdentity,
-              personId: IDS.registrar,
-              issuer: ISSUER,
-              subject: 'registrar-invited',
-            },
-          },
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT verified_at IS NOT NULL FROM person_contacts WHERE id = '${IDS.teacherContact}'`,
+          ).trim(),
+          't',
         );
+        await provisionIdentity({
+          organizationId: IDS.org,
+          personId: IDS.registrar,
+          identityId: IDS.registrarIdentity,
+          subject: 'registrar-invited',
+        });
 
         const teacher = await signIn('teacher-invited');
         assert.equal(teacher?.personId, IDS.teacher);
@@ -483,13 +514,6 @@ void test(
         );
         assert.equal(accepted.response.status, 200);
         assert.equal(text(accepted.data, 'state'), 'active');
-        assert.equal(
-          psql(
-            DATABASE,
-            `SELECT verified_at IS NOT NULL FROM person_contacts WHERE id = '${IDS.teacherContact}'`,
-          ).trim(),
-          't',
-        );
         const teacherSession = await client.GET(
           '/api/v1/auth/sessions/current',
           {
@@ -512,6 +536,13 @@ void test(
           { params: { path: { assignmentId: IDS.registrarAssignment } } },
         );
         assert.equal(registrarAccepted.response.status, 200);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT verified_at IS NULL FROM person_contacts WHERE id = '${IDS.registrarContact}'`,
+          ).trim(),
+          't',
+        );
         const directory = await client.GET(
           '/api/v1/organizations/{organizationId}/people',
           { params: { path: { organizationId: IDS.org } } },
@@ -986,18 +1017,12 @@ void test(
           ).response.status,
           201,
         );
-        await client.POST(
-          '/api/v1/organizations/{organizationId}/identity-bindings',
-          {
-            params: { path: { organizationId: IDS.org } },
-            body: {
-              id: 'f2000000-0000-4000-8000-000000000075',
-              personId: northTeacher,
-              issuer: ISSUER,
-              subject: 'north-teacher',
-            },
-          },
-        );
+        await provisionIdentity({
+          organizationId: IDS.org,
+          personId: northTeacher,
+          identityId: 'f2000000-0000-4000-8000-000000000075',
+          subject: 'north-teacher',
+        });
         await signIn('north-teacher');
         await client.POST(
           '/api/v1/role-assignments/{assignmentId}/acceptance',
@@ -1026,18 +1051,12 @@ void test(
           ).response.status,
           201,
         );
-        await client.POST(
-          '/api/v1/organizations/{organizationId}/identity-bindings',
-          {
-            params: { path: { organizationId: IDS.org } },
-            body: {
-              id: 'f2000000-0000-4000-8000-00000000007b',
-              personId: northRegistrar,
-              issuer: ISSUER,
-              subject: 'north-registrar',
-            },
-          },
-        );
+        await provisionIdentity({
+          organizationId: IDS.org,
+          personId: northRegistrar,
+          identityId: 'f2000000-0000-4000-8000-00000000007b',
+          subject: 'north-registrar',
+        });
         await signIn('north-registrar');
         await client.POST(
           '/api/v1/role-assignments/{assignmentId}/acceptance',
@@ -1066,18 +1085,12 @@ void test(
           ).response.status,
           201,
         );
-        await client.POST(
-          '/api/v1/organizations/{organizationId}/identity-bindings',
-          {
-            params: { path: { organizationId: IDS.org } },
-            body: {
-              id: IDS.eastRegistrarIdentity,
-              personId: IDS.eastRegistrar,
-              issuer: ISSUER,
-              subject: 'east-registrar',
-            },
-          },
-        );
+        await provisionIdentity({
+          organizationId: IDS.org,
+          personId: IDS.eastRegistrar,
+          identityId: IDS.eastRegistrarIdentity,
+          subject: 'east-registrar',
+        });
         await signIn('east-registrar');
         await client.POST(
           '/api/v1/role-assignments/{assignmentId}/acceptance',
@@ -1152,18 +1165,12 @@ void test(
           ).response.status,
           201,
         );
-        await client.POST(
-          '/api/v1/organizations/{organizationId}/identity-bindings',
-          {
-            params: { path: { organizationId: IDS.org } },
-            body: {
-              id: IDS.siteLeaderIdentity,
-              personId: IDS.siteLeader,
-              issuer: ISSUER,
-              subject: 'site-leader',
-            },
-          },
-        );
+        await provisionIdentity({
+          organizationId: IDS.org,
+          personId: IDS.siteLeader,
+          identityId: IDS.siteLeaderIdentity,
+          subject: 'site-leader',
+        });
         assert.equal(
           (
             await invite({
@@ -1363,19 +1370,12 @@ void test(
           },
         );
         assert.equal(classTeacher.response.status, 201);
-        await client.POST(
-          '/api/v1/organizations/{organizationId}/identity-bindings',
-          {
-            params: { path: { organizationId: IDS.harbor } },
-            headers: { 'X-Becomuna-Organization': IDS.harbor },
-            body: {
-              id: 'f2000000-0000-4000-8000-000000000067',
-              personId: IDS.classTeacher,
-              issuer: ISSUER,
-              subject: 'class-teacher',
-            },
-          },
-        );
+        await provisionIdentity({
+          organizationId: IDS.harbor,
+          personId: IDS.classTeacher,
+          identityId: 'f2000000-0000-4000-8000-000000000067',
+          subject: 'class-teacher',
+        });
         await signIn('class-teacher');
         await client.POST(
           '/api/v1/role-assignments/{assignmentId}/acceptance',
@@ -1409,18 +1409,12 @@ void test(
           true,
         );
 
-        const revokedBind = await client.POST(
-          '/api/v1/organizations/{organizationId}/identity-bindings',
-          {
-            params: { path: { organizationId: IDS.org } },
-            body: {
-              id: 'f2000000-0000-4000-8000-0000000000e6',
-              personId: IDS.teacher,
-              issuer: ISSUER,
-              subject: 'teacher-revoked-again',
-            },
-          },
-        );
+        const revokedBind = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: IDS.teacher,
+          identityId: 'f2000000-0000-4000-8000-0000000000e6',
+          subject: 'teacher-revoked-again',
+        });
         assert.equal(revokedBind.response.status, 404);
 
         await signIn('outsider', IDS.fields);
@@ -1450,6 +1444,188 @@ void test(
           ).trim(),
           'active',
         );
+      });
+
+      await test('WS01-07 pending identity provisioning rejects active-account binding', async () => {
+        await signIn('staff-a');
+        const pendingPerson = 'f2000000-0000-4000-8000-000000000091';
+        const pendingAccount = 'f2000000-0000-4000-8000-000000000092';
+        const pendingContact = 'f2000000-0000-4000-8000-000000000094';
+        const pendingIdentity = 'f2000000-0000-4000-8000-000000000095';
+        const invited = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: 'f2000000-0000-4000-8000-000000000090',
+              personId: pendingPerson,
+              accountId: pendingAccount,
+              grantId: 'f2000000-0000-4000-8000-000000000093',
+              contactId: pendingContact,
+              givenName: 'Pending',
+              familyName: 'Bind',
+              email: 'pending.bind@example.test',
+              roleCode: 'teacher',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            },
+          },
+        );
+        assert.equal(invited.response.status, 201);
+        const forged = await client.POST(
+          '/api/v1/organizations/{organizationId}/identity-bindings',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: pendingIdentity,
+              personId: pendingPerson,
+              issuer: ISSUER,
+              subject: 'pending-bind',
+            } as never,
+          },
+        );
+        assert.equal(forged.response.status, 400);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM auth_identities WHERE account_id = '${pendingAccount}'`,
+          ).trim(),
+          '0',
+        );
+        const bound = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: pendingPerson,
+          identityId: pendingIdentity,
+          subject: 'pending-bind',
+          email: 'pending.bind@example.test',
+        });
+        assert.equal(bound.response.status, 201);
+        assert.equal(text(bound.data, 'issuer'), ISSUER);
+        assert.equal(text(bound.data, 'accountStatus'), 'active');
+        const storedIdentity = () =>
+          psql(
+            DATABASE,
+            `SELECT issuer || '|' || subject || '|' || account_id::text
+             FROM auth_identities WHERE id = '${pendingIdentity}'`,
+          ).trim();
+        const storedVerification = () =>
+          psql(
+            DATABASE,
+            `SELECT verified_at IS NOT NULL FROM person_contacts WHERE id = '${pendingContact}'`,
+          ).trim();
+        const identityBeforeReplay = storedIdentity();
+        const verifiedBeforeReplay = storedVerification();
+        assert.equal(
+          identityBeforeReplay,
+          `${ISSUER}|pending-bind|${pendingAccount}`,
+        );
+        assert.equal(verifiedBeforeReplay, 't');
+        const replay = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: pendingPerson,
+          identityId: pendingIdentity,
+          subject: 'pending-bind',
+          email: 'pending.bind@example.test',
+        });
+        assert.equal(replay.response.status, 201);
+        assert.equal(storedIdentity(), identityBeforeReplay);
+        assert.equal(storedVerification(), verifiedBeforeReplay);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM auth_identities WHERE account_id = '${pendingAccount}'`,
+          ).trim(),
+          '1',
+        );
+        const changed = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: pendingPerson,
+          identityId: pendingIdentity,
+          subject: 'pending-bind-changed',
+        });
+        assert.equal(changed.response.status, 409);
+        assert.equal(storedIdentity(), identityBeforeReplay);
+
+        const unmatchedContact = 'f2000000-0000-4000-8000-00000000009a';
+        const unmatched = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: 'f2000000-0000-4000-8000-000000000096',
+              personId: 'f2000000-0000-4000-8000-000000000097',
+              accountId: 'f2000000-0000-4000-8000-000000000098',
+              grantId: 'f2000000-0000-4000-8000-000000000099',
+              contactId: unmatchedContact,
+              givenName: 'Unmatched',
+              familyName: 'Mail',
+              email: 'unmatched.mail@example.test',
+              roleCode: 'learner',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            },
+          },
+        );
+        assert.equal(unmatched.response.status, 201);
+        const unmatchedBind = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: 'f2000000-0000-4000-8000-000000000097',
+          identityId: 'f2000000-0000-4000-8000-00000000009b',
+          subject: 'unmatched-mail',
+          email: 'other.mail@example.test',
+        });
+        assert.equal(unmatchedBind.response.status, 201);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT verified_at IS NULL FROM person_contacts WHERE id = '${unmatchedContact}'`,
+          ).trim(),
+          't',
+        );
+
+        const umaAccount = 'f1000000-0000-4000-8000-0000000000a7';
+        const umaIdentities = () =>
+          psql(
+            DATABASE,
+            `SELECT id::text || '|' || issuer || '|' || subject
+             FROM auth_identities WHERE account_id = '${umaAccount}' ORDER BY id`,
+          ).trim();
+        const identityCount = () =>
+          psql(DATABASE, `SELECT count(*) FROM auth_identities`).trim();
+        const umaBefore = umaIdentities();
+        const countBefore = identityCount();
+        const assigned = await client.POST(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: 'f2000000-0000-4000-8000-00000000009c',
+              personId: IDS.uma,
+              roleCode: 'teacher',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            },
+          },
+        );
+        assert.equal(assigned.response.status, 201);
+        const takeover = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: IDS.uma,
+          identityId: 'f2000000-0000-4000-8000-00000000009d',
+          subject: 'uma-takeover',
+        });
+        assert.equal(takeover.response.status, 404);
+        assert.equal(umaIdentities(), umaBefore);
+        assert.equal(identityCount(), countBefore);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT status FROM accounts WHERE id = '${umaAccount}'`,
+          ).trim(),
+          'active',
+        );
+        const uma = await signIn('outsider');
+        assert.equal(uma?.personId, IDS.uma);
       });
     } finally {
       await app.close();

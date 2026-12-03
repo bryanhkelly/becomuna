@@ -19,7 +19,9 @@ Recommendation: the foundation is ready for continued development. It is not acc
 
 ## WS-01 local evidence
 
-`0004-identity-organizations` records schema `0763d8497f9c1c70cabb5b621d63879491fcb77fd48fe56e57f68287d4913653`. It follows frozen `0003-request-context`. Disposable migration equivalence and WS01-01 through WS01-06 passed on local PostgreSQL 16.15. The same forward file was applied to isolated Neon branch `ws01-scope-correction` (`br-old-sunset-be63w4ig`, PostgreSQL 18) on top of historical `0001` through `0003`, and the HTTP journeys passed there with the existing runtime role. The same file was then applied to primary `becomuna_v1`. This does not change the production recommendation above.
+`0004-identity-organizations` records schema `0763d8497f9c1c70cabb5b621d63879491fcb77fd48fe56e57f68287d4913653`. It follows frozen `0003-request-context` and is deployed and immutable. Disposable migration equivalence and WS01-01 through WS01-06 passed on local PostgreSQL 16.15. The same forward file was applied to isolated Neon branch `ws01-scope-correction` (`br-old-sunset-be63w4ig`, PostgreSQL 18) on top of historical `0001` through `0003`, and the HTTP journeys passed there with the existing runtime role. The same file was then applied to primary `becomuna_v1`.
+
+`0005-identity-binding` records schema `2566c0add761c7a984a17f4f81c33b565add0f5849b30af236c00071d5fe9dfd`. It replaces pending-account identity provisioning and stops role acceptance from marking an email verified. It does not change `0001` through `0004`. On December 3, 2026 at 10:05 AM Pacific Time, isolated Neon branch `ws01-identity-binding` (`br-snowy-rice-bezwuoyh`, PostgreSQL 18) kept the historical `0001` through `0004` rows and applied only `0005`. WS01-01 through WS01-07 then passed through the generated SDK against disposable `becomuna_test_ws01` on that branch. Primary `becomuna_v1` was not migrated and remains at `0004`. This does not change the production recommendation above.
 
 ## Not started
 

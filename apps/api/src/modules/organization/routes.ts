@@ -1,6 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Database } from '../../foundation/database.js';
-import { bearerCredential } from '../../foundation/identity.js';
+import {
+  bearerCredential,
+  type IdentityVerifier,
+} from '../../foundation/identity.js';
 import {
   assertIdempotencyKey,
   errorSchema,
@@ -77,8 +80,9 @@ function organizationId(request: FastifyRequest): string {
 export function registerOrganizationRoutes(
   app: FastifyInstance,
   database: Database,
+  verifier: IdentityVerifier | undefined,
 ): void {
-  const service = createOrganizationService(database);
+  const service = createOrganizationService(database, verifier);
 
   app.get(
     '/api/v1/organizations',
@@ -426,12 +430,11 @@ export function registerOrganizationRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['id', 'personId', 'issuer', 'subject'],
+          required: ['id', 'personId', 'idToken'],
           properties: {
             id: uuidSchema,
             personId: uuidSchema,
-            issuer: { type: 'string', minLength: 8, maxLength: 300 },
-            subject: { type: 'string', minLength: 1, maxLength: 200 },
+            idToken: { type: 'string', minLength: 20, maxLength: 8192 },
           },
         },
         response: {
@@ -444,8 +447,7 @@ export function registerOrganizationRoutes(
       const body = request.body as {
         id: string;
         personId: string;
-        issuer: string;
-        subject: string;
+        idToken: string;
       };
       assertIdempotencyKey(request, body.id);
       return reply
