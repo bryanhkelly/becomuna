@@ -14,7 +14,11 @@ const id = (n: number) =>
 // becomuna_auth projections without accessing or mutating a database.
 function pagedSql(
   classes: Array<{ id: string; cursor_id: string }>,
-  records: Array<{ id: string; assignment_id?: string; submission_id?: string }>,
+  records: Array<{
+    id: string;
+    assignment_id?: string;
+    submission_id?: string;
+  }>,
   recordClassId: string,
 ): Sql {
   return {
@@ -59,7 +63,9 @@ void test('assignment lookup traverses class and assignment pages', async () => 
   assert.equal(await findRecipient(sql, id(9999)), undefined);
 });
 
-void test('teacher submission lookup traverses every submission page', async () => {
+void test(
+  'teacher submission lookup traverses every submission page',
+  async () => {
   const classes = [{ id: id(1), cursor_id: id(1) }];
   const submissions = Array.from({ length: 101 }, (_, index) => ({
     id: id(index + 2001),
@@ -71,5 +77,6 @@ void test('teacher submission lookup traverses every submission page', async () 
     target.submission_id,
   );
   assert.equal(found?.classId, classes[0]?.id);
-  assert.equal(found?.row.submission_id, target.submission_id);
-});
+    assert.equal(found?.row.submission_id, target.submission_id);
+  },
+);
