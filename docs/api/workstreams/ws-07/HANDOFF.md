@@ -6,7 +6,7 @@
 - Observed latest main before domain development: `40f0ca003f85ccb2f3181d64ba979d52c10f8bf7`. Concurrent WS-03/04/05/06/08 integration continues. No exclusive main ownership is assumed.
 - Domain source commits: `9bb8e12` repository, `c9fe031` service, `d3651be` routes, `423d86a` policy, `72a8043` policy tests. SQL candidate: `4b01c92`. All written to main through GitHub API.
 - Proposed, **unapplied** SQL: [notification-command-candidate.sql](notification-command-candidate.sql). WS-00 owner integration request: [#10](https://github.com/bryanhkelly/becomuna/issues/10).
-- No primary Neon role, database, migration manifest, generated SDK, or shared route registration was changed by WS-07. **No WS-07 HTTP/SDK/Neon persisted execution has occurred.** A candidate SQL file is not a migration.
+- No primary Neon role, database, migration manifest, generated SDK, or shared route registration was changed by WS-07. **No WS-07 HTTP/SDK business workflow execution has occurred; isolated Neon direct-SQL contract checks have persisted synthetic records.** A candidate SQL file is not a migration.
 - Verify run [47197552495](https://github.com/bryanhkelly/becomuna/actions/runs/47197552495) failed on unrelated `apps/api/tests/learning-pagination.test.ts` ESLint `require-await`, not on WS-07 module code. Newer exact-main verification must be rerun after coordinated integration.
 
 ## Operation and capability evidence
@@ -52,6 +52,44 @@
 - Actor `...1001` successfully marked its own `...0001` read through `becomuna_auth.mark_my_notification_read` under the restricted runtime role; independently read back `state = read`.
 - Attempt to materialize notification `70070000-0000-4000-8000-000000000099` for nonexistent conference booking `...9999` returned `42501` and independent readback showed zero created records.
 - These are isolated **direct SQL contract checks** with synthetic fixture bootstrap, not business journeys through canonical HTTP/SDK. Positive booking event emission and idempotent enqueue still await real booking fixtures and WS-00 API integration.
+
+
+## Additional WS-07 execution slices (December 3, 2026)
+
+**Environment:** PG18 isolated Neon branch `br-nameless-darkness-beiq3alw`, synthetic fixtures only, `becomuna_api_runtime` followed by `SET LOCAL ROLE becomuna_app` and transaction-local signed-session actor setting. No primary migration, provider delivery, HTTP request or generated SDK action was executed. Current SQL candidate files are not canonical applied migrations, and all `Surveys` and `Communications` Fastify handlers remain unregistered pending WS-00's shared `app.ts` integration.
+
+### WS07-01 campaign authorization, frozen audience, cancel
+
+- Restricted SQL candidate: `campaign-command-candidate.sql` (5 functions, PUBLIC revoked, app allowed). Route/service/repository implementation: `communications/` owns `createDraftCampaign`, `listOrganizationCampaigns`, `getOrganizationCampaign`, `scheduleOrganizationCampaign`, `cancelOrganizationCampaign`. Consumer `campaignId`, `state`, `recipientCount`; provider state remains **unattempted**.
+- Synthetic organization `10000000-0000-4000-8000-000000000013`; synthetic scoped manager actor `10000000-0000-4000-8000-000000001001`; unrelated actor `...1002`; verified fixture email sender `70070000-0000-4000-8000-000000001105` using `.invalid` domain. Exactly one draft `...1200` after create and exact replay; conflicting replay denied `23505`, unrelated actor denied `42501`. Two concurrent duplicate creates for `...1201` returned same ID, persisted count one.
+- Consent/verified-person contact/opt-in/suppression checked at atomic snapshot. Scheduled campaign `...1200` with one frozen recipient `...1304`, provider delivery count zero; exact schedule replay returned one; changed time denied; cancellation persisted `cancelled` and replay idempotent. Preference switched to opted-out: schedule `...1202` rejected `23514` with zero inserted recipients, leaving draft; opt-in restored and the schedule then persisted one.
+- Schedule `...1203` recorded one `campaign.scheduled` domain event containing exact list ID `...1305` and UTC schedule. Same replay returned one; changing list ID `...1307` rejected `23505`; event count one.
+- Not executed: public interest capture, unsubscribe token, invite→account/enrollment conversion, delivery/test provider receipts, actual SDK call. WS-01/02 and verified provider delivery/WS-00 integration still required.
+
+### WS07-02 booked conference reminder
+
+- Four restricted notification functions in `notification-command-candidate.sql`, typed module commands; source `conference_bookings` belongs WS-05. Synthetic fixture booked conference `...1405` (operation/calendar/series/slot created by fixture SQL).
+- Scoped actor enqueued notification `70070000-0000-4000-8000-000000001406` and durable `conference.booking.notification_intent` event. Exact replay one notification and one event; different ID for booked conference rejected `23505`; unrelated actor denied. `mark_my_notification_read` changed own persisted feed; unrelated actor cannot change another's row.
+- Invalidation before booking cancellation rejected `23514`. After fixture-only booking cancellation, invalidation archived the notification, changed queued delivery `...1408` to `suppressed`, recorded one `conference.booking.notification_invalidated` event. Duplicate invalidation no further event; another actor denied `42501`; cancelled re-enqueue denied `23514`.
+- **Important:** producer booking and cancellation were synthetic SQL fixture setup, not WS-05 HTTP decisions. No provider acceptance, sending, retries or signed receipts were produced. WS-05 consumer event hookup and fully executed HTTP/SDK still missing.
+
+### API-E2E-14 / WS07-03 survey publishing, branching, identity boundary
+
+- Survey authoring and respondent Fastify routes, service and restricted repository implemented under `apps/api/src/modules/surveys/`. Operation IDs: `createSurveyDraft`, `addSurveyQuestion`, `addSurveyBranch`, `publishSurveyVersion`, `createSurveyCampaign`, `openSurveyCampaign`, `inviteSurveyRecipient`, `submitInvitedSurveyResponse`, `getMySurveyInvitationForm`. SQL candidate `survey-command-candidate.sql` contains nine actor-scoped functions, all deployed **to isolated PG18 only**.
+- Published survey version `70070000-0000-4000-8000-000000001501`, two questions `...1502` and `...1503` with a forward-only equality branch `...1504`. Persisted one `survey.version.published` event; exact replay returned original publication timestamp; unrelated actor denied `42501`; mutation after publish denied `23514`.
+- Identified campaign `...1505`, invitation `...1506`, response `...1512`, two answer rows, attached `person_id=...1001`. Exact replay accepted; conflicting answers denied `23505`; unrelated recipient denied `42501`. Branch tests on invitation `...1514`: choosing yes without required followup, choosing no with hidden answer, or invalid option all denied `23514` without response; choosing no alone persisted one answer.
+- Anonymous campaign `...1520` invitation `...1521`, response `...1522`: persisted `person_id=NULL`, no confidential escrow links, invitation redeemed at day granularity. Confidential campaign `...1532`, response `...1534`: missing explicit identity escrow consent denied `23514`; consent `...1531` yielded response with `person_id=NULL` and exactly one separate `survey_confidential_links` row; raw SELECT against escrow by `becomuna_app` denied `42501`. Exact confidential replay verified; missing consent on replay denied `23505`.
+- Authorized respondent's own `my_survey_invitation_form(...1521)` returned published questions, branch predicates and invitation state; unrelated actor denied `42501`. The projection excludes tokens, responses, persons and identity escrow.
+- No public bearer-token redemption, external invitation send, authorized aggregate/export, or full HTTP/SDK execution. Small-cell aggregate disclosure belongs WS-09; remain withheld until reviewed.
+
+### Integration status
+
+- `WS07-INTEGRATION-001`: WS-00 [issue #10](https://github.com/bryanhkelly/becomuna/issues/10) owns shared registration of both route modules, approved `becomuna_auth` SQL compiler/source, migration ledger allocation, root OpenAPI generation and generated SDK and complete HTTP/SDK regression. No WS-07 forward version has been allocated or applied to primary.
+- `WS07-INTEGRATION-002`: WS-03/04 main branch Prettier warnings additionally block exact-main green verification; [issue #13](https://github.com/bryanhkelly/becomuna/issues/13). WS-07 owns its own source formatting and must correct those warnings independently.
+- `WS07-INTEGRATION-003`: WS-05 conference booking/cancellation producer must invoke the consumer contract with source event identity, no restricted notes. WS-01/02 invitation/consent and WS-06 assurance task consumers remain separate, no duplicated implementations.
+- `WS07-INTEGRATION-004`: WS-09 privacy disclosure policy required for aggregate/export, especially anonymous/confidential small cells.
+
+**Bottom line:** Source implemented and real isolated restricted SQL permissions/business transitions verified for notification, campaign and survey slices. **Not API/SDK accepted; not integrated on primary; provider sending and several retained workflows remain incomplete.**
 
 ## Blockers
 
