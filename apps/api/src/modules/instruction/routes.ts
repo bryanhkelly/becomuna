@@ -122,6 +122,7 @@ export function registerInstructionRoutes(
     {
       schema: {
         operationId: 'getClassSchedule',
+        querystring: pageQuerySchema,
         tags: ['Instruction'],
         security: [{ bearerAuth: [] }],
         params: {
@@ -143,6 +144,7 @@ export function registerInstructionRoutes(
       return service.schedule(
         bearerCredential(request.headers.authorization),
         params.classId,
+        request.query as { limit?: number; cursor?: string },
       );
     },
   );
@@ -163,7 +165,7 @@ export function registerInstructionRoutes(
         response: {
           200: { type: 'object', additionalProperties: false, required: ['participantId', 'revisionId', 'state'], properties: { participantId: uuidSchema, revisionId: uuidSchema, state: { type: 'string' } } },
           400: errorSchema, 401: errorSchema, 403: errorSchema,
-          404: errorSchema, 409: errorSchema, 422: errorSchema,
+          404: errorSchema, 409: errorSchema, 422: errorSchema, 503: errorSchema,
         },
       },
     },
@@ -188,7 +190,7 @@ export function registerInstructionRoutes(
         body: presenceBody,
         response: {
           200: { type: 'object', additionalProperties: false, required: ['presenceId', 'blockId', 'enrollmentId', 'state'], properties: { presenceId: uuidSchema, blockId: uuidSchema, enrollmentId: uuidSchema, state: { type: 'string', enum: ['present'] } } },
-          400: errorSchema, 401: errorSchema, 403: errorSchema, 404: errorSchema, 422: errorSchema,
+          400: errorSchema, 401: errorSchema, 403: errorSchema, 404: errorSchema, 409: errorSchema, 422: errorSchema, 503: errorSchema,
         },
       },
     },
@@ -227,5 +229,22 @@ export function registerInstructionRoutes(
         true,
       );
     },
+  );
+  app.get(
+    '/api/v1/supervision-assignments',
+    {
+      schema: {
+        operationId: 'listMySupervisionAssignments',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: { 200: collection, 400: errorSchema, 401: errorSchema, 403: errorSchema },
+      },
+    },
+    async (request) =>
+      service.supervision(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
   );
 }

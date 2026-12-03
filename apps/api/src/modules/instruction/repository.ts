@@ -35,6 +35,8 @@ export interface ScheduleRow extends QueryResultRow {
   event_title: string | null;
   scheduled_start: Date | null;
   scheduled_end: Date | null;
+  actual_start: Date | null;
+  actual_end: Date | null;
 }
 
 export function teachingClasses(sql: Sql, limit: number, after: string | null) {
@@ -75,11 +77,16 @@ export function roster(
   );
 }
 
-export function schedule(sql: Sql, classId: string) {
+export function schedule(
+  sql: Sql,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
   return sql.query<ScheduleRow>(
-    `SELECT session_id AS id, state, delivery_mode, event_title, scheduled_start, scheduled_end
-     FROM becomuna_auth.class_schedule_upcoming($1, 4)`,
-    [classId],
+    `SELECT session_id AS id, state, delivery_mode, event_title, scheduled_start, scheduled_end, actual_start, actual_end
+     FROM becomuna_auth.class_schedule($1, $2, $3)`,
+    [classId, limit, after],
   );
 }
 
@@ -110,5 +117,33 @@ export function recordPresence(sql: Sql, input: {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.record_room_presence($1,$2,$3,$4,$5,$6) AS id`,
     [input.sessionId, input.digest, input.blockId, input.enrollmentId, input.presenceId, input.depart],
+  );
+}
+
+export interface SupervisionRow extends QueryResultRow {
+  assignment_id: string;
+  block_id: string;
+  operation_id: string;
+  role: string;
+  space_name: string;
+  starts_at: Date;
+  ends_at: Date;
+  assigned_at: Date;
+  released_at: Date | null;
+}
+
+export function supervision(sql: Sql, limit: number, after: string | null) {
+  return sql.query<SupervisionRow>(
+    `SELECT assignment_id, block_id, operation_id, role, space_name,
+            starts_at, ends_at, assigned_at, released_at
+     FROM becomuna_auth.my_supervision($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function presenceState(sql: Sql, id: string) {
+  return sql.query<{ id: string; departed_at: Date | null }>(
+    `SELECT id, departed_at FROM physical_presence WHERE id = $1`,
+    [id],
   );
 }

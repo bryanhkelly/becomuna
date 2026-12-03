@@ -44,7 +44,11 @@ export function createInstructionService(database: Database) {
           expectedHead: body.expectedHead ?? null,
           state: body.state,
         });
-        return { participantId, revisionId: row.rows[0]?.id ?? body.revisionId, state: body.state };
+        const receipt = row.rows[0];
+        if (receipt?.id !== body.revisionId) {
+          throw new ApiError(503, 'unavailable', 'Attendance receipt unavailable.');
+        }
+        return { participantId, revisionId: receipt.id, state: body.state };
       });
     },
     recordPresence(
@@ -63,8 +67,19 @@ export function createInstructionService(database: Database) {
           presenceId: body.presenceId,
           depart,
         });
+        const receipt = row.rows[0];
+        if (receipt?.id !== body.presenceId) {
+          throw new ApiError(503, 'unavailable', 'Presence receipt unavailable.');
+        }
+        const persisted = (await repository.presenceState(sql, receipt.id)).rows[0];
+        if (!persisted) {
+          throw new ApiError(503, 'unavailable', 'Presence readback unavailable.');
+        }
+        if (Boolean(persisted.departed_at) !== depart) {
+          throw new ApiError(409, 'conflict', 'Presence is already departed.');
+        }
         return {
-          presenceId: row.rows[0]?.id ?? body.presenceId,
+          presenceId: receipt.id,
           blockId,
           enrollmentId: body.enrollmentId,
           state: depart ? 'departed' as const : 'present' as const,
@@ -151,7 +166,13 @@ export function createInstructionService(database: Database) {
         },
       );
     },
-    schedule(credential: string, classId: string) {
+    schedule(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
       return withPrincipal(
         database,
         credential,
@@ -165,20 +186,61 @@ export function createInstructionService(database: Database) {
           if (!row.as_learner) {
             await requireTeacherWorkspace(sql, principal, classId);
           }
-          const rows = await repository.schedule(sql, classId);
+          const rows = await repository.schedule(sql, classId, limit + 1, after);
+          const page = pageOf(rows.rows, limit, (item) => item.id);
           return {
-            items: rows.rows.map((item) => ({
+            items: page.items.map((item) => ({
               id: item.id,
               state: item.state,
               deliveryMode: item.delivery_mode,
               title: item.event_title,
               startsAt: instant(item.scheduled_start),
               endsAt: instant(item.scheduled_end),
+              actualStart: instant(item.actual_start),
+              actualEnd: instant(item.actual_end),
             })),
-            nextCursor: null,
+            nextCursor: page.nextCursor,
           };
         },
       );
+    },
+    supervision(credential: string, query: { limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireWorkspaceSelection(principal);
+        const workspace = principal.workspace;
+        const visible: repository.SupervisionRow[] = [];
+        let cursor = after;
+        while (visible.length <= limit) {
+          const batch = await repository.supervision(sql, 100, cursor);
+          for (const row of batch.rows) {
+            if (workspace.state === 'resolved' &&
+                workspace.operationIds.includes(row.operation_id) &&
+                (!workspace.operationId || workspace.operationId === row.operation_id)) {
+              visible.push(row);
+              if (visible.length > limit) break;
+            }
+          }
+          if (batch.rows.length < 100 || visible.length > limit) break;
+          cursor = batch.rows[99]!.assignment_id;
+        }
+        const page = pageOf(visible, limit, (row) => row.assignment_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.assignment_id,
+            blockId: row.block_id,
+            operationId: row.operation_id,
+            role: row.role,
+            spaceName: row.space_name,
+            startsAt: instant(row.starts_at),
+            endsAt: instant(row.ends_at),
+            assignedAt: instant(row.assigned_at),
+            releasedAt: instant(row.released_at),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
     },
   };
 }
