@@ -18,7 +18,7 @@ export function createCommunicationsService(database: Database) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
       return withPrincipal(database, credential, true, async (sql) => {
-          const result = await repository.listNotifications(sql, limit + 1, after);
+        const result = await repository.listNotifications(sql, limit + 1, after);
         const page = pageOf(result.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
@@ -63,7 +63,7 @@ export function createCommunicationsService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-        requireCommandAttribution(principal);
+          requireCommandAttribution(principal);
           await repository.markRead(sql, notificationId);
           return { notificationId, state: 'read' as const };
         },
