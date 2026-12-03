@@ -109,6 +109,37 @@ export function createCommerceService(database: Database) {
         };
       });
     },
+    allocatePersonalPurchasePayment(
+      credential: string,
+      orderId: string,
+      body: { paymentId: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-payment-allocation', principal.actorPersonId, body.idempotencyKey,
+        ]);
+        const result = await repository.allocatePersonalPurchasePayment(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          orderId,
+          paymentId: body.paymentId,
+          allocationId: deterministicId(['ws08-allocation', requestId, orderId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          allocationId: row.allocation_id,
+          invoiceLineId: row.invoice_line_id,
+          amount: money(row.amount),
+          allocated: money(row.allocated),
+          outstanding: money(row.outstanding),
+        };
+      });
+    },
     entitlements(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
