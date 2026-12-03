@@ -83,6 +83,38 @@ export function createCommerceService(database: Database) {
         };
       });
     },
+    fulfillPaidPersonalPurchase(
+      credential: string,
+      orderId: string,
+      idempotencyKey: string,
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const requestId = deterministicId([
+          'ws08-paid-fulfillment', principal.actorPersonId, idempotencyKey,
+        ]);
+        const result = await repository.fulfillPaidPersonalPurchase(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          orderId,
+          entitlementId: deterministicId(['ws08-entitlement', requestId, orderId]),
+          fulfillmentId: deterministicId(['ws08-fulfillment', requestId, orderId]),
+          requestId,
+        });
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+        }
+        return {
+          orderId: row.order_id,
+          lineId: row.line_id,
+          entitlementId: row.entitlement_id,
+          fulfillmentId: row.fulfillment_id,
+          offeringVersionId: row.offering_version_id,
+          state: row.state,
+        };
+      });
+    },
     invoicePersonalPurchase(credential: string, orderId: string) {
       return withPrincipal(database, credential, false, async (sql, principal) => {
         requireCommandAttribution(principal);
