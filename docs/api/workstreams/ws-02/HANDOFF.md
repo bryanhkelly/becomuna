@@ -33,3 +33,7 @@ Curriculum publication does not insert units, lessons, activities, assets, or ri
 | ws-02-BLK-005 | Launch Studio authoring    | Read final curriculum authoring contract                      | Teacher guides     | Units, lessons, activities, assets, rights, review  | Standards blueprints, teacher guides, and marketplace publication                     | Later curriculum    |
 
 This record is not production acceptance.
+
+## Integrity correction candidate
+
+`0007-programs-integrity` preserves deployed `0006`. It tightens temporal and audience eligibility, serializes parent enrollment creation, preserves reservation repeat/admission links, corrects release lock order and cohort state, checks each pinned curriculum item's current rights and reuses effective institutional adoptions, and restricts learner track selection to an existing approved track/policy. The integration scenario uses an explicit approved track fixture; catalog track authoring remains a separate required consumer contract. Verification of this candidate is pending the exact revision's CI. Primary migration 0007 has not been applied.

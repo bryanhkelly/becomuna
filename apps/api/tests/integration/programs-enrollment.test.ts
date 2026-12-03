@@ -1021,7 +1021,38 @@ void test(
         },
       });
       assert.equal(prop(supplement.data, 'state'), 'published');
+      // A learner cannot create a track or institutional choice policy.
       await signIn('outsider');
+      const unapprovedTrack = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
+        {
+          params: { path: { classEnrollmentId: umaEnrollment } },
+          body: { title: 'Guided track', idempotencyKey: 'ws02-denied-track' },
+        },
+      );
+      assert.equal(unapprovedTrack.response.status, 422);
+      assert.equal(
+        read(`SELECT count(*) FROM learner_track_selections WHERE class_enrollment_id = '${umaEnrollment}'`),
+        '0',
+      );
+      // Existing approved track and policy are an explicit synthetic catalog fixture.
+      read(`
+        INSERT INTO instructional_tracks(id,course_id,presenter_id,producer_id,title)
+        SELECT 'f2100000-0000-4000-8000-000000000001',cv.course_id,ca.approved_by,o.operator_id,'Guided track'
+        FROM course_adoptions ca JOIN course_versions cv ON cv.id=ca.course_version_id
+        JOIN operations o ON o.id=ca.operation_id
+        JOIN class_curriculum_adoptions cca ON cca.adoption_id=ca.id
+        WHERE cca.class_id='${classId}';
+        INSERT INTO instructional_track_versions(id,track_id,course_version_id,revision,state,approved_by,published_at)
+        SELECT 'f2100000-0000-4000-8000-000000000002','f2100000-0000-4000-8000-000000000001',ca.course_version_id,1,'published',ca.approved_by,now()
+        FROM course_adoptions ca JOIN class_curriculum_adoptions cca ON cca.adoption_id=ca.id WHERE cca.class_id='${classId}';
+        INSERT INTO instructional_track_policies(id,course_adoption_id,revision,authoring_enabled,learner_choice_enabled,switching_enabled,practice_enabled,delivery_enabled,selection_rules,state,approved_by,published_at,valid_from)
+        SELECT 'f2100000-0000-4000-8000-000000000003',ca.id,1,false,true,false,true,true,'{}','published',ca.approved_by,now(),now()
+        FROM course_adoptions ca JOIN class_curriculum_adoptions cca ON cca.adoption_id=ca.id WHERE cca.class_id='${classId}';
+        INSERT INTO track_adoptions(id,track_version_id,course_adoption_id,approved_by,valid_from)
+        SELECT 'f2100000-0000-4000-8000-000000000004','f2100000-0000-4000-8000-000000000002',ca.id,ca.approved_by,now()
+        FROM course_adoptions ca JOIN class_curriculum_adoptions cca ON cca.adoption_id=ca.id WHERE cca.class_id='${classId}';
+      `);
       const track = await client.POST(
         '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
         {

@@ -58,6 +58,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0006-programs-enrollment and recorded its artifact checksum",
       "skippedMessage": "skipped 0006-programs-enrollment; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0007-programs-integrity",
+      "sql": "0007-programs-integrity.sql",
+      "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+      "schemaSha256": "0abead32319556cd525096dc1fec0dc80373eabdeca152ad05c23cf9a0eff432",
+      "artifact": "../forward/0007-programs-integrity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0007-programs-integrity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0007-programs-integrity; recorded checksum matches the forward artifact"
     }
   ]
 }
