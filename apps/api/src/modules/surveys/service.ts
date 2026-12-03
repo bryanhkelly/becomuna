@@ -321,5 +321,31 @@ export function createSurveyService(database: Database) {
         },
       );
     },
+
+    myInvitationForm(credential: string, invitationId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql) => {
+          const result = await repository.myInvitationForm(sql, invitationId);
+          const row = requireReceipt(
+            result,
+            invitationId,
+            (item) => item.invitation_id,
+            'survey invitation form',
+          );
+          return {
+            invitationId: row.invitation_id,
+            campaignId: row.campaign_id,
+            versionId: row.version_id,
+            mode: row.mode,
+            state: row.state,
+            questions: row.questions,
+            branches: row.branches,
+          };
+        },
+      );
+    },
   };
 }
