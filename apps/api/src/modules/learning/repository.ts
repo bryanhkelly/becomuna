@@ -167,3 +167,63 @@ export function release(
     [input.sessionId, input.digest, input.revisionId],
   );
 }
+
+export function startFixedAssessment(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    administrationId: string;
+    enrollmentId: string;
+    attemptId: string;
+    grantId: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.start_fixed_assessment($1, $2, $3, $4, $5, $6) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.administrationId,
+      input.enrollmentId,
+      input.attemptId,
+      input.grantId,
+    ],
+  );
+}
+
+export function saveAssessmentResponse(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    attemptId: string;
+    itemId: string;
+    responseId: string;
+    expectedRevision: number;
+    response: Record<string, unknown>;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.save_assessment_response($1, $2, $3, $4, $5, $6, $7::jsonb) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.attemptId,
+      input.itemId,
+      input.responseId,
+      input.expectedRevision,
+      JSON.stringify(input.response),
+    ],
+  );
+}
+
+export function submitFixedAssessment(
+  sql: Sql,
+  input: { sessionId: string; digest: string; attemptId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.submit_fixed_assessment($1, $2, $3) AS id`,
+    [input.sessionId, input.digest, input.attemptId],
+  );
+}
