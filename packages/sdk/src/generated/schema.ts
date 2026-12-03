@@ -1337,6 +1337,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/classes/{classId}/instructional-tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listInstructionalTracks"];
+        put?: never;
+        post: operations["publishInstructionalTrack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/class-enrollments/{classEnrollmentId}/track-selections": {
         parameters: {
             query?: never;
@@ -7950,7 +7966,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            publisherId: string;
+                            title: string;
+                            status: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -8000,7 +8019,14 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            offeringId: string;
+                            offeringVersionId: string;
+                            programId: string;
+                            title: string;
+                            status: string;
+                            versionState: string;
+                            revision: number;
+                            creditEligible: boolean;
                         }[];
                         nextCursor: string | null;
                     };
@@ -8050,7 +8076,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            operationId: string;
+                            offeringVersionId: string;
+                            name: string;
+                            state: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -8108,7 +8138,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        deploymentId: string;
+                        offeringVersionId: string;
+                        authorizationId: string;
+                        state: string;
+                        authorizationState: string;
                     };
                 };
             };
@@ -8226,7 +8260,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        operationId: string;
+                        offeringId: string;
+                        offeringVersionId: string;
+                        programId: string;
+                        name: string;
+                        state: string;
+                        authorizationState: string | null;
+                        startsAt: string | null;
+                        endsAt: string | null;
+                        timezone: string;
+                        creditEligible: boolean;
+                        classes: {
+                            id: string;
+                            title: string;
+                            state: string;
+                            deliveryMode: string;
+                            capacity: number | null;
+                            sessionCount: number;
+                        }[];
                     };
                 };
             };
@@ -8290,7 +8343,20 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        classId: string;
+                        windowId: string | null;
+                        title: string;
+                        deliveryMode: string;
+                        state: string;
+                        windowState: string | null;
+                        audience: string | null;
+                        capacity: number | null;
+                        occupied: number;
+                        held: number;
+                        remaining: number | null;
+                        sessionCount: number;
+                        creditEligible: boolean;
+                        entitlementRequired: boolean;
                     };
                 };
             };
@@ -8363,7 +8429,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        windowId: string;
+                        classId: string;
+                        state: string;
+                        audience: string;
+                        offeringStatus: string;
+                        idempotencyKey: string;
                     };
                 };
             };
@@ -8463,7 +8534,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        classId: string;
+                        courseVersionId: string | null;
+                        adoptionId: string | null;
+                        classAdoptionId: string | null;
+                        courseTitle: string | null;
+                        pinned: boolean;
+                        withdrawn: boolean;
                     };
                 };
             };
@@ -8529,7 +8606,12 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            enrollmentId: string;
+                            deploymentId: string;
+                            classEnrollmentId: string;
+                            classId: string;
+                            state: string;
+                            creditMode: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -8587,7 +8669,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        programId: string;
+                        programVersionId: string;
+                        offeringId: string;
+                        offeringVersionId: string;
+                        offeringStatus: string;
+                        versionState: string;
+                        creditEligible: boolean;
+                        registrationOpen: boolean;
                     };
                 };
             };
@@ -8735,7 +8824,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        classId: string;
+                        deploymentId: string;
+                        deliveryMode: string;
+                        state: string;
+                        sessionCount: number;
+                        capacity: number | null;
                     };
                 };
             };
@@ -8859,7 +8953,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        applicationId: string;
+                        deploymentId: string;
+                        personId: string;
+                        state: string;
                     };
                 };
             };
@@ -8968,7 +9065,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        applicationId: string;
+                        offerId: string | null;
+                        decision: string;
+                        offerState: string | null;
                     };
                 };
             };
@@ -9078,7 +9178,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        enrollmentId: string;
+                        classEnrollmentId: string;
+                        classId: string;
+                        personId: string;
+                        previousId: string | null;
+                        state: string;
+                        creditMode: string;
                     };
                 };
             };
@@ -9206,7 +9312,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        reservationId: string;
+                        waitlistId: string;
+                        classId: string;
+                        personId: string;
+                        state: string;
                     };
                 };
             };
@@ -9316,7 +9426,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        waitlistId: string;
+                        classId: string;
+                        personId: string;
+                        state: string;
                     };
                 };
             };
@@ -9427,7 +9540,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        classEnrollmentId: string;
+                        enrollmentId: string;
+                        reservationState: string;
+                        creditMode: string;
                     };
                 };
             };
@@ -9527,7 +9643,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        reservationId: string;
+                        promotedReservationId: string | null;
+                        state: string;
                     };
                 };
             };
@@ -9609,7 +9727,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        classEnrollmentId: string;
+                        promotedReservationId: string | null;
+                        state: string;
                     };
                 };
             };
@@ -9698,7 +9818,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        classEnrollmentId: string;
+                        priorClassEnrollmentId: string;
+                        targetClassId: string;
+                        state: string;
                     };
                 };
             };
@@ -9821,7 +9944,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        authorizationId: string;
+                        personId: string;
+                        priorClassEnrollmentId: string;
+                        consumedByClassEnrollmentId: string | null;
                     };
                 };
             };
@@ -9929,7 +10055,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        cohortId: string;
+                        deploymentId: string;
+                        state: string;
                     };
                 };
             };
@@ -10036,7 +10164,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        memberId: string;
+                        cohortId: string;
+                        enrollmentId: string;
+                        classEnrollmentCreated: boolean;
                     };
                 };
             };
@@ -10143,7 +10274,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        linkId: string;
+                        cohortId: string;
+                        classId: string;
                     };
                 };
             };
@@ -10233,7 +10366,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        assetId: string;
+                        storageKey: string;
+                        digest: string;
                     };
                 };
             };
@@ -10357,7 +10492,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        grantId: string;
+                        assetId: string;
+                        purpose: string;
                     };
                 };
             };
@@ -10466,7 +10603,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        courseId: string;
+                        courseVersionId: string;
+                        state: string;
+                        unitCount: number;
                     };
                 };
             };
@@ -10592,7 +10732,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        reviewId: string;
+                        courseVersionId: string;
+                        decision: string;
                     };
                 };
             };
@@ -10698,7 +10840,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        courseVersionId: string;
+                        manifestId: string | null;
+                        state: string;
+                        reviewDecision: string;
                     };
                 };
             };
@@ -10805,7 +10950,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        adoptionId: string;
+                        classAdoptionId: string;
+                        courseVersionId: string;
+                        classId: string;
                     };
                 };
             };
@@ -10911,12 +11059,235 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        withdrawalId: string;
+                        courseVersionId: string;
+                        pinnedAdoptions: number;
                     };
                 };
             };
             /** @description Default Response */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listInstructionalTracks: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            trackAdoptionId: string;
+                            trackVersionId: string;
+                            title: string;
+                            learnerChoiceEnabled: boolean;
+                            switchingEnabled: boolean;
+                        }[];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    publishInstructionalTrack: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    learnerChoiceEnabled: boolean;
+                    switchingEnabled: boolean;
+                    idempotencyKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        trackId: string;
+                        trackVersionId: string;
+                        trackAdoptionId: string;
+                        policyId: string;
+                        title: string;
+                        learnerChoiceEnabled: boolean;
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -11005,7 +11376,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    title: string;
+                    trackAdoptionId: string;
                     idempotencyKey: string;
                 };
             };
@@ -11018,7 +11389,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        selectionId: string;
+                        classEnrollmentId: string;
+                        policyId: string;
+                        learnerChoice: boolean;
                     };
                 };
             };
@@ -11125,7 +11499,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        supplementId: string;
+                        revisionId: string;
+                        courseVersionId: string;
+                        state: string;
                     };
                 };
             };
@@ -11231,7 +11608,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        attemptId: string;
+                        classEnrollmentId: string;
+                        state: string;
+                        attemptNo: number;
                     };
                 };
             };

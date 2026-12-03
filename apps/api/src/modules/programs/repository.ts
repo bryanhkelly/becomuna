@@ -712,28 +712,67 @@ export function withdrawCurriculum(
 
 export function publishTrack(
   sql: Sql,
-  input: Command & { classId: string; trackId: string; trackVersionId: string; policyId: string; trackAdoptionId: string; title: string; learnerChoiceEnabled: boolean; switchingEnabled: boolean },
+  input: Command & {
+    classId: string;
+    trackId: string;
+    trackVersionId: string;
+    policyId: string;
+    trackAdoptionId: string;
+    title: string;
+    learnerChoiceEnabled: boolean;
+    switchingEnabled: boolean;
+  },
 ) {
   return sql.query(
     `SELECT track_id, track_version_id, track_adoption_id, policy_id, title, learner_choice_enabled
      FROM becomuna_auth.publish_instructional_track($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-    [input.sessionId,input.digest,input.classId,input.trackId,input.trackVersionId,input.policyId,input.trackAdoptionId,input.title,input.learnerChoiceEnabled,input.switchingEnabled],
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.trackId,
+      input.trackVersionId,
+      input.policyId,
+      input.trackAdoptionId,
+      input.title,
+      input.learnerChoiceEnabled,
+      input.switchingEnabled,
+    ],
   );
 }
 
-export function listTracks(sql: Sql,classId: string) {
-  return sql.query(`SELECT track_adoption_id, track_version_id, title, learner_choice_enabled, switching_enabled
-    FROM becomuna_auth.list_class_instructional_tracks($1)`,[classId]);
+export function listTracks(sql: Sql, classId: string) {
+  return sql.query<{
+    track_adoption_id: string;
+    track_version_id: string;
+    title: string;
+    learner_choice_enabled: boolean;
+    switching_enabled: boolean;
+  }>(
+    `SELECT track_adoption_id, track_version_id, title, learner_choice_enabled, switching_enabled
+    FROM becomuna_auth.list_class_instructional_tracks($1)`,
+    [classId],
+  );
 }
 
 export function chooseTrack(
   sql: Sql,
-  input: Command & { classEnrollmentId: string; trackAdoptionId: string; selectionId: string },
+  input: Command & {
+    classEnrollmentId: string;
+    trackAdoptionId: string;
+    selectionId: string;
+  },
 ) {
   return sql.query(
     `SELECT selection_id, class_enrollment_id, policy_id, learner_choice
      FROM becomuna_auth.select_instructional_track($1,$2,$3,$4,$5)`,
-    [input.sessionId,input.digest,input.classEnrollmentId,input.trackAdoptionId,input.selectionId],
+    [
+      input.sessionId,
+      input.digest,
+      input.classEnrollmentId,
+      input.trackAdoptionId,
+      input.selectionId,
+    ],
   );
 }
 

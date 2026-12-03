@@ -1022,24 +1022,52 @@ void test(
       });
       assert.equal(prop(supplement.data, 'state'), 'published');
       await signIn('outsider');
-      const deniedTrack = await client.POST('/api/v1/classes/{classId}/instructional-tracks',{
-        params:{path:{classId}},body:{title:'Guided track',learnerChoiceEnabled:true,switchingEnabled:false,idempotencyKey:'ws02-denied-track'},
-      });
-      assert.equal(deniedTrack.response.status,404);
+      const deniedTrack = await client.POST(
+        '/api/v1/classes/{classId}/instructional-tracks',
+        {
+          params: { path: { classId } },
+          body: {
+            title: 'Guided track',
+            learnerChoiceEnabled: true,
+            switchingEnabled: false,
+            idempotencyKey: 'ws02-denied-track',
+          },
+        },
+      );
+      assert.equal(deniedTrack.response.status, 404);
       await signIn('staff-a');
-      const approvedTrack=await client.POST('/api/v1/classes/{classId}/instructional-tracks',{
-        params:{path:{classId}},body:{title:'Guided track',learnerChoiceEnabled:true,switchingEnabled:false,idempotencyKey:'ws02-approved-track'},
-      });
-      assert.equal(approvedTrack.response.status,200);
-      const trackAdoptionId=text(approvedTrack.data,'trackAdoptionId');
+      const approvedTrack = await client.POST(
+        '/api/v1/classes/{classId}/instructional-tracks',
+        {
+          params: { path: { classId } },
+          body: {
+            title: 'Guided track',
+            learnerChoiceEnabled: true,
+            switchingEnabled: false,
+            idempotencyKey: 'ws02-approved-track',
+          },
+        },
+      );
+      assert.equal(approvedTrack.response.status, 200);
+      const trackAdoptionId = text(approvedTrack.data, 'trackAdoptionId');
       await signIn('outsider');
-      const availableTracks=await client.GET('/api/v1/classes/{classId}/instructional-tracks',{params:{path:{classId}}});
-      assert.equal(availableTracks.response.status,200);
-      assert.equal(availableTracks.data?.items[0]?.trackAdoptionId,trackAdoptionId);
-      const track=await client.POST('/api/v1/class-enrollments/{classEnrollmentId}/track-selections',{
-        params:{path:{classEnrollmentId:umaEnrollment}},body:{trackAdoptionId,idempotencyKey:'ws02-uma-track'},
-      });
-      assert.equal(prop(track.data,'learnerChoice'),true);
+      const availableTracks = await client.GET(
+        '/api/v1/classes/{classId}/instructional-tracks',
+        { params: { path: { classId } } },
+      );
+      assert.equal(availableTracks.response.status, 200);
+      assert.equal(
+        availableTracks.data?.items[0]?.trackAdoptionId,
+        trackAdoptionId,
+      );
+      const track = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
+        {
+          params: { path: { classEnrollmentId: umaEnrollment } },
+          body: { trackAdoptionId, idempotencyKey: 'ws02-uma-track' },
+        },
+      );
+      assert.equal(prop(track.data, 'learnerChoice'), true);
       await signIn('finance-a');
       const otherTrack = await client.POST(
         '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
@@ -1278,16 +1306,31 @@ void test(
       );
       assert.equal(prop(closed.data, 'state'), 'closed');
       assert.equal(prop(closed.data, 'offeringStatus'), 'available');
-      const oldRegistration = await client.POST('/api/v1/classes/{classId}/registration', {
-        params: { path: { classId } },
-        body: { open: true, audience: 'open', idempotencyKey: 'ws02-workshop-open' },
-      });
+      const oldRegistration = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: { classId } },
+          body: {
+            open: true,
+            audience: 'open',
+            idempotencyKey: 'ws02-workshop-open',
+          },
+        },
+      );
       assert.equal(oldRegistration.response.status, 200);
-      assert.equal(read(`SELECT state FROM registration_windows WHERE class_id='${classId}'`),'closed');
-      const conflictingRegistration = await client.POST('/api/v1/classes/{classId}/registration', {
-        params: { path: { classId } },
-        body: { open: true, audience: 'open', idempotencyKey: 'ws02-close' },
-      });
+      assert.equal(
+        read(
+          `SELECT state FROM registration_windows WHERE class_id='${classId}'`,
+        ),
+        'closed',
+      );
+      const conflictingRegistration = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: { classId } },
+          body: { open: true, audience: 'open', idempotencyKey: 'ws02-close' },
+        },
+      );
       assert.equal(conflictingRegistration.response.status, 409);
       const afterClose = await client.POST('/api/v1/class-enrollments', {
         body: {

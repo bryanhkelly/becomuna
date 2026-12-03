@@ -355,7 +355,11 @@ export function createProgramsService(database: Database) {
             digest: principal.digest,
             classId,
             windowId: deterministicId(['registration-window', classId]),
-            commandId: idFor('registration-command', body.idempotencyKey, classId),
+            commandId: idFor(
+              'registration-command',
+              body.idempotencyKey,
+              classId,
+            ),
             open: body.open,
             audience: body.audience,
           }),
@@ -1024,36 +1028,82 @@ export function createProgramsService(database: Database) {
         };
       });
     },
-    publishTrack(credential: string,classId: string,body: { title: string; learnerChoiceEnabled: boolean; switchingEnabled: boolean; idempotencyKey: string }) {
-      return command(database,credential,async (sql,principal) => {
-        const key=body.idempotencyKey;
-        const published=row(await repository.publishTrack(sql,{
-          sessionId:principal.sessionId,digest:principal.digest,classId,
-          trackId:idFor('track',key,classId),trackVersionId:idFor('track-version',key,classId),
-          policyId:idFor('track-policy',key,classId),trackAdoptionId:idFor('track-adoption',key,classId),
-          title:body.title,learnerChoiceEnabled:body.learnerChoiceEnabled,switchingEnabled:body.switchingEnabled,
-        }));
-        return { trackId:published['track_id'],trackVersionId:published['track_version_id'],
-          trackAdoptionId:published['track_adoption_id'],policyId:published['policy_id'],
-          title:published['title'],learnerChoiceEnabled:published['learner_choice_enabled'] };
+    publishTrack(
+      credential: string,
+      classId: string,
+      body: {
+        title: string;
+        learnerChoiceEnabled: boolean;
+        switchingEnabled: boolean;
+        idempotencyKey: string;
+      },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const key = body.idempotencyKey;
+        const published = row(
+          await repository.publishTrack(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            classId,
+            trackId: idFor('track', key, classId),
+            trackVersionId: idFor('track-version', key, classId),
+            policyId: idFor('track-policy', key, classId),
+            trackAdoptionId: idFor('track-adoption', key, classId),
+            title: body.title,
+            learnerChoiceEnabled: body.learnerChoiceEnabled,
+            switchingEnabled: body.switchingEnabled,
+          }),
+        );
+        return {
+          trackId: published['track_id'],
+          trackVersionId: published['track_version_id'],
+          trackAdoptionId: published['track_adoption_id'],
+          policyId: published['policy_id'],
+          title: published['title'],
+          learnerChoiceEnabled: published['learner_choice_enabled'],
+        };
       });
     },
-    listTracks(credential: string,classId: string) {
-      return withPrincipal(database,credential,true,async (sql) => {
-        const result=await repository.listTracks(sql,classId);
-        return {items:result.rows.map(item=>({trackAdoptionId:item['track_adoption_id'],
-          trackVersionId:item['track_version_id'],title:item['title'],
-          learnerChoiceEnabled:item['learner_choice_enabled'],switchingEnabled:item['switching_enabled']})),nextCursor:null};
+    listTracks(credential: string, classId: string) {
+      return withPrincipal(database, credential, true, async (sql) => {
+        const result = await repository.listTracks(sql, classId);
+        return {
+          items: result.rows.map((item) => ({
+            trackAdoptionId: item['track_adoption_id'],
+            trackVersionId: item['track_version_id'],
+            title: item['title'],
+            learnerChoiceEnabled: item['learner_choice_enabled'],
+            switchingEnabled: item['switching_enabled'],
+          })),
+          nextCursor: null,
+        };
       });
     },
-    chooseTrack(credential: string,classEnrollmentId: string,body: {trackAdoptionId:string;idempotencyKey:string}) {
-      return command(database,credential,async (sql,principal) => {
-        const chosen=row(await repository.chooseTrack(sql,{
-          sessionId:principal.sessionId,digest:principal.digest,classEnrollmentId,
-          trackAdoptionId:body.trackAdoptionId,selectionId:idFor('track-selection',body.idempotencyKey,classEnrollmentId),
-        }));
-        return {selectionId:chosen['selection_id'],classEnrollmentId:chosen['class_enrollment_id'],
-          policyId:chosen['policy_id'],learnerChoice:chosen['learner_choice']};
+    chooseTrack(
+      credential: string,
+      classEnrollmentId: string,
+      body: { trackAdoptionId: string; idempotencyKey: string },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const chosen = row(
+          await repository.chooseTrack(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            classEnrollmentId,
+            trackAdoptionId: body.trackAdoptionId,
+            selectionId: idFor(
+              'track-selection',
+              body.idempotencyKey,
+              classEnrollmentId,
+            ),
+          }),
+        );
+        return {
+          selectionId: chosen['selection_id'],
+          classEnrollmentId: chosen['class_enrollment_id'],
+          policyId: chosen['policy_id'],
+          learnerChoice: chosen['learner_choice'],
+        };
       });
     },
     publishSupplement(

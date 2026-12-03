@@ -91,7 +91,11 @@ export function registerProgramsRoutes(
           required: ['deploymentId'],
           properties: { deploymentId: uuidSchema },
         },
-        response: { 200: programResponses.getDeployment, 401: errorSchema, 404: errorSchema },
+        response: {
+          200: programResponses.getDeployment,
+          401: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request) => {
@@ -110,7 +114,11 @@ export function registerProgramsRoutes(
         tags: ['Programs'],
         security: bearer,
         params: classParams,
-        response: { 200: programResponses.getClassRegistration, 401: errorSchema, 404: errorSchema },
+        response: {
+          200: programResponses.getClassRegistration,
+          401: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request) => {
@@ -129,7 +137,11 @@ export function registerProgramsRoutes(
         tags: ['Programs'],
         security: bearer,
         params: classParams,
-        response: { 200: programResponses.getClassCurriculum, 401: errorSchema, 404: errorSchema },
+        response: {
+          200: programResponses.getClassCurriculum,
+          401: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request) => {
@@ -148,7 +160,10 @@ export function registerProgramsRoutes(
         tags: ['Programs'],
         security: bearer,
         querystring: pageQuerySchema,
-        response: { 200: programResponses.listEnrollmentPlacements, 401: errorSchema },
+        response: {
+          200: programResponses.listEnrollmentPlacements,
+          401: errorSchema,
+        },
       },
     },
     async (request) =>
@@ -1195,18 +1210,75 @@ export function registerProgramsRoutes(
       ),
   );
 
-  app.get('/api/v1/classes/:classId/instructional-tracks',{
-    schema:{operationId:'listInstructionalTracks',tags:['Programs'],security:bearer,params:classParams,
-      response:{200:programResponses.listInstructionalTracks,401:errorSchema,404:errorSchema}},
-  },async (request)=>service.listTracks(credential(request.headers.authorization),(request.params as {classId:string}).classId));
+  app.get(
+    '/api/v1/classes/:classId/instructional-tracks',
+    {
+      schema: {
+        operationId: 'listInstructionalTracks',
+        tags: ['Programs'],
+        security: bearer,
+        params: classParams,
+        response: {
+          200: programResponses.listInstructionalTracks,
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.listTracks(
+        credential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+      ),
+  );
 
-  app.post('/api/v1/classes/:classId/instructional-tracks',{
-    schema:{operationId:'publishInstructionalTrack',tags:['Programs'],security:bearer,params:classParams,
-      body:{type:'object',additionalProperties:false,required:['title','learnerChoiceEnabled','switchingEnabled','idempotencyKey'],
-        properties:{title:text,learnerChoiceEnabled:{type:'boolean'},switchingEnabled:{type:'boolean'},idempotencyKey:key}},
-      response:{200:programResponses.publishInstructionalTrack,400:errorSchema,401:errorSchema,403:errorSchema,404:errorSchema,409:errorSchema,422:errorSchema}},
-  },async (request)=>service.publishTrack(credential(request.headers.authorization),(request.params as {classId:string}).classId,
-    request.body as {title:string;learnerChoiceEnabled:boolean;switchingEnabled:boolean;idempotencyKey:string}));
+  app.post(
+    '/api/v1/classes/:classId/instructional-tracks',
+    {
+      schema: {
+        operationId: 'publishInstructionalTrack',
+        tags: ['Programs'],
+        security: bearer,
+        params: classParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'title',
+            'learnerChoiceEnabled',
+            'switchingEnabled',
+            'idempotencyKey',
+          ],
+          properties: {
+            title: text,
+            learnerChoiceEnabled: { type: 'boolean' },
+            switchingEnabled: { type: 'boolean' },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: programResponses.publishInstructionalTrack,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.publishTrack(
+        credential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.body as {
+          title: string;
+          learnerChoiceEnabled: boolean;
+          switchingEnabled: boolean;
+          idempotencyKey: string;
+        },
+      ),
+  );
 
   app.post(
     '/api/v1/class-enrollments/:classEnrollmentId/track-selections',
