@@ -1,4 +1,5 @@
 import type { Database } from '../../foundation/database.js';
+import { ApiError } from '../../foundation/errors.js';
 import {
   requireCommandAttribution,
   withPrincipal,
@@ -50,10 +51,15 @@ export function createCommunicationsService(database: Database) {
             bookingId,
             notificationId,
           });
-          return {
-            notificationId: result.rows[0]?.id ?? notificationId,
-            state: result.rows[0]?.state ?? 'unread',
-          };
+          const persisted = result.rows[0];
+          if (!persisted || persisted.id !== notificationId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The notification intent could not be verified.',
+            );
+          }
+          return { notificationId: persisted.id, state: persisted.state };
         },
       );
     },
@@ -64,7 +70,14 @@ export function createCommunicationsService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          await repository.markRead(sql, notificationId);
+          const result = await repository.markRead(sql, notificationId);
+          if (result.rows[0]?.id !== notificationId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The notification state could not be verified.',
+            );
+          }
           return { notificationId, state: 'read' as const };
         },
       );
