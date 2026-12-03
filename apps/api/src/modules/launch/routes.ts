@@ -80,6 +80,52 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
         request.body,
       ),
   );
+  app.post<{
+    Params: LaunchScope & { launchId: string; taskId: string };
+    Body: { prerequisiteId: string; idempotencyKey: string };
+  }>(
+    base + '/:launchId/tasks/:taskId/dependencies',
+    {
+      schema: {
+        operationId: 'addLaunchTaskDependency',
+        tags,
+        security,
+        params: record({ ...scope, launchId: uuidSchema, taskId: uuidSchema }),
+        body: record({ prerequisiteId: uuidSchema, idempotencyKey: key }),
+        response: {
+          200: record({ id: uuidSchema, taskId: uuidSchema, prerequisiteId: uuidSchema }),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.addTaskDependency(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.launchId,
+        request.params.taskId,
+        request.body,
+      ),
+  );
+  app.post<{ Params: LaunchScope & { launchId: string; taskId: string } }>(
+    base + '/:launchId/tasks/:taskId/completion',
+    {
+      schema: {
+        operationId: 'completeLaunchTask',
+        tags,
+        security,
+        params: record({ ...scope, launchId: uuidSchema, taskId: uuidSchema }),
+        response: { 200: task, ...errors },
+      },
+    },
+    (request) =>
+      service.completeTask(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.launchId,
+        request.params.taskId,
+      ),
+  );
   app.get<{
     Params: LaunchScope & { launchId: string };
     Querystring: { limit?: number; cursor?: string };
