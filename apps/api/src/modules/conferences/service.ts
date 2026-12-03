@@ -3,6 +3,7 @@ import {
   requireCommandAttribution,
   withPrincipal,
 } from '../../foundation/context.js';
+import { ApiError } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   decodeCursor,
@@ -11,6 +12,15 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
+
+export function requireReceipt(
+  actual: string | undefined,
+  expected: string,
+): void {
+  if (actual !== expected) {
+    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+  }
+}
 
 export function createConferenceService(database: Database) {
   return {
@@ -96,7 +106,7 @@ export function createConferenceService(database: Database) {
             principal.actorPersonId,
             body.idempotencyKey,
           ]);
-          await repository.book(sql, {
+          const receipt = await repository.book(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
             slotId: body.slotId,
@@ -104,6 +114,7 @@ export function createConferenceService(database: Database) {
             bookingId,
             replaceId: null,
           });
+          requireReceipt(receipt.rows[0]?.id, bookingId);
           return {
             bookingId,
             slotId: body.slotId,
@@ -131,7 +142,7 @@ export function createConferenceService(database: Database) {
             body.slotId,
             body.idempotencyKey,
           ]);
-          await repository.book(sql, {
+          const receipt = await repository.book(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
             slotId: body.slotId,
@@ -139,6 +150,7 @@ export function createConferenceService(database: Database) {
             bookingId: nextId,
             replaceId: bookingId,
           });
+          requireReceipt(receipt.rows[0]?.id, nextId);
           return {
             bookingId: nextId,
             replacedBookingId: bookingId,
@@ -156,11 +168,12 @@ export function createConferenceService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          await repository.cancel(sql, {
+          const receipt = await repository.cancel(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
             bookingId,
           });
+          requireReceipt(receipt.rows[0]?.id, bookingId);
           return { bookingId, state: 'cancelled' };
         },
       );
