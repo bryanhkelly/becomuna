@@ -263,5 +263,34 @@ export function createCommunicationsService(database: Database) {
         organizationId,
       );
     },
+
+    invalidateCancelledBooking(credential: string, bookingId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const notificationId = deterministicId([
+            'ws07-conference-booking-notification-v1',
+            bookingId,
+            principal.actorPersonId,
+          ]);
+          const result = await repository.invalidateCancelledBookingNotification(
+            sql,
+            { bookingId, notificationId },
+          );
+          const row = result.rows[0];
+          if (!row || row.id !== notificationId || row.state !== 'archived') {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The notification cancellation could not be verified.',
+            );
+          }
+          return { notificationId: row.id, state: row.state };
+        },
+      );
+    },
   };
 }
