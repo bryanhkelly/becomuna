@@ -1,4 +1,4 @@
-import type { Database } from '../../foundation/database.js';
+import type { Database, Sql } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
   requireTeacherWorkspace,
@@ -23,6 +23,46 @@ function instructionsText(value: unknown): string {
     return value;
   }
   return JSON.stringify(value);
+}
+
+// Each backing projection is capped at 100 rows. Search every authorized page,
+// keeping its own stable cursor rather than treating the first page as exhaustive.
+async function findRecipient(sql: Sql, assignmentId: string) {
+  let classAfter: string | null = null;
+  do {
+    const classes = await repository.learningClasses(sql, classAfter);
+    for (const klass of classes.rows) {
+      let after: string | null = null;
+      do {
+        const page = await repository.assignments(sql, klass.id, 100, after);
+        const match = page.rows.find((row) => row.assignment_id === assignmentId);
+        if (match) return match;
+        after = page.rows.length === 100 ? page.rows[99]!.id : null;
+      } while (after);
+    }
+    classAfter =
+      classes.rows.length === 100 ? classes.rows[99]!.cursor_id : null;
+  } while (classAfter);
+  return undefined;
+}
+
+async function findTeacherSubmission(sql: Sql, submissionId: string) {
+  let classAfter: string | null = null;
+  do {
+    const classes = await repository.teachingClasses(sql, classAfter);
+    for (const klass of classes.rows) {
+      let after: string | null = null;
+      do {
+        const page = await repository.submissions(sql, klass.id, 100, after);
+        const row = page.rows.find((item) => item.submission_id === submissionId);
+        if (row) return { row, classId: klass.id };
+        after = page.rows.length === 100 ? page.rows[99]!.submission_id : null;
+      } while (after);
+    }
+    classAfter =
+      classes.rows.length === 100 ? classes.rows[99]!.cursor_id : null;
+  } while (classAfter);
+  return undefined;
 }
 
 export function createLearningService(database: Database) {
@@ -71,17 +111,7 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const owned = await repository.learningClasses(sql);
-          let recipient: repository.AssignmentRow | undefined;
-          for (const klass of owned.rows) {
-            const rows = await repository.assignments(sql, klass.id, 100, null);
-            recipient = rows.rows.find(
-              (row) => row.assignment_id === assignmentId,
-            );
-            if (recipient) {
-              break;
-            }
-          }
+          const recipient = await findRecipient(sql, assignmentId);
           if (!recipient) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
@@ -187,20 +217,12 @@ export function createLearningService(database: Database) {
         async (sql, principal) => {
           requireCommandAttribution(principal);
           requireWorkspaceSelection(principal);
-          const teaching = await repository.teachingClasses(sql);
-          let found: repository.SubmissionRow | undefined;
-          let classId = '';
-          for (const klass of teaching.rows) {
-            const rows = await repository.submissions(sql, klass.id, 100, null);
-            found = rows.rows.find((row) => row.submission_id === submissionId);
-            if (found) {
-              classId = klass.id;
-              break;
-            }
-          }
-          if (!found?.evaluation_id) {
+          const match = await findTeacherSubmission(sql, submissionId);
+          const found = match?.row;
+          if (!found?.evaluation_id || !match) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
+          const classId = match.classId;
           await requireTeacherWorkspace(sql, principal, classId);
           const revisionId = deterministicId([
             'grade',
@@ -219,15 +241,8 @@ export function createLearningService(database: Database) {
             feedback: body.feedback,
             reason: body.reason ?? null,
           });
-          const refreshed = await repository.submissions(
-            sql,
-            classId,
-            100,
-            null,
-          );
           const current =
-            refreshed.rows.find((row) => row.submission_id === submissionId) ??
-            found;
+            (await findTeacherSubmission(sql, submissionId))?.row ?? found;
           return {
             revisionId,
             evaluationId: found.evaluation_id,
