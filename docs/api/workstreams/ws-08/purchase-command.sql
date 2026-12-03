@@ -348,3 +348,82 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.fulfill_paid_personal_purchase(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.fulfill_paid_personal_purchase(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+-- Reconcile an already settled and verified refund against a personal purchase.
+-- No refund is requested from a provider here. Partial reversals preserve access
+-- pending the approved access policy; full reversal revokes the linked entitlement.
+CREATE FUNCTION becomuna_auth.reconcile_personal_purchase_refund(
+ p_session uuid,p_digest text,p_order uuid,p_refund uuid,p_allocation uuid,p_request uuid
+) RETURNS TABLE(allocation_id uuid,invoice_line_id uuid,amount numeric,allocated numeric,outstanding numeric)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+ a uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+ inv invoices%ROWTYPE; il invoice_lines%ROWTYPE; pay payments%ROWTYPE;
+ rf refunds%ROWTYPE; prior payment_line_allocations%ROWTYPE;
+ applied numeric; remaining_refund numeric; original_net numeric; net numeric;
+BEGIN
+ a:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
+ IF NOT FOUND OR po.buyer_person_id IS DISTINCT FROM a THEN
+  RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ IF (SELECT count(*) FROM purchase_order_lines WHERE order_id=p_order)<>1 THEN
+  RAISE EXCEPTION 'single line required' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO pl FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
+ SELECT * INTO rf FROM refunds WHERE id=p_refund;
+ SELECT * INTO pay FROM payments WHERE id=rf.payment_id;
+ SELECT * INTO inv FROM invoices WHERE id=pay.invoice_id FOR UPDATE;
+ IF inv.id IS NULL OR inv.payer_person_id IS DISTINCT FROM a
+    OR inv.issuer_id IS DISTINCT FROM po.seller_organization_id
+    OR inv.currency IS DISTINCT FROM po.currency THEN
+  RAISE EXCEPTION 'refund not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT l.* INTO il FROM invoice_lines l JOIN financial_obligations o ON o.id=l.obligation_id
+ WHERE l.invoice_id=inv.id AND o.issuer_id=po.seller_organization_id
+   AND o.reference='purchase-line:'||pl.id::text AND o.payer_person_id=a
+   AND l.price_id=pl.price_id AND l.amount=pl.unit_amount*pl.quantity
+   AND l.currency=po.currency FOR UPDATE OF l;
+ IF NOT FOUND OR (SELECT count(*) FROM invoice_lines WHERE invoice_id=inv.id)<>1 THEN
+  RAISE EXCEPTION 'refund not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ SELECT * INTO pay FROM payments WHERE id=rf.payment_id AND invoice_id=inv.id FOR UPDATE;
+ SELECT * INTO rf FROM refunds WHERE id=p_refund AND payment_id=pay.id FOR UPDATE;
+ SELECT * INTO prior FROM payment_line_allocations WHERE payment_id=pay.id AND request_key=p_request;
+ IF FOUND THEN
+  IF prior.id IS DISTINCT FROM p_allocation OR prior.invoice_line_id IS DISTINCT FROM il.id
+     OR prior.refund_id IS DISTINCT FROM rf.id OR prior.allocated_by IS DISTINCT FROM a THEN
+   RAISE EXCEPTION 'refund allocation conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN QUERY SELECT prior.id,il.id,prior.amount,b.allocated,b.outstanding FROM invoice_line_balance(il.id) b;
+  RETURN;
+ END IF;
+ IF inv.state<>'issued' OR il.invoice_state<>'issued' OR pay.state IS DISTINCT FROM 'settled'
+    OR rf.state IS DISTINCT FROM 'settled' OR pay.currency IS DISTINCT FROM po.currency
+    OR NOT EXISTS(SELECT 1 FROM payment_provider_events e WHERE e.refund_id=rf.id
+       AND e.provider=pay.provider AND e.provider_account=pay.provider_account AND e.state='applied') THEN
+  RAISE EXCEPTION 'verified settled refund required' USING ERRCODE='check_violation';
+ END IF;
+ SELECT rf.amount-COALESCE(sum(x.amount),0) INTO remaining_refund
+ FROM payment_line_allocations x WHERE x.refund_id=rf.id;
+ SELECT COALESCE(sum(CASE WHEN x.refund_id IS NULL THEN x.amount ELSE -x.amount END),0)
+ INTO original_net FROM payment_line_allocations x WHERE x.payment_id=pay.id AND x.invoice_line_id=il.id;
+ applied:=least(remaining_refund,original_net);
+ IF applied IS NULL OR applied<=0 THEN
+  RAISE EXCEPTION 'no reversible allocation' USING ERRCODE='check_violation';
+ END IF;
+ INSERT INTO payment_line_allocations(id,payment_id,refund_id,invoice_id,invoice_line_id,currency,amount,allocated_at,allocated_by,request_key)
+ VALUES(p_allocation,pay.id,rf.id,inv.id,il.id,po.currency,applied,now(),a,p_request);
+ SELECT b.allocated INTO net FROM invoice_line_balance(il.id) b;
+ IF net=0 AND pl.state='fulfilled' THEN
+  UPDATE entitlements e SET state='revoked'
+  FROM purchase_fulfillments f WHERE f.line_id=pl.id AND f.entitlement_id=e.id
+    AND f.state='active' AND e.person_id=a AND e.offering_version_id=pl.offering_version_id;
+  UPDATE purchase_fulfillments SET state='refunded' WHERE line_id=pl.id AND state='active' AND entitlement_id IS NOT NULL;
+  UPDATE purchase_order_lines SET state='refunded' WHERE id=pl.id;
+ END IF;
+ RETURN QUERY SELECT p_allocation,il.id,applied,b.allocated,b.outstanding FROM invoice_line_balance(il.id) b;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reconcile_personal_purchase_refund(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reconcile_personal_purchase_refund(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
