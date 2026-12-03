@@ -43,7 +43,10 @@ export function createCommunicationsService(database: Database) {
           bookingId,
           notificationId,
         });
-        return { notificationId: result.rows[0]?.id ?? notificationId, state: 'unread' as const };
+        return {
+          notificationId: result.rows[0]?.id ?? notificationId,
+          state: result.rows[0]?.state ?? 'unread',
+        };
       });
     },
     markRead(credential: string, notificationId: string) {
