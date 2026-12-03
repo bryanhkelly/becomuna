@@ -10,6 +10,8 @@ Send the opaque session credential from `createAuthSession`. Commands also requi
 
 The resource id in the body is the idempotency key. The same id and the same payload returns the current resource. The same id with a different payload is `409` `conflict`. When `Idempotency-Key` is sent, it must equal that resource id.
 
+`bindStaffIdentity` requires `id`, `personId`, and `idToken`. The API verifies `idToken` with the existing `jwtVerify` path and stores that issuer and subject. The request does not accept an issuer or subject. The caller must cover a pending invitation for that person, and the account must be `pending`. A new identity for an already-active account is `404`, and the stored identity rows are unchanged. An exact replay of the same identity id, issuer, and subject returns the current binding and writes nothing. A repeated id with a different verified subject is `409`. Role acceptance does not set `person_contacts.verified_at`. A verified token email sets that timestamp only when it matches the invitation address.
+
 ## Errors
 
 | Status | Code                          | When                                               |

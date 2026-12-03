@@ -45,7 +45,7 @@ Organization and access commands, added by `0004-identity-organizations`:
 |---|---|---|---|
 | Establish organization | `becomuna_auth.establish_organization` | `establish_organization` | organization id |
 | Establish operation, site, space, network, tag | `establish_operation`, `establish_site`, `establish_space`, `establish_network`, `establish_tag` | `manage_organization` | resource id |
-| Invite, bind, accept, revoke, assign role | `invite_staff`, `bind_staff_identity`, `accept_role_assignment`, `revoke_role_assignment`, `assign_role` | `manage_organization` covering the target scope; acceptance is the invited person; binding requires an effective or pending covered assignment | assignment or identity id |
+| Invite, bind, accept, revoke, assign role | `invite_staff`, `bind_staff_identity`, `accept_role_assignment`, `revoke_role_assignment`, `assign_role` | `manage_organization` covering the target scope; acceptance is the invited person; a new binding requires a covered pending invitation, a pending account, and the verified issuer and subject; exact replay writes nothing; an active account rejects a new identity | assignment or identity id |
 | Propose, accept, revoke affiliation | `propose_affiliation`, `accept_affiliation`, `revoke_affiliation` | manager of the relevant organization | relationship id |
 | Assign or remove tag | `assign_tag`, `remove_tag` | `manage_organization` | entity-tag id |
 | Set channel choice | `set_channel_choice` | own person | preference id |

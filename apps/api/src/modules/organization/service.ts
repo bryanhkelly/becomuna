@@ -4,6 +4,7 @@ import {
   withPrincipal,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
+import type { IdentityVerifier } from '../../foundation/identity.js';
 import {
   decodeCursor,
   instant,
@@ -37,7 +38,10 @@ function assertOrganization(
   }
 }
 
-export function createOrganizationService(database: Database) {
+export function createOrganizationService(
+  database: Database,
+  verifier: IdentityVerifier | undefined,
+) {
   return {
     async createOrganization(
       credential: string,
@@ -379,9 +383,17 @@ export function createOrganizationService(database: Database) {
       credential: string,
       organizationId: string,
       header: string | undefined,
-      body: { id: string; personId: string; issuer: string; subject: string },
+      body: { id: string; personId: string; idToken: string },
     ) {
+      if (!verifier) {
+        throw new ApiError(
+          503,
+          'unavailable',
+          'Identity verification is unavailable.',
+        );
+      }
       assertOrganization(header, organizationId);
+      const identity = await verifier.verify(body.idToken);
       return withPrincipal(
         database,
         credential,
@@ -394,8 +406,11 @@ export function createOrganizationService(database: Database) {
             identityId: body.id,
             organizationId,
             personId: body.personId,
-            issuer: body.issuer,
-            subject: body.subject,
+            issuer: identity.issuer,
+            subject: identity.subject,
+            verifiedEmail: identity.emailVerified
+              ? (identity.email ?? null)
+              : null,
           });
           const row = one(bound.rows);
           return {
