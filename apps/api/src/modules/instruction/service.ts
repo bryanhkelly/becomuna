@@ -5,6 +5,7 @@ import {
   requireTeacherWorkspace,
   requireWorkspaceSelection,
   withPrincipal,
+  requireCommandAttribution,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
 import {
@@ -28,6 +29,48 @@ function classItem(row: repository.ClassRow) {
 
 export function createInstructionService(database: Database) {
   return {
+    recordAttendance(
+      credential: string,
+      participantId: string,
+      body: { revisionId: string; expectedHead?: string | null; state: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const row = await repository.recordAttendance(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          participantId,
+          revisionId: body.revisionId,
+          expectedHead: body.expectedHead ?? null,
+          state: body.state,
+        });
+        return { participantId, revisionId: row.rows[0]?.id ?? body.revisionId, state: body.state };
+      });
+    },
+    recordPresence(
+      credential: string,
+      blockId: string,
+      body: { enrollmentId: string; presenceId: string },
+      depart: boolean,
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const row = await repository.recordPresence(sql, {
+          sessionId: principal.sessionId,
+          digest: principal.digest,
+          blockId,
+          enrollmentId: body.enrollmentId,
+          presenceId: body.presenceId,
+          depart,
+        });
+        return {
+          presenceId: row.rows[0]?.id ?? body.presenceId,
+          blockId,
+          enrollmentId: body.enrollmentId,
+          state: depart ? 'departed' as const : 'present' as const,
+        };
+      });
+    },
     teaching(credential: string, query: { limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
