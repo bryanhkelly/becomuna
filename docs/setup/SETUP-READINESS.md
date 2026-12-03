@@ -4,10 +4,10 @@ Status is evidence-based. A provisional candidate is not an accepted foundation.
 
 | Gate                                  | Status                           | Evidence / blocker                                                                                                                                                          |
 | ------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| S0 — repository and engineering       | locally complete; remote pending | Empty `main` initialized with exact workspace, lockfile, build, tests, and provenance docs. Push and remote CI are required for final evidence.                             |
-| S1 — database acceptance and transfer | blocked                          | Exact V0.4.7 source imported and compiler check passed. Live PostgreSQL catalog, missing scenario replay, non-owner isolation, Neon access, and source handoff remain open. |
+| S0 — repository and engineering | complete | Empty `main` now contains the exact workspace, lockfile, build, tests, and provenance docs. Remote [verification run 47064436804](https://github.com/bryanhkelly/becomuna/actions/runs/47064436804) is green. |
+| S1 — database acceptance and transfer | blocked | Exact V0.4.7 source imported; clean PostgreSQL 18.7 catalog, registered scenarios, and concurrency checks pass in CI. Live Neon replay, missing acceptance scenarios, full non-owner policy review, migration application, and source handoff remain open. |
 | S2 — Brentwood integration            | provisional candidate            | Exact green candidate retained, hashed, installable, and build-smoked. Owner visual signoff, reporting acceptance, browser app reflow, and whole-system lock remain open.   |
-| S3 — API engineering baseline         | locally complete                 | Real health host, typed configuration, validation/error handling, correlation IDs, generated OpenAPI, generated SDK, host/SDK smoke, and ADRs exist. Remote CI is pending.  |
+| S3 — API engineering baseline | complete | Real health host, typed configuration, validation/error handling, correlation IDs, generated OpenAPI, generated SDK, package build, and host/SDK smoke pass locally and in remote CI. |
 | S4 — setup handoff                    | blocked                          | S1 and S2 acceptance plus exact remote-main evidence and owner review are required.                                                                                         |
 
 ## Owner decisions required

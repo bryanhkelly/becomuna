@@ -32,3 +32,7 @@ Names and non-secret examples are in `.env.example`. Real credentials belong in 
 ## Deployment
 
 No production host, worker, queue, or deployment target is selected. The Fastify process is container- and process-manager agnostic. Hosting, scaling, observability backend, and production database connection strategy remain deployment decisions.
+
+## Verification
+
+Becomuna CI run [47064436804](https://github.com/bryanhkelly/becomuna/actions/runs/47064436804) is green on `244f7c04623bba46efd44661f3903afac747cf8a`. It completed deterministic installation, lint, format, strict typecheck, database generation and clean PostgreSQL 18.7 catalog checks, 16 registered scenario files with concurrency checks, production package builds, contract/SDK drift checks, two API tests, and the live generated-SDK smoke.

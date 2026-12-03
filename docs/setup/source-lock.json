@@ -9,10 +9,12 @@
     "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
     "schemaSha256": "1dcef954e385ac0535504b29f20afcd3d552a68d2426bf8bbc1d8bdb521944c0",
     "sourceCiRun": "https://github.com/bryanhkelly/new-db/actions/runs/47058397592",
+    "becomunaCiRun": "https://github.com/bryanhkelly/becomuna/actions/runs/47064436804",
     "targetPostgresMajor": 18,
+    "ciPostgresVersion": "18.7",
     "livePostgresVersion": null,
     "migrationResult": "unexecuted",
-    "scenarioResult": "source-ci-green-local-unexecuted",
+    "scenarioResult": "source-and-clean-postgres-18.7-ci-green",
     "status": "provisional-import-blocked-acceptance"
   },
   "brentwood": {

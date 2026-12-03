@@ -32,6 +32,7 @@ The baseline migration is [0001-v047-baseline.sql](../../packages/database/schem
 2. The exact source revision was cloned and copied without file modifications.
 3. Every imported file hash was compared with the source copy.
 4. Local deterministic model-to-SQL verification passed.
+5. Becomuna CI run [47064436804](https://github.com/bryanhkelly/becomuna/actions/runs/47064436804) applied the schema to clean PostgreSQL 18.7, compared its catalog, and replayed all 16 registered SQL scenario files plus concurrency rejection checks.
 
 ## Not accepted
 
@@ -43,7 +44,7 @@ This is a provisional source import, not an accepted production database handoff
 - Live Neon replay remains blocked on authorized libpq configuration.
 - The selected role and every sensitive table still require negative cross-tenant, revoked-access, and pooled-session-context acceptance.
 
-No `psql` client or authorized database URL was available locally. Clean catalog application, scenario replay, migration application, and live Neon verification are therefore unexecuted in this repository as of this evidence update.
+The clean CI database verifies the imported source checks, but it is not a live Neon or owner-acceptance result. No authorized database URL was available, so migration application, full policy review, pooled-runtime isolation, and live Neon verification remain unexecuted. The source still identifies scenarios and commercial/authorization decisions outside the registered replay.
 
 ## Ownership and cutover
 
