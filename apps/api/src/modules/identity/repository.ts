@@ -105,6 +105,41 @@ export interface WorkspaceRow {
   permission_code: string;
 }
 
+export interface GuardianAuthorityRow extends QueryResultRow {
+  authority_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  scope: Record<string, unknown>;
+  verified_by: string;
+  valid_from: Date;
+  valid_to: Date | null;
+}
+
+export function listGuardianAuthorities(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+): Promise<{ rows: GuardianAuthorityRow[] }> {
+  return sql.query<GuardianAuthorityRow>(
+    `SELECT authority_id, person_id, given_name, family_name, scope, verified_by,
+            valid_from, valid_to
+     FROM becomuna_auth.my_guardian_authorities($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function revokeGuardianAuthority(
+  sql: Sql,
+  input: { sessionId: string; digest: string; authorityId: string },
+): Promise<{ rows: Array<{ authority_id: string; revoked_at: Date }> }> {
+  return sql.query(
+    `SELECT authority_id, revoked_at
+     FROM becomuna_auth.revoke_guardian_authority($1, $2, $3)`,
+    [input.sessionId, input.digest, input.authorityId],
+  );
+}
+
 export function listWorkspaces(sql: Sql): Promise<{ rows: WorkspaceRow[] }> {
   return sql.query<WorkspaceRow>(
     `SELECT organization_id, organization_name, operation_id, operation_name,

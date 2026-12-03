@@ -11,3 +11,5 @@ DATA-05 through DATA-07, BIZ-06 through BIZ-08, and PLAT-01 through PLAT-06 stay
 AUTH-01 is verified with `verification_mode: test-issuer`. The verifier is `jose` `jwtVerify` with the configured issuer, audience, and JWKS URI. The test issuer is not a second verification path and is not a production issuer.
 
 The shared principal in `apps/api/src/foundation/context.ts` carries the authenticated actor, the represented subject, and the resolved workspace: organization, operation, site, effective roles, and capabilities. Business services receive that workspace through `withPrincipal`. Twelve demand-driven components stay deferred until a business API has a consumption requirement.
+
+WS-01 organization, role, network, tag, and guardian routes live in `apps/api/src/modules/organization` and the identity module. Channel choices use `/api/v1/me/channel-choices`, so the deferred preferences path stays absent. DATA-05, PLAT-05, and PLAT-06 stay deferred.

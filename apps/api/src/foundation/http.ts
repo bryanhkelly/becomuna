@@ -226,6 +226,46 @@ export function numericText(value: unknown): string {
   throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
 }
 
+export function selectedOrganization(
+  request: FastifyRequest,
+): string | undefined {
+  const header = request.headers['x-becomuna-organization'];
+  if (header === undefined) {
+    return undefined;
+  }
+  const value = Array.isArray(header) ? header[0] : header;
+  if (!value || !uuidPattern.test(value)) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'The organization selection is invalid.',
+      {
+        fields: { 'X-Becomuna-Organization': ['uuid'] },
+      },
+    );
+  }
+  return value;
+}
+
+export function assertIdempotencyKey(
+  request: FastifyRequest,
+  resourceId: string,
+): void {
+  const header = request.headers['idempotency-key'];
+  if (header === undefined) {
+    return;
+  }
+  const value = Array.isArray(header) ? header[0] : header;
+  if (value !== resourceId) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'The idempotency key does not match the resource.',
+      { fields: { 'Idempotency-Key': ['resource id'] } },
+    );
+  }
+}
+
 export function instant(value: unknown): string | null {
   if (value === null || value === undefined) {
     return null;

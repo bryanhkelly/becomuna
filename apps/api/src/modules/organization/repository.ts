@@ -1,0 +1,873 @@
+import type { QueryResultRow } from 'pg';
+import type { Sql } from '../../foundation/database.js';
+
+export interface OrganizationRow extends QueryResultRow {
+  id: string;
+  name: string;
+  legal_name: string | null;
+  status: string;
+  entity_ref_id: string;
+}
+
+export interface OperationRow extends QueryResultRow {
+  id: string;
+  organization_id: string;
+  name: string;
+  kind: string;
+  status: string;
+  entity_ref_id: string;
+}
+
+export interface SiteRow extends QueryResultRow {
+  id: string;
+  organization_id: string;
+  operation_id: string;
+  name: string;
+  kind: string;
+  timezone: string;
+  status: string;
+  entity_ref_id: string;
+}
+
+export interface ListedSiteRow extends QueryResultRow {
+  id: string;
+  organization_id: string;
+  name: string;
+  kind: string;
+  timezone: string;
+  status: string;
+  entity_ref_id: string;
+}
+
+export interface SpaceRow extends QueryResultRow {
+  id: string;
+  site_id: string;
+  name: string;
+  kind: string;
+  status: string;
+  capacity: number | null;
+}
+
+export interface InvitationRow extends QueryResultRow {
+  assignment_id: string;
+  person_id: string;
+  account_id: string;
+  organization_id: string;
+  role_code: string;
+  scope_kind: string;
+  scope_id: string;
+  email: string;
+  state: string;
+}
+
+export interface AssignmentRow extends QueryResultRow {
+  assignment_id: string;
+  person_id: string;
+  role_code: string;
+  scope_kind: string;
+  scope_id: string;
+  state: string;
+  valid_from: Date | null;
+}
+
+export interface RoleReviewRow extends QueryResultRow {
+  assignment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  role_code: string;
+  scope_kind: string;
+  scope_id: string;
+  state: string;
+  valid_from: Date | null;
+  valid_to: Date | null;
+  revoked_at: Date | null;
+}
+
+export interface PersonRow extends QueryResultRow {
+  assignment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+  role_code: string;
+  scope_kind: string;
+  scope_id: string;
+  valid_from: Date;
+  valid_to: Date | null;
+}
+
+export interface IdentityRow extends QueryResultRow {
+  identity_id: string;
+  person_id: string;
+  issuer: string;
+  account_status: string;
+}
+
+export interface NetworkRow extends QueryResultRow {
+  id: string;
+  organization_id: string;
+  name: string;
+  status: string;
+  entity_ref_id: string;
+}
+
+export interface AffiliationRow extends QueryResultRow {
+  id: string;
+  type_code: string;
+  state: string;
+  source_kind: string;
+  source_id: string;
+  target_kind: string;
+  target_id: string;
+  valid_from: Date;
+  valid_to: Date | null;
+  accepted_by: string | null;
+}
+
+export interface TagRow extends QueryResultRow {
+  id: string;
+  organization_id: string;
+  label: string;
+}
+
+export interface TagAssignmentRow extends QueryResultRow {
+  id: string;
+  tag_id: string;
+  entity_ref_id: string;
+  entity_kind: string;
+  entity_id: string;
+}
+
+export interface RecordRow extends QueryResultRow {
+  entity_ref_id: string;
+  kind: string;
+  entity_id: string;
+  name: string;
+}
+
+export interface ChoiceRow extends QueryResultRow {
+  id: string;
+  channel: string;
+  purpose: string;
+  state: string;
+}
+
+export interface AccountRow extends QueryResultRow {
+  person_id: string;
+  account_id: string;
+  status: string;
+}
+
+const sessionArgs = (sessionId: string, digest: string) => [sessionId, digest];
+
+export function establishOrganization(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    name: string;
+    legalName: string | null;
+  },
+) {
+  return sql.query<OrganizationRow>(
+    `SELECT id, name, legal_name, status, entity_ref_id
+     FROM becomuna_auth.establish_organization($1, $2, $3, $4, $5)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.name,
+      input.legalName,
+    ],
+  );
+}
+
+export function establishOperation(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    operationId: string;
+    organizationId: string;
+    name: string;
+    kind: string;
+  },
+) {
+  return sql.query<OperationRow>(
+    `SELECT id, organization_id, name, kind, status, entity_ref_id
+     FROM becomuna_auth.establish_operation($1, $2, $3, $4, $5, $6)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.operationId,
+      input.organizationId,
+      input.name,
+      input.kind,
+    ],
+  );
+}
+
+export function establishSite(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    siteId: string;
+    organizationId: string;
+    operationId: string;
+    name: string;
+    kind: string;
+    timezone: string;
+  },
+) {
+  return sql.query<SiteRow>(
+    `SELECT id, organization_id, operation_id, name, kind, timezone, status, entity_ref_id
+     FROM becomuna_auth.establish_site($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.siteId,
+      input.organizationId,
+      input.operationId,
+      input.name,
+      input.kind,
+      input.timezone,
+    ],
+  );
+}
+
+export function establishSpace(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    spaceId: string;
+    organizationId: string;
+    siteId: string;
+    name: string;
+    kind: string;
+    capacity: number | null;
+  },
+) {
+  return sql.query<SpaceRow>(
+    `SELECT id, site_id, name, kind, status, capacity
+     FROM becomuna_auth.establish_space($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.spaceId,
+      input.organizationId,
+      input.siteId,
+      input.name,
+      input.kind,
+      input.capacity,
+    ],
+  );
+}
+
+export function inviteStaff(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    assignmentId: string;
+    personId: string;
+    accountId: string;
+    grantId: string;
+    contactId: string;
+    organizationId: string;
+    givenName: string;
+    familyName: string;
+    email: string;
+    roleCode: string;
+    scopeKind: string;
+    scopeId: string;
+  },
+) {
+  return sql.query<InvitationRow>(
+    `SELECT assignment_id, person_id, account_id, organization_id, role_code,
+            scope_kind, scope_id, email, state
+     FROM becomuna_auth.invite_staff($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.assignmentId,
+      input.personId,
+      input.accountId,
+      input.grantId,
+      input.contactId,
+      input.organizationId,
+      input.givenName,
+      input.familyName,
+      input.email,
+      input.roleCode,
+      input.scopeKind,
+      input.scopeId,
+    ],
+  );
+}
+
+export function bindIdentity(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    identityId: string;
+    organizationId: string;
+    personId: string;
+    issuer: string;
+    subject: string;
+  },
+) {
+  return sql.query<IdentityRow>(
+    `SELECT identity_id, person_id, issuer, account_status
+     FROM becomuna_auth.bind_staff_identity($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.identityId,
+      input.organizationId,
+      input.personId,
+      input.issuer,
+      input.subject,
+    ],
+  );
+}
+
+export function acceptRole(
+  sql: Sql,
+  input: { sessionId: string; digest: string; assignmentId: string },
+) {
+  return sql.query<AssignmentRow>(
+    `SELECT assignment_id, 'active' AS role_code, state, valid_from,
+            NULL::text AS scope_kind, NULL::uuid AS scope_id, NULL::uuid AS person_id
+     FROM becomuna_auth.accept_role_assignment($1, $2, $3)`,
+    [...sessionArgs(input.sessionId, input.digest), input.assignmentId],
+  );
+}
+
+export function revokeRole(
+  sql: Sql,
+  input: { sessionId: string; digest: string; assignmentId: string },
+) {
+  return sql.query<{
+    assignment_id: string;
+    state: string;
+    revoked_at: Date;
+  }>(
+    `SELECT assignment_id, state, revoked_at
+     FROM becomuna_auth.revoke_role_assignment($1, $2, $3)`,
+    [...sessionArgs(input.sessionId, input.digest), input.assignmentId],
+  );
+}
+
+export function assignRole(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    assignmentId: string;
+    organizationId: string;
+    personId: string;
+    roleCode: string;
+    scopeKind: string;
+    scopeId: string;
+  },
+) {
+  return sql.query<AssignmentRow>(
+    `SELECT assignment_id, person_id, role_code, scope_kind, scope_id, state, valid_from
+     FROM becomuna_auth.assign_role($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.assignmentId,
+      input.organizationId,
+      input.personId,
+      input.roleCode,
+      input.scopeKind,
+      input.scopeId,
+    ],
+  );
+}
+
+export function listOrganizations(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<OrganizationRow>(
+    `SELECT id, name, NULL::text AS legal_name, status, entity_ref_id
+     FROM becomuna_auth.list_organizations($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function getOrganization(sql: Sql, organizationId: string) {
+  return sql.query<OrganizationRow>(
+    `SELECT id, name, legal_name, status, entity_ref_id
+     FROM becomuna_auth.get_organization($1)`,
+    [organizationId],
+  );
+}
+
+export function listOperations(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<OperationRow>(
+    `SELECT id, organization_id, name, kind, status, entity_ref_id
+     FROM becomuna_auth.list_operations($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function listSites(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ListedSiteRow>(
+    `SELECT id, organization_id, name, kind, timezone, status, entity_ref_id
+     FROM becomuna_auth.list_sites($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function listSpaces(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SpaceRow>(
+    `SELECT id, site_id, name, kind, status, capacity
+     FROM becomuna_auth.list_spaces($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function listPeople(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+  roleCode: string | null,
+  name: string | null,
+) {
+  return sql.query<PersonRow>(
+    `SELECT assignment_id, person_id, given_name, family_name, role_code,
+            scope_kind, scope_id, valid_from, valid_to
+     FROM becomuna_auth.list_people($1, $2, $3, $4, $5)`,
+    [organizationId, limit, after, roleCode, name],
+  );
+}
+
+export function listRoleAssignments(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<RoleReviewRow>(
+    `SELECT assignment_id, person_id, given_name, family_name, role_code, scope_kind,
+            scope_id, state, valid_from, valid_to, revoked_at
+     FROM becomuna_auth.list_role_assignments($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function establishNetwork(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    networkId: string;
+    organizationId: string;
+    name: string;
+  },
+) {
+  return sql.query<NetworkRow>(
+    `SELECT id, organization_id, name, status, entity_ref_id
+     FROM becomuna_auth.establish_network($1, $2, $3, $4, $5)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.networkId,
+      input.organizationId,
+      input.name,
+    ],
+  );
+}
+
+export function listNetworks(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<NetworkRow>(
+    `SELECT id, organization_id, name, status, entity_ref_id
+     FROM becomuna_auth.list_networks($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function proposeAffiliation(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    relationshipId: string;
+    typeCode: string;
+    sourceOrganizationId: string;
+    targetKind: string;
+    targetId: string;
+  },
+) {
+  return sql.query<AffiliationRow>(
+    `SELECT id, type_code, state, source_kind, source_id, target_kind, target_id,
+            valid_from, valid_to, accepted_by
+     FROM becomuna_auth.propose_affiliation($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.relationshipId,
+      input.typeCode,
+      input.sourceOrganizationId,
+      input.targetKind,
+      input.targetId,
+    ],
+  );
+}
+
+export function acceptAffiliation(
+  sql: Sql,
+  input: { sessionId: string; digest: string; relationshipId: string },
+) {
+  return sql.query<AffiliationRow>(
+    `SELECT id, NULL::text AS type_code, state, NULL::text AS source_kind, NULL::uuid AS source_id,
+            NULL::text AS target_kind, NULL::uuid AS target_id, valid_from, NULL::timestamptz AS valid_to,
+            accepted_by
+     FROM becomuna_auth.accept_affiliation($1, $2, $3)`,
+    [...sessionArgs(input.sessionId, input.digest), input.relationshipId],
+  );
+}
+
+export function revokeAffiliation(
+  sql: Sql,
+  input: { sessionId: string; digest: string; relationshipId: string },
+) {
+  return sql.query<{ id: string; state: string; valid_to: Date | null }>(
+    `SELECT id, state, valid_to FROM becomuna_auth.revoke_affiliation($1, $2, $3)`,
+    [...sessionArgs(input.sessionId, input.digest), input.relationshipId],
+  );
+}
+
+export function listAffiliations(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AffiliationRow>(
+    `SELECT id, type_code, state, source_kind, source_id, target_kind, target_id,
+            valid_from, valid_to, NULL::uuid AS accepted_by
+     FROM becomuna_auth.list_affiliations($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function establishTag(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    tagId: string;
+    organizationId: string;
+    label: string;
+  },
+) {
+  return sql.query<TagRow>(
+    `SELECT id, organization_id, label
+     FROM becomuna_auth.establish_tag($1, $2, $3, $4, $5)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.tagId,
+      input.organizationId,
+      input.label,
+    ],
+  );
+}
+
+export function listTags(
+  sql: Sql,
+  organizationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<TagRow>(
+    `SELECT id, organization_id, label FROM becomuna_auth.list_tags($1, $2, $3)`,
+    [organizationId, limit, after],
+  );
+}
+
+export function assignTag(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    entityTagId: string;
+    organizationId: string;
+    tagId: string;
+    kind: string;
+    entityId: string;
+  },
+) {
+  return sql.query<TagAssignmentRow>(
+    `SELECT id, tag_id, entity_ref_id, entity_kind, entity_id
+     FROM becomuna_auth.assign_tag($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.entityTagId,
+      input.organizationId,
+      input.tagId,
+      input.kind,
+      input.entityId,
+    ],
+  );
+}
+
+export function removeTag(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    entityTagId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.remove_tag($1, $2, $3, $4) AS id`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.entityTagId,
+    ],
+  );
+}
+
+export function listRecords(
+  sql: Sql,
+  organizationId: string,
+  tagId: string | null,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<RecordRow>(
+    `SELECT entity_ref_id, kind, entity_id, name
+     FROM becomuna_auth.list_records($1, $2, $3, $4)`,
+    [organizationId, tagId, limit, after],
+  );
+}
+
+export function setChannelChoice(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    choiceId: string;
+    channel: string;
+    purpose: string;
+    state: string;
+  },
+) {
+  return sql.query<ChoiceRow>(
+    `SELECT id, channel, purpose, state
+     FROM becomuna_auth.set_channel_choice($1, $2, $3, $4, $5, $6)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.choiceId,
+      input.channel,
+      input.purpose,
+      input.state,
+    ],
+  );
+}
+
+export function listChannelChoices(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ChoiceRow>(
+    `SELECT id, channel, purpose, state
+     FROM becomuna_auth.list_channel_choices($1, $2)`,
+    [limit, after],
+  );
+}
+
+export function organizationAccount(
+  sql: Sql,
+  organizationId: string,
+  personId: string,
+) {
+  return sql.query<AccountRow>(
+    `SELECT person_id, account_id, status
+     FROM becomuna_auth.organization_account($1, $2)`,
+    [organizationId, personId],
+  );
+}
+
+export function suspendOrganizationAccess(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    personId: string;
+  },
+) {
+  return sql.query<{
+    person_id: string;
+    organization_id: string;
+    access: string;
+    account_status: string;
+  }>(
+    `SELECT person_id, organization_id, access, account_status
+     FROM becomuna_auth.suspend_organization_access($1, $2, $3, $4)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.personId,
+    ],
+  );
+}
+
+export function restoreOrganizationAccess(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    personId: string;
+  },
+) {
+  return sql.query<{
+    person_id: string;
+    organization_id: string;
+    access: string;
+  }>(
+    `SELECT person_id, organization_id, access
+     FROM becomuna_auth.restore_organization_access($1, $2, $3, $4)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.personId,
+    ],
+  );
+}
+
+export function establishGuardianAuthority(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    authorityId: string;
+    organizationId: string;
+    guardianId: string;
+    dependentId: string;
+    scope: Record<string, unknown>;
+  },
+) {
+  return sql.query<{
+    authority_id: string;
+    guardian_id: string;
+    dependent_id: string;
+    scope: Record<string, unknown>;
+  }>(
+    `SELECT authority_id, guardian_id, dependent_id, scope
+     FROM becomuna_auth.establish_guardian_authority($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.authorityId,
+      input.organizationId,
+      input.guardianId,
+      input.dependentId,
+      JSON.stringify(input.scope),
+    ],
+  );
+}
+
+export function upsertPersonOperationProfile(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    profileId: string;
+    organizationId: string;
+    operationId: string;
+    personId: string;
+    displayName: string;
+    birthDate: string | null;
+    localIdentifier: string | null;
+  },
+) {
+  return sql.query<{
+    id: string;
+    person_id: string;
+    operation_id: string;
+    display_name: string;
+    local_identifier: string | null;
+  }>(
+    `SELECT id, person_id, operation_id, display_name, local_identifier
+     FROM becomuna_auth.upsert_person_operation_profile($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.profileId,
+      input.organizationId,
+      input.operationId,
+      input.personId,
+      input.displayName,
+      input.birthDate,
+      input.localIdentifier,
+    ],
+  );
+}
+
+export function listPersonOperationProfiles(
+  sql: Sql,
+  organizationId: string,
+  operationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    id: string;
+    person_id: string;
+    operation_id: string;
+    display_name: string;
+    birth_date: string | null;
+    local_identifier: string | null;
+  }>(
+    `SELECT id, person_id, operation_id, display_name, birth_date, local_identifier
+     FROM becomuna_auth.list_person_operation_profiles($1, $2, $3, $4)`,
+    [organizationId, operationId, limit, after],
+  );
+}
+
+export function setAccountStatus(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    personId: string;
+    status: 'active' | 'disabled';
+  },
+) {
+  return sql.query<AccountRow>(
+    `SELECT person_id, account_id, status
+     FROM becomuna_auth.set_account_status($1, $2, $3, $4, $5)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.personId,
+      input.status,
+    ],
+  );
+}
