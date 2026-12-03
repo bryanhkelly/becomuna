@@ -98,7 +98,7 @@ BEGIN
   END IF;
   RETURN QUERY SELECT n.id, n.state FROM public.notifications n WHERE n.id = p_notification;
 END;
-$;
+$$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.mark_my_notification_read(
   p_notification uuid
