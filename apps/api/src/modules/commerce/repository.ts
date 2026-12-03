@@ -244,6 +244,31 @@ export function allocatePersonalPurchasePayment(
   );
 }
 
+export function reconcilePersonalPurchaseRefund(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    orderId: string;
+    refundId: string;
+    allocationId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<AllocationRow>(
+    `SELECT allocation_id, invoice_line_id, amount::text, allocated::text, outstanding::text
+     FROM becomuna_auth.reconcile_personal_purchase_refund($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.orderId,
+      input.refundId,
+      input.allocationId,
+      input.requestId,
+    ],
+  );
+}
+
 export function fulfillPaidPersonalPurchase(
   sql: Sql,
   input: {
