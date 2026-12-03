@@ -62,3 +62,61 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.submit_personal_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.submit_personal_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+-- Zero-price fulfillment only. Paid orders must use a separately authorized
+-- settlement-linked command. The actor may not select beneficiary or quantity.
+CREATE FUNCTION becomuna_auth.fulfill_free_personal_purchase(
+  p_session uuid, p_digest text, p_order uuid, p_entitlement uuid,
+  p_fulfillment uuid, p_request uuid
+) RETURNS TABLE(order_id uuid, line_id uuid, entitlement_id uuid,
+                fulfillment_id uuid, offering_version_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  v_actor uuid;
+  v_order purchase_orders%ROWTYPE;
+  v_line purchase_order_lines%ROWTYPE;
+  v_fulfillment purchase_fulfillments%ROWTYPE;
+BEGIN
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT * INTO v_order FROM purchase_orders WHERE id=p_order FOR UPDATE;
+  IF NOT FOUND OR v_order.buyer_person_id IS DISTINCT FROM v_actor THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF (SELECT count(*) FROM purchase_order_lines WHERE order_id=p_order) <> 1 THEN
+    RAISE EXCEPTION 'single-line purchase required' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO v_line FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
+  IF v_line.quantity <> 1 OR v_line.unit_amount <> 0 THEN
+    RAISE EXCEPTION 'free fulfillment requires zero price' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO v_fulfillment FROM purchase_fulfillments WHERE request_key=p_request;
+  IF FOUND THEN
+    IF v_fulfillment.id IS DISTINCT FROM p_fulfillment
+       OR v_fulfillment.line_id IS DISTINCT FROM v_line.id
+       OR v_fulfillment.entitlement_id IS DISTINCT FROM p_entitlement THEN
+      RAISE EXCEPTION 'fulfillment payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT p_order,v_line.id,p_entitlement,v_fulfillment.id,
+      v_line.offering_version_id,v_fulfillment.state;
+    RETURN;
+  END IF;
+  IF v_order.state <> 'submitted' OR v_line.state <> 'open' THEN
+    RAISE EXCEPTION 'purchase is not fulfillable' USING ERRCODE='check_violation';
+  END IF;
+  IF EXISTS (SELECT 1 FROM purchase_fulfillments WHERE line_id=v_line.id) THEN
+    RAISE EXCEPTION 'purchase already fulfilled' USING ERRCODE='unique_violation';
+  END IF;
+  -- No invented expiry or provider receipt. This is access to the pinned
+  -- free offering version, not a subscription or an enrollment.
+  INSERT INTO entitlements(id,offering_version_id,person_id,valid_from,state)
+  VALUES(p_entitlement,v_line.offering_version_id,v_actor,now(),'active');
+  INSERT INTO purchase_fulfillments(id,line_id,entitlement_id,quantity,request_key,state)
+  VALUES(p_fulfillment,v_line.id,p_entitlement,1,p_request,'active');
+  UPDATE purchase_order_lines SET state='fulfilled' WHERE id=v_line.id;
+  UPDATE purchase_orders SET state='completed' WHERE id=p_order;
+  RETURN QUERY SELECT p_order,v_line.id,p_entitlement,p_fulfillment,
+    v_line.offering_version_id,'active'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.fulfill_free_personal_purchase(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.fulfill_free_personal_purchase(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
