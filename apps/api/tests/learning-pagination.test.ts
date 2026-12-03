@@ -18,7 +18,7 @@ function pagedSql(
   recordClassId: string,
 ): Sql {
   return {
-    async query<T extends QueryResultRow>(
+    query<T extends QueryResultRow>(
       statement: string,
       values: readonly unknown[] = [],
     ): Promise<QueryResult<T>> {
@@ -38,7 +38,7 @@ function pagedSql(
           return !after || cursor > after;
         })
         .slice(0, 100);
-      return { rows } as unknown as QueryResult<T>;
+      return Promise.resolve({ rows } as unknown as QueryResult<T>);
     },
   };
 }
