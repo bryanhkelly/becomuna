@@ -245,7 +245,9 @@ BEGIN
   RETURN;
  END IF;
  IF po.state<>'accepted' OR pl.state<>'open' OR inv.state<>'issued' OR il.invoice_state<>'issued'
-    OR pay.state IS DISTINCT FROM 'settled' OR pay.currency IS DISTINCT FROM po.currency THEN
+    OR pay.state IS DISTINCT FROM 'settled' OR pay.currency IS DISTINCT FROM po.currency
+    OR NOT EXISTS(SELECT 1 FROM payment_provider_events e WHERE e.payment_id=pay.id
+       AND e.provider=pay.provider AND e.provider_account=pay.provider_account AND e.state='applied') THEN
   RAISE EXCEPTION 'payment not allocatable' USING ERRCODE='check_violation';
  END IF;
  SELECT b.outstanding INTO due FROM invoice_line_balance(il.id) b;
@@ -329,7 +331,9 @@ BEGIN
  -- Serialize against payment state/refund operations using the canonical payment row.
  PERFORM p.id FROM payments p WHERE p.invoice_id=inv.id ORDER BY p.id FOR UPDATE;
  IF EXISTS(SELECT 1 FROM payment_line_allocations x JOIN payments p ON p.id=x.payment_id
-           WHERE x.invoice_line_id=il.id AND p.state<>'settled')
+           WHERE x.invoice_line_id=il.id AND (p.state<>'settled' OR NOT EXISTS(
+             SELECT 1 FROM payment_provider_events e WHERE e.payment_id=p.id
+             AND e.provider=p.provider AND e.provider_account=p.provider_account AND e.state='applied')))
     OR EXISTS(SELECT 1 FROM refunds f JOIN payments p ON p.id=f.payment_id
               WHERE p.invoice_id=inv.id AND f.state IN ('pending','settled')) THEN
   RAISE EXCEPTION 'settlement under reversal' USING ERRCODE='check_violation';
