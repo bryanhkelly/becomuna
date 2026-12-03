@@ -147,3 +147,51 @@ export function presenceState(sql: Sql, id: string) {
     [id],
   );
 }
+
+export function openDelivery(
+  sql: Sql,
+  input: { sessionId: string; digest: string; occurrenceId: string; runId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.open_instructional_session($1, $2, $3, $4) AS id`,
+    [input.sessionId, input.digest, input.occurrenceId, input.runId],
+  );
+}
+
+export function finishDelivery(
+  sql: Sql,
+  input: { sessionId: string; digest: string; runId: string; eventId: string; requestId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.finish_instructional_session($1, $2, $3, $4, $5) AS id`,
+    [input.sessionId, input.digest, input.runId, input.eventId, input.requestId],
+  );
+}
+
+export function acceptHandoff(
+  sql: Sql,
+  input: { sessionId: string; digest: string; blockId: string; outgoingId: string; incomingId: string; newPrimaryId: string; eventId: string; requestId: string; reason: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.accept_room_handoff($1, $2, $3, $4, $5, $6, $7, $8, $9) AS id`,
+    [input.sessionId, input.digest, input.blockId, input.outgoingId, input.incomingId, input.newPrimaryId, input.eventId, input.requestId, input.reason],
+  );
+}
+
+// These narrow projections are supplied by the WS-00 forward integration.
+// Do not fall back to an unrestricted table query when they are unavailable.
+export function deliveryScope(sql: Sql, occurrenceId: string, runId: string | null) {
+  return sql.query<{ class_id: string; organization_id: string; operation_id: string; site_id: string | null }>(
+    `SELECT class_id, organization_id, operation_id, site_id
+       FROM becomuna_auth.instruction_delivery_scope($1, $2)`,
+    [occurrenceId, runId],
+  );
+}
+
+export function supervisionScope(sql: Sql, blockId: string) {
+  return sql.query<{ organization_id: string; operation_id: string; site_id: string }>(
+    `SELECT organization_id, operation_id, site_id
+       FROM becomuna_auth.instruction_supervision_scope($1)`,
+    [blockId],
+  );
+}

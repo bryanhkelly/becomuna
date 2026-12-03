@@ -1,5 +1,6 @@
 import type { Database } from '../../foundation/database.js';
 import {
+  type Principal,
   classInWorkspace,
   classScope,
   requireTeacherWorkspace,
@@ -27,8 +28,68 @@ function classItem(row: repository.ClassRow) {
   };
 }
 
+function requireResourceWorkspace(
+  principal: Principal,
+  scope: { organization_id: string; operation_id: string; site_id: string | null } | undefined,
+) {
+  requireWorkspaceSelection(principal);
+  if (!scope || principal.workspace.state !== 'resolved' ||
+      !classInWorkspace(principal, scope) ||
+      (principal.workspace.siteId !== null && principal.workspace.siteId !== scope.site_id)) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+}
+
+function requireReceipt(actual: string | undefined, expected: string) {
+  if (actual !== expected) {
+    throw new ApiError(503, 'unavailable', 'Instruction command receipt unavailable.');
+  }
+  return actual;
+}
+
 export function createInstructionService(database: Database) {
   return {
+    openDelivery(credential: string, occurrenceId: string, runId: string) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const scope = (await repository.deliveryScope(sql, occurrenceId, null)).rows[0];
+        requireResourceWorkspace(principal, scope);
+        const result = await repository.openDelivery(sql, {
+          sessionId: principal.sessionId, digest: principal.digest, occurrenceId, runId,
+        });
+        return { runId: requireReceipt(result.rows[0]?.id, runId), occurrenceId };
+      });
+    },
+    finishDelivery(
+      credential: string,
+      occurrenceId: string,
+      body: { runId: string; eventId: string; requestId: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const scope = (await repository.deliveryScope(sql, occurrenceId, body.runId)).rows[0];
+        requireResourceWorkspace(principal, scope);
+        const result = await repository.finishDelivery(sql, {
+          sessionId: principal.sessionId, digest: principal.digest, ...body,
+        });
+        return { runId: requireReceipt(result.rows[0]?.id, body.runId), occurrenceId };
+      });
+    },
+    acceptHandoff(
+      credential: string,
+      blockId: string,
+      body: { outgoingId: string; incomingId: string; newPrimaryId: string; eventId: string; requestId: string; reason: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const scope = (await repository.supervisionScope(sql, blockId)).rows[0];
+        requireResourceWorkspace(principal, scope);
+        const result = await repository.acceptHandoff(sql, {
+          sessionId: principal.sessionId, digest: principal.digest, blockId, ...body,
+        });
+        return { blockId, primaryAssignmentId: requireReceipt(result.rows[0]?.id, body.newPrimaryId) };
+      });
+    },
     recordAttendance(
       credential: string,
       participantId: string,

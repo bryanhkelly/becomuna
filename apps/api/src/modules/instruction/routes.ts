@@ -248,3 +248,164 @@ export function registerInstructionRoutes(
       ),
   );
 }
+
+/** WS-00 registers this only after the scoped forward migration is accepted. */
+export function registerInstructionDeliveryRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createInstructionService(database);
+  app.post(
+    '/api/v1/class-sessions/:occurrenceId/open',
+    {
+      schema: {
+        operationId: 'openInstructionalSession',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId'],
+          properties: {
+            runId: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['runId', 'occurrenceId'],
+            properties: { runId: uuidSchema, occurrenceId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { occurrenceId } = request.params as { occurrenceId: string };
+      const body = request.body as { runId: string };
+      return service.openDelivery(
+        bearerCredential(request.headers.authorization),
+        occurrenceId,
+        body.runId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-sessions/:occurrenceId/finish',
+    {
+      schema: {
+        operationId: 'finishInstructionalSession',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['occurrenceId'],
+          properties: { occurrenceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId', 'eventId', 'requestId'],
+          properties: {
+            runId: uuidSchema,
+            eventId: uuidSchema,
+            requestId: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['runId', 'occurrenceId'],
+            properties: { runId: uuidSchema, occurrenceId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { occurrenceId } = request.params as { occurrenceId: string };
+      const body = request.body as { runId: string; eventId: string; requestId: string };
+      return service.finishDelivery(
+        bearerCredential(request.headers.authorization),
+        occurrenceId,
+        body,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/supervision-blocks/:blockId/handoff',
+    {
+      schema: {
+        operationId: 'acceptRoomHandoff',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['blockId'],
+          properties: { blockId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['outgoingId', 'incomingId', 'newPrimaryId', 'eventId', 'requestId', 'reason'],
+          properties: {
+            outgoingId: uuidSchema,
+            incomingId: uuidSchema,
+            newPrimaryId: uuidSchema,
+            eventId: uuidSchema,
+            requestId: uuidSchema,
+            reason: { type: 'string', minLength: 1, maxLength: 1000 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['primaryAssignmentId', 'blockId'],
+            properties: { primaryAssignmentId: uuidSchema, blockId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { blockId } = request.params as { blockId: string };
+      const body = request.body as { outgoingId: string; incomingId: string; newPrimaryId: string; eventId: string; requestId: string; reason: string };
+      return service.acceptHandoff(
+        bearerCredential(request.headers.authorization),
+        blockId,
+        body,
+      );
+    },
+  );
+}
