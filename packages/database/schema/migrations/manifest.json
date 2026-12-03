@@ -33,7 +33,7 @@
       "version": "0004-identity-organizations",
       "sql": "0004-identity-organizations.sql",
       "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
-      "schemaSha256": "3b83a95a2998efb33817dc4300d9753050d2a6ac68df4cc74fa2e2010e2b3e1e",
+      "schemaSha256": "0763d8497f9c1c70cabb5b621d63879491fcb77fd48fe56e57f68287d4913653",
       "artifact": "../forward/0004-identity-organizations.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0004-identity-organizations and recorded its artifact checksum",

@@ -19,7 +19,7 @@ Recommendation: the foundation is ready for continued development. It is not acc
 
 ## WS-01 local evidence
 
-`0004-identity-organizations` records schema `3b83a95a2998efb33817dc4300d9753050d2a6ac68df4cc74fa2e2010e2b3e1e`. It follows frozen `0003-request-context` and has not been applied to live `becomuna_v1`. Disposable migration equivalence, WS01-01 through WS01-05, and REF-01 through REF-06 were run on local PostgreSQL 16.15. The HTTP journeys were not repeated on Neon. This does not change the production recommendation above.
+`0004-identity-organizations` records schema `0763d8497f9c1c70cabb5b621d63879491fcb77fd48fe56e57f68287d4913653`. It follows frozen `0003-request-context`. Disposable migration equivalence and WS01-01 through WS01-06 passed on local PostgreSQL 16.15. The same forward file was applied to isolated Neon branch `ws01-scope-correction` (`br-old-sunset-be63w4ig`, PostgreSQL 18) on top of historical `0001` through `0003`, and the HTTP journeys passed there with the existing runtime role. This does not change the production recommendation above.
 
 ## Not started
 

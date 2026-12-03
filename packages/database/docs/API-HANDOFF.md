@@ -45,14 +45,17 @@ Organization and access commands, added by `0004-identity-organizations`:
 |---|---|---|---|
 | Establish organization | `becomuna_auth.establish_organization` | `establish_organization` | organization id |
 | Establish operation, site, space, network, tag | `establish_operation`, `establish_site`, `establish_space`, `establish_network`, `establish_tag` | `manage_organization` | resource id |
-| Invite, bind, accept, revoke, assign role | `invite_staff`, `bind_staff_identity`, `accept_role_assignment`, `revoke_role_assignment`, `assign_role` | manager, or the invited person for acceptance | assignment or identity id |
+| Invite, bind, accept, revoke, assign role | `invite_staff`, `bind_staff_identity`, `accept_role_assignment`, `revoke_role_assignment`, `assign_role` | `manage_organization` covering the target scope; acceptance is the invited person; binding requires an effective or pending covered assignment | assignment or identity id |
 | Propose, accept, revoke affiliation | `propose_affiliation`, `accept_affiliation`, `revoke_affiliation` | manager of the relevant organization | relationship id |
 | Assign or remove tag | `assign_tag`, `remove_tag` | `manage_organization` | entity-tag id |
 | Set channel choice | `set_channel_choice` | own person | preference id |
-| Set account status | `set_account_status` | `manage_organization`, not self | person and requested status |
-| Revoke guardian authority | `revoke_guardian_authority` | verifying person | authority id |
+| Suspend organizational access | `suspend_organization_access` | `manage_organization` covering the person's assignments; not self | person and organization |
+| Restore organizational access | `restore_organization_access` | covered manager | refused; assign a new role |
+| Set global account status | `set_account_status` | `administer_accounts`, not self | person and requested status |
+| Establish or revoke guardian authority | `establish_guardian_authority`, `revoke_guardian_authority` | covered manager, or the verifying person for revocation | authority id |
+| Upsert person-operation profile | `upsert_person_operation_profile` | manager of the operation or a linked site | profile id |
 
-Tags and affiliations do not grant role permissions. Reads include `list_organizations`, `get_organization`, `list_operations`, `list_sites`, `list_spaces`, `list_people`, `list_role_assignments`, `list_networks`, `list_affiliations`, `list_tags`, `list_records`, `list_channel_choices`, `organization_account`, and `my_guardian_authorities`.
+An organization-wide permission requires an organization-scoped assignment. Operation, site, network, and class assignments stay inside `scope_covers`. Tags and affiliations do not grant role permissions. Reads include `list_organizations`, `get_organization`, `list_operations`, `list_sites`, `list_spaces`, `list_people`, `list_role_assignments`, `list_networks`, `list_affiliations`, `list_tags`, `list_records`, `list_channel_choices`, `organization_account`, `my_guardian_authorities`, and `list_person_operation_profiles`. Directory reads return only covered rows.
 
 The database owns state transitions, uniqueness, immutable evidence, balance, capacity and
 expected-head constraints. The API owns IdP/OIDC verification, provider verification, provider

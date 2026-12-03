@@ -57,6 +57,49 @@ const IDS = {
   entityTag: 'f2000000-0000-4000-8000-000000000024',
   choice: 'f2000000-0000-4000-8000-000000000025',
   crossAssignment: 'f2000000-0000-4000-8000-000000000026',
+  operationB: 'f2000000-0000-4000-8000-000000000030',
+  siteB: 'f2000000-0000-4000-8000-000000000031',
+  eastRegistrarAssignment: 'f2000000-0000-4000-8000-000000000032',
+  eastRegistrar: 'f2000000-0000-4000-8000-000000000033',
+  eastRegistrarAccount: 'f2000000-0000-4000-8000-000000000034',
+  eastRegistrarGrant: 'f2000000-0000-4000-8000-000000000035',
+  eastRegistrarContact: 'f2000000-0000-4000-8000-000000000036',
+  eastRegistrarIdentity: 'f2000000-0000-4000-8000-000000000037',
+  siteLeaderAssignment: 'f2000000-0000-4000-8000-000000000038',
+  siteLeader: 'f2000000-0000-4000-8000-000000000039',
+  siteLeaderAccount: 'f2000000-0000-4000-8000-00000000003a',
+  siteLeaderGrant: 'f2000000-0000-4000-8000-00000000003b',
+  siteLeaderContact: 'f2000000-0000-4000-8000-00000000003c',
+  siteLeaderIdentity: 'f2000000-0000-4000-8000-00000000003d',
+  learnerAssignment: 'f2000000-0000-4000-8000-000000000040',
+  learner: 'f2000000-0000-4000-8000-000000000041',
+  learnerAccount: 'f2000000-0000-4000-8000-000000000042',
+  learnerGrant: 'f2000000-0000-4000-8000-000000000043',
+  learnerContact: 'f2000000-0000-4000-8000-000000000044',
+  guardianAssignment: 'f2000000-0000-4000-8000-000000000046',
+  guardian: 'f2000000-0000-4000-8000-000000000047',
+  guardianAccount: 'f2000000-0000-4000-8000-000000000048',
+  guardianGrant: 'f2000000-0000-4000-8000-000000000049',
+  guardianContact: 'f2000000-0000-4000-8000-00000000004a',
+  guardianAuthority: 'f2000000-0000-4000-8000-00000000004c',
+  profile: 'f2000000-0000-4000-8000-00000000004d',
+  facilitatorAssignment: 'f2000000-0000-4000-8000-000000000050',
+  facilitator: 'f2000000-0000-4000-8000-000000000051',
+  facilitatorAccount: 'f2000000-0000-4000-8000-000000000052',
+  facilitatorGrant: 'f2000000-0000-4000-8000-000000000053',
+  facilitatorContact: 'f2000000-0000-4000-8000-000000000054',
+  partnerAssignment: 'f2000000-0000-4000-8000-000000000056',
+  partner: 'f2000000-0000-4000-8000-000000000057',
+  partnerAccount: 'f2000000-0000-4000-8000-000000000058',
+  partnerGrant: 'f2000000-0000-4000-8000-000000000059',
+  partnerContact: 'f2000000-0000-4000-8000-00000000005a',
+  classRef: 'f2000000-0000-4000-8000-000000000061',
+  classTeacherAssignment: 'f2000000-0000-4000-8000-000000000062',
+  classTeacher: 'f2000000-0000-4000-8000-000000000063',
+  classTeacherAccount: 'f2000000-0000-4000-8000-000000000064',
+  classTeacherGrant: 'f2000000-0000-4000-8000-000000000065',
+  classTeacherContact: 'f2000000-0000-4000-8000-000000000066',
+  harborClass: 'f1000000-0000-4000-8000-000000000030',
 } as const;
 
 function assertDisposable(name: string): void {
@@ -118,17 +161,18 @@ function resetDatabase(): void {
     },
     stdio: 'inherit',
   });
-  psql(
-    DATABASE,
-    `DO $$ BEGIN
+  const runtimeSql = process.env['BECOMUNA_RUNTIME_URL']
+    ? `GRANT becomuna_app TO becomuna_api_runtime;
+       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`
+    : `DO $$ BEGIN
        CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
          NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
      EXCEPTION WHEN duplicate_object THEN
        ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
      END $$;
      GRANT becomuna_app TO becomuna_api_runtime;
-     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
-  );
+     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`;
+  psql(DATABASE, runtimeSql);
   psql(DATABASE, '', seed);
 }
 
@@ -821,7 +865,7 @@ void test(
           (row) => text(row, 'assignmentId') === IDS.teacherAssignment,
         );
         assert.equal(text(teacherRow, 'state'), 'revoked');
-        const disabled = await client.POST(
+        const suspended = await client.POST(
           '/api/v1/organizations/{organizationId}/accounts/{personId}/disable',
           {
             params: {
@@ -829,15 +873,22 @@ void test(
             },
           },
         );
-        assert.equal(disabled.response.status, 200);
-        assert.equal(text(disabled.data, 'status'), 'disabled');
-        assert.equal('token' in (disabled.data ?? {}), false);
-        const blocked = await client.POST('/api/v1/auth/sessions', {
-          body: { idToken: await sign('registrar-invited') },
-        });
-        assert.equal(blocked.response.status, 403);
+        assert.equal(suspended.response.status, 200);
+        assert.equal(text(suspended.data, 'access'), 'suspended');
+        assert.equal(text(suspended.data, 'accountStatus'), 'active');
+        assert.equal('token' in (suspended.data ?? {}), false);
+        const stillActive = await signIn('registrar-invited');
+        assert.equal(stillActive?.personId, IDS.registrar);
+        const hidden = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: { path: { organizationId: IDS.org } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        assert.equal(hidden.response.status, 404);
         await signIn('staff-a');
-        const enabled = await client.POST(
+        const restore = await client.POST(
           '/api/v1/organizations/{organizationId}/accounts/{personId}/enable',
           {
             params: {
@@ -845,8 +896,34 @@ void test(
             },
           },
         );
-        assert.equal(enabled.response.status, 200);
-        assert.equal(text(enabled.data, 'status'), 'active');
+        assert.equal(restore.response.status, 422);
+        assert.equal(
+          becomunaError(restore.error)?.code,
+          'invalid_precondition',
+        );
+        const globallyDisabled = await client.POST(
+          '/api/v1/account-administration/{personId}/status',
+          {
+            params: { path: { personId: IDS.registrar } },
+            body: { status: 'disabled' },
+          },
+        );
+        assert.equal(globallyDisabled.response.status, 200);
+        assert.equal(text(globallyDisabled.data, 'status'), 'disabled');
+        const blocked = await client.POST('/api/v1/auth/sessions', {
+          body: { idToken: await sign('registrar-invited') },
+        });
+        assert.equal(blocked.response.status, 403);
+        await signIn('staff-a');
+        const globallyEnabled = await client.POST(
+          '/api/v1/account-administration/{personId}/status',
+          {
+            params: { path: { personId: IDS.registrar } },
+            body: { status: 'active' },
+          },
+        );
+        assert.equal(globallyEnabled.response.status, 200);
+        assert.equal(text(globallyEnabled.data, 'status'), 'active');
         const restored = await signIn('registrar-invited');
         assert.equal(restored?.personId, IDS.registrar);
         const stored = psql(
@@ -854,6 +931,525 @@ void test(
           `SELECT status FROM accounts WHERE id = '${IDS.registrarAccount}'`,
         ).trim();
         assert.equal(stored, 'active');
+      });
+
+      await test('WS01-06 scoped authority, personas, profiles, and guardian establishment', async () => {
+        await signIn('staff-a');
+        const secondOperation = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.operationB,
+              name: 'East Learning',
+              kind: 'community_learning',
+            },
+          },
+        );
+        assert.equal(secondOperation.response.status, 201);
+        const secondSite = await client.POST(
+          '/api/v1/organizations/{organizationId}/sites',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.siteB,
+              operationId: IDS.operationB,
+              name: 'East Room',
+              kind: 'physical',
+              timezone: 'America/Los_Angeles',
+            },
+          },
+        );
+        assert.equal(secondSite.response.status, 201);
+        const northTeacher = 'f2000000-0000-4000-8000-000000000071';
+        const northRegistrar = 'f2000000-0000-4000-8000-000000000077';
+        const invite = (body: Record<string, string>) =>
+          client.POST('/api/v1/organizations/{organizationId}/invitations', {
+            params: { path: { organizationId: IDS.org } },
+            body: body as never,
+          });
+        assert.equal(
+          (
+            await invite({
+              assignmentId: 'f2000000-0000-4000-8000-000000000070',
+              personId: northTeacher,
+              accountId: 'f2000000-0000-4000-8000-000000000072',
+              grantId: 'f2000000-0000-4000-8000-000000000073',
+              contactId: 'f2000000-0000-4000-8000-000000000074',
+              givenName: 'Tess',
+              familyName: 'North',
+              email: 'tess.north@example.test',
+              roleCode: 'teacher',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            })
+          ).response.status,
+          201,
+        );
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/identity-bindings',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: 'f2000000-0000-4000-8000-000000000075',
+              personId: northTeacher,
+              issuer: ISSUER,
+              subject: 'north-teacher',
+            },
+          },
+        );
+        await signIn('north-teacher');
+        await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          {
+            params: {
+              path: { assignmentId: 'f2000000-0000-4000-8000-000000000070' },
+            },
+          },
+        );
+        await signIn('staff-a');
+        assert.equal(
+          (
+            await invite({
+              assignmentId: 'f2000000-0000-4000-8000-000000000076',
+              personId: northRegistrar,
+              accountId: 'f2000000-0000-4000-8000-000000000078',
+              grantId: 'f2000000-0000-4000-8000-000000000079',
+              contactId: 'f2000000-0000-4000-8000-00000000007a',
+              givenName: 'Ren',
+              familyName: 'North',
+              email: 'ren.north@example.test',
+              roleCode: 'registrar',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            })
+          ).response.status,
+          201,
+        );
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/identity-bindings',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: 'f2000000-0000-4000-8000-00000000007b',
+              personId: northRegistrar,
+              issuer: ISSUER,
+              subject: 'north-registrar',
+            },
+          },
+        );
+        await signIn('north-registrar');
+        await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          {
+            params: {
+              path: { assignmentId: 'f2000000-0000-4000-8000-000000000076' },
+            },
+          },
+        );
+        await signIn('staff-a');
+        assert.equal(
+          (
+            await invite({
+              assignmentId: IDS.eastRegistrarAssignment,
+              personId: IDS.eastRegistrar,
+              accountId: IDS.eastRegistrarAccount,
+              grantId: IDS.eastRegistrarGrant,
+              contactId: IDS.eastRegistrarContact,
+              givenName: 'Eden',
+              familyName: 'Registrar',
+              email: 'eden.registrar@example.test',
+              roleCode: 'registrar',
+              scopeKind: 'operation',
+              scopeId: IDS.operationB,
+            })
+          ).response.status,
+          201,
+        );
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/identity-bindings',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.eastRegistrarIdentity,
+              personId: IDS.eastRegistrar,
+              issuer: ISSUER,
+              subject: 'east-registrar',
+            },
+          },
+        );
+        await signIn('east-registrar');
+        await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          {
+            params: { path: { assignmentId: IDS.eastRegistrarAssignment } },
+          },
+        );
+        const eastPeople = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: { path: { organizationId: IDS.org } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        const eastIds = (eastPeople.data?.items ?? []).map((row) =>
+          text(row, 'personId'),
+        );
+        assert.equal(eastIds.includes(IDS.eastRegistrar), true);
+        assert.equal(eastIds.includes(northTeacher), false);
+        const eastOperations = await client.GET(
+          '/api/v1/organizations/{organizationId}/operations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        const operationIds = (eastOperations.data?.items ?? []).map((row) =>
+          text(row, 'id'),
+        );
+        assert.deepEqual(operationIds, [IDS.operationB]);
+
+        await signIn('north-registrar', IDS.org);
+        const westPeople = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        const westIds = (westPeople.data?.items ?? []).map((row) =>
+          text(row, 'personId'),
+        );
+        assert.equal(westIds.includes(northTeacher), true);
+        assert.equal(westIds.includes(IDS.eastRegistrar), false);
+        const named = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { name: 'Tess', roleCode: 'teacher' },
+            },
+          },
+        );
+        assert.deepEqual(
+          (named.data?.items ?? []).map((row) => text(row, 'personId')),
+          [northTeacher],
+        );
+
+        await signIn('staff-a');
+        assert.equal(
+          (
+            await invite({
+              assignmentId: IDS.siteLeaderAssignment,
+              personId: IDS.siteLeader,
+              accountId: IDS.siteLeaderAccount,
+              grantId: IDS.siteLeaderGrant,
+              contactId: IDS.siteLeaderContact,
+              givenName: 'Lea',
+              familyName: 'Leader',
+              email: 'lea.leader@example.test',
+              roleCode: 'site_leader',
+              scopeKind: 'site',
+              scopeId: IDS.site,
+            })
+          ).response.status,
+          201,
+        );
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/identity-bindings',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: IDS.siteLeaderIdentity,
+              personId: IDS.siteLeader,
+              issuer: ISSUER,
+              subject: 'site-leader',
+            },
+          },
+        );
+        assert.equal(
+          (
+            await invite({
+              assignmentId: IDS.learnerAssignment,
+              personId: IDS.learner,
+              accountId: IDS.learnerAccount,
+              grantId: IDS.learnerGrant,
+              contactId: IDS.learnerContact,
+              givenName: 'Len',
+              familyName: 'Learner',
+              email: 'len.learner@example.test',
+              roleCode: 'learner',
+              scopeKind: 'site',
+              scopeId: IDS.siteB,
+            })
+          ).response.status,
+          201,
+        );
+        await signIn('site-leader');
+        await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          {
+            params: { path: { assignmentId: IDS.siteLeaderAssignment } },
+          },
+        );
+        const leaderPeople = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: { path: { organizationId: IDS.org } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        const leaderIds = (leaderPeople.data?.items ?? []).map((row) =>
+          text(row, 'personId'),
+        );
+        assert.equal(leaderIds.includes(IDS.learner), false);
+        const outsideInvite = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+            body: {
+              assignmentId: 'f2000000-0000-4000-8000-0000000000e1',
+              personId: 'f2000000-0000-4000-8000-0000000000e2',
+              accountId: 'f2000000-0000-4000-8000-0000000000e3',
+              grantId: 'f2000000-0000-4000-8000-0000000000e4',
+              contactId: 'f2000000-0000-4000-8000-0000000000e5',
+              givenName: 'Out',
+              familyName: 'Side',
+              email: 'out.side@example.test',
+              roleCode: 'learner',
+              scopeKind: 'site',
+              scopeId: IDS.siteB,
+            },
+          },
+        );
+        assert.equal(outsideInvite.response.status, 404);
+
+        await signIn('staff-a');
+        assert.equal(
+          (
+            await invite({
+              assignmentId: IDS.guardianAssignment,
+              personId: IDS.guardian,
+              accountId: IDS.guardianAccount,
+              grantId: IDS.guardianGrant,
+              contactId: IDS.guardianContact,
+              givenName: 'Gia',
+              familyName: 'Guardian',
+              email: 'gia.guardian@example.test',
+              roleCode: 'guardian',
+              scopeKind: 'organization',
+              scopeId: IDS.org,
+            })
+          ).response.status,
+          201,
+        );
+        const authority = await client.POST(
+          '/api/v1/organizations/{organizationId}/guardian-authorities',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              authorityId: IDS.guardianAuthority,
+              guardianId: IDS.guardian,
+              dependentId: IDS.learner,
+              scope: { learning: true },
+            },
+            headers: { 'Idempotency-Key': IDS.guardianAuthority },
+          },
+        );
+        assert.equal(authority.response.status, 201);
+        assert.equal(text(authority.data, 'dependentId'), IDS.learner);
+        const profile = await client.PUT(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
+          {
+            params: {
+              path: {
+                organizationId: IDS.org,
+                operationId: IDS.operation,
+                profileId: IDS.profile,
+              },
+            },
+            body: {
+              personId: northTeacher,
+              displayName: 'Tess Teacher',
+              birthDate: '2014-04-02',
+              localIdentifier: 'NORTH-014',
+            },
+            headers: { 'Idempotency-Key': IDS.profile },
+          },
+        );
+        assert.equal(profile.response.status, 200);
+        assert.equal(text(profile.data, 'localIdentifier'), 'NORTH-014');
+        const managerProfiles = await client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles',
+          {
+            params: {
+              path: { organizationId: IDS.org, operationId: IDS.operation },
+            },
+          },
+        );
+        assert.equal(
+          text(managerProfiles.data?.items?.[0], 'birthDate'),
+          '2014-04-02',
+        );
+        await signIn('north-registrar', IDS.org);
+        const registrarProfiles = await client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles',
+          {
+            params: {
+              path: { organizationId: IDS.org, operationId: IDS.operation },
+            },
+          },
+        );
+        assert.equal(registrarProfiles.response.status, 200);
+        assert.equal(
+          text(registrarProfiles.data?.items?.[0], 'localIdentifier'),
+          'NORTH-014',
+        );
+        assert.equal(registrarProfiles.data?.items?.[0]?.['birthDate'], null);
+
+        await signIn('staff-a');
+        assert.equal(
+          (
+            await invite({
+              assignmentId: IDS.facilitatorAssignment,
+              personId: IDS.facilitator,
+              accountId: IDS.facilitatorAccount,
+              grantId: IDS.facilitatorGrant,
+              contactId: IDS.facilitatorContact,
+              givenName: 'Faye',
+              familyName: 'Facilitator',
+              email: 'faye.facilitator@example.test',
+              roleCode: 'room_facilitator',
+              scopeKind: 'site',
+              scopeId: IDS.site,
+            })
+          ).response.status,
+          201,
+        );
+        assert.equal(
+          (
+            await invite({
+              assignmentId: IDS.partnerAssignment,
+              personId: IDS.partner,
+              accountId: IDS.partnerAccount,
+              grantId: IDS.partnerGrant,
+              contactId: IDS.partnerContact,
+              givenName: 'Pat',
+              familyName: 'Partner',
+              email: 'pat.partner@example.test',
+              roleCode: 'partner_administrator',
+              scopeKind: 'organization',
+              scopeId: IDS.org,
+            })
+          ).response.status,
+          201,
+        );
+        const classTeacher = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            headers: { 'X-Becomuna-Organization': IDS.harbor },
+            body: {
+              assignmentId: IDS.classTeacherAssignment,
+              personId: IDS.classTeacher,
+              accountId: IDS.classTeacherAccount,
+              grantId: IDS.classTeacherGrant,
+              contactId: IDS.classTeacherContact,
+              givenName: 'Cora',
+              familyName: 'Class',
+              email: 'cora.class@example.test',
+              roleCode: 'teacher',
+              scopeKind: 'class',
+              scopeId: IDS.harborClass,
+            },
+          },
+        );
+        assert.equal(classTeacher.response.status, 201);
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/identity-bindings',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            headers: { 'X-Becomuna-Organization': IDS.harbor },
+            body: {
+              id: 'f2000000-0000-4000-8000-000000000067',
+              personId: IDS.classTeacher,
+              issuer: ISSUER,
+              subject: 'class-teacher',
+            },
+          },
+        );
+        await signIn('class-teacher');
+        await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          {
+            params: { path: { assignmentId: IDS.classTeacherAssignment } },
+          },
+        );
+        const classDirectory = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: { path: { organizationId: IDS.harbor } },
+            headers: { 'X-Becomuna-Organization': IDS.harbor },
+          },
+        );
+        assert.equal(classDirectory.response.status, 404);
+        await signIn('staff-a', IDS.harbor);
+        const harborPeople = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: {
+              path: { organizationId: IDS.harbor },
+              query: { roleCode: 'teacher' },
+            },
+            headers: { 'X-Becomuna-Organization': IDS.harbor },
+          },
+        );
+        assert.equal(
+          (harborPeople.data?.items ?? []).some(
+            (row) => text(row, 'personId') === IDS.classTeacher,
+          ),
+          true,
+        );
+
+        const revokedBind = await client.POST(
+          '/api/v1/organizations/{organizationId}/identity-bindings',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              id: 'f2000000-0000-4000-8000-0000000000e6',
+              personId: IDS.teacher,
+              issuer: ISSUER,
+              subject: 'teacher-revoked-again',
+            },
+          },
+        );
+        assert.equal(revokedBind.response.status, 404);
+
+        await signIn('outsider', IDS.fields);
+        const foreignSuspend = await client.POST(
+          '/api/v1/organizations/{organizationId}/accounts/{personId}/disable',
+          {
+            params: {
+              path: { organizationId: IDS.org, personId: IDS.eastRegistrar },
+            },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        assert.equal(foreignSuspend.response.status, 404);
+        const foreignDisable = await client.POST(
+          '/api/v1/account-administration/{personId}/status',
+          {
+            params: { path: { personId: IDS.eastRegistrar } },
+            body: { status: 'disabled' },
+            headers: { 'X-Becomuna-Organization': IDS.fields },
+          },
+        );
+        assert.equal(foreignDisable.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT status FROM accounts WHERE id = '${IDS.eastRegistrarAccount}'`,
+          ).trim(),
+          'active',
+        );
       });
     } finally {
       await app.close();

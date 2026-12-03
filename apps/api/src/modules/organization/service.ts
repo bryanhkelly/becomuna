@@ -520,7 +520,12 @@ export function createOrganizationService(database: Database) {
       credential: string,
       organizationId: string,
       header: string | undefined,
-      query: { limit?: number; cursor?: string },
+      query: {
+        limit?: number;
+        cursor?: string;
+        roleCode?: string;
+        name?: string;
+      },
     ) {
       assertOrganization(header, organizationId);
       const paging = pageQuery(query);
@@ -535,6 +540,8 @@ export function createOrganizationService(database: Database) {
             organizationId,
             paging.limit,
             paging.after,
+            query.roleCode ?? null,
+            query.name ?? null,
           );
           const page = pageOf(
             rows.rows,
@@ -957,14 +964,70 @@ export function createOrganizationService(database: Database) {
       );
     },
 
-    async setAccountStatus(
+    async suspendAccess(
       credential: string,
       organizationId: string,
       personId: string,
       header: string | undefined,
-      status: 'active' | 'disabled',
     ) {
       assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.suspendOrganizationAccess(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            personId,
+          });
+          const row = one(rows.rows);
+          return {
+            personId: row.person_id,
+            organizationId: row.organization_id,
+            access: row.access,
+            accountStatus: row.account_status,
+          };
+        },
+      );
+    },
+
+    async restoreAccess(
+      credential: string,
+      organizationId: string,
+      personId: string,
+      header: string | undefined,
+    ) {
+      assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.restoreOrganizationAccess(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            organizationId,
+            personId,
+          });
+          const row = one(rows.rows);
+          return {
+            personId: row.person_id,
+            organizationId: row.organization_id,
+            access: row.access,
+          };
+        },
+      );
+    },
+
+    async setGlobalAccountStatus(
+      credential: string,
+      personId: string,
+      status: 'active' | 'disabled',
+    ) {
       return withPrincipal(
         database,
         credential,
@@ -974,7 +1037,7 @@ export function createOrganizationService(database: Database) {
           const rows = await repository.setAccountStatus(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
-            organizationId,
+            organizationId: personId,
             personId,
             status,
           });
@@ -986,6 +1049,121 @@ export function createOrganizationService(database: Database) {
           };
         },
       );
+    },
+
+    async establishGuardian(
+      credential: string,
+      organizationId: string,
+      header: string | undefined,
+      body: {
+        authorityId: string;
+        guardianId: string;
+        dependentId: string;
+        scope: Record<string, unknown>;
+      },
+    ) {
+      assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.establishGuardianAuthority(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            authorityId: body.authorityId,
+            organizationId,
+            guardianId: body.guardianId,
+            dependentId: body.dependentId,
+            scope: body.scope,
+          });
+          const row = one(rows.rows);
+          return {
+            authorityId: row.authority_id,
+            guardianId: row.guardian_id,
+            dependentId: row.dependent_id,
+            scope: row.scope,
+          };
+        },
+      );
+    },
+
+    async upsertProfile(
+      credential: string,
+      organizationId: string,
+      operationId: string,
+      profileId: string,
+      header: string | undefined,
+      body: {
+        personId: string;
+        displayName: string;
+        birthDate?: string;
+        localIdentifier?: string;
+      },
+    ) {
+      assertOrganization(header, organizationId);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const rows = await repository.upsertPersonOperationProfile(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            profileId,
+            organizationId,
+            operationId,
+            personId: body.personId,
+            displayName: body.displayName,
+            birthDate: body.birthDate ?? null,
+            localIdentifier: body.localIdentifier ?? null,
+          });
+          const row = one(rows.rows);
+          return {
+            id: row.id,
+            personId: row.person_id,
+            operationId: row.operation_id,
+            displayName: row.display_name,
+            localIdentifier: row.local_identifier,
+          };
+        },
+      );
+    },
+
+    async listProfiles(
+      credential: string,
+      organizationId: string,
+      operationId: string,
+      header: string | undefined,
+      query: { limit?: number; cursor?: string },
+    ) {
+      assertOrganization(header, organizationId);
+      const paging = pageQuery(query);
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.listPersonOperationProfiles(
+          sql,
+          organizationId,
+          operationId,
+          paging.limit,
+          paging.after,
+        );
+        const page = pageOf(rows.rows, paging.pageLimit, (row) => row.id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.id,
+            personId: row.person_id,
+            operationId: row.operation_id,
+            displayName: row.display_name,
+            birthDate: row.birth_date
+              ? new Date(row.birth_date).toISOString().slice(0, 10)
+              : null,
+            localIdentifier: row.local_identifier,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
     },
   };
 }

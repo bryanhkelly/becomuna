@@ -36,6 +36,29 @@ const writeErrors = {
   422: errorSchema,
 } as const;
 
+const personaRoles = [
+  'teacher',
+  'registrar',
+  'room_facilitator',
+  'site_leader',
+  'learner',
+  'guardian',
+  'partner_administrator',
+] as const;
+
+const assignmentRoles = [
+  ...personaRoles,
+  'organization_administrator',
+] as const;
+
+const scopeKinds = [
+  'organization',
+  'operation',
+  'site',
+  'network',
+  'class',
+] as const;
+
 const organizationParams = {
   type: 'object',
   additionalProperties: false,
@@ -350,10 +373,10 @@ export function registerOrganizationRoutes(
             givenName: { type: 'string', minLength: 1, maxLength: 80 },
             familyName: { type: 'string', minLength: 1, maxLength: 80 },
             email: { type: 'string', minLength: 3, maxLength: 200 },
-            roleCode: { type: 'string', enum: ['teacher', 'registrar'] },
+            roleCode: { type: 'string', enum: [...personaRoles] },
             scopeKind: {
               type: 'string',
-              enum: ['organization', 'operation', 'site'],
+              enum: [...scopeKinds],
             },
             scopeId: uuidSchema,
           },
@@ -513,13 +536,10 @@ export function registerOrganizationRoutes(
           properties: {
             assignmentId: uuidSchema,
             personId: uuidSchema,
-            roleCode: {
-              type: 'string',
-              enum: ['teacher', 'registrar', 'organization_administrator'],
-            },
+            roleCode: { type: 'string', enum: [...assignmentRoles] },
             scopeKind: {
               type: 'string',
-              enum: ['organization', 'operation', 'site'],
+              enum: [...scopeKinds],
             },
             scopeId: uuidSchema,
           },
@@ -560,7 +580,16 @@ export function registerOrganizationRoutes(
         tags: ['Organization'],
         security: [{ bearerAuth: [] }],
         params: organizationParams,
-        querystring: pageQuerySchema,
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+            roleCode: { type: 'string', maxLength: 80 },
+            name: { type: 'string', maxLength: 80 },
+          },
+        },
         response: { 200: collection, ...readErrors },
       },
     },
@@ -569,7 +598,12 @@ export function registerOrganizationRoutes(
         credential(request),
         organizationId(request),
         selectedOrganization(request),
-        request.query as { limit?: number; cursor?: string },
+        request.query as {
+          limit?: number;
+          cursor?: string;
+          roleCode?: string;
+          name?: string;
+        },
       ),
   );
 
@@ -1026,12 +1060,11 @@ export function registerOrganizationRoutes(
         organizationId: string;
         personId: string;
       };
-      return service.setAccountStatus(
+      return service.suspendAccess(
         credential(request),
         params.organizationId,
         params.personId,
         selectedOrganization(request),
-        'disabled',
       );
     },
   );
@@ -1060,12 +1093,188 @@ export function registerOrganizationRoutes(
         organizationId: string;
         personId: string;
       };
-      return service.setAccountStatus(
+      return service.restoreAccess(
         credential(request),
         params.organizationId,
         params.personId,
         selectedOrganization(request),
-        'active',
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/account-administration/:personId/status',
+    {
+      schema: {
+        operationId: 'setGlobalAccountStatus',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId'],
+          properties: { personId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['status'],
+          properties: {
+            status: { type: 'string', enum: ['active', 'disabled'] },
+          },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { personId: string };
+      const body = request.body as { status: 'active' | 'disabled' };
+      return service.setGlobalAccountStatus(
+        credential(request),
+        params.personId,
+        body.status,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/guardian-authorities',
+    {
+      schema: {
+        operationId: 'establishGuardianAuthority',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: organizationParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['authorityId', 'guardianId', 'dependentId', 'scope'],
+          properties: {
+            authorityId: uuidSchema,
+            guardianId: uuidSchema,
+            dependentId: uuidSchema,
+            scope: { type: 'object', additionalProperties: true },
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          ...writeErrors,
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        authorityId: string;
+        guardianId: string;
+        dependentId: string;
+        scope: Record<string, unknown>;
+      };
+      assertIdempotencyKey(request, body.authorityId);
+      return reply
+        .status(201)
+        .send(
+          await service.establishGuardian(
+            credential(request),
+            organizationId(request),
+            selectedOrganization(request),
+            body,
+          ),
+        );
+    },
+  );
+
+  app.put(
+    '/api/v1/organizations/:organizationId/operations/:operationId/profiles/:profileId',
+    {
+      schema: {
+        operationId: 'upsertPersonOperationProfile',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'operationId', 'profileId'],
+          properties: {
+            organizationId: uuidSchema,
+            operationId: uuidSchema,
+            profileId: uuidSchema,
+          },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['personId', 'displayName'],
+          properties: {
+            personId: uuidSchema,
+            displayName: { type: 'string', minLength: 1, maxLength: 200 },
+            birthDate: { type: 'string', format: 'date' },
+            localIdentifier: { type: 'string', maxLength: 80 },
+          },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          ...writeErrors,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        operationId: string;
+        profileId: string;
+      };
+      const body = request.body as {
+        personId: string;
+        displayName: string;
+        birthDate?: string;
+        localIdentifier?: string;
+      };
+      assertIdempotencyKey(request, params.profileId);
+      return service.upsertProfile(
+        credential(request),
+        params.organizationId,
+        params.operationId,
+        params.profileId,
+        selectedOrganization(request),
+        body,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/operations/:operationId/profiles',
+    {
+      schema: {
+        operationId: 'listPersonOperationProfiles',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'operationId'],
+          properties: {
+            organizationId: uuidSchema,
+            operationId: uuidSchema,
+          },
+        },
+        querystring: pageQuerySchema,
+        response: { 200: collection, ...readErrors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        operationId: string;
+      };
+      return service.listProfiles(
+        credential(request),
+        params.organizationId,
+        params.operationId,
+        selectedOrganization(request),
+        request.query as { limit?: number; cursor?: string },
       );
     },
   );

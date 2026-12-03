@@ -448,12 +448,14 @@ export function listPeople(
   organizationId: string,
   limit: number,
   after: string | null,
+  roleCode: string | null,
+  name: string | null,
 ) {
   return sql.query<PersonRow>(
     `SELECT assignment_id, person_id, given_name, family_name, role_code,
             scope_kind, scope_id, valid_from, valid_to
-     FROM becomuna_auth.list_people($1, $2, $3)`,
-    [organizationId, limit, after],
+     FROM becomuna_auth.list_people($1, $2, $3, $4, $5)`,
+    [organizationId, limit, after, roleCode, name],
   );
 }
 
@@ -708,6 +710,143 @@ export function organizationAccount(
     `SELECT person_id, account_id, status
      FROM becomuna_auth.organization_account($1, $2)`,
     [organizationId, personId],
+  );
+}
+
+export function suspendOrganizationAccess(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    personId: string;
+  },
+) {
+  return sql.query<{
+    person_id: string;
+    organization_id: string;
+    access: string;
+    account_status: string;
+  }>(
+    `SELECT person_id, organization_id, access, account_status
+     FROM becomuna_auth.suspend_organization_access($1, $2, $3, $4)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.personId,
+    ],
+  );
+}
+
+export function restoreOrganizationAccess(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    personId: string;
+  },
+) {
+  return sql.query<{
+    person_id: string;
+    organization_id: string;
+    access: string;
+  }>(
+    `SELECT person_id, organization_id, access
+     FROM becomuna_auth.restore_organization_access($1, $2, $3, $4)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.organizationId,
+      input.personId,
+    ],
+  );
+}
+
+export function establishGuardianAuthority(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    authorityId: string;
+    organizationId: string;
+    guardianId: string;
+    dependentId: string;
+    scope: Record<string, unknown>;
+  },
+) {
+  return sql.query<{
+    authority_id: string;
+    guardian_id: string;
+    dependent_id: string;
+    scope: Record<string, unknown>;
+  }>(
+    `SELECT authority_id, guardian_id, dependent_id, scope
+     FROM becomuna_auth.establish_guardian_authority($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.authorityId,
+      input.organizationId,
+      input.guardianId,
+      input.dependentId,
+      JSON.stringify(input.scope),
+    ],
+  );
+}
+
+export function upsertPersonOperationProfile(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    profileId: string;
+    organizationId: string;
+    operationId: string;
+    personId: string;
+    displayName: string;
+    birthDate: string | null;
+    localIdentifier: string | null;
+  },
+) {
+  return sql.query<{
+    id: string;
+    person_id: string;
+    operation_id: string;
+    display_name: string;
+    local_identifier: string | null;
+  }>(
+    `SELECT id, person_id, operation_id, display_name, local_identifier
+     FROM becomuna_auth.upsert_person_operation_profile($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.profileId,
+      input.organizationId,
+      input.operationId,
+      input.personId,
+      input.displayName,
+      input.birthDate,
+      input.localIdentifier,
+    ],
+  );
+}
+
+export function listPersonOperationProfiles(
+  sql: Sql,
+  organizationId: string,
+  operationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    id: string;
+    person_id: string;
+    operation_id: string;
+    display_name: string;
+    birth_date: string | null;
+    local_identifier: string | null;
+  }>(
+    `SELECT id, person_id, operation_id, display_name, birth_date, local_identifier
+     FROM becomuna_auth.list_person_operation_profiles($1, $2, $3, $4)`,
+    [organizationId, operationId, limit, after],
   );
 }
 

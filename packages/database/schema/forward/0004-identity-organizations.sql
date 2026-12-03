@@ -52,8 +52,87 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
     FROM role_assignments ra
     JOIN role_permissions rp ON rp.role_id = ra.role_id
     JOIN permissions perm ON perm.id = rp.permission_id
+    JOIN entity_refs scope ON scope.id = ra.scope_id
     WHERE ra.person_id = becomuna_auth.actor()
       AND perm.code = p_permission
+      AND ra.revoked_at IS NULL
+      AND ra.valid_from <= now()
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND scope.kind = 'organization'
+      AND scope.organization_id = p_organization
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.scope_covers(p_authority uuid, p_target uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM entity_refs authority
+    JOIN entity_refs target ON target.id = p_target
+    LEFT JOIN classes target_class ON target_class.id = target.class_id
+    LEFT JOIN deployments class_deployment ON class_deployment.id = target_class.deployment_id
+    LEFT JOIN deployments target_deployment ON target_deployment.id = target.deployment_id
+    LEFT JOIN operation_sites site_link
+      ON site_link.site_id = target.site_id
+     AND site_link.valid_to IS NULL
+    WHERE authority.id = p_authority
+      AND (
+        authority.id = target.id
+        OR (
+          authority.kind = 'organization'
+          AND becomuna_auth.organization_of_ref(target.id) = authority.organization_id
+        )
+        OR (
+          authority.kind = 'operation'
+          AND (
+            target.operation_id = authority.operation_id
+            OR class_deployment.operation_id = authority.operation_id
+            OR target_deployment.operation_id = authority.operation_id
+            OR site_link.operation_id = authority.operation_id
+          )
+        )
+        OR (authority.kind = 'site' AND target.site_id = authority.site_id)
+        OR (authority.kind = 'network' AND target.network_id = authority.network_id)
+        OR (authority.kind = 'class' AND target.class_id = authority.class_id)
+      )
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.actor_covers(p_target uuid, p_permission text)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM role_assignments ra
+    JOIN role_permissions rp ON rp.role_id = ra.role_id
+    JOIN permissions perm ON perm.id = rp.permission_id
+    WHERE ra.person_id = becomuna_auth.actor()
+      AND perm.code = p_permission
+      AND ra.revoked_at IS NULL
+      AND ra.valid_from <= now()
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND becomuna_auth.scope_covers(ra.scope_id, p_target)
+  )
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.actor_reads_scope(p_target uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT becomuna_auth.actor_covers(p_target, 'read_directory')
+      OR becomuna_auth.actor_covers(p_target, 'manage_organization')
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.actor_has_any_directory(p_organization uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM role_assignments ra
+    JOIN role_permissions rp ON rp.role_id = ra.role_id
+    JOIN permissions perm ON perm.id = rp.permission_id
+    WHERE ra.person_id = becomuna_auth.actor()
+      AND perm.code IN ('read_directory', 'manage_organization')
       AND ra.revoked_at IS NULL
       AND ra.valid_from <= now()
       AND (ra.valid_to IS NULL OR ra.valid_to > now())
@@ -105,10 +184,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.require_directory(p_organization uuid)
 RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
 BEGIN
-  IF NOT (
-    becomuna_auth.actor_has_organization_permission(p_organization, 'read_directory')
-    OR becomuna_auth.actor_has_organization_permission(p_organization, 'manage_organization')
-  ) THEN
+  IF NOT becomuna_auth.actor_has_any_directory(p_organization) THEN
     RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
   END IF;
 END $$;
@@ -153,6 +229,16 @@ BEGIN
       RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
     END IF;
     SELECT id INTO ref FROM entity_refs WHERE network_id = p_id AND kind = 'network';
+  ELSIF p_kind = 'class' THEN
+    SELECT class_operation.operator_id INTO owner
+      FROM classes class_row
+      JOIN deployments class_deployment ON class_deployment.id = class_row.deployment_id
+      JOIN operations class_operation ON class_operation.id = class_deployment.operation_id
+     WHERE class_row.id = p_id;
+    IF owner IS DISTINCT FROM p_organization THEN
+      RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    SELECT id INTO ref FROM entity_refs WHERE class_id = p_id AND kind = 'class';
   ELSE
     RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
   END IF;
@@ -176,16 +262,63 @@ BEGIN
     PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_directory');
     RETURN role_id;
   END IF;
+  IF p_code = 'partner_administrator' THEN
+    IF p_scope_kind IS DISTINCT FROM 'organization' THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('partner_administrator', 'Partner administrator');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_directory');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'coordinate_partner');
+    RETURN role_id;
+  END IF;
   IF p_code = 'registrar' THEN
+    IF p_scope_kind NOT IN ('organization', 'operation', 'site', 'network') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
     role_id := becomuna_auth.ensure_role('registrar', 'Registrar');
     PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_directory');
     RETURN role_id;
   END IF;
+  IF p_code = 'site_leader' THEN
+    IF p_scope_kind IS DISTINCT FROM 'site' THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('site_leader', 'Site leader');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'manage_organization');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'room_facilitator' THEN
+    IF p_scope_kind NOT IN ('operation', 'site') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('room_facilitator', 'Room facilitator');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'facilitate_room');
+    RETURN role_id;
+  END IF;
   IF p_code = 'teacher' THEN
+    IF p_scope_kind NOT IN ('operation', 'site', 'class') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
     SELECT id INTO role_id FROM roles WHERE code = 'teacher';
     IF role_id IS NULL THEN
       RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
     END IF;
+    RETURN role_id;
+  END IF;
+  IF p_code = 'learner' THEN
+    IF p_scope_kind NOT IN ('operation', 'site', 'class') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('learner', 'Learner');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'read_learner');
+    RETURN role_id;
+  END IF;
+  IF p_code = 'guardian' THEN
+    IF p_scope_kind NOT IN ('organization', 'operation') THEN
+      RAISE EXCEPTION 'scope is not valid' USING ERRCODE = 'check_violation';
+    END IF;
+    role_id := becomuna_auth.ensure_role('guardian', 'Guardian');
+    PERFORM becomuna_auth.ensure_role_permission(role_id, 'guardian_relationship');
     RETURN role_id;
   END IF;
   RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
@@ -499,17 +632,22 @@ DECLARE
   stored_scope uuid;
 BEGIN
   PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
-  PERFORM becomuna_auth.require_manager(p_organization);
   given := btrim(p_given_name);
   family := btrim(p_family_name);
   cleaned_email := lower(btrim(p_email));
   IF p_assignment IS NULL OR p_person IS NULL OR p_account IS NULL OR p_grant IS NULL OR p_contact IS NULL
      OR given IS NULL OR given = '' OR family IS NULL OR family = ''
      OR cleaned_email IS NULL OR cleaned_email !~ '^[^[:space:]@]+@[^[:space:]@]+$'
-     OR p_role_code NOT IN ('teacher', 'registrar') THEN
+     OR p_role_code NOT IN (
+       'teacher', 'registrar', 'room_facilitator', 'site_leader', 'learner',
+       'guardian', 'partner_administrator'
+     ) THEN
     RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
   END IF;
   scope_ref := becomuna_auth.resolve_scope_ref(p_organization, p_scope_kind, p_scope_id);
+  IF NOT becomuna_auth.actor_covers(scope_ref, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   role_id := becomuna_auth.staff_role(p_role_code, p_scope_kind);
   SELECT * INTO existing FROM role_assignments WHERE role_assignments.id = p_assignment;
   IF FOUND THEN
@@ -587,7 +725,6 @@ DECLARE
   cleaned_subject text;
 BEGIN
   PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
-  PERFORM becomuna_auth.require_manager(p_organization);
   cleaned_issuer := btrim(p_issuer);
   cleaned_subject := btrim(p_subject);
   IF p_identity IS NULL OR cleaned_issuer IS NULL OR cleaned_issuer = ''
@@ -597,7 +734,11 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM role_assignments ra
     WHERE ra.person_id = p_person
+      AND ra.revoked_at IS NULL
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND (ra.valid_from <= now() OR ra.valid_from = 'infinity'::timestamptz)
       AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
   ) THEN
     RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -702,7 +843,9 @@ BEGIN
     RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
   END IF;
   org_id := becomuna_auth.organization_of_ref(existing.scope_id);
-  PERFORM becomuna_auth.require_manager(org_id);
+  IF org_id IS NULL OR NOT becomuna_auth.actor_covers(existing.scope_id, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF existing.revoked_at IS NULL THEN
     UPDATE role_assignments SET revoked_at = clock_timestamp() WHERE id = existing.id
     RETURNING role_assignments.revoked_at INTO existing.revoked_at;
@@ -738,14 +881,19 @@ DECLARE
   scope_ref uuid;
 BEGIN
   PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
-  PERFORM becomuna_auth.require_manager(p_organization);
-  IF p_assignment IS NULL OR p_role_code NOT IN ('teacher', 'registrar', 'organization_administrator') THEN
+  IF p_assignment IS NULL OR p_role_code NOT IN (
+    'teacher', 'registrar', 'organization_administrator', 'partner_administrator',
+    'room_facilitator', 'site_leader', 'learner', 'guardian'
+  ) THEN
     RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM persons WHERE id = p_person AND status = 'active') THEN
     RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
   END IF;
   scope_ref := becomuna_auth.resolve_scope_ref(p_organization, p_scope_kind, p_scope_id);
+  IF NOT becomuna_auth.actor_covers(scope_ref, 'manage_organization') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   role_id := becomuna_auth.staff_role(p_role_code, p_scope_kind);
   SELECT * INTO existing FROM role_assignments WHERE role_assignments.id = p_assignment;
   IF FOUND THEN
@@ -782,10 +930,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
   SELECT org.id, org.name, org.status, ref.id
   FROM organizations org
   JOIN entity_refs ref ON ref.organization_id = org.id AND ref.kind = 'organization'
-  WHERE (
-    becomuna_auth.actor_has_organization_permission(org.id, 'read_directory')
-    OR becomuna_auth.actor_has_organization_permission(org.id, 'manage_organization')
-  )
+  WHERE becomuna_auth.actor_has_any_directory(org.id)
     AND (p_after IS NULL OR org.id > p_after)
   ORDER BY org.id
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100))
@@ -833,6 +978,7 @@ BEGIN
   FROM operations operation_row
   JOIN entity_refs ref ON ref.operation_id = operation_row.id AND ref.kind = 'operation'
   WHERE operation_row.operator_id = p_organization
+    AND becomuna_auth.actor_reads_scope(ref.id)
     AND (p_after IS NULL OR operation_row.id > p_after)
   ORDER BY operation_row.id
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
@@ -859,6 +1005,7 @@ BEGIN
   FROM sites site
   JOIN entity_refs ref ON ref.site_id = site.id AND ref.kind = 'site'
   WHERE site.owner_id = p_organization
+    AND becomuna_auth.actor_reads_scope(ref.id)
     AND (p_after IS NULL OR site.id > p_after)
   ORDER BY site.id
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
@@ -883,7 +1030,9 @@ BEGIN
   SELECT space.id, space.site_id, space.name, space.kind, space.status, space.capacity
   FROM spaces space
   JOIN sites site ON site.id = space.site_id
+  JOIN entity_refs ref ON ref.site_id = site.id AND ref.kind = 'site'
   WHERE site.owner_id = p_organization
+    AND becomuna_auth.actor_reads_scope(ref.id)
     AND (p_after IS NULL OR space.id > p_after)
   ORDER BY space.id
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
@@ -892,7 +1041,9 @@ END $$;
 CREATE OR REPLACE FUNCTION becomuna_auth.list_people(
   p_organization uuid,
   p_limit integer,
-  p_after uuid
+  p_after uuid,
+  p_role text DEFAULT NULL,
+  p_name text DEFAULT NULL
 ) RETURNS TABLE (
   assignment_id uuid,
   person_id uuid,
@@ -917,9 +1068,17 @@ BEGIN
   JOIN roles role_row ON role_row.id = ra.role_id
   JOIN entity_refs scope ON scope.id = ra.scope_id
   WHERE becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+    AND becomuna_auth.actor_reads_scope(ra.scope_id)
     AND ra.revoked_at IS NULL
     AND ra.valid_from <= now()
     AND (ra.valid_to IS NULL OR ra.valid_to > now())
+    AND (p_role IS NULL OR role_row.code = p_role)
+    AND (
+      p_name IS NULL
+      OR person.given_name ILIKE p_name || '%'
+      OR person.family_name ILIKE p_name || '%'
+      OR COALESCE(person.preferred_name, '') ILIKE p_name || '%'
+    )
     AND (p_after IS NULL OR ra.id > p_after)
   ORDER BY ra.id
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
@@ -962,6 +1121,7 @@ BEGIN
   JOIN roles role_row ON role_row.id = ra.role_id
   JOIN entity_refs scope ON scope.id = ra.scope_id
   WHERE becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+    AND becomuna_auth.actor_reads_scope(ra.scope_id)
     AND (p_after IS NULL OR ra.id > p_after)
   ORDER BY ra.id
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
@@ -1037,6 +1197,7 @@ BEGIN
   FROM networks network
   JOIN entity_refs ref ON ref.network_id = network.id AND ref.kind = 'network'
   WHERE network.owner_id = p_organization
+    AND becomuna_auth.actor_reads_scope(ref.id)
     AND (p_after IS NULL OR network.id > p_after)
   ORDER BY network.id
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
@@ -1279,6 +1440,10 @@ BEGIN
     becomuna_auth.organization_of_ref(relationship_row.source_id) = p_organization
     OR becomuna_auth.affiliation_target_organization(relationship_row.id) = p_organization
   )
+    AND (
+      becomuna_auth.actor_reads_scope(relationship_row.source_id)
+      OR becomuna_auth.actor_reads_scope(relationship_row.target_id)
+    )
     AND (p_after IS NULL OR relationship_row.id > p_after)
   ORDER BY relationship_row.id
   LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
@@ -1451,6 +1616,7 @@ BEGIN
   LEFT JOIN operations operation_row ON operation_row.id = ref.operation_id
   LEFT JOIN networks network ON network.id = ref.network_id
   WHERE becomuna_auth.organization_of_ref(ref.id) = p_organization
+    AND becomuna_auth.actor_reads_scope(ref.id)
     AND ref.kind IN ('organization', 'site', 'operation', 'network')
     AND (p_tag IS NULL OR EXISTS (
       SELECT 1 FROM entity_tags et WHERE et.entity_id = ref.id AND et.tag_id = p_tag
@@ -1559,7 +1725,11 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM role_assignments ra
     WHERE ra.person_id = p_person
+      AND ra.revoked_at IS NULL
+      AND ra.valid_from <= now()
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
       AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_reads_scope(ra.scope_id)
   ) THEN
     RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -1591,15 +1761,13 @@ DECLARE
   acct uuid;
 BEGIN
   actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
-  PERFORM becomuna_auth.require_manager(p_organization);
+  IF NOT becomuna_auth.actor_has_permission('administer_accounts') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
   IF p_status NOT IN ('active', 'disabled') OR p_person = actor_id THEN
     RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
   END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM role_assignments ra
-    WHERE ra.person_id = p_person
-      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
-  ) THEN
+  IF NOT EXISTS (SELECT 1 FROM persons WHERE id = p_person) THEN
     RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
   END IF;
   acct := becomuna_auth.account_for_person(p_person);
@@ -1673,9 +1841,284 @@ BEGIN
   RETURN NEXT;
 END $$;
 
+CREATE OR REPLACE FUNCTION becomuna_auth.suspend_organization_access(
+  p_session uuid,
+  p_digest text,
+  p_organization uuid,
+  p_person uuid
+) RETURNS TABLE (
+  person_id uuid,
+  organization_id uuid,
+  access text,
+  account_status text
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  acct uuid;
+  suspended integer;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF p_person = actor_id THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  UPDATE role_assignments
+     SET revoked_at = clock_timestamp()
+   WHERE role_assignments.person_id = p_person
+     AND role_assignments.revoked_at IS NULL
+     AND becomuna_auth.organization_of_ref(role_assignments.scope_id) = p_organization
+     AND becomuna_auth.actor_covers(role_assignments.scope_id, 'manage_organization');
+  GET DIAGNOSTICS suspended = ROW_COUNT;
+  IF suspended = 0 AND NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  acct := becomuna_auth.account_for_person(p_person);
+  person_id := p_person;
+  organization_id := p_organization;
+  access := 'suspended';
+  SELECT accounts.status INTO account_status FROM accounts WHERE id = acct;
+  RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.restore_organization_access(
+  p_session uuid,
+  p_digest text,
+  p_organization uuid,
+  p_person uuid
+) RETURNS TABLE (
+  person_id uuid,
+  organization_id uuid,
+  access text
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  IF NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RAISE EXCEPTION 'organizational access is restored by a new role assignment'
+    USING ERRCODE = 'check_violation';
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.establish_guardian_authority(
+  p_session uuid,
+  p_digest text,
+  p_authority uuid,
+  p_organization uuid,
+  p_guardian uuid,
+  p_dependent uuid,
+  p_scope jsonb
+) RETURNS TABLE (
+  authority_id uuid,
+  guardian_id uuid,
+  dependent_id uuid,
+  scope jsonb
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  existing guardian_authorities%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF p_authority IS NULL OR p_scope IS NULL OR p_guardian IS NULL OR p_dependent IS NULL
+     OR p_guardian = p_dependent THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM persons WHERE id = p_guardian AND status = 'active')
+     OR NOT EXISTS (SELECT 1 FROM persons WHERE id = p_dependent AND status = 'active') THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_dependent
+      AND ra.revoked_at IS NULL
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND (ra.valid_from <= now() OR ra.valid_from = 'infinity'::timestamptz)
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM guardian_authorities WHERE id = p_authority;
+  IF FOUND THEN
+    IF existing.guardian_id IS DISTINCT FROM p_guardian
+       OR existing.dependent_id IS DISTINCT FROM p_dependent
+       OR existing.scope IS DISTINCT FROM p_scope THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO guardian_authorities (
+      id, guardian_id, dependent_id, scope, verified_by, valid_from
+    ) VALUES (
+      p_authority, p_guardian, p_dependent, p_scope, actor_id, clock_timestamp()
+    );
+  END IF;
+  authority_id := p_authority;
+  guardian_id := p_guardian;
+  dependent_id := p_dependent;
+  scope := p_scope;
+  RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.upsert_person_operation_profile(
+  p_session uuid,
+  p_digest text,
+  p_profile uuid,
+  p_organization uuid,
+  p_operation uuid,
+  p_person uuid,
+  p_display_name text,
+  p_birth_date date,
+  p_local_identifier text
+) RETURNS TABLE (
+  id uuid,
+  person_id uuid,
+  operation_id uuid,
+  display_name text,
+  local_identifier text
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  existing person_operation_profiles%ROWTYPE;
+  operation_ref uuid;
+  cleaned_name text;
+  cleaned_identifier text;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
+  cleaned_name := btrim(p_display_name);
+  cleaned_identifier := NULLIF(btrim(p_local_identifier), '');
+  IF p_profile IS NULL OR cleaned_name IS NULL OR cleaned_name = '' OR char_length(cleaned_name) > 200 THEN
+    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+  END IF;
+  operation_ref := becomuna_auth.resolve_scope_ref(p_organization, 'operation', p_operation);
+  IF NOT (
+    becomuna_auth.actor_covers(operation_ref, 'manage_organization')
+    OR EXISTS (
+      SELECT 1
+      FROM role_assignments ra
+      JOIN entity_refs scope ON scope.id = ra.scope_id
+      JOIN operation_sites link
+        ON link.site_id = scope.site_id
+       AND link.operation_id = p_operation
+       AND link.valid_to IS NULL
+      WHERE ra.person_id = p_person
+        AND ra.revoked_at IS NULL
+        AND (ra.valid_to IS NULL OR ra.valid_to > now())
+        AND (ra.valid_from <= now() OR ra.valid_from = 'infinity'::timestamptz)
+        AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+    )
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM person_operation_profiles WHERE person_operation_profiles.id = p_profile;
+  IF FOUND THEN
+    IF existing.person_id IS DISTINCT FROM p_person
+       OR existing.operation_id IS DISTINCT FROM p_operation
+       OR existing.display_name IS DISTINCT FROM cleaned_name
+       OR existing.birth_date IS DISTINCT FROM p_birth_date
+       OR existing.local_identifier IS DISTINCT FROM cleaned_identifier THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    IF EXISTS (
+      SELECT 1 FROM person_operation_profiles
+      WHERE person_operation_profiles.person_id = p_person
+        AND person_operation_profiles.operation_id = p_operation
+    ) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    INSERT INTO person_operation_profiles (
+      id, person_id, operation_id, display_name, birth_date, local_identifier
+    ) VALUES (
+      p_profile, p_person, p_operation, cleaned_name, p_birth_date, cleaned_identifier
+    );
+  END IF;
+  id := p_profile;
+  person_id := p_person;
+  operation_id := p_operation;
+  display_name := cleaned_name;
+  local_identifier := cleaned_identifier;
+  RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.list_person_operation_profiles(
+  p_organization uuid,
+  p_operation uuid,
+  p_limit integer,
+  p_after uuid
+) RETURNS TABLE (
+  id uuid,
+  person_id uuid,
+  operation_id uuid,
+  display_name text,
+  birth_date date,
+  local_identifier text
+)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  operation_ref uuid;
+  show_birth boolean;
+BEGIN
+  operation_ref := becomuna_auth.resolve_scope_ref(p_organization, 'operation', p_operation);
+  show_birth := becomuna_auth.actor_covers(operation_ref, 'manage_organization')
+    OR EXISTS (
+      SELECT 1
+      FROM operation_sites link
+      JOIN entity_refs site_ref ON site_ref.site_id = link.site_id AND site_ref.kind = 'site'
+      WHERE link.operation_id = p_operation
+        AND link.valid_to IS NULL
+        AND becomuna_auth.actor_covers(site_ref.id, 'manage_organization')
+    );
+  IF NOT (
+    becomuna_auth.actor_reads_scope(operation_ref)
+    OR EXISTS (
+      SELECT 1
+      FROM operation_sites link
+      JOIN entity_refs site_ref ON site_ref.site_id = link.site_id AND site_ref.kind = 'site'
+      WHERE link.operation_id = p_operation
+        AND link.valid_to IS NULL
+        AND becomuna_auth.actor_reads_scope(site_ref.id)
+    )
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY
+  SELECT profile.id, profile.person_id, profile.operation_id, profile.display_name,
+         CASE WHEN show_birth THEN profile.birth_date ELSE NULL END,
+         profile.local_identifier
+  FROM person_operation_profiles profile
+  WHERE profile.operation_id = p_operation
+    AND (p_after IS NULL OR profile.id > p_after)
+  ORDER BY profile.id
+  LIMIT greatest(1, least(coalesce(p_limit, 50), 100));
+END $$;
+
+DO $$
+DECLARE platform_role uuid;
+BEGIN
+  SELECT id INTO platform_role FROM roles WHERE code = 'platform_operator';
+  IF platform_role IS NOT NULL THEN
+    PERFORM becomuna_auth.ensure_role_permission(platform_role, 'administer_accounts');
+  END IF;
+END $$;
+
 REVOKE ALL ON FUNCTION becomuna_auth.organization_of_ref(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.actor_has_permission(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.actor_has_organization_permission(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.scope_covers(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_covers(uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_reads_scope(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.actor_has_any_directory(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.ensure_permission(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.ensure_role(text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.ensure_role_permission(uuid, text) FROM PUBLIC;
@@ -1701,7 +2144,7 @@ REVOKE ALL ON FUNCTION becomuna_auth.get_organization(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.list_operations(uuid, integer, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.list_sites(uuid, integer, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.list_spaces(uuid, integer, uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.list_people(uuid, integer, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.list_people(uuid, integer, uuid, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.list_role_assignments(uuid, integer, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.establish_network(uuid, text, uuid, uuid, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.list_networks(uuid, integer, uuid) FROM PUBLIC;
@@ -1718,6 +2161,11 @@ REVOKE ALL ON FUNCTION becomuna_auth.set_channel_choice(uuid, text, uuid, text, 
 REVOKE ALL ON FUNCTION becomuna_auth.list_channel_choices(integer, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.organization_account(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.set_account_status(uuid, text, uuid, uuid, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.suspend_organization_access(uuid, text, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.restore_organization_access(uuid, text, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.establish_guardian_authority(uuid, text, uuid, uuid, uuid, uuid, jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.upsert_person_operation_profile(uuid, text, uuid, uuid, uuid, uuid, text, date, text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.list_person_operation_profiles(uuid, uuid, integer, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.my_guardian_authorities(integer, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.revoke_guardian_authority(uuid, text, uuid) FROM PUBLIC;
 
@@ -1735,7 +2183,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.get_organization(uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_operations(uuid, integer, uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_sites(uuid, integer, uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_spaces(uuid, integer, uuid) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.list_people(uuid, integer, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_people(uuid, integer, uuid, text, text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_role_assignments(uuid, integer, uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.establish_network(uuid, text, uuid, uuid, text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_networks(uuid, integer, uuid) TO becomuna_app;
@@ -1754,3 +2202,8 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.organization_account(uuid, uuid) TO beco
 GRANT EXECUTE ON FUNCTION becomuna_auth.set_account_status(uuid, text, uuid, uuid, text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.my_guardian_authorities(integer, uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.revoke_guardian_authority(uuid, text, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.suspend_organization_access(uuid, text, uuid, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.restore_organization_access(uuid, text, uuid, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.establish_guardian_authority(uuid, text, uuid, uuid, uuid, uuid, jsonb) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.upsert_person_operation_profile(uuid, text, uuid, uuid, uuid, uuid, text, date, text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_person_operation_profiles(uuid, uuid, integer, uuid) TO becomuna_app;
