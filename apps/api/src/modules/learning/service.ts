@@ -27,7 +27,7 @@ function instructionsText(value: unknown): string {
 
 // Each backing projection is capped at 100 rows. Search every authorized page,
 // keeping its own stable cursor rather than treating the first page as exhaustive.
-async function findRecipient(sql: Sql, assignmentId: string) {
+export async function findRecipient(sql: Sql, assignmentId: string) {
   let classAfter: string | null = null;
   do {
     const classes = await repository.learningClasses(sql, classAfter);
@@ -46,7 +46,7 @@ async function findRecipient(sql: Sql, assignmentId: string) {
   return undefined;
 }
 
-async function findTeacherSubmission(sql: Sql, submissionId: string) {
+export async function findTeacherSubmission(sql: Sql, submissionId: string) {
   let classAfter: string | null = null;
   do {
     const classes = await repository.teachingClasses(sql, classAfter);
