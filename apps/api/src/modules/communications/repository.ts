@@ -91,3 +91,40 @@ export function campaignDetail(
     [organizationId, campaignId],
   );
 }
+
+export function scheduleCampaignFromList(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    campaignId: string;
+    listId: string;
+    scheduledAt: string;
+  },
+) {
+  return sql.query<{
+    campaign_id: string;
+    campaign_state: string;
+    recipient_count: number;
+  }>(
+    `SELECT campaign_id, campaign_state, recipient_count
+       FROM becomuna_auth.schedule_campaign_from_list($1, $2, $3, $4)`,
+    [
+      input.organizationId,
+      input.campaignId,
+      input.listId,
+      input.scheduledAt,
+    ],
+  );
+}
+
+export function cancelCampaign(
+  sql: Sql,
+  organizationId: string,
+  campaignId: string,
+) {
+  return sql.query<{ campaign_id: string; campaign_state: string }>(
+    `SELECT campaign_id, campaign_state
+       FROM becomuna_auth.cancel_draft_or_scheduled_campaign($1, $2)`,
+    [organizationId, campaignId],
+  );
+}
