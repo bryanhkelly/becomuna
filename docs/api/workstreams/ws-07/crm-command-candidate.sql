@@ -54,6 +54,18 @@ BEGIN
     'ws07:prospect:' || p_organization::text || ':' || p_person::text || ':'
     || lower(btrim(p_contact_value)), 0
   ));
+  SELECT p.* INTO v_existing FROM public.prospects p
+  WHERE p.id = p_prospect FOR UPDATE;
+  IF FOUND THEN
+    IF v_existing.owner_id IS DISTINCT FROM p_organization
+       OR v_existing.person_id IS DISTINCT FROM p_person
+       OR v_existing.contact_kind IS DISTINCT FROM p_contact_kind
+       OR v_existing.contact_value IS DISTINCT FROM btrim(p_contact_value) THEN
+      RAISE EXCEPTION 'Prospect replay conflict' USING ERRCODE = '23505';
+    END IF;
+    RETURN QUERY SELECT v_existing.id, v_existing.status;
+    RETURN;
+  END IF;
   IF EXISTS (
     SELECT 1 FROM public.prospects p
     WHERE p.owner_id = p_organization AND p.person_id = p_person
