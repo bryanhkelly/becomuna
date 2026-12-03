@@ -43,7 +43,7 @@
       "version": "0005-identity-binding",
       "sql": "0005-identity-binding.sql",
       "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
-      "schemaSha256": "2566c0add761c7a984a17f4f81c33b565add0f5849b30af236c00071d5fe9dfd",
+      "schemaSha256": "418b6c3efdc3036f94ad715c13f3adf8c0ce6e4a58d4a241f7a1d292a86445d1",
       "artifact": "../forward/0005-identity-binding.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0005-identity-binding and recorded its artifact checksum",

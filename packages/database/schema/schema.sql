@@ -13201,7 +13201,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.list_person_operation_profiles(uuid, uui
 -- forward/0005-identity-binding.sql
 -- Pending-account identity provisioning.
 -- A covered pending invitation and a pending account are required to create a binding.
--- The issuer and subject are the verified external identity supplied by the API after jwtVerify.
+-- The issuer and subject are stored exactly as verified. They are not trimmed.
 -- An already-active account cannot receive a new identity. Exact replay returns the existing row.
 -- Role acceptance does not mark a contact verified. verified_at follows a matching verified email.
 
@@ -13226,17 +13226,17 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
 DECLARE
   acct accounts%ROWTYPE;
   existing auth_identities%ROWTYPE;
-  cleaned_issuer text;
-  cleaned_subject text;
+  verified_issuer text;
+  verified_subject text;
   verified_email text;
 BEGIN
   PERFORM becomuna_auth.require_command_actor(p_session, p_digest);
-  cleaned_issuer := btrim(p_issuer);
-  cleaned_subject := btrim(p_subject);
+  verified_issuer := p_issuer;
+  verified_subject := p_subject;
   verified_email := lower(btrim(p_verified_email));
   IF p_identity IS NULL OR p_organization IS NULL OR p_person IS NULL
-     OR cleaned_issuer IS NULL OR cleaned_issuer = '' OR char_length(cleaned_issuer) > 300
-     OR cleaned_subject IS NULL OR cleaned_subject = '' OR char_length(cleaned_subject) > 200 THEN
+     OR verified_issuer IS NULL OR verified_issuer = '' OR char_length(verified_issuer) > 300
+     OR verified_subject IS NULL OR verified_subject = '' OR char_length(verified_subject) > 200 THEN
     RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
   END IF;
   SELECT accounts.* INTO acct
@@ -13247,7 +13247,7 @@ BEGIN
    LIMIT 1
    FOR UPDATE OF accounts;
   IF acct.id IS NULL THEN
-    RAISE EXCEPTION 'operation is not valid' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT * INTO existing FROM auth_identities WHERE auth_identities.id = p_identity FOR UPDATE;
   IF FOUND THEN
@@ -13263,8 +13263,8 @@ BEGIN
       RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
     END IF;
     IF existing.account_id IS DISTINCT FROM acct.id
-       OR existing.issuer IS DISTINCT FROM cleaned_issuer
-       OR existing.subject IS DISTINCT FROM cleaned_subject THEN
+       OR existing.issuer IS DISTINCT FROM verified_issuer
+       OR existing.subject IS DISTINCT FROM verified_subject THEN
       RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
     END IF;
     identity_id := existing.id;
@@ -13293,13 +13293,13 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM auth_identities
-    WHERE auth_identities.issuer = cleaned_issuer
-      AND auth_identities.subject = cleaned_subject
+    WHERE auth_identities.issuer = verified_issuer
+      AND auth_identities.subject = verified_subject
   ) THEN
     RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
   END IF;
   INSERT INTO auth_identities (id, account_id, issuer, subject)
-  VALUES (p_identity, acct.id, cleaned_issuer, cleaned_subject);
+  VALUES (p_identity, acct.id, verified_issuer, verified_subject);
   UPDATE accounts SET status = 'active' WHERE accounts.id = acct.id;
   IF verified_email IS NOT NULL AND verified_email <> '' THEN
     UPDATE person_contacts
@@ -13311,7 +13311,7 @@ BEGIN
   END IF;
   identity_id := p_identity;
   person_id := p_person;
-  issuer := cleaned_issuer;
+  issuer := verified_issuer;
   account_status := 'active';
   RETURN NEXT;
 END $$;

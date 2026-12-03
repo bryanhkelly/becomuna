@@ -14,6 +14,6 @@ Local HTTP used disposable database `becomuna_test_ws01` on PostgreSQL 16.15, th
 
 `0004-identity-organizations` records schema `0763d8497f9c1c70cabb5b621d63879491fcb77fd48fe56e57f68287d4913653`. After rebasing onto frozen `0003-request-context`, disposable migration equivalence reported that fresh installation, historical upgrade, and the compiled catalog match.
 
-`0005-identity-binding` records schema `2566c0add761c7a984a17f4f81c33b565add0f5849b30af236c00071d5fe9dfd`. On December 3, 2026 at 10:05 AM Pacific Time, isolated Neon branch `ws01-identity-binding` (`br-snowy-rice-bezwuoyh`, PostgreSQL 18) skipped `0001` through `0004` and applied `0005`. WS01-01 through WS01-07 passed there through the generated SDK on disposable `becomuna_test_ws01`. Primary `becomuna_v1` was not migrated.
+`0005-identity-binding` records schema `418b6c3efdc3036f94ad715c13f3adf8c0ce6e4a58d4a241f7a1d292a86445d1`. On December 3, 2026 at 10:20 AM Pacific Time, isolated Neon branch `ws01-identity-binding-exact` (`br-dawn-frost-bevle55d`, PostgreSQL 18) skipped `0001` through `0004` and applied the corrected `0005`. WS01-01 through WS01-07 passed through the generated SDK on Neon PostgreSQL 18. Primary `becomuna_v1` was not migrated.
 
 The 16 scenario files and four concurrency races passed on disposable `becomuna_test_core` through `python3 packages/database/schema/run_scenarios.py` as the local `postgres` peer. The runner printed `production_ready=false`. `npm run db:scenarios` calls `python`, which is not installed on this machine.

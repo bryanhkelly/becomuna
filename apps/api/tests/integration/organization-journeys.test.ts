@@ -284,12 +284,14 @@ void test(
       identityId: string;
       subject: string;
       email?: string;
-      emailVerified?: boolean;
+      emailVerified?: boolean | 'absent';
     }) => {
       const claims: Record<string, string | boolean> = { sub: input.subject };
       if (input.email) {
         claims['email'] = input.email;
-        if (input.emailVerified !== false) {
+        if (input.emailVerified === false) {
+          claims['email_verified'] = false;
+        } else if (input.emailVerified !== 'absent') {
           claims['email_verified'] = true;
         }
       }
@@ -1545,6 +1547,35 @@ void test(
         });
         assert.equal(changed.response.status, 409);
         assert.equal(storedIdentity(), identityBeforeReplay);
+        const secondIdentity = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: pendingPerson,
+          identityId: 'f2000000-0000-4000-8000-0000000000ae',
+          subject: 'pending-bind-second',
+        });
+        assert.equal(secondIdentity.response.status, 404);
+        assert.equal(storedIdentity(), identityBeforeReplay);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM auth_identities WHERE account_id = '${pendingAccount}'`,
+          ).trim(),
+          '1',
+        );
+        const missingPerson = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: 'f2000000-0000-4000-8000-0000000000c2',
+          identityId: 'f2000000-0000-4000-8000-0000000000c3',
+          subject: 'missing-person',
+        });
+        assert.equal(missingPerson.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM auth_identities WHERE subject = 'missing-person'`,
+          ).trim(),
+          '0',
+        );
 
         const unmatchedContact = 'f2000000-0000-4000-8000-00000000009a';
         const unmatched = await client.POST(
@@ -1582,6 +1613,126 @@ void test(
           ).trim(),
           't',
         );
+        const invitePending = async (input: {
+          assignmentId: string;
+          personId: string;
+          accountId: string;
+          grantId: string;
+          contactId: string;
+          email: string;
+          givenName: string;
+        }) =>
+          client.POST('/api/v1/organizations/{organizationId}/invitations', {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              ...input,
+              familyName: 'Evidence',
+              roleCode: 'learner',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            },
+          });
+        assert.equal(
+          (
+            await invitePending({
+              assignmentId: 'f2000000-0000-4000-8000-0000000000b0',
+              personId: 'f2000000-0000-4000-8000-0000000000b1',
+              accountId: 'f2000000-0000-4000-8000-0000000000b2',
+              grantId: 'f2000000-0000-4000-8000-0000000000b3',
+              contactId: 'f2000000-0000-4000-8000-0000000000b4',
+              email: 'false.verified@example.test',
+              givenName: 'False',
+            })
+          ).response.status,
+          201,
+        );
+        assert.equal(
+          (
+            await provisionIdentity({
+              organizationId: IDS.org,
+              personId: 'f2000000-0000-4000-8000-0000000000b1',
+              identityId: 'f2000000-0000-4000-8000-0000000000b5',
+              subject: 'false-verified',
+              email: 'false.verified@example.test',
+              emailVerified: false,
+            })
+          ).response.status,
+          201,
+        );
+        assert.equal(
+          (
+            await invitePending({
+              assignmentId: 'f2000000-0000-4000-8000-0000000000b6',
+              personId: 'f2000000-0000-4000-8000-0000000000b7',
+              accountId: 'f2000000-0000-4000-8000-0000000000b8',
+              grantId: 'f2000000-0000-4000-8000-0000000000b9',
+              contactId: 'f2000000-0000-4000-8000-0000000000ba',
+              email: 'absent.verified@example.test',
+              givenName: 'Absent',
+            })
+          ).response.status,
+          201,
+        );
+        assert.equal(
+          (
+            await provisionIdentity({
+              organizationId: IDS.org,
+              personId: 'f2000000-0000-4000-8000-0000000000b7',
+              identityId: 'f2000000-0000-4000-8000-0000000000bb',
+              subject: 'absent-verified',
+              email: 'absent.verified@example.test',
+              emailVerified: 'absent',
+            })
+          ).response.status,
+          201,
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM person_contacts
+             WHERE id IN (
+               'f2000000-0000-4000-8000-0000000000b4',
+               'f2000000-0000-4000-8000-0000000000ba'
+             ) AND verified_at IS NULL`,
+          ).trim(),
+          '2',
+        );
+        assert.equal(
+          (
+            await invitePending({
+              assignmentId: 'f2000000-0000-4000-8000-0000000000bc',
+              personId: 'f2000000-0000-4000-8000-0000000000bd',
+              accountId: 'f2000000-0000-4000-8000-0000000000be',
+              grantId: 'f2000000-0000-4000-8000-0000000000bf',
+              contactId: 'f2000000-0000-4000-8000-0000000000c0',
+              email: 'spaced.bind@example.test',
+              givenName: 'Spaced',
+            })
+          ).response.status,
+          201,
+        );
+        const spacedSubject = ' spaced-bind ';
+        assert.equal(
+          (
+            await provisionIdentity({
+              organizationId: IDS.org,
+              personId: 'f2000000-0000-4000-8000-0000000000bd',
+              identityId: 'f2000000-0000-4000-8000-0000000000c1',
+              subject: spacedSubject,
+            })
+          ).response.status,
+          201,
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT subject = ' spaced-bind ' FROM auth_identities WHERE id = 'f2000000-0000-4000-8000-0000000000c1'`,
+          ).trim(),
+          't',
+        );
+        const spaced = await signIn(spacedSubject);
+        assert.equal(spaced?.personId, 'f2000000-0000-4000-8000-0000000000bd');
+        await signIn('staff-a');
 
         const umaAccount = 'f1000000-0000-4000-8000-0000000000a7';
         const umaIdentities = () =>
