@@ -2,6 +2,7 @@ import type { Database } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
 import {
   requireCommandAttribution,
+  requireWorkspaceSelection,
   withPrincipal,
 } from '../../foundation/context.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -89,6 +90,110 @@ export function createCommunicationsService(database: Database) {
           }
           return { notificationId, state: 'read' as const };
         },
+      );
+    },
+
+    listCampaigns(
+      credential: string,
+      organizationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireWorkspaceSelection(principal);
+          const result = await repository.listCampaigns(
+            sql,
+            organizationId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              organizationId: row.owner_id,
+              senderId: row.sender_id,
+              title: row.title,
+              state: row.state,
+              scheduledAt: row.scheduled_at ? instant(row.scheduled_at) : null,
+              createdAt: instant(row.created_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+        organizationId,
+      );
+    },
+    getCampaign(
+      credential: string,
+      organizationId: string,
+      campaignId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireWorkspaceSelection(principal);
+          const result = await repository.campaignDetail(
+            sql,
+            organizationId,
+            campaignId,
+          );
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return {
+            id: row.id,
+            organizationId: row.owner_id,
+            senderId: row.sender_id,
+            title: row.title,
+            state: row.state,
+            scheduledAt: row.scheduled_at ? instant(row.scheduled_at) : null,
+            createdAt: instant(row.created_at),
+          };
+        },
+        organizationId,
+      );
+    },
+    createCampaign(
+      credential: string,
+      organizationId: string,
+      body: { id: string; senderId: string; title: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const result = await repository.createDraftCampaign(sql, {
+            organizationId,
+            campaignId: body.id,
+            senderId: body.senderId,
+            title: body.title,
+          });
+          const row = result.rows[0];
+          if (!row || row.campaign_id !== body.id) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The campaign draft could not be verified.',
+            );
+          }
+          return {
+            campaignId: row.campaign_id,
+            state: row.campaign_state,
+          };
+        },
+        organizationId,
       );
     },
   };
