@@ -173,37 +173,7 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
         security,
         params: record({ organizationId: uuidSchema }),
         body: record({
-          code: { type: 'string', pattern: '^[a-z][a-z0-9_-]{1,79}
-    Params: LaunchScope & { launchId: string };
-    Querystring: { limit?: number; cursor?: string };
-  }>(
-    base + '/:launchId/tasks',
-    {
-      schema: {
-        operationId: 'listLaunchTasks',
-        tags,
-        security,
-        params: record({ ...scope, launchId: uuidSchema }),
-        querystring: pageQuerySchema,
-        response: {
-          200: record({
-            items: { type: 'array', items: task },
-            nextCursor: { type: 'string', nullable: true },
-          }),
-          ...errors,
-        },
-      },
-    },
-    (request) =>
-      service.listTasks(
-        bearerCredential(request.headers.authorization),
-        request.params,
-        request.params.launchId,
-        request.query,
-      ),
-  );
-}
- },
+          code: { type: 'string', pattern: '^[a-z][a-z0-9_-]{1,79}$' },
           title,
           criterion: { type: 'string', minLength: 1, maxLength: 2000 },
           idempotencyKey: key,
