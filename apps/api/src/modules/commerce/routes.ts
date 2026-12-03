@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  assertIdempotencyKey,
   errorSchema,
   pageQuerySchema,
   uuidSchema,
@@ -26,6 +27,64 @@ export function registerCommerceRoutes(
   database: Database,
 ): void {
   const service = createCommerceService(database);
+  app.post(
+    '/api/v1/purchases',
+    {
+      schema: {
+        operationId: 'submitPersonalPurchase',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['deploymentId', 'priceId', 'idempotencyKey'],
+          properties: {
+            deploymentId: uuidSchema,
+            priceId: uuidSchema,
+            idempotencyKey: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'orderId', 'lineId', 'offeringVersionId', 'priceId',
+              'currency', 'unitAmount', 'quantity', 'state',
+            ],
+            properties: {
+              orderId: uuidSchema,
+              lineId: uuidSchema,
+              offeringVersionId: uuidSchema,
+              priceId: uuidSchema,
+              currency: { type: 'string' },
+              unitAmount: { type: 'string' },
+              quantity: { type: 'integer' },
+              state: { type: 'string' },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const body = request.body as {
+        deploymentId: string;
+        priceId: string;
+        idempotencyKey: string;
+      };
+      assertIdempotencyKey(request, body.idempotencyKey);
+      return service.submitPersonalPurchase(
+        bearerCredential(request.headers.authorization),
+        body,
+      );
+    },
+  );
+
   app.get(
     '/api/v1/entitlements',
     {
