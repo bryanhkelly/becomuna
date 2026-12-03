@@ -81,6 +81,54 @@ export function createLaunchService(database: Database) {
         return one(result.rows);
       });
     },
+    addTaskDependency(
+      credential: string,
+      scope: repository.LaunchScope,
+      launchId: string,
+      taskId: string,
+      body: { prerequisiteId: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireScope(principal, scope);
+        const id = deterministicId([
+          'ws06-task-dependency',
+          principal.actorPersonId,
+          scope.organizationId,
+          body.idempotencyKey,
+        ]);
+        const result = await repository.addTaskDependency(
+          sql,
+          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
+          launchId,
+          taskId,
+          body.prerequisiteId,
+          id,
+        );
+        const row = one(result.rows);
+        return {
+          id: row.id,
+          taskId: row.task_id,
+          prerequisiteId: row.prerequisite_id,
+        };
+      });
+    },
+    completeTask(
+      credential: string,
+      scope: repository.LaunchScope,
+      launchId: string,
+      taskId: string,
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireScope(principal, scope);
+        const result = await repository.completeTask(
+          sql,
+          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
+          launchId,
+          taskId,
+        );
+        return one(result.rows);
+      });
+    },
     listTasks(
       credential: string,
       scope: repository.LaunchScope,
