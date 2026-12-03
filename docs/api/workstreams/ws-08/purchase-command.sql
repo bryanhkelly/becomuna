@@ -265,3 +265,86 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.allocate_personal_purchase_payment(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.allocate_personal_purchase_payment(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
+
+-- Paid fulfillment consumes only persisted, fully allocated settlement.
+-- No provider receipt is synthesized, and no enrollment is created.
+CREATE FUNCTION becomuna_auth.fulfill_paid_personal_purchase(
+ p_session uuid,p_digest text,p_order uuid,p_entitlement uuid,p_fulfillment uuid,p_request uuid
+) RETURNS TABLE(order_id uuid,line_id uuid,entitlement_id uuid,fulfillment_id uuid,offering_version_id uuid,state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+ a uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
+ inv invoices%ROWTYPE; il invoice_lines%ROWTYPE; prior purchase_fulfillments%ROWTYPE;
+ due numeric; net numeric; issued_count integer;
+BEGIN
+ a:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO po FROM purchase_orders WHERE id=p_order FOR UPDATE;
+ IF NOT FOUND OR po.buyer_person_id IS DISTINCT FROM a THEN
+  RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+ END IF;
+ IF (SELECT count(*) FROM purchase_order_lines WHERE order_id=p_order)<>1 THEN
+  RAISE EXCEPTION 'single line required' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO pl FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
+ IF pl.quantity<>1 OR pl.unit_amount<=0 OR pl.currency<>po.currency THEN
+  RAISE EXCEPTION 'paid personal purchase required' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO prior FROM purchase_fulfillments WHERE request_key=p_request;
+ IF FOUND THEN
+  IF prior.id IS DISTINCT FROM p_fulfillment OR prior.line_id IS DISTINCT FROM pl.id
+     OR prior.entitlement_id IS DISTINCT FROM p_entitlement THEN
+   RAISE EXCEPTION 'fulfillment payload conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN QUERY SELECT p_order,pl.id,p_entitlement,prior.id,pl.offering_version_id,prior.state;
+  RETURN;
+ END IF;
+ IF po.state<>'accepted' OR pl.state<>'open'
+    OR EXISTS(SELECT 1 FROM purchase_fulfillments WHERE line_id=pl.id) THEN
+  RAISE EXCEPTION 'purchase not fulfillable' USING ERRCODE='check_violation';
+ END IF;
+ SELECT count(*) INTO issued_count
+ FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id
+ JOIN financial_obligations o ON o.id=l.obligation_id
+ WHERE o.issuer_id=po.seller_organization_id AND o.reference='purchase-line:'||pl.id::text
+   AND o.payer_person_id=a AND i.state='issued';
+ IF issued_count<>1 THEN
+  RAISE EXCEPTION 'one issued invoice required' USING ERRCODE='check_violation';
+ END IF;
+ SELECT i.* INTO inv FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id
+ JOIN financial_obligations o ON o.id=l.obligation_id
+ WHERE o.issuer_id=po.seller_organization_id AND o.reference='purchase-line:'||pl.id::text
+   AND o.payer_person_id=a AND i.state='issued' FOR UPDATE OF i;
+ SELECT l.* INTO il FROM invoice_lines l JOIN financial_obligations o ON o.id=l.obligation_id
+ WHERE l.invoice_id=inv.id AND o.issuer_id=po.seller_organization_id
+   AND o.reference='purchase-line:'||pl.id::text AND o.payer_person_id=a
+   AND o.state='open' AND o.amount=pl.unit_amount
+   AND l.price_id=pl.price_id AND l.amount=pl.unit_amount
+   AND l.currency=po.currency AND l.invoice_state='issued' FOR UPDATE OF l;
+ IF NOT FOUND OR inv.payer_person_id IS DISTINCT FROM a
+    OR inv.issuer_id IS DISTINCT FROM po.seller_organization_id OR inv.currency IS DISTINCT FROM po.currency
+    OR (SELECT count(*) FROM invoice_lines WHERE invoice_id=inv.id)<>1 THEN
+  RAISE EXCEPTION 'purchase invoice mismatch' USING ERRCODE='check_violation';
+ END IF;
+ -- Serialize against payment state/refund operations using the canonical payment row.
+ PERFORM p.id FROM payments p WHERE p.invoice_id=inv.id ORDER BY p.id FOR UPDATE;
+ IF EXISTS(SELECT 1 FROM payment_line_allocations x JOIN payments p ON p.id=x.payment_id
+           WHERE x.invoice_line_id=il.id AND p.state<>'settled')
+    OR EXISTS(SELECT 1 FROM refunds f JOIN payments p ON p.id=f.payment_id
+              WHERE p.invoice_id=inv.id AND f.state IN ('pending','settled')) THEN
+  RAISE EXCEPTION 'settlement under reversal' USING ERRCODE='check_violation';
+ END IF;
+ SELECT b.outstanding,b.allocated INTO due,net FROM invoice_line_balance(il.id) b;
+ IF due IS DISTINCT FROM 0 OR net IS DISTINCT FROM il.amount THEN
+  RAISE EXCEPTION 'full settlement required' USING ERRCODE='check_violation';
+ END IF;
+ INSERT INTO entitlements(id,offering_version_id,person_id,valid_from,state)
+ VALUES(p_entitlement,pl.offering_version_id,a,now(),'active');
+ INSERT INTO purchase_fulfillments(id,line_id,entitlement_id,quantity,request_key,state)
+ VALUES(p_fulfillment,pl.id,p_entitlement,1,p_request,'active');
+ UPDATE purchase_order_lines SET state='fulfilled' WHERE id=pl.id;
+ UPDATE purchase_orders SET state='completed' WHERE id=p_order;
+ RETURN QUERY SELECT p_order,pl.id,p_entitlement,p_fulfillment,pl.offering_version_id,'active'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.fulfill_paid_personal_purchase(uuid,text,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.fulfill_paid_personal_purchase(uuid,text,uuid,uuid,uuid,uuid) TO becomuna_app;
