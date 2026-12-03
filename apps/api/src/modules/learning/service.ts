@@ -288,29 +288,38 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        const attemptId = deterministicId([
-          'fixed-assessment',
-          principal.actorPersonId,
-          administrationId,
-          body.enrollmentId,
-          body.idempotencyKey,
-        ]);
-        const result = await repository.startFixedAssessment(sql, {
-          sessionId: principal.sessionId,
-          digest: principal.digest,
-          administrationId,
-          enrollmentId: body.enrollmentId,
-          attemptId,
-          grantId: body.grantId ?? null,
-        });
-        const id = result.rows[0]?.id;
-        if (!id) {
-          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
-        }
-        return { attemptId: id };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const attemptId = deterministicId([
+            'fixed-assessment',
+            principal.actorPersonId,
+            administrationId,
+            body.enrollmentId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.startFixedAssessment(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            administrationId,
+            enrollmentId: body.enrollmentId,
+            attemptId,
+            grantId: body.grantId ?? null,
+          });
+          const id = result.rows[0]?.id;
+          if (!id) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { attemptId: id };
+        },
+      );
     },
 
     saveAssessment(
@@ -323,46 +332,64 @@ export function createLearningService(database: Database) {
         idempotencyKey: string;
       },
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        const responseId = deterministicId([
-          'assessment-response',
-          principal.actorPersonId,
-          attemptId,
-          itemId,
-          body.idempotencyKey,
-        ]);
-        const result = await repository.saveAssessmentResponse(sql, {
-          sessionId: principal.sessionId,
-          digest: principal.digest,
-          attemptId,
-          itemId,
-          responseId,
-          expectedRevision: body.expectedRevision,
-          response: body.response,
-        });
-        const id = result.rows[0]?.id;
-        if (!id) {
-          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
-        }
-        return { responseId: id, attemptId, itemId };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const responseId = deterministicId([
+            'assessment-response',
+            principal.actorPersonId,
+            attemptId,
+            itemId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.saveAssessmentResponse(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            attemptId,
+            itemId,
+            responseId,
+            expectedRevision: body.expectedRevision,
+            response: body.response,
+          });
+          const id = result.rows[0]?.id;
+          if (!id) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { responseId: id, attemptId, itemId };
+        },
+      );
     },
 
     submitAssessment(credential: string, attemptId: string) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        const result = await repository.submitFixedAssessment(sql, {
-          sessionId: principal.sessionId,
-          digest: principal.digest,
-          attemptId,
-        });
-        const id = result.rows[0]?.id;
-        if (!id) {
-          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
-        }
-        return { attemptId: id, state: 'submitted' as const };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.submitFixedAssessment(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            attemptId,
+          });
+          const id = result.rows[0]?.id;
+          if (!id) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { attemptId: id, state: 'submitted' as const };
+        },
+      );
     },
 
     gradebook(
