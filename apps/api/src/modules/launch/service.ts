@@ -155,6 +155,73 @@ export function createLaunchService(database: Database) {
         };
       });
     },
+    publishRequirement(
+      credential: string,
+      organizationId: string,
+      body: repository.RequirementInput,
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireWorkspaceSelection(principal);
+        if (
+          principal.workspace.state !== 'resolved' ||
+          principal.workspace.organizationId !== organizationId ||
+          !principal.workspace.organizationWide
+        ) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const parts = [
+          principal.actorPersonId,
+          organizationId,
+          body.idempotencyKey,
+        ];
+        const result = await repository.publishRequirement(
+          sql,
+          { organizationId, sessionId: principal.sessionId, digest: principal.digest },
+          deterministicId(['ws06-requirement', ...parts]),
+          deterministicId(['ws06-requirement-version', ...parts]),
+          body,
+        );
+        const row = one(result.rows);
+        return {
+          id: row.id,
+          versionId: row.version_id,
+          state: row.state,
+          revision: row.revision,
+        };
+      });
+    },
+    evaluateRequirement(
+      credential: string,
+      scope: repository.LaunchScope,
+      versionId: string,
+      body: { state: 'pending' | 'unsatisfied'; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireScope(principal, scope);
+        const id = deterministicId([
+          'ws06-requirement-evaluation',
+          principal.actorPersonId,
+          scope.organizationId,
+          body.idempotencyKey,
+        ]);
+        const result = await repository.evaluateRequirement(
+          sql,
+          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
+          versionId,
+          id,
+          body.state,
+        );
+        const row = one(result.rows);
+        return {
+          id: row.id,
+          requirementVersionId: row.requirement_version_id,
+          subjectId: row.subject_id,
+          state: row.state,
+          actorId: row.actor_id,
+        };
+      });
+    },
     listTasks(
       credential: string,
       scope: repository.LaunchScope,
