@@ -21,8 +21,9 @@ BEGIN
   IF p_code IS NULL OR p_code !~ '^[a-z][a-z0-9_]{1,63}$'
      OR length(btrim(coalesce(p_title, ''))) < 1
      OR length(p_title) > 200
-     OR length(btrim(coalesce(p_purpose, ''))) < 1
-     OR length(p_purpose) > 160
+     OR coalesce(p_purpose, '') NOT IN (
+       'feedback','qualification','needs','impact','other'
+     )
      OR p_locale IS NULL OR length(p_locale) > 24 OR length(p_locale) < 2 THEN
     RAISE EXCEPTION 'Invalid survey definition' USING ERRCODE = '22023';
   END IF;
@@ -264,3 +265,187 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.create_survey_draft(uuid, uuid, uuid, te
 GRANT EXECUTE ON FUNCTION becomuna_auth.add_survey_question(uuid, uuid, uuid, text, integer, text, text, boolean, jsonb) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.add_survey_branch(uuid, uuid, uuid, uuid, uuid, jsonb) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.publish_survey_version(uuid, uuid) TO becomuna_app;
+
+
+CREATE OR REPLACE FUNCTION becomuna_auth.create_survey_campaign(
+  p_owner uuid, p_campaign uuid, p_version uuid, p_scope uuid,
+  p_mode text, p_starts_at timestamptz, p_ends_at timestamptz,
+  p_min_cell_size integer
+) RETURNS TABLE (campaign_id uuid, campaign_state text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_current public.survey_campaigns%ROWTYPE;
+BEGIN
+  IF becomuna_auth.actor() IS NULL
+     OR NOT becomuna_auth.actor_has_organization_permission(
+       p_owner, 'manage_organization'
+     ) THEN
+    RAISE EXCEPTION 'Survey campaign unavailable' USING ERRCODE = '42501';
+  END IF;
+  IF p_mode NOT IN ('identified', 'anonymous', 'confidential')
+     OR p_min_cell_size IS NULL OR p_min_cell_size < 5
+     OR p_min_cell_size > 1000
+     OR p_starts_at IS NULL
+     OR (p_ends_at IS NOT NULL AND p_ends_at <= p_starts_at)
+     OR (p_ends_at IS NOT NULL AND p_ends_at <= now()) THEN
+    RAISE EXCEPTION 'Invalid survey campaign configuration' USING ERRCODE = '23514';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.survey_versions v
+    JOIN public.survey_definitions d ON d.id = v.survey_id
+    WHERE v.id = p_version AND v.state = 'published'
+      AND d.owner_id = p_owner
+  ) OR NOT EXISTS (
+    SELECT 1 FROM public.entity_refs e
+    LEFT JOIN public.operations o ON o.id = e.operation_id
+    WHERE e.id = p_scope
+      AND (e.organization_id = p_owner OR o.operator_id = p_owner)
+  ) THEN
+    RAISE EXCEPTION 'Survey version or scope unavailable' USING ERRCODE = '42501';
+  END IF;
+  INSERT INTO public.survey_campaigns (
+    id, version_id, scope_id, owner_id, mode, state,
+    starts_at, ends_at, min_cell_size
+  ) VALUES (
+    p_campaign, p_version, p_scope, p_owner, p_mode, 'draft',
+    p_starts_at, p_ends_at, p_min_cell_size
+  ) ON CONFLICT (id) DO NOTHING;
+  SELECT s.* INTO v_current FROM public.survey_campaigns s
+  WHERE s.id = p_campaign;
+  IF NOT FOUND OR v_current.version_id IS DISTINCT FROM p_version
+    OR v_current.owner_id IS DISTINCT FROM p_owner
+    OR v_current.scope_id IS DISTINCT FROM p_scope
+    OR v_current.mode IS DISTINCT FROM p_mode
+    OR v_current.starts_at IS DISTINCT FROM p_starts_at
+    OR v_current.ends_at IS DISTINCT FROM p_ends_at
+    OR v_current.min_cell_size IS DISTINCT FROM p_min_cell_size THEN
+    RAISE EXCEPTION 'Survey campaign replay conflict' USING ERRCODE = '23505';
+  END IF;
+  RETURN QUERY SELECT v_current.id, v_current.state;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.open_survey_campaign(
+  p_owner uuid, p_campaign uuid
+) RETURNS TABLE (campaign_id uuid, campaign_state text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_state text;
+  v_ends_at timestamptz;
+BEGIN
+  IF becomuna_auth.actor() IS NULL
+     OR NOT becomuna_auth.actor_has_organization_permission(
+       p_owner, 'manage_organization'
+     ) THEN
+    RAISE EXCEPTION 'Survey campaign unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT s.state, s.ends_at INTO v_state, v_ends_at
+  FROM public.survey_campaigns s
+  WHERE s.id = p_campaign AND s.owner_id = p_owner
+  FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Survey campaign unavailable' USING ERRCODE = '42501';
+  END IF;
+  IF v_state = 'open' THEN
+    RETURN QUERY SELECT p_campaign, 'open'::text;
+    RETURN;
+  END IF;
+  IF v_state <> 'draft'
+     OR (v_ends_at IS NOT NULL AND v_ends_at <= now()) THEN
+    RAISE EXCEPTION 'Survey campaign cannot open' USING ERRCODE = '23514';
+  END IF;
+  UPDATE public.survey_campaigns s SET state = 'open'
+  WHERE s.id = p_campaign;
+  INSERT INTO public.domain_events (
+    id, event_kind, aggregate_type, aggregate_id, occurred_at, payload
+  ) VALUES (
+    gen_random_uuid(), 'survey.campaign.opened', 'survey_campaign',
+    p_campaign, now(), jsonb_build_object('ownerId', p_owner::text)
+  );
+  RETURN QUERY SELECT p_campaign, 'open'::text;
+END;
+$$;
+
+-- This records a scoped invitation only, not a sent/accepted message.
+-- The login-bound recipient is verified on submission. The token digest is
+-- reserved for a separate purpose-token delivery contract, never treated
+-- as evidence that an external message was sent.
+CREATE OR REPLACE FUNCTION becomuna_auth.invite_survey_recipient(
+  p_owner uuid, p_campaign uuid, p_invitation uuid, p_recipient uuid,
+  p_token_digest text, p_expires_at timestamptz
+) RETURNS TABLE (invitation_id uuid, invitation_state text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path = public, pg_temp AS $$
+DECLARE
+  v_campaign public.survey_campaigns%ROWTYPE;
+  v_current public.survey_invitations%ROWTYPE;
+BEGIN
+  IF becomuna_auth.actor() IS NULL
+     OR NOT becomuna_auth.actor_has_organization_permission(
+       p_owner, 'manage_organization'
+     ) THEN
+    RAISE EXCEPTION 'Survey campaign unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT s.* INTO v_campaign FROM public.survey_campaigns s
+  WHERE s.id = p_campaign AND s.owner_id = p_owner FOR UPDATE;
+  IF NOT FOUND OR v_campaign.state <> 'open' THEN
+    RAISE EXCEPTION 'Survey campaign not open' USING ERRCODE = '23514';
+  END IF;
+  IF p_token_digest IS NULL OR p_token_digest !~ '^[a-f0-9]{64}$'
+     OR p_expires_at IS NULL OR p_expires_at <= now()
+     OR (v_campaign.ends_at IS NOT NULL
+         AND p_expires_at > v_campaign.ends_at) THEN
+    RAISE EXCEPTION 'Invalid survey invitation' USING ERRCODE = '22023';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.prospects p
+    WHERE p.owner_id = p_owner AND p.person_id = p_recipient
+  ) AND NOT EXISTS (
+    SELECT 1 FROM public.role_assignments ra
+    JOIN public.entity_refs e ON e.id = ra.scope_id
+    WHERE ra.person_id = p_recipient
+      AND ra.revoked_at IS NULL
+      AND ra.valid_from <= now()
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND e.organization_id = p_owner
+  ) THEN
+    RAISE EXCEPTION 'Recipient relationship unavailable' USING ERRCODE = '42501';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.consents c
+    JOIN public.consent_scopes cs ON cs.id = c.consent_scope_id
+    WHERE c.subject_id = p_recipient
+      AND c.purpose = 'survey' AND cs.purpose = 'survey'
+      AND cs.controller_id = p_owner
+      AND c.decision = 'granted' AND c.is_current
+      AND (c.expires_at IS NULL OR c.expires_at > now())
+  ) THEN
+    RAISE EXCEPTION 'Survey invitation consent unavailable' USING ERRCODE = '23514';
+  END IF;
+  INSERT INTO public.survey_invitations (
+    id, campaign_id, recipient_id, token_digest, expires_at
+  ) VALUES (
+    p_invitation, p_campaign, p_recipient, p_token_digest, p_expires_at
+  ) ON CONFLICT (id) DO NOTHING;
+  SELECT i.* INTO v_current FROM public.survey_invitations i
+  WHERE i.id = p_invitation;
+  IF NOT FOUND OR v_current.campaign_id IS DISTINCT FROM p_campaign
+     OR v_current.recipient_id IS DISTINCT FROM p_recipient
+     OR v_current.token_digest IS DISTINCT FROM p_token_digest
+     OR v_current.expires_at IS DISTINCT FROM p_expires_at THEN
+    RAISE EXCEPTION 'Survey invitation replay conflict' USING ERRCODE = '23505';
+  END IF;
+  RETURN QUERY SELECT v_current.id,
+    CASE WHEN v_current.redeemed_at IS NULL
+         THEN 'issued'::text ELSE 'redeemed'::text END;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.create_survey_campaign(uuid, uuid, uuid, uuid, text, timestamptz, timestamptz, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.open_survey_campaign(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.invite_survey_recipient(uuid, uuid, uuid, uuid, text, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_survey_campaign(uuid, uuid, uuid, uuid, text, timestamptz, timestamptz, integer) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.open_survey_campaign(uuid, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.invite_survey_recipient(uuid, uuid, uuid, uuid, text, timestamptz) TO becomuna_app;
