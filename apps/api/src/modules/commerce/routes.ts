@@ -27,6 +27,53 @@ export function registerCommerceRoutes(
 ): void {
   const service = createCommerceService(database);
   app.get(
+    '/api/v1/entitlements',
+    {
+      schema: {
+        operationId: 'listMyEntitlements',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: { 200: collection, 401: errorSchema },
+      },
+    },
+    async (request) =>
+      service.entitlements(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
+  app.get(
+    '/api/v1/benefits/:benefitId/balance',
+    {
+      schema: {
+        operationId: 'getMyBenefitBalance',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['benefitId'],
+          properties: { benefitId: uuidSchema },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { benefitId: string };
+      return service.benefitBalance(
+        bearerCredential(request.headers.authorization),
+        params.benefitId,
+      );
+    },
+  );
+
+  app.get(
     '/api/v1/invoices',
     {
       schema: {
