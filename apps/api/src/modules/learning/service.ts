@@ -35,7 +35,9 @@ export async function findRecipient(sql: Sql, assignmentId: string) {
       let after: string | null = null;
       do {
         const page = await repository.assignments(sql, klass.id, 100, after);
-        const match = page.rows.find((row) => row.assignment_id === assignmentId);
+        const match = page.rows.find(
+          (row) => row.assignment_id === assignmentId,
+        );
         if (match) return match;
         after = page.rows.length === 100 ? page.rows[99]!.id : null;
       } while (after);
@@ -54,7 +56,9 @@ export async function findTeacherSubmission(sql: Sql, submissionId: string) {
       let after: string | null = null;
       do {
         const page = await repository.submissions(sql, klass.id, 100, after);
-        const row = page.rows.find((item) => item.submission_id === submissionId);
+        const row = page.rows.find(
+          (item) => item.submission_id === submissionId,
+        );
         if (row) return { row, classId: klass.id };
         after =
           page.rows.length === 100 ? page.rows[99]!.submission_id : null;
