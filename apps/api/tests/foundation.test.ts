@@ -79,9 +79,7 @@ void test('readiness hashes match the immutable baseline and the forward artifac
     baselineModelSha256,
   );
   assert.equal(
-    digest(
-      '../../../packages/database/schema/migrations/0001-v047-schema.sql',
-    ),
+    digest('../../../packages/database/schema/migrations/0001-v047-schema.sql'),
     baselineSchemaSha256,
   );
   assert.equal(
