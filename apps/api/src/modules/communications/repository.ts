@@ -23,8 +23,9 @@ export function enqueueConferenceBooking(
   sql: Sql,
   input: { bookingId: string; notificationId: string },
 ) {
-  return sql.query<{ id: string }>(
-    `SELECT becomuna_auth.enqueue_conference_booking_notification($1, $2) AS id`,
+  return sql.query<{ id: string; state: 'unread' | 'read' | 'archived' }>(
+    `SELECT notification_id AS id, notification_state AS state
+       FROM becomuna_auth.enqueue_conference_booking_notification($1, $2)`, 
     [input.bookingId, input.notificationId],
   );
 }
