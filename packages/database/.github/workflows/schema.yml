@@ -1,0 +1,42 @@
+name: schema
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+      BECOMUNA_DATABASE: becomuna_v047
+      BECOMUNA_DISPOSABLE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Verify compiler output
+        run: python3 schema/compile_schema.py --check
+      - name: Compile check and apply the schema
+        run: python3 schema/verify_schema.py
+      - name: Run business scenarios
+        env:
+          BECOMUNA_DATABASE: becomuna_test_core
+        run: python3 schema/run_scenarios.py

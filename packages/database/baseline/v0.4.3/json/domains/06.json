@@ -1,0 +1,3343 @@
+{
+  "version": "0.4.3",
+  "domain": "06 Commerce partnerships intelligence",
+  "tables": {
+    "prices": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Offering price and currency",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "offering_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "offering_versions.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "amount >= 0."
+      ],
+      "index_candidates": [
+        "offering_version_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "entitlements": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Granted package access",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "offering_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "offering_versions.id"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "active",
+            "expired",
+            "revoked"
+          ]
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "Exactly one beneficiary (organization or person)."
+      ],
+      "index_candidates": [
+        "offering_version_id",
+        "organization_id",
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "entitlements_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'active', 'expired', 'revoked')"
+        }
+      ]
+    },
+    "subscriptions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Recurring commercial agreement",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "payer_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "payer_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "price_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "prices.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "active",
+            "past_due",
+            "paused",
+            "cancelled",
+            "expired"
+          ]
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "ends_at > starts_at when both non-null.",
+        "Exactly one payer (organization or person).",
+        "One subscription purchases one priced offering version in this model; a bundle is an offering containing multiple components. Multi-price subscriptions deferred unless a demonstrated requirement emerges."
+      ],
+      "index_candidates": [
+        "payer_id",
+        "payer_person_id",
+        "price_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "subscriptions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'active', 'past_due', 'paused', 'cancelled', 'expired')"
+        }
+      ]
+    },
+    "invoices": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Receivable from organization or individual",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "issuer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "payer_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "payer_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "issued",
+            "paid",
+            "void",
+            "overdue"
+          ]
+        },
+        {
+          "name": "issued_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Exactly one payer (organization or person)."
+      ],
+      "index_candidates": [
+        "issuer_id",
+        "payer_id",
+        "payer_person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "id",
+          "currency"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "invoices_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'issued', 'paid', 'void', 'overdue')"
+        }
+      ]
+    },
+    "invoice_lines": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Itemized obligation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "invoice_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "invoices.id"
+        },
+        {
+          "name": "price_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "prices.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "amount >= 0.",
+        "Currency inherited from invoice; price currency must match invoice when a price is referenced."
+      ],
+      "index_candidates": [
+        "invoice_id",
+        "price_id",
+        "enrollment_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "payments": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Settlement transaction",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "invoice_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "invoices.id"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "authorized",
+            "settled",
+            "failed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "settled_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "provider",
+          "external_id"
+        ]
+      ],
+      "constraints": [
+        "amount >= 0.",
+        "Currency must equal invoice currency; enforce composite FK with invoice id and currency."
+      ],
+      "index_candidates": [
+        "invoice_id"
+      ],
+      "verbs": "record, settle, fail, refund",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "payments_invoice_currency",
+          "kind": "foreign_key",
+          "columns": [
+            "invoice_id",
+            "currency"
+          ],
+          "target_table": "invoices",
+          "target_columns": [
+            "id",
+            "currency"
+          ]
+        },
+        {
+          "name": "payments_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'authorized', 'settled', 'failed', 'cancelled')"
+        }
+      ]
+    },
+    "refunds": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Payment reversal",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "payments.id"
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "settled",
+            "failed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "amount >= 0.",
+        "Inherits payment currency; lock payment when creating/settling refunds; total reserved and settled refunds cannot exceed settled payment amount. Provider reconciliation required."
+      ],
+      "index_candidates": [
+        "payment_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "payment_id",
+          "external_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "refunds_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'settled', 'failed', 'cancelled')"
+        }
+      ]
+    },
+    "revenue_share_agreements": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Partner share terms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationships.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "terms",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "relationship_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "revision >= 1."
+      ],
+      "index_candidates": [
+        "relationship_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "partner_payables": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Earned payable with source payment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "agreement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "revenue_share_agreements.id"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "payments.id"
+        },
+        {
+          "name": "payee_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "approved",
+            "paid",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [
+        "amount >= 0."
+      ],
+      "index_candidates": [
+        "agreement_id",
+        "payment_id",
+        "payee_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "partner_payables_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'approved', 'paid', 'cancelled')"
+        }
+      ]
+    },
+    "initiatives": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Coordinated educational objective",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "planned",
+            "active",
+            "completed",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "initiatives_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('planned', 'active', 'completed', 'cancelled')"
+        }
+      ]
+    },
+    "initiative_deployments": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Participating operational deliveries",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "initiative_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "initiatives.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        }
+      ],
+      "unique": [
+        [
+          "initiative_id",
+          "deployment_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "initiative_id",
+        "deployment_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "funding_programs": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Sponsor funding mechanism",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "sponsor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "eligibility",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "active",
+            "closed",
+            "retired"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "sponsor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "funding_programs_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'active', 'closed', 'retired')"
+        }
+      ]
+    },
+    "funding_awards": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Award terms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_programs.id"
+        },
+        {
+          "name": "recipient_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "terms",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "active",
+            "completed",
+            "revoked"
+          ]
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_applications.id"
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "amount >= 0.",
+        "If application linked, match recipient, opportunity program and currency; preserve direct awards without application."
+      ],
+      "index_candidates": [
+        "program_id",
+        "recipient_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "funding_awards_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'active', 'completed', 'revoked')"
+        }
+      ]
+    },
+    "funding_allocations": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Award budget assigned to deployment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "amount >= 0."
+      ],
+      "index_candidates": [
+        "award_id",
+        "deployment_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "funding_claims": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Claim against allocation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "allocation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_allocations.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "submitted",
+            "approved",
+            "rejected",
+            "paid"
+          ]
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "amount >= 0."
+      ],
+      "index_candidates": [
+        "allocation_id"
+      ],
+      "verbs": "prepare, submit, approve, reject",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "funding_claims_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'submitted', 'approved', 'rejected', 'paid')"
+        }
+      ]
+    },
+    "funding_claim_evidence": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Evidence for funding claim",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_claims.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "outcome_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_outcomes.id"
+        }
+      ],
+      "constraints": [
+        "At least one evidence reference."
+      ],
+      "index_candidates": [
+        "claim_id",
+        "enrollment_id",
+        "document_version_id",
+        "outcome_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "geographic_areas": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Named geographic unit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "country",
+            "state",
+            "county",
+            "city",
+            "postal_area",
+            "market",
+            "district",
+            "region",
+            "other"
+          ]
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "kind",
+          "code"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "geographic_areas_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('country', 'state', 'county', 'city', 'postal_area', 'market', 'district', 'region', 'other')"
+        }
+      ]
+    },
+    "geographic_relationships": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Effective geographic containment or overlap",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "geographic_areas.id"
+        },
+        {
+          "name": "target_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "geographic_areas.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "contains",
+            "overlaps",
+            "belongs_to"
+          ]
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "source_id",
+        "target_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "geographic_relationships_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('contains', 'overlaps', 'belongs_to')"
+        }
+      ]
+    },
+    "site_geographic_assignments": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Effective location classification",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "sites.id"
+        },
+        {
+          "name": "area_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "geographic_areas.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "area_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "geographic_area_versions.id"
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "site_id",
+        "area_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "site_geographic_assignments_version_same_area",
+          "kind": "foreign_key",
+          "columns": [
+            "area_id",
+            "area_version_id"
+          ],
+          "target_table": "geographic_area_versions",
+          "target_columns": [
+            "area_id",
+            "id"
+          ]
+        }
+      ]
+    },
+    "metric_definitions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Stable metric identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "code"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "metric_versions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Pinned metric definition and grain",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "metric_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "metric_definitions.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "grain",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "calculation",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "eligible_population",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "aggregation_method",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "count",
+            "distinct_count",
+            "sum",
+            "mean",
+            "rate",
+            "median",
+            "other"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "metric_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1.",
+        "Trigger: after first publication, freeze definition payload and parent/version identity; allow authorized retirement only; no return to draft.",
+        "Define grain, deduplication key, period, denominator and comparable instruments in calculation; freeze released semantics."
+      ],
+      "index_candidates": [
+        "metric_id"
+      ],
+      "verbs": "author, release, retire",
+      "history": "Immutable after release; new revision for changes",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "metric_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "metric_versions_aggregation_method_allowed",
+          "kind": "check",
+          "expression": "aggregation_method IN ('count', 'distinct_count', 'sum', 'mean', 'rate', 'median', 'other')"
+        }
+      ]
+    },
+    "attribution_rules": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Effective attribution terms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationships.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "rule",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "relationship_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "revision >= 1."
+      ],
+      "index_candidates": [
+        "relationship_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "participation_attributions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Evidence-backed attribution of enrollment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "rule_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "attribution_rules.id"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationships.id"
+        },
+        {
+          "name": "attributed_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "enrollment_id",
+        "rule_id",
+        "relationship_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "metric_observations": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "External or manually verified metric fact, not duplicate operational counts",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "metric_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "metric_versions.id"
+        },
+        {
+          "name": "scope_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "value",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "period_start",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "period_end",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        }
+      ],
+      "constraints": [
+        "period_end >= period_start."
+      ],
+      "index_candidates": [
+        "metric_version_id",
+        "scope_id",
+        "evidence_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "report_issuances": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Governed point-in-time aggregate snapshot",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "grant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "reporting_grants.id"
+        },
+        {
+          "name": "metric_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "metric_versions.id"
+        },
+        {
+          "name": "period_start",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "period_end",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "snapshot",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "issued_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "period_end >= period_start."
+      ],
+      "index_candidates": [
+        "grant_id",
+        "metric_version_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "currencies": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Supported ISO 4217 currency reference data",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "minor_units",
+          "type": "smallint",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "code"
+        ]
+      ],
+      "constraints": [
+        "code matches three uppercase ASCII letters; seed verified ISO 4217 codes; minor_units between 0 and 4 for supported settlement currencies."
+      ],
+      "verbs": "enable supported currency via reviewed reference seed",
+      "history": "Stable code; reference changes reviewed.",
+      "security": "Read-only reference data.",
+      "index_candidates": []
+    },
+    "funding_opportunities": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Funder opportunity and application window",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_programs.id"
+        },
+        {
+          "name": "funder_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "opens_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "deadline",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "planned",
+            "open",
+            "closed",
+            "withdrawn"
+          ]
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        }
+      ],
+      "constraints": [
+        "deadline >= opens_on when both present."
+      ],
+      "index_candidates": [
+        "program_id",
+        "funder_id",
+        "source_id"
+      ],
+      "verbs": "publish, close",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "funder_id",
+          "reference"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_opportunities_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('planned', 'open', 'closed', 'withdrawn')"
+        }
+      ]
+    },
+    "funding_applications": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Requested funding for an organization or initiative",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "opportunity_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_opportunities.id"
+        },
+        {
+          "name": "applicant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "initiative_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "initiatives.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "submitted",
+            "approved",
+            "denied",
+            "withdrawn"
+          ]
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "amount >= 0; currency references currencies.code; applicant authority; award links approved application."
+      ],
+      "index_candidates": [
+        "opportunity_id",
+        "applicant_id",
+        "initiative_id"
+      ],
+      "verbs": "submit, decide",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "funding_applications_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'submitted', 'approved', 'denied', 'withdrawn')"
+        }
+      ]
+    },
+    "funding_budget_versions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Approved award budget and spending limits",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "approved",
+            "superseded"
+          ]
+        },
+        {
+          "name": "approved_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "constraints": [
+        "revision >= 1; one approved current budget; immutable approved lines."
+      ],
+      "index_candidates": [
+        "award_id",
+        "approved_by"
+      ],
+      "verbs": "approve, revise",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "award_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_budget_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'approved', 'superseded')"
+        }
+      ]
+    },
+    "funding_budget_lines": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Eligible category and limit in award budget",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "budget_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_budget_versions.id"
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "limit_amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "limit_amount >= 0; inherited award currency; sum within authorized award."
+      ],
+      "index_candidates": [
+        "budget_version_id"
+      ],
+      "verbs": "allocate",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "budget_version_id",
+          "category"
+        ]
+      ]
+    },
+    "funding_claim_lines": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Claim line against approved category and evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_claims.id"
+        },
+        {
+          "name": "budget_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_budget_lines.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        }
+      ],
+      "constraints": [
+        "Positive amount; same award; claim total reconciles; approved eligible spend cannot exceed budget."
+      ],
+      "index_candidates": [
+        "claim_id",
+        "budget_line_id",
+        "evidence_id"
+      ],
+      "verbs": "claim, review",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "funding_disbursements": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Received funding settlement and reconciliation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_claims.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "received",
+            "reconciled",
+            "reversed"
+          ]
+        }
+      ],
+      "constraints": [
+        "Positive amount; same award/currency; prevent over-disbursement and double claim settlement."
+      ],
+      "index_candidates": [
+        "award_id",
+        "claim_id"
+      ],
+      "verbs": "receive, reconcile, reverse",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "award_id",
+          "reference"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_disbursements_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'received', 'reconciled', 'reversed')"
+        }
+      ]
+    },
+    "funding_reporting_obligations": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Required funding reporting and fulfillment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "due_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "report_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "report_issuances.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "submitted",
+            "accepted",
+            "overdue",
+            "waived"
+          ]
+        }
+      ],
+      "constraints": [
+        "Report must be authorized for award and reporting period."
+      ],
+      "index_candidates": [
+        "award_id",
+        "report_id"
+      ],
+      "verbs": "submit, accept",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "funding_reporting_obligations_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'submitted', 'accepted', 'overdue', 'waived')"
+        }
+      ]
+    },
+    "learner_benefits": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Funded or purchased learner entitlement balance",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "entitlement_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "entitlements.id"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "money",
+            "session",
+            "class",
+            "credit"
+          ]
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": true,
+          "references": "currencies.code"
+        },
+        {
+          "name": "authorized_quantity",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Positive quantity; money requires currency; nonmoney forbids currency; linked entitlement beneficiary matches."
+      ],
+      "index_candidates": [
+        "person_id",
+        "entitlement_id",
+        "award_id"
+      ],
+      "verbs": "grant, expire, revoke",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "learner_benefits_unit_allowed",
+          "kind": "check",
+          "expression": "unit IN ('money', 'session', 'class', 'credit')"
+        }
+      ]
+    },
+    "learner_benefit_entries": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Append-only reserve, consume and reverse benefit ledger",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "benefit_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "learner_benefits.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "reserve",
+            "release",
+            "consume",
+            "reverse",
+            "adjust"
+          ]
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "predecessor_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "learner_benefit_entries.id"
+        }
+      ],
+      "constraints": [
+        "Positive quantity; serialize balance changes; reversal references eligible entry of same benefit; no overspend; same learner."
+      ],
+      "index_candidates": [
+        "benefit_id",
+        "enrollment_id",
+        "predecessor_id"
+      ],
+      "verbs": "reserve, consume, reverse",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "benefit_id",
+          "request_key"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "learner_benefit_entries_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('reserve', 'release', 'consume', 'reverse', 'adjust')"
+        }
+      ]
+    },
+    "professional_service_offerings": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Available qualified instructional or support service",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "provider_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "capability_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "capabilities.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "available",
+            "retired"
+          ]
+        }
+      ],
+      "constraints": [
+        "Provider qualification and capacity verified for service; independent of curriculum presenter."
+      ],
+      "index_candidates": [
+        "provider_id",
+        "owner_id",
+        "capability_id"
+      ],
+      "verbs": "publish, retire",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "professional_service_offerings_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'available', 'retired')"
+        }
+      ]
+    },
+    "professional_service_engagements": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Contracted service delivery",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "service_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "professional_service_offerings.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "learner_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "reservation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "resource_reservations.id"
+        },
+        {
+          "name": "requested_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "requested",
+            "accepted",
+            "scheduled",
+            "delivered",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        }
+      ],
+      "constraints": [
+        "Scoped provider authorization and qualification; reservation compatible with provider; delivery evidence distinct from compensation."
+      ],
+      "index_candidates": [
+        "service_id",
+        "operation_id",
+        "learner_id",
+        "reservation_id",
+        "requested_by",
+        "evidence_id"
+      ],
+      "verbs": "request, accept, deliver",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "professional_service_engagements_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('requested', 'accepted', 'scheduled', 'delivered', 'cancelled')"
+        }
+      ]
+    },
+    "professional_compensation_terms": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Effective compensation terms for contracted service",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "service_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "professional_service_offerings.id"
+        },
+        {
+          "name": "payer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "rate",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "basis",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "hour",
+            "session",
+            "engagement",
+            "learner"
+          ]
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Rate >= 0; no overlapping effective terms for service/payer/basis."
+      ],
+      "index_candidates": [
+        "service_id",
+        "payer_id"
+      ],
+      "verbs": "agree, revise",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "professional_compensation_terms_basis_allowed",
+          "kind": "check",
+          "expression": "basis IN ('hour', 'session', 'engagement', 'learner')"
+        }
+      ]
+    },
+    "professional_service_earnings": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Authorized payable evidence for delivered work",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "engagement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "professional_service_engagements.id"
+        },
+        {
+          "name": "terms_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "professional_compensation_terms.id"
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "approved_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "payable_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "partner_payables.id"
+        }
+      ],
+      "constraints": [
+        "Delivered engagement and applicable terms required; reconcile quantity/rate/currency and prevent duplicate payable."
+      ],
+      "index_candidates": [
+        "engagement_id",
+        "terms_id",
+        "approved_by",
+        "payable_id"
+      ],
+      "verbs": "approve, settle",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "geographic_profiles": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Historical sourced community demographic indicators",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "area_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "geographic_areas.id"
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reference_period",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "retrieved_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "indicators",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        }
+      ],
+      "constraints": [
+        "Indicator definitions and units validated; preserve source vintages."
+      ],
+      "index_candidates": [
+        "area_id",
+        "source_id"
+      ],
+      "verbs": "import, supersede",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "area_id",
+          "source",
+          "reference_period",
+          "retrieved_at"
+        ]
+      ]
+    },
+    "metric_observation_sources": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Pinned fact lineage for governed metric observations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "observation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "metric_observations.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "session_attendance_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_attendance.id"
+        },
+        {
+          "name": "outcome_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_outcomes.id"
+        },
+        {
+          "name": "survey_response_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "survey_responses.id"
+        },
+        {
+          "name": "funding_disbursement_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_disbursements.id"
+        }
+      ],
+      "constraints": [
+        "Exactly one source; deduplicate source per observation; restrict identifiable lineage to authorized auditors, never aggregate consumer."
+      ],
+      "index_candidates": [
+        "observation_id",
+        "enrollment_id",
+        "session_attendance_id",
+        "outcome_id",
+        "survey_response_id",
+        "funding_disbursement_id"
+      ],
+      "verbs": "pin",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting."
+    },
+    "outcome_attributions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Governed attribution of individual attendance or outcomes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "rule_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "attribution_rules.id"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationships.id"
+        },
+        {
+          "name": "attendance_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_attendance.id"
+        },
+        {
+          "name": "outcome_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_outcomes.id"
+        },
+        {
+          "name": "attributed_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Exactly one source; rule relationship match; effective date and scope validated; deduplicate per rule/source; does not grant access."
+      ],
+      "index_candidates": [
+        "rule_id",
+        "relationship_id",
+        "attendance_id",
+        "outcome_id"
+      ],
+      "verbs": "attribute",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting."
+    },
+    "payment_provider_events": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Verified provider event for payment/refund reconciliation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_account",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "external_event_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "payments.id"
+        },
+        {
+          "name": "refund_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "refunds.id"
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "payload_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "received",
+            "applied",
+            "rejected"
+          ]
+        }
+      ],
+      "constraints": [
+        "Provider verification before application; event applies once; targets may be unresolved on receipt."
+      ],
+      "index_candidates": [
+        "payment_id",
+        "refund_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "provider",
+          "provider_account",
+          "external_event_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "payment_provider_events_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('received', 'applied', 'rejected')"
+        }
+      ]
+    },
+    "financial_receipts": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Immutable issued receipt for settled payment or refund",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "payments.id"
+        },
+        {
+          "name": "refund_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "refunds.id"
+        },
+        {
+          "name": "issuer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "receipt_number",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "issued_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "snapshot",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Exactly one settled transaction; snapshot pins currency and amount."
+      ],
+      "index_candidates": [
+        "payment_id",
+        "refund_id",
+        "issuer_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Immutable issued artifact",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "issuer_id",
+          "receipt_number"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "financial_receipts_one_transaction",
+          "kind": "check",
+          "expression": "num_nonnulls(payment_id, refund_id) = 1"
+        }
+      ]
+    },
+    "commercial_contracts": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Accepted economic/service agreement distinct from affiliation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "active",
+            "ended",
+            "terminated"
+          ]
+        }
+      ],
+      "constraints": [
+        "Terms pinned to executed evidence; financial obligations require explicit party and authority."
+      ],
+      "index_candidates": [
+        "owner_id",
+        "evidence_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "owner_id",
+          "code"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "commercial_contracts_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'active', 'ended', 'terminated')"
+        }
+      ]
+    },
+    "commercial_contract_parties": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Contract participant and economic role",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "contract_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "commercial_contracts.id"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Contract participation confers no learner-data access."
+      ],
+      "index_candidates": [
+        "contract_id",
+        "organization_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "contract_id",
+          "organization_id",
+          "role"
+        ],
+        [
+          "contract_id",
+          "id"
+        ]
+      ]
+    },
+    "contractual_milestones": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Contract delivery or payment milestone",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "contract_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "commercial_contracts.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "deployments.id"
+        },
+        {
+          "name": "responsible_party_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "commercial_contract_parties.id"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": true,
+          "references": "currencies.code"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "planned",
+            "submitted",
+            "accepted",
+            "rejected"
+          ]
+        }
+      ],
+      "constraints": [
+        "Responsible party must belong to contract; accepted milestone requires evidence; payment not inferred from acceptance."
+      ],
+      "index_candidates": [
+        "contract_id",
+        "deployment_id",
+        "responsible_party_id",
+        "currency",
+        "evidence_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "contract_id",
+          "code"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "contractual_milestones_party_same_contract",
+          "kind": "foreign_key",
+          "columns": [
+            "contract_id",
+            "responsible_party_id"
+          ],
+          "target_table": "commercial_contract_parties",
+          "target_columns": [
+            "contract_id",
+            "id"
+          ]
+        },
+        {
+          "name": "contractual_milestones_money_pair",
+          "kind": "check",
+          "expression": "(amount IS NULL) = (currency IS NULL)"
+        },
+        {
+          "name": "contractual_milestones_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('planned', 'submitted', 'accepted', 'rejected')"
+        }
+      ]
+    },
+    "geographic_area_versions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Historical boundary and source vintage for a stable area",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "area_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "geographic_areas.id"
+        },
+        {
+          "name": "source",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "vintage",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "boundary_asset_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assets.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "date",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Boundary vintage and source are explicit; reporting pins geography as of observation period."
+      ],
+      "index_candidates": [
+        "area_id",
+        "boundary_asset_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "area_id",
+          "source",
+          "vintage"
+        ],
+        [
+          "area_id",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "geographic_area_versions_date_order",
+          "kind": "check",
+          "expression": "valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
+    }
+  }
+}

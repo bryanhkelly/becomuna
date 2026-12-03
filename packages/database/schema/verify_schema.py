@@ -1,0 +1,518 @@
+#!/usr/bin/env python3
+"""Apply schema/v0.4.7.sql to a disposable database and compare the catalog.
+
+The database name must be becomuna_v047 or becomuna_test_*. The script drops
+and recreates it only when BECOMUNA_DISPOSABLE=1 is set. It refuses postgres,
+template0, and template1.
+
+Connection uses libpq environment variables (PGHOST, PGUSER, PGPASSWORD, PGPORT).
+When PGHOST is unset, psql uses the local socket.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "schema"))
+from compile_schema import MODEL_PATH, SQL_PATH, compile_sql  # noqa: E402
+
+TYPE_SQL = {
+    "uuid": "uuid",
+    "timestamptz": "timestamp with time zone",
+    "text": "text",
+    "jsonb": "jsonb",
+    "integer": "integer",
+    "numeric(18,6)": "numeric(18,6)",
+    "boolean": "boolean",
+    "date": "date",
+    "bigint": "bigint",
+    "smallint": "smallint",
+    "time": "time without time zone",
+}
+
+FORBIDDEN = {"postgres", "template0", "template1"}
+DISPOSABLE = re.compile(r"^becomuna_(v047|test_[a-z0-9_]+)$")
+PROTECTED = {
+    "person_operation_profiles",
+    "enrollments",
+    "class_enrollments",
+    "class_outcomes",
+    "learner_study_sessions",
+    "learner_benefits",
+    "learner_benefit_entries",
+    "physical_presence",
+    "official_academic_grades",
+    "academic_student_records",
+    "auth_sessions",
+    "auth_session_contexts",
+    "learner_activity_events",
+    "session_attendance",
+    "invoices",
+    "invoice_lines",
+    "payment_line_allocations",
+    "financial_obligations",
+    "session_participants",
+    "assignment_recipients",
+    "submissions",
+    "submission_revisions",
+    "evaluations",
+    "evaluation_revisions",
+    "assessment_attempts",
+    "assessment_attempt_items",
+    "assessment_responses",
+    "assessment_item_scores",
+    "assessment_results",
+    "assessment_result_score_pins",
+    "assessment_result_reviews",
+    "academic_record_issuances",
+    "academic_record_grade_pins",
+    "credit_awards",
+    "conference_bookings",
+    "conference_notes",
+    "session_activity_responses",
+    "verified_learning_time",
+}
+EXPECTED_TRIGGERS = {
+    ("purchase_fulfillments", "purchase_fulfillments_quantity"),
+    ("learner_benefit_entries", "learner_benefit_entries_balance"),
+    ("learner_benefit_entries", "learner_benefit_entries_immutable"),
+    ("official_academic_grades", "official_academic_grades_context"),
+    ("academic_record_grade_pins", "academic_record_grade_pins_context"),
+    ("credit_awards", "credit_awards_context"),
+    ("credit_awards", "credit_awards_immutable"),
+    ("assessment_item_scores", "assessment_item_scores_range"),
+    ("assessment_results", "assessment_results_score_basis"),
+    ("assessment_result_score_pins", "assessment_result_score_pins_basis"),
+    ("assessment_responses", "assessment_responses_open_attempt"),
+    ("assessment_responses", "assessment_responses_immutable"),
+    ("session_control_events", "session_control_events_context"),
+    ("session_control_events", "session_control_events_immutable"),
+    ("session_presence_evidence", "session_presence_evidence_context"),
+    ("session_presence_evidence", "session_presence_evidence_immutable"),
+    ("session_activity_responses", "session_activity_responses_immutable"),
+    ("evaluation_revisions", "evaluation_revisions_immutable"),
+    ("seat_reservations", "seat_reservations_consumption"),
+    ("auth_session_contexts", "auth_session_contexts_validity"),
+    ("session_delivery_runs", "session_delivery_runs_lifecycle"),
+    ("session_device_connections", "session_device_connections_context"),
+    ("session_delivery_runs", "session_delivery_runs_close_devices"),
+    ("payment_line_allocations", "payment_line_allocations_payment_total"),
+    ("refunds", "refunds_payment_total"),
+    ("funding_allocations", "funding_allocations_award_total"),
+    ("session_participants", "session_participants_context"),
+    ("session_activity_responses", "session_activity_responses_context"),
+    ("assessment_results", "assessment_results_immutable"),
+    ("assessment_item_scores", "assessment_item_scores_immutable"),
+    ("assessment_result_score_pins", "assessment_result_score_pins_immutable"),
+    ("academic_record_issuances", "academic_record_issuances_immutable"),
+    ("academic_record_grade_pins", "academic_record_grade_pins_immutable"),
+    ("submission_revisions", "submission_revisions_immutable"),
+    ("conference_bookings", "conference_bookings_capacity"),
+    ("evaluation_revisions", "evaluation_revisions_points"),
+    ("class_enrollments", "class_enrollments_capacity"),
+    ("payment_line_allocations", "payment_line_allocations_balance"),
+    ("seat_reservations", "seat_reservations_capacity"),
+    ("learner_study_sessions", "learner_study_sessions_auth"),
+    ("learner_activity_events", "learner_activity_events_interval"),
+    ("learner_activity_events", "learner_activity_events_advance"),
+    ("auth_sessions", "auth_sessions_activity_order"),
+    ("auth_sessions", "auth_sessions_end_activity"),
+    ("session_attendance", "session_attendance_open_session"),
+    ("invoices", "invoices_defer_void"),
+    ("invoices", "invoices_void_lines"),
+}
+
+
+def assert_disposable(database: str) -> None:
+    if os.environ.get("BECOMUNA_DISPOSABLE") != "1":
+        raise SystemExit("refusing to drop a database without BECOMUNA_DISPOSABLE=1")
+    if database in FORBIDDEN or not DISPOSABLE.match(database):
+        raise SystemExit(
+            f"refusing database name {database}; use becomuna_v047 or becomuna_test_*"
+        )
+
+
+def signature(text: str) -> tuple[str, ...]:
+    text = text.lower().replace('"', "").replace("public.", "")
+    text = re.sub(r"::[a-z0-9_]+", "", text)
+    text = re.sub(r"create unique index \S+ on", "on", text)
+    text = re.sub(r"using (btree|gist)", "", text)
+    quotes: list[str] = []
+
+    def hold(match: re.Match[str]) -> str:
+        quotes.append(match.group(0))
+        return f" q{len(quotes) - 1} "
+
+    text = re.sub(r"'(?:''|[^'])*'", hold, text)
+    text = re.sub(r"[(),]", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    tokens = []
+    for token in text.split():
+        if token.startswith("q") and token[1:].isdigit():
+            tokens.append(quotes[int(token[1:])])
+        else:
+            tokens.append(token)
+    folded = []
+    index = 0
+    while index < len(tokens):
+        if tokens[index:index + 3] == ["=", "any", "array["]:
+            index += 3
+            folded.append("in")
+            while index < len(tokens) and tokens[index] != "]":
+                folded.append(tokens[index])
+                index += 1
+            index += 1
+            continue
+        folded.append(tokens[index])
+        index += 1
+    return tuple(folded)
+
+
+def compare_check_expressions(database: str, model: dict) -> None:
+    chunks = ["BEGIN;"]
+    for name, table in model["tables"].items():
+        for constraint in table.get("structured_constraints") or []:
+            if constraint["kind"] != "check":
+                continue
+            chunks.append(
+                f"""
+DO $do$
+DECLARE stored text; rebuilt text;
+BEGIN
+  ALTER TABLE "{name}" ADD CONSTRAINT "__cmp" CHECK ({constraint["expression"]});
+  SELECT pg_get_expr(conbin, conrelid) INTO stored
+    FROM pg_constraint
+    WHERE conrelid = '"{name}"'::regclass AND conname = '{constraint["name"]}';
+  SELECT pg_get_expr(conbin, conrelid) INTO rebuilt
+    FROM pg_constraint
+    WHERE conrelid = '"{name}"'::regclass AND conname = '__cmp';
+  IF stored IS NULL THEN
+    RAISE EXCEPTION 'missing check {name}.{constraint["name"]}';
+  END IF;
+  IF stored IS DISTINCT FROM rebuilt THEN
+    RAISE EXCEPTION 'check drift {name}.{constraint["name"]} stored [%] rebuilt [%]', stored, rebuilt;
+  END IF;
+  ALTER TABLE "{name}" DROP CONSTRAINT "__cmp";
+END
+$do$;
+"""
+            )
+    chunks.append("ROLLBACK;")
+    run("\n".join(chunks), database)
+
+
+def run(sql: str, database: str) -> str:
+    env = os.environ.copy()
+    result = subprocess.run(
+        ["psql", "-v", "ON_ERROR_STOP=1", "-X", "-q", "-d", database, "-At", "-f", "-"],
+        input=sql,
+        text=True,
+        capture_output=True,
+        env=env,
+        check=False,
+    )
+    if result.returncode != 0:
+        sys.stderr.write(result.stderr)
+        sys.stderr.write(result.stdout)
+        raise SystemExit(result.returncode)
+    return result.stdout
+
+
+def psql_file(path: Path, database: str) -> None:
+    result = subprocess.run(
+        ["psql", "-v", "ON_ERROR_STOP=1", "-X", "-q", "-d", database, "-f", str(path)],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        sys.stderr.write(result.stderr)
+        sys.stderr.write(result.stdout)
+        raise SystemExit(result.returncode)
+
+
+def main() -> None:
+    model_bytes = MODEL_PATH.read_bytes()
+    model = json.loads(model_bytes)
+    sql = compile_sql(model, model_bytes)
+    if not SQL_PATH.exists() or SQL_PATH.read_text() != sql:
+        raise SystemExit("schema/v0.4.7.sql does not match the logical model; run compile_schema.py --write")
+
+    database = os.environ.get("BECOMUNA_DATABASE", "becomuna_v047")
+    assert_disposable(database)
+
+    maintenance = os.environ.get("PGDATABASE", "postgres")
+    if maintenance == database:
+        maintenance = "postgres"
+    run(
+        f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{database}' AND pid <> pg_backend_pid();\n"
+        f"DROP DATABASE IF EXISTS {database};\n"
+        f"CREATE DATABASE {database};\n",
+        maintenance,
+    )
+    psql_file(SQL_PATH, database)
+
+    catalog = run(
+        """
+SELECT 'table|' || relname || '|' || relrowsecurity || '|' || relforcerowsecurity
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind = 'r'
+ORDER BY 1;
+
+SELECT 'column|' || c.relname || '|' || a.attnum || '|' || a.attname || '|' ||
+       format_type(a.atttypid, a.atttypmod) || '|' || a.attnotnull || '|' ||
+       COALESCE(pg_get_expr(ad.adbin, ad.adrelid), '')
+FROM pg_class c
+JOIN pg_namespace n ON n.oid = c.relnamespace
+JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+LEFT JOIN pg_attrdef ad ON ad.adrelid = c.oid AND ad.adnum = a.attnum
+WHERE n.nspname = 'public' AND c.relkind = 'r'
+ORDER BY c.relname, a.attnum;
+
+SELECT 'constraint|' || conrelid::regclass::text || '|' || contype::text || '|' || pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE connamespace = 'public'::regnamespace
+ORDER BY 1;
+
+SELECT 'index|' || pg_get_indexdef(indexrelid)
+FROM pg_index i
+JOIN pg_class ic ON ic.oid = i.indexrelid
+JOIN pg_namespace n ON n.oid = ic.relnamespace
+WHERE n.nspname = 'public' AND i.indisunique AND i.indpred IS NOT NULL
+ORDER BY 1;
+
+SELECT 'plain_index|' || pg_get_indexdef(i.indexrelid)
+FROM pg_index i
+JOIN pg_class ic ON ic.oid = i.indexrelid
+JOIN pg_namespace n ON n.oid = ic.relnamespace
+WHERE n.nspname = 'public' AND NOT i.indisunique AND NOT i.indisprimary AND i.indpred IS NULL
+  AND NOT EXISTS (SELECT 1 FROM pg_constraint con WHERE con.conindid = i.indexrelid)
+ORDER BY 1;
+
+SELECT 'trigger|' || c.relname || '|' || t.tgname
+FROM pg_trigger t
+JOIN pg_class c ON c.oid = t.tgrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND NOT t.tgisinternal
+ORDER BY 1;
+
+SELECT 'policy|' || c.relname || '|' || p.polname
+FROM pg_policy p
+JOIN pg_class c ON c.oid = p.polrelid
+JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public'
+ORDER BY 1;
+
+SELECT 'function|' || n.nspname || '.' || p.proname
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname IN ('public', 'becomuna_auth')
+  AND p.proname IN (
+    'participation_decision', 'enforce_class_capacity', 'enforce_allocation_balance',
+    'enforce_reservation_capacity', 'held_seats',
+    'registration_availability', 'invoice_line_balance', 'session_status',
+    'enforce_study_session_auth', 'enforce_activity_event', 'advance_activity_clocks',
+    'enforce_session_activity_order', 'end_session_activity', 'enforce_attendance_session',
+    'defer_invoice_void', 'void_invoice_lines',
+    'can_read_learner', 'can_read_subject'
+  )
+ORDER BY 1;
+
+SELECT 'extension|btree_gist|' || count(*)
+FROM pg_extension
+WHERE extname = 'btree_gist';
+""",
+        database,
+    )
+
+    rows = [line for line in catalog.splitlines() if line]
+    tables = {}
+    columns: dict[str, list[tuple]] = {}
+    constraints: dict[str, list[tuple[str, str]]] = {}
+    partials = []
+    plain_indexes = []
+    triggers = set()
+    policies = []
+    functions = set()
+    extension = None
+    for line in rows:
+        kind, rest = line.split("|", 1)
+        if kind == "table":
+            name, rls, force = rest.split("|")
+            tables[name] = (rls, force)
+        elif kind == "column":
+            table, _num, name, typ, notnull, default = rest.split("|", 5)
+            columns.setdefault(table, []).append((name, typ, notnull in {"t", "true"}, default))
+        elif kind == "constraint":
+            table, contype, definition = rest.split("|", 2)
+            table = table.strip('"')
+            constraints.setdefault(table, []).append((contype, definition))
+        elif kind == "index":
+            partials.append(rest)
+        elif kind == "plain_index":
+            plain_indexes.append(rest)
+        elif kind == "trigger":
+            table, trigger = rest.split("|", 1)
+            triggers.add((table, trigger))
+        elif kind == "policy":
+            policies.append(tuple(rest.split("|", 1)))
+        elif kind == "function":
+            functions.add(rest)
+        elif kind == "extension":
+            extension = rest
+
+    expected_tables = model["tables"]
+    if set(tables) != set(expected_tables):
+        missing = sorted(set(expected_tables) - set(tables))
+        extra = sorted(set(tables) - set(expected_tables))
+        raise SystemExit(f"table mismatch missing={missing} extra={extra}")
+    rls_on = {name for name, (rls, force) in tables.items() if rls in {"t", "true"} and force in {"t", "true"}}
+    if rls_on != PROTECTED:
+        raise SystemExit(f"row-level security mismatch enabled={sorted(rls_on)} expected={sorted(PROTECTED)}")
+    forced_off = sorted(
+        name for name, (rls, force) in tables.items()
+        if name in PROTECTED and force not in {"t", "true"}
+    )
+    if forced_off:
+        raise SystemExit(f"learner tables without forced row-level security: {forced_off}")
+
+    for name, table in expected_tables.items():
+        got = columns[name]
+        if [item[0] for item in got] != [column["name"] for column in table["columns"]]:
+            raise SystemExit(f"column order mismatch on {name}")
+        for column, actual in zip(table["columns"], got):
+            _col, typ, notnull, default = actual
+            if typ != TYPE_SQL[column["type"]]:
+                raise SystemExit(f"type mismatch {name}.{column['name']}: {typ} != {TYPE_SQL[column['type']]}")
+            if notnull != (not column["nullable"]):
+                raise SystemExit(f"nullability mismatch {name}.{column['name']}")
+            expected_default = column.get("default", "")
+            if default != expected_default:
+                raise SystemExit(f"default mismatch {name}.{column['name']}: {default!r} != {expected_default!r}")
+
+        def normalize(definition: str) -> str:
+            return definition.replace('"', "")
+
+        defs = [(contype, normalize(definition)) for contype, definition in constraints.get(name, [])]
+        pk = [definition for contype, definition in defs if contype == "p"]
+        if pk != [f"PRIMARY KEY ({table['columns'][0]['name']})"]:
+            raise SystemExit(f"primary key mismatch on {name}: {pk}")
+        uniques = sorted(definition for contype, definition in defs if contype == "u")
+        expected_uniques = sorted(
+            "UNIQUE (" + ", ".join(columns_) + ")" for columns_ in table.get("unique") or []
+        )
+        if uniques != expected_uniques:
+            raise SystemExit(f"unique mismatch on {name}: {uniques} != {expected_uniques}")
+        fks = sorted(
+            definition.replace(" DEFERRABLE", "")
+            for contype, definition in defs
+            if contype == "f"
+        )
+        expected_fks = []
+        for constraint in table.get("structured_constraints") or []:
+            if constraint["kind"] == "foreign_key":
+                cols = ", ".join(constraint["columns"])
+                target_cols = ", ".join(constraint["target_columns"])
+                expected_fks.append(
+                    f"FOREIGN KEY ({cols}) REFERENCES {constraint['target_table']}({target_cols})"
+                )
+        for column in table["columns"]:
+            if column.get("references"):
+                target_table, target_column = column["references"].split(".", 1)
+                expected_fks.append(
+                    f"FOREIGN KEY ({column['name']}) REFERENCES {target_table}({target_column})"
+                )
+        expected_fks = sorted(expected_fks)
+        if fks != expected_fks:
+            raise SystemExit(f"foreign key mismatch on {name}:\n got {fks}\n want {expected_fks}")
+        exclusions = [definition for contype, definition in defs if contype == "x"]
+        expected_exclusion_sigs = []
+        for constraint in table.get("structured_constraints") or []:
+            if constraint["kind"] != "exclusion":
+                continue
+            body = "exclude " + " ".join(
+                f"{element['expression']} with {element['operator']}"
+                for element in constraint["elements"]
+            )
+            if constraint.get("predicate"):
+                body += " where " + constraint["predicate"]
+            expected_exclusion_sigs.append(signature(name + " " + body))
+        got_exclusion_sigs = [signature(name + " " + definition) for definition in exclusions]
+        if Counter(got_exclusion_sigs) != Counter(expected_exclusion_sigs):
+            raise SystemExit(f"exclusion mismatch on {name}: {exclusions}")
+
+    expected_partials = []
+    for name, table in expected_tables.items():
+        for constraint in table.get("structured_constraints") or []:
+            if constraint["kind"] == "partial_unique":
+                cols = " ".join(constraint["columns"])
+                expected_partials.append(signature(f"on {name} {cols} where {constraint['predicate']}"))
+    got_partials = [signature(definition) for definition in partials]
+    if Counter(got_partials) != Counter(expected_partials):
+        raise SystemExit("partial unique columns or predicates do not match the model")
+
+    expected_plain = []
+    for name, table in expected_tables.items():
+        pk = next(column["name"] for column in table["columns"] if column.get("pk"))
+        for candidate in table.get("index_candidates") or []:
+            if candidate != pk:
+                expected_plain.append(signature(f"on {name} {candidate}"))
+    got_plain = []
+    for definition in plain_indexes:
+        match = re.search(r"on\s+(?:public\.)?\"?([a-z0-9_]+)\"?\s+using btree\s+\(([^)]+)\)", definition, re.I)
+        if not match:
+            raise SystemExit(f"unparsed index: {definition}")
+        got_plain.append(signature(f"on {match.group(1)} {match.group(2)}"))
+    if Counter(got_plain) != Counter(expected_plain):
+        raise SystemExit("ordinary indexes do not match index candidates")
+
+    compare_check_expressions(database, model)
+
+    if triggers != EXPECTED_TRIGGERS:
+        raise SystemExit(f"trigger mismatch: {sorted(triggers)}")
+    if policies != sorted((name, "learner_record") for name in PROTECTED):
+        raise SystemExit(f"policy mismatch: {policies}")
+    expected_functions = {
+        "public.participation_decision",
+        "public.enforce_class_capacity",
+        "public.enforce_allocation_balance",
+        "public.enforce_reservation_capacity",
+        "public.held_seats",
+        "public.registration_availability",
+        "public.invoice_line_balance",
+        "public.session_status",
+        "public.enforce_study_session_auth",
+        "public.enforce_activity_event",
+        "public.advance_activity_clocks",
+        "public.enforce_session_activity_order",
+        "public.end_session_activity",
+        "public.enforce_attendance_session",
+        "public.defer_invoice_void",
+        "public.void_invoice_lines",
+        "becomuna_auth.can_read_learner",
+        "becomuna_auth.can_read_subject",
+    }
+    if functions != expected_functions:
+        raise SystemExit(f"function mismatch: {sorted(functions)}")
+    if extension != "btree_gist|1":
+        raise SystemExit(f"btree_gist missing: {extension}")
+
+    column_count = sum(len(table["columns"]) for table in expected_tables.values())
+    print(
+        "applied schema/v0.4.7.sql "
+        f"tables={len(tables)} columns={column_count} "
+        f"partial_uniques={len(partials)} triggers={len(triggers)} "
+        f"row_level_security={len(PROTECTED)} production_ready=false"
+    )
+
+
+if __name__ == "__main__":
+    main()

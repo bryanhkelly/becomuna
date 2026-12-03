@@ -1,0 +1,88 @@
+# API integration handoff
+
+## Accepted database baseline
+
+- Logical source: `model-v0.4.7/logical-model.json`
+- Executable source: `schema/v0.4.7.sql`
+- Generator: `schema/compile_schema.py`
+- Migration baseline: `schema/migrations/0001-v047-baseline.sql`
+- Synthetic seed: `schema/seed_synthetic_ecosystem.sql`
+- Canonical runtime namespace: `public`
+- Authorization namespace: `becomuna_auth`
+- Application role: `becomuna_app`
+
+## Runtime boundary
+
+The API validates the identity-provider session and derives a person/account context. It sets
+`becomuna.actor_person_id` only for the duration of a database transaction, then executes one
+canonical role and context. Clients must not supply arbitrary SQL or independently choose the
+actor GUC. Database migrations use a separate owner role; ordinary API service logins must not
+receive table grants or `BYPASSRLS`.
+
+## Canonical write commands
+
+| Stable verb | Function | Required context | Idempotency |
+|---|---|---|---|
+| Submit learner assignment | `becomuna_auth.submit_assignment` | verified session + recipient | revision/request identities |
+| Record attendance | `becomuna_auth.record_attendance` | verified session + participant/revision | participant/revision |
+| Grade submission | `becomuna_auth.grade_submission` | verified instructor context | revision/expected-head |
+| Release grade | `becomuna_auth.release_grade` | verified instructor context | revision |
+| Open instructional session | `becomuna_auth.open_instructional_session` | verified staff/session | run/request identity |
+| Finish instructional session | `becomuna_auth.finish_instructional_session` | verified staff/run | event/request |
+| Accept room handoff | `becomuna_auth.accept_room_handoff` | verified facilitator duty | request/evidence |
+| Book conference | `becomuna_auth.book_conference` | verified session + learner authority | booking/replacement |
+| Cancel conference | `becomuna_auth.cancel_conference` | verified session + booking | booking |
+| Transfer class | `becomuna_auth.transfer_class` | verified registrar/authorized context | prior/target/new |
+| Record room presence | `becomuna_auth.record_room_presence` | active supervision duty | presence/request |
+| Start fixed assessment | `becomuna_auth.start_fixed_assessment` | learner session + administration | attempt/grant |
+| Save assessment response | `becomuna_auth.save_assessment_response` | learner attempt | response/revision |
+| Submit fixed assessment | `becomuna_auth.submit_fixed_assessment` | learner attempt | attempt |
+| Issue transcript | `becomuna_auth.issue_transcript` | registrar academic-record authority | issuance/prior |
+
+The database owns state transitions, uniqueness, immutable evidence, balance, capacity and
+expected-head constraints. The API owns IdP/OIDC verification, provider verification, provider
+credentials, HTTP idempotency headers, notifications and external payment/provider retries.
+
+## Read contracts
+
+Current projections:
+
+`my_classes`, `class_schedule`, `my_assignments`, `my_gradebook`, `my_participation`,
+`my_benefit_balance`, `my_teaching_classes`, `class_roster`, `my_conferences`,
+`my_dependents`, `my_supervision`, `my_invoices`, `my_entitlements`, and
+`becomuna_auth.invoice_balance`.
+
+Read functions cap page sizes, use UUID cursor ordering and require a valid asserted actor.
+Positive and negative authorization remains persona-specific; raw protected tables are not HTTP
+contracts.
+
+## Lifecycle dictionary
+
+- **Login session**: account authentication and revocation, distinct from instructional session.
+- **Represented context**: a purpose-bound actor assertion under an account grant.
+- **Instructional Class Session**: scheduled or actual occurrence of a class.
+- **Study session**: learner activity interval tied to an auth session and enrollment.
+- **Enrollment**: deployment/class placement; entitlement does not create enrollment.
+- **Published grade**: released grade revision, not an academic credit.
+- **Academic credit**: explicit institutional grade/adoption/credit award lineage.
+- **Purchase order**: buyer/seller commitment with pinned offer and price snapshots.
+- **Fulfillment**: entitlement, license or subscription actually produced by a purchase line.
+- **Invoice**: draft, issued or void; settlement is derived from payment allocations.
+- **Refund**: separate payment reversal with line allocation and net settlement semantics.
+- **Entitlement**: effective package access, not authority to enroll or view learner records.
+- **Published site**: immutable website publication, not automatic enrollment activation.
+- **Launch open**: qualification plus launch actions and enrollment enablement.
+
+## Deferred external responsibilities
+
+No real provider, email, SMS, payout or IdP side effect is inferred from synthetic records.
+Those integrations remain in the API/application layer and receive durable database receipts
+and replay keys.
+
+## Live Neon acceptance blocker
+
+Live replay of `becomuna_integration` remains blocked until authorized libpq configuration
+is available for the existing Neon project, branch and database. The repository has an
+out-of-repository template at
+`C:\Users\bryan\.copilot\session-state\1aec69c9-3b15-40ef-b049-f9ac3174164c\files\neon-integration.env.template`.
+Do not commit credentials or connection strings.

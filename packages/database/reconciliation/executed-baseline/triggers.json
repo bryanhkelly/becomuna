@@ -1,0 +1,1157 @@
+[
+  {
+    "name": "freeze_release",
+    "table": "academic_course_specification_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.academic_course_specification_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "academic_gpa_policy_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.academic_gpa_policy_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "school_context_guard",
+    "table": "academic_placements",
+    "enabled": "O",
+    "function": "guard_school_context",
+    "definition": "CREATE TRIGGER school_context_guard BEFORE INSERT OR UPDATE ON becomuna.academic_placements FOR EACH ROW EXECUTE FUNCTION becomuna.guard_school_context()"
+  },
+  {
+    "name": "academic_issuance_append_only",
+    "table": "academic_record_issuances",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER academic_issuance_append_only BEFORE DELETE OR UPDATE ON becomuna.academic_record_issuances FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "school_context_guard",
+    "table": "academic_record_issuances",
+    "enabled": "O",
+    "function": "guard_school_context",
+    "definition": "CREATE TRIGGER school_context_guard BEFORE INSERT OR UPDATE ON becomuna.academic_record_issuances FOR EACH ROW EXECUTE FUNCTION becomuna.guard_school_context()"
+  },
+  {
+    "name": "school_context_guard",
+    "table": "academic_terms",
+    "enabled": "O",
+    "function": "guard_school_context",
+    "definition": "CREATE TRIGGER school_context_guard BEFORE INSERT OR UPDATE ON becomuna.academic_terms FOR EACH ROW EXECUTE FUNCTION becomuna.guard_school_context()"
+  },
+  {
+    "name": "administration_identity",
+    "table": "assessment_administrations",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER administration_identity BEFORE UPDATE ON becomuna.assessment_administrations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('class_id')"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "assessment_administrations",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.assessment_administrations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "lms_append_only",
+    "table": "assessment_attempt_items",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER lms_append_only BEFORE DELETE OR UPDATE ON becomuna.assessment_attempt_items FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "assessment_attempt_items",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.assessment_attempt_items FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "assessment_attempt_identity",
+    "table": "assessment_attempts",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER assessment_attempt_identity BEFORE UPDATE ON becomuna.assessment_attempts FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('administration_id', 'class_enrollment_id')"
+  },
+  {
+    "name": "attempt_start_identity",
+    "table": "assessment_attempts",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER attempt_start_identity BEFORE UPDATE ON becomuna.assessment_attempts FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('attempt_no', 'started_at')"
+  },
+  {
+    "name": "class_context_guard",
+    "table": "assessment_attempts",
+    "enabled": "O",
+    "function": "guard_class_context",
+    "definition": "CREATE TRIGGER class_context_guard BEFORE INSERT OR UPDATE ON becomuna.assessment_attempts FOR EACH ROW EXECUTE FUNCTION becomuna.guard_class_context()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "assessment_attempts",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.assessment_attempts FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "lms_append_only",
+    "table": "assessment_item_scores",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER lms_append_only BEFORE DELETE OR UPDATE ON becomuna.assessment_item_scores FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "assessment_item_scores",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.assessment_item_scores FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "lms_append_only",
+    "table": "assessment_responses",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER lms_append_only BEFORE DELETE OR UPDATE ON becomuna.assessment_responses FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "assessment_responses",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.assessment_responses FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "assessment_result_identity",
+    "table": "assessment_results",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER assessment_result_identity BEFORE UPDATE ON becomuna.assessment_results FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('attempt_id')"
+  },
+  {
+    "name": "lms_append_only",
+    "table": "assessment_results",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER lms_append_only BEFORE DELETE OR UPDATE ON becomuna.assessment_results FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "assessment_results",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.assessment_results FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "zz_score_basis_guard",
+    "table": "assessment_results",
+    "enabled": "O",
+    "function": "capture_assessment_score_basis",
+    "definition": "CREATE TRIGGER zz_score_basis_guard BEFORE INSERT ON becomuna.assessment_results FOR EACH ROW EXECUTE FUNCTION becomuna.capture_assessment_score_basis()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "assessment_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.assessment_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "freeze_asset",
+    "table": "assets",
+    "enabled": "O",
+    "function": "freeze_asset",
+    "definition": "CREATE TRIGGER freeze_asset BEFORE UPDATE ON becomuna.assets FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_asset()"
+  },
+  {
+    "name": "assignment_recipient_identity",
+    "table": "assignment_recipients",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER assignment_recipient_identity BEFORE UPDATE ON becomuna.assignment_recipients FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('assignment_revision_id', 'class_enrollment_id')"
+  },
+  {
+    "name": "class_context_guard",
+    "table": "assignment_recipients",
+    "enabled": "O",
+    "function": "guard_class_context",
+    "definition": "CREATE TRIGGER class_context_guard BEFORE INSERT OR UPDATE ON becomuna.assignment_recipients FOR EACH ROW EXECUTE FUNCTION becomuna.guard_class_context()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "assignment_recipients",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.assignment_recipients FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "assignment_publication_guard",
+    "table": "assignment_revisions",
+    "enabled": "O",
+    "function": "guard_published_assignment",
+    "definition": "CREATE TRIGGER assignment_publication_guard BEFORE DELETE OR UPDATE ON becomuna.assignment_revisions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_published_assignment()"
+  },
+  {
+    "name": "assignment_revision_identity",
+    "table": "assignment_revisions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER assignment_revision_identity BEFORE UPDATE ON becomuna.assignment_revisions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('assignment_id')"
+  },
+  {
+    "name": "assignment_identity",
+    "table": "assignments",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER assignment_identity BEFORE UPDATE ON becomuna.assignments FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('class_id')"
+  },
+  {
+    "name": "freeze_release",
+    "table": "brand_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.brand_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "class_adoption_identity",
+    "table": "class_curriculum_adoptions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER class_adoption_identity BEFORE UPDATE ON becomuna.class_curriculum_adoptions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('class_id', 'adoption_id', 'valid_from')"
+  },
+  {
+    "name": "instructional_context_guard",
+    "table": "class_curriculum_adoptions",
+    "enabled": "O",
+    "function": "guard_instructional_context",
+    "definition": "CREATE TRIGGER instructional_context_guard BEFORE INSERT OR UPDATE ON becomuna.class_curriculum_adoptions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_instructional_context()"
+  },
+  {
+    "name": "class_enrollment_check",
+    "table": "class_enrollments",
+    "enabled": "O",
+    "function": "check_class_enrollment",
+    "definition": "CREATE TRIGGER class_enrollment_check BEFORE INSERT OR UPDATE ON becomuna.class_enrollments FOR EACH ROW EXECUTE FUNCTION becomuna.check_class_enrollment()"
+  },
+  {
+    "name": "class_enrollment_identity",
+    "table": "class_enrollments",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER class_enrollment_identity BEFORE UPDATE ON becomuna.class_enrollments FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('class_id', 'enrollment_id')"
+  },
+  {
+    "name": "class_enrollment_lineage_identity",
+    "table": "class_enrollments",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER class_enrollment_lineage_identity BEFORE UPDATE ON becomuna.class_enrollments FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('previous_id', 'starts_at')"
+  },
+  {
+    "name": "participation_history_guard",
+    "table": "class_enrollments",
+    "enabled": "O",
+    "function": "guard_participation_history",
+    "definition": "CREATE TRIGGER participation_history_guard BEFORE INSERT OR UPDATE ON becomuna.class_enrollments FOR EACH ROW EXECUTE FUNCTION becomuna.guard_participation_history()"
+  },
+  {
+    "name": "evaluation_period_identity",
+    "table": "class_evaluation_periods",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER evaluation_period_identity BEFORE UPDATE ON becomuna.class_evaluation_periods FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('class_id')"
+  },
+  {
+    "name": "lms_append_only",
+    "table": "class_outcome_evidence",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER lms_append_only BEFORE DELETE OR UPDATE ON becomuna.class_outcome_evidence FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "class_outcome_evidence",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.class_outcome_evidence FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "class_context_guard",
+    "table": "class_outcomes",
+    "enabled": "O",
+    "function": "guard_class_context",
+    "definition": "CREATE TRIGGER class_context_guard BEFORE INSERT OR UPDATE ON becomuna.class_outcomes FOR EACH ROW EXECUTE FUNCTION becomuna.guard_class_context()"
+  },
+  {
+    "name": "head_guard",
+    "table": "class_outcomes",
+    "enabled": "O",
+    "function": "class_outcomes_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.class_outcomes DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.class_outcomes_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "class_outcomes",
+    "enabled": "O",
+    "function": "class_outcomes_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.class_outcomes FOR EACH ROW EXECUTE FUNCTION becomuna.class_outcomes_revision_guard()"
+  },
+  {
+    "name": "class_session_event_identity",
+    "table": "class_sessions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER class_session_event_identity BEFORE UPDATE ON becomuna.class_sessions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('event_id')"
+  },
+  {
+    "name": "instructional_context_guard",
+    "table": "class_sessions",
+    "enabled": "O",
+    "function": "guard_instructional_context",
+    "definition": "CREATE TRIGGER instructional_context_guard BEFORE INSERT OR UPDATE ON becomuna.class_sessions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_instructional_context()"
+  },
+  {
+    "name": "session_identity",
+    "table": "class_sessions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER session_identity BEFORE UPDATE ON becomuna.class_sessions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('class_id')"
+  },
+  {
+    "name": "class_capacity_check",
+    "table": "classes",
+    "enabled": "O",
+    "function": "check_class_capacity",
+    "definition": "CREATE TRIGGER class_capacity_check BEFORE UPDATE OF capacity ON becomuna.classes FOR EACH ROW EXECUTE FUNCTION becomuna.check_class_capacity()"
+  },
+  {
+    "name": "class_identity",
+    "table": "classes",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER class_identity BEFORE UPDATE ON becomuna.classes FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('deployment_id')"
+  },
+  {
+    "name": "head_guard",
+    "table": "competency_determinations",
+    "enabled": "O",
+    "function": "competency_determinations_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.competency_determinations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.competency_determinations_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "competency_determinations",
+    "enabled": "O",
+    "function": "competency_determinations_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.competency_determinations FOR EACH ROW EXECUTE FUNCTION becomuna.competency_determinations_revision_guard()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "competency_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.competency_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "completion_policy_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.completion_policy_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "youth_context_guard",
+    "table": "conference_bookings",
+    "enabled": "O",
+    "function": "guard_youth_operations",
+    "definition": "CREATE TRIGGER youth_context_guard BEFORE INSERT OR UPDATE ON becomuna.conference_bookings FOR EACH ROW EXECUTE FUNCTION becomuna.guard_youth_operations()"
+  },
+  {
+    "name": "consent_scope_identity",
+    "table": "consent_scopes",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER consent_scope_identity BEFORE UPDATE ON becomuna.consent_scopes FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('controller_id', 'recipient_id', 'scope_id', 'purpose', 'policy_version')"
+  },
+  {
+    "name": "consent_scope_check",
+    "table": "consents",
+    "enabled": "O",
+    "function": "check_consent_scope",
+    "definition": "CREATE TRIGGER consent_scope_check BEFORE INSERT ON becomuna.consents FOR EACH ROW EXECUTE FUNCTION becomuna.check_consent_scope()"
+  },
+  {
+    "name": "head_guard",
+    "table": "consents",
+    "enabled": "O",
+    "function": "consents_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.consents DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.consents_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "consents",
+    "enabled": "O",
+    "function": "consents_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.consents FOR EACH ROW EXECUTE FUNCTION becomuna.consents_revision_guard()"
+  },
+  {
+    "name": "course_adoption_identity",
+    "table": "course_adoptions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER course_adoption_identity BEFORE UPDATE ON becomuna.course_adoptions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('operation_id', 'course_version_id', 'license_id', 'valid_from')"
+  },
+  {
+    "name": "instructional_context_guard",
+    "table": "course_adoptions",
+    "enabled": "O",
+    "function": "guard_instructional_context",
+    "definition": "CREATE TRIGGER instructional_context_guard BEFORE INSERT OR UPDATE ON becomuna.course_adoptions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_instructional_context()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "course_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.course_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "credential_issuances",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.credential_issuances FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "lms_append_only",
+    "table": "credential_outcome_evidence",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER lms_append_only BEFORE DELETE OR UPDATE ON becomuna.credential_outcome_evidence FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "credential_outcome_evidence",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.credential_outcome_evidence FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "credential_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.credential_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "credit_award_append_only",
+    "table": "credit_awards",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER credit_award_append_only BEFORE DELETE OR UPDATE ON becomuna.credit_awards FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "school_context_guard",
+    "table": "credit_awards",
+    "enabled": "O",
+    "function": "guard_school_context",
+    "definition": "CREATE TRIGGER school_context_guard BEFORE INSERT OR UPDATE ON becomuna.credit_awards FOR EACH ROW EXECUTE FUNCTION becomuna.guard_school_context()"
+  },
+  {
+    "name": "head_guard",
+    "table": "daily_attendance",
+    "enabled": "O",
+    "function": "daily_attendance_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.daily_attendance DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.daily_attendance_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "daily_attendance",
+    "enabled": "O",
+    "function": "daily_attendance_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.daily_attendance FOR EACH ROW EXECUTE FUNCTION becomuna.daily_attendance_revision_guard()"
+  },
+  {
+    "name": "enrollment_identity",
+    "table": "enrollments",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER enrollment_identity BEFORE UPDATE ON becomuna.enrollments FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('person_id', 'deployment_id')"
+  },
+  {
+    "name": "enrollment_lineage_identity",
+    "table": "enrollments",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER enrollment_lineage_identity BEFORE UPDATE ON becomuna.enrollments FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('previous_enrollment_id', 'admission_offer_id', 'starts_at')"
+  },
+  {
+    "name": "enrollment_state_check",
+    "table": "enrollments",
+    "enabled": "O",
+    "function": "check_enrollment_state",
+    "definition": "CREATE TRIGGER enrollment_state_check BEFORE UPDATE OF state ON becomuna.enrollments FOR EACH ROW EXECUTE FUNCTION becomuna.check_enrollment_state()"
+  },
+  {
+    "name": "participation_history_guard",
+    "table": "enrollments",
+    "enabled": "O",
+    "function": "guard_participation_history",
+    "definition": "CREATE TRIGGER participation_history_guard BEFORE INSERT OR UPDATE ON becomuna.enrollments FOR EACH ROW EXECUTE FUNCTION becomuna.guard_participation_history()"
+  },
+  {
+    "name": "entity_ref_identity",
+    "table": "entity_refs",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER entity_ref_identity BEFORE UPDATE ON becomuna.entity_refs FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('kind', 'organization_id', 'site_id', 'operation_id', 'network_id', 'program_id', 'offering_id', 'deployment_id', 'class_id', 'initiative_id')"
+  },
+  {
+    "name": "evaluation_evidence_check",
+    "table": "evaluation_revisions",
+    "enabled": "O",
+    "function": "check_evaluation_evidence",
+    "definition": "CREATE TRIGGER evaluation_evidence_check BEFORE INSERT OR UPDATE ON becomuna.evaluation_revisions FOR EACH ROW EXECUTE FUNCTION becomuna.check_evaluation_evidence()"
+  },
+  {
+    "name": "evaluation_final_guard",
+    "table": "evaluation_revisions",
+    "enabled": "O",
+    "function": "guard_final_evaluation",
+    "definition": "CREATE TRIGGER evaluation_final_guard BEFORE DELETE OR UPDATE ON becomuna.evaluation_revisions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_final_evaluation()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "evaluation_revisions",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.evaluation_revisions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "evaluation_check",
+    "table": "evaluations",
+    "enabled": "O",
+    "function": "check_evaluation",
+    "definition": "CREATE TRIGGER evaluation_check BEFORE INSERT OR UPDATE ON becomuna.evaluations FOR EACH ROW EXECUTE FUNCTION becomuna.check_evaluation()"
+  },
+  {
+    "name": "evaluation_identity",
+    "table": "evaluations",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER evaluation_identity BEFORE UPDATE ON becomuna.evaluations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('item_id', 'class_enrollment_id')"
+  },
+  {
+    "name": "funding_allocation_identity",
+    "table": "funding_allocations",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER funding_allocation_identity BEFORE UPDATE ON becomuna.funding_allocations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('award_id', 'deployment_id')"
+  },
+  {
+    "name": "funding_allocation_limit",
+    "table": "funding_allocations",
+    "enabled": "O",
+    "function": "guard_funding_allocation_limit",
+    "definition": "CREATE TRIGGER funding_allocation_limit BEFORE INSERT OR UPDATE ON becomuna.funding_allocations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_funding_allocation_limit()"
+  },
+  {
+    "name": "funding_award_floor",
+    "table": "funding_awards",
+    "enabled": "O",
+    "function": "guard_award_allocation_floor",
+    "definition": "CREATE TRIGGER funding_award_floor BEFORE UPDATE OF amount ON becomuna.funding_awards FOR EACH ROW EXECUTE FUNCTION becomuna.guard_award_allocation_floor()"
+  },
+  {
+    "name": "class_context_guard",
+    "table": "gradebook_items",
+    "enabled": "O",
+    "function": "guard_class_context",
+    "definition": "CREATE TRIGGER class_context_guard BEFORE INSERT OR UPDATE ON becomuna.gradebook_items FOR EACH ROW EXECUTE FUNCTION becomuna.guard_class_context()"
+  },
+  {
+    "name": "gradebook_identity",
+    "table": "gradebook_items",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER gradebook_identity BEFORE UPDATE ON becomuna.gradebook_items FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('class_id', 'assignment_id', 'administration_id', 'activity_id')"
+  },
+  {
+    "name": "gradebook_scoring_guard",
+    "table": "gradebook_items",
+    "enabled": "O",
+    "function": "guard_gradebook_score_configuration",
+    "definition": "CREATE TRIGGER gradebook_scoring_guard BEFORE UPDATE ON becomuna.gradebook_items FOR EACH ROW EXECUTE FUNCTION becomuna.guard_gradebook_score_configuration()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "grading_policy_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.grading_policy_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "grading_scale_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.grading_scale_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "youth_context_guard",
+    "table": "guardian_authorities",
+    "enabled": "O",
+    "function": "guard_youth_operations",
+    "definition": "CREATE TRIGGER youth_context_guard BEFORE INSERT OR UPDATE ON becomuna.guardian_authorities FOR EACH ROW EXECUTE FUNCTION becomuna.guard_youth_operations()"
+  },
+  {
+    "name": "head_guard",
+    "table": "health_compliance_records",
+    "enabled": "O",
+    "function": "health_compliance_records_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.health_compliance_records DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.health_compliance_records_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "health_compliance_records",
+    "enabled": "O",
+    "function": "health_compliance_records_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.health_compliance_records FOR EACH ROW EXECUTE FUNCTION becomuna.health_compliance_records_revision_guard()"
+  },
+  {
+    "name": "instructional_context_guard",
+    "table": "instructional_track_presentations",
+    "enabled": "O",
+    "function": "guard_instructional_context",
+    "definition": "CREATE TRIGGER instructional_context_guard BEFORE INSERT OR UPDATE ON becomuna.instructional_track_presentations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_instructional_context()"
+  },
+  {
+    "name": "instructional_context_guard",
+    "table": "instructional_track_versions",
+    "enabled": "O",
+    "function": "guard_instructional_context",
+    "definition": "CREATE TRIGGER instructional_context_guard BEFORE INSERT OR UPDATE ON becomuna.instructional_track_versions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_instructional_context()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "item_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.item_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "append_evidence_guard",
+    "table": "learner_activity_events",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER append_evidence_guard BEFORE DELETE OR UPDATE ON becomuna.learner_activity_events FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "instructional_context_guard",
+    "table": "learner_activity_events",
+    "enabled": "O",
+    "function": "guard_instructional_context",
+    "definition": "CREATE TRIGGER instructional_context_guard BEFORE INSERT OR UPDATE ON becomuna.learner_activity_events FOR EACH ROW EXECUTE FUNCTION becomuna.guard_instructional_context()"
+  },
+  {
+    "name": "head_guard",
+    "table": "learner_competency_decisions",
+    "enabled": "O",
+    "function": "learner_competency_decisions_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.learner_competency_decisions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.learner_competency_decisions_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "learner_competency_decisions",
+    "enabled": "O",
+    "function": "learner_competency_decisions_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.learner_competency_decisions FOR EACH ROW EXECUTE FUNCTION becomuna.learner_competency_decisions_revision_guard()"
+  },
+  {
+    "name": "instructional_context_guard",
+    "table": "learner_track_selections",
+    "enabled": "O",
+    "function": "guard_instructional_context",
+    "definition": "CREATE TRIGGER instructional_context_guard BEFORE INSERT OR UPDATE ON becomuna.learner_track_selections FOR EACH ROW EXECUTE FUNCTION becomuna.guard_instructional_context()"
+  },
+  {
+    "name": "track_selection_identity",
+    "table": "learner_track_selections",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER track_selection_identity BEFORE UPDATE ON becomuna.learner_track_selections FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('class_enrollment_id', 'track_adoption_id', 'valid_from')"
+  },
+  {
+    "name": "freeze_release",
+    "table": "metric_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.metric_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "offering_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.offering_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "offering_program_check",
+    "table": "offering_versions",
+    "enabled": "O",
+    "function": "check_offering_program",
+    "definition": "CREATE TRIGGER offering_program_check BEFORE INSERT OR UPDATE ON becomuna.offering_versions FOR EACH ROW EXECUTE FUNCTION becomuna.check_offering_program()"
+  },
+  {
+    "name": "offering_identity",
+    "table": "offerings",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER offering_identity BEFORE UPDATE ON becomuna.offerings FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('program_id')"
+  },
+  {
+    "name": "head_guard",
+    "table": "official_academic_grades",
+    "enabled": "O",
+    "function": "official_academic_grades_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.official_academic_grades DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.official_academic_grades_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "official_academic_grades",
+    "enabled": "O",
+    "function": "official_academic_grades_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.official_academic_grades FOR EACH ROW EXECUTE FUNCTION becomuna.official_academic_grades_revision_guard()"
+  },
+  {
+    "name": "school_context_guard",
+    "table": "official_academic_grades",
+    "enabled": "O",
+    "function": "guard_school_context",
+    "definition": "CREATE TRIGGER school_context_guard BEFORE INSERT OR UPDATE ON becomuna.official_academic_grades FOR EACH ROW EXECUTE FUNCTION becomuna.guard_school_context()"
+  },
+  {
+    "name": "payment_identity",
+    "table": "payments",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER payment_identity BEFORE UPDATE ON becomuna.payments FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('invoice_id', 'provider', 'provider_account', 'external_id', 'currency')"
+  },
+  {
+    "name": "payment_refund_check",
+    "table": "payments",
+    "enabled": "O",
+    "function": "check_payment_refunds",
+    "definition": "CREATE TRIGGER payment_refund_check BEFORE UPDATE OF amount, state ON becomuna.payments FOR EACH ROW EXECUTE FUNCTION becomuna.check_payment_refunds()"
+  },
+  {
+    "name": "youth_context_guard",
+    "table": "physical_presence",
+    "enabled": "O",
+    "function": "guard_youth_operations",
+    "definition": "CREATE TRIGGER youth_context_guard BEFORE INSERT OR UPDATE ON becomuna.physical_presence FOR EACH ROW EXECUTE FUNCTION becomuna.guard_youth_operations()"
+  },
+  {
+    "name": "youth_context_guard",
+    "table": "pickup_authorizations",
+    "enabled": "O",
+    "function": "guard_youth_operations",
+    "definition": "CREATE TRIGGER youth_context_guard BEFORE INSERT OR UPDATE ON becomuna.pickup_authorizations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_youth_operations()"
+  },
+  {
+    "name": "pickup_event_append_only",
+    "table": "pickup_events",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER pickup_event_append_only BEFORE DELETE OR UPDATE ON becomuna.pickup_events FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "youth_context_guard",
+    "table": "pickup_events",
+    "enabled": "O",
+    "function": "guard_youth_operations",
+    "definition": "CREATE TRIGGER youth_context_guard BEFORE INSERT OR UPDATE ON becomuna.pickup_events FOR EACH ROW EXECUTE FUNCTION becomuna.guard_youth_operations()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "program_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.program_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "program_version_identity",
+    "table": "program_versions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER program_version_identity BEFORE UPDATE ON becomuna.program_versions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('program_id')"
+  },
+  {
+    "name": "head_guard",
+    "table": "qualification_decisions",
+    "enabled": "O",
+    "function": "qualification_decisions_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.qualification_decisions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.qualification_decisions_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "qualification_decisions",
+    "enabled": "O",
+    "function": "qualification_decisions_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.qualification_decisions FOR EACH ROW EXECUTE FUNCTION becomuna.qualification_decisions_revision_guard()"
+  },
+  {
+    "name": "refund_balance_check",
+    "table": "refunds",
+    "enabled": "O",
+    "function": "check_refund_balance",
+    "definition": "CREATE TRIGGER refund_balance_check BEFORE INSERT OR UPDATE ON becomuna.refunds FOR EACH ROW EXECUTE FUNCTION becomuna.check_refund_balance()"
+  },
+  {
+    "name": "refund_identity",
+    "table": "refunds",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER refund_identity BEFORE UPDATE ON becomuna.refunds FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('payment_id', 'external_id')"
+  },
+  {
+    "name": "class_context_guard",
+    "table": "registration_windows",
+    "enabled": "O",
+    "function": "guard_class_context",
+    "definition": "CREATE TRIGGER class_context_guard BEFORE INSERT OR UPDATE ON becomuna.registration_windows FOR EACH ROW EXECUTE FUNCTION becomuna.guard_class_context()"
+  },
+  {
+    "name": "registration_window_identity",
+    "table": "registration_windows",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER registration_window_identity BEFORE UPDATE ON becomuna.registration_windows FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('deployment_id', 'class_id')"
+  },
+  {
+    "name": "relationship_type_identity",
+    "table": "relationship_types",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER relationship_type_identity BEFORE UPDATE ON becomuna.relationship_types FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('source_kind', 'target_kind')"
+  },
+  {
+    "name": "relationship_kind_check",
+    "table": "relationships",
+    "enabled": "O",
+    "function": "check_relationship_endpoints",
+    "definition": "CREATE TRIGGER relationship_kind_check BEFORE INSERT OR UPDATE ON becomuna.relationships FOR EACH ROW EXECUTE FUNCTION becomuna.check_relationship_endpoints()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "requirement_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.requirement_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "head_guard",
+    "table": "return_to_participation_clearances",
+    "enabled": "O",
+    "function": "return_to_participation_clearances_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.return_to_participation_clearances DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.return_to_participation_clearances_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "return_to_participation_clearances",
+    "enabled": "O",
+    "function": "return_to_participation_clearances_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.return_to_participation_clearances FOR EACH ROW EXECUTE FUNCTION becomuna.return_to_participation_clearances_revision_guard()"
+  },
+  {
+    "name": "lms_append_only",
+    "table": "rubric_scores",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER lms_append_only BEFORE DELETE OR UPDATE ON becomuna.rubric_scores FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "rubric_scores",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.rubric_scores FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "rubric_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.rubric_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  },
+  {
+    "name": "reservation_link_guard",
+    "table": "seat_reservations",
+    "enabled": "O",
+    "function": "guard_reservation_link",
+    "definition": "CREATE TRIGGER reservation_link_guard BEFORE UPDATE ON becomuna.seat_reservations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_reservation_link()"
+  },
+  {
+    "name": "seat_evidence_guard",
+    "table": "seat_reservations",
+    "enabled": "O",
+    "function": "verify_reservation_evidence",
+    "definition": "CREATE CONSTRAINT TRIGGER seat_evidence_guard AFTER INSERT OR UPDATE ON becomuna.seat_reservations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.verify_reservation_evidence()"
+  },
+  {
+    "name": "seat_hold_identity",
+    "table": "seat_reservations",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER seat_hold_identity BEFORE UPDATE ON becomuna.seat_reservations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('waitlist_id', 'expires_at')"
+  },
+  {
+    "name": "seat_reservation_guard",
+    "table": "seat_reservations",
+    "enabled": "O",
+    "function": "guard_seat_reservation",
+    "definition": "CREATE TRIGGER seat_reservation_guard BEFORE INSERT OR UPDATE ON becomuna.seat_reservations FOR EACH ROW EXECUTE FUNCTION becomuna.guard_seat_reservation()"
+  },
+  {
+    "name": "session_activity_guard",
+    "table": "session_activities",
+    "enabled": "O",
+    "function": "guard_session_activity",
+    "definition": "CREATE TRIGGER session_activity_guard BEFORE INSERT OR UPDATE ON becomuna.session_activities FOR EACH ROW EXECUTE FUNCTION becomuna.guard_session_activity()"
+  },
+  {
+    "name": "delivery_evidence_guard",
+    "table": "session_activity_releases",
+    "enabled": "O",
+    "function": "guard_delivery_evidence",
+    "definition": "CREATE TRIGGER delivery_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.session_activity_releases FOR EACH ROW EXECUTE FUNCTION becomuna.guard_delivery_evidence()"
+  },
+  {
+    "name": "release_identity",
+    "table": "session_activity_releases",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER release_identity BEFORE UPDATE ON becomuna.session_activity_releases FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('run_id', 'session_activity_id', 'released_by', 'released_at', 'prompt')"
+  },
+  {
+    "name": "append_evidence_guard",
+    "table": "session_activity_responses",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER append_evidence_guard BEFORE DELETE OR UPDATE ON becomuna.session_activity_responses FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "delivery_evidence_guard",
+    "table": "session_activity_responses",
+    "enabled": "O",
+    "function": "guard_delivery_evidence",
+    "definition": "CREATE TRIGGER delivery_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.session_activity_responses FOR EACH ROW EXECUTE FUNCTION becomuna.guard_delivery_evidence()"
+  },
+  {
+    "name": "head_guard",
+    "table": "session_attendance",
+    "enabled": "O",
+    "function": "session_attendance_head_guard",
+    "definition": "CREATE CONSTRAINT TRIGGER head_guard AFTER INSERT OR UPDATE ON becomuna.session_attendance DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.session_attendance_head_guard()"
+  },
+  {
+    "name": "revision_guard",
+    "table": "session_attendance",
+    "enabled": "O",
+    "function": "session_attendance_revision_guard",
+    "definition": "CREATE TRIGGER revision_guard BEFORE INSERT OR DELETE OR UPDATE ON becomuna.session_attendance FOR EACH ROW EXECUTE FUNCTION becomuna.session_attendance_revision_guard()"
+  },
+  {
+    "name": "append_evidence_guard",
+    "table": "session_control_events",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER append_evidence_guard BEFORE DELETE OR UPDATE ON becomuna.session_control_events FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "delivery_evidence_guard",
+    "table": "session_control_events",
+    "enabled": "O",
+    "function": "guard_delivery_evidence",
+    "definition": "CREATE TRIGGER delivery_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.session_control_events FOR EACH ROW EXECUTE FUNCTION becomuna.guard_delivery_evidence()"
+  },
+  {
+    "name": "delivery_run_identity",
+    "table": "session_delivery_runs",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER delivery_run_identity BEFORE UPDATE ON becomuna.session_delivery_runs FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('session_id', 'facilitator_id')"
+  },
+  {
+    "name": "instructional_context_guard",
+    "table": "session_delivery_runs",
+    "enabled": "O",
+    "function": "guard_instructional_context",
+    "definition": "CREATE TRIGGER instructional_context_guard BEFORE INSERT OR UPDATE ON becomuna.session_delivery_runs FOR EACH ROW EXECUTE FUNCTION becomuna.guard_instructional_context()"
+  },
+  {
+    "name": "delivery_evidence_guard",
+    "table": "session_device_connections",
+    "enabled": "O",
+    "function": "guard_delivery_evidence",
+    "definition": "CREATE TRIGGER delivery_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.session_device_connections FOR EACH ROW EXECUTE FUNCTION becomuna.guard_delivery_evidence()"
+  },
+  {
+    "name": "device_connection_identity",
+    "table": "session_device_connections",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER device_connection_identity BEFORE UPDATE ON becomuna.session_device_connections FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('run_id', 'participant_id', 'client_id', 'connected_at')"
+  },
+  {
+    "name": "session_participant_check",
+    "table": "session_participants",
+    "enabled": "O",
+    "function": "check_session_participant",
+    "definition": "CREATE TRIGGER session_participant_check BEFORE INSERT OR UPDATE ON becomuna.session_participants FOR EACH ROW EXECUTE FUNCTION becomuna.check_session_participant()"
+  },
+  {
+    "name": "session_participant_identity",
+    "table": "session_participants",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER session_participant_identity BEFORE UPDATE ON becomuna.session_participants FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('session_id', 'class_enrollment_id')"
+  },
+  {
+    "name": "append_evidence_guard",
+    "table": "session_presence_evidence",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER append_evidence_guard BEFORE DELETE OR UPDATE ON becomuna.session_presence_evidence FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "delivery_evidence_guard",
+    "table": "session_presence_evidence",
+    "enabled": "O",
+    "function": "guard_delivery_evidence",
+    "definition": "CREATE TRIGGER delivery_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.session_presence_evidence FOR EACH ROW EXECUTE FUNCTION becomuna.guard_delivery_evidence()"
+  },
+  {
+    "name": "lms_append_only",
+    "table": "submission_revisions",
+    "enabled": "O",
+    "function": "guard_append_evidence",
+    "definition": "CREATE TRIGGER lms_append_only BEFORE DELETE OR UPDATE ON becomuna.submission_revisions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_append_evidence()"
+  },
+  {
+    "name": "lms_evidence_guard",
+    "table": "submission_revisions",
+    "enabled": "O",
+    "function": "guard_lms_evidence",
+    "definition": "CREATE TRIGGER lms_evidence_guard BEFORE INSERT OR UPDATE ON becomuna.submission_revisions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_lms_evidence()"
+  },
+  {
+    "name": "submission_revision_identity",
+    "table": "submission_revisions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER submission_revision_identity BEFORE UPDATE ON becomuna.submission_revisions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('submission_id')"
+  },
+  {
+    "name": "submission_identity",
+    "table": "submissions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER submission_identity BEFORE UPDATE ON becomuna.submissions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('recipient_id')"
+  },
+  {
+    "name": "survey_answer_context",
+    "table": "survey_answers",
+    "enabled": "O",
+    "function": "guard_survey_answer_context",
+    "definition": "CREATE TRIGGER survey_answer_context BEFORE INSERT OR UPDATE ON becomuna.survey_answers FOR EACH ROW EXECUTE FUNCTION becomuna.guard_survey_answer_context()"
+  },
+  {
+    "name": "survey_campaign_identity",
+    "table": "survey_campaigns",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER survey_campaign_identity BEFORE UPDATE ON becomuna.survey_campaigns FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('version_id', 'mode', 'scope_id', 'owner_id')"
+  },
+  {
+    "name": "survey_escrow_guard",
+    "table": "survey_confidential_links",
+    "enabled": "O",
+    "function": "guard_survey_escrow",
+    "definition": "CREATE TRIGGER survey_escrow_guard BEFORE INSERT OR UPDATE ON becomuna.survey_confidential_links FOR EACH ROW EXECUTE FUNCTION becomuna.guard_survey_escrow()"
+  },
+  {
+    "name": "survey_question_identity",
+    "table": "survey_questions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER survey_question_identity BEFORE UPDATE ON becomuna.survey_questions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('version_id')"
+  },
+  {
+    "name": "survey_identity_guard",
+    "table": "survey_responses",
+    "enabled": "O",
+    "function": "guard_survey_identity",
+    "definition": "CREATE TRIGGER survey_identity_guard BEFORE INSERT OR UPDATE ON becomuna.survey_responses FOR EACH ROW EXECUTE FUNCTION becomuna.guard_survey_identity()"
+  },
+  {
+    "name": "survey_response_identity",
+    "table": "survey_responses",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER survey_response_identity BEFORE UPDATE ON becomuna.survey_responses FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('campaign_id', 'person_id', 'receipt_key')"
+  },
+  {
+    "name": "instructional_context_guard",
+    "table": "track_adoptions",
+    "enabled": "O",
+    "function": "guard_instructional_context",
+    "definition": "CREATE TRIGGER instructional_context_guard BEFORE INSERT OR UPDATE ON becomuna.track_adoptions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_instructional_context()"
+  },
+  {
+    "name": "track_adoption_identity",
+    "table": "track_adoptions",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER track_adoption_identity BEFORE UPDATE ON becomuna.track_adoptions FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('course_adoption_id', 'track_version_id', 'valid_from')"
+  },
+  {
+    "name": "waitlist_evidence_guard",
+    "table": "waitlist_entries",
+    "enabled": "O",
+    "function": "verify_waitlist_evidence",
+    "definition": "CREATE CONSTRAINT TRIGGER waitlist_evidence_guard AFTER INSERT OR UPDATE ON becomuna.waitlist_entries DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION becomuna.verify_waitlist_evidence()"
+  },
+  {
+    "name": "waitlist_identity",
+    "table": "waitlist_entries",
+    "enabled": "O",
+    "function": "guard_immutable_keys",
+    "definition": "CREATE TRIGGER waitlist_identity BEFORE UPDATE ON becomuna.waitlist_entries FOR EACH ROW EXECUTE FUNCTION becomuna.guard_immutable_keys('window_id', 'person_id', 'queued_at')"
+  },
+  {
+    "name": "website_publication_check",
+    "table": "website_publications",
+    "enabled": "O",
+    "function": "check_website_publication",
+    "definition": "CREATE TRIGGER website_publication_check BEFORE INSERT OR UPDATE ON becomuna.website_publications FOR EACH ROW EXECUTE FUNCTION becomuna.check_website_publication()"
+  },
+  {
+    "name": "website_revision_freeze",
+    "table": "website_revisions",
+    "enabled": "O",
+    "function": "freeze_website_revision",
+    "definition": "CREATE TRIGGER website_revision_freeze BEFORE DELETE OR UPDATE ON becomuna.website_revisions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_website_revision()"
+  },
+  {
+    "name": "freeze_release",
+    "table": "website_template_versions",
+    "enabled": "O",
+    "function": "freeze_released",
+    "definition": "CREATE TRIGGER freeze_release BEFORE DELETE OR UPDATE ON becomuna.website_template_versions FOR EACH ROW EXECUTE FUNCTION becomuna.freeze_released()"
+  }
+]

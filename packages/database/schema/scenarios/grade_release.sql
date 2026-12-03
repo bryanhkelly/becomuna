@@ -1,0 +1,33 @@
+-- Noncredit grading, release, and correction via restricted application role.
+BEGIN;
+INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method) VALUES ('00000000-0000-4000-8000-000000001900','00000000-0000-4000-8000-000000001704','synthetic-grading',now()+interval '1 hour','00000000-0000-4000-8000-00000000000c','00000000-0000-4000-8000-000000001705',now()-interval '1 minute',now(),'password');
+INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from) VALUES ('00000000-0000-4000-8000-000000001901','00000000-0000-4000-8000-000000001900','00000000-0000-4000-8000-000000001704','00000000-0000-4000-8000-00000000000c','00000000-0000-4000-8000-000000001705','self','self',now()-interval '1 minute');
+INSERT INTO permissions(id,code) VALUES ('00000000-0000-4000-8000-000000001902','write_gradebook');
+INSERT INTO role_permissions(id,role_id,permission_id) VALUES ('00000000-0000-4000-8000-000000001903','00000000-0000-4000-8000-0000000000a5','00000000-0000-4000-8000-000000001902');
+INSERT INTO individual_access_grants(id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,purpose,basis,consent_id,valid_from,valid_to) VALUES ('00000000-0000-4000-8000-000000001904','00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-00000000000c','00000000-0000-4000-8000-0000000000a4','00000000-0000-4000-8000-0000000000a7','00000000-0000-4000-8000-000000001902','00000000-0000-4000-8000-00000000000b','instruction','consent','00000000-0000-4000-8000-0000000000a9',now()-interval '1 hour',now()+interval '1 day');
+INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from)
+ SELECT '00000000-0000-4000-8000-000000001905','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-00000000000c','teacher',now()-interval '1 hour'
+ WHERE NOT EXISTS(SELECT 1 FROM class_staff_assignments WHERE class_id='00000000-0000-4000-8000-000000000010' AND person_id='00000000-0000-4000-8000-00000000000c' AND role='teacher' AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now()));
+SET ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',false);
+DO $$ BEGIN BEGIN PERFORM becomuna_auth.grade_submission('00000000-0000-4000-8000-000000001702','synthetic-command-0','00000000-0000-4000-8000-000000001106','00000000-0000-4000-8000-000000001732','00000000-0000-4000-8000-000000001910',2,95,'Revised feedback','Student override'); RAISE EXCEPTION 'student graded own work'; EXCEPTION WHEN insufficient_privilege THEN NULL; END; END $$;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',false);
+DO $$ BEGIN BEGIN PERFORM becomuna_auth.grade_submission('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001106','00000000-0000-4000-8000-000000001732','00000000-0000-4000-8000-000000001911',2,101,'Revised feedback','Reviewed new student submission'); RAISE EXCEPTION 'grade above max accepted'; EXCEPTION WHEN check_violation THEN NULL; END; END $$;
+DO $$ BEGIN BEGIN PERFORM becomuna_auth.grade_submission('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001106','00000000-0000-4000-8000-000000001732','00000000-0000-4000-8000-000000001912',2,95,'Revised feedback',NULL); RAISE EXCEPTION 'correction lacked reason'; EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE '%correction requires reason%' THEN RAISE; END IF; END; END $$;
+SELECT becomuna_auth.grade_submission('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001106','00000000-0000-4000-8000-000000001732','00000000-0000-4000-8000-000000001913',2,95,'Revised feedback','Reviewed new student submission');
+SELECT becomuna_auth.grade_submission('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001106','00000000-0000-4000-8000-000000001732','00000000-0000-4000-8000-000000001913',2,95,'Revised feedback','Reviewed new student submission');
+DO $$ BEGIN BEGIN PERFORM becomuna_auth.grade_submission('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001106','00000000-0000-4000-8000-000000001732','00000000-0000-4000-8000-000000001914',2,96,'Revised feedback','Reviewed new student submission'); RAISE EXCEPTION 'stale correction succeeded'; EXCEPTION WHEN serialization_failure THEN NULL; END; END $$;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',false);
+DO $$ BEGIN IF EXISTS(SELECT 1 FROM evaluation_revisions WHERE id='00000000-0000-4000-8000-000000001913') OR NOT EXISTS(SELECT 1 FROM evaluation_revisions WHERE id='00000000-0000-4000-8000-000000001108' AND points=90) THEN RAISE EXCEPTION 'unreleased correction visibility failed'; END IF; END $$;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',false);
+DO $$ BEGIN BEGIN PERFORM becomuna_auth.release_grade('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001108'); RAISE EXCEPTION 'obsolete grade released'; EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE '%current finalized%' THEN RAISE; END IF; END; END $$;
+SELECT becomuna_auth.release_grade('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001913');
+SELECT becomuna_auth.release_grade('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000001913');
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',false);
+DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM evaluation_revisions WHERE id='00000000-0000-4000-8000-000000001913' AND points=95 AND released_at IS NOT NULL) THEN RAISE EXCEPTION 'released grade not visible'; END IF; END $$;
+RESET ROLE;
+DO $$ BEGIN BEGIN UPDATE evaluation_revisions SET points=96 WHERE id='00000000-0000-4000-8000-000000001913'; RAISE EXCEPTION 'finalized grade mutated'; EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE '%immutable%' THEN RAISE; END IF; END; END $$;
+COMMIT;
+DO $$ BEGIN
+ IF (SELECT count(*) FROM evaluation_revisions WHERE evaluation_id='00000000-0000-4000-8000-000000001106')<>3 OR NOT EXISTS(SELECT 1 FROM evaluation_revisions v JOIN submission_revisions sr ON sr.id=v.submission_revision_id WHERE v.id='00000000-0000-4000-8000-000000001913' AND v.points=95 AND v.released_at IS NOT NULL AND sr.id='00000000-0000-4000-8000-000000001732') THEN RAISE EXCEPTION 'grade evidence chain lost'; END IF;
+END $$;

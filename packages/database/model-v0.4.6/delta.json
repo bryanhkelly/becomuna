@@ -1,0 +1,6022 @@
+{
+  "version": "0.4.6",
+  "base_blob": "1e700963488c4f6f01c33e357eba5e169265d7f2",
+  "added": {
+    "course_attempts": {
+      "domain": "03 LMS and participation",
+      "meaning": "Actual attempt at an adopted course within Class enrollment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "class_curriculum_adoption_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_curriculum_adoptions.id"
+        },
+        {
+          "name": "course_adoption_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "course_adoptions.id"
+        },
+        {
+          "name": "attempt_no",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "started",
+            "completed",
+            "abandoned",
+            "voided"
+          ]
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "class_enrollment_id",
+          "course_adoption_id",
+          "attempt_no"
+        ],
+        [
+          "id",
+          "class_enrollment_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "course_attempts_enrollment_class",
+          "kind": "foreign_key",
+          "columns": [
+            "class_enrollment_id",
+            "class_id"
+          ],
+          "target_table": "class_enrollments",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        },
+        {
+          "name": "course_attempts_curriculum",
+          "kind": "foreign_key",
+          "columns": [
+            "class_curriculum_adoption_id",
+            "class_id",
+            "course_adoption_id"
+          ],
+          "target_table": "class_curriculum_adoptions",
+          "target_columns": [
+            "id",
+            "class_id",
+            "adoption_id"
+          ]
+        },
+        {
+          "name": "course_attempts_number",
+          "kind": "check",
+          "expression": "attempt_no >= 1"
+        },
+        {
+          "name": "course_attempts_end",
+          "kind": "check",
+          "expression": "(state = 'started' AND ended_at IS NULL) OR (state <> 'started' AND ended_at IS NOT NULL AND ended_at >= started_at)"
+        },
+        {
+          "name": "course_attempts_one_active",
+          "kind": "partial_unique",
+          "columns": [
+            "class_enrollment_id",
+            "course_adoption_id"
+          ],
+          "predicate": "state = 'started'"
+        },
+        {
+          "name": "course_attempts_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('started', 'completed', 'abandoned', 'voided')"
+        }
+      ],
+      "constraints": [
+        "Pins adopted course release; distinct from enrollment and instrument attempt. Retry preserves prior work; validate effective curriculum and enrollment. Not required for workshops without adopted courses."
+      ],
+      "index_candidates": [
+        "class_enrollment_id",
+        "class_id",
+        "class_curriculum_adoption_id",
+        "course_adoption_id"
+      ],
+      "verbs": "start, complete, abandon, void",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "assessment_access_grants": {
+      "domain": "03 LMS and participation",
+      "meaning": "Time-limited learner permission to start restricted assessment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "administration_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_administrations.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "granted_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "assessment_access_grants_admin_class",
+          "kind": "foreign_key",
+          "columns": [
+            "administration_id",
+            "class_id"
+          ],
+          "target_table": "assessment_administrations",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        },
+        {
+          "name": "assessment_access_grants_learner_class",
+          "kind": "foreign_key",
+          "columns": [
+            "class_enrollment_id",
+            "class_id"
+          ],
+          "target_table": "class_enrollments",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        },
+        {
+          "name": "assessment_access_grants_period",
+          "kind": "check",
+          "expression": "valid_to IS NULL OR valid_to > valid_from"
+        }
+      ],
+      "constraints": [
+        "Scoped grantor, active enrollment, availability and current grant required at attempt start; never exposes scoring keys."
+      ],
+      "index_candidates": [
+        "administration_id",
+        "class_enrollment_id",
+        "class_id",
+        "granted_by",
+        "evidence_id"
+      ],
+      "verbs": "grant, revoke",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "assessment_result_score_pins": {
+      "domain": "03 LMS and participation",
+      "meaning": "Exact response score revisions used by finalized result",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "result_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_results.id"
+        },
+        {
+          "name": "item_score_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_item_scores.id"
+        }
+      ],
+      "unique": [
+        [
+          "result_id",
+          "item_score_id"
+        ]
+      ],
+      "structured_constraints": [],
+      "constraints": [
+        "Score must resolve to same attempt; one selected score per item; freeze result and pins together. Apply approved partial/unanswered rules."
+      ],
+      "index_candidates": [
+        "result_id",
+        "item_score_id"
+      ],
+      "verbs": "pin",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "official_assessment_adoptions": {
+      "domain": "04 SIS and operations",
+      "meaning": "Authorized adoption of assessed result into formal academic context",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_student_records.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "assessment_attempt_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_attempts.id"
+        },
+        {
+          "name": "result_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_results.id"
+        },
+        {
+          "name": "review_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assessment_result_reviews.id"
+        },
+        {
+          "name": "evaluation_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "evaluation_revisions.id"
+        },
+        {
+          "name": "issuer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "adopted_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "adopted_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "official_assessment_adoptions.id"
+        },
+        {
+          "name": "is_current",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        }
+      ],
+      "unique": [
+        [
+          "supersedes_id"
+        ],
+        [
+          "student_record_id",
+          "assessment_attempt_id",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "official_assessment_adoptions_attempt_learner",
+          "kind": "foreign_key",
+          "columns": [
+            "assessment_attempt_id",
+            "class_enrollment_id"
+          ],
+          "target_table": "assessment_attempts",
+          "target_columns": [
+            "id",
+            "class_enrollment_id"
+          ]
+        },
+        {
+          "name": "official_assessment_adoptions_result_attempt",
+          "kind": "foreign_key",
+          "columns": [
+            "result_id",
+            "assessment_attempt_id"
+          ],
+          "target_table": "assessment_results",
+          "target_columns": [
+            "id",
+            "attempt_id"
+          ]
+        },
+        {
+          "name": "official_assessment_adoptions_root",
+          "kind": "partial_unique",
+          "columns": [
+            "student_record_id",
+            "assessment_attempt_id"
+          ],
+          "predicate": "supersedes_id IS NULL"
+        },
+        {
+          "name": "official_assessment_adoptions_head",
+          "kind": "partial_unique",
+          "columns": [
+            "student_record_id",
+            "assessment_attempt_id"
+          ],
+          "predicate": "is_current"
+        },
+        {
+          "name": "official_assessment_adoptions_no_self",
+          "kind": "check",
+          "expression": "supersedes_id IS NULL OR supersedes_id <> id"
+        },
+        {
+          "name": "official_assessment_adoptions_predecessor",
+          "kind": "foreign_key",
+          "columns": [
+            "student_record_id",
+            "assessment_attempt_id",
+            "supersedes_id"
+          ],
+          "target_table": "official_assessment_adoptions",
+          "target_columns": [
+            "student_record_id",
+            "assessment_attempt_id",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Assessed result only; required review accepted and exact result; optional matching released evaluation. Same student, authorized issuer, actual context. Does not award credit or duplicate score.",
+        "Lock current head, insert same-key successor atomically; reject stale heads, cycles and edits to decided payload."
+      ],
+      "index_candidates": [
+        "student_record_id",
+        "class_enrollment_id",
+        "assessment_attempt_id",
+        "result_id",
+        "review_id",
+        "evaluation_revision_id",
+        "issuer_id",
+        "adopted_by",
+        "supersedes_id"
+      ],
+      "verbs": "adopt, correct",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "class_repeat_authorizations": {
+      "domain": "03 LMS and participation",
+      "meaning": "Approval for repeat participation after prior enrollment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "prior_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "prior_outcome_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_outcomes.id"
+        },
+        {
+          "name": "approved_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "approved_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "consumed_by_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "consumed_by_enrollment_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "class_repeat_authorizations_expiry",
+          "kind": "check",
+          "expression": "expires_at IS NULL OR expires_at > approved_at"
+        },
+        {
+          "name": "class_repeat_authorizations_distinct",
+          "kind": "check",
+          "expression": "consumed_by_enrollment_id IS NULL OR consumed_by_enrollment_id <> prior_enrollment_id"
+        }
+      ],
+      "constraints": [
+        "Consume once atomically when repeat policy requires; same learner and Class or authorized equivalent, eligible prior terminal enrollment and outcome. Never reopen old grades."
+      ],
+      "index_candidates": [
+        "prior_enrollment_id",
+        "prior_outcome_id",
+        "approved_by",
+        "evidence_id",
+        "consumed_by_enrollment_id"
+      ],
+      "verbs": "approve, consume, revoke",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "learning_outcome_correction_requests": {
+      "domain": "03 LMS and participation",
+      "meaning": "Review supplemental evidence for correction of exact learning decision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "expected_outcome_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_outcomes.id"
+        },
+        {
+          "name": "credential_issuance_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "credential_issuances.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "requested_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "submitted",
+            "approved",
+            "rejected",
+            "applied",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "approved_result",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "replacement_outcome_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_outcomes.id"
+        },
+        {
+          "name": "replacement_credential_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "credential_issuances.id"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "learning_correction_expected_context",
+          "kind": "foreign_key",
+          "columns": [
+            "class_enrollment_id",
+            "expected_outcome_id"
+          ],
+          "target_table": "class_outcomes",
+          "target_columns": [
+            "class_enrollment_id",
+            "id"
+          ]
+        },
+        {
+          "name": "learning_correction_replacement_context",
+          "kind": "foreign_key",
+          "columns": [
+            "class_enrollment_id",
+            "replacement_outcome_id"
+          ],
+          "target_table": "class_outcomes",
+          "target_columns": [
+            "class_enrollment_id",
+            "id"
+          ]
+        },
+        {
+          "name": "learning_correction_review",
+          "kind": "check",
+          "expression": "state NOT IN ('approved','rejected','applied') OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)"
+        },
+        {
+          "name": "learning_correction_applied",
+          "kind": "check",
+          "expression": "state <> 'applied' OR (replacement_outcome_id IS NOT NULL AND approved_result IS NOT NULL)"
+        },
+        {
+          "name": "learning_outcome_correction_requests_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('submitted', 'approved', 'rejected', 'applied', 'cancelled')"
+        }
+      ],
+      "constraints": [
+        "Reviewer authority; expected head must still be current at application. Insert same-key successor and pin request evidence, separately authorize credential reissue if needed. Preserve issued history."
+      ],
+      "index_candidates": [
+        "class_enrollment_id",
+        "expected_outcome_id",
+        "credential_issuance_id",
+        "evidence_id",
+        "requested_by",
+        "reviewed_by",
+        "replacement_outcome_id",
+        "replacement_credential_id"
+      ],
+      "verbs": "request, review, apply",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "financial_obligations": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Identified amount owed before or independently of invoice",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "issuer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "payer_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "payer_organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "household_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "households.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        }
+      ],
+      "unique": [
+        [
+          "issuer_id",
+          "reference"
+        ],
+        [
+          "id",
+          "currency"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "financial_obligations_payer",
+          "kind": "check",
+          "expression": "num_nonnulls(payer_person_id,payer_organization_id) = 1"
+        },
+        {
+          "name": "financial_obligations_positive",
+          "kind": "check",
+          "expression": "amount > 0"
+        },
+        {
+          "name": "financial_obligations_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open', 'cancelled')"
+        }
+      ],
+      "constraints": [
+        "Balance derived from settled net allocations, not manual paid flag. Household context not payer. Match payer/issuer, no invoice beyond obligation or cancellation of settled debt without credit/refund."
+      ],
+      "index_candidates": [
+        "issuer_id",
+        "payer_person_id",
+        "payer_organization_id",
+        "household_id",
+        "enrollment_id",
+        "currency",
+        "evidence_id"
+      ],
+      "verbs": "establish, invoice, cancel",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "payment_line_allocations": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Settled payment or refund applied to invoice line",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "payments.id"
+        },
+        {
+          "name": "refund_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "refunds.id"
+        },
+        {
+          "name": "invoice_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "invoices.id"
+        },
+        {
+          "name": "invoice_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "invoice_lines.id"
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "allocated_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "allocated_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "payment_id",
+          "request_key"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "payment_line_allocations_payment",
+          "kind": "foreign_key",
+          "columns": [
+            "payment_id",
+            "invoice_id",
+            "currency"
+          ],
+          "target_table": "payments",
+          "target_columns": [
+            "id",
+            "invoice_id",
+            "currency"
+          ]
+        },
+        {
+          "name": "payment_line_allocations_line",
+          "kind": "foreign_key",
+          "columns": [
+            "invoice_line_id",
+            "invoice_id",
+            "currency"
+          ],
+          "target_table": "invoice_lines",
+          "target_columns": [
+            "id",
+            "invoice_id",
+            "currency"
+          ]
+        },
+        {
+          "name": "payment_line_allocations_refund",
+          "kind": "foreign_key",
+          "columns": [
+            "refund_id",
+            "payment_id"
+          ],
+          "target_table": "refunds",
+          "target_columns": [
+            "id",
+            "payment_id"
+          ]
+        },
+        {
+          "name": "payment_line_allocations_positive",
+          "kind": "check",
+          "expression": "amount > 0"
+        }
+      ],
+      "constraints": [
+        "Null refund is positive, refund is subtraction. Serialize payment/refund and line balances, cap by settled amount and original net line allocation; no deletion. Derive obligation balance."
+      ],
+      "index_candidates": [
+        "payment_id",
+        "refund_id",
+        "invoice_id",
+        "invoice_line_id",
+        "currency",
+        "allocated_by"
+      ],
+      "verbs": "allocate, allocate refund",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "funding_program_versions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Published eligibility and funding terms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_programs.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "eligibility_policy",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "terms",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "program_id",
+          "revision"
+        ],
+        [
+          "id",
+          "program_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_program_versions_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "funding_program_versions_release",
+          "kind": "check",
+          "expression": "state = 'draft' OR published_at IS NOT NULL"
+        },
+        {
+          "name": "funding_program_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ],
+      "constraints": [
+        "Published terms immutable; awards pin release, not latest program."
+      ],
+      "index_candidates": [
+        "program_id",
+        "source_id"
+      ],
+      "verbs": "author, publish, retire",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "funding_eligibility_requirements": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Opportunity-specific eligibility criterion",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "opportunity_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_opportunities.id"
+        },
+        {
+          "name": "requirement_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "requirement_versions.id"
+        },
+        {
+          "name": "verifying_organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "scope_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        }
+      ],
+      "unique": [
+        [
+          "opportunity_id",
+          "requirement_version_id"
+        ],
+        [
+          "id",
+          "opportunity_id"
+        ]
+      ],
+      "structured_constraints": [],
+      "constraints": [
+        "Freeze criteria when opportunity opens; verify applicable scope and authority."
+      ],
+      "index_candidates": [
+        "opportunity_id",
+        "requirement_version_id",
+        "verifying_organization_id",
+        "source_id"
+      ],
+      "verbs": "configure",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "funding_eligibility_evaluations": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Evidence-backed eligibility decision per application criterion",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_applications.id"
+        },
+        {
+          "name": "requirement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_eligibility_requirements.id"
+        },
+        {
+          "name": "opportunity_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_opportunities.id"
+        },
+        {
+          "name": "evaluated_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "eligible",
+            "ineligible",
+            "waived"
+          ]
+        },
+        {
+          "name": "evaluated_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_eligibility_evaluations.id"
+        },
+        {
+          "name": "is_current",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        }
+      ],
+      "unique": [
+        [
+          "supersedes_id"
+        ],
+        [
+          "application_id",
+          "requirement_id",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_eligibility_evaluations_application",
+          "kind": "foreign_key",
+          "columns": [
+            "application_id",
+            "opportunity_id"
+          ],
+          "target_table": "funding_applications",
+          "target_columns": [
+            "id",
+            "opportunity_id"
+          ]
+        },
+        {
+          "name": "funding_eligibility_evaluations_criterion",
+          "kind": "foreign_key",
+          "columns": [
+            "requirement_id",
+            "opportunity_id"
+          ],
+          "target_table": "funding_eligibility_requirements",
+          "target_columns": [
+            "id",
+            "opportunity_id"
+          ]
+        },
+        {
+          "name": "funding_eligibility_evaluations_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('eligible', 'ineligible', 'waived')"
+        },
+        {
+          "name": "funding_eligibility_evaluations_root",
+          "kind": "partial_unique",
+          "columns": [
+            "application_id",
+            "requirement_id"
+          ],
+          "predicate": "supersedes_id IS NULL"
+        },
+        {
+          "name": "funding_eligibility_evaluations_head",
+          "kind": "partial_unique",
+          "columns": [
+            "application_id",
+            "requirement_id"
+          ],
+          "predicate": "is_current"
+        },
+        {
+          "name": "funding_eligibility_evaluations_no_self",
+          "kind": "check",
+          "expression": "supersedes_id IS NULL OR supersedes_id <> id"
+        },
+        {
+          "name": "funding_eligibility_evaluations_predecessor",
+          "kind": "foreign_key",
+          "columns": [
+            "application_id",
+            "requirement_id",
+            "supersedes_id"
+          ],
+          "target_table": "funding_eligibility_evaluations",
+          "target_columns": [
+            "application_id",
+            "requirement_id",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Verifier and waiver authority checked; award pins exact accepted decisions.",
+        "Lock current head, insert same-key successor atomically; reject stale heads, cycles and edits to decided payload."
+      ],
+      "index_candidates": [
+        "application_id",
+        "requirement_id",
+        "opportunity_id",
+        "evaluated_by",
+        "evidence_id",
+        "supersedes_id"
+      ],
+      "verbs": "evaluate, correct",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "funding_award_eligibility_pins": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Exact eligibility decisions relied on for award",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "evaluation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_eligibility_evaluations.id"
+        }
+      ],
+      "unique": [
+        [
+          "award_id",
+          "evaluation_id"
+        ]
+      ],
+      "structured_constraints": [],
+      "constraints": [
+        "Decision must belong to award application, eligible or authorized waiver; freeze at issue."
+      ],
+      "index_candidates": [
+        "award_id",
+        "evaluation_id"
+      ],
+      "verbs": "pin",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "funding_award_eligible_deployments": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Explicit approved deployment scope for award",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "award_id",
+          "deployment_id",
+          "valid_from"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_award_deployment_period",
+          "kind": "check",
+          "expression": "valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "funding_award_deployment_nonoverlap",
+          "kind": "exclusion",
+          "method": "gist",
+          "elements": [
+            {
+              "expression": "award_id",
+              "operator": "="
+            },
+            {
+              "expression": "deployment_id",
+              "operator": "="
+            },
+            {
+              "expression": "tstzrange(valid_from, valid_to, '[)')",
+              "operator": "&&"
+            }
+          ],
+          "predicate": null,
+          "requires_extension": "btree_gist"
+        }
+      ],
+      "constraints": [
+        "Require funder authority, compatible recipient and operating context. No tag-derived eligibility."
+      ],
+      "index_candidates": [
+        "award_id",
+        "deployment_id",
+        "evidence_id"
+      ],
+      "verbs": "authorize, end",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "funding_spending_limits": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Approved budget cost group proportional or absolute limit",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "budget_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_budget_versions.id"
+        },
+        {
+          "name": "cost_group",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "basis",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "award_total",
+            "eligible_spend",
+            "absolute"
+          ]
+        },
+        {
+          "name": "maximum_fraction",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "maximum_amount",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        }
+      ],
+      "unique": [
+        [
+          "budget_version_id",
+          "cost_group",
+          "basis"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_spending_limits_basis",
+          "kind": "check",
+          "expression": "(basis = 'absolute' AND maximum_amount IS NOT NULL AND maximum_amount >= 0 AND maximum_fraction IS NULL) OR (basis <> 'absolute' AND maximum_fraction IS NOT NULL AND maximum_fraction BETWEEN 0 AND 1 AND maximum_amount IS NULL)"
+        },
+        {
+          "name": "funding_spending_limits_basis_allowed",
+          "kind": "check",
+          "expression": "basis IN ('award_total', 'eligible_spend', 'absolute')"
+        }
+      ],
+      "constraints": [
+        "Versioned denominator and group applicability; cumulative rather than per-claim caps."
+      ],
+      "index_candidates": [
+        "budget_version_id",
+        "source_id"
+      ],
+      "verbs": "configure, approve",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "fundable_costs": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Identifiable incurred cost or service/milestone eligible for funding evaluation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "paying_organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "expense_reference",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "service_engagement_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "professional_service_engagements.id"
+        },
+        {
+          "name": "milestone_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "contractual_milestones.id"
+        },
+        {
+          "name": "incurred_amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "maximum_eligible_amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "incurred_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "classified_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "cost_category",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "cost_group",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "paying_organization_id",
+          "expense_reference"
+        ],
+        [
+          "id",
+          "deployment_id",
+          "currency"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "fundable_costs_amount",
+          "kind": "check",
+          "expression": "incurred_amount > 0 AND maximum_eligible_amount >= 0 AND maximum_eligible_amount <= incurred_amount"
+        },
+        {
+          "name": "fundable_costs_origin",
+          "kind": "check",
+          "expression": "num_nonnulls(service_engagement_id,milestone_id) <= 1"
+        },
+        {
+          "name": "fundable_costs_service_once",
+          "kind": "partial_unique",
+          "columns": [
+            "service_engagement_id"
+          ],
+          "predicate": "service_engagement_id IS NOT NULL"
+        },
+        {
+          "name": "fundable_costs_milestone_once",
+          "kind": "partial_unique",
+          "columns": [
+            "milestone_id"
+          ],
+          "predicate": "milestone_id IS NOT NULL"
+        }
+      ],
+      "constraints": [
+        "Immutable evidence and stable expense identity; prevent duplicate underlying cost via another source path; category and group applicable to award. Eligible amount not award permission."
+      ],
+      "index_candidates": [
+        "deployment_id",
+        "paying_organization_id",
+        "service_engagement_id",
+        "milestone_id",
+        "currency",
+        "evidence_id",
+        "classified_by"
+      ],
+      "verbs": "record, classify",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "staffing_eligibility_decisions": {
+      "domain": "04 SIS and operations",
+      "meaning": "Evidence-backed decision for staff assignment requirement",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "staff_assignment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "staff_assignments.id"
+        },
+        {
+          "name": "requirement_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "requirement_versions.id"
+        },
+        {
+          "name": "evaluated_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "eligible",
+            "ineligible",
+            "conditional"
+          ]
+        },
+        {
+          "name": "evaluated_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "staffing_eligibility_decisions.id"
+        },
+        {
+          "name": "is_current",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        }
+      ],
+      "unique": [
+        [
+          "supersedes_id"
+        ],
+        [
+          "staff_assignment_id",
+          "requirement_version_id",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "staffing_eligibility_decisions_period",
+          "kind": "check",
+          "expression": "valid_to IS NULL OR valid_to > evaluated_at"
+        },
+        {
+          "name": "staffing_eligibility_decisions_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('eligible', 'ineligible', 'conditional')"
+        },
+        {
+          "name": "staffing_eligibility_decisions_root",
+          "kind": "partial_unique",
+          "columns": [
+            "staff_assignment_id",
+            "requirement_version_id"
+          ],
+          "predicate": "supersedes_id IS NULL"
+        },
+        {
+          "name": "staffing_eligibility_decisions_head",
+          "kind": "partial_unique",
+          "columns": [
+            "staff_assignment_id",
+            "requirement_version_id"
+          ],
+          "predicate": "is_current"
+        },
+        {
+          "name": "staffing_eligibility_decisions_no_self",
+          "kind": "check",
+          "expression": "supersedes_id IS NULL OR supersedes_id <> id"
+        },
+        {
+          "name": "staffing_eligibility_decisions_predecessor",
+          "kind": "foreign_key",
+          "columns": [
+            "staff_assignment_id",
+            "requirement_version_id",
+            "supersedes_id"
+          ],
+          "target_table": "staffing_eligibility_decisions",
+          "target_columns": [
+            "staff_assignment_id",
+            "requirement_version_id",
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        "Applicable requirement, verifier authority and current effective eligibility at actual duty time. Conditional does not imply satisfied.",
+        "Lock current head, insert same-key successor atomically; reject stale heads, cycles and edits to decided payload."
+      ],
+      "index_candidates": [
+        "staff_assignment_id",
+        "requirement_version_id",
+        "evaluated_by",
+        "evidence_id",
+        "supersedes_id"
+      ],
+      "verbs": "evaluate, correct",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "site_device_policies": {
+      "domain": "04 SIS and operations",
+      "meaning": "Effective site rules for shared and managed device use",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "sites.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "shared_device_required",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "managed_assessments_required",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "idle_timeout_minutes",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "allowed_categories",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "approved_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "site_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "site_device_policies_values",
+          "kind": "check",
+          "expression": "revision >= 1 AND idle_timeout_minutes > 0"
+        },
+        {
+          "name": "site_device_policies_period",
+          "kind": "check",
+          "expression": "valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "site_device_policies_nonoverlap",
+          "kind": "exclusion",
+          "method": "gist",
+          "elements": [
+            {
+              "expression": "site_id",
+              "operator": "="
+            },
+            {
+              "expression": "tstzrange(valid_from, valid_to, '[)')",
+              "operator": "&&"
+            }
+          ],
+          "predicate": null,
+          "requires_extension": "btree_gist"
+        }
+      ],
+      "constraints": [
+        "Preserve historical policy; actual session and assessment apply effective policy. Device permission not identity or attendance."
+      ],
+      "index_candidates": [
+        "site_id",
+        "approved_by"
+      ],
+      "verbs": "approve, replace",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "site_device_registrations": {
+      "domain": "04 SIS and operations",
+      "meaning": "Registered managed/shared device independent of user",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "sites.id"
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "equipment_assets.id"
+        },
+        {
+          "name": "device_key_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "managed",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "active",
+            "suspended",
+            "retired"
+          ]
+        },
+        {
+          "name": "registered_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "last_seen_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "site_id",
+          "device_key_digest"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "site_device_registrations_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('active', 'suspended', 'retired')"
+        }
+      ],
+      "constraints": [
+        "Verify equipment custody and trusted managed registration; identifier digest is not user authentication."
+      ],
+      "index_candidates": [
+        "site_id",
+        "equipment_id"
+      ],
+      "verbs": "register, suspend, retire",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "auth_session_contexts": {
+      "domain": "01 Foundation",
+      "meaning": "Explicit time-limited representation within authenticated session",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "auth_sessions.id"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "accounts.id"
+        },
+        {
+          "name": "represented_person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "representation_grant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "account_person_grants.id"
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "self",
+            "delegated"
+          ]
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "ended_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "session_id",
+          "valid_from"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "auth_session_contexts_account",
+          "kind": "foreign_key",
+          "columns": [
+            "session_id",
+            "account_id"
+          ],
+          "target_table": "auth_sessions",
+          "target_columns": [
+            "id",
+            "account_id"
+          ]
+        },
+        {
+          "name": "auth_session_contexts_grant",
+          "kind": "foreign_key",
+          "columns": [
+            "representation_grant_id",
+            "account_id",
+            "represented_person_id"
+          ],
+          "target_table": "account_person_grants",
+          "target_columns": [
+            "id",
+            "account_id",
+            "person_id"
+          ]
+        },
+        {
+          "name": "auth_session_contexts_period",
+          "kind": "check",
+          "expression": "(valid_to IS NULL OR valid_to > valid_from) AND (ended_at IS NULL OR ended_at >= valid_from)"
+        },
+        {
+          "name": "auth_session_contexts_delegation",
+          "kind": "check",
+          "expression": "mode <> 'delegated' OR (valid_to IS NOT NULL AND reason IS NOT NULL)"
+        },
+        {
+          "name": "auth_session_contexts_one_open",
+          "kind": "partial_unique",
+          "columns": [
+            "session_id"
+          ],
+          "predicate": "ended_at IS NULL"
+        },
+        {
+          "name": "auth_session_contexts_mode_allowed",
+          "kind": "check",
+          "expression": "mode IN ('self', 'delegated')"
+        }
+      ],
+      "constraints": [
+        "Self uses session actor/self grant; delegated requires active explicit grant and authorized purpose. Effective access bounded by both grants and session. Expired head denies access at read time. Switch atomically ends prior context and rotates token; log actor and represented subject."
+      ],
+      "index_candidates": [
+        "session_id",
+        "account_id",
+        "represented_person_id",
+        "representation_grant_id"
+      ],
+      "verbs": "select, switch, end",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    },
+    "auth_challenges": {
+      "domain": "01 Foundation",
+      "meaning": "Short-lived single-use verification or recovery challenge",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "accounts.id"
+        },
+        {
+          "name": "contact_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "person_contacts.id"
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "signup",
+            "contact_verification",
+            "recovery",
+            "step_up"
+          ]
+        },
+        {
+          "name": "token_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "consumed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "failed_attempts",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "max_attempts",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "provider_reference",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "token_digest"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "auth_challenges_attempts",
+          "kind": "check",
+          "expression": "failed_attempts >= 0 AND max_attempts > 0 AND failed_attempts <= max_attempts"
+        },
+        {
+          "name": "auth_challenges_expiry",
+          "kind": "check",
+          "expression": "expires_at > created_at"
+        },
+        {
+          "name": "auth_challenges_consumption",
+          "kind": "check",
+          "expression": "consumed_at IS NULL OR (consumed_at >= created_at AND consumed_at < expires_at)"
+        },
+        {
+          "name": "auth_challenges_purpose_allowed",
+          "kind": "check",
+          "expression": "purpose IN ('signup', 'contact_verification', 'recovery', 'step_up')"
+        }
+      ],
+      "constraints": [
+        "Digest only. Atomic consume checks purpose, account/contact context, expiry, attempts and unused/not revoked. Recovery revokes affected sessions; rate limit across identities required. Pending signup ordinary account/person."
+      ],
+      "index_candidates": [
+        "account_id",
+        "contact_id"
+      ],
+      "verbs": "issue, consume, revoke",
+      "history": "Preserve business identity and audit consequential changes; decided or settled evidence immutable.",
+      "security": "Restricted, purpose-bound, scoped access; no implicit affiliation or guardian access; audit without sensitive payload."
+    }
+  },
+  "replaced": {
+    "class_curriculum_adoptions": {
+      "domain": "03 LMS and participation",
+      "meaning": "Effective curriculum selection",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "adoption_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "course_adoptions.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "Same business key cannot have overlapping effective periods; different roles, courses or persons may coexist."
+      ],
+      "index_candidates": [
+        "class_id",
+        "adoption_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "class_curriculum_adoptions_same_key_no_overlap",
+          "kind": "exclusion",
+          "method": "gist",
+          "elements": [
+            {
+              "expression": "class_id",
+              "operator": "="
+            },
+            {
+              "expression": "adoption_id",
+              "operator": "="
+            },
+            {
+              "expression": "tstzrange(valid_from, valid_to, '[)')",
+              "operator": "&&"
+            }
+          ],
+          "predicate": null,
+          "requires_extension": "btree_gist"
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "class_id",
+          "adoption_id"
+        ]
+      ]
+    },
+    "assessment_administrations": {
+      "domain": "03 LMS and participation",
+      "meaning": "Class-specific release and availability",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "assessment_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_versions.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "opens_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "closes_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "open",
+            "closed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "formative",
+            "assessed"
+          ]
+        },
+        {
+          "name": "course_unit_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "course_units.id"
+        },
+        {
+          "name": "track_policy_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "instructional_track_policies.id"
+        },
+        {
+          "name": "requires_access_grant",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        },
+        {
+          "name": "requires_result_review",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        }
+      ],
+      "constraints": [
+        "Shared formative and assessed instruments; formative feedback does not enter gradebook automatically. Pin policy and validate curriculum context, approved repeat limits, secure keys."
+      ],
+      "index_candidates": [
+        "assessment_version_id",
+        "class_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "assessment_administrations_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'open', 'closed', 'cancelled')"
+        },
+        {
+          "name": "assessment_administrations_window",
+          "kind": "check",
+          "expression": "closes_at IS NULL OR closes_at > opens_at"
+        },
+        {
+          "name": "assessment_administrations_purpose_allowed",
+          "kind": "check",
+          "expression": "purpose IN ('formative', 'assessed')"
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "class_id"
+        ],
+        [
+          "id",
+          "purpose"
+        ]
+      ]
+    },
+    "assessment_attempts": {
+      "domain": "03 LMS and participation",
+      "meaning": "Learner instrument attempt",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "administration_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_administrations.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "attempt_no",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "started",
+            "submitted",
+            "evaluated",
+            "voided"
+          ]
+        },
+        {
+          "name": "started_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "course_attempt_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "course_attempts.id"
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "formative",
+            "assessed"
+          ]
+        },
+        {
+          "name": "track_selection_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "learner_track_selections.id"
+        },
+        {
+          "name": "accommodation_decision_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assessment_accommodation_decisions.id"
+        }
+      ],
+      "unique": [
+        [
+          "administration_id",
+          "class_enrollment_id",
+          "attempt_no"
+        ],
+        [
+          "id",
+          "class_enrollment_id"
+        ]
+      ],
+      "constraints": [
+        "attempt_no >= 1.",
+        "Pin effective track, accommodation and policy at start; validate same learner and Class. Restricted practice response visibility and no implicit grading."
+      ],
+      "index_candidates": [
+        "administration_id",
+        "class_enrollment_id"
+      ],
+      "verbs": "start, respond, submit, evaluate",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "assessment_attempts_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('started', 'submitted', 'evaluated', 'voided')"
+        },
+        {
+          "name": "assessment_attempts_admin_class",
+          "kind": "foreign_key",
+          "columns": [
+            "administration_id",
+            "class_id"
+          ],
+          "target_table": "assessment_administrations",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        },
+        {
+          "name": "assessment_attempts_enrollment_class",
+          "kind": "foreign_key",
+          "columns": [
+            "class_enrollment_id",
+            "class_id"
+          ],
+          "target_table": "class_enrollments",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        },
+        {
+          "name": "assessment_attempts_admin_purpose",
+          "kind": "foreign_key",
+          "columns": [
+            "administration_id",
+            "purpose"
+          ],
+          "target_table": "assessment_administrations",
+          "target_columns": [
+            "id",
+            "purpose"
+          ]
+        },
+        {
+          "name": "assessment_attempts_course_context",
+          "kind": "foreign_key",
+          "columns": [
+            "course_attempt_id",
+            "class_enrollment_id"
+          ],
+          "target_table": "course_attempts",
+          "target_columns": [
+            "id",
+            "class_enrollment_id"
+          ]
+        },
+        {
+          "name": "assessment_attempts_positive_number",
+          "kind": "check",
+          "expression": "attempt_no >= 1"
+        },
+        {
+          "name": "assessment_attempts_submission_order",
+          "kind": "check",
+          "expression": "submitted_at IS NULL OR submitted_at >= started_at"
+        },
+        {
+          "name": "assessment_attempts_purpose_allowed",
+          "kind": "check",
+          "expression": "purpose IN ('formative', 'assessed')"
+        }
+      ]
+    },
+    "assessment_attempt_items": {
+      "domain": "03 LMS and participation",
+      "meaning": "Exact item order and points administered to a learner",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "attempt_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_attempts.id"
+        },
+        {
+          "name": "item_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "item_versions.id"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "max_points",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "version_item_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assessment_version_items.id"
+        }
+      ],
+      "constraints": [
+        "Pinned item is eligible in administration version; position >= 1; max_points >= 0; freeze on delivery.",
+        "If fixed-form item supplied, match item_version and administration version; adaptive selection must have an authorized selection basis."
+      ],
+      "index_candidates": [
+        "attempt_id",
+        "item_version_id"
+      ],
+      "verbs": "administer",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "attempt_id",
+          "position"
+        ],
+        [
+          "id",
+          "attempt_id"
+        ]
+      ],
+      "structured_constraints": []
+    },
+    "assessment_responses": {
+      "domain": "03 LMS and participation",
+      "meaning": "Append response revisions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "attempt_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_attempts.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "response",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "attempt_item_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_attempt_items.id"
+        },
+        {
+          "name": "retain_until",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "attempt_item_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1.",
+        "Response attempt must match pinned attempt item; no responses to unadministered items.",
+        "Raw formative responses learner-private by default; enforce record-specific retention; do not erase assessed evidence required for issued decisions."
+      ],
+      "index_candidates": [
+        "attempt_id",
+        "version_item_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "assessment_responses_item_attempt",
+          "kind": "foreign_key",
+          "columns": [
+            "attempt_item_id",
+            "attempt_id"
+          ],
+          "target_table": "assessment_attempt_items",
+          "target_columns": [
+            "id",
+            "attempt_id"
+          ]
+        }
+      ]
+    },
+    "gradebook_items": {
+      "domain": "03 LMS and participation",
+      "meaning": "One graded work column, source explicitly typed",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assignments.id"
+        },
+        {
+          "name": "administration_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assessment_administrations.id"
+        },
+        {
+          "name": "activity_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "activities.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "max_points",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "weight",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "rubric_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "rubric_versions.id"
+        }
+      ],
+      "constraints": [
+        "max_points >= 0 when supplied.",
+        "weight >= 0 when supplied.",
+        "At most one of assignment, administration or activity; none means instructor-defined work.",
+        "Assessment-backed item requires assessed administration in same Class. Formative feedback cannot silently enter Gradebook."
+      ],
+      "index_candidates": [
+        "class_id",
+        "assignment_id",
+        "administration_id",
+        "activity_id",
+        "rubric_version_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [],
+      "structured_constraints": []
+    },
+    "evaluation_revisions": {
+      "domain": "03 LMS and participation",
+      "meaning": "Score, feedback and source evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "evaluation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "evaluations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "submission_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "submission_revisions.id"
+        },
+        {
+          "name": "assessment_result_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assessment_results.id"
+        },
+        {
+          "name": "points",
+          "type": "numeric(18,6)",
+          "nullable": true
+        },
+        {
+          "name": "level",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "feedback",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "finalized",
+            "voided"
+          ]
+        },
+        {
+          "name": "evaluator_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "disposition",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "scored",
+            "missing",
+            "excused",
+            "ungraded",
+            "feedback_only"
+          ]
+        },
+        {
+          "name": "released_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "override_reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "evaluation_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1.",
+        "points >= 0 when supplied.",
+        "At least one score, level or feedback for finalized evaluation; only one source evidence reference.",
+        "Transaction validates submission/assessment evidence belongs to the gradebook item, same learner and Class; finalized scores must follow pinned rubric/scale/policy including explicit extra-credit policy.",
+        "Scored requires valid score or level; missing/excused/ungraded must not masquerade as zero; override requires actor and reason; release only finalized revisions.",
+        "An assessment-backed evaluation must reference a finalized assessed result and required accepted review for that exact revision."
+      ],
+      "index_candidates": [
+        "evaluation_id",
+        "submission_revision_id",
+        "assessment_result_id",
+        "evaluator_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Immutable after release; new revision for changes",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "evaluation_revisions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'finalized', 'voided')"
+        },
+        {
+          "name": "evaluation_revisions_disposition_allowed",
+          "kind": "check",
+          "expression": "disposition IN ('scored', 'missing', 'excused', 'ungraded', 'feedback_only')"
+        }
+      ]
+    },
+    "assessment_results": {
+      "domain": "03 LMS and participation",
+      "meaning": "Finalized attempt result revision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "attempt_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assessment_attempts.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "points",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "max_points",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "finalized_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "evaluator_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "attempt_id",
+          "revision"
+        ],
+        [
+          "id",
+          "attempt_id"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1.",
+        "max_points >= 0.",
+        "points >= 0.",
+        "Finalized result freezes exact score revisions; correction creates new result and review if required."
+      ],
+      "index_candidates": [
+        "attempt_id",
+        "evaluator_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": []
+    },
+    "class_enrollments": {
+      "domain": "03 LMS and participation",
+      "meaning": "Class roster and repeated participation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "active",
+            "withdrawn",
+            "transferred",
+            "completed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "credit_mode",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "credit",
+            "noncredit",
+            "audit"
+          ]
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "previous_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        }
+      ],
+      "constraints": [
+        "ends_at > starts_at when both non-null.",
+        "credit_mode in credit, noncredit, audit; credit mode does not gate learning or grading.",
+        "Validate repeat/transfer predecessor same learner, terminal state and no cycles; consume required authorization atomically."
+      ],
+      "index_candidates": [
+        "class_id",
+        "enrollment_id",
+        "previous_id"
+      ],
+      "verbs": "join, transfer, withdraw, complete",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "class_enrollments_one_live",
+          "kind": "partial_unique",
+          "columns": [
+            "class_id",
+            "enrollment_id"
+          ],
+          "predicate": "state IN ('pending','active')"
+        },
+        {
+          "name": "class_enrollments_class_deployment",
+          "kind": "foreign_key",
+          "columns": [
+            "class_id",
+            "deployment_id"
+          ],
+          "target_table": "classes",
+          "target_columns": [
+            "id",
+            "deployment_id"
+          ]
+        },
+        {
+          "name": "class_enrollments_enrollment_deployment",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id",
+            "deployment_id"
+          ],
+          "target_table": "enrollments",
+          "target_columns": [
+            "id",
+            "deployment_id"
+          ]
+        },
+        {
+          "name": "class_enrollments_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'active', 'withdrawn', 'transferred', 'completed', 'cancelled')"
+        },
+        {
+          "name": "class_enrollments_credit_mode_allowed",
+          "kind": "check",
+          "expression": "credit_mode IN ('credit', 'noncredit', 'audit')"
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "enrollment_id"
+        ],
+        [
+          "id",
+          "class_id"
+        ]
+      ]
+    },
+    "class_outcome_evidence": {
+      "domain": "03 LMS and participation",
+      "meaning": "Pinned evidence used for a finalized general learning outcome",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "outcome_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_outcomes.id"
+        },
+        {
+          "name": "evaluation_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "evaluation_revisions.id"
+        },
+        {
+          "name": "attendance_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_attendance.id"
+        },
+        {
+          "name": "competency_determination_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "competency_determinations.id"
+        },
+        {
+          "name": "activity_completion_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "activity_completions.id"
+        },
+        {
+          "name": "verified_learning_time_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "verified_learning_time.id"
+        },
+        {
+          "name": "correction_request_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "learning_outcome_correction_requests.id"
+        }
+      ],
+      "constraints": [
+        "Exactly one evidence source; same learner/Class; finalized eligible source only; no duplicate source per outcome.",
+        "Evidence must be frozen when outcome finalized; completion policy must be distinguishable from grading policy.",
+        "Exactly-one-source requirement includes verified_learning_time_id; verified source must belong to same enrollment and, if Class-specific, same Class. Pin source revision and applicable contact-time methodology.",
+        "Approved correction request references same enrollment and expected predecessor; pin exact approved evidence."
+      ],
+      "index_candidates": [
+        "outcome_id",
+        "evaluation_revision_id",
+        "attendance_id",
+        "competency_determination_id",
+        "activity_completion_id"
+      ],
+      "verbs": "pin",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "outcome_id",
+          "evaluation_revision_id"
+        ],
+        [
+          "outcome_id",
+          "attendance_id"
+        ],
+        [
+          "outcome_id",
+          "competency_determination_id"
+        ],
+        [
+          "outcome_id",
+          "activity_completion_id"
+        ],
+        [
+          "outcome_id",
+          "verified_learning_time_id"
+        ],
+        [
+          "outcome_id",
+          "correction_request_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "class_outcome_evidence_exactly_one_source",
+          "kind": "check",
+          "expression": "num_nonnulls(evaluation_revision_id,attendance_id,competency_determination_id,activity_completion_id,verified_learning_time_id,correction_request_id) = 1"
+        }
+      ]
+    },
+    "invoice_lines": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Itemized obligation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "invoice_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "invoices.id"
+        },
+        {
+          "name": "price_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "prices.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "obligation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "financial_obligations.id"
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        }
+      ],
+      "constraints": [
+        "amount >= 0.",
+        "Currency inherited from invoice; price currency must match invoice when a price is referenced.",
+        "Currency constrained to invoice; price and obligation same currency. On issue lock obligation and check payer, issuer, total; issued lines immutable."
+      ],
+      "index_candidates": [
+        "invoice_id",
+        "price_id",
+        "enrollment_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "id",
+          "invoice_id",
+          "currency"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "invoice_lines_invoice_currency",
+          "kind": "foreign_key",
+          "columns": [
+            "invoice_id",
+            "currency"
+          ],
+          "target_table": "invoices",
+          "target_columns": [
+            "id",
+            "currency"
+          ]
+        },
+        {
+          "name": "invoice_lines_obligation_currency",
+          "kind": "foreign_key",
+          "columns": [
+            "obligation_id",
+            "currency"
+          ],
+          "target_table": "financial_obligations",
+          "target_columns": [
+            "id",
+            "currency"
+          ]
+        }
+      ]
+    },
+    "payments": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Settlement transaction",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "invoice_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "invoices.id"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "authorized",
+            "settled",
+            "failed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "settled_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "provider_account",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "provider",
+          "provider_account",
+          "external_id"
+        ],
+        [
+          "invoice_id",
+          "request_key"
+        ],
+        [
+          "id",
+          "invoice_id",
+          "currency"
+        ]
+      ],
+      "constraints": [
+        "amount >= 0.",
+        "Currency must equal invoice currency; enforce composite FK with invoice id and currency.",
+        "Request key stable per intent; provider identity scoped to account; settle only verified event or authorized offline evidence."
+      ],
+      "index_candidates": [
+        "invoice_id"
+      ],
+      "verbs": "record, settle, fail, refund",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "payments_invoice_currency",
+          "kind": "foreign_key",
+          "columns": [
+            "invoice_id",
+            "currency"
+          ],
+          "target_table": "invoices",
+          "target_columns": [
+            "id",
+            "currency"
+          ]
+        },
+        {
+          "name": "payments_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'authorized', 'settled', 'failed', 'cancelled')"
+        },
+        {
+          "name": "payments_positive",
+          "kind": "check",
+          "expression": "amount > 0"
+        },
+        {
+          "name": "payments_settlement_timestamp",
+          "kind": "check",
+          "expression": "state <> 'settled' OR settled_at IS NOT NULL"
+        }
+      ]
+    },
+    "refunds": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Payment reversal",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "payments.id"
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "settled",
+            "failed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "amount >= 0.",
+        "Inherits payment currency; lock payment when creating/settling refunds; total reserved and settled refunds cannot exceed settled payment amount. Provider reconciliation required."
+      ],
+      "index_candidates": [
+        "payment_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "payment_id",
+          "external_id"
+        ],
+        [
+          "id",
+          "payment_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "refunds_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'settled', 'failed', 'cancelled')"
+        },
+        {
+          "name": "refunds_positive",
+          "kind": "check",
+          "expression": "amount > 0"
+        }
+      ]
+    },
+    "payment_provider_events": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Verified provider event for payment/refund reconciliation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_account",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "external_event_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "payments.id"
+        },
+        {
+          "name": "refund_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "refunds.id"
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "payload_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "received",
+            "applied",
+            "rejected"
+          ]
+        }
+      ],
+      "constraints": [
+        "Provider verification before application; event applies once; targets may be unresolved on receipt.",
+        "Applied event exactly one verified matching provider/account/external target; atomic idempotent settlement."
+      ],
+      "index_candidates": [
+        "payment_id",
+        "refund_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "provider",
+          "provider_account",
+          "external_event_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "payment_provider_events_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('received', 'applied', 'rejected')"
+        },
+        {
+          "name": "payment_provider_events_at_most_one_target",
+          "kind": "check",
+          "expression": "num_nonnulls(payment_id,refund_id) <= 1"
+        }
+      ]
+    },
+    "financial_receipts": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Immutable issued receipt for settled payment or refund",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "payments.id"
+        },
+        {
+          "name": "refund_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "refunds.id"
+        },
+        {
+          "name": "issuer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "receipt_number",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "issued_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "snapshot",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Exactly one settled transaction; snapshot pins currency and amount."
+      ],
+      "index_candidates": [
+        "payment_id",
+        "refund_id",
+        "issuer_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Immutable issued artifact",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "issuer_id",
+          "receipt_number"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "financial_receipts_one_transaction",
+          "kind": "check",
+          "expression": "num_nonnulls(payment_id, refund_id) = 1"
+        },
+        {
+          "name": "financial_receipts_payment_once",
+          "kind": "partial_unique",
+          "columns": [
+            "payment_id"
+          ],
+          "predicate": "payment_id IS NOT NULL"
+        },
+        {
+          "name": "financial_receipts_refund_once",
+          "kind": "partial_unique",
+          "columns": [
+            "refund_id"
+          ],
+          "predicate": "refund_id IS NOT NULL"
+        }
+      ]
+    },
+    "funding_opportunities": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Funder opportunity and application window",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_programs.id"
+        },
+        {
+          "name": "funder_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "opens_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "deadline",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "planned",
+            "open",
+            "closed",
+            "withdrawn"
+          ]
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_program_versions.id"
+        }
+      ],
+      "constraints": [
+        "deadline >= opens_on when both present."
+      ],
+      "index_candidates": [
+        "program_id",
+        "funder_id",
+        "source_id"
+      ],
+      "verbs": "publish, close",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "funder_id",
+          "reference"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_opportunities_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('planned', 'open', 'closed', 'withdrawn')"
+        },
+        {
+          "name": "funding_opportunities_program_version",
+          "kind": "foreign_key",
+          "columns": [
+            "program_version_id",
+            "program_id"
+          ],
+          "target_table": "funding_program_versions",
+          "target_columns": [
+            "id",
+            "program_id"
+          ]
+        }
+      ]
+    },
+    "funding_applications": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Requested funding for an organization or initiative",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "opportunity_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_opportunities.id"
+        },
+        {
+          "name": "applicant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "initiative_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "initiatives.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "submitted",
+            "approved",
+            "denied",
+            "withdrawn"
+          ]
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "amount >= 0; currency references currencies.code; applicant authority; award links approved application."
+      ],
+      "index_candidates": [
+        "opportunity_id",
+        "applicant_id",
+        "initiative_id"
+      ],
+      "verbs": "submit, decide",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "funding_applications_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'submitted', 'approved', 'denied', 'withdrawn')"
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "opportunity_id"
+        ],
+        [
+          "id",
+          "applicant_id",
+          "currency"
+        ]
+      ]
+    },
+    "funding_awards": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Award terms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "program_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_programs.id"
+        },
+        {
+          "name": "recipient_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "terms",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "active",
+            "completed",
+            "revoked"
+          ]
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_applications.id"
+        },
+        {
+          "name": "program_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_program_versions.id"
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "amount >= 0.",
+        "If application linked, match recipient, opportunity program and currency; preserve direct awards without application.",
+        "Application award matches opportunity release, accepted eligibility and applicant; direct award pins published terms."
+      ],
+      "index_candidates": [
+        "program_id",
+        "recipient_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "funding_awards_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'active', 'completed', 'revoked')"
+        },
+        {
+          "name": "funding_awards_program_version",
+          "kind": "foreign_key",
+          "columns": [
+            "program_version_id",
+            "program_id"
+          ],
+          "target_table": "funding_program_versions",
+          "target_columns": [
+            "id",
+            "program_id"
+          ]
+        },
+        {
+          "name": "funding_awards_application_context",
+          "kind": "foreign_key",
+          "columns": [
+            "application_id",
+            "recipient_id",
+            "currency"
+          ],
+          "target_table": "funding_applications",
+          "target_columns": [
+            "id",
+            "applicant_id",
+            "currency"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "currency"
+        ]
+      ]
+    },
+    "funding_budget_versions": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Approved award budget and spending limits",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "approved",
+            "superseded"
+          ]
+        },
+        {
+          "name": "approved_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "constraints": [
+        "revision >= 1; one approved current budget; immutable approved lines.",
+        "Budget replacement carries cumulative committed and approved spend forward; cannot reset caps."
+      ],
+      "index_candidates": [
+        "award_id",
+        "approved_by"
+      ],
+      "verbs": "approve, revise",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "award_id",
+          "revision"
+        ],
+        [
+          "id",
+          "award_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_budget_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'approved', 'superseded')"
+        },
+        {
+          "name": "funding_budget_versions_one_approved",
+          "kind": "partial_unique",
+          "columns": [
+            "award_id"
+          ],
+          "predicate": "state = 'approved'"
+        }
+      ]
+    },
+    "funding_budget_lines": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Eligible category and limit in award budget",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "budget_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_budget_versions.id"
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "limit_amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "cost_group",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "limit_amount >= 0; inherited award currency; sum within authorized award."
+      ],
+      "index_candidates": [
+        "budget_version_id"
+      ],
+      "verbs": "allocate",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "budget_version_id",
+          "category"
+        ],
+        [
+          "id",
+          "budget_version_id"
+        ]
+      ],
+      "structured_constraints": []
+    },
+    "funding_allocations": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Award budget assigned to deployment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "amount >= 0.",
+        "Lock award, validate eligible deployment, cumulative allocations within award."
+      ],
+      "index_candidates": [
+        "award_id",
+        "deployment_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "id",
+          "award_id",
+          "deployment_id"
+        ]
+      ],
+      "structured_constraints": []
+    },
+    "funding_claims": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Claim against allocation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "allocation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_allocations.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "submitted",
+            "approved",
+            "rejected",
+            "paid"
+          ]
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "budget_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_budget_versions.id"
+        }
+      ],
+      "constraints": [
+        "amount >= 0.",
+        "Lock award, allocation and underlying costs in stable order; approve only eligible scope, budget, cumulative group limits and reconciled line sum; rejected releases reservation. Approved lines immutable."
+      ],
+      "index_candidates": [
+        "allocation_id"
+      ],
+      "verbs": "prepare, submit, approve, reject",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "funding_claims_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'submitted', 'approved', 'rejected', 'paid')"
+        },
+        {
+          "name": "funding_claims_allocation",
+          "kind": "foreign_key",
+          "columns": [
+            "allocation_id",
+            "award_id",
+            "deployment_id"
+          ],
+          "target_table": "funding_allocations",
+          "target_columns": [
+            "id",
+            "award_id",
+            "deployment_id"
+          ]
+        },
+        {
+          "name": "funding_claims_award_currency",
+          "kind": "foreign_key",
+          "columns": [
+            "award_id",
+            "currency"
+          ],
+          "target_table": "funding_awards",
+          "target_columns": [
+            "id",
+            "currency"
+          ]
+        },
+        {
+          "name": "funding_claims_budget",
+          "kind": "foreign_key",
+          "columns": [
+            "budget_version_id",
+            "award_id"
+          ],
+          "target_table": "funding_budget_versions",
+          "target_columns": [
+            "id",
+            "award_id"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "budget_version_id",
+          "deployment_id",
+          "currency"
+        ],
+        [
+          "id",
+          "award_id",
+          "currency"
+        ]
+      ]
+    },
+    "funding_claim_lines": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Claim line against approved category and evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_claims.id"
+        },
+        {
+          "name": "budget_line_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_budget_lines.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "fundable_cost_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "fundable_costs.id"
+        },
+        {
+          "name": "budget_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_budget_versions.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        }
+      ],
+      "constraints": [
+        "Positive amount; same award; claim total reconciles; approved eligible spend cannot exceed budget.",
+        "Across awards, reserved/approved claims cannot exceed maximum eligible underlying cost. Cofunding only within cap and terms. Validate category and group against line."
+      ],
+      "index_candidates": [
+        "claim_id",
+        "budget_line_id",
+        "evidence_id"
+      ],
+      "verbs": "claim, review",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "claim_id",
+          "fundable_cost_id",
+          "budget_line_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_claim_lines_claim",
+          "kind": "foreign_key",
+          "columns": [
+            "claim_id",
+            "budget_version_id",
+            "deployment_id",
+            "currency"
+          ],
+          "target_table": "funding_claims",
+          "target_columns": [
+            "id",
+            "budget_version_id",
+            "deployment_id",
+            "currency"
+          ]
+        },
+        {
+          "name": "funding_claim_lines_budget",
+          "kind": "foreign_key",
+          "columns": [
+            "budget_line_id",
+            "budget_version_id"
+          ],
+          "target_table": "funding_budget_lines",
+          "target_columns": [
+            "id",
+            "budget_version_id"
+          ]
+        },
+        {
+          "name": "funding_claim_lines_cost",
+          "kind": "foreign_key",
+          "columns": [
+            "fundable_cost_id",
+            "deployment_id",
+            "currency"
+          ],
+          "target_table": "fundable_costs",
+          "target_columns": [
+            "id",
+            "deployment_id",
+            "currency"
+          ]
+        },
+        {
+          "name": "funding_claim_lines_positive",
+          "kind": "check",
+          "expression": "amount > 0"
+        }
+      ]
+    },
+    "funding_disbursements": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Received funding settlement and reconciliation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "claim_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_claims.id"
+        },
+        {
+          "name": "amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "received",
+            "reconciled",
+            "reversed"
+          ]
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "reconciliation_evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "reconciled_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "reconciled_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Positive amount; same award/currency; prevent over-disbursement and double claim settlement.",
+        "Advances without claim only under award terms; cumulative cap and no double settlement; reversal preserves original evidence and actor."
+      ],
+      "index_candidates": [
+        "award_id",
+        "claim_id"
+      ],
+      "verbs": "receive, reconcile, reverse",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "award_id",
+          "reference"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "funding_disbursements_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'received', 'reconciled', 'reversed')"
+        },
+        {
+          "name": "funding_disbursements_award_currency",
+          "kind": "foreign_key",
+          "columns": [
+            "award_id",
+            "currency"
+          ],
+          "target_table": "funding_awards",
+          "target_columns": [
+            "id",
+            "currency"
+          ]
+        },
+        {
+          "name": "funding_disbursements_claim_context",
+          "kind": "foreign_key",
+          "columns": [
+            "claim_id",
+            "award_id",
+            "currency"
+          ],
+          "target_table": "funding_claims",
+          "target_columns": [
+            "id",
+            "award_id",
+            "currency"
+          ]
+        },
+        {
+          "name": "funding_disbursements_reconciliation",
+          "kind": "check",
+          "expression": "state <> 'reconciled' OR (reconciliation_evidence_id IS NOT NULL AND reconciled_by IS NOT NULL AND reconciled_at IS NOT NULL)"
+        }
+      ]
+    },
+    "learner_benefits": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Funded or purchased learner entitlement balance",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "entitlement_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "entitlements.id"
+        },
+        {
+          "name": "award_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "money",
+            "session",
+            "class",
+            "credit"
+          ]
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": true,
+          "references": "currencies.code"
+        },
+        {
+          "name": "authorized_quantity",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Positive quantity; money requires currency; nonmoney forbids currency; linked entitlement beneficiary matches.",
+        "Award-funded money currency and aggregate limits match award."
+      ],
+      "index_candidates": [
+        "person_id",
+        "entitlement_id",
+        "award_id"
+      ],
+      "verbs": "grant, expire, revoke",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "learner_benefits_unit_allowed",
+          "kind": "check",
+          "expression": "unit IN ('money', 'session', 'class', 'credit')"
+        },
+        {
+          "name": "learner_benefits_positive_quantity",
+          "kind": "check",
+          "expression": "authorized_quantity > 0"
+        },
+        {
+          "name": "learner_benefits_currency_unit",
+          "kind": "check",
+          "expression": "(unit = 'money') = (currency IS NOT NULL)"
+        }
+      ],
+      "unique": []
+    },
+    "learner_benefit_entries": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Append-only reserve, consume and reverse benefit ledger",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "benefit_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "learner_benefits.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "reserve",
+            "release",
+            "consume",
+            "reverse",
+            "adjust"
+          ]
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "predecessor_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "learner_benefit_entries.id"
+        },
+        {
+          "name": "adjusted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "adjustment_evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "adjustment_direction",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Positive quantity; serialize balance changes; reversal references eligible entry of same benefit; no overspend; same learner.",
+        "Serialize append-only balance; consume direct balance or reservation, never both; release/reverse bounded by predecessor remaining; adjustment requires authorized evidence."
+      ],
+      "index_candidates": [
+        "benefit_id",
+        "enrollment_id",
+        "predecessor_id"
+      ],
+      "verbs": "reserve, consume, reverse",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "benefit_id",
+          "request_key"
+        ],
+        [
+          "benefit_id",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "learner_benefit_entries_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('reserve', 'release', 'consume', 'reverse', 'adjust')"
+        },
+        {
+          "name": "learner_benefit_entries_predecessor",
+          "kind": "foreign_key",
+          "columns": [
+            "benefit_id",
+            "predecessor_id"
+          ],
+          "target_table": "learner_benefit_entries",
+          "target_columns": [
+            "benefit_id",
+            "id"
+          ]
+        },
+        {
+          "name": "learner_benefit_entries_positive",
+          "kind": "check",
+          "expression": "quantity > 0"
+        },
+        {
+          "name": "learner_benefit_entries_predecessor_required",
+          "kind": "check",
+          "expression": "kind NOT IN ('release','reverse') OR predecessor_id IS NOT NULL"
+        },
+        {
+          "name": "learner_benefit_entries_adjustment",
+          "kind": "check",
+          "expression": "(kind = 'adjust' AND adjusted_by IS NOT NULL AND adjustment_evidence_id IS NOT NULL AND adjustment_direction IS NOT NULL AND adjustment_direction IN ('increase','decrease')) OR (kind <> 'adjust' AND adjustment_direction IS NULL AND adjusted_by IS NULL AND adjustment_evidence_id IS NULL)"
+        }
+      ]
+    },
+    "supervision_blocks": {
+      "domain": "04 SIS and operations",
+      "meaning": "Physical room supervision independent of Class",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "space_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "spaces.id"
+        },
+        {
+          "name": "coverage_rule_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "room_coverage_rules.id"
+        },
+        {
+          "name": "occurrence_local_date",
+          "type": "date",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Generated block pins recurrence and actual calendar occurrence; validate operation, room and schedule."
+      ],
+      "index_candidates": [
+        "operation_id",
+        "event_id",
+        "space_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "event_id",
+          "space_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "supervision_blocks_rule_event_once",
+          "kind": "partial_unique",
+          "columns": [
+            "coverage_rule_id",
+            "event_id"
+          ],
+          "predicate": "coverage_rule_id IS NOT NULL"
+        }
+      ]
+    },
+    "staff_assignments": {
+      "domain": "04 SIS and operations",
+      "meaning": "Operation staffing responsibility",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "operation_id",
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "id",
+          "person_id",
+          "operation_id"
+        ]
+      ],
+      "structured_constraints": []
+    },
+    "supervision_staff": {
+      "domain": "04 SIS and operations",
+      "meaning": "Adult supervision coverage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "block_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "supervision_blocks.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "staff_assignment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "staff_assignments.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "assigned_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "assigned_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "released_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "replaces_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "supervision_staff.id"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Same block operation; substitute must be qualified and authorized; preserve earlier assignment and events. Verify actual handoff before releasing sole responsible staff."
+      ],
+      "index_candidates": [
+        "block_id",
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "id",
+          "block_id"
+        ],
+        [
+          "id",
+          "block_id",
+          "person_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "supervision_staff_assignment",
+          "kind": "foreign_key",
+          "columns": [
+            "staff_assignment_id",
+            "person_id",
+            "operation_id"
+          ],
+          "target_table": "staff_assignments",
+          "target_columns": [
+            "id",
+            "person_id",
+            "operation_id"
+          ]
+        },
+        {
+          "name": "supervision_staff_replacement",
+          "kind": "foreign_key",
+          "columns": [
+            "replaces_id",
+            "block_id"
+          ],
+          "target_table": "supervision_staff",
+          "target_columns": [
+            "id",
+            "block_id"
+          ]
+        },
+        {
+          "name": "supervision_staff_release",
+          "kind": "check",
+          "expression": "released_at IS NULL OR released_at >= assigned_at"
+        },
+        {
+          "name": "supervision_staff_substitute",
+          "kind": "check",
+          "expression": "replaces_id IS NULL OR (replaces_id <> id AND reason IS NOT NULL)"
+        }
+      ]
+    },
+    "supervision_duty_events": {
+      "domain": "04 SIS and operations",
+      "meaning": "Actual staff duty check-in and handoff",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "block_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "supervision_blocks.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "check_in",
+            "check_out",
+            "handoff",
+            "absence"
+          ]
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "supervision_staff_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "supervision_staff.id"
+        },
+        {
+          "name": "handoff_to_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "supervision_staff.id"
+        },
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Assigned or authorized substitute; not learner presence.",
+        "Serialize handoff with actual acceptance, eligibility and authorized recorder; staff presence not learner presence."
+      ],
+      "index_candidates": [
+        "block_id",
+        "person_id",
+        "recorded_by"
+      ],
+      "verbs": "record",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "supervision_duty_events_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('check_in', 'check_out', 'handoff', 'absence')"
+        },
+        {
+          "name": "supervision_duty_events_staff",
+          "kind": "foreign_key",
+          "columns": [
+            "supervision_staff_id",
+            "block_id",
+            "person_id"
+          ],
+          "target_table": "supervision_staff",
+          "target_columns": [
+            "id",
+            "block_id",
+            "person_id"
+          ]
+        },
+        {
+          "name": "supervision_duty_events_handoff_block",
+          "kind": "foreign_key",
+          "columns": [
+            "handoff_to_id",
+            "block_id"
+          ],
+          "target_table": "supervision_staff",
+          "target_columns": [
+            "id",
+            "block_id"
+          ]
+        },
+        {
+          "name": "supervision_duty_events_handoff",
+          "kind": "check",
+          "expression": "(kind = 'handoff') = (handoff_to_id IS NOT NULL)"
+        },
+        {
+          "name": "supervision_duty_events_distinct",
+          "kind": "check",
+          "expression": "handoff_to_id IS NULL OR handoff_to_id <> supervision_staff_id"
+        }
+      ],
+      "unique": [
+        [
+          "block_id",
+          "request_key"
+        ]
+      ]
+    },
+    "physical_presence": {
+      "domain": "04 SIS and operations",
+      "meaning": "Actual physical arrival and departure",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "block_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "supervision_blocks.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "arrived_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "departed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "departed_at > arrived_at when both non-null.",
+        "Lock learner during physical move; reject incompatible simultaneous presence; no pairing inference."
+      ],
+      "index_candidates": [
+        "block_id",
+        "enrollment_id",
+        "recorded_by"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [],
+      "structured_constraints": [
+        {
+          "name": "physical_presence_open_block_learner",
+          "kind": "partial_unique",
+          "columns": [
+            "block_id",
+            "enrollment_id"
+          ],
+          "predicate": "departed_at IS NULL"
+        }
+      ]
+    },
+    "pickup_events": {
+      "domain": "04 SIS and operations",
+      "meaning": "Actual release decision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "presence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "physical_presence.id"
+        },
+        {
+          "name": "collector_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "authorization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "pickup_authorizations.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "released",
+            "denied",
+            "deferred"
+          ]
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Release transaction verifies active pickup authority, current custody holds and required witness/policy; deny if conflicting or unverifiable. No generic role bypass.",
+        "Atomically update departure and pin pickup authorization; custody hold overrides."
+      ],
+      "index_candidates": [
+        "presence_id",
+        "collector_id",
+        "authorization_id",
+        "actor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "pickup_events_released_has_authority",
+          "kind": "check",
+          "expression": "decision <> 'released' OR authorization_id IS NOT NULL"
+        },
+        {
+          "name": "pickup_events_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('released', 'denied', 'deferred')"
+        },
+        {
+          "name": "pickup_events_one_release",
+          "kind": "partial_unique",
+          "columns": [
+            "presence_id"
+          ],
+          "predicate": "decision = 'released'"
+        }
+      ],
+      "unique": []
+    },
+    "session_device_connections": {
+      "domain": "03 LMS and participation",
+      "meaning": "Authorized device connection for a participant",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "session_delivery_runs.id"
+        },
+        {
+          "name": "participant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "session_participants.id"
+        },
+        {
+          "name": "client_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "connected_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "disconnected_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "registered_device_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "site_device_registrations.id"
+        },
+        {
+          "name": "device_policy_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "site_device_policies.id"
+        }
+      ],
+      "constraints": [
+        "Participant belongs to same session; connection is not attendance; revoke on run end.",
+        "Validate same session site and effective policy. Shared device clears participant context on disconnect/run end. No secrets or raw practice responses in device events."
+      ],
+      "index_candidates": [
+        "run_id",
+        "participant_id"
+      ],
+      "verbs": "pair, disconnect",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "unique": [
+        [
+          "run_id",
+          "client_id",
+          "connected_at"
+        ]
+      ],
+      "structured_constraints": []
+    },
+    "account_person_grants": {
+      "domain": "01 Foundation",
+      "meaning": "Explicit account access to person context",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "accounts.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "grant_kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "self",
+            "delegated_representation"
+          ]
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "Self identifies actual authenticated human; one effective self identity per account. Delegated grant explicit, finite, revocable. Guardian authority does not grant impersonation."
+      ],
+      "index_candidates": [
+        "account_id",
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "account_person_grants_grant_kind_allowed",
+          "kind": "check",
+          "expression": "grant_kind IN ('self', 'delegated_representation')"
+        },
+        {
+          "name": "account_person_grants_valid_period",
+          "kind": "check",
+          "expression": "valid_to IS NULL OR valid_to > valid_from"
+        }
+      ],
+      "unique": [
+        [
+          "id",
+          "account_id",
+          "person_id"
+        ]
+      ]
+    },
+    "auth_sessions": {
+      "domain": "01 Foundation",
+      "meaning": "Revocable session metadata",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "accounts.id"
+        },
+        {
+          "name": "token_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "actor_person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "self_grant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "account_person_grants.id"
+        },
+        {
+          "name": "authenticated_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "last_activity_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "authentication_method",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "registered_device_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "site_device_registrations.id"
+        },
+        {
+          "name": "device_policy_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "site_device_policies.id"
+        },
+        {
+          "name": "shared_device",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        }
+      ],
+      "unique": [
+        [
+          "token_digest"
+        ],
+        [
+          "id",
+          "account_id"
+        ]
+      ],
+      "constraints": [
+        "Only effective self grant authenticates actor; active account and session, expiry, revocation and idle limit checked each access. Token digest only; rotate on context change; disable/revoke denies access immediately."
+      ],
+      "index_candidates": [
+        "account_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "auth_sessions_self_grant",
+          "kind": "foreign_key",
+          "columns": [
+            "self_grant_id",
+            "account_id",
+            "actor_person_id"
+          ],
+          "target_table": "account_person_grants",
+          "target_columns": [
+            "id",
+            "account_id",
+            "person_id"
+          ]
+        },
+        {
+          "name": "auth_sessions_time",
+          "kind": "check",
+          "expression": "expires_at > authenticated_at AND last_activity_at >= authenticated_at AND last_activity_at <= expires_at"
+        }
+      ]
+    },
+    "audit_events": {
+      "domain": "07 Shared infrastructure",
+      "meaning": "Consequential change evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "scope_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "object_type",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "object_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "auth_session_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "auth_sessions.id"
+        },
+        {
+          "name": "represented_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "session_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "auth_session_contexts.id"
+        }
+      ],
+      "constraints": [
+        "Authenticated actor and represented subject independent; delegated action pins actual valid context. Never log credentials, private notes, anonymous response identity or sensitive payload."
+      ],
+      "index_candidates": [
+        "actor_id",
+        "scope_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [],
+      "structured_constraints": []
+    }
+  }
+}

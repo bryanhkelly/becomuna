@@ -1,0 +1,3999 @@
+{
+  "version": "0.4.3",
+  "domain": "04 SIS and operations",
+  "tables": {
+    "academic_years": {
+      "domain": "04 SIS and operations",
+      "meaning": "Formal academic period",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "ends_on >= starts_on."
+      ],
+      "index_candidates": [
+        "operation_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "academic_terms": {
+      "domain": "04 SIS and operations",
+      "meaning": "Subperiod of academic year",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "year_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_years.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "ends_on >= starts_on."
+      ],
+      "index_candidates": [
+        "year_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "academic_student_records": {
+      "domain": "04 SIS and operations",
+      "meaning": "Institution-specific student record",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "institution_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "student_number",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "active",
+            "inactive",
+            "graduated",
+            "withdrawn"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "institution_id",
+          "student_number"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "person_id",
+        "institution_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "academic_student_records_status_allowed",
+          "kind": "check",
+          "expression": "status IN ('active', 'inactive', 'graduated', 'withdrawn')"
+        }
+      ]
+    },
+    "academic_placements": {
+      "domain": "04 SIS and operations",
+      "meaning": "Grade-level placement",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_student_records.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "year_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_years.id"
+        },
+        {
+          "name": "grade_level",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "student_record_id",
+        "enrollment_id",
+        "year_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "official_academic_grades": {
+      "domain": "04 SIS and operations",
+      "meaning": "Authorized adoption of common class grade",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_student_records.id"
+        },
+        {
+          "name": "outcome_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_outcomes.id"
+        },
+        {
+          "name": "term_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "academic_terms.id"
+        },
+        {
+          "name": "issuer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "result",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "finalized_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "official_academic_grades.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "is_current",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        },
+        {
+          "name": "grading_period_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "grading_periods.id"
+        }
+      ],
+      "constraints": [
+        "Only grade outcome may be adopted; issuer and person must match authorized academic context.",
+        "Partial UNIQUE(student_record_id,class_enrollment_id) WHERE is_current; unique root on same key WHERE supersedes_id IS NULL. Correction transaction locks head, keeps business key and issuer consistent, and references grade outcome from same Class enrollment. Term must belong to academic context.",
+        "Atomic correction locks the head, changes only its current flag and inserts a successor with the same business key; reject cycles and changes to immutable evidence. Partial uniqueness alone guarantees at most one, not existence of a current head; transaction/deferred verification required.",
+        "Named transactional guard official_academic_grades_context: grade kind, same person, authorized issuer, compatible term and operation; historic official record pins outcome even after corrected LMS grade.",
+        "Final official course grade remains one chain per Class enrollment. grading_period_id identifies applicable final reporting period, not independent interim grades; interim issued report cards use frozen period-grade snapshots derived from released evaluation evidence."
+      ],
+      "index_candidates": [
+        "student_record_id",
+        "outcome_id",
+        "term_id",
+        "issuer_id",
+        "actor_id",
+        "supersedes_id"
+      ],
+      "verbs": "adopt, finalize, amend",
+      "history": "Immutable decision payload; atomic current-head replacement; retained predecessor lineage.",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "supersedes_id"
+        ],
+        [
+          "student_record_id",
+          "class_enrollment_id",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "official_academic_grades_one_root",
+          "kind": "partial_unique",
+          "columns": [
+            "student_record_id",
+            "class_enrollment_id"
+          ],
+          "predicate": "supersedes_id IS NULL"
+        },
+        {
+          "name": "official_academic_grades_one_current",
+          "kind": "partial_unique",
+          "columns": [
+            "student_record_id",
+            "class_enrollment_id"
+          ],
+          "predicate": "is_current"
+        },
+        {
+          "name": "official_academic_grades_not_self_superseding",
+          "kind": "check",
+          "expression": "supersedes_id IS NULL OR supersedes_id <> id"
+        },
+        {
+          "name": "official_academic_grades_predecessor_same_key",
+          "kind": "foreign_key",
+          "columns": [
+            "student_record_id",
+            "class_enrollment_id",
+            "supersedes_id"
+          ],
+          "target_table": "official_academic_grades",
+          "target_columns": [
+            "student_record_id",
+            "class_enrollment_id",
+            "id"
+          ]
+        },
+        {
+          "name": "official_academic_grades_outcome_same_class",
+          "kind": "foreign_key",
+          "columns": [
+            "class_enrollment_id",
+            "outcome_id"
+          ],
+          "target_table": "class_outcomes",
+          "target_columns": [
+            "class_enrollment_id",
+            "id"
+          ]
+        }
+      ]
+    },
+    "credit_awards": {
+      "domain": "04 SIS and operations",
+      "meaning": "Formal academic credit decision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_student_records.id"
+        },
+        {
+          "name": "grade_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "official_academic_grades.id"
+        },
+        {
+          "name": "issuer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "credits",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "awarded_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "recognition_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "academic_recognition_decisions.id"
+        }
+      ],
+      "constraints": [
+        "credits >= 0.",
+        "Award must cite one official grade or approved recognition decision, same student and authorized issuer; preserve formal credit independent of Class score."
+      ],
+      "index_candidates": [
+        "student_record_id",
+        "grade_id",
+        "issuer_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "academic_record_issuances": {
+      "domain": "04 SIS and operations",
+      "meaning": "Immutable transcript/report card/diploma",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_student_records.id"
+        },
+        {
+          "name": "issuer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "transcript",
+            "report_card",
+            "diploma"
+          ]
+        },
+        {
+          "name": "snapshot",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "issued_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "academic_record_issuances.id"
+        },
+        {
+          "name": "gpa_policy_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "academic_gpa_policies.id"
+        },
+        {
+          "name": "grading_period_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "grading_periods.id"
+        }
+      ],
+      "constraints": [
+        "kind in transcript, report_card, diploma; immutable snapshot.",
+        "Multiple valid issued snapshots may exist for distinct reporting requests; no global is_current. Correction references same student, issuer and kind, preserves old snapshot and records revocation/withdrawal as applicable."
+      ],
+      "index_candidates": [
+        "student_record_id",
+        "issuer_id",
+        "supersedes_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "supersedes_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "academic_record_issuances_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('transcript', 'report_card', 'diploma')"
+        }
+      ]
+    },
+    "graduation_requirements": {
+      "domain": "04 SIS and operations",
+      "meaning": "Versioned graduation policy",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "requirements",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "operation_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1.",
+        "Published requirement version immutable; only controlled retirement; no draft rollback."
+      ],
+      "index_candidates": [
+        "operation_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "graduation_requirements_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "graduation_decisions": {
+      "domain": "04 SIS and operations",
+      "meaning": "Graduation determination",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_student_records.id"
+        },
+        {
+          "name": "requirement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "graduation_requirements.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "approved",
+            "denied",
+            "deferred"
+          ]
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "graduation_decisions.id"
+        },
+        {
+          "name": "is_current",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        }
+      ],
+      "constraints": [
+        "Atomic correction locks the head, changes only its current flag and inserts a successor with the same business key; reject cycles and changes to immutable evidence. Partial uniqueness alone guarantees at most one, not existence of a current head; transaction/deferred verification required."
+      ],
+      "index_candidates": [
+        "student_record_id",
+        "requirement_id",
+        "actor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Immutable decision payload; atomic current-head replacement; retained predecessor lineage.",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "supersedes_id"
+        ],
+        [
+          "student_record_id",
+          "requirement_id",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "graduation_decisions_one_root",
+          "kind": "partial_unique",
+          "columns": [
+            "student_record_id",
+            "requirement_id"
+          ],
+          "predicate": "supersedes_id IS NULL"
+        },
+        {
+          "name": "graduation_decisions_one_current",
+          "kind": "partial_unique",
+          "columns": [
+            "student_record_id",
+            "requirement_id"
+          ],
+          "predicate": "is_current"
+        },
+        {
+          "name": "graduation_decisions_not_self_superseding",
+          "kind": "check",
+          "expression": "supersedes_id IS NULL OR supersedes_id <> id"
+        },
+        {
+          "name": "graduation_decisions_predecessor_same_key",
+          "kind": "foreign_key",
+          "columns": [
+            "student_record_id",
+            "requirement_id",
+            "supersedes_id"
+          ],
+          "target_table": "graduation_decisions",
+          "target_columns": [
+            "student_record_id",
+            "requirement_id",
+            "id"
+          ]
+        },
+        {
+          "name": "graduation_decisions_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('approved', 'denied', 'deferred')"
+        }
+      ]
+    },
+    "calendars": {
+      "domain": "04 SIS and operations",
+      "meaning": "Shared scheduling context",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "timezone",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "operation_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "calendar_events": {
+      "domain": "04 SIS and operations",
+      "meaning": "Scheduled occurrence, independent from attendance",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "calendar_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendars.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "instruction",
+            "conference",
+            "tutoring",
+            "field_trip",
+            "meeting",
+            "community_event",
+            "supervision",
+            "other"
+          ]
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "scheduled",
+            "cancelled",
+            "completed"
+          ]
+        },
+        {
+          "name": "recurrence",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "template_period_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "schedule_template_periods.id"
+        },
+        {
+          "name": "occurrence_local_date",
+          "type": "date",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "ends_at > starts_at."
+      ],
+      "index_candidates": [
+        "calendar_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "calendar_events_one_generated_occurrence",
+          "kind": "partial_unique",
+          "columns": [
+            "template_period_id",
+            "occurrence_local_date"
+          ],
+          "predicate": "template_period_id IS NOT NULL"
+        },
+        {
+          "name": "calendar_events_template_occurrence_pair",
+          "kind": "check",
+          "expression": "(template_period_id IS NULL) = (occurrence_local_date IS NULL)"
+        },
+        {
+          "name": "calendar_events_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('instruction', 'conference', 'tutoring', 'field_trip', 'meeting', 'community_event', 'supervision', 'other')"
+        },
+        {
+          "name": "calendar_events_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('scheduled', 'cancelled', 'completed')"
+        }
+      ]
+    },
+    "calendar_participants": {
+      "domain": "04 SIS and operations",
+      "meaning": "Expected event participant",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "event_id",
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "availability_windows": {
+      "domain": "04 SIS and operations",
+      "meaning": "Staff availability",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "ends_at > starts_at."
+      ],
+      "index_candidates": [
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "resource_reservations": {
+      "domain": "04 SIS and operations",
+      "meaning": "Scheduled space commitment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "space_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "spaces.id"
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "held",
+            "confirmed",
+            "released",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [
+        "ends_at > starts_at."
+      ],
+      "index_candidates": [
+        "event_id",
+        "space_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "resource_reservations_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('held', 'confirmed', 'released', 'cancelled')"
+        }
+      ]
+    },
+    "professional_qualifications": {
+      "domain": "04 SIS and operations",
+      "meaning": "Verified professional credential",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "issuer",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "license",
+            "certification",
+            "degree",
+            "clearance",
+            "training",
+            "other"
+          ]
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "verified",
+            "rejected",
+            "expired",
+            "revoked"
+          ]
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "professional_qualifications_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('license', 'certification', 'degree', 'clearance', 'training', 'other')"
+        },
+        {
+          "name": "professional_qualifications_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'verified', 'rejected', 'expired', 'revoked')"
+        }
+      ]
+    },
+    "staff_assignments": {
+      "domain": "04 SIS and operations",
+      "meaning": "Operation staffing responsibility",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "operation_id",
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "supervision_blocks": {
+      "domain": "04 SIS and operations",
+      "meaning": "Physical room supervision independent of Class",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "space_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "spaces.id"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "operation_id",
+        "event_id",
+        "space_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "supervision_staff": {
+      "domain": "04 SIS and operations",
+      "meaning": "Adult supervision coverage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "block_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "supervision_blocks.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "block_id",
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "physical_presence": {
+      "domain": "04 SIS and operations",
+      "meaning": "Actual physical arrival and departure",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "block_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "supervision_blocks.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "arrived_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "departed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "departed_at > arrived_at when both non-null."
+      ],
+      "index_candidates": [
+        "block_id",
+        "enrollment_id",
+        "recorded_by"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "daily_attendance": {
+      "domain": "04 SIS and operations",
+      "meaning": "Formal school-day attendance determination",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "attendance_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "present",
+            "absent",
+            "late",
+            "excused",
+            "partial"
+          ]
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "daily_attendance.id"
+        },
+        {
+          "name": "is_current",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true"
+        }
+      ],
+      "constraints": [
+        "Partial UNIQUE(enrollment_id,attendance_date) WHERE is_current. One root per business key via partial UNIQUE WHERE supersedes_id IS NULL. Correction transaction locks current row, clears current flag, inserts successor with same business key; forbid forks, cycles, in-place evidence edits and orphaned chains.",
+        "Atomic correction locks the head, changes only its current flag and inserts a successor with the same business key; reject cycles and changes to immutable evidence. Partial uniqueness alone guarantees at most one, not existence of a current head; transaction/deferred verification required."
+      ],
+      "index_candidates": [
+        "enrollment_id",
+        "recorded_by",
+        "supersedes_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Immutable decision payload; atomic current-head replacement; retained predecessor lineage.",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "supersedes_id"
+        ],
+        [
+          "enrollment_id",
+          "attendance_date",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "daily_attendance_one_root",
+          "kind": "partial_unique",
+          "columns": [
+            "enrollment_id",
+            "attendance_date"
+          ],
+          "predicate": "supersedes_id IS NULL"
+        },
+        {
+          "name": "daily_attendance_one_current",
+          "kind": "partial_unique",
+          "columns": [
+            "enrollment_id",
+            "attendance_date"
+          ],
+          "predicate": "is_current"
+        },
+        {
+          "name": "daily_attendance_not_self_superseding",
+          "kind": "check",
+          "expression": "supersedes_id IS NULL OR supersedes_id <> id"
+        },
+        {
+          "name": "daily_attendance_predecessor_same_key",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id",
+            "attendance_date",
+            "supersedes_id"
+          ],
+          "target_table": "daily_attendance",
+          "target_columns": [
+            "enrollment_id",
+            "attendance_date",
+            "id"
+          ]
+        },
+        {
+          "name": "daily_attendance_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('present', 'absent', 'late', 'excused', 'partial')"
+        }
+      ]
+    },
+    "attendance_excuses": {
+      "domain": "04 SIS and operations",
+      "meaning": "Excuse decision independent of presence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "attendance_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "daily_attendance.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "approved",
+            "denied",
+            "pending"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "attendance_id",
+        "actor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "attendance_excuses_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('approved', 'denied', 'pending')"
+        }
+      ]
+    },
+    "pickup_authorizations": {
+      "domain": "04 SIS and operations",
+      "meaning": "Verified authorized collector",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "dependent_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "collector_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "guardian_authority_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "guardian_authorities.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "dependent_id",
+        "collector_id",
+        "guardian_authority_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "custody_holds": {
+      "domain": "04 SIS and operations",
+      "meaning": "Restricted custody restrictions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "dependent_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "dependent_id",
+        "recorded_by"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+    },
+    "pickup_events": {
+      "domain": "04 SIS and operations",
+      "meaning": "Actual release decision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "presence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "physical_presence.id"
+        },
+        {
+          "name": "collector_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "authorization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "pickup_authorizations.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "released",
+            "denied",
+            "deferred"
+          ]
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Release transaction verifies active pickup authority, current custody holds and required witness/policy; deny if conflicting or unverifiable. No generic role bypass."
+      ],
+      "index_candidates": [
+        "presence_id",
+        "collector_id",
+        "authorization_id",
+        "actor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "pickup_events_released_has_authority",
+          "kind": "check",
+          "expression": "decision <> 'released' OR authorization_id IS NOT NULL"
+        },
+        {
+          "name": "pickup_events_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('released', 'denied', 'deferred')"
+        }
+      ]
+    },
+    "conference_series": {
+      "domain": "04 SIS and operations",
+      "meaning": "Booking context",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "organizer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "closed",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "operation_id",
+        "organizer_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "conference_series_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'closed', 'cancelled')"
+        }
+      ]
+    },
+    "conference_slots": {
+      "domain": "04 SIS and operations",
+      "meaning": "Bookable availability",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "series_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "conference_series.id"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "capacity >= 0."
+      ],
+      "index_candidates": [
+        "series_id",
+        "event_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "conference_bookings": {
+      "domain": "04 SIS and operations",
+      "meaning": "Reserved participant conference",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "slot_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "conference_slots.id"
+        },
+        {
+          "name": "booker_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "learner_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "booked",
+            "completed",
+            "cancelled",
+            "no_show"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "slot_id",
+        "booker_id",
+        "learner_id"
+      ],
+      "verbs": "book, reschedule, cancel, complete",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "conference_bookings_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('booked', 'completed', 'cancelled', 'no_show')"
+        }
+      ]
+    },
+    "conference_notes": {
+      "domain": "04 SIS and operations",
+      "meaning": "Scoped conference record",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "booking_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "conference_bookings.id"
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "visibility",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "staff_private",
+            "authorized_participants"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "booking_id",
+        "author_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "conference_notes_visibility_allowed",
+          "kind": "check",
+          "expression": "visibility IN ('staff_private', 'authorized_participants')"
+        }
+      ]
+    },
+    "support_plans": {
+      "domain": "04 SIS and operations",
+      "meaning": "Learner support case",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "active",
+            "completed",
+            "closed"
+          ]
+        },
+        {
+          "name": "goals",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "person_id",
+        "operation_id",
+        "owner_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "support_plans_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'active', 'completed', 'closed')"
+        }
+      ]
+    },
+    "support_actions": {
+      "domain": "04 SIS and operations",
+      "meaning": "Planned intervention",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "support_plans.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "plan_id",
+        "actor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "support_actions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'in_progress', 'completed', 'cancelled')"
+        }
+      ]
+    },
+    "accommodations": {
+      "domain": "04 SIS and operations",
+      "meaning": "Approved learner accommodations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "person_id",
+        "operation_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+    },
+    "health_profiles": {
+      "domain": "04 SIS and operations",
+      "meaning": "Restricted learner health record",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "person_id"
+        ]
+      ],
+      "constraints": [
+        "Current profile may be updated by authorized staff; restricted audit history captures consequential changes with controlled retention; avoid copying medical payload into general audit logs."
+      ],
+      "index_candidates": [
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+    },
+    "health_visits": {
+      "domain": "04 SIS and operations",
+      "meaning": "Restricted health event",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "person_id",
+        "operation_id",
+        "actor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+    },
+    "medication_authorizations": {
+      "domain": "04 SIS and operations",
+      "meaning": "Restricted consent and medication terms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "consent_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "consents.id"
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "person_id",
+        "consent_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+    },
+    "medication_administrations": {
+      "domain": "04 SIS and operations",
+      "meaning": "Actual medication record",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "authorization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "medication_authorizations.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "administered_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "authorization_id",
+        "actor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+    },
+    "field_trips": {
+      "domain": "04 SIS and operations",
+      "meaning": "School or community excursion",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "destination",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "planned",
+            "authorized",
+            "completed",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "operation_id",
+        "event_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "field_trips_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('planned', 'authorized', 'completed', 'cancelled')"
+        }
+      ]
+    },
+    "field_trip_participants": {
+      "domain": "04 SIS and operations",
+      "meaning": "Trip roster and consent",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "trip_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "field_trips.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "consent_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "consents.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "invited",
+            "confirmed",
+            "attended",
+            "absent",
+            "withdrawn"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "trip_id",
+        "enrollment_id",
+        "consent_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "field_trip_participants_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('invited', 'confirmed', 'attended', 'absent', 'withdrawn')"
+        }
+      ]
+    },
+    "academic_recognition_decisions": {
+      "domain": "04 SIS and operations",
+      "meaning": "Authorized prior learning, transfer credit or substitution decision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_student_records.id"
+        },
+        {
+          "name": "course_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "prior_learning",
+            "transfer",
+            "substitution",
+            "waiver"
+          ]
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "approved",
+            "denied",
+            "revoked"
+          ]
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "No automatic credit; issuer authority and evidence required; revoked decision cannot support new awards."
+      ],
+      "index_candidates": [
+        "student_record_id",
+        "course_version_id",
+        "evidence_id",
+        "decided_by"
+      ],
+      "verbs": "recognize, deny, revoke",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "academic_recognition_decisions_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('prior_learning', 'transfer', 'substitution', 'waiver')"
+        },
+        {
+          "name": "academic_recognition_decisions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('approved', 'denied', 'revoked')"
+        }
+      ]
+    },
+    "academic_requirement_fulfillments": {
+      "domain": "04 SIS and operations",
+      "meaning": "Evidence satisfying a published graduation or progression requirement",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_student_records.id"
+        },
+        {
+          "name": "requirement_set_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "graduation_requirements.id"
+        },
+        {
+          "name": "requirement_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "credit_award_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "credit_awards.id"
+        },
+        {
+          "name": "recognition_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "academic_recognition_decisions.id"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Exactly one evidence source; same student and applicable requirement set; pin stable requirement key."
+      ],
+      "index_candidates": [
+        "student_record_id",
+        "requirement_set_id",
+        "credit_award_id",
+        "recognition_id",
+        "decided_by"
+      ],
+      "verbs": "determine",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting."
+    },
+    "academic_progression_decisions": {
+      "domain": "04 SIS and operations",
+      "meaning": "Promotion or placement decision independent of class completion",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "student_record_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_student_records.id"
+        },
+        {
+          "name": "placement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_placements.id"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "promote",
+            "retain",
+            "advance",
+            "defer"
+          ]
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        }
+      ],
+      "constraints": [
+        "Same student placement; preserve decision before updating placement."
+      ],
+      "index_candidates": [
+        "student_record_id",
+        "placement_id",
+        "decided_by",
+        "evidence_id"
+      ],
+      "verbs": "decide",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "academic_progression_decisions_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('promote', 'retain', 'advance', 'defer')"
+        }
+      ]
+    },
+    "support_referrals": {
+      "domain": "04 SIS and operations",
+      "meaning": "Referral for intervention, tutoring or other support",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "plan_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "support_plans.id"
+        },
+        {
+          "name": "referred_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "assigned_to",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "accepted",
+            "in_progress",
+            "completed",
+            "declined",
+            "closed"
+          ]
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Scope and need-to-know; no implicit medical/safeguarding access."
+      ],
+      "index_candidates": [
+        "person_id",
+        "operation_id",
+        "plan_id",
+        "referred_by",
+        "assigned_to"
+      ],
+      "verbs": "refer, accept, complete",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "support_referrals_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open', 'accepted', 'in_progress', 'completed', 'declined', 'closed')"
+        }
+      ]
+    },
+    "room_coverage_rules": {
+      "domain": "04 SIS and operations",
+      "meaning": "Recurring physical supervision staffing requirement",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "space_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "spaces.id"
+        },
+        {
+          "name": "primary_staff_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "staff_assignments.id"
+        },
+        {
+          "name": "backup_staff_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "staff_assignments.id"
+        },
+        {
+          "name": "schedule",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Staff/space belong to operation; validate recurrence and local timezone; generated blocks authoritative for actual coverage."
+      ],
+      "index_candidates": [
+        "operation_id",
+        "space_id",
+        "primary_staff_id",
+        "backup_staff_id"
+      ],
+      "verbs": "schedule, replace, retire",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "supervision_duty_events": {
+      "domain": "04 SIS and operations",
+      "meaning": "Actual staff duty check-in and handoff",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "block_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "supervision_blocks.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "check_in",
+            "check_out",
+            "handoff",
+            "absence"
+          ]
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "constraints": [
+        "Assigned or authorized substitute; not learner presence."
+      ],
+      "index_candidates": [
+        "block_id",
+        "person_id",
+        "recorded_by"
+      ],
+      "verbs": "record",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "supervision_duty_events_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('check_in', 'check_out', 'handoff', 'absence')"
+        }
+      ]
+    },
+    "field_trip_attendance": {
+      "domain": "04 SIS and operations",
+      "meaning": "Actual trip participation evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "participant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "field_trip_participants.id"
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "present",
+            "absent",
+            "excused"
+          ]
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Participant belongs to trip; corrections audited."
+      ],
+      "index_candidates": [
+        "participant_id",
+        "recorded_by"
+      ],
+      "verbs": "record, correct",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "field_trip_attendance_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('present', 'absent', 'excused')"
+        }
+      ]
+    },
+    "equipment_assets": {
+      "domain": "04 SIS and operations",
+      "meaning": "Trackable technology or physical equipment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "serial_number",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "asset_tag",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "available",
+            "assigned",
+            "maintenance",
+            "retired"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "acquire, service, retire",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "owner_id",
+          "asset_tag"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "equipment_assets_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('available', 'assigned', 'maintenance', 'retired')"
+        }
+      ]
+    },
+    "equipment_assignments": {
+      "domain": "04 SIS and operations",
+      "meaning": "Effective-dated equipment custody",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "equipment_assets.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "assigned_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Exactly one custodian; no overlapping assignments per equipment; record return."
+      ],
+      "index_candidates": [
+        "equipment_id",
+        "site_id",
+        "person_id",
+        "assigned_by"
+      ],
+      "verbs": "assign, return",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "equipment_events": {
+      "domain": "04 SIS and operations",
+      "meaning": "Equipment custody, service or transfer evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "equipment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "equipment_assets.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "acquired",
+            "assigned",
+            "returned",
+            "serviced",
+            "transferred",
+            "retired"
+          ]
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "equipment_id",
+        "actor_id"
+      ],
+      "verbs": "record",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "equipment_events_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('acquired', 'assigned', 'returned', 'serviced', 'transferred', 'retired')"
+        }
+      ]
+    },
+    "technology_readiness_evaluations": {
+      "domain": "04 SIS and operations",
+      "meaning": "Participant device, access and connectivity readiness",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "evaluated_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "result",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "ready",
+            "needs_support",
+            "not_ready"
+          ]
+        },
+        {
+          "name": "findings",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "evaluated_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "work_tasks.id"
+        }
+      ],
+      "constraints": [
+        "Enrollment if supplied belongs to person; not evidence of mastery."
+      ],
+      "index_candidates": [
+        "person_id",
+        "enrollment_id",
+        "evaluated_by",
+        "task_id"
+      ],
+      "verbs": "evaluate, intervene",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "technology_readiness_evaluations_result_allowed",
+          "kind": "check",
+          "expression": "result IN ('ready', 'needs_support', 'not_ready')"
+        }
+      ]
+    },
+    "academic_course_specifications": {
+      "domain": "04 SIS and operations",
+      "meaning": "Institution-approved academic mapping of a published course version",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "course_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "institution_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "subject_code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "credit_value",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "framework_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "academic_framework_versions.id"
+        },
+        {
+          "name": "rules",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "constraints": [
+        "Credit value nonnegative; published specification immutable; no effect on noncredit gradebook."
+      ],
+      "index_candidates": [
+        "course_version_id",
+        "institution_id",
+        "framework_version_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Versioned academic definition",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "course_version_id",
+          "institution_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "academic_course_specifications_credit_nonnegative",
+          "kind": "check",
+          "expression": "credit_value >= 0"
+        },
+        {
+          "name": "academic_course_specifications_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "grading_periods": {
+      "domain": "04 SIS and operations",
+      "meaning": "Optional reporting period within an academic term",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "term_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "academic_terms.id"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "posting_opens_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "posting_closes_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Inclusive dates within parent term; posting window is half-open; not required for noncredit."
+      ],
+      "index_candidates": [
+        "term_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "term_id",
+          "code"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "grading_periods_date_order",
+          "kind": "check",
+          "expression": "ends_on >= starts_on"
+        },
+        {
+          "name": "grading_periods_posting_order",
+          "kind": "check",
+          "expression": "posting_opens_at IS NULL OR posting_closes_at IS NULL OR posting_closes_at > posting_opens_at"
+        }
+      ]
+    },
+    "academic_gpa_policies": {
+      "domain": "04 SIS and operations",
+      "meaning": "Versioned institution-specific GPA and repeated-course policy",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "institution_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "rules",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "constraints": [
+        "Published policy immutable; GPA derived from eligible official grades and credits; issued records pin policy version."
+      ],
+      "index_candidates": [
+        "institution_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "institution_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "academic_gpa_policies_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "schedule_templates": {
+      "domain": "04 SIS and operations",
+      "meaning": "Reusable local-time timetable pattern, not another calendar",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "calendar_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendars.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Effective local dates; calendar timezone; generated events are canonical occurrences with stable identity."
+      ],
+      "index_candidates": [
+        "calendar_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "structured_constraints": [
+        {
+          "name": "schedule_templates_date_order",
+          "kind": "check",
+          "expression": "ends_on IS NULL OR ends_on >= starts_on"
+        }
+      ]
+    },
+    "schedule_template_periods": {
+      "domain": "04 SIS and operations",
+      "meaning": "Recurring timetable block",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "template_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "schedule_templates.id"
+        },
+        {
+          "name": "weekday",
+          "type": "smallint",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "starts_local",
+          "type": "time",
+          "nullable": false
+        },
+        {
+          "name": "ends_local",
+          "type": "time",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "ISO weekday 1\u20137, same-day end after start; overnight activities use separate calendar events."
+      ],
+      "index_candidates": [
+        "template_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "template_id",
+          "weekday",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "schedule_template_periods_weekday_range",
+          "kind": "check",
+          "expression": "weekday BETWEEN 1 AND 7"
+        },
+        {
+          "name": "schedule_template_periods_local_order",
+          "kind": "check",
+          "expression": "ends_local > starts_local"
+        }
+      ]
+    },
+    "health_compliance_records": {
+      "domain": "04 SIS and operations",
+      "meaning": "Restricted health requirement evidence and review",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "requirement_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "requirement_versions.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "reviewer_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "verified",
+            "rejected",
+            "expired"
+          ]
+        },
+        {
+          "name": "due_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "expires_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Health evidence access is separate from ordinary readiness; expired proof never satisfies current requirement."
+      ],
+      "index_candidates": [
+        "person_id",
+        "operation_id",
+        "requirement_version_id",
+        "evidence_id",
+        "reviewer_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Restricted health data; audited reads and lawful retention",
+      "structured_constraints": [
+        {
+          "name": "health_compliance_records_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'verified', 'rejected', 'expired')"
+        }
+      ]
+    },
+    "return_to_participation_clearances": {
+      "domain": "04 SIS and operations",
+      "meaning": "Health clearance applicable to school and non-school operations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "visit_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "health_visits.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "reviewer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "cleared",
+            "restricted",
+            "denied"
+          ]
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Clearance does not override other safety holds; visit if supplied must match person/operation."
+      ],
+      "index_candidates": [
+        "person_id",
+        "operation_id",
+        "visit_id",
+        "evidence_id",
+        "reviewer_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Append-only authorized determination",
+      "security": "Restricted health data; audited reads",
+      "structured_constraints": [
+        {
+          "name": "return_to_participation_clearances_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('cleared', 'restricted', 'denied')"
+        }
+      ]
+    },
+    "instructional_capacity_offers": {
+      "domain": "04 SIS and operations",
+      "meaning": "Provider offered capacity in a dated availability window",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "availability_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "availability_windows.id"
+        },
+        {
+          "name": "capability_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "capabilities.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "max_seats",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "available",
+            "closed",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [
+        "Provider qualification, window ownership and operating authority verified; positive seats."
+      ],
+      "index_candidates": [
+        "person_id",
+        "availability_id",
+        "capability_id",
+        "operation_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "structured_constraints": [
+        {
+          "name": "instructional_capacity_offers_positive_seats",
+          "kind": "check",
+          "expression": "max_seats > 0"
+        },
+        {
+          "name": "instructional_capacity_offers_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('available', 'closed', 'cancelled')"
+        }
+      ]
+    },
+    "instructional_capacity_commitments": {
+      "domain": "04 SIS and operations",
+      "meaning": "Seats committed against provider capacity and canonical Class",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "capacity_offer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "instructional_capacity_offers.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "seats",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "held",
+            "committed",
+            "released",
+            "expired"
+          ]
+        }
+      ],
+      "constraints": [
+        "Serialize capacity allocation; sum of unexpired holds and commitments cannot exceed offered seats; no implicit teacher assignment."
+      ],
+      "index_candidates": [
+        "capacity_offer_id",
+        "class_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "structured_constraints": [
+        {
+          "name": "instructional_capacity_commitments_positive_seats",
+          "kind": "check",
+          "expression": "seats > 0"
+        },
+        {
+          "name": "instructional_capacity_commitments_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('held', 'committed', 'released', 'expired')"
+        }
+      ]
+    }
+  }
+}

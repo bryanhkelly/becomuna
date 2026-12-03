@@ -1,0 +1,227 @@
+{
+  "version": "0.4.3",
+  "domain": "07 Shared infrastructure",
+  "tables": {
+    "documents": {
+      "domain": "07 Shared infrastructure",
+      "meaning": "Managed information asset",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "classification",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "document_versions": {
+      "domain": "07 Shared infrastructure",
+      "meaning": "Immutable document content",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "document_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "documents.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "document_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1."
+      ],
+      "index_candidates": [
+        "document_id",
+        "asset_id"
+      ],
+      "verbs": "author, release, retire",
+      "history": "Immutable after release; new revision for changes",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "audit_events": {
+      "domain": "07 Shared infrastructure",
+      "meaning": "Consequential change evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "scope_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "action",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "object_type",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "object_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "actor_id",
+        "scope_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "domain_events": {
+      "domain": "07 Shared infrastructure",
+      "meaning": "Business event and transactional outbox",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "scope_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "aggregate_type",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "aggregate_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "scope_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    }
+  }
+}

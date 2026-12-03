@@ -1,0 +1,855 @@
+{
+  "repository_only": [
+    "academic_gpa_policies",
+    "academic_record_grade_pins",
+    "assessment_access_grants",
+    "assessment_result_reviews",
+    "assessment_result_score_pins",
+    "assessment_scoring_assignments",
+    "assurance_case_tasks",
+    "auth_challenges",
+    "auth_session_contexts",
+    "class_grade_checkpoints",
+    "class_repeat_authorizations",
+    "cohort_classes",
+    "cohort_members",
+    "cohorts",
+    "content_manifest_items",
+    "content_manifests",
+    "course_attempts",
+    "credential_artifacts",
+    "credential_time_pins",
+    "curriculum_external_refs",
+    "curriculum_imports",
+    "curriculum_supplement_tasks",
+    "daily_attendance_presence_pins",
+    "financial_obligations",
+    "fundable_costs",
+    "funding_award_eligibility_pins",
+    "funding_award_eligible_deployments",
+    "funding_cost_groups",
+    "funding_cost_reservations",
+    "funding_eligibility_evaluations",
+    "funding_eligibility_requirements",
+    "funding_program_versions",
+    "funding_spending_limits",
+    "graduation_requirement_lines",
+    "individual_access_grants",
+    "individual_data_disclosures",
+    "instructional_capacity_commitments",
+    "instructional_track_policies",
+    "jurisdiction_profiles",
+    "learner_lesson_notes",
+    "learner_study_sessions",
+    "learning_outcome_correction_requests",
+    "metric_source_attributions",
+    "official_assessment_adoptions",
+    "payment_line_allocations",
+    "person_operation_profiles",
+    "professional_service_requests",
+    "qualification_fit_contexts",
+    "qualification_resource_fulfillments",
+    "qualification_resource_needs",
+    "qualification_site_proposals",
+    "report_observation_pins",
+    "site_device_policies",
+    "site_device_registrations",
+    "site_geographic_assignments",
+    "staffing_eligibility_decisions",
+    "study_group_attendance",
+    "supervision_duty_eligibility_pins",
+    "verified_learning_time"
+  ],
+  "live_only": [
+    "academic_calendar_days",
+    "academic_course_adoptions",
+    "academic_course_requirements",
+    "academic_course_specification_versions",
+    "academic_gpa_policy_versions",
+    "academic_requirement_alignments",
+    "assurance_findings",
+    "class_evaluation_periods",
+    "content_release_manifest_items",
+    "content_release_manifests",
+    "curriculum_external_mappings",
+    "curriculum_import_jobs",
+    "entity_geographic_assignments",
+    "instructional_capacity_reservations",
+    "jurisdiction_profile_sources",
+    "jurisdiction_profile_versions",
+    "legal_sources",
+    "lesson_notes",
+    "payment_attempts",
+    "person_data_disclosures",
+    "requirement_obligations",
+    "sensitive_person_access_grants",
+    "study_group_reports",
+    "study_group_session_participants"
+  ],
+  "shared_column_name_differences": [
+    {
+      "table": "academic_course_specifications",
+      "repository_only": [
+        "course_version_id",
+        "institution_id",
+        "revision",
+        "subject_code",
+        "credit_value",
+        "framework_version_id",
+        "rules",
+        "state"
+      ],
+      "live_only": [
+        "owner_id",
+        "code",
+        "title",
+        "subject"
+      ]
+    },
+    {
+      "table": "academic_record_issuances",
+      "repository_only": [
+        "operation_id",
+        "operation_capability_id",
+        "capability_code",
+        "capability_enabled",
+        "gpa_policy_id",
+        "grading_period_id"
+      ],
+      "live_only": [
+        "gpa_policy_version_id"
+      ]
+    },
+    {
+      "table": "account_person_grants",
+      "repository_only": [
+        "purpose"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "assessment_administrations",
+      "repository_only": [
+        "purpose",
+        "course_unit_id",
+        "track_policy_id",
+        "requires_access_grant",
+        "requires_result_review"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "assessment_attempts",
+      "repository_only": [
+        "class_id",
+        "course_attempt_id",
+        "purpose",
+        "requires_access_grant",
+        "access_grant_id",
+        "track_selection_id",
+        "accommodation_decision_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "assessment_item_scores",
+      "repository_only": [
+        "attempt_id",
+        "attempt_item_id",
+        "scoring_assignment_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "assessment_responses",
+      "repository_only": [
+        "retain_until"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "assessment_results",
+      "repository_only": [],
+      "live_only": [
+        "score_basis"
+      ]
+    },
+    {
+      "table": "asset_rights_grants",
+      "repository_only": [
+        "revoked_at",
+        "revoked_by"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "assurance_cases",
+      "repository_only": [
+        "subject_id",
+        "requirement_version_id"
+      ],
+      "live_only": [
+        "scope_id",
+        "opened_by",
+        "feedback_id"
+      ]
+    },
+    {
+      "table": "audit_events",
+      "repository_only": [
+        "auth_session_id",
+        "represented_person_id",
+        "session_context_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "auth_sessions",
+      "repository_only": [
+        "actor_person_id",
+        "self_grant_id",
+        "authenticated_at",
+        "last_activity_at",
+        "authentication_method",
+        "registered_device_id",
+        "site_id",
+        "device_policy_id",
+        "shared_device"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "calendar_events",
+      "repository_only": [
+        "occurrence_local_date"
+      ],
+      "live_only": [
+        "series_event_id",
+        "occurrence_key"
+      ]
+    },
+    {
+      "table": "campaign_recipients",
+      "repository_only": [
+        "normalized_destination"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "class_enrollments",
+      "repository_only": [
+        "person_id",
+        "deployment_id",
+        "operation_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "class_outcome_evidence",
+      "repository_only": [
+        "verified_learning_time_id",
+        "correction_request_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "class_outcomes",
+      "repository_only": [
+        "grade_checkpoint_id",
+        "class_id"
+      ],
+      "live_only": [
+        "evaluation_period_id"
+      ]
+    },
+    {
+      "table": "class_sessions",
+      "repository_only": [
+        "delivery_mode"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "commercial_contracts",
+      "repository_only": [
+        "evidence_id"
+      ],
+      "live_only": [
+        "relationship_id",
+        "revision",
+        "document_version_id"
+      ]
+    },
+    {
+      "table": "completion_policy_versions",
+      "repository_only": [
+        "requires_course_completion",
+        "requires_verified_time",
+        "minimum_verified_minutes"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "content_withdrawals",
+      "repository_only": [
+        "item_id",
+        "actor_id",
+        "access_until"
+      ],
+      "live_only": [
+        "asset_id",
+        "authorized_by",
+        "kind",
+        "legacy_access_until"
+      ]
+    },
+    {
+      "table": "contractual_milestones",
+      "repository_only": [
+        "responsible_party_id"
+      ],
+      "live_only": [
+        "responsible_id",
+        "due_on"
+      ]
+    },
+    {
+      "table": "credential_issuances",
+      "repository_only": [
+        "supersedes_id",
+        "revoked_by",
+        "revocation_reason",
+        "expires_at"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "credential_versions",
+      "repository_only": [
+        "requires_completion",
+        "minimum_verified_minutes"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "credit_awards",
+      "repository_only": [
+        "operation_id",
+        "operation_capability_id",
+        "capability_code",
+        "capability_enabled"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "curriculum_supplement_revisions",
+      "repository_only": [
+        "track_version_id",
+        "published_at"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "evaluation_revisions",
+      "repository_only": [
+        "class_enrollment_id",
+        "class_id",
+        "administration_key",
+        "administration_id",
+        "assessment_attempt_id",
+        "assessment_purpose",
+        "review_id",
+        "review_decision"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "evaluations",
+      "repository_only": [
+        "administration_key",
+        "class_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "financial_receipts",
+      "repository_only": [
+        "issuer_id"
+      ],
+      "live_only": [
+        "provider_event_id",
+        "document_version_id"
+      ]
+    },
+    {
+      "table": "funding_awards",
+      "repository_only": [
+        "program_version_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "funding_budget_lines",
+      "repository_only": [
+        "cost_group"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "funding_claim_lines",
+      "repository_only": [
+        "fundable_cost_id",
+        "cost_group",
+        "budget_version_id",
+        "deployment_id",
+        "currency"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "funding_claims",
+      "repository_only": [
+        "award_id",
+        "deployment_id",
+        "currency",
+        "budget_version_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "funding_disbursements",
+      "repository_only": [
+        "currency",
+        "reconciliation_evidence_id",
+        "reconciled_by",
+        "reconciled_at"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "funding_opportunities",
+      "repository_only": [
+        "program_version_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "geographic_area_versions",
+      "repository_only": [
+        "name"
+      ],
+      "live_only": [
+        "source_id"
+      ]
+    },
+    {
+      "table": "geographic_profiles",
+      "repository_only": [],
+      "live_only": [
+        "area_version_id"
+      ]
+    },
+    {
+      "table": "gradebook_items",
+      "repository_only": [
+        "administration_purpose",
+        "administration_key"
+      ],
+      "live_only": [
+        "evaluation_period_id"
+      ]
+    },
+    {
+      "table": "grading_periods",
+      "repository_only": [
+        "title"
+      ],
+      "live_only": [
+        "name"
+      ]
+    },
+    {
+      "table": "graduation_decisions",
+      "repository_only": [
+        "operation_id",
+        "operation_capability_id",
+        "capability_code",
+        "capability_enabled",
+        "supersedes_id",
+        "is_current"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "graduation_requirements",
+      "repository_only": [],
+      "live_only": [
+        "requirements"
+      ]
+    },
+    {
+      "table": "health_compliance_records",
+      "repository_only": [
+        "reviewer_id"
+      ],
+      "live_only": [
+        "reviewed_by",
+        "supersedes_id",
+        "is_current"
+      ]
+    },
+    {
+      "table": "instructional_capacity_offers",
+      "repository_only": [
+        "person_id",
+        "capability_id",
+        "operation_id",
+        "max_seats"
+      ],
+      "live_only": [
+        "service_id",
+        "site_id",
+        "jurisdiction_id",
+        "capacity"
+      ]
+    },
+    {
+      "table": "invoice_lines",
+      "repository_only": [
+        "issuer_id",
+        "payer_key",
+        "invoice_state",
+        "obligation_id",
+        "currency"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "invoices",
+      "repository_only": [
+        "payer_key"
+      ],
+      "live_only": [
+        "due_at",
+        "invoice_number"
+      ]
+    },
+    {
+      "table": "learner_activity_events",
+      "repository_only": [
+        "study_session_id",
+        "client_event_key"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "learner_benefit_entries",
+      "repository_only": [
+        "adjusted_by",
+        "adjustment_evidence_id",
+        "adjustment_direction"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "learner_track_selections",
+      "repository_only": [
+        "policy_id",
+        "course_adoption_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "metric_observation_sources",
+      "repository_only": [
+        "fact_at",
+        "fact_projection",
+        "deduplication_key",
+        "deduplication_namespace"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "metric_observations",
+      "repository_only": [
+        "computed_at",
+        "source_cutoff_at",
+        "population_count",
+        "input_digest"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "official_academic_grades",
+      "repository_only": [
+        "operation_id",
+        "operation_capability_id",
+        "capability_code",
+        "capability_enabled",
+        "grade_checkpoint_id"
+      ],
+      "live_only": [
+        "grading_period_id",
+        "academic_course_adoption_id"
+      ]
+    },
+    {
+      "table": "operating_authorizations",
+      "repository_only": [
+        "deployment_id",
+        "qualification_decision_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "operation_capabilities",
+      "repository_only": [
+        "capability_code"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "outcome_attributions",
+      "repository_only": [
+        "fact_at"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "participation_attributions",
+      "repository_only": [
+        "fact_at"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "payment_provider_events",
+      "repository_only": [
+        "event_kind",
+        "payload_digest",
+        "state"
+      ],
+      "live_only": [
+        "kind",
+        "invoice_id",
+        "payload",
+        "processed_at"
+      ]
+    },
+    {
+      "table": "payments",
+      "repository_only": [
+        "request_key"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "persons",
+      "repository_only": [],
+      "live_only": [
+        "birth_date"
+      ]
+    },
+    {
+      "table": "physical_presence",
+      "repository_only": [
+        "person_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "pickup_events",
+      "repository_only": [
+        "dependent_person_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "professional_service_engagements",
+      "repository_only": [
+        "provider_person_id",
+        "class_staff_assignment_id",
+        "supervision_staff_id",
+        "request_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "prospects",
+      "repository_only": [
+        "contact_kind",
+        "contact_value"
+      ],
+      "live_only": [
+        "contact"
+      ]
+    },
+    {
+      "table": "publication_review_decisions",
+      "repository_only": [
+        "course_version_id",
+        "track_version_id",
+        "offering_version_id",
+        "supplement_revision_id",
+        "manifest_id",
+        "item_version_id",
+        "assessment_version_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "qualification_applications",
+      "repository_only": [
+        "site_proposal_id",
+        "previous_application_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "qualification_versions",
+      "repository_only": [
+        "purpose"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "registration_windows",
+      "repository_only": [
+        "audience"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "relationship_types",
+      "repository_only": [
+        "requires_acyclic"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "report_issuances",
+      "repository_only": [
+        "issued_by",
+        "disclosure_policy_snapshot",
+        "input_digest",
+        "revoked_at"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "requirement_evaluations",
+      "repository_only": [],
+      "live_only": [
+        "obligation_id",
+        "exception_id"
+      ]
+    },
+    {
+      "table": "requirement_exceptions",
+      "repository_only": [
+        "requirement_version_id",
+        "subject_id",
+        "actor_id"
+      ],
+      "live_only": [
+        "obligation_id",
+        "approved_by",
+        "revoked_at"
+      ]
+    },
+    {
+      "table": "return_to_participation_clearances",
+      "repository_only": [
+        "reviewer_id",
+        "effective_at",
+        "expires_at"
+      ],
+      "live_only": [
+        "decided_by",
+        "decided_at",
+        "restrictions",
+        "supersedes_id",
+        "is_current"
+      ]
+    },
+    {
+      "table": "schedule_templates",
+      "repository_only": [
+        "title",
+        "starts_on",
+        "ends_on"
+      ],
+      "live_only": [
+        "name",
+        "revision",
+        "valid_from",
+        "valid_to",
+        "state"
+      ]
+    },
+    {
+      "table": "seat_reservations",
+      "repository_only": [],
+      "live_only": [
+        "class_enrollment_id"
+      ]
+    },
+    {
+      "table": "session_delivery_runs",
+      "repository_only": [
+        "delivery_mode"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "session_device_connections",
+      "repository_only": [
+        "registered_device_id",
+        "device_policy_id"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "submission_annotations",
+      "repository_only": [
+        "submission_revision_id"
+      ],
+      "live_only": [
+        "revision_id",
+        "visibility",
+        "released_at"
+      ]
+    },
+    {
+      "table": "supervision_blocks",
+      "repository_only": [
+        "coverage_rule_id",
+        "occurrence_local_date"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "supervision_duty_events",
+      "repository_only": [
+        "supervision_staff_id",
+        "staff_assignment_id",
+        "handoff_to_id",
+        "request_key"
+      ],
+      "live_only": []
+    },
+    {
+      "table": "supervision_staff",
+      "repository_only": [
+        "staff_assignment_id",
+        "operation_id",
+        "assigned_by",
+        "assigned_at",
+        "released_at",
+        "replaces_id",
+        "reason"
+      ],
+      "live_only": []
+    }
+  ]
+}

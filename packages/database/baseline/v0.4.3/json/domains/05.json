@@ -1,0 +1,5067 @@
+{
+  "version": "0.4.3",
+  "domain": "05 Websites CRM launch",
+  "tables": {
+    "brands": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Reusable identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "brand_versions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Pinned visual identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "brand_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "brands.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "parent_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "brand_versions.id"
+        },
+        {
+          "name": "tokens",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "brand_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1.",
+        "Trigger: after first publication, freeze definition payload and parent/version identity; allow authorized retirement only; no return to draft."
+      ],
+      "index_candidates": [
+        "brand_id",
+        "parent_version_id"
+      ],
+      "verbs": "author, release, retire",
+      "history": "Immutable after release; new revision for changes",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "brand_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "brand_assets": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Media used by brand release",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "brand_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "brand_versions.id"
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "brand_version_id",
+        "asset_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "website_templates": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Controlled structural template reference",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "code"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "website_template_versions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Template contract reference only, no design work",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "template_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "website_templates.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "contract",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "template_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1.",
+        "Trigger: after first publication, freeze definition payload and parent/version identity; allow authorized retirement only; no return to draft."
+      ],
+      "index_candidates": [
+        "template_id"
+      ],
+      "verbs": "author, release, retire",
+      "history": "Immutable after release; new revision for changes",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "website_template_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "websites": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Managed public presence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "active",
+            "retired"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "establish, edit, preview, publish, withdraw",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "websites_status_allowed",
+          "kind": "check",
+          "expression": "status IN ('draft', 'active', 'retired')"
+        }
+      ]
+    },
+    "website_bindings": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Represented business scopes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "website_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "websites.id"
+        },
+        {
+          "name": "entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "website_id",
+        "entity_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "website_domains": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Verified hostname routing",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "website_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "websites.id"
+        },
+        {
+          "name": "hostname",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "verified",
+            "active",
+            "disabled"
+          ]
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "hostname"
+        ]
+      ],
+      "constraints": [
+        "Canonical lowercase IDNA hostname before storage; globally unique canonical hostname; verification required before activation."
+      ],
+      "index_candidates": [
+        "website_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "website_domains_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'verified', 'active', 'disabled')"
+        }
+      ]
+    },
+    "website_revisions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Structured content, navigation, routes and pinned visual definitions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "website_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "websites.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "template_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "website_template_versions.id"
+        },
+        {
+          "name": "brand_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "brand_versions.id"
+        },
+        {
+          "name": "content",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "approved",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "website_id",
+          "revision"
+        ],
+        [
+          "website_id",
+          "id"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1."
+      ],
+      "index_candidates": [
+        "website_id",
+        "template_version_id",
+        "brand_version_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Immutable after release; new revision for changes",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "website_revisions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'approved', 'published', 'retired')"
+        }
+      ]
+    },
+    "website_revision_assets": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Approved media placement",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "website_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "website_revisions.id"
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "website_revision_id",
+        "asset_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "media_releases": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Rights or subject release evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "consent_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "consents.id"
+        },
+        {
+          "name": "rights_basis",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "asset_id",
+        "consent_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Restricted rights and consent evidence; audited authorized access."
+    },
+    "website_publications": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Published release and withdrawal history",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "website_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "website_revisions.id"
+        },
+        {
+          "name": "published_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "website_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "websites.id"
+        }
+      ],
+      "constraints": [
+        "Composite FK (website_id,website_revision_id) REFERENCES website_revisions(website_id,id).",
+        "Partial UNIQUE(website_id) WHERE withdrawn_at IS NULL. Publish transaction locks website, withdraws existing release, inserts new release referencing approved frozen revision.",
+        "withdrawn_at >= published_at when supplied."
+      ],
+      "index_candidates": [
+        "website_revision_id",
+        "published_by"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "website_publications_revision_same_website",
+          "kind": "foreign_key",
+          "columns": [
+            "website_id",
+            "website_revision_id"
+          ],
+          "target_table": "website_revisions",
+          "target_columns": [
+            "website_id",
+            "id"
+          ]
+        },
+        {
+          "name": "website_publications_one_active",
+          "kind": "partial_unique",
+          "columns": [
+            "website_id"
+          ],
+          "predicate": "withdrawn_at IS NULL"
+        },
+        {
+          "name": "website_publications_withdrawal_order",
+          "kind": "check",
+          "expression": "withdrawn_at IS NULL OR withdrawn_at >= published_at"
+        }
+      ]
+    },
+    "website_preview_grants": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Revocable scoped reviewer access",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "website_revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "website_revisions.id"
+        },
+        {
+          "name": "grantee_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "token_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Exactly one reviewer principal or token digest; expiry mandatory."
+      ],
+      "index_candidates": [
+        "website_revision_id",
+        "grantee_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "website_forms": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Public form definition",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "website_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "websites.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "inquiry",
+            "interest",
+            "registration",
+            "application",
+            "contact",
+            "other"
+          ]
+        },
+        {
+          "name": "configuration",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "active",
+            "closed"
+          ]
+        }
+      ],
+      "constraints": [
+        "Configuration on identity is draft-only; published version is authoritative for submissions and consent."
+      ],
+      "index_candidates": [
+        "website_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "website_forms_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('inquiry', 'interest', 'registration', 'application', 'contact', 'other')"
+        },
+        {
+          "name": "website_forms_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'active', 'closed')"
+        }
+      ]
+    },
+    "website_form_submissions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Captured form and consent",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "form_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "website_forms.id"
+        },
+        {
+          "name": "prospect_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "prospects.id"
+        },
+        {
+          "name": "consent_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "consents.id"
+        },
+        {
+          "name": "response",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "form_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "website_form_versions.id"
+        }
+      ],
+      "constraints": [
+        "Composite same-form version integrity; consent evidence must match published wording and purpose."
+      ],
+      "index_candidates": [
+        "form_id",
+        "prospect_id",
+        "consent_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "website_go_links": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Stable short link",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "website_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "websites.id"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "destination",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "active",
+            "disabled",
+            "expired"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "code"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "website_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "website_go_links_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('active', 'disabled', 'expired')"
+        }
+      ]
+    },
+    "interest_events": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Recruitment event",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "deployments.id"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "deployment_id",
+        "event_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "interest_event_registrations": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Interest event participation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "interest_events.id"
+        },
+        {
+          "name": "prospect_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "prospects.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "registered",
+            "attended",
+            "cancelled",
+            "no_show"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "event_id",
+        "prospect_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "interest_event_registrations_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('registered', 'attended', 'cancelled', 'no_show')"
+        }
+      ]
+    },
+    "sender_identities": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Verified organization sender",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "organization_id",
+          "channel",
+          "address"
+        ]
+      ]
+    },
+    "campaigns": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Recruitment or engagement campaign",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "sender_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "sender_identities.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "scheduled",
+            "sending",
+            "completed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "scheduled_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id",
+        "sender_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "campaigns_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'scheduled', 'sending', 'completed', 'cancelled')"
+        }
+      ]
+    },
+    "campaign_lists": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Reusable contact audience",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "campaign_list_members": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Audience membership",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "list_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "campaign_lists.id"
+        },
+        {
+          "name": "prospect_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "prospects.id"
+        }
+      ],
+      "unique": [
+        [
+          "list_id",
+          "prospect_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "list_id",
+        "prospect_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "campaign_recipients": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Frozen campaign audience",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "campaign_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "campaigns.id"
+        },
+        {
+          "name": "prospect_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "prospects.id"
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "normalized_destination",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Deduplicate campaign plus normalized delivery destination within channel, even across multiple prospect records; honor suppression and consent at delivery.",
+        "Campaign channel is fixed; normalization is channel-specific and verified before insertion; suppression checked at delivery. Same destination only once per campaign."
+      ],
+      "index_candidates": [
+        "campaign_id",
+        "prospect_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "campaign_id",
+          "prospect_id"
+        ],
+        [
+          "campaign_id",
+          "normalized_destination"
+        ]
+      ]
+    },
+    "campaign_deliveries": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Delivery attempt and provider evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "recipient_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "campaign_recipients.id"
+        },
+        {
+          "name": "provider_ref",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "queued",
+            "sent",
+            "delivered",
+            "failed",
+            "suppressed",
+            "bounced"
+          ]
+        },
+        {
+          "name": "attempted_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "recipient_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "campaign_deliveries_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced')"
+        }
+      ]
+    },
+    "communication_preferences": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Channel preferences and suppression",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "opted_in",
+            "opted_out"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "person_id",
+          "channel",
+          "purpose"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "communication_preferences_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('opted_in', 'opted_out')"
+        }
+      ]
+    },
+    "contact_suppressions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Address-based unsubscribe and bounce",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "address",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "organization_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "organization_id",
+          "channel",
+          "address"
+        ]
+      ]
+    },
+    "communication_threads": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Scoped correspondence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "scope_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "scope_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "communication_participants": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Authorized thread member",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "thread_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "communication_threads.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "thread_id",
+          "person_id"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "thread_id",
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "communication_messages": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Sent message",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "thread_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "communication_threads.id"
+        },
+        {
+          "name": "sender_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "sent_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "thread_id",
+        "sender_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "notifications": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Recipient notification",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "announcement",
+            "reminder",
+            "message",
+            "workflow",
+            "academic",
+            "safety",
+            "other"
+          ]
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "unread",
+            "read",
+            "archived"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "notifications_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('announcement', 'reminder', 'message', 'workflow', 'academic', 'safety', 'other')"
+        },
+        {
+          "name": "notifications_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('unread', 'read', 'archived')"
+        }
+      ]
+    },
+    "notification_deliveries": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Notification delivery attempt",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "notification_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "notifications.id"
+        },
+        {
+          "name": "channel",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "provider_ref",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "queued",
+            "sent",
+            "delivered",
+            "failed",
+            "suppressed"
+          ]
+        },
+        {
+          "name": "attempted_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "notification_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "notification_deliveries_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed')"
+        }
+      ]
+    },
+    "scheduled_reminders": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Scheduled message intent",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "send_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "scheduled",
+            "sent",
+            "failed",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "event_id",
+        "person_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "scheduled_reminders_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('scheduled', 'sent', 'failed', 'cancelled')"
+        }
+      ]
+    },
+    "launch_workflows": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Durable establishment workflow",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "sites.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "in_progress",
+            "completed",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [
+        "Nullable operation_id intentionally supports pre-establishment planning."
+      ],
+      "index_candidates": [
+        "operation_id",
+        "site_id",
+        "owner_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "launch_workflows_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'in_progress', 'completed', 'cancelled')"
+        }
+      ]
+    },
+    "work_tasks": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Shared administrative work item",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "scope_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "launch_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "launch_workflows.id"
+        },
+        {
+          "name": "assignee_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "in_progress",
+            "blocked",
+            "completed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "scope_id",
+        "launch_id",
+        "assignee_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "work_tasks_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'in_progress', 'blocked', 'completed', 'cancelled')"
+        }
+      ]
+    },
+    "work_task_dependencies": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Work dependency",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "work_tasks.id"
+        },
+        {
+          "name": "prerequisite_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "work_tasks.id"
+        }
+      ],
+      "constraints": [
+        "No self-dependency; reject cycles under transaction-level serialization for workflow."
+      ],
+      "index_candidates": [
+        "task_id",
+        "prerequisite_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "task_id",
+          "prerequisite_id"
+        ]
+      ]
+    },
+    "jurisdictions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Regulatory authority scope",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "code"
+        ]
+      ]
+    },
+    "requirements": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Controlled readiness or compliance requirement",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "jurisdiction_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "jurisdictions.id"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id",
+        "jurisdiction_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "owner_id",
+          "code"
+        ]
+      ]
+    },
+    "requirement_versions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Published requirements",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "requirement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "requirements.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "criteria",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "unique": [
+        [
+          "requirement_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "revision >= 1.",
+        "Trigger: after first publication, freeze definition payload and parent/version identity; allow authorized retirement only; no return to draft."
+      ],
+      "index_candidates": [
+        "requirement_id"
+      ],
+      "verbs": "author, release, retire",
+      "history": "Immutable after release; new revision for changes",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "requirement_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "requirement_evaluations": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Evidence-based readiness determination",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "requirement_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "requirement_versions.id"
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "satisfied",
+            "unsatisfied",
+            "waived",
+            "expired"
+          ]
+        },
+        {
+          "name": "evaluated_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "requirement_version_id",
+        "subject_id",
+        "actor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "requirement_evaluations_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'satisfied', 'unsatisfied', 'waived', 'expired')"
+        }
+      ]
+    },
+    "requirement_evidence": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Supporting document",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "evaluation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "requirement_evaluations.id"
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "evaluation_id",
+        "document_version_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+    },
+    "operating_authorizations": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Independent authorization to operate",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "issuer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "jurisdiction_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "jurisdictions.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "institutional",
+            "regulatory",
+            "facility",
+            "program",
+            "other"
+          ]
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "approved",
+            "denied",
+            "suspended",
+            "expired",
+            "revoked"
+          ]
+        }
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null."
+      ],
+      "index_candidates": [
+        "operation_id",
+        "issuer_id",
+        "jurisdiction_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "operating_authorizations_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('institutional', 'regulatory', 'facility', 'program', 'other')"
+        },
+        {
+          "name": "operating_authorizations_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending', 'approved', 'denied', 'suspended', 'expired', 'revoked')"
+        }
+      ]
+    },
+    "incidents": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Restricted incident record",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "reporter_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "under_review",
+            "resolved",
+            "closed"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "operation_id",
+        "person_id",
+        "reporter_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads",
+      "structured_constraints": [
+        {
+          "name": "incidents_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open', 'under_review', 'resolved', 'closed')"
+        }
+      ]
+    },
+    "safeguarding_cases": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Restricted safeguarding investigation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "case_owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "triaged",
+            "investigating",
+            "resolved",
+            "closed"
+          ]
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "operation_id",
+        "subject_id",
+        "case_owner_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads",
+      "structured_constraints": [
+        {
+          "name": "safeguarding_cases_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open', 'triaged', 'investigating', 'resolved', 'closed')"
+        }
+      ]
+    },
+    "safeguarding_events": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Restricted case history",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "safeguarding_cases.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "report",
+            "triage",
+            "assignment",
+            "review",
+            "escalation",
+            "external_report",
+            "resolution",
+            "other"
+          ]
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "details",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "case_id",
+        "actor_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads",
+      "structured_constraints": [
+        {
+          "name": "safeguarding_events_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('report', 'triage', 'assignment', 'review', 'escalation', 'external_report', 'resolution', 'other')"
+        }
+      ]
+    },
+    "survey_definitions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Reusable feedback, needs, qualification or impact questionnaire",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "feedback",
+            "qualification",
+            "needs",
+            "impact",
+            "other"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "author, retire",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "owner_id",
+          "code"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "survey_definitions_purpose_allowed",
+          "kind": "check",
+          "expression": "purpose IN ('feedback', 'qualification', 'needs', 'impact', 'other')"
+        }
+      ]
+    },
+    "survey_versions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Immutable published questionnaire",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "survey_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_definitions.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "locale",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "revision >= 1; freeze questions, options and branch rules after release."
+      ],
+      "index_candidates": [
+        "survey_id"
+      ],
+      "verbs": "publish, retire",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "survey_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "survey_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "survey_questions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Ordered question and response contract",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_versions.id"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "prompt",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "text",
+            "number",
+            "single_choice",
+            "multiple_choice",
+            "rating",
+            "boolean"
+          ]
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "configuration",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "position >= 1; configuration contains validated stable option keys and scale."
+      ],
+      "index_candidates": [
+        "version_id"
+      ],
+      "verbs": "author",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "version_id",
+          "key"
+        ],
+        [
+          "version_id",
+          "position"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "survey_questions_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('text', 'number', 'single_choice', 'multiple_choice', 'rating', 'boolean')"
+        }
+      ]
+    },
+    "survey_branch_rules": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Conditional question visibility",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_versions.id"
+        },
+        {
+          "name": "source_question_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_questions.id"
+        },
+        {
+          "name": "target_question_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_questions.id"
+        },
+        {
+          "name": "predicate",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Both questions same version; forward-only acyclic branches; validate option references."
+      ],
+      "index_candidates": [
+        "version_id",
+        "source_question_id",
+        "target_question_id"
+      ],
+      "verbs": "define",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "survey_campaigns": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Scoped delivery of a published survey",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_versions.id"
+        },
+        {
+          "name": "scope_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "identified",
+            "anonymous",
+            "confidential"
+          ]
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "open",
+            "closed",
+            "cancelled"
+          ]
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "min_cell_size",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "min_cell_size >= 1; valid period; freeze respondent mode at opening; authorization and consent purpose required."
+      ],
+      "index_candidates": [
+        "version_id",
+        "scope_id",
+        "owner_id"
+      ],
+      "verbs": "open, close",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "survey_campaigns_mode_allowed",
+          "kind": "check",
+          "expression": "mode IN ('identified', 'anonymous', 'confidential')"
+        },
+        {
+          "name": "survey_campaigns_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'open', 'closed', 'cancelled')"
+        }
+      ]
+    },
+    "survey_invitations": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Restricted delivery and redemption eligibility",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "campaign_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_campaigns.id"
+        },
+        {
+          "name": "recipient_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "token_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "redeemed_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "One-use token; anonymous redemption must not preserve response linkage."
+      ],
+      "index_candidates": [
+        "campaign_id",
+        "recipient_id"
+      ],
+      "verbs": "invite, redeem",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "unique": [
+        [
+          "token_digest"
+        ]
+      ]
+    },
+    "survey_responses": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Submitted response without compulsory identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "campaign_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_campaigns.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "receipt_key",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Identified mode requires person; anonymous/confidential modes forbid person; anonymous has no link to invitation or escrow.",
+        "Anonymous mode must not store invitation id, stable person-linked receipt or correlatable raw request metadata; review timing inference and retention; no individual anonymous response linkage in general metric lineage."
+      ],
+      "index_candidates": [
+        "campaign_id",
+        "person_id"
+      ],
+      "verbs": "submit",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "unique": [
+        [
+          "campaign_id",
+          "receipt_key"
+        ]
+      ]
+    },
+    "survey_answers": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Typed question answer tied to pinned survey",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "response_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_responses.id"
+        },
+        {
+          "name": "question_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_questions.id"
+        },
+        {
+          "name": "value",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Question belongs to campaign version; validate type/options and branching."
+      ],
+      "index_candidates": [
+        "response_id",
+        "question_id"
+      ],
+      "verbs": "record",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "unique": [
+        [
+          "response_id",
+          "question_id"
+        ]
+      ]
+    },
+    "survey_confidential_links": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Separately restricted confidential respondent identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "response_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_responses.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "consent_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "consents.id"
+        }
+      ],
+      "constraints": [
+        "Only confidential campaigns; never join in general reporting; audited authorized reidentification only."
+      ],
+      "index_candidates": [
+        "response_id",
+        "person_id",
+        "consent_id"
+      ],
+      "verbs": "record, authorized resolve",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "unique": [
+        [
+          "response_id"
+        ]
+      ]
+    },
+    "survey_trigger_rules": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Rule to invite eligible participants after business event",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "campaign_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "survey_campaigns.id"
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "cooldown_days",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "max_invites",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Nonnegative cooldown; max_invites positive; enforce deduplication and consent."
+      ],
+      "index_candidates": [
+        "campaign_id"
+      ],
+      "verbs": "enable, disable",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "qualification_definitions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Reusable qualification framework",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "author, retire",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "owner_id",
+          "code"
+        ]
+      ]
+    },
+    "qualification_versions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Versioned qualification criteria",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "definition_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_definitions.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "survey_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "survey_versions.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "constraints": [
+        "revision >= 1; freeze requirements and questionnaire at release."
+      ],
+      "index_candidates": [
+        "definition_id",
+        "survey_version_id"
+      ],
+      "verbs": "publish",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "definition_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "qualification_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "qualification_requirements": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Required condition of qualification",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "qualification_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_versions.id"
+        },
+        {
+          "name": "requirement_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "requirement_versions.id"
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "applicability",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "qualification_version_id",
+        "requirement_version_id"
+      ],
+      "verbs": "define",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "qualification_version_id",
+          "requirement_version_id"
+        ]
+      ]
+    },
+    "qualification_applications": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Applicant review for site, organization or operation suitability",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_versions.id"
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "applicant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "response_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "survey_responses.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "deployments.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "submitted",
+            "in_review",
+            "decided",
+            "withdrawn"
+          ]
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Subject kind must be eligible; survey matches definition; scope and applicant authority checked."
+      ],
+      "index_candidates": [
+        "version_id",
+        "subject_id",
+        "applicant_id",
+        "response_id",
+        "deployment_id"
+      ],
+      "verbs": "apply, submit, review, withdraw",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "qualification_applications_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'submitted', 'in_review', 'decided', 'withdrawn')"
+        }
+      ]
+    },
+    "qualification_evidence_requests": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Evidence request against specific qualification criterion",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_applications.id"
+        },
+        {
+          "name": "requirement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_requirements.id"
+        },
+        {
+          "name": "requested_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "submitted",
+            "accepted",
+            "rejected",
+            "cancelled"
+          ]
+        }
+      ],
+      "constraints": [
+        "Requirement belongs to application version; evidence evaluation uses canonical requirement evaluation."
+      ],
+      "index_candidates": [
+        "application_id",
+        "requirement_id",
+        "requested_by"
+      ],
+      "verbs": "request, accept, reject",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "qualification_evidence_requests_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open', 'submitted', 'accepted', 'rejected', 'cancelled')"
+        }
+      ]
+    },
+    "qualification_review_evidence": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Submission or verification for requested qualification evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_evidence_requests.id"
+        },
+        {
+          "name": "evaluation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "requirement_evaluations.id"
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "submitted_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "submitted_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "At least one evidence source; evaluation matches subject and requirement; restrict evidence to approved reviewers."
+      ],
+      "index_candidates": [
+        "request_id",
+        "evaluation_id",
+        "document_version_id",
+        "submitted_by"
+      ],
+      "verbs": "submit, verify",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting."
+    },
+    "qualification_decisions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Authorized qualification and program fit decision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "application_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_applications.id"
+        },
+        {
+          "name": "reviewer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "approved",
+            "conditional",
+            "denied",
+            "revoked"
+          ]
+        },
+        {
+          "name": "conditions",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "qualification_decisions.id"
+        },
+        {
+          "name": "is_current",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "One current decision per application; conditional approval requires conditions; no automatic operating authorization; reviewed evidence pinned.",
+        "Partial unique current per application and unique predecessor; serialized same-application revisions; pin evidence through qualification_decision_evidence."
+      ],
+      "index_candidates": [
+        "application_id",
+        "reviewer_id",
+        "supersedes_id"
+      ],
+      "verbs": "approve, deny, revoke",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "qualification_decisions_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('approved', 'conditional', 'denied', 'revoked')"
+        }
+      ]
+    },
+    "qualification_decision_conditions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Tracked conditional approval requirement or remediation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "decision_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_decisions.id"
+        },
+        {
+          "name": "requirement_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_requirements.id"
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "work_tasks.id"
+        },
+        {
+          "name": "due_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "satisfied",
+            "waived",
+            "expired"
+          ]
+        }
+      ],
+      "constraints": [
+        "Condition must belong to application framework; satisfying condition does not itself authorize operation."
+      ],
+      "index_candidates": [
+        "decision_id",
+        "requirement_id",
+        "task_id"
+      ],
+      "verbs": "satisfy, review",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "qualification_decision_conditions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open', 'satisfied', 'waived', 'expired')"
+        }
+      ]
+    },
+    "deployment_blueprints": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Repeatable establishment configuration",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "code",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "author, retire",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "owner_id",
+          "code"
+        ]
+      ]
+    },
+    "deployment_blueprint_versions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Published setup plan for offerings, requirements and launch tasks",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "blueprint_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployment_blueprints.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        },
+        {
+          "name": "configuration",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "revision >= 1; validate typed component references; immutable release."
+      ],
+      "index_candidates": [
+        "blueprint_id"
+      ],
+      "verbs": "publish",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "blueprint_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "deployment_blueprint_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "blueprint_offerings": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Pinned offering included in a blueprint",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "blueprint_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployment_blueprint_versions.id"
+        },
+        {
+          "name": "offering_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "offering_versions.id"
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "blueprint_version_id",
+        "offering_version_id"
+      ],
+      "verbs": "include",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "blueprint_version_id",
+          "offering_version_id"
+        ]
+      ]
+    },
+    "blueprint_launches": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Application of a blueprint to existing canonical launch workflow",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployment_blueprint_versions.id"
+        },
+        {
+          "name": "launch_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workflows.id"
+        },
+        {
+          "name": "applied_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "applied_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Idempotent application; no duplicate site or operating authorization."
+      ],
+      "index_candidates": [
+        "version_id",
+        "launch_id",
+        "applied_by"
+      ],
+      "verbs": "apply",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "version_id",
+          "launch_id"
+        ]
+      ]
+    },
+    "marketing_packages": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Branded recruitment collateral collection",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "owner_id",
+        "site_id"
+      ],
+      "verbs": "author, retire",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Owner and resource scope; deny by default."
+    },
+    "marketing_package_releases": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Approved branded collateral and output manifest",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "package_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "marketing_packages.id"
+        },
+        {
+          "name": "brand_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "brand_versions.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "approved_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        },
+        {
+          "name": "content",
+          "type": "jsonb",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "revision >= 1; release pins content and brand; validate rights and claims."
+      ],
+      "index_candidates": [
+        "package_id",
+        "brand_version_id",
+        "approved_by"
+      ],
+      "verbs": "publish",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "package_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "marketing_package_releases_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "marketing_package_artifacts": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Generated artifact in a released package",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "release_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "marketing_package_releases.id"
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "format",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pdf",
+            "image",
+            "document",
+            "presentation",
+            "other"
+          ]
+        }
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "release_id",
+        "asset_id"
+      ],
+      "verbs": "generate",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "release_id",
+          "asset_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "marketing_package_artifacts_format_allowed",
+          "kind": "check",
+          "expression": "format IN ('pdf', 'image', 'document', 'presentation', 'other')"
+        }
+      ]
+    },
+    "safeguarding_reports": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Confidential intake, including anonymous reporting",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "safeguarding_cases.id"
+        },
+        {
+          "name": "reporter_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "mode",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "identified",
+            "confidential",
+            "anonymous"
+          ]
+        },
+        {
+          "name": "report",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "received_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Anonymous and confidential modes forbid reporter_id here; restricted escrow only for confidential reports."
+      ],
+      "index_candidates": [
+        "operation_id",
+        "case_id",
+        "reporter_id"
+      ],
+      "verbs": "receive, triage",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "safeguarding_reports_mode_allowed",
+          "kind": "check",
+          "expression": "mode IN ('identified', 'confidential', 'anonymous')"
+        }
+      ]
+    },
+    "safeguarding_report_identity": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Separately protected identity of confidential reporter",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "report_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "safeguarding_reports.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "constraints": [
+        "Confidential mode only; access distinct from case access."
+      ],
+      "index_candidates": [
+        "report_id",
+        "person_id"
+      ],
+      "verbs": "record, authorized resolve",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "unique": [
+        [
+          "report_id"
+        ]
+      ]
+    },
+    "safeguarding_case_access": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Purpose-specific case assignment/access grant",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "safeguarding_cases.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "granted_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "case_owner",
+            "investigator",
+            "reviewer",
+            "support"
+          ]
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "Authorized case grant plus appropriate role; no generic institutional tag grants this access."
+      ],
+      "index_candidates": [
+        "case_id",
+        "person_id",
+        "granted_by"
+      ],
+      "verbs": "assign, revoke",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "safeguarding_case_access_purpose_allowed",
+          "kind": "check",
+          "expression": "purpose IN ('case_owner', 'investigator', 'reviewer', 'support')"
+        }
+      ]
+    },
+    "safeguarding_evidence": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Restricted case evidence with document version lineage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "safeguarding_cases.id"
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "recorded_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Document permission no broader than case; escrow data separately protected."
+      ],
+      "index_candidates": [
+        "case_id",
+        "document_version_id",
+        "recorded_by"
+      ],
+      "verbs": "attach, review",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "unique": [
+        [
+          "case_id",
+          "document_version_id"
+        ]
+      ]
+    },
+    "safeguarding_external_reports": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "External agency reporting record and follow-up",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "safeguarding_cases.id"
+        },
+        {
+          "name": "reporter_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "agency",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "reference",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "prepared",
+            "submitted",
+            "acknowledged",
+            "corrected"
+          ]
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        }
+      ],
+      "constraints": [
+        "No automatic family or partner disclosure; preserve original report evidence."
+      ],
+      "index_candidates": [
+        "case_id",
+        "reporter_id",
+        "evidence_id"
+      ],
+      "verbs": "prepare, submit, acknowledge",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "safeguarding_external_reports_status_allowed",
+          "kind": "check",
+          "expression": "status IN ('prepared', 'submitted', 'acknowledged', 'corrected')"
+        }
+      ]
+    },
+    "website_form_versions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Pinned question and consent text for public form",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "form_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "website_forms.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "configuration",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "consent_text",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "constraints": [
+        "revision >= 1; freeze publication."
+      ],
+      "index_candidates": [
+        "form_id"
+      ],
+      "verbs": "publish",
+      "history": "Immutable after release; new revision for changed definition; retirement does not rewrite evidence.",
+      "security": "Owner and resource scope; deny by default.",
+      "unique": [
+        [
+          "form_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "website_form_versions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    },
+    "qualification_decision_evidence": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Evidence pinned by qualification review",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "decision_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_decisions.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "qualification_review_evidence.id"
+        }
+      ],
+      "constraints": [
+        "Evidence belongs to application and applicable criterion; freeze with decision."
+      ],
+      "index_candidates": [
+        "decision_id",
+        "evidence_id"
+      ],
+      "verbs": "pin",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "unique": [
+        [
+          "decision_id",
+          "evidence_id"
+        ]
+      ]
+    },
+    "feedback_items": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Scoped operational feedback and follow-up",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "scope_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "survey_response_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "survey_responses.id"
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "work_tasks.id"
+        },
+        {
+          "name": "category",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "body",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "in_review",
+            "resolved",
+            "closed"
+          ]
+        }
+      ],
+      "constraints": [
+        "Anonymous survey response cannot be linked to identified author; protected safeguarding intake uses dedicated model."
+      ],
+      "index_candidates": [
+        "scope_id",
+        "author_id",
+        "survey_response_id",
+        "task_id"
+      ],
+      "verbs": "record, triage, resolve",
+      "history": "Stable record; audit consequential changes.",
+      "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
+      "structured_constraints": [
+        {
+          "name": "feedback_items_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open', 'in_review', 'resolved', 'closed')"
+        }
+      ]
+    },
+    "publication_review_decisions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Independent review of public website or marketing claims",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "website_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "website_revisions.id"
+        },
+        {
+          "name": "marketing_release_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "marketing_package_releases.id"
+        },
+        {
+          "name": "reviewer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decision",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "approved",
+            "rejected",
+            "withdrawn"
+          ]
+        },
+        {
+          "name": "claim_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Exactly one revision/release; claim key identifies immutable claim; valid reviewer authority independent of site editor; revoked claims cannot be newly published."
+      ],
+      "index_candidates": [
+        "website_revision_id",
+        "marketing_release_id",
+        "reviewer_id",
+        "evidence_id"
+      ],
+      "verbs": "review, withdraw",
+      "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "publication_review_decisions_decision_allowed",
+          "kind": "check",
+          "expression": "decision IN ('approved', 'rejected', 'withdrawn')"
+        }
+      ]
+    },
+    "assurance_cases": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Operational quality/control finding and remediation context",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "requirement_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "requirement_versions.id"
+        },
+        {
+          "name": "evaluation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "requirement_evaluations.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "investigating",
+            "remediating",
+            "resolved",
+            "closed"
+          ]
+        },
+        {
+          "name": "severity",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        {
+          "name": "summary",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Use shared requirement evaluations as control determinations; tasks and evidence link via case tasks; safeguarding uses separate restricted cases."
+      ],
+      "index_candidates": [
+        "owner_id",
+        "subject_id",
+        "requirement_version_id",
+        "evaluation_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "structured_constraints": [
+        {
+          "name": "assurance_cases_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open', 'investigating', 'remediating', 'resolved', 'closed')"
+        },
+        {
+          "name": "assurance_cases_severity_allowed",
+          "kind": "check",
+          "expression": "severity IN ('low', 'medium', 'high', 'critical')"
+        }
+      ]
+    },
+    "assurance_case_tasks": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Shared remediation task linked to assurance finding",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "case_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assurance_cases.id"
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "work_tasks.id"
+        }
+      ],
+      "constraints": [
+        "Case closure requires verified remediation evidence and reviewer decision."
+      ],
+      "index_candidates": [
+        "case_id",
+        "task_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "case_id",
+          "task_id"
+        ]
+      ]
+    },
+    "requirement_exceptions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Authorized and time-bound exception to requirement applicability",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "requirement_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "requirement_versions.id"
+        },
+        {
+          "name": "subject_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [
+        "Exception only if permitted by governing policy; cannot override mandatory legal/safety obligations."
+      ],
+      "index_candidates": [
+        "requirement_version_id",
+        "subject_id",
+        "actor_id",
+        "evidence_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default"
+    },
+    "jurisdiction_profiles": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Versioned reviewed jurisdiction requirements and source evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "jurisdiction_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "jurisdictions.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "profile",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "evidence_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "reviewer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "effective_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "published",
+            "retired"
+          ]
+        }
+      ],
+      "constraints": [
+        "Published profile immutable; legal sources retained and independently verified; no automatic authorization."
+      ],
+      "index_candidates": [
+        "jurisdiction_id",
+        "evidence_id",
+        "reviewer_id"
+      ],
+      "verbs": "See business transactions and verification plan",
+      "history": "Stable business identity; audited changes",
+      "security": "Scoped authority; deny by default",
+      "unique": [
+        [
+          "jurisdiction_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "jurisdiction_profiles_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft', 'published', 'retired')"
+        }
+      ]
+    }
+  }
+}
