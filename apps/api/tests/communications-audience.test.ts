@@ -5,13 +5,13 @@ import {
   previewEmailAudience,
 } from '../src/modules/communications/audience.js';
 
-describe('WS-07 campaign audience preview', () => {
-  it('normalizes email without constructing provider acceptance', () => {
+void describe('WS-07 campaign audience preview', () => {
+  void it('normalizes email without constructing provider acceptance', () => {
     assert.equal(normalizeCampaignEmail('  PERSON@SCHOOL.EDU '), 'person@school.edu');
     assert.equal(normalizeCampaignEmail('not an address'), null);
   });
 
-  it('deduplicates destinations and requires consent, preference and verified sender', () => {
+  void it('deduplicates destinations and requires consent, preference and verified sender', () => {
     const audience = previewEmailAudience([
       {
         prospectId: '02',
@@ -57,7 +57,7 @@ describe('WS-07 campaign audience preview', () => {
     assert.equal(audience.complete, false);
   });
 
-  it('rejects preview of more than 1,000 candidates instead of silently truncating', () => {
+  void it('rejects preview of more than 1,000 candidates instead of silently truncating', () => {
     const candidate = {
       prospectId: 'id',
       destination: 'one@school.edu',
