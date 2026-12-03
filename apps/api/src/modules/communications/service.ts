@@ -196,5 +196,72 @@ export function createCommunicationsService(database: Database) {
         organizationId,
       );
     },
+
+    scheduleCampaign(
+      credential: string,
+      organizationId: string,
+      campaignId: string,
+      body: { listId: string; scheduledAt: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const result = await repository.scheduleCampaignFromList(sql, {
+            organizationId,
+            campaignId,
+            listId: body.listId,
+            scheduledAt: body.scheduledAt,
+          });
+          const row = result.rows[0];
+          if (!row || row.campaign_id !== campaignId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The campaign schedule could not be verified.',
+            );
+          }
+          return {
+            campaignId: row.campaign_id,
+            state: row.campaign_state,
+            recipientCount: row.recipient_count,
+          };
+        },
+        organizationId,
+      );
+    },
+    cancelCampaign(
+      credential: string,
+      organizationId: string,
+      campaignId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const result = await repository.cancelCampaign(
+            sql,
+            organizationId,
+            campaignId,
+          );
+          const row = result.rows[0];
+          if (!row || row.campaign_id !== campaignId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The campaign cancellation could not be verified.',
+            );
+          }
+          return { campaignId: row.campaign_id, state: row.campaign_state };
+        },
+        organizationId,
+      );
+    },
   };
 }
