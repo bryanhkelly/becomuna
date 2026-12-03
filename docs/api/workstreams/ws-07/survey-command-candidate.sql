@@ -531,7 +531,14 @@ BEGIN
          AND v_existing.person_id IS DISTINCT FROM becomuna_auth.actor())
        OR (v_campaign.mode <> 'identified'
          AND v_existing.person_id IS NOT NULL)
-       OR v_invitation.redeemed_at IS NULL THEN
+       OR v_invitation.redeemed_at IS NULL
+       OR (v_campaign.mode <> 'confidential'
+           AND p_confidential_consent IS NOT NULL)
+       OR (v_campaign.mode = 'confidential' AND NOT EXISTS (
+         SELECT 1 FROM public.survey_confidential_links l
+         WHERE l.response_id = v_existing.id
+           AND l.consent_id IS NOT DISTINCT FROM p_confidential_consent
+       )) THEN
       RAISE EXCEPTION 'Survey response replay conflict' USING ERRCODE = '23505';
     END IF;
     RETURN QUERY SELECT v_existing.id, 'submitted'::text, v_existing.receipt_key;
