@@ -16,9 +16,15 @@ const DATABASE = 'becomuna_test_ws01';
 const ISSUER = 'https://identity.test.becomuna.local';
 const AUDIENCE = 'becomuna-api';
 const PASSWORD = 'foundation-test';
-const runtimeUrl =
-  process.env['BECOMUNA_RUNTIME_URL'] ??
-  `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
+const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
+const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
+const runtimeUrl = suppliedRuntimeUrl
+  ? (() => {
+      const url = new URL(suppliedRuntimeUrl);
+      url.pathname = `/${DATABASE}`;
+      return url.toString();
+    })()
+  : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
 
 const IDS = {
   harbor: 'f1000000-0000-4000-8000-000000000001',
@@ -138,6 +144,16 @@ function psql(database: string, sql: string, file?: string): string {
 
 function resetDatabase(): void {
   assertDisposable(DATABASE);
+  if (suppliedRuntimeUrl && !adminUrl) {
+    throw new Error('An explicit admin URL is required with a runtime URL.');
+  }
+  if (
+    adminUrl &&
+    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname) &&
+    !suppliedRuntimeUrl
+  ) {
+    throw new Error('Remote verification requires an existing runtime URL.');
+  }
   psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
   psql('postgres', `CREATE DATABASE ${DATABASE}`);
   const seed = fileURLToPath(
@@ -161,9 +177,8 @@ function resetDatabase(): void {
     },
     stdio: 'inherit',
   });
-  const runtimeSql = process.env['BECOMUNA_RUNTIME_URL']
-    ? `GRANT becomuna_app TO becomuna_api_runtime;
-       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`
+  const runtimeSql = suppliedRuntimeUrl
+    ? `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`
     : `DO $$ BEGIN
        CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
          NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
