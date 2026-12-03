@@ -11,7 +11,11 @@ export interface NotificationRow extends QueryResultRow {
 }
 
 /** Only restricted becomuna_auth functions; never query notification tables as app. */
-export function listNotifications(sql: Sql, limit: number, after: string | null) {
+export function listNotifications(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
   return sql.query<NotificationRow>(
     `SELECT id, person_id, kind, state, payload, created_at
        FROM becomuna_auth.my_notifications($1, $2)`,
