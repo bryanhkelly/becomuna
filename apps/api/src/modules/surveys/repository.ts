@@ -215,3 +215,35 @@ export function submitResponse(
     ],
   );
 }
+
+export interface InvitedFormRow extends QueryResultRow {
+  invitation_id: string;
+  campaign_id: string;
+  version_id: string;
+  mode: 'identified' | 'anonymous' | 'confidential';
+  state: 'issued' | 'redeemed';
+  questions: {
+    id: string;
+    key: string;
+    position: number;
+    prompt: string;
+    kind: string;
+    required: boolean;
+    configuration: Record<string, unknown>;
+  }[];
+  branches: {
+    id: string;
+    sourceId: string;
+    targetId: string;
+    predicate: { op: 'equals'; value: string | number | boolean };
+  }[];
+}
+
+export function myInvitationForm(sql: Sql, invitationId: string) {
+  return sql.query<InvitedFormRow>(
+    `SELECT invitation_id, campaign_id, version_id, mode, state,
+            questions, branches
+       FROM becomuna_auth.my_survey_invitation_form($1)`,
+    [invitationId],
+  );
+}
