@@ -107,3 +107,42 @@ export function myBenefitBalance(sql: Sql, benefitId: string) {
     [benefitId],
   );
 }
+
+export interface PurchaseRow extends QueryResultRow {
+  order_id: string;
+  line_id: string;
+  offering_version_id: string;
+  price_id: string;
+  currency: string;
+  unit_amount: string;
+  quantity: number;
+  state: string;
+}
+
+export function submitPersonalPurchase(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    deploymentId: string;
+    priceId: string;
+    orderId: string;
+    lineId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<PurchaseRow>(
+    `SELECT order_id, line_id, offering_version_id, price_id, currency,
+            unit_amount::text, quantity, state
+     FROM becomuna_auth.submit_personal_purchase($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.deploymentId,
+      input.priceId,
+      input.orderId,
+      input.lineId,
+      input.requestId,
+    ],
+  );
+}
