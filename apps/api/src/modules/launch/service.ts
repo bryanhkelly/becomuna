@@ -1,0 +1,105 @@
+import type { Database } from '../../foundation/database.js';
+import {
+  requireCommandAttribution,
+  requireWorkspaceSelection,
+  withPrincipal,
+  type Principal,
+} from '../../foundation/context.js';
+import { ApiError } from '../../foundation/errors.js';
+import { deterministicId } from '../../foundation/identity.js';
+import { decodeCursor, limitOf, pageOf } from '../../foundation/http.js';
+import * as repository from './repository.js';
+
+function requireScope(principal: Principal, scope: repository.LaunchScope) {
+  requireCommandAttribution(principal);
+  requireWorkspaceSelection(principal);
+  const workspace = principal.workspace;
+  if (
+    workspace.state !== 'resolved' ||
+    workspace.organizationId !== scope.organizationId ||
+    (workspace.operationId && workspace.operationId !== scope.operationId) ||
+    (workspace.siteId && workspace.siteId !== scope.siteId) ||
+    (!workspace.organizationWide &&
+      !workspace.operationIds.includes(scope.operationId))
+  ) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+}
+
+function one<T>(rows: T[]): T {
+  const item = rows[0];
+  if (!item) {
+    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+  }
+  return item;
+}
+
+export function createLaunchService(database: Database) {
+  return {
+    createLaunch(
+      credential: string,
+      scope: repository.LaunchScope,
+      idempotencyKey: string,
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireScope(principal, scope);
+        const id = deterministicId([
+          'ws06-launch',
+          principal.actorPersonId,
+          scope.organizationId,
+          idempotencyKey,
+        ]);
+        const result = await repository.createLaunch(
+          sql,
+          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
+          id,
+        );
+        return one(result.rows);
+      });
+    },
+    createTask(
+      credential: string,
+      scope: repository.LaunchScope,
+      launchId: string,
+      body: { title: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireScope(principal, scope);
+        const id = deterministicId([
+          'ws06-task',
+          principal.actorPersonId,
+          scope.organizationId,
+          body.idempotencyKey,
+        ]);
+        const result = await repository.createTask(
+          sql,
+          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
+          launchId,
+          id,
+          body.title,
+        );
+        return one(result.rows);
+      });
+    },
+    listTasks(
+      credential: string,
+      scope: repository.LaunchScope,
+      launchId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireScope(principal, scope);
+        const limit = limitOf(query.limit);
+        const after = query.cursor ? decodeCursor(query.cursor) : null;
+        const result = await repository.listTasks(
+          sql,
+          scope,
+          launchId,
+          limit + 1,
+          after,
+        );
+        return pageOf(result.rows, limit, (item) => item.id);
+      });
+    },
+  };
+}
