@@ -14,7 +14,7 @@
   },
   "packageManager": "npm@11.19.1",
   "scripts": {
-    "build": "npm run build -w @becomuna/api && npm run contracts:check && npm run sdk:check && npm run build -w @becomuna/sdk && npm run build -w @becomuna/web",
+    "build": "npm run build -w @becomuna/api && npm run contracts:generate && npm run sdk:generate && git diff --no-color -- packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts && exit 1",
     "typecheck": "npm run typecheck -w @becomuna/api && npm run typecheck -w @becomuna/sdk && npm run typecheck -w @becomuna/web",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --check .",
