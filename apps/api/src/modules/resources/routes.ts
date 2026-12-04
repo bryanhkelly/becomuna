@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import {
+  collectionSchemaOf,
   errorSchema,
   idempotencyKeySchema,
+  pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
@@ -186,6 +188,63 @@ export function registerResourceGrantRoutes(
   const grant = { ...resource, grantId: uuidSchema };
   const receipt = record({ grantId: uuidSchema, resourceId: uuidSchema });
   const instant = { type: 'string', format: 'date-time' };
+
+  app.get<{
+    Params: OrganizationParams;
+    Querystring: {
+      direction: 'issued' | 'received';
+      limit?: number;
+      cursor?: string;
+    };
+  }>(
+    base + '/external-resource-grants',
+    {
+      schema: {
+        operationId: 'listExternalResourceGrants',
+        tags,
+        security,
+        params: record(organization),
+        querystring: {
+          ...pageQuerySchema,
+          required: ['direction'],
+          properties: {
+            ...pageQuerySchema.properties,
+            direction: { type: 'string', enum: ['issued', 'received'] },
+          },
+        },
+        response: {
+          200: collectionSchemaOf(
+            record({
+              grantId: uuidSchema,
+              resourceId: uuidSchema,
+              ownerId: uuidSchema,
+              granteeId: uuidSchema,
+              purpose: {
+                type: 'string',
+                enum: ['instruction', 'meeting', 'website', 'distribution'],
+              },
+              validFrom: instant,
+              validTo: { ...instant, nullable: true },
+              revokedAt: { ...instant, nullable: true },
+              state: { type: 'string' },
+              provider: { type: 'string' },
+              kind: { type: 'string' },
+              versionId: uuidSchema,
+              meetingId: { ...uuidSchema, nullable: true },
+              title: { type: 'string', nullable: true },
+            }),
+          ),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listGrants(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.query,
+      ),
+  );
 
   app.post<{
     Params: ResourceParams;
