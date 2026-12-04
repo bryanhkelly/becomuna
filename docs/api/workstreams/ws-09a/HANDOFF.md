@@ -43,6 +43,7 @@ Operational grain keys and typed pins retain exact source identity. Reportable v
 ## Database contract for future WS-09
 
 All becomuna_reporting views/functions are owner-only today, NOT runtime/public interfaces. Do not grant application roles raw schema/view access or trust caller-supplied owner IDs. Future actor-authorized restricted commands must bind verified principal, current scope, grant and metric version, not accept a tenant ID as authority.
+
 - owner_aggregate: private live candidate aggregation by owner/time, optional direct scope/dimension filters; no cross-owner authorization implied.
 - capture_metric: private observation UUID, versioned definition, exact owned direct scope, date period and currency; same input replay returns same UUID; changed inputs require explicit predecessor. Source projections, typed pins, digest and correction chain retained. Null value + unavailable state for empty source. Current snapshot, not retrospective reconstruction. No dimension-filtered snapshots or persisted cross-owner union yet.
 - capture_disclosure_status: private status only; ineligible, superseded, unavailable, suppressed, independent_review_required. No public release or issuance.
@@ -52,6 +53,7 @@ All becomuna_reporting views/functions are owner-only today, NOT runtime/public 
 ## Executed evidence
 
 Neon project bitter-shadow-86164679; dedicated branch creation rejected: branches limit exceeded. Two new databases on existing non-primary acceptance branch br-odd-paper-bezg6tnb, not the primary database: becomuna_test_ws09a, becomuna_test_ws09a_operational. Both loaded exact baseline compiled schema (3313 statements, 403 public tables, PG18.7); candidate DDL executed. No changes to primary or applied migrations.
+
 - First database: canonical ecosystem seed + core scenario passed; owner aggregation 2 Class enrollment records => 1 unique learner; USD40 settled payment.
 - ws09a-aggregate-fixture.sql: five assertions passed (dedup/tenant, weighted 60%, USD100 and EUR25 separated, refund USD10 separate, missing minutes not zero).
 - ws09a-capture-scenario.sql: passed exact capture replay, typed source pin, foreign scope rejection, captured observation/pin update rejection, explicit correction, original preservation, unavailable correction, replay; grant metric allowlist, wrong/revoked/missing grant, small-cell suppression.
@@ -69,7 +71,7 @@ Reproduce using fresh disposable databases only: apply packages/database/schema/
 2. Define temporal source histories for mutable enrollment, organization/operation/site state, funding and campaign delivery. Current state cannot reconstruct historical stock or as-of facts; preserve authenticated provider receipt event and delivery state/time reconciliation.
 3. Provide effective removal dates for tags and complete affiliation history; current accepted membership alone is insufficient for revoked historical membership. Clarify formal network/relationship semantics.
 4. Ensure completion policy pins for verified completion; legacy unpinned rows are not certified. Clarify eligible populations and coverage for daily attendance, graduation, credits, official grades, assessment, surveys, anonymous responses, provider receipts and funding.
-5. Review reporting grant actor permission, source-completeness and synthetic/real provenance; enforce independent preparer/reviewer and issuance evidence, overlap/differencing protection and authorization at release time. Provisional min-cell floor is 5 or greater grant threshold, not a public privacy guarantee.
+5. Review reporting grant actor permission, source-completeness and evidence provenance; enforce independent preparer/reviewer and issuance evidence, overlap/differencing protection and authorization at release time. Provisional min-cell floor is 5 or greater grant threshold, not a public privacy guarantee.
 6. Seal captures against privileged append of extra pins and freeze metric versions; update/delete guards already tested, but owner append/freeze not yet enforced. Complete race testing and direct authorization regression. Define unavailable vs certified zero with evidence of completeness.
 7. Rebase on accepted Phase 04, allocate next migration with integration owner, compile canonical logical model, prove fresh/upgrade equivalence and exact-head CI. Do not modify applied migrations, advance primary, or merge this draft without acceptance.
 
