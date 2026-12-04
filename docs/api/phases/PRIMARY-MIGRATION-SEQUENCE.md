@@ -6,10 +6,10 @@ Apply with the existing runner only, on an explicit owner instruction, with `BEC
 
 | Order | Version                          | Forward artifact SHA-256                                           |
 | ----- | -------------------------------- | ------------------------------------------------------------------ |
-| 10    | `0010-commerce`                  | `6d8e3d1840a5` prefix; full value is the manifest `schemaSha256`   |
+| 10    | `0010-commerce`                  | `6d8e3d1840a5a6e07276d829bdd5621fa455691cb8a7cf2dc6d4b899990ba470` |
 | 11    | `0011-ws04-learning`             | `70db9b97dc192df65a88ac3658c0558d81e0b861fac1b00082f0ee14fd7a4327` |
 | 12    | `0012-communications`            | `597141fa7a7c048eb6fc2dcd2c0ff31df93f75399deaaea54b241e520069f041` |
-| 13    | `0013-ws05-conference-lifecycle` | manifest `schemaSha256`                                            |
+| 13    | `0013-ws05-conference-lifecycle` | `1556551e0f5377e118f4bfe237a01107480dbce91873f52453df56183d4bd78c` |
 | 14    | `0014-instruction-delivery`      | `68eb760a7f516a9da1c996e06d4d6b98ae0013bd1486cf26c39c8dd356833d5a` |
 | 15    | `0015-ws06-launch`               | `48f9fab1cd670ceb4a34231e01e12aecee246b639acd20fb91f2193389df1204` |
 | 16    | `0016-phase02-closure`           | `656d351b41d1118d0991dac64750d6307c62339a6c4b497af21f43f057a3ee83` |
