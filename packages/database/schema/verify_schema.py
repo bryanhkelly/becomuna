@@ -114,6 +114,7 @@ EXPECTED_TRIGGERS = {
     ("academic_record_issuances", "academic_record_issuances_immutable"),
     ("academic_record_grade_pins", "academic_record_grade_pins_immutable"),
     ("submission_revisions", "submission_revisions_immutable"),
+    ("conference_bookings", "ws07_materialize_conference_notification"),
     ("conference_bookings", "conference_bookings_capacity"),
     ("evaluation_revisions", "evaluation_revisions_points"),
     ("class_enrollments", "class_enrollments_capacity"),

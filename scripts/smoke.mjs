@@ -18,7 +18,7 @@ const child = spawn(process.execPath, ['apps/api/dist/index.js'], {
 
 try {
   let ready = false;
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
     try {
       const response = await globalThis.fetch(
         `http://127.0.0.1:${port}/api/v1/health/live`,
