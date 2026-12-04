@@ -2165,6 +2165,167 @@ void test(
             WHERE id='${authorizationId}' AND deployment_id='${deploymentId}'`),
           '1',
         );
+        // Use the same enrolled learner for curriculum and completion.
+        await signIn('permanent-registrar', harbor);
+        const draft = await client.POST('/api/v1/curriculum/drafts', {
+          body: {
+            operationId: body.operationId,
+            title: 'Synthetic digital practice',
+            code: 'SYNTH-DIGITAL',
+            revision: 1,
+            units: [
+              {
+                title: 'Digital skills',
+                lessons: [
+                  {
+                    title: 'Evidence and claims',
+                    activities: [
+                      { title: 'Identify supporting evidence', kind: 'reading' },
+                    ],
+                  },
+                ],
+              },
+            ],
+            idempotencyKey: 'ecosystem-intro-curriculum',
+          },
+        });
+        assert.equal(draft.response.status, 200);
+        const courseVersionId = text(draft.data, 'courseVersionId');
+        const review = await client.POST('/api/v1/curriculum/reviews', {
+          body: {
+            operationId: body.operationId,
+            courseVersionId,
+            decision: 'approved',
+            idempotencyKey: 'ecosystem-intro-review',
+          },
+        });
+        assert.equal(review.response.status, 200);
+        const publishedCourse = await client.POST(
+          '/api/v1/curriculum/publications',
+          {
+            body: {
+              operationId: body.operationId,
+              courseVersionId,
+              idempotencyKey: 'ecosystem-intro-curriculum-publish',
+            },
+          },
+        );
+        assert.equal(publishedCourse.response.status, 200);
+        const adopted = await client.POST(
+          '/api/v1/classes/{classId}/curriculum-adoptions',
+          {
+            params: { path: { classId } },
+            body: {
+              courseVersionId,
+              idempotencyKey: 'ecosystem-intro-adopt',
+            },
+          },
+        );
+        assert.equal(adopted.response.status, 200);
+        const policy = await client.POST('/api/v1/completion-policies', {
+          body: {
+            ownerId: harbor,
+            code: 'synthetic-digital-completion',
+            revision: 1,
+            requiresCourseCompletion: true,
+            requiresVerifiedTime: false,
+            idempotencyKey: 'ecosystem-intro-policy',
+          },
+        });
+        assert.equal(policy.response.status, 200);
+        const policyId = text(policy.data, 'policyId');
+        const policyAdoption = await client.POST(
+          '/api/v1/classes/{classId}/completion-policy-adoptions',
+          {
+            params: { path: { classId } },
+            body: {
+              policyId,
+              idempotencyKey: 'ecosystem-intro-policy-adoption',
+            },
+          },
+        );
+        assert.equal(policyAdoption.response.status, 200);
+        const completionPath = {
+          path: { classEnrollmentId: enrollmentId },
+        };
+        const completionBody = {
+          policyId,
+          idempotencyKey: 'ecosystem-intro-outcome',
+        };
+        const premature = await client.POST(
+          '/api/v1/class-enrollments/{classEnrollmentId}/completion',
+          { params: completionPath, body: completionBody },
+        );
+        assert.equal(premature.response.status, 422);
+
+        await signIn('permanent-learner', harbor);
+        const activities = await client.GET(
+          '/api/v1/classes/{classId}/curriculum/activities',
+          { params: { path: { classId } } },
+        );
+        assert.equal(activities.response.status, 200);
+        assert.equal(activities.data?.items.length, 1);
+        const activityId = text(activities.data?.items[0], 'activityId');
+        const study = await client.POST(
+          '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
+          {
+            params: { path: { enrollmentId } },
+            body: {
+              clientId: '10000009-0000-4000-8000-000000000001',
+              idempotencyKey: 'ecosystem-intro-study',
+            },
+          },
+        );
+        assert.equal(study.response.status, 201);
+        const studyId = text(study.data, 'studyId');
+        const event = await client.POST(
+          '/api/v1/study-sessions/{studyId}/activities',
+          {
+            params: { path: { studyId } },
+            body: {
+              activityId,
+              eventKey: 'ecosystem-intro-study-event',
+              kind: 'completed',
+              occurredAt: new Date().toISOString(),
+              payload: { source: 'synthetic-learner' },
+            },
+          },
+        );
+        assert.equal(event.response.status, 201);
+        const completedActivity = await client.POST(
+          '/api/v1/study-sessions/{studyId}/activities/{activityId}/completion',
+          {
+            params: { path: { studyId, activityId } },
+            body: { idempotencyKey: 'ecosystem-intro-activity-complete' },
+          },
+        );
+        assert.equal(completedActivity.response.status, 201);
+        const ended = await client.POST('/api/v1/study-sessions/{studyId}/end', {
+          params: { path: { studyId } },
+        });
+        assert.equal(ended.response.status, 200);
+        const progress = await client.GET(
+          '/api/v1/classes/{classId}/learning-progress',
+          { params: { path: { classId } } },
+        );
+        assert.equal(progress.response.status, 200);
+        assert.equal(progress.data?.completedActivityCount, 1);
+
+        await signIn('permanent-registrar', harbor);
+        const outcome = await client.POST(
+          '/api/v1/class-enrollments/{classEnrollmentId}/completion',
+          { params: completionPath, body: completionBody },
+        );
+        assert.equal(outcome.response.status, 200);
+        const outcomeId = text(outcome.data, 'outcomeId');
+        const evidenceId = text(completedActivity.data, 'completionId');
+        const lineage = read(`SELECT count(*) FROM class_outcome_evidence
+          WHERE outcome_id='${outcomeId}'
+            AND activity_completion_id='${evidenceId}'`);
+        assert.equal(lineage, '1');
+        const finalState = read(`SELECT credit_mode || ':' || state
+          FROM class_enrollments WHERE id='${enrollmentId}'`);
+        assert.equal(finalState, 'noncredit:completed');
         const active = read(`SELECT count(*) FROM role_assignments
           WHERE id::text LIKE '10000007-%'
             AND valid_from<=now() AND revoked_at IS NULL`);
