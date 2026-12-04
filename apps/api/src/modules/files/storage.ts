@@ -45,8 +45,9 @@ function objectKey(object: StoredObject): string {
 }
 
 function encode(value: string): string {
-  return encodeURIComponent(value).replace(/[!'()*]/g, (character) =>
-    '%' + character.charCodeAt(0).toString(16).toUpperCase(),
+  return encodeURIComponent(value).replace(
+    /[!'()*]/g,
+    (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase(),
   );
 }
 
@@ -97,7 +98,9 @@ export function createR2Storage(
     const path = [config.bucket, config.namespace, ...key.split('/')]
       .map(encode)
       .join('/');
-    const stamp = clock().toISOString().replace(/[:-]|\.\d{3}/g, '');
+    const stamp = clock()
+      .toISOString()
+      .replace(/[:-]|\.\d{3}/g, '');
     const day = stamp.slice(0, 8);
     const scope = `${day}/auto/s3/aws4_request`;
     const headers =
