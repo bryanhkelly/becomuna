@@ -31,6 +31,7 @@ interface BeginUpload {
 }
 
 type Storage = ReturnType<typeof createR2Storage>;
+type UploadFile = Omit<BeginUpload, 'operationId'>;
 
 function object(row: IntentRow): StoredObject {
   return {
@@ -77,36 +78,45 @@ export function createFileUploadService(
     });
   }
 
-  return {
-    async begin(credential: string, input: BeginUpload) {
-      const operationId = input.operationId.toLowerCase();
-      if (!/^[A-Za-z0-9._:-]{8,128}$/.test(input.idempotencyKey)) {
-        throw new ApiError(400, 'invalid_request', 'Invalid upload key.');
-      }
-      const row = await withPrincipal(
-        database,
-        credential,
-        false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireOperationWorkspace(principal, operationId);
-          const organizationId = principal.workspace.organizationId;
-          if (!organizationId) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+  async function beginMany(
+    credential: string,
+    operationId: string,
+    files: readonly UploadFile[],
+  ) {
+    const operation = operationId.toLowerCase();
+    if (
+      files.length < 1 ||
+      files.length > 20 ||
+      new Set(files.map((file) => file.idempotencyKey)).size !== files.length ||
+      files.some((file) => !/^[A-Za-z0-9._:-]{8,128}$/.test(file.idempotencyKey))
+    ) {
+      throw new ApiError(400, 'invalid_request', 'Invalid upload declarations.');
+    }
+    const rows = await withPrincipal(
+      database,
+      credential,
+      false,
+      async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperationWorkspace(principal, operation);
+        const organizationId = principal.workspace.organizationId;
+        if (!organizationId) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const declarations = files.map((file, position) => {
           const uploadId = deterministicId([
             'file-upload',
             principal.actorPersonId,
-            operationId,
-            input.idempotencyKey,
+            operation,
+            file.idempotencyKey,
           ]);
           try {
             storage.key({
               organizationId,
               assetId: uploadId,
-              contentType: input.contentType,
-              size: input.size,
-              sha256: input.sha256,
+              contentType: file.contentType,
+              size: file.size,
+              sha256: file.sha256,
             });
           } catch {
             throw new ApiError(
@@ -115,21 +125,31 @@ export function createFileUploadService(
               'Invalid file declaration.',
             );
           }
+          return { file, uploadId, position };
+        });
+        // Acquire row locks in a stable order, including overlapping batches.
+        declarations.sort((a, b) => a.uploadId.localeCompare(b.uploadId));
+        const results: IntentRow[] = [];
+        for (const { file, uploadId, position } of declarations) {
           const result = await sql.query<IntentRow>(
             'SELECT * FROM becomuna_auth.begin_file_upload($1,$2,$3,$4,$5,$6,$7)',
             [
               principal.sessionId,
               principal.digest,
-              operationId,
+              operation,
               uploadId,
-              input.contentType,
-              input.size,
-              input.sha256,
+              file.contentType,
+              file.size,
+              file.sha256,
             ],
           );
-          return requireVisibleResult(result.rows);
-        },
-      );
+          results[position] = requireVisibleResult(result.rows);
+        }
+        return results;
+      },
+    );
+    // Issue no signed URLs until all declarations have committed.
+    return rows.map((row) => {
       if (row.state !== 'pending') {
         return { ...receipt(row), upload: null };
       }
@@ -142,7 +162,16 @@ export function createFileUploadService(
         ...receipt(row),
         upload: storage.createUpload(object(row), Math.min(180, remaining)),
       };
+    });
+  }
+
+  return {
+    async begin(credential: string, input: BeginUpload) {
+      const rows = await beginMany(credential, input.operationId, [input]);
+      return requireVisibleResult(rows);
     },
+
+    beginMany,
 
     async complete(credential: string, operationId: string, uploadId: string) {
       const row = await inspect(credential, operationId, uploadId);
