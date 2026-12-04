@@ -23,17 +23,6 @@ export function listNotifications(
   );
 }
 
-export function enqueueConferenceBooking(
-  sql: Sql,
-  input: { bookingId: string; notificationId: string },
-) {
-  return sql.query<{ id: string; state: 'unread' | 'read' | 'archived' }>(
-    `SELECT notification_id AS id, notification_state AS state
-       FROM becomuna_auth.enqueue_conference_booking_notification($1, $2)`,
-    [input.bookingId, input.notificationId],
-  );
-}
-
 export function markRead(sql: Sql, notificationId: string) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.mark_my_notification_read($1) AS id`,
@@ -121,17 +110,6 @@ export function cancelCampaign(
     `SELECT campaign_id, campaign_state
        FROM becomuna_auth.cancel_draft_or_scheduled_campaign($1, $2)`,
     [organizationId, campaignId],
-  );
-}
-
-export function invalidateCancelledBookingNotification(
-  sql: Sql,
-  input: { bookingId: string; notificationId: string },
-) {
-  return sql.query<{ id: string; state: 'archived' }>(
-    `SELECT notification_id AS id, notification_state AS state
-       FROM becomuna_auth.invalidate_cancelled_booking_notification($1, $2)`,
-    [input.bookingId, input.notificationId],
   );
 }
 

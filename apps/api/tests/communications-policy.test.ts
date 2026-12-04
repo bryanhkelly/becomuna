@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import {
   canRetry,
@@ -93,5 +95,32 @@ void describe('WS-07 external delivery policy', () => {
       }),
       false,
     );
+  });
+
+  void it('uses the originating conference transaction to materialize intent', () => {
+    const migration = readFileSync(
+      fileURLToPath(
+        new URL(
+          '../../../packages/database/schema/forward/0010-communications.sql',
+          import.meta.url,
+        ),
+      ),
+      'utf8',
+    );
+    const routes = readFileSync(
+      fileURLToPath(
+        new URL('../src/modules/communications/routes.ts', import.meta.url),
+      ),
+      'utf8',
+    );
+    assert.match(
+      migration,
+      /CREATE TRIGGER ws07_materialize_conference_notification/,
+    );
+    assert.match(migration, /conference\.booking\.created/);
+    assert.match(migration, /conference\.booking\.cancelled/);
+    assert.match(migration, /v_delivery_state/);
+    assert.doesNotMatch(routes, /notification-intent/);
+    assert.doesNotMatch(routes, /notification-invalidation/);
   });
 });

@@ -1,5 +1,16 @@
 # WS-07: Communications integration and execution evidence
 
+## Recovery integration state — `copilot/ws-07`
+
+- Branch base: latest `origin/main` `d3033542ad4a4992def99d8b121587d2ce1aef74`.
+- The `communications` module is the single retained notification and campaign owner. The duplicate `notifications` and `campaigns` modules and their `ws07_*` repository calls are removed.
+- Communications, CRM and survey routes are registered in the canonical Fastify app; OpenAPI and the generated SDK are current.
+- Candidate restricted contracts are assembled into coordinator-allocated forward migration `0012-communications`, after `0010-commerce` and `0011-ws04-learning`; the primary ledger was not changed.
+- Conference booking and cancellation are now event producers in their database transaction. A trigger atomically creates the canonical event, notification, and queued or suppressed delivery intent; no public manual notification creation operation remains.
+- PLAT-01 is activated at `implemented`, not `verified`. Disposable database HTTP/SDK execution is pending because this worktree has no authorized database URL.
+- Verified locally on the original domain branch: lint, API/SDK/web typecheck, schema compilation, API build, contract/SDK drift, unit tests, architecture check and non-acceptance foundation registry validation. Combined-tree verification remains a coordinator action.
+- Still not claimed: public purpose-token interest capture, real provider transport/receipt, survey aggregate/export under WS-09 policy, WS-06 assurance journey, primary migration, or Neon/production HTTP execution.
+
 ## Source and environment
 
 - Starting accepted baseline: `17ea6f92acbdd8d2b318409eedbd89d50bfb3966`, green verify [47188634368](https://github.com/bryanhkelly/becomuna/actions/runs/47188634368) (December 3, 2026).

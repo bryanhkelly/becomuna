@@ -108,6 +108,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0011-ws04-learning and recorded its artifact checksum",
       "skippedMessage": "skipped 0011-ws04-learning; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0012-communications",
+      "sql": "0012-communications.sql",
+      "modelSha256": "0d9e1c6d0293c81a617f270911e61ec7eb09b148839b14f169a7718b03eb29f9",
+      "schemaSha256": "133348e58133ede9d813bd3557f19808e81773eb7798c7f81c5b459668726339",
+      "artifact": "../forward/0012-communications.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0012-communications and recorded its artifact checksum",
+      "skippedMessage": "skipped 0012-communications; recorded checksum matches the forward artifact"
     }
   ]
 }

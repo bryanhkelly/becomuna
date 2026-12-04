@@ -5,7 +5,6 @@ import {
   requireWorkspaceSelection,
   withPrincipal,
 } from '../../foundation/context.js';
-import { deterministicId } from '../../foundation/identity.js';
 import {
   decodeCursor,
   instant,
@@ -42,36 +41,6 @@ export function createCommunicationsService(database: Database) {
           nextCursor: page.nextCursor,
         };
       });
-    },
-    enqueueBooking(credential: string, bookingId: string) {
-      return withPrincipal(
-        database,
-        credential,
-        false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          // The scoped DB command must independently verify the current booked
-          // state and booking authority; actorPersonId is from the signed session.
-          const notificationId = deterministicId([
-            'ws07-conference-booking-notification-v1',
-            bookingId,
-            principal.actorPersonId,
-          ]);
-          const result = await repository.enqueueConferenceBooking(sql, {
-            bookingId,
-            notificationId,
-          });
-          const persisted = result.rows[0];
-          if (!persisted || persisted.id !== notificationId) {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'The notification intent could not be verified.',
-            );
-          }
-          return { notificationId: persisted.id, state: persisted.state };
-        },
-      );
     },
     markRead(credential: string, notificationId: string) {
       return withPrincipal(
@@ -261,36 +230,6 @@ export function createCommunicationsService(database: Database) {
           return { campaignId: row.campaign_id, state: row.campaign_state };
         },
         organizationId,
-      );
-    },
-
-    invalidateCancelledBooking(credential: string, bookingId: string) {
-      return withPrincipal(
-        database,
-        credential,
-        false,
-        async (sql, principal) => {
-          requireCommandAttribution(principal);
-          const notificationId = deterministicId([
-            'ws07-conference-booking-notification-v1',
-            bookingId,
-            principal.actorPersonId,
-          ]);
-          const result =
-            await repository.invalidateCancelledBookingNotification(sql, {
-              bookingId,
-              notificationId,
-            });
-          const row = result.rows[0];
-          if (!row || row.id !== notificationId || row.state !== 'archived') {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'The notification cancellation could not be verified.',
-            );
-          }
-          return { notificationId: row.id, state: row.state };
-        },
       );
     },
 
