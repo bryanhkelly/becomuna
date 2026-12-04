@@ -324,8 +324,9 @@ strict TypeScript. Canonical repository CI remains a separate gate.
 Two further executable reference contracts are now staged: media
 lease/attempt fencing and privacy retention review. They take already
 authorized facts and explicit times, produce proposed state only, and
-perform no I/O. A lease generation is a compare-and-swap precondition,
-not identity or authority. Retention review never produces deletion
+perform no I/O. A lease generation is a fencing precondition, not identity or authority.
+Persistence must compare the entire prior state and lease snapshot atomically,
+not just the generation, to avoid races within one lease. Retention review never produces deletion
 permission. Database/worker atomicity and approved policy durations
 remain separate. Independent test cases are included in the existing
 unit suite; record actual execution evidence before declaring them

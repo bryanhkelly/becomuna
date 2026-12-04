@@ -1,6 +1,7 @@
 /** Executable media job lifecycle contract, not a queue or worker.
- * The persistence layer must compare the generation atomically and verify
- * derivative clearance/lineage before recording a successful transition.
+ * Persistence must atomically compare the entire prior snapshot (including
+ * generation, state and expiry), and verify derivative clearance/lineage
+ * before recording success.
  */
 export type MediaJobState =
   | 'queued'
@@ -22,13 +23,7 @@ export interface MediaJobSnapshot {
 export type MediaJobAction =
   | { kind: 'claim' | 'renew'; leaseExpiresAt: number }
   | {
-      kind:
-        | 'start'
-        | 'verify'
-        | 'finish_verified'
-        | 'retry'
-        | 'fail'
-        | 'cancel';
+      kind: 'start' | 'verify' | 'finish_verified' | 'retry' | 'fail' | 'cancel';
     };
 
 function active(state: MediaJobState): boolean {
@@ -65,8 +60,7 @@ export function transitionMediaJob(
       'cancelled',
     ].includes(job.state) ||
     active(job.state) !== (job.leaseExpiresAt !== null) ||
-    (job.leaseExpiresAt !== null &&
-      !Number.isSafeInteger(job.leaseExpiresAt)) ||
+    (job.leaseExpiresAt !== null && !Number.isSafeInteger(job.leaseExpiresAt)) ||
     expectedGeneration !== job.generation ||
     ['succeeded', 'failed', 'cancelled'].includes(job.state)
   ) {
@@ -110,9 +104,7 @@ export function transitionMediaJob(
     case 'start':
       return job.state === 'leased' ? { ...job, state: 'processing' } : null;
     case 'verify':
-      return job.state === 'processing'
-        ? { ...job, state: 'verifying' }
-        : null;
+      return job.state === 'processing' ? { ...job, state: 'verifying' } : null;
     case 'finish_verified':
       return job.state === 'verifying' ? terminal('succeeded') : null;
     case 'retry':

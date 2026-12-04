@@ -32,13 +32,8 @@ void test('media job contract fences expired workers and bounds retries', () => 
   );
   const processing = transitionMediaJob(leased, { kind: 'start' }, 1, 150, 100);
   assert.ok(processing);
-  const verifying = transitionMediaJob(
-    processing,
-    { kind: 'verify' },
-    1,
-    160,
-    100,
-  );
+  const verify = { kind: 'verify' as const };
+  const verifying = transitionMediaJob(processing, verify, 1, 160, 100);
   assert.ok(verifying);
   assert.equal(
     transitionMediaJob(verifying, { kind: 'finish_verified' }, 1, 200, 100),
@@ -59,17 +54,9 @@ void test('media job contract fences expired workers and bounds retries', () => 
   );
   const failed = transitionMediaJob(reclaimed, { kind: 'retry' }, 2, 210, 100);
   assert.equal(failed?.state, 'failed');
-  assert.equal(
-    failed &&
-      transitionMediaJob(
-        failed,
-        { kind: 'claim', leaseExpiresAt: 350 },
-        2,
-        250,
-        100,
-      ),
-    null,
-  );
+  assert.ok(failed);
+  const retryClaim = { kind: 'claim' as const, leaseExpiresAt: 350 };
+  assert.equal(transitionMediaJob(failed, retryClaim, 2, 250, 100), null);
   assert.equal(queued.state, 'queued');
 });
 
