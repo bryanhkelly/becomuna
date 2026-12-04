@@ -13456,7 +13456,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        assignmentId: string;
+                        revisionId: string;
+                        classId: string;
+                        title: string;
+                        instructions: string;
+                        /** Format: date-time */
+                        dueAt: string | null;
+                        /** @enum {string} */
+                        state: "draft";
                     };
                 };
             };
@@ -13566,7 +13574,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        assignmentId: string;
+                        revisionId: string;
+                        revision: number;
+                        title: string;
+                        instructions: string;
+                        /** Format: date-time */
+                        dueAt: string | null;
+                        /** @enum {string} */
+                        state: "draft";
                     };
                 };
             };
@@ -13693,7 +13709,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        assignmentId: string;
+                        revisionId: string;
+                        gradebookItemId: string;
+                        recipientCount: number;
+                        /** @enum {string} */
+                        state: "published";
                     };
                 };
             };
@@ -13833,7 +13854,19 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            activityId: string;
+                            lessonId: string;
+                            lessonTitle: string;
+                            unitId: string;
+                            unitTitle: string;
+                            title: string;
+                            kind: string;
+                            configuration: unknown;
+                            lessonPosition: number;
+                            activityPosition: number;
+                            /** Format: date-time */
+                            completedAt: string | null;
+                            assetIds: string[];
                         }[];
                         nextCursor: string | null;
                     };
@@ -14052,7 +14085,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        lessonId: string;
+                        body: string;
+                        revision: number;
                     };
                 };
             };
@@ -14179,7 +14215,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        submissionId: string;
+                        revisionId: string;
+                        recipientId: string;
+                        assignmentId: string;
+                        /** @enum {string} */
+                        state: "submitted";
                     };
                 };
             };
@@ -14391,7 +14432,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        revisionId: string;
+                        evaluationId: string;
+                        submissionRevisionId: string;
+                        points: string;
+                        feedback: string;
+                        /** @enum {string} */
+                        state: "finalized";
+                        /** Format: date-time */
+                        releasedAt: string | null;
+                        expectedHead: number;
                     };
                 };
             };
@@ -14509,7 +14559,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        revisionId: string;
+                        /** @enum {string} */
+                        state: "released";
                     };
                 };
             };
@@ -14904,7 +14956,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        studyId: string;
+                        eventId: string;
                     };
                 };
             };
@@ -15022,7 +15075,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        studyId: string;
+                        /** @enum {string} */
+                        state: "ended";
                     };
                 };
             };
@@ -15129,7 +15184,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        completionId: string;
+                        studyId: string;
+                        activityId: string;
+                        /** @enum {string} */
+                        state: "completed";
                     };
                 };
             };
@@ -15406,7 +15465,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        itemId: string;
+                        versionId: string;
+                        /** @enum {string} */
+                        state: "draft";
                     };
                 };
             };
@@ -15524,7 +15586,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        versionId: string;
+                        /** @enum {string} */
+                        state: "published";
                     };
                 };
             };
@@ -15634,7 +15698,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        assessmentId: string;
+                        versionId: string;
+                        /** @enum {string} */
+                        state: "draft";
                     };
                 };
             };
@@ -15752,7 +15819,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        versionId: string;
+                        /** @enum {string} */
+                        state: "published";
                     };
                 };
             };
@@ -15867,7 +15936,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        administrationId: string;
+                        classId: string;
+                        assessmentVersionId: string;
+                        /** @enum {string} */
+                        state: "draft";
                     };
                 };
             };
@@ -15985,7 +16058,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        administrationId: string;
+                        /** @enum {string} */
+                        state: "open";
                     };
                 };
             };
@@ -16097,7 +16172,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        scoringAssignmentId: string;
+                        administrationId: string;
+                        scorerId: string;
+                        roleAssignmentId: string;
                     };
                 };
             };
@@ -16227,7 +16305,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        grantId: string;
+                        administrationId: string;
+                        enrollmentId: string;
                     };
                 };
             };
@@ -16349,7 +16429,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            responseId: string;
+                            attemptId: string;
+                            attemptItemId: string;
+                            responseRevision: number;
+                            response: unknown;
+                            itemVersionId: string;
+                            itemPosition: number;
+                            maxPoints: string;
+                            prompt: unknown;
+                            scoringKey: unknown;
                         }[];
                         nextCursor: string | null;
                     };
@@ -16424,7 +16513,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        scoreId: string;
+                        responseId: string;
+                        revision: number;
+                        points: string;
                     };
                 };
             };
@@ -16567,7 +16659,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        resultId: string;
+                        attemptId: string;
+                        revision: number;
+                        points: string;
+                        maxPoints: string;
+                        /** @enum {string} */
+                        state: "finalized";
                     };
                 };
             };
@@ -16696,7 +16794,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        reviewId: string;
+                        resultId: string;
+                        decision: string;
                     };
                 };
             };
@@ -16823,7 +16923,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        resultId: string;
+                        reviewId: string;
+                        gradebookItemId: string;
+                        evaluationId: string;
+                        revisionId: string;
+                        revision: number;
+                        /** @enum {string} */
+                        state: "finalized";
                     };
                 };
             };
@@ -16945,7 +17052,12 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            itemId: string;
+                            position: number;
+                            maxPoints: string;
+                            prompt: unknown;
+                            responseRevision: number;
+                            response: unknown;
                         }[];
                         nextCursor: string | null;
                     };
