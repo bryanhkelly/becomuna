@@ -221,7 +221,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: { 200: sisProjections.listAcademicStudents, ...commandErrors },
+        response: { 200: sisProjections.placeAcademicStudent, ...commandErrors },
       },
     },
     async (request) =>
@@ -346,7 +346,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: { 200: sisProjections.listDailyAttendance, ...commandErrors },
+        response: { 200: sisProjections.adoptOfficialAcademicGrade, ...commandErrors },
       },
     },
     async (request) =>
@@ -528,7 +528,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: { 200: sisProjections.listAcademicTranscripts, ...commandErrors },
+        response: { 200: sisProjections.recordGraduationDecision, ...commandErrors },
       },
     },
     async (request) =>
