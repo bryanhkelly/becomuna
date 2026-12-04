@@ -1885,7 +1885,7 @@ void test(
         const uma = await signIn('outsider');
         assert.equal(uma?.personId, IDS.uma);
       });
-      await test('Permanent ecosystem: identity and SDK publication', async () => {
+      await test('Permanent ecosystem SDK acceptance', async () => {
         const seed = fileURLToPath(
           new URL(
             '../../../../packages/database/schema/seed_synthetic_ecosystem.sql',
