@@ -15,8 +15,7 @@ const decimal = {
   pattern: '^[0-9]+(?:\\.[0-9]{1,6})?$',
 } as const;
 
-const commandResponses = {
-  200: { type: 'object', additionalProperties: true },
+const commandErrors = {
   401: errorSchema,
   403: errorSchema,
   404: errorSchema,
@@ -54,7 +53,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.createAcademicYear, ...commandErrors },
       },
     },
     async (request, reply) =>
@@ -97,7 +96,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.createAcademicTerm, ...commandErrors },
       },
     },
     async (request) =>
@@ -136,7 +135,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.createAcademicStudent, ...commandErrors },
       },
     },
     async (request) =>
@@ -222,7 +221,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.listAcademicStudents, ...commandErrors },
       },
     },
     async (request) =>
@@ -274,7 +273,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.recordDailyAttendance, ...commandErrors },
       },
     },
     async (request) =>
@@ -347,7 +346,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.listDailyAttendance, ...commandErrors },
       },
     },
     async (request) =>
@@ -381,7 +380,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.awardAcademicCredit, ...commandErrors },
       },
     },
     async (request) =>
@@ -414,7 +413,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.issueAcademicTranscript, ...commandErrors },
       },
     },
     async (request) =>
@@ -529,7 +528,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.listAcademicTranscripts, ...commandErrors },
       },
     },
     async (request) =>
@@ -575,7 +574,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.recordStudentCustodyHold, ...commandErrors },
       },
     },
     async (request) =>
@@ -617,7 +616,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.recordStudentHealthVisit, ...commandErrors },
       },
     },
     async (request) =>
@@ -651,7 +650,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.createStudentSupportPlan, ...commandErrors },
       },
     },
     async (request) =>
@@ -684,7 +683,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.openStudentSafeguardingCase, ...commandErrors },
       },
     },
     async (request) =>
@@ -716,7 +715,7 @@ export function registerSisRoutes(
             idempotencyKey: idempotency,
           },
         },
-        response: commandResponses,
+        response: { 200: sisProjections.recordPickupDecision, ...commandErrors },
       },
     },
     async (request) =>
@@ -747,7 +746,7 @@ export function registerSisRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: sisProjections.listRestrictedStudentRecords,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
