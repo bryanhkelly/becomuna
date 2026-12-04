@@ -2,6 +2,21 @@ import createClient, { type Middleware } from 'openapi-fetch';
 import type { paths } from './generated/schema.js';
 
 export type { paths } from './generated/schema.js';
+export {
+  compactResourceId,
+  decodeUuidPathParam,
+  encodeUuidForPath,
+} from './url-identity.js';
+export {
+  buildNavigationLink,
+  friendlySiteBase,
+  validFriendlySlug,
+  type FriendlySiteIdentity,
+  type NavigationDestination,
+  type NavigationLink,
+  type SiteDestination,
+} from './url-destinations.js';
+export { buildShareLink, type ShareLink } from './url-sharing.js';
 
 export interface BecomunaClientOptions {
   baseUrl: string;
