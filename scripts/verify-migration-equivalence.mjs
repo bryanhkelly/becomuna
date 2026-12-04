@@ -123,7 +123,8 @@ if (
   !first.includes('applied 0017-claim-consent-bind') ||
   !first.includes('applied 0018-integrity-closure') ||
   !first.includes('applied 0019-funding-index-alignment') ||
-  !first.includes('applied 0020-file-platform')
+  !first.includes('applied 0020-file-platform') ||
+  !first.includes('applied 0021-curriculum-file-delivery')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -148,7 +149,8 @@ if (
   !second.includes('skipped 0017-claim-consent-bind') ||
   !second.includes('skipped 0018-integrity-closure') ||
   !second.includes('skipped 0019-funding-index-alignment') ||
-  !second.includes('skipped 0020-file-platform')
+  !second.includes('skipped 0020-file-platform') ||
+  !second.includes('skipped 0021-curriculum-file-delivery')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -207,7 +209,8 @@ if (
   !upgrade.includes('applied 0017-claim-consent-bind') ||
   !upgrade.includes('applied 0018-integrity-closure') ||
   !upgrade.includes('applied 0019-funding-index-alignment') ||
-  !upgrade.includes('applied 0020-file-platform')
+  !upgrade.includes('applied 0020-file-platform') ||
+  !upgrade.includes('applied 0021-curriculum-file-delivery')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

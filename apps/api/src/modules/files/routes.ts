@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { readRequestSelection } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
   errorSchema,
@@ -558,6 +559,53 @@ export function registerFileUploadRoutes(
         classId,
         assignmentId,
         assetId,
+      );
+    },
+  );
+
+  app.post<{
+    Params: { classId: string; activityId: string; assetId: string };
+  }>(
+    '/api/v1/classes/:classId/curriculum/activities/:activityId/files/:assetId/download',
+    {
+      schema: {
+        operationId: 'createLearnerCurriculumFileDownload',
+        tags: ['Files'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'activityId', 'assetId'],
+          properties: {
+            classId: uuidSchema,
+            activityId: uuidSchema,
+            assetId: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { classId, activityId, assetId } = request.params;
+      return service.downloadCurriculumFile(
+        bearerCredential(request.headers.authorization),
+        classId,
+        activityId,
+        assetId,
+        readRequestSelection(request.headers),
       );
     },
   );
