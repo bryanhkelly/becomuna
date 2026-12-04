@@ -5,6 +5,7 @@ import Fastify from 'fastify';
 import type { QueryResultRow } from 'pg';
 import type { Database, Sql } from '../src/foundation/database.js';
 import { ApiError } from '../src/foundation/errors.js';
+import type { FileScanner } from '../src/modules/files/quarantine.js';
 import { registerFileUploadRoutes } from '../src/modules/files/routes.js';
 import { createR2Storage } from '../src/modules/files/storage.js';
 
@@ -25,11 +26,12 @@ interface Intent {
   sha256: string;
   state: 'pending' | 'verified' | 'cancelled';
   expires_at: Date;
+  activated_asset_id: string | null;
 }
 
 // This is a route/orchestration fixture, not evidence of database enforcement.
 // Actual SQL authorization, contention and persistence require migration CI.
-function fixture() {
+function fixture(scanner?: FileScanner) {
   const intents = new Map<string, Intent>();
   let providerReads = 0;
   let providerAvailable = true;
@@ -97,6 +99,7 @@ function fixture() {
             sha256,
             state: 'pending',
             expires_at: new Date(Date.now() + 900_000),
+            activated_asset_id: null,
           };
           intents.set(id, row);
           rows = [row];
@@ -107,7 +110,12 @@ function fixture() {
         if (row) {
           if (text.includes('verify_file_upload')) row.state = 'verified';
           if (text.includes('cancel_file_upload')) row.state = 'cancelled';
-          rows = [row];
+          if (text.includes('activate_file_upload')) {
+            row.activated_asset_id = row.id;
+            rows = [{ asset_id: row.id }];
+          } else {
+            rows = [row];
+          }
         }
       }
       return Promise.resolve({
@@ -155,7 +163,7 @@ function fixture() {
     },
   );
   const app = Fastify();
-  registerFileUploadRoutes(app, database, storage);
+  registerFileUploadRoutes(app, database, storage, scanner);
   const headers = { authorization: `Bearer ${credential}` };
   const body = {
     operationId: operation,
@@ -260,6 +268,65 @@ void test('HTTP rejects foreign operation, representation and revoked session be
     f.revoke();
     assert.equal((await f.begin()).statusCode, 401);
     assert.equal(f.reads(), 0);
+  } finally {
+    await f.app.close();
+  }
+});
+
+void test('verified bytes alone never authorize downloading', async () => {
+  const f = fixture();
+  try {
+    const { uploadId } = (await f.begin()).json<{ uploadId: string }>();
+    const command = (verb: string) =>
+      f.app.inject({
+        method: 'POST',
+        url: uploadPath(uploadId) + '/' + verb,
+        headers: f.headers,
+      });
+    assert.equal((await command('complete')).statusCode, 200);
+    assert.equal((await command('download')).statusCode, 404);
+    assert.equal((await command('activate')).statusCode, 503);
+    assert.equal(f.intents.get(uploadId)?.activated_asset_id, null);
+  } finally {
+    await f.app.close();
+  }
+});
+
+void test('scanner clearance enables scoped download and stable activation replay', async () => {
+  let scans = 0;
+  const f = fixture({
+    scan: (object) => {
+      scans++;
+      return Promise.resolve({
+        provider: 'fixture-scanner',
+        reference: 'fixture-receipt',
+        sha256: object.sha256,
+        verdict: 'clean',
+      });
+    },
+  });
+  try {
+    const { uploadId } = (await f.begin()).json<{ uploadId: string }>();
+    const command = (verb: string) =>
+      f.app.inject({
+        method: 'POST',
+        url: uploadPath(uploadId) + '/' + verb,
+        headers: f.headers,
+      });
+    assert.equal((await command('complete')).statusCode, 200);
+    const activated = await command('activate');
+    assert.equal(activated.statusCode, 200);
+    assert.equal(activated.json<{ assetId: string }>().assetId, uploadId);
+    assert.equal((await command('activate')).statusCode, 200);
+    assert.equal(scans, 1);
+    const download = await command('download');
+    assert.equal(download.statusCode, 200);
+    assert.equal(download.headers['cache-control'], 'no-store');
+    const target = download.json<{ url: string; expiresInSeconds: number }>();
+    assert.equal(target.expiresInSeconds, 60);
+    assert.equal(new URL(target.url).searchParams.get('X-Amz-Expires'), '60');
+    f.revoke();
+    assert.equal((await command('download')).statusCode, 401);
   } finally {
     await f.app.close();
   }
