@@ -5,7 +5,11 @@ export interface FriendlySiteIdentity {
   siteSlug: string;
 }
 
-export type SiteDestination = 'site' | 'site-profile' | 'site-launch' | 'site-website';
+export type SiteDestination =
+  | 'site'
+  | 'site-profile'
+  | 'site-launch'
+  | 'site-website';
 
 export type NavigationDestination =
   | {
@@ -25,9 +29,7 @@ export interface NavigationLink {
 
 /** Friendly names are route identities, not credentials or public tokens. */
 export function validFriendlySlug(value: string): boolean {
-  return (
-    value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)
-  );
+  return value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 }
 
 export function friendlySiteBase(identity: FriendlySiteIdentity): string {
@@ -68,11 +70,15 @@ export function buildNavigationLink(
           return workspace(base + '/profile');
         case 'site-launch':
           return workspace(
-            destination.identity ? base + '/launch' : '/launch/site?siteId=' + id,
+            destination.identity
+              ? base + '/launch'
+              : '/launch/site?siteId=' + id,
           );
         case 'site-website':
           return workspace(
-            destination.identity ? base + '/website' : '/site-website?siteId=' + id,
+            destination.identity
+              ? base + '/website'
+              : '/site-website?siteId=' + id,
           );
       }
     }
