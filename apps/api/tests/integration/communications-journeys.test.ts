@@ -9,6 +9,8 @@ import {
   becomunaError,
   createBecomunaClient,
   credentialStore,
+  prepareSurveySubmission,
+  projectQuestionnaire,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
@@ -1398,20 +1400,35 @@ void test(
       assert.equal(unknownOption.response.status, 422);
       assert.equal(scalar('SELECT count(*) FROM survey_responses'), '0');
 
-      const submitBody = {
-        id: responseId,
-        receiptKey,
-        answers: [
-          { questionId: formatQuestion, value: 'online' },
-          { questionId: commentQuestion, value: 'More evening classes' },
-        ],
-      };
+      assert.ok(form.data);
+      const projection = projectQuestionnaire(form.data, {
+        [formatQuestion]: 'online',
+        [detailQuestion]: 'Stale hidden draft',
+        [commentQuestion]: 'More evening classes',
+      });
+      assert.equal(projection.complete, true);
+      assert.equal(projection.fields[1]?.visible, false);
+      const prepared = prepareSurveySubmission(
+        form.data,
+        {
+          invitationId,
+          campaignId: surveyCampaignId,
+          versionId: form.data.versionId,
+          id: responseId,
+          receiptKey,
+        },
+        {
+          [formatQuestion]: 'online',
+          [detailQuestion]: 'Stale hidden draft',
+          [commentQuestion]: 'More evening classes',
+        },
+      );
+      assert.deepEqual(prepared.body.answers, projection.answers);
+      const submitBody = prepared.body;
       const submitted = await client.POST(
         '/api/v1/survey-campaigns/{campaignId}/invitations/{invitationId}/responses',
         {
-          params: {
-            path: { campaignId: surveyCampaignId, invitationId },
-          },
+          params: { path: prepared.path },
           body: submitBody,
         },
       );
