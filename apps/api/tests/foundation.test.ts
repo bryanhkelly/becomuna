@@ -119,8 +119,7 @@ void test('operation membership is checked after workspace selection', () => {
   assert.doesNotThrow(() => requireOperationWorkspace(principal, operationId));
   assert.throws(
     () => requireOperationWorkspace(principal, 'other'),
-    (error: unknown) =>
-      error instanceof ApiError && error.code === 'not_found',
+    (error: unknown) => error instanceof ApiError && error.code === 'not_found',
   );
   principal.workspace.state = 'selection_required';
   assert.throws(

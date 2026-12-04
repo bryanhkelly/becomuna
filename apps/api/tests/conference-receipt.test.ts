@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  ApiError,
-  requireMutationReceipt,
-} from '../src/foundation/errors.js';
+import { ApiError, requireMutationReceipt } from '../src/foundation/errors.js';
 import { bookingCommandId } from '../src/modules/conferences/service.js';
 
 void test('conference mutations require their authoritative database receipt', () => {

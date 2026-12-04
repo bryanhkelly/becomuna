@@ -3,7 +3,10 @@ import {
   requireCommandAttribution,
   withPrincipal,
 } from '../../foundation/context.js';
-import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireVisibleResult as one,
+} from '../../foundation/errors.js';
 import type { IdentityVerifier } from '../../foundation/identity.js';
 import {
   decodeCursor,
@@ -54,7 +57,7 @@ export function createOrganizationService(
             name: body.name,
             legalName: body.legalName ?? null,
           });
-          const row = requireVisibleResult(created.rows);
+          const row = one(created.rows);
           return {
             id: row.id,
             name: row.name,
@@ -109,7 +112,7 @@ export function createOrganizationService(
         async (sql, principal) => {
           requireCommandAttribution(principal);
           const rows = await repository.getOrganization(sql, organizationId);
-          const row = requireVisibleResult(rows.rows);
+          const row = one(rows.rows);
           return {
             id: row.id,
             name: row.name,
@@ -142,7 +145,7 @@ export function createOrganizationService(
             name: body.name,
             kind: body.kind,
           });
-          const row = requireVisibleResult(created.rows);
+          const row = one(created.rows);
           return {
             id: row.id,
             organizationId: row.organization_id,
@@ -220,7 +223,7 @@ export function createOrganizationService(
             kind: body.kind,
             timezone: body.timezone,
           });
-          const row = requireVisibleResult(created.rows);
+          const row = one(created.rows);
           return {
             id: row.id,
             organizationId: row.organization_id,
@@ -301,7 +304,7 @@ export function createOrganizationService(
             kind: body.kind,
             capacity: body.capacity ?? null,
           });
-          const row = requireVisibleResult(created.rows);
+          const row = one(created.rows);
           return {
             id: row.id,
             siteId: row.site_id,
@@ -355,7 +358,7 @@ export function createOrganizationService(
             scopeKind: body.scopeKind,
             scopeId: body.scopeId,
           });
-          const row = requireVisibleResult(created.rows);
+          const row = one(created.rows);
           return {
             assignmentId: row.assignment_id,
             personId: row.person_id,
@@ -404,7 +407,7 @@ export function createOrganizationService(
               ? (identity.email ?? null)
               : null,
           });
-          const row = requireVisibleResult(bound.rows);
+          const row = one(bound.rows);
           return {
             id: row.identity_id,
             personId: row.person_id,
@@ -427,7 +430,7 @@ export function createOrganizationService(
             digest: principal.digest,
             assignmentId,
           });
-          const row = requireVisibleResult(accepted.rows);
+          const row = one(accepted.rows);
           return {
             assignmentId: row.assignment_id,
             state: row.state,
@@ -470,7 +473,7 @@ export function createOrganizationService(
             digest: principal.digest,
             assignmentId,
           });
-          const row = requireVisibleResult(revoked.rows);
+          const row = one(revoked.rows);
           return {
             assignmentId: row.assignment_id,
             state: row.state,
@@ -509,7 +512,7 @@ export function createOrganizationService(
             scopeKind: body.scopeKind,
             scopeId: body.scopeId,
           });
-          const row = requireVisibleResult(assigned.rows);
+          const row = one(assigned.rows);
           return {
             assignmentId: row.assignment_id,
             personId: row.person_id,
@@ -638,7 +641,7 @@ export function createOrganizationService(
             organizationId,
             name: body.name,
           });
-          const row = requireVisibleResult(created.rows);
+          const row = one(created.rows);
           return {
             id: row.id,
             organizationId: row.organization_id,
@@ -677,7 +680,7 @@ export function createOrganizationService(
             targetKind: body.targetKind,
             targetId: body.targetId,
           });
-          const row = requireVisibleResult(created.rows);
+          const row = one(created.rows);
           return affiliation(row);
         },
       );
@@ -695,7 +698,7 @@ export function createOrganizationService(
             digest: principal.digest,
             relationshipId,
           });
-          const row = requireVisibleResult(accepted.rows);
+          const row = one(accepted.rows);
           return {
             id: row.id,
             state: row.state,
@@ -718,7 +721,7 @@ export function createOrganizationService(
             digest: principal.digest,
             relationshipId,
           });
-          const row = requireVisibleResult(revoked.rows);
+          const row = one(revoked.rows);
           return {
             id: row.id,
             state: row.state,
@@ -777,7 +780,7 @@ export function createOrganizationService(
             organizationId,
             label: body.label,
           });
-          const row = requireVisibleResult(created.rows);
+          const row = one(created.rows);
           return {
             id: row.id,
             organizationId: row.organization_id,
@@ -809,7 +812,7 @@ export function createOrganizationService(
             kind: body.kind,
             entityId: body.entityId,
           });
-          const row = requireVisibleResult(created.rows);
+          const row = one(created.rows);
           return {
             id: row.id,
             tagId: row.tag_id,
@@ -840,7 +843,7 @@ export function createOrganizationService(
             organizationId,
             entityTagId,
           });
-          return { id: requireVisibleResult(removed.rows).id };
+          return { id: one(removed.rows).id };
         },
       );
     },
@@ -902,7 +905,7 @@ export function createOrganizationService(
             purpose: body.purpose,
             state: body.state,
           });
-          const row = requireVisibleResult(saved.rows);
+          const row = one(saved.rows);
           return {
             id: row.id,
             channel: row.channel,
@@ -961,7 +964,7 @@ export function createOrganizationService(
             organizationId,
             personId,
           );
-          const row = requireVisibleResult(rows.rows);
+          const row = one(rows.rows);
           return {
             personId: row.person_id,
             accountId: row.account_id,
@@ -990,7 +993,7 @@ export function createOrganizationService(
             organizationId,
             personId,
           });
-          const row = requireVisibleResult(rows.rows);
+          const row = one(rows.rows);
           return {
             personId: row.person_id,
             organizationId: row.organization_id,
@@ -1020,7 +1023,7 @@ export function createOrganizationService(
             organizationId,
             personId,
           });
-          const row = requireVisibleResult(rows.rows);
+          const row = one(rows.rows);
           return {
             personId: row.person_id,
             organizationId: row.organization_id,
@@ -1048,7 +1051,7 @@ export function createOrganizationService(
             personId,
             status,
           });
-          const row = requireVisibleResult(rows.rows);
+          const row = one(rows.rows);
           return {
             personId: row.person_id,
             accountId: row.account_id,
@@ -1085,7 +1088,7 @@ export function createOrganizationService(
             dependentId: body.dependentId,
             scope: body.scope,
           });
-          const row = requireVisibleResult(rows.rows);
+          const row = one(rows.rows);
           return {
             authorityId: row.authority_id,
             guardianId: row.guardian_id,
@@ -1127,7 +1130,7 @@ export function createOrganizationService(
             birthDate: body.birthDate ?? null,
             localIdentifier: body.localIdentifier ?? null,
           });
-          const row = requireVisibleResult(rows.rows);
+          const row = one(rows.rows);
           return {
             id: row.id,
             personId: row.person_id,
