@@ -45,6 +45,32 @@ campaign worker migrations. No new migration number is reserved by this slice.
 | Operational evidence    | Anonymous open/resolution outcomes with scoped attribution, time and lifecycle; minimize personal data; distinguish visits from unique users, enrollment or delivery. No WS-09 dashboards.                                                       |
 | Acceptance              | Canonical HTTP/SDK journeys, denied cross-tenant and same-tenant unrelated actors, withdrawn/expired targets, replay/races, independent database readback, migration equivalence, isolated Neon and exact-main CI.                               |
 
+## Resource and meeting handoff
+
+One consolidated implementation owner now controls both PR #41 and PR #42.
+The resource recognizer and link-only meeting provider already exist on main
+in `apps/api/src/foundation/resource-resolution.ts` and
+`apps/api/src/foundation/meeting-provider.ts`. Extend these instead of creating
+another recognizer. See [resource and meeting alignment](04-RESOURCE-MEETING-ALIGNMENT.md)
+for the existing domain constraints.
+
+PR #38 merged at 2b17dad. PR #41 was reconciled against that exact baseline
+at cb2685f without altering its five database artifacts; all three predecessor
+model/schema/manifest blobs matched byte-for-byte. Migration 0032 still
+requires compiler, upgrade/catalog, authorization and HTTP/SDK acceptance.
+Recognition is not metadata retrieval or authorization to launch.
+
+Retain the Connect, Facilitate and Host classroom scenarios. Use the existing
+Class, Session, calendar event, delivery run, devices and attendance decisions.
+Support one authorized reusable meeting serving multiple local events.
+Review mixed delivery modes, remote facilitator/instructor responsibility,
+version-pinned external resource publication and authenticated provider
+observations before altering existing constraints. Provider observations must
+not automatically become official attendance, grades or verified study time.
+Recordings require consent and retention policy. Preserve provider-specific
+capability limits; do not activate native media or live credentials merely
+to satisfy a foundation gate.
+
 ## Database reconciliation before migration
 
 Inspect canonical logical model, compiled schema, grants and current migration
