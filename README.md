@@ -4,16 +4,16 @@ Greenfield engineering foundation for the Becomuna rebuild. This repository prov
 
 ## Current status
 
-| Item                    | State                                                                                                                                                                                                                                                          |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phase 02 consolidation  | Accepted at `909cc11` with exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087); see [02-EVIDENCE](docs/api/phases/02-EVIDENCE.md).                                                                               |
-| Phase 03 cleanup        | Active serial phase, one integration owner; see [03-REPOSITORY-CLEANUP](docs/api/phases/03-REPOSITORY-CLEANUP.md) and [03-EVIDENCE](docs/api/phases/03-EVIDENCE.md). Phase 04 starts only after Phase 03 exits. Reporting (WS-09) and screens are not started. |
-| Migrations              | `0001` through `0017-claim-consent-bind` in the manifest; the next unused id is `0018`.                                                                                                                                                                        |
-| Primary `becomuna_v1`   | Migrated through `0009` only. `0010`–`0017` are not applied; primary apply awaits explicit owner authorization.                                                                                                                                                |
-| Isolated Neon           | Branch `br-odd-paper-bezg6tnb` is migrated through `0017`.                                                                                                                                                                                                     |
-| OpenAPI                 | 265 operations at `909cc11`.                                                                                                                                                                                                                                   |
-| Source baseline tag     | `api-consolidated-v1.0` stays at `32b8ba0` and is not moved.                                                                                                                                                                                                   |
-| Functional baseline tag | `api-functional-baseline-v1.0` is created only after the Phase 03 exact-head gate is green; it is not yet recorded here.                                                                                                                                       |
+| Item                    | State                                                                                                                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Phase 02 consolidation  | Accepted at `909cc11` with exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087); see [02-EVIDENCE](docs/api/phases/02-EVIDENCE.md).                                                                       |
+| Phase 03 cleanup        | Accepted at `44751f9` with [verify 47302828254](https://github.com/bryanhkelly/becomuna/actions/runs/47302828254); see [03-EVIDENCE](docs/api/phases/03-EVIDENCE.md). Phase 04 is next and not started. Reporting (WS-09) and screens are not started. |
+| Migrations              | `0001` through `0017-claim-consent-bind` in the manifest; the next unused id is `0018`.                                                                                                                                                                |
+| Primary `becomuna_v1`   | Migrated through `0009` only. `0010`–`0017` are not applied; primary apply awaits explicit owner authorization.                                                                                                                                        |
+| Isolated Neon           | Branch `br-odd-paper-bezg6tnb` is migrated through `0017`.                                                                                                                                                                                             |
+| OpenAPI                 | 265 operations (unchanged through Phase 03).                                                                                                                                                                                                           |
+| Source baseline tag     | `api-consolidated-v1.0` stays at `32b8ba0` and is not moved.                                                                                                                                                                                           |
+| Functional baseline tag | `api-functional-baseline-v1.0` → `44751f9`.                                                                                                                                                                                                            |
 
 Parallel WS-03 through WS-08 branch work has ended. Historical workstream directives keep business requirements and scenario IDs but are not start instructions.
 
@@ -119,8 +119,8 @@ Database commands use libpq variables documented in [.env.example](.env.example)
 ## Active serial phases
 
 1. [Phase 02](docs/api/phases/02-CONSOLIDATION.md): accepted.
-2. [Phase 03](docs/api/phases/03-REPOSITORY-CLEANUP.md): active.
-3. [Phase 04](docs/api/phases/04-COMPONENT-ALIGNMENT.md): not started.
+2. [Phase 03](docs/api/phases/03-REPOSITORY-CLEANUP.md): accepted (`api-functional-baseline-v1.0` → `44751f9`).
+3. [Phase 04](docs/api/phases/04-COMPONENT-ALIGNMENT.md): next; not started.
 4. Reporting (WS-09), application consumption and Brentwood screens: later, separately authorized.
 
 Serial directives live in [docs/api/phases/](docs/api/phases/README.md).

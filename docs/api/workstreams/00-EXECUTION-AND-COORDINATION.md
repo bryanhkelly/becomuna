@@ -1,12 +1,12 @@
 # WS-00 — Parallel execution and coordination (historical)
 
-> **Superseded for execution.** Parallel WS-03–08 development has ended. Active instructions are [serial phases](../phases/README.md). Phase 02 is accepted; Phase 03 cleanup is active. This file retains seam ownership, baseline evidence, and verification requirements.
+> **Superseded for execution.** Parallel WS-03–08 development has ended. Active instructions are [serial phases](../phases/README.md). Phase 02 and Phase 03 are accepted; Phase 04 is next when assigned. This file retains seam ownership, baseline evidence, and verification requirements.
 
 Effective historically for WS-03 through WS-08, continuation v1.2. Domain directives still control business scope and acceptance criteria. WS-00 foundation implementation is complete. Do not start independent parallel slices from this document; one serial integration owner advances shared files and primary migrations.
 
 ## Current state
 
-WS-00 foundation closure is complete and the coordinated parallel wave has finished: WS-03 through WS-08 are integrated on `main` through migrations `0010`–`0017` (see the migration table in [WS-00](WS-00.md)). Phase 02 is accepted at `909cc11` with exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087); Phase 03 cleanup is active under [serial phases](../phases/README.md). The next unused migration id is `0018`; primary `becomuna_v1` is still `0001`–`0009`. The sections below describe the former parallel protocol and are retained for seam ownership, baseline history and verification requirements.
+WS-00 foundation closure is complete and the coordinated parallel wave has finished: WS-03 through WS-08 are integrated on `main` through migrations `0010`–`0017` (see the migration table in [WS-00](WS-00.md)). Phase 02 is accepted at `909cc11` with exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087); Phase 03 cleanup is accepted at `44751f9` with tag `api-functional-baseline-v1.0` ([verify 47302828254](https://github.com/bryanhkelly/becomuna/actions/runs/47302828254)). The next unused migration id is `0018`; primary `becomuna_v1` is still `0001`–`0009`. The sections below describe the former parallel protocol and are retained for seam ownership, baseline history and verification requirements.
 
 ## Accepted baseline (historical)
 
