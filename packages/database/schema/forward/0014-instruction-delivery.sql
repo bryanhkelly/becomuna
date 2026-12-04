@@ -245,7 +245,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
    UNION ALL
    SELECT 1 FROM session_participants sp
    JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-   WHERE sp.run_id=r.id AND ce.person_id=becomuna_auth.actor()
+   WHERE sp.session_id=s.id AND ce.person_id=becomuna_auth.actor()
  )
  UNION ALL
  SELECT o.operator_id,o.id,location.site_id
@@ -266,12 +266,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
    UNION ALL
    SELECT 1 FROM session_participants sp
    JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-   WHERE sp.run_id=r.id AND ce.person_id=becomuna_auth.actor()
+   WHERE sp.session_id=s.id AND ce.person_id=becomuna_auth.actor()
  )
  UNION ALL
  SELECT o.operator_id,o.id,location.site_id
  FROM session_participants participant
- JOIN session_delivery_runs r ON r.id=participant.run_id
+ JOIN session_delivery_runs r ON r.session_id=participant.session_id
  JOIN class_sessions s ON s.id=r.session_id
  JOIN classes c ON c.id=s.class_id
  JOIN deployments d ON d.id=c.deployment_id
