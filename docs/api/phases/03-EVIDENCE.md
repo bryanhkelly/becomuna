@@ -55,20 +55,22 @@ All six remain in git history at `909cc11`. No migration, SDK, or build script d
 
 ## 03E — Functional baseline
 
-| Check                              | Result                                                                      |
-| ---------------------------------- | --------------------------------------------------------------------------- |
-| Product contracts vs Phase 02      | Unchanged OpenAPI (265 ops); `0016`/`0017` hashes `656d351b…` / `6a582266…` |
-| `npm run check`                    | pass                                                                        |
-| `npm run db:apply`                 | pass (400 tables)                                                           |
-| `npm run db:scenarios`             | pass (16 files + 4 races)                                                   |
-| `npm run db:migration-equivalence` | pass through `0017`                                                         |
-| `npm run test:integration`         | pass (24) including `phase02-closure`                                       |
-| `npm run architecture:check`       | pass                                                                        |
-| `npm run foundation:accept`        | pass                                                                        |
-| Exact-head CI                      | _filled when green on the tagged commit_                                    |
-| Tag `api-functional-baseline-v1.0` | _filled at gate_                                                            |
-| Tag `api-consolidated-v1.0`        | Remains at `32b8ba0` (source baseline); not moved                           |
+| Check                              | Result                                                                                                                                       |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Product contracts vs Phase 02      | Unchanged OpenAPI (265 ops); `0016`/`0017` hashes `656d351b…` / `6a582266…`                                                                  |
+| `npm run check`                    | pass                                                                                                                                         |
+| `npm run db:apply`                 | pass (400 tables)                                                                                                                            |
+| `npm run db:scenarios`             | pass (16 files + 4 races)                                                                                                                    |
+| `npm run db:migration-equivalence` | pass through `0017`                                                                                                                          |
+| `npm run test:integration`         | pass (24) including `phase02-closure`                                                                                                        |
+| `npm run architecture:check`       | pass                                                                                                                                         |
+| `npm run foundation:accept`        | pass                                                                                                                                         |
+| Exact-head CI                      | [verify 47302828254](https://github.com/bryanhkelly/becomuna/actions/runs/47302828254) success on `44751f93e50e20479acbedc71a027cb8b525838d` |
+| Tag `api-functional-baseline-v1.0` | Annotated tag on `44751f93e50e20479acbedc71a027cb8b525838d` (accepted cleanup revision)                                                      |
+| Tag `api-consolidated-v1.0`        | Remains at `32b8ba0` (source baseline); not moved                                                                                            |
+
+Environment limits: primary `becomuna_v1` through `0009` only; `0010`–`0017` on disposable PostgreSQL and isolated Neon `br-odd-paper-bezg6tnb`. OpenAPI remains 265 operations; migration hashes unchanged from Phase 02 (`0016` `656d351b…`, `0017` `6a582266…`).
 
 ## Exit
 
-Phase 04 must not start until this file records green exact-head CI and the functional baseline tag on the accepted cleanup commit.
+Phase 03 complete. Functional baseline tag `api-functional-baseline-v1.0` points at accepted cleanup `44751f9`. Stop before Phase 04.
