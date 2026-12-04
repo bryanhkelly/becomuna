@@ -2660,6 +2660,9 @@ void test(
           );
           assert.equal(study.response.status, 201);
           const studyId = text(study.data, 'studyId');
+          // Allow the millisecond-resolution client clock to advance past the
+          // database's microsecond-resolution study start, as in WS-04.
+          await new Promise((resolve) => setTimeout(resolve, 20));
           const event = await client.POST(
             '/api/v1/study-sessions/{studyId}/activities',
             {
@@ -2673,7 +2676,11 @@ void test(
               },
             },
           );
-          assert.equal(event.response.status, 201);
+          assert.equal(
+            event.response.status,
+            201,
+            JSON.stringify(event.error),
+          );
           const completedActivity = await client.POST(
             '/api/v1/study-sessions/{studyId}/activities/{activityId}/completion',
             {
