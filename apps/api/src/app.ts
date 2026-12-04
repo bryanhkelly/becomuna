@@ -26,6 +26,7 @@ import { createIdentityService } from './modules/identity/service.js';
 import { registerOrganizationRoutes } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
+import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
 import { registerSisRoutes } from './modules/sis/routes.js';
@@ -199,6 +200,11 @@ export async function createApp(
             'Composed persona workspaces and audience-scoped dashboard content',
         },
         {
+          name: 'Launch',
+          description:
+            'Site launch readiness, qualification, requirements, and publication',
+        },
+        {
           name: 'Programs',
           description:
             'Programs, offerings, curriculum, deployment, and enrollment',
@@ -207,6 +213,11 @@ export async function createApp(
       components: {
         securitySchemes: {
           bearerAuth: { type: 'http', scheme: 'bearer' },
+          websitePreviewToken: {
+            type: 'apiKey',
+            in: 'header',
+            name: 'x-becomuna-preview-token',
+          },
         },
       },
     },
@@ -322,6 +333,7 @@ export async function createApp(
   registerCrmRoutes(app, database);
   registerProgramsRoutes(app, database);
   registerSurveyRoutes(app, database);
+  registerLaunchRoutes(app, database);
 
   return app;
 }

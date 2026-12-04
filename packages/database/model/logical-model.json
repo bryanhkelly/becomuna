@@ -12504,6 +12504,11 @@
             "disabled",
             "expired"
           ]
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "unique": [

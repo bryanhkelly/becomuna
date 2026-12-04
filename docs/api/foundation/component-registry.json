@@ -649,33 +649,73 @@
       "id": "BIZ-06",
       "name": "Task management",
       "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": null,
-      "promoted_from_tier": null,
-      "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/launch",
+      "public_contracts": [
+        "bounded launch tasks, dependencies, assignment, completion, readiness and history"
+      ],
+      "dependency_ids": ["AUTH-05"],
+      "consumers": [
+        "apps/api/src/modules/launch/routes.ts",
+        "docs/api/workstreams/ws-06/consumer-contract.md"
+      ],
+      "test_refs": ["apps/api/tests/integration/launch-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": "D",
+      "promotion_reason": "WS-06 activated scoped launch tasks with persistence, audit history, prerequisite control and negative evidence.",
+      "limitations": "This is bounded launch/task functionality, not a generic workflow engine.",
+      "activation": {
+        "workstream": "WS-06",
+        "reason": "Launch readiness requires durable scoped tasks, dependencies, assignment and history for WS-06, WS-07 and WS-08 consumers.",
+        "operation_ids": [
+          "createSiteLaunch",
+          "createLaunchTask",
+          "listLaunchTasks",
+          "addLaunchTaskDependency",
+          "completeLaunchTask",
+          "assignLaunchTask",
+          "listLaunchTaskHistory",
+          "getLaunchReadiness",
+          "getLaunchOverview"
+        ]
+      },
+      "evidence": {
+        "contains": "API-E2E-08 WS06 minimum launch journey"
+      }
     },
     {
       "id": "BIZ-07",
       "name": "Requirements and evidence",
       "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": null,
-      "promoted_from_tier": null,
-      "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/launch",
+      "public_contracts": [
+        "published requirement versions and evidence-backed site evaluations"
+      ],
+      "dependency_ids": ["AUTH-05", "BIZ-06"],
+      "consumers": [
+        "apps/api/src/modules/launch/routes.ts",
+        "docs/api/workstreams/ws-06/consumer-contract.md"
+      ],
+      "test_refs": ["apps/api/tests/integration/launch-workflows.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+      "verification_mode": "local-postgres",
+      "promoted_from_tier": "D",
+      "promotion_reason": "WS-06 activated immutable requirement versions, evidence pins and authorized site evaluations.",
+      "limitations": "Downstream WS-07 and WS-08 assurance remains consumer-specific.",
+      "activation": {
+        "workstream": "WS-06",
+        "reason": "Site readiness and downstream assurance require published requirement versions with evidence-backed evaluations.",
+        "operation_ids": [
+          "publishSiteRequirement",
+          "evaluateSiteRequirement",
+          "listSiteRequirementEvaluations"
+        ]
+      },
+      "evidence": {
+        "contains": "documentVersionIds: [IDS.documentVersion]"
+      }
     },
     {
       "id": "BIZ-08",
@@ -685,8 +725,20 @@
       "owner_path": "apps/api/src/modules/programs/service.ts",
       "public_contracts": ["offering publication and curriculum version pins"],
       "dependency_ids": ["AUTH-05", "BIZ-01"],
-      "consumers": ["apps/api/src/modules/programs/routes.ts"],
-      "test_refs": ["apps/api/tests/integration/programs-enrollment.test.ts"],
+      "consumers": [
+        "apps/api/src/modules/programs/routes.ts",
+        "apps/api/src/modules/launch/routes.ts"
+      ],
+      "test_refs": [
+        "apps/api/tests/integration/programs-enrollment.test.ts",
+        "apps/api/tests/integration/launch-workflows.test.ts"
+      ],
+      "activates_operations": [
+        "resolveWebsitePreview",
+        "resolvePublicWebsite",
+        "resolveWebsiteGoLink",
+        "captureWebsiteInterest"
+      ],
       "evidence_ref": "apps/api/tests/integration/programs-enrollment.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": "D",
@@ -694,7 +746,54 @@
       "limitations": "Paid entitlement issuance remains WS-08. Curriculum consent text, teacher guides, and marketplace publication stay deferred.",
       "evidence": {
         "contains": "WS02-01 noncredit workshop"
-      }
+      },
+      "operation_access": [
+        {
+          "operation_id": "resolveWebsitePreview",
+          "method": "get",
+          "path": "/api/v1/public/website-preview",
+          "mode": "purpose-token",
+          "workstream": "WS-06",
+          "policy": "Preview resolution requires a digest-matched, unrevoked, unexpired grant for one website revision; no bearer interchange is permitted.",
+          "security_scheme": "websitePreviewToken",
+          "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+          "positive": "assert.equal(previewRead.response.status, 200)",
+          "negative": "assert.equal(revokedPreview.response.status, 404)"
+        },
+        {
+          "operation_id": "resolvePublicWebsite",
+          "method": "get",
+          "path": "/api/v1/public/websites/{hostname}",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Public resolution returns only the active published snapshot for an active verified website domain; draft and withdrawn revisions are concealed.",
+          "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+          "positive": "assert.equal(publicWebsite.response.status, 200)",
+          "negative": "assert.equal(draftHidden.response.status, 404)"
+        },
+        {
+          "operation_id": "resolveWebsiteGoLink",
+          "method": "get",
+          "path": "/api/v1/go/{code}",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Go Link resolution is limited to relative destinations on actively published websites and rejects revoked or expired links without redirecting.",
+          "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+          "positive": "assert.equal(safeResolve.response.status, 200)",
+          "negative": "assert.equal(revokedResolve.response.status, 404)"
+        },
+        {
+          "operation_id": "captureWebsiteInterest",
+          "method": "post",
+          "path": "/api/v1/public/website-forms/{formId}/versions/{versionId}/submissions",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Audience capture requires an active published website form, owner-linked prospect, and current granted audience consent; rejected capture writes nothing.",
+          "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
+          "positive": "assert.equal(capture.response.status, 200)",
+          "negative": "assert.equal(deniedCapture.response.status, 422)"
+        }
+      ]
     },
     {
       "id": "PLAT-01",
