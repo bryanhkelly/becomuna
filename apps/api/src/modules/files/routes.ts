@@ -27,7 +27,7 @@ const receipt = {
   properties: {
     uploadId: uuidSchema,
     operationId: uuidSchema,
-    state: { type: 'string', enum: ['pending', 'verified'] },
+    state: { type: 'string', enum: ['pending', 'verified', 'cancelled', 'expired'] },
     expiresAt: { type: 'string', format: 'date-time' },
   },
 } as const;
@@ -145,6 +145,24 @@ export function registerFileUploadRoutes(
     },
     async (request) =>
       service.complete(
+        bearerCredential(request.headers.authorization),
+        request.params.operationId,
+        request.params.uploadId,
+      ),
+  );
+  app.post<{ Params: { operationId: string; uploadId: string } }>(
+    '/api/v1/operations/:operationId/files/uploads/:uploadId/cancel',
+    {
+      schema: {
+        operationId: 'cancelFileUpload',
+        tags: ['Files'],
+        security,
+        params,
+        response: { 200: receipt, ...errors },
+      },
+    },
+    async (request) =>
+      service.cancel(
         bearerCredential(request.headers.authorization),
         request.params.operationId,
         request.params.uploadId,
