@@ -60,7 +60,12 @@ const fileProperties = {
   recipientId: uuidSchema,
 } as const;
 
-const fileRequired = ['contentType', 'size', 'sha256', 'idempotencyKey'] as const;
+const fileRequired = [
+  'contentType',
+  'size',
+  'sha256',
+  'idempotencyKey',
+] as const;
 
 const uploadReceipt = {
   ...receipt,
