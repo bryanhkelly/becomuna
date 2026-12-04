@@ -1,0 +1,43 @@
+/**
+ * External transport only. The owner must authorize and persist the delivery
+ * intent before calling this boundary. Acceptance is not delivery.
+ */
+export interface EmailMessage {
+  from: string;
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+  deliveryId: string;
+  idempotencyKey: string;
+}
+
+export type EmailSubmission =
+  | { state: 'accepted'; provider: string; reference: string }
+  | {
+      state: 'rejected' | 'unconfirmed';
+      provider: string;
+      retryable: boolean;
+      stopBatch: boolean;
+    };
+
+export interface EmailProvider {
+  readonly name: string;
+  send(message: Readonly<EmailMessage>): Promise<EmailSubmission>;
+}
+
+/** An authenticated provider event; the owner still validates its association. */
+export interface EmailDeliveryEvent {
+  provider: string;
+  eventId: string;
+  reference: string;
+  deliveryId: string;
+  occurredAt: string;
+  state:
+    | 'accepted'
+    | 'delivered'
+    | 'bounced'
+    | 'complained'
+    | 'failed'
+    | 'suppressed';
+}

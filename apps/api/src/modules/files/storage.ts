@@ -28,6 +28,15 @@ export interface UploadTarget {
   expiresInSeconds: number;
 }
 
+/** Stable private storage contract; provider details stay in the adapter. */
+export interface FileStorage {
+  key(object: StoredObject): string;
+  createUpload(object: StoredObject, expiresInSeconds?: number): UploadTarget;
+  createDownload(object: StoredObject, expiresInSeconds?: number): string;
+  deleteAbandonedObject(object: StoredObject): Promise<void>;
+  verifyUpload(object: StoredObject): Promise<void>;
+}
+
 function objectKey(object: StoredObject): string {
   if (
     !uuid.test(object.organizationId) ||
@@ -68,7 +77,7 @@ export function createR2Storage(
   configuration: R2Credentials,
   request: typeof fetch = fetch,
   clock: () => Date = () => new Date(),
-) {
+): FileStorage {
   const config = { ...configuration };
   if (
     !/^[a-f0-9]{32}$/.test(config.accountId) ||

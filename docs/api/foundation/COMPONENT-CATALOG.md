@@ -30,7 +30,7 @@ Statuses were rechecked against `main` at `909cc11` (OpenAPI 265 operations, mig
 | BIZ-06, BIZ-07             | verified (D) | Activated by the WS-06 launch module and asserted by `launch-workflows.test.ts`; still bounded launch functionality, not a generic workflow engine.                                                      |
 | BIZ-08                     | verified (V) | Programs and launch publication pins; unchanged.                                                                                                                                                         |
 | PLAT-01 Notifications      | verified (D) | Scope is the notification feed and read state (`listMyNotifications`, `markMyNotificationRead`) plus booking-to-intent readback. Campaign, CRM and survey operations are not covered by this activation. |
-| PLAT-02 Email and SMS      | deferred     | No provider transport exists; external dependency.                                                                                                                                                       |
+| PLAT-02 Email and SMS      | deferred     | Resend adapter exists; authorized dispatch and receipt persistence remain deferred.                                                                                                                      |
 | PLAT-03 Files              | verified     | Shared private file contract verified for assignments, submissions, institutional evidence and curriculum delivery with controlled providers; live storage/scanner acceptance remains open.              |
 | PLAT-04 Background work    | deferred     | Delivery intent is durable rows only; no worker or scheduler is registered.                                                                                                                              |
 | PLAT-06 Geography, DATA-05 | deferred     | No HTTP route or service is registered; search and geography wait for a business consumer.                                                                                                               |
@@ -44,7 +44,7 @@ The shared context, error/receipt, collection and cursor mechanisms now have
 additional consumers recorded in the registry. Learning and guardian gradebook
 reads share one released-grade mapper. The communications, CRM and survey HTTP
 journeys passed the integrity-correction gate; this does not activate provider
-transport or a background worker. Files, scheduling composition, and the other
+dispatch or a background worker. Files, scheduling composition, and the other
 retained internal requirements are not complete. See
 [Phase 04 evidence](../phases/04-EVIDENCE.md). No tier or activation is promoted
 by this documentation reconciliation.
