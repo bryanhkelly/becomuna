@@ -871,7 +871,7 @@
       "verification_mode": null,
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "limitations": "Resend transport adapter and typed contract exist; authorized dispatch, durable receipt reconciliation and live provider acceptance remain deferred."
     },
     {
       "id": "PLAT-03",

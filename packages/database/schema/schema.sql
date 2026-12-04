@@ -28968,7 +28968,7 @@ $$;
 -- Canonical effective-dated operational staffing; never grants account authority.
 CREATE FUNCTION becomuna_auth.require_staff_placement_manager(
  p_session uuid,p_digest text,p_organization uuid,p_operation uuid
-) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE actor_id uuid; operation_ref uuid;
 BEGIN
  PERFORM becomuna_auth.require_workspace_operation(p_operation);
@@ -28981,14 +28981,14 @@ BEGIN
   RAISE EXCEPTION 'staff management not authorized' USING ERRCODE='insufficient_privilege';
  END IF;
  RETURN actor_id;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.require_staff_placement_manager(uuid,text,uuid,uuid)
  FROM PUBLIC,becomuna_app;
 
 CREATE FUNCTION becomuna_auth.instruction_place_operation_staff(
  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_assignment uuid,
  p_person uuid,p_role text,p_from timestamptz,p_to timestamptz
-) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE actor_id uuid; operation_ref uuid; prior staff_assignments%ROWTYPE;
 BEGIN
  actor_id:=becomuna_auth.require_staff_placement_manager(p_session,p_digest,p_organization,p_operation);
@@ -29025,13 +29025,13 @@ BEGIN
  VALUES(gen_random_uuid(),actor_id,operation_ref,'staff_placement_created','staff_assignment',p_assignment,
   clock_timestamp(),jsonb_build_object('personId',p_person,'role',p_role,'validFrom',p_from,'validTo',p_to),p_session);
  RETURN p_assignment;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.instruction_place_operation_staff(uuid,text,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_place_operation_staff(uuid,text,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz) TO becomuna_app;
 
 CREATE FUNCTION becomuna_auth.instruction_end_operation_staff(
  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_assignment uuid,p_to timestamptz
-) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE actor_id uuid; operation_ref uuid; prior staff_assignments%ROWTYPE;
 BEGIN
  actor_id:=becomuna_auth.require_staff_placement_manager(p_session,p_digest,p_organization,p_operation);
@@ -29068,7 +29068,7 @@ BEGIN
  VALUES(gen_random_uuid(),actor_id,operation_ref,'staff_placement_ended','staff_assignment',p_assignment,
   clock_timestamp(),jsonb_build_object('previousValidTo',prior.valid_to,'validTo',p_to),p_session);
  RETURN p_assignment;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.instruction_end_operation_staff(uuid,text,uuid,uuid,uuid,timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_end_operation_staff(uuid,text,uuid,uuid,uuid,timestamptz) TO becomuna_app;
 
@@ -29076,7 +29076,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_end_operation_staff(uuid,tex
 CREATE OR REPLACE FUNCTION becomuna_auth.instruction_assign_class_staff(
  p_session uuid,p_digest text,p_class uuid,p_person uuid,p_assignment uuid,
  p_role text,p_from timestamptz,p_to timestamptz,p_organization uuid,p_operation uuid
-) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE c classes%ROWTYPE; d deployments%ROWTYPE; prior class_staff_assignments%ROWTYPE;
 BEGIN
  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
@@ -29106,12 +29106,12 @@ BEGIN
  INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from,valid_to)
  VALUES(p_assignment,c.id,p_person,p_role,p_from,p_to);
  RETURN p_assignment;
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.instruction_assign_supervision_staff(
  p_session uuid,p_digest text,p_block uuid,p_assignment uuid,p_staff uuid,
  p_supervision_staff uuid,p_role text
-) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE actor_id uuid; b supervision_blocks%ROWTYPE; ev calendar_events%ROWTYPE;
  sa staff_assignments%ROWTYPE; prior supervision_staff%ROWTYPE;
 BEGIN
@@ -29139,7 +29139,7 @@ BEGIN
   id,block_id,person_id,role,staff_assignment_id,operation_id,assigned_by,assigned_at
  ) VALUES(p_supervision_staff,b.id,p_staff,p_role,p_assignment,b.operation_id,actor_id,clock_timestamp());
  RETURN p_supervision_staff;
-END $;
+END $$;
 
 -- forward/0028-campaign-message-versions.sql
 -- Authored plain-text campaign revisions. No provider dispatch is activated.

@@ -273,7 +273,7 @@
       "version": "0028-campaign-message-versions",
       "sql": "0028-campaign-message-versions.sql",
       "modelSha256": "3a60f5e3634bcbaa35d5101200a6f715014f0722025f59100716471932ab67a0",
-      "schemaSha256": "b63da339c14da1e08f40c8c64671e0f9e580687eafc288f968454abb8b697dee",
+      "schemaSha256": "b8704ec846e61bb9829ca22158b935094dd388d0cb623a7b76f1de06da5ff193",
       "artifact": "../forward/0028-campaign-message-versions.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0028-campaign-message-versions and recorded its artifact checksum",
