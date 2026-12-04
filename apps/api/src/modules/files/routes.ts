@@ -27,7 +27,10 @@ const receipt = {
   properties: {
     uploadId: uuidSchema,
     operationId: uuidSchema,
-    state: { type: 'string', enum: ['pending', 'verified', 'cancelled', 'expired'] },
+    state: {
+      type: 'string',
+      enum: ['pending', 'verified', 'cancelled', 'expired'],
+    },
     expiresAt: { type: 'string', format: 'date-time' },
   },
 } as const;
