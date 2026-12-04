@@ -50,7 +50,7 @@ jobs:
           npm run build -w @becomuna/api
           npm run contracts:generate
           npm run sdk:generate
-          npx prettier --write apps/api/src/modules/learning/repository.ts apps/api/src/modules/learning/service.ts apps/api/src/modules/learning/routes.ts
+          npx prettier --write apps/api/src/modules/learning/repository.ts apps/api/src/modules/learning/service.ts apps/api/src/modules/learning/routes.ts apps/api/tests/integration/organization-journeys.test.ts
           git diff --no-ext-diff
           git diff --exit-code
       - run: npm run lint
