@@ -2,6 +2,9 @@ import createClient, { type Middleware } from 'openapi-fetch';
 import type { paths } from './generated/schema.js';
 
 export type { paths } from './generated/schema.js';
+export * from './calendar.js';
+export * from './discovery.js';
+export * from './questionnaire.js';
 export {
   compactResourceId,
   decodeUuidPathParam,
