@@ -55,7 +55,9 @@ export function projectConsentStatus(
     head.policyRevision !== identity.policyRevision ||
     !Number.isFinite(recorded) ||
     recorded > at ||
-    (expires !== undefined && !Number.isFinite(expires))
+    !['granted', 'denied', 'revoked'].includes(head.decision) ||
+    (expires !== undefined &&
+      (!Number.isFinite(expires) || expires <= recorded))
   ) {
     return { status: 'unconfirmed', decisionId: null };
   }

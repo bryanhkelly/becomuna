@@ -64,6 +64,35 @@ void test('discovery keeps authorization, bounds and source status', async () =>
   );
 });
 
+void test('discovery ranks authorized hits and rejects normalized wildcards', async () => {
+  const client = createBecomunaClient({
+    baseUrl: 'https://example.org',
+    accessToken: () => 'synthetic',
+    fetch: () =>
+      Promise.resolve(
+        Response.json({
+          items: [
+            { id: 'one', name: 'Far North' },
+            { id: 'two', name: 'North Hall' },
+            { id: 'three', name: 'North' },
+          ],
+          nextCursor: null,
+        }),
+      ),
+  });
+  const input = {
+    organizationId: id,
+    query: 'North',
+    kinds: ['site' as const],
+  };
+  const result = await discoverWorkspace(client, input);
+  assert.deepEqual(
+    result.items.map((hit) => hit.id),
+    ['three', 'two', 'one'],
+  );
+  await assert.rejects(discoverWorkspace(client, { ...input, query: '％＿' }));
+});
+
 const questionnaire = {
   versionId: id,
   questions: [
@@ -150,6 +179,14 @@ void test('consent projection distinguishes expiry, scope and ambiguity', () => 
     decisionId: id,
   });
   assert.equal(
+    projectConsentStatus(
+      identity,
+      [{ ...head, expiresAt: head.recordedAt }],
+      asOf,
+    ).status,
+    'unconfirmed',
+  );
+  assert.equal(
     projectConsentStatus(identity, [head, head], asOf).status,
     'unconfirmed',
   );
@@ -185,6 +222,17 @@ void test('calendar export preserves UTC and escapes injected properties', () =>
   assert.ok(ics.replaceAll('\r\n ', '').includes('\\nATTENDEE:'));
   assert.throws(() =>
     exportCalendar({ ...input, occurrences: [occurrence, occurrence] }),
+  );
+  assert.throws(() =>
+    exportCalendar({
+      ...input,
+      occurrences: [
+        {
+          ...occurrence,
+          endsAt: new Date(occurrence.startsAt.getTime() + 100),
+        },
+      ],
+    }),
   );
 });
 

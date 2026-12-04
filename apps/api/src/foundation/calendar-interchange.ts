@@ -74,9 +74,11 @@ export function exportCalendar(input: Readonly<CalendarExport>): string {
       !uuidPattern.test(id) ||
       seen.has(id) ||
       !event.title.trim() ||
+      !['scheduled', 'cancelled', 'completed'].includes(event.state) ||
       !Number.isFinite(event.startsAt.getTime()) ||
       !Number.isFinite(event.endsAt.getTime()) ||
-      event.endsAt <= event.startsAt
+      event.endsAt <= event.startsAt ||
+      stamp(event.endsAt) <= stamp(event.startsAt)
     ) {
       throw new Error('Invalid calendar occurrence');
     }

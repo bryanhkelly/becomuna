@@ -39,6 +39,27 @@ function normalize(value: string): string {
   return value.normalize('NFKC').trim().toLowerCase();
 }
 
+const discoveryKinds: readonly DiscoveryKind[] = [
+  'person',
+  'operation',
+  'site',
+  'program',
+  'teaching_class',
+  'learning_class',
+];
+
+function relevance(title: string, query: string): number {
+  const value = normalize(title);
+  if (value === query) return 3;
+  if (value.startsWith(query)) return 2;
+  if (value.includes(query)) return 1;
+  return 0;
+}
+
+function compareText(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function project<T>(
   data: Page<T> | undefined,
   status: number,
@@ -139,23 +160,27 @@ export async function discoverWorkspace(
   input: DiscoveryQuery,
 ): Promise<DiscoveryResult> {
   const query = input.query.trim();
+  const normalizedQuery = normalize(query);
   const pages = input.maxPagesPerKind ?? 2;
   if (
     query.length < 2 ||
     query.length > 80 ||
-    /[%_\\]/.test(query) ||
+    normalizedQuery.length < 2 ||
+    normalizedQuery.length > 80 ||
+    /[%_\\\p{Cc}]/u.test(normalizedQuery) ||
     !Number.isInteger(pages) ||
     pages < 1 ||
     pages > 10 ||
     input.kinds.length < 1 ||
-    input.kinds.length > 6
+    input.kinds.length > discoveryKinds.length ||
+    input.kinds.some((kind) => !discoveryKinds.includes(kind))
   ) {
     throw new Error('Invalid discovery query');
   }
-  const criteria = { ...input, query };
+  const criteria = { ...input, query, kinds: [...input.kinds] };
   const items: DiscoveryHit[] = [];
   const sources: DiscoveryResult['sources'] = [];
-  for (const kind of new Set(input.kinds)) {
+  for (const kind of new Set(criteria.kinds)) {
     let cursor: string | null = null;
     let state: DiscoveryResult['sources'][number]['state'] = 'truncated';
     const seen = new Set<string>();
@@ -177,7 +202,7 @@ export async function discoverWorkspace(
       for (const hit of page.items) {
         if (
           kind === 'person' ||
-          normalize(hit.title).includes(normalize(query))
+          relevance(hit.title, normalizedQuery) > 0
         ) {
           candidates.set(hit.id, hit);
         }
@@ -194,5 +219,13 @@ export async function discoverWorkspace(
     sources.push({ kind, state });
   }
   if (input.signal?.aborted) throw new Error('Discovery cancelled');
+  items.sort(
+    (left, right) =>
+      relevance(right.title, normalizedQuery) -
+        relevance(left.title, normalizedQuery) ||
+      compareText(normalize(left.title), normalize(right.title)) ||
+      compareText(left.kind, right.kind) ||
+      compareText(left.id, right.id),
+  );
   return { items, sources };
 }
