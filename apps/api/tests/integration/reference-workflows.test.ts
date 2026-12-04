@@ -1746,6 +1746,127 @@ void test(
         assert.equal(after.response.status, 401);
         assert.equal(nullable({ releasedAt: null }, 'releasedAt'), null);
       });
+      await test('REF-07 resource recognition, meeting association, and scope', async () => {
+        const path = { organizationId: IDS.harbor };
+        const body = {
+          url: 'https://zoom.us/j/12345678901',
+          idempotencyKey: 'resource-reference-01',
+        };
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const registered = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources',
+          { params: { path }, body },
+        );
+        assert.equal(registered.response.status, 200);
+        const resourceId = registered.data?.resourceId;
+        const versionId = registered.data?.versionId;
+        assert.ok(resourceId && versionId);
+        const replay = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources',
+          { params: { path }, body },
+        );
+        assert.deepEqual(replay.data, registered.data);
+        const conflict = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources',
+          {
+            params: { path },
+            body: { ...body, url: 'https://zoom.us/j/12345678902' },
+          },
+        );
+        assert.equal(conflict.response.status, 409);
+        const protectedUrl = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources',
+          {
+            params: { path },
+            body: {
+              url: body.url + '?pwd=synthetic-secret',
+              idempotencyKey: 'protected-reference-01',
+            },
+          },
+        );
+        assert.equal(protectedUrl.response.status, 422);
+        assert.equal(
+          JSON.stringify(protectedUrl.error).includes('synthetic-secret'),
+          false,
+        );
+        const resourcePath = { ...path, resourceId };
+        const detail = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}',
+          { params: { path: resourcePath } },
+        );
+        assert.equal(detail.response.status, 200);
+        assert.equal(detail.data?.versionId, versionId);
+        assert.equal(detail.data?.provider, 'zoom');
+        assert.equal(detail.data?.access, 'unknown');
+        assert.equal(
+          Object.hasOwn(detail.data ?? {}, 'accessEnvelope'),
+          false,
+        );
+        const meeting = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/virtual-meetings',
+          {
+            params: { path: resourcePath },
+            body: { idempotencyKey: 'meeting-reference-01' },
+          },
+        );
+        assert.equal(meeting.response.status, 200);
+        const meetingId = meeting.data?.meetingId;
+        assert.ok(meetingId);
+        const eventId = 'f1000000-0000-4000-8000-000000000042';
+        const attachPath = { ...path, eventId };
+        const attachBody = {
+          meetingId,
+          versionId,
+          grantId: null,
+          idempotencyKey: 'association-reference-01',
+        };
+        const narrowed = await client.POST(
+          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
+          {
+            params: { path: attachPath },
+            headers: { 'x-becomuna-operation': IDS.harborOperation },
+            body: attachBody,
+          },
+        );
+        assert.equal(narrowed.response.status, 403);
+        const attached = await client.POST(
+          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
+          { params: { path: attachPath }, body: attachBody },
+        );
+        assert.equal(attached.response.status, 200);
+        assert.ok(attached.data?.associationId);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM event_virtual_meetings
+              WHERE event_id='${eventId}' AND meeting_id='${meetingId}'
+                AND resource_version_id='${versionId}'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM external_resource_versions
+              WHERE resource_id='${resourceId}' AND access_envelope IS NULL`,
+          ).trim(),
+          '1',
+        );
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const foreign = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}',
+          { params: { path: resourcePath } },
+        );
+        assert.equal(foreign.response.status, 404);
+        await signIn('learner-a');
+        const learner = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}',
+          { params: { path: resourcePath } },
+        );
+        assert.equal(learner.response.status, 404);
+      });
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {
