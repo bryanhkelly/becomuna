@@ -99,3 +99,37 @@ encoding changes or scan failure. The controlled storage test runs real
 FFmpeg and checks that infected or altered bytes cannot produce a derivative.
 This remains an internal processor: persistent derivative activation,
 publication authority, isolated worker and video/streaming are still open.
+
+## Geography database integrity candidate
+
+Inspected the authored model and the PostgreSQL 18 catalog on isolated
+`br-cool-salad-begljlym`, database `becomuna_v1`, without modifying
+persistent tables. The existing assignment-to-version composite FK protects
+same-area pins, but the declared positive interval invariant is not enforced
+and no exclusion constraint prevents duplicate overlapping memberships.
+The inspected database has no geographic assignments; this is catalog
+evidence, not a claim that production has no conflicts.
+
+An unallocated SQL candidate and disposable constraint scenario are under
+`packages/database/schema/closure/`. Equivalent constraints were executed
+on a transaction-local clone of the existing table on PostgreSQL 18 with
+`btree_gist` 1.8: four valid assignments retained, three open intervals;
+overlapping, empty and reversed intervals rejected. Adjacent intervals and
+parallel classification in different areas or sites succeeded. The clone
+was dropped at transaction end; foreign keys, actual source writes,
+concurrent clients and HTTP/SDK authorization are not certified by this
+probe. Preserve the nullable legacy version pin for unknown history; never
+invent a historic boundary.
+
+Coordinate model/compiler changes and the migration sequence with PR #47
+and WS-09A PR #45. A Census rolling vintage is not an immutable boundary
+release. The current area-kind enum also lacks census tracts. A reviewed
+source namespace, explicit tract classification, address snapshot/evidence,
+version pin, authorized assignment/replacement command and reporting
+effective-date semantics are still required. No live geocoding or primary
+migration was performed.
+
+Calendar verification exposed a personal-context mismatch: the learner
+schedule route accepts an authenticated personal actor without a workspace
+selection. The SDK now permits this context while requiring an organization
+when an operation or site is supplied. No server authority was widened.
