@@ -163,6 +163,20 @@ function fixture(scanner?: FileScanner) {
     },
   );
   const app = Fastify();
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ApiError) {
+      return reply.status(error.statusCode).send({
+        code: error.code,
+        message: error.message,
+        correlationId: request.id,
+      });
+    }
+    return reply.status(400).send({
+      code: 'invalid_request',
+      message: 'The request could not be validated.',
+      correlationId: request.id,
+    });
+  });
   registerFileUploadRoutes(app, database, storage, scanner);
   const headers = { authorization: `Bearer ${credential}` };
   const body = {
