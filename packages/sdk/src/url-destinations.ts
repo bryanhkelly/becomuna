@@ -79,6 +79,7 @@ export function buildNavigationLink(
               : '/site-website?siteId=' + id,
           );
       }
+      throw new Error('Unsupported site destination');
     }
     case 'class':
       return workspace('/class/' + compactResourceId(destination.classId));
