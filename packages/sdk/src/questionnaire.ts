@@ -194,3 +194,72 @@ export function projectQuestionnaire(
     complete: answers.length > 0 && !fields.some((field) => field.issue),
   };
 }
+
+type SurveySubmissionBody =
+  paths['/api/v1/survey-campaigns/{campaignId}/invitations/{invitationId}/responses']['post']['requestBody']['content']['application/json'];
+
+export interface SurveySubmissionIdentity {
+  invitationId: string;
+  campaignId: string;
+  versionId: string;
+  id: string;
+  receiptKey: string;
+  confidentialConsentId?: string | null;
+}
+
+export interface PreparedSurveySubmission {
+  path: { campaignId: string; invitationId: string };
+  body: SurveySubmissionBody;
+}
+
+const uuidPattern =
+  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/** Build the canonical submission from the pinned invitation, not a stale
+ * rendered projection. Retain caller-supplied response and receipt identities
+ * for exact retries. The server owns eligibility, consent and redemption.
+ */
+export function prepareSurveySubmission(
+  form: InvitationForm,
+  identity: Readonly<SurveySubmissionIdentity>,
+  draft: Readonly<Record<string, unknown>>,
+): PreparedSurveySubmission {
+  if (
+    form.invitationId !== identity.invitationId ||
+    form.campaignId !== identity.campaignId ||
+    form.versionId !== identity.versionId ||
+    ![
+      identity.invitationId,
+      identity.campaignId,
+      identity.versionId,
+      identity.id,
+      identity.receiptKey,
+    ].every((id) => uuidPattern.test(id))
+  ) {
+    throw new Error('Survey invitation changed');
+  }
+  const consentId = identity.confidentialConsentId;
+  if (
+    form.mode === 'confidential'
+      ? !consentId || !uuidPattern.test(consentId)
+      : consentId != null
+  ) {
+    throw new Error('Survey consent selection invalid');
+  }
+  const projection = projectQuestionnaire(form, draft);
+  if (!projection.complete) {
+    throw new Error('Survey answers incomplete or invalid');
+  }
+  return {
+    path: {
+      campaignId: identity.campaignId,
+      invitationId: identity.invitationId,
+    },
+    body: {
+      id: identity.id,
+      receiptKey: identity.receiptKey,
+      answers: projection.answers,
+      ...(consentId ? { confidentialConsentId: consentId } : {}),
+    },
+  };
+}

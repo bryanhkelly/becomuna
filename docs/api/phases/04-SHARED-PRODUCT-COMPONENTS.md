@@ -83,3 +83,11 @@ calendar synchronization. Reference workflow tests cover authorized learner
 export and denial of unrelated Class access; acceptance requires a green
 canonical verification run. The registry's deferred provider and server
 activation entries remain unchanged.
+
+The SDK now prepares the generated survey submission request from the pinned
+invitation, expected campaign/version and validated draft. It excludes hidden
+answers, retains explicit response and receipt identities for retry, and
+requires a confidential consent selection only for confidential surveys.
+The existing WS-07 integration journey submits this prepared request and
+independently checks response/answer persistence and replay. No alternate
+response store or client-side authority is introduced.

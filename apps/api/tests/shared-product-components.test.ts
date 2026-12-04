@@ -6,6 +6,7 @@ import {
   discoverWorkspace,
   exportCalendar,
   exportClassCalendar,
+  prepareSurveySubmission,
   projectQuestionnaire,
 } from '../../../packages/sdk/src/index.js';
 import { projectConsentStatus } from '../src/foundation/consent-privacy.js';
@@ -384,4 +385,60 @@ void test('Class calendar uses authorized schedule and fails on a denied page', 
   await assert.rejects(exportClassCalendar(options, query), {
     message: 'Calendar export unavailable',
   });
+});
+
+void test('survey submission pins invitation and version and excludes hidden answers', () => {
+  const form = {
+    ...questionnaire,
+    invitationId: id,
+    campaignId: other,
+    mode: 'identified' as const,
+    state: 'issued' as const,
+  };
+  const identity = {
+    invitationId: id,
+    campaignId: other,
+    versionId: id,
+    id,
+    receiptKey: other,
+  };
+  const draft = { format: ['online'], reason: 'hidden', available: false };
+  const prepared = prepareSurveySubmission(form, identity, draft);
+  assert.deepEqual(prepared.body.answers, [
+    { questionId: 'format', value: ['online'] },
+    { questionId: 'available', value: false },
+  ]);
+  assert.equal(prepared.body.receiptKey, other);
+  assert.deepEqual(
+    prepareSurveySubmission({ ...form, state: 'redeemed' }, identity, draft),
+    prepared,
+  );
+  assert.throws(() =>
+    prepareSurveySubmission(form, { ...identity, versionId: other }, draft),
+  );
+  assert.throws(() =>
+    prepareSurveySubmission(form, identity, { format: ['onsite'] }),
+  );
+  assert.throws(() =>
+    prepareSurveySubmission(
+      { ...form, mode: 'confidential' },
+      identity,
+      draft,
+    ),
+  );
+  assert.equal(
+    prepareSurveySubmission(
+      { ...form, mode: 'confidential' },
+      { ...identity, confidentialConsentId: other },
+      draft,
+    ).body.confidentialConsentId,
+    other,
+  );
+  assert.throws(() =>
+    prepareSurveySubmission(
+      form,
+      { ...identity, confidentialConsentId: other },
+      draft,
+    ),
+  );
 });
