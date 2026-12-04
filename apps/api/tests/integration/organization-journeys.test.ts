@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws01';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -250,6 +252,28 @@ void test(
       response.end();
     });
     const jwksPort = await listen(jwks);
+    const curriculumBytes = Buffer.from('Synthetic evidence practice guide');
+    const curriculumDigest = createHash('sha256')
+      .update(curriculumBytes)
+      .digest('hex');
+    const fileStorage = createR2Storage(
+      {
+        accountId: 'a'.repeat(32),
+        bucket: 'test-private',
+        accessKeyId: 'test-key',
+        secretAccessKey: 'test-secret',
+        namespace: 'isolated-test',
+      },
+      () =>
+        Promise.resolve(
+          new Response(new Uint8Array(curriculumBytes), {
+            headers: {
+              'Content-Length': String(curriculumBytes.length),
+              'Content-Type': 'application/pdf',
+            },
+          }),
+        ),
+    );
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -263,6 +287,18 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
+      {
+        fileStorage,
+        fileScanner: {
+          scan: (object) =>
+            Promise.resolve({
+              provider: 'fixture-scanner',
+              reference: 'fixture-permanent-curriculum-receipt',
+              sha256: object.sha256,
+              verdict: 'clean',
+            }),
+        },
+      },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
@@ -2200,6 +2236,39 @@ void test(
         );
         // Use the same enrolled learner for curriculum and completion.
         await signIn('permanent-registrar', harbor);
+        const upload = await client.POST('/api/v1/files/uploads', {
+          body: {
+            operationId: body.operationId,
+            contentType: 'application/pdf',
+            size: curriculumBytes.length,
+            sha256: curriculumDigest,
+            idempotencyKey: 'ecosystem-intro-upload',
+          },
+        });
+        assert.equal(upload.response.status, 200);
+        const uploadId = text(upload.data, 'uploadId');
+        const uploadParams = {
+          path: { operationId: body.operationId, uploadId },
+        };
+        const uploaded = await client.POST(
+          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+          { params: uploadParams },
+        );
+        assert.equal(uploaded.response.status, 200);
+        const activated = await client.POST(
+          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+          { params: uploadParams },
+        );
+        assert.equal(activated.response.status, 200);
+        const assetId = text(activated.data, 'assetId');
+        const rights = await client.POST('/api/v1/curriculum/rights', {
+          body: {
+            operationId: body.operationId,
+            assetId,
+            idempotencyKey: 'ecosystem-intro-rights',
+          },
+        });
+        assert.equal(rights.response.status, 200);
         const draft = await client.POST('/api/v1/curriculum/drafts', {
           body: {
             operationId: body.operationId,
@@ -2213,7 +2282,7 @@ void test(
                   {
                     title: 'Evidence and claims',
                     activities: [
-                      { title: 'Evidence practice', kind: 'reading' },
+                      { title: 'Evidence practice', kind: 'reading', assetId },
                     ],
                   },
                 ],
