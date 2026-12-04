@@ -21,5 +21,7 @@ Additional required regressions:
 - Generated contract and SDK drift checks.
 
 Only the local PostgreSQL 19 disposable run is complete in this workstream
-branch. CI must repeat on the repository's PostgreSQL 18 service. No Neon
-primary, production or live-identity action was performed.
+branch. PR [#16](https://github.com/bryanhkelly/becomuna/pull/16) repeated it on
+the repository's PostgreSQL 18 CI service in verify run
+[47265740998](https://github.com/bryanhkelly/becomuna/actions/runs/47265740998).
+No Neon primary, production or live-identity action was performed.

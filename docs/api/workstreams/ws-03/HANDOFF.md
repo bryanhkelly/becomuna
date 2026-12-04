@@ -3,7 +3,7 @@
 ## Ownership
 
 Branch: `copilot/ws-03`, based on `origin/main` at
-`d30335411b6b3e44f0a4560c4f9edc4abf3f3ac4`. The work is intentionally one
+`d3033542ad4a4992def99d8b121587d2ce1aef74`. The work is intentionally one
 cohesive instruction workstream. WS-03 retains native Class staffing,
 scheduling, actual instructional delivery, participation, room facilitation,
 operational presence, device and pickup evidence. WS-05 retains official daily
@@ -49,6 +49,15 @@ The test executes:
 The API process returns no pairing secret. The persisted run has both
 `pairing_digest` and `pairing_expires_at` cleared after finish.
 
+Pull request [#16](https://github.com/bryanhkelly/becomuna/pull/16), exact
+head `52c881961d8682f4cede705603f5e58fdc9ab667`, passed verify run
+[47265740998](https://github.com/bryanhkelly/becomuna/actions/runs/47265740998).
+That PostgreSQL 18 run includes formatting, schema creation/scenarios/races,
+fresh and upgrade equivalence, generated contract/SDK checks, unit and
+authenticated integration tests, architecture, foundation acceptance and
+smoke. It also covers the exact 18 inherited formatting files repaired by the
+second commit.
+
 ## Verification still required on combined CI
 
 - Repeat the SDK integration and reference suites on the exact merged revision
@@ -77,10 +86,10 @@ The API process returns no pairing secret. The persisted run has both
 
 ## Remaining blockers
 
-- `WS03-VERIFY-01` — owner integration coordinator. Exact PostgreSQL 18 CI and
-  combined-main execution are not available in this local branch context.
-  Affected scope: release acceptance. Work continued through a complete local
-  SDK and independent SQL run. Remaining: merged-tree CI.
+- `WS03-VERIFY-01` — owner integration coordinator. Exact PostgreSQL 18 PR CI
+  passed. Affected scope: merged-tree release acceptance. Remaining: rerun the
+  coordinator check after combined-main merge; do not treat PR-head evidence as
+  post-merge evidence.
 - `WS03-NEON-01` — owner integration coordinator. Approved isolated Neon
   credentials and branch are not available. Affected scope: live runtime HTTP
   replay. Work continued through the disposable local equivalent. Remaining:
