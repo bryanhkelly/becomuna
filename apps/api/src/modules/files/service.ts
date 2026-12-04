@@ -254,6 +254,82 @@ export function createFileUploadService(
       );
     },
 
+    async createDocumentVersion(
+      credential: string,
+      operationId: string,
+      input: {
+        uploadId: string;
+        documentId?: string;
+        title: string;
+        expectedRevision: number;
+        idempotencyKey: string;
+      },
+    ) {
+      const operation = operationId.toLowerCase();
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperationWorkspace(principal, operation);
+          if (
+            !/^[A-Za-z0-9._:-]{8,128}$/.test(input.idempotencyKey) ||
+            !Number.isSafeInteger(input.expectedRevision) ||
+            input.expectedRevision < 0 ||
+            input.expectedRevision >= 2147483647 ||
+            (!input.documentId && input.expectedRevision !== 0) ||
+            !input.title.trim() ||
+            input.title.trim().length > 200
+          ) {
+            throw new ApiError(
+              400,
+              'invalid_request',
+              'Invalid document declaration.',
+            );
+          }
+          const identity = [
+            principal.actorPersonId,
+            operation,
+            input.idempotencyKey,
+          ];
+          const documentId =
+            input.documentId?.toLowerCase() ??
+            deterministicId(['uploaded-document', ...identity]);
+          const versionId = deterministicId([
+            'uploaded-document-version',
+            ...identity,
+          ]);
+          const result = await sql.query<{
+            document_id: string;
+            version_id: string;
+            revision: number;
+          }>(
+            `SELECT document_id, version_id, revision
+             FROM becomuna_auth.create_uploaded_document_version(
+               $1,$2,$3,$4,$5,$6,$7,$8
+             )`,
+            [
+              principal.sessionId,
+              principal.digest,
+              operation,
+              input.uploadId,
+              documentId,
+              versionId,
+              input.title,
+              input.expectedRevision,
+            ],
+          );
+          const version = requireVisibleResult(result.rows);
+          return {
+            documentId: version.document_id,
+            versionId: version.version_id,
+            revision: version.revision,
+          };
+        },
+      );
+    },
+
     async status(credential: string, operationId: string, uploadId: string) {
       return receipt(await inspect(credential, operationId, uploadId));
     },
