@@ -16,7 +16,16 @@ claimed.
 - Application and generated OpenAPI/SDK contain 12 canonical file operations.
   Authenticated learning journeys passed with controlled storage and scanner
   providers, including persisted assignment and submission attachment readback.
-- The next unused migration number is 0021. Preserve all applied artifacts.
+- PR #24 merged at `455e917` after verification run 47349229505 passed.
+- Migration `0021-curriculum-file-delivery` applied to primary at
+  14:04:11 UTC on December 4, 2026. All 21 manifest ledger rows match;
+  the new authorization function definition and execution grants match the
+  isolated Neon branch. Artifact SHA-256:
+  `6a08e8a161cb7be5356a8efaf3e8be5a9f950429d25c45092185c380fed43245`.
+- The authenticated institutional evidence and curriculum upload, publication,
+  adoption and download journeys passed. The 13th file operation authorizes
+  enrolled learners against the exact activity, manifest, rights and withdrawal.
+- The next unused migration number is 0022. Preserve all applied artifacts.
 
 ## Runtime composition
 
@@ -36,9 +45,9 @@ before production activation. Do not substitute synthetic clearance.
 No live R2 write, live scanner clearance or maintenance worker execution
 was verified. Retention and legal hold policy, activated asset deletion,
 late-in-flight upload reconciliation, dedicated maintenance authority and
-approved worker composition remain unresolved. Curriculum assets,
-institutional evidence and brand assets require independent canonical
-consumer acceptance. Keep maintenance functions unavailable to ordinary
+approved worker composition remain unresolved. Brand and website media
+require independent canonical consumer acceptance. Legacy catalog asset
+registrations are not verified private uploads. Keep maintenance functions unavailable to ordinary
 application sessions until dedicated authority is approved.
 
 See CONSUMER-CONTRACTS.md and the component registry for the verified
