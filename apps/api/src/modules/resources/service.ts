@@ -2,8 +2,8 @@ import type { Database } from '../../foundation/database.js';
 import {
   classInWorkspace,
   requireCommandAttribution,
-  requireWorkspaceSelection,
   requireOrganizationLevelSelection,
+  requireWorkspaceSelection,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -12,7 +12,12 @@ import {
   requireMutationReceipt,
   requireVisibleResult,
 } from '../../foundation/errors.js';
-import { decodeCursor, instant, limitOf, pageOf } from '../../foundation/http.js';
+import {
+  decodeCursor,
+  instant,
+  limitOf,
+  pageOf,
+} from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   openResourceAccess,
@@ -68,6 +73,47 @@ export function prepareResourceRegistration(
       access.keys,
     ),
   };
+}
+
+export function prepareMeetingLaunch(
+  row: {
+    owner_id: string;
+    resource_id: string;
+    version_id: string;
+    provider: string;
+    canonical_url: string;
+    access_envelope: string | null;
+  },
+  accessKeys?: ResourceAccessKeys,
+): string {
+  try {
+    if (row.access_envelope && !accessKeys) {
+      throw new Error('Protected access unavailable');
+    }
+    const url =
+      row.access_envelope && accessKeys
+        ? openResourceAccess(
+            row.access_envelope,
+            {
+              organizationId: row.owner_id,
+              resourceId: row.resource_id,
+              versionId: row.version_id,
+            },
+            accessKeys,
+          )
+        : row.canonical_url;
+    const { descriptor } = resolveResourceUrl(url);
+    if (
+      descriptor.kind !== 'meeting' ||
+      descriptor.provider !== row.provider ||
+      descriptor.canonicalUrl !== row.canonical_url
+    ) {
+      throw new Error('Meeting destination unavailable');
+    }
+    return url;
+  } catch {
+    throw new ApiError(503, 'unavailable', 'Meeting access is unavailable.');
+  }
 }
 
 export function createResourceService(
@@ -313,38 +359,7 @@ export function createResourceService(
               )
             ).rows,
           );
-          let url: string;
-          try {
-            if (row.access_envelope && !accessKeys) {
-              throw new Error('Protected access unavailable');
-            }
-            url =
-              row.access_envelope && accessKeys
-                ? openResourceAccess(
-                    row.access_envelope,
-                    {
-                      organizationId: row.owner_id,
-                      resourceId: row.resource_id,
-                      versionId: row.version_id,
-                    },
-                    accessKeys,
-                  )
-                : row.canonical_url;
-            const { descriptor } = resolveResourceUrl(url);
-            if (
-              descriptor.kind !== 'meeting' ||
-              descriptor.provider !== row.provider ||
-              descriptor.canonicalUrl !== row.canonical_url
-            ) {
-              throw new Error('Meeting destination unavailable');
-            }
-          } catch {
-            throw new ApiError(
-              503,
-              'unavailable',
-              'Meeting access is unavailable.',
-            );
-          }
+          const url = prepareMeetingLaunch(row, accessKeys);
           return {
             occurrenceId,
             meetingId: row.meeting_id,
