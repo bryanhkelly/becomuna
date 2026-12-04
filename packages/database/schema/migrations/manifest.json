@@ -258,6 +258,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0026-campaign-eligibility-alignment and recorded its artifact checksum",
       "skippedMessage": "skipped 0026-campaign-eligibility-alignment; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0027-campaign-message-versions",
+      "sql": "0027-campaign-message-versions.sql",
+      "modelSha256": "3a60f5e3634bcbaa35d5101200a6f715014f0722025f59100716471932ab67a0",
+      "schemaSha256": "e07db112d65e937e47c1552d774dcd1116287c20e8f9fac1a72015e797844466",
+      "artifact": "../forward/0027-campaign-message-versions.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0027-campaign-message-versions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0027-campaign-message-versions; recorded checksum matches the forward artifact"
     }
   ]
 }

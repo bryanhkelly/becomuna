@@ -12756,6 +12756,94 @@
         }
       ]
     },
+    "campaign_message_versions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Immutable campaign message revisions and scheduled publication pin",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "campaign_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "campaigns.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "author_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "subject",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "body_text",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "published_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [],
+      "unique": [
+        [
+          "campaign_id",
+          "revision"
+        ]
+      ],
+      "index_candidates": [
+        "author_id"
+      ],
+      "verbs": "Append draft revisions; pin latest revision atomically at scheduling; restricted owner read.",
+      "history": "Immutable content and author; published timestamp is set once by schedule command.",
+      "security": "Deny direct application access; organization-scoped restricted commands only.",
+      "structured_constraints": [
+        {
+          "name": "campaign_message_versions_revision_check",
+          "kind": "check",
+          "expression": "revision > 0"
+        },
+        {
+          "name": "campaign_message_versions_subject_check",
+          "kind": "check",
+          "expression": "length(btrim(subject)) BETWEEN 1 AND 200 AND subject !~ '[[:cntrl:]]'"
+        },
+        {
+          "name": "campaign_message_versions_body_check",
+          "kind": "check",
+          "expression": "length(btrim(body_text)) BETWEEN 1 AND 20000"
+        },
+        {
+          "name": "campaign_message_versions_one_published",
+          "kind": "partial_unique",
+          "columns": [
+            "campaign_id"
+          ],
+          "predicate": "published_at IS NOT NULL"
+        }
+      ]
+    },
     "campaign_lists": {
       "domain": "05 Websites CRM launch",
       "meaning": "Reusable contact audience",
@@ -32854,6 +32942,7 @@
     "daily_attendance_presence_pins": "module",
     "supervision_duty_eligibility_pins": "module",
     "file_upload_intents": "module",
-    "assignment_revision_assets": "module"
+    "assignment_revision_assets": "module",
+    "campaign_message_versions": "module"
   }
 }
