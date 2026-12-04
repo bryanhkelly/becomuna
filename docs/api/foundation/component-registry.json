@@ -403,17 +403,23 @@
       "id": "DATA-02",
       "name": "Filtering and sorting",
       "tier": "V",
-      "status": "implemented",
+      "status": "verified",
       "owner_path": "apps/api/src/modules",
       "public_contracts": ["allowlisted query parameters only"],
       "dependency_ids": ["DATA-01"],
-      "consumers": ["apps/api/src/modules/learning/routes.ts"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": "local",
+      "consumers": [
+        "apps/api/src/modules/organization/routes.ts",
+        "apps/api/src/modules/learning/routes.ts"
+      ],
+      "test_refs": ["apps/api/tests/integration/organization-journeys.test.ts"],
+      "evidence_ref": "apps/api/tests/integration/organization-journeys.test.ts",
+      "verification_mode": "disposable-postgres",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Only published query parameters are accepted. There is no general filter language."
+      "limitations": "Verified directory name and role filters, stable assignment-ID ordering, cursor continuation, invalid cursors and scope exclusion; tag-filtered records are also exercised. Other domain filters require their own evidence. No arbitrary sort or filter language.",
+      "evidence": {
+        "contains": "DATA-02: deterministic filtered pages preserve registrar scope."
+      }
     },
     {
       "id": "DATA-03",
