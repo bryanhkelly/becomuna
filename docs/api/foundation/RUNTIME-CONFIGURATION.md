@@ -15,3 +15,14 @@
 Empty strings are treated as unset. Logs redact `authorization`, `cookie`, and `idToken`. The readiness body does not include the connection string.
 
 The isolated test issuer in the integration harness is not a production value. A live provider, when approved, changes these three OIDC variables and no verification code.
+
+## Email transport (not activated)
+
+The communications module provides a typed email transport and a Resend adapter.
+`EMAIL_PROVIDER=resend` selects it; `RESEND_API_KEY` supplies the credential.
+An absent configuration returns no transport and incomplete or unsupported
+configuration fails closed. A provider receipt means acceptance, not delivery.
+The adapter is not wired to an authorized delivery worker yet; no live email
+is sent by configuring these variables alone. Never log credentials or message
+content. The owner must persist the immutable intent, select and pin the
+provider, recheck eligibility and reconcile uncertain outcomes before retrying.
