@@ -347,7 +347,14 @@ export async function createApp(
   registerCrmRoutes(app, database);
   registerProgramsRoutes(app, database);
   registerSurveyRoutes(app, database);
-  registerLaunchRoutes(app, database, fileStorage?.createDownload);
+  registerLaunchRoutes(
+    app,
+    database,
+    fileStorage
+      ? (object, expiresInSeconds) =>
+          fileStorage.createDownload(object, expiresInSeconds)
+      : undefined,
+  );
 
   return app;
 }
