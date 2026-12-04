@@ -256,6 +256,7 @@ void test(
     const curriculumDigest = createHash('sha256')
       .update(curriculumBytes)
       .digest('hex');
+    let fixtureUploadBytes = curriculumBytes;
     const fileStorage = createR2Storage(
       {
         accountId: 'a'.repeat(32),
@@ -266,9 +267,9 @@ void test(
       },
       () =>
         Promise.resolve(
-          new Response(new Uint8Array(curriculumBytes), {
+          new Response(new Uint8Array(fixtureUploadBytes), {
             headers: {
-              'Content-Length': String(curriculumBytes.length),
+              'Content-Length': String(fixtureUploadBytes.length),
               'Content-Type': 'application/pdf',
             },
           }),
@@ -2223,6 +2224,11 @@ void test(
         });
         assert.equal(placed.response.status, 200);
         const classId = text(placed.data, 'classId');
+        assert.equal(
+          read(`SELECT count(*) FROM entity_refs
+            WHERE kind='class' AND class_id='${classId}'`),
+          '1',
+        );
         const registration = await client.POST(
           '/api/v1/classes/{classId}/registration',
           {
@@ -2541,6 +2547,257 @@ void test(
             (SELECT count(*) FROM evaluation_revisions v JOIN evaluations e ON e.id=v.evaluation_id
               WHERE e.class_enrollment_id='${enrollmentId}')`),
           '1|0',
+        );
+        // Institutional duty is attested by the manager against a separately
+        // uploaded, activated and immutable operation-owned policy document.
+        await signIn('permanent-registrar', harbor);
+        const policyBytes = Buffer.from(
+          'Synthetic institution policy: assigned teachers may review and grade the learner evidence for their assigned workshop under manager-authorized, time-limited access.',
+        );
+        fixtureUploadBytes = policyBytes;
+        const policyUpload = await client.POST('/api/v1/files/uploads', {
+          body: {
+            operationId: body.operationId,
+            contentType: 'application/pdf',
+            size: policyBytes.length,
+            sha256: createHash('sha256').update(policyBytes).digest('hex'),
+            idempotencyKey: 'ecosystem-gradebook-policy-upload',
+          },
+        });
+        assert.equal(policyUpload.response.status, 200);
+        const policyUploadId = text(policyUpload.data, 'uploadId');
+        const policyUploadParams = {
+          path: { operationId: body.operationId, uploadId: policyUploadId },
+        };
+        const policyVerified = await client.POST(
+          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+          { params: policyUploadParams },
+        );
+        assert.equal(policyVerified.response.status, 200);
+        const policyActivated = await client.POST(
+          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+          { params: policyUploadParams },
+        );
+        assert.equal(policyActivated.response.status, 200);
+        fixtureUploadBytes = curriculumBytes;
+        const policyDocument = await client.POST(
+          '/api/v1/operations/{operationId}/files/documents/versions',
+          {
+            params: { path: { operationId: body.operationId } },
+            body: {
+              uploadId: policyUploadId,
+              title: 'Synthetic institutional gradebook authority policy',
+              expectedRevision: 0,
+              idempotencyKey: 'ecosystem-gradebook-policy-version',
+            },
+          },
+        );
+        assert.equal(
+          policyDocument.response.status,
+          200,
+          JSON.stringify(policyDocument.error),
+        );
+        const evidenceVersionId = text(policyDocument.data, 'versionId');
+        const grantPath =
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/learner-gradebook-grants';
+        const revokePath =
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/learner-gradebook-grants/{grantId}/revocation';
+        const grantBody = {
+          classEnrollmentId: enrollmentId,
+          granteeId: teacherId,
+          roleAssignmentId: '10000006-0000-4000-8000-000000001003',
+          permission: 'write_gradebook' as const,
+          evidenceVersionId,
+          validTo: new Date(Date.now() + 86400000).toISOString(),
+          attestation:
+            'The institution authorizes this assigned teacher to grade this learner under the attached verified policy.',
+          idempotencyKey: 'ecosystem-teacher-gradebook-grant',
+        };
+        await signIn('permanent-teacher', harbor);
+        const unauthorizedGrant = await client.POST(grantPath, {
+          params: { path: placementPath },
+          body: grantBody,
+        });
+        assert.equal(unauthorizedGrant.response.status, 403);
+        await signIn('permanent-admin', harbor);
+        const missingEvidence = await client.POST(grantPath, {
+          params: { path: placementPath },
+          headers,
+          body: {
+            ...grantBody,
+            evidenceVersionId: '1000000f-0000-4000-8000-000000001003',
+          },
+        });
+        assert.equal(
+          missingEvidence.response.status,
+          404,
+          JSON.stringify(missingEvidence.error),
+        );
+        const wrongRole = await client.POST(grantPath, {
+          params: { path: placementPath },
+          headers,
+          body: {
+            ...grantBody,
+            roleAssignmentId: '10000006-0000-4000-8000-000000001001',
+          },
+        });
+        assert.ok([403, 404].includes(wrongRole.response.status));
+        const foreignGrant = await client.POST(grantPath, {
+          params: {
+            path: {
+              organizationId: `${orgPrefix}14`,
+              operationId: '10000000-0000-4000-8000-000000003002',
+            },
+          },
+          headers,
+          body: grantBody,
+        });
+        assert.ok([403, 404].includes(foreignGrant.response.status));
+        const expiredGrant = await client.POST(grantPath, {
+          params: { path: placementPath },
+          headers,
+          body: { ...grantBody, validTo: startsAt },
+        });
+        assert.equal(expiredGrant.response.status, 422);
+        const granted = await client.POST(grantPath, {
+          params: { path: placementPath },
+          headers,
+          body: grantBody,
+        });
+        assert.equal(
+          granted.response.status,
+          200,
+          JSON.stringify(granted.error),
+        );
+        const grantId = text(granted.data, 'grantId');
+        const replayedGrant = await client.POST(grantPath, {
+          params: { path: placementPath },
+          headers,
+          body: grantBody,
+        });
+        assert.deepEqual(replayedGrant.data, granted.data);
+        const changedGrant = await client.POST(grantPath, {
+          params: { path: placementPath },
+          headers,
+          body: {
+            ...grantBody,
+            attestation:
+              'Changed institutional attestation must not be accepted.',
+          },
+        });
+        assert.equal(changedGrant.response.status, 409);
+        await signIn('permanent-teacher', harbor);
+        const gradeParams = { path: { submissionId } };
+        const grade = await client.POST(
+          '/api/v1/submissions/{submissionId}/grades',
+          {
+            params: gradeParams,
+            body: {
+              points: '8',
+              feedback: 'Evidence reviewed.',
+              expectedHead: 0,
+              idempotencyKey: 'ecosystem-grade-first',
+            },
+          },
+        );
+        assert.equal(grade.response.status, 200, JSON.stringify(grade.error));
+        const staleGrade = await client.POST(
+          '/api/v1/submissions/{submissionId}/grades',
+          {
+            params: gradeParams,
+            body: {
+              points: '9',
+              feedback: 'Stale revision.',
+              expectedHead: 0,
+              idempotencyKey: 'ecosystem-grade-stale',
+            },
+          },
+        );
+        assert.equal(staleGrade.response.status, 409);
+        const correctedGrade = await client.POST(
+          '/api/v1/submissions/{submissionId}/grades',
+          {
+            params: gradeParams,
+            body: {
+              points: '9',
+              feedback: 'Clear supporting evidence.',
+              reason: 'Review of the supporting explanation.',
+              expectedHead: 1,
+              idempotencyKey: 'ecosystem-grade-corrected',
+            },
+          },
+        );
+        assert.equal(
+          correctedGrade.response.status,
+          200,
+          JSON.stringify(correctedGrade.error),
+        );
+        const gradeRevisionId = text(correctedGrade.data, 'revisionId');
+        await signIn('permanent-learner', harbor);
+        const hiddenGrade = await client.GET(
+          '/api/v1/classes/{classId}/gradebook',
+          {
+            params: { path: { classId } },
+          },
+        );
+        assert.equal(hiddenGrade.response.status, 200);
+        assert.equal(hiddenGrade.data?.items.length, 0);
+        await signIn('permanent-teacher', harbor);
+        const releasedGrade = await client.POST(
+          '/api/v1/grade-revisions/{revisionId}/release',
+          {
+            params: { path: { revisionId: gradeRevisionId } },
+          },
+        );
+        assert.equal(releasedGrade.response.status, 200);
+        await signIn('permanent-learner', harbor);
+        const visibleGrade = await client.GET(
+          '/api/v1/classes/{classId}/gradebook',
+          {
+            params: { path: { classId } },
+          },
+        );
+        assert.equal(visibleGrade.response.status, 200);
+        assert.equal(visibleGrade.data?.items.length, 1);
+        assert.equal(visibleGrade.data?.items[0]?.points, '9.000000');
+        await signIn('permanent-admin', harbor);
+        const revocation = {
+          params: { path: { ...placementPath, grantId } },
+          headers,
+          body: { reason: 'Synthetic grading duty concluded.' },
+        };
+        const revokedGrant = await client.POST(revokePath, revocation);
+        assert.equal(revokedGrant.response.status, 200);
+        const revokedReplay = await client.POST(revokePath, revocation);
+        assert.deepEqual(revokedReplay.data, revokedGrant.data);
+        await signIn('permanent-teacher', harbor);
+        const deniedAfterRevocation = await client.POST(
+          '/api/v1/submissions/{submissionId}/grades',
+          {
+            params: gradeParams,
+            body: {
+              points: '10',
+              feedback: 'Must not be recorded.',
+              reason: 'Unauthorized correction.',
+              expectedHead: 2,
+              idempotencyKey: 'ecosystem-grade-revoked',
+            },
+          },
+        );
+        assert.ok([403, 404].includes(deniedAfterRevocation.response.status));
+        assert.equal(
+          read(`SELECT
+            (SELECT count(*) FROM individual_access_grants g JOIN entity_refs er ON er.id=g.scope_id
+              WHERE g.id='${grantId}' AND g.subject_id='${learnerId}' AND g.grantee_id='${teacherId}'
+                AND er.class_id='${classId}' AND g.evidence_id='${evidenceVersionId}'
+                AND g.purpose='instructional_gradebook' AND g.revoked_at IS NOT NULL) || '|' ||
+            (SELECT count(*) FROM audit_events WHERE object_id='${grantId}'
+              AND action IN ('learner_gradebook_granted','learner_gradebook_revoked')) || '|' ||
+            (SELECT count(*) FROM evaluation_revisions v JOIN evaluations e ON e.id=v.evaluation_id
+              WHERE e.class_enrollment_id='${enrollmentId}') || '|' ||
+            (SELECT count(*) FROM evaluation_revisions WHERE id='${gradeRevisionId}'
+              AND points=9 AND released_at IS NOT NULL)`),
+          '1|2|2|1',
         );
         // Use the same enrolled learner for curriculum and completion.
         await signIn('permanent-registrar', harbor);

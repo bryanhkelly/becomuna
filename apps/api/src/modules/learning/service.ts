@@ -1,5 +1,7 @@
 import type { Database, Sql } from '../../foundation/database.js';
 import {
+  type Principal,
+  classInWorkspace,
   requireCommandAttribution,
   requireTeacherWorkspace,
   requireWorkspaceSelection,
@@ -82,8 +84,97 @@ export async function findTeacherSubmission(sql: Sql, submissionId: string) {
   return undefined;
 }
 
+function requireLearnerGrantScope(
+  principal: Principal,
+  path: { organizationId: string; operationId: string },
+) {
+  requireCommandAttribution(principal);
+  requireWorkspaceSelection(principal);
+  if (
+    principal.workspace.state !== 'resolved' ||
+    !classInWorkspace(principal, {
+      organization_id: path.organizationId,
+      operation_id: path.operationId,
+    }) ||
+    !principal.workspace.capabilities.includes('manage_organization')
+  ) {
+    throw new ApiError(
+      403,
+      'forbidden',
+      'Learner access management is not authorized.',
+    );
+  }
+  return {
+    sessionId: principal.sessionId,
+    digest: principal.digest,
+    ...path,
+  };
+}
+
 export function createLearningService(database: Database) {
   return {
+    grantLearnerGradebookAccess(
+      credential: string,
+      path: { organizationId: string; operationId: string },
+      body: repository.LearnerGradebookGrantInput,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requireLearnerGrantScope(principal, path);
+          const grantId = deterministicId([
+            'learner-gradebook-grant',
+            principal.actorPersonId,
+            path.operationId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.grantLearnerGradebookAccess(
+            sql,
+            scope,
+            grantId,
+            body,
+          );
+          if (result.rows[0]?.id !== grantId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Learner grant receipt unavailable.',
+            );
+          }
+          return { grantId };
+        },
+      );
+    },
+    revokeLearnerGradebookAccess(
+      credential: string,
+      path: { organizationId: string; operationId: string; grantId: string },
+      body: { reason: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requireLearnerGrantScope(principal, path);
+          const result = await repository.revokeLearnerGradebookAccess(
+            sql,
+            scope,
+            path.grantId,
+            body.reason,
+          );
+          if (result.rows[0]?.id !== path.grantId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Learner grant receipt unavailable.',
+            );
+          }
+          return { grantId: path.grantId };
+        },
+      );
+    },
     async createAssignment(
       credential: string,
       classId: string,
