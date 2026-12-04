@@ -682,15 +682,15 @@ void test(
           },
         );
         assert.equal(revoked.response.status, 200);
-        const replay = await client.POST(
+        const revocationReplay = await client.POST(
           '/api/v1/role-assignments/{assignmentId}/revocation',
           {
             params: { path: { assignmentId: IDS.teacherAssignment } },
             headers: { 'X-Becomuna-Organization': IDS.org },
           },
         );
-        assert.equal(replay.response.status, 200);
-        assert.deepEqual(replay.data, revoked.data);
+        assert.equal(revocationReplay.response.status, 200);
+        assert.deepEqual(revocationReplay.data, revoked.data);
         psql(
           DATABASE,
           `DELETE FROM role_assignments
