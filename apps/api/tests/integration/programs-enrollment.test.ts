@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -11,6 +12,7 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws02';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -232,6 +234,28 @@ void test(
         resolve(address.port);
       });
     });
+    const curriculumBytes = Buffer.from('PLAT-03 curriculum workshop guide');
+    const curriculumDigest = createHash('sha256')
+      .update(curriculumBytes)
+      .digest('hex');
+    const fileStorage = createR2Storage(
+      {
+        accountId: 'a'.repeat(32),
+        bucket: 'test-private',
+        accessKeyId: 'test-key',
+        secretAccessKey: 'test-secret',
+        namespace: 'isolated-test',
+      },
+      () =>
+        Promise.resolve(
+          new Response(new Uint8Array(curriculumBytes), {
+            headers: {
+              'Content-Length': String(curriculumBytes.length),
+              'Content-Type': 'application/pdf',
+            },
+          }),
+        ),
+    );
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -245,6 +269,18 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
+      {
+        fileStorage,
+        fileScanner: {
+          scan: (object) =>
+            Promise.resolve({
+              provider: 'fixture-scanner',
+              reference: 'fixture-curriculum-receipt',
+              sha256: object.sha256,
+              verdict: 'clean',
+            }),
+        },
+      },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
@@ -896,10 +932,55 @@ void test(
         },
       });
       assert.equal(asset.response.status, 200);
-      const assetId = text(asset.data, 'assetId');
+      const legacyAssetId = text(asset.data, 'assetId');
       assert.equal(
-        read(`SELECT storage_key FROM assets WHERE id = '${assetId}'`),
+        read(`SELECT storage_key FROM assets WHERE id = '${legacyAssetId}'`),
         'harbor/curriculum/workshop-guide.pdf',
+      );
+      // PLAT-03 curriculum authoring consumes scanner-cleared assets directly.
+      const uploadBody = {
+        operationId: HARBOR,
+        contentType: 'application/pdf',
+        size: curriculumBytes.length,
+        sha256: curriculumDigest,
+        idempotencyKey: 'ws02-curriculum-upload',
+      };
+      const begun = await client.POST('/api/v1/files/uploads', {
+        body: uploadBody,
+      });
+      assert.equal(begun.response.status, 200, JSON.stringify(begun.error));
+      const uploadId = text(begun.data, 'uploadId');
+      const uploadParams = { path: { operationId: HARBOR, uploadId } };
+      const completed = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+        { params: uploadParams },
+      );
+      assert.equal(completed.response.status, 200);
+      assert.equal(completed.data?.assetId, null);
+      const activated = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+        { params: uploadParams },
+      );
+      assert.equal(activated.response.status, 200);
+      const assetId = text(activated.data, 'assetId');
+      assert.equal(assetId, uploadId);
+      const privateStorageKey = read(
+        `SELECT storage_key FROM assets WHERE id='${assetId}'`,
+      );
+      assert.match(privateStorageKey, /^assets\//);
+      const bypass = await client.POST('/api/v1/curriculum/assets', {
+        body: {
+          operationId: HARBOR,
+          storageKey: privateStorageKey,
+          mimeType: 'application/pdf',
+          digest: curriculumDigest,
+          idempotencyKey: 'ws02-private-registration-denied',
+        },
+      });
+      assert.ok([403, 404].includes(bypass.response.status));
+      assert.equal(
+        read(`SELECT count(*) FROM assets WHERE storage_key='${privateStorageKey}'`),
+        '1',
       );
       const rights = await client.POST('/api/v1/curriculum/rights', {
         body: {
@@ -1035,6 +1116,22 @@ void test(
         },
       );
       assert.equal(adopted.response.status, 200);
+      assert.equal(
+        read(
+          `SELECT
+             (SELECT count(*) FROM file_upload_intents
+               WHERE id='${uploadId}' AND activated_asset_id='${assetId}'
+                 AND sha256='${curriculumDigest}' AND state='verified') || '|' ||
+             (SELECT count(*) FROM activity_assets aa
+               JOIN activities a ON a.id=aa.activity_id
+               WHERE aa.asset_id='${assetId}' AND a.title='Read the workshop guide') || '|' ||
+             (SELECT count(*) FROM course_versions
+               WHERE id='${courseVersionId}' AND state='published') || '|' ||
+             (SELECT count(*) FROM class_curriculum_adoptions
+               WHERE class_id='${classId}' AND course_version_id='${courseVersionId}')`,
+        ),
+        '1|1|1|1',
+      );
       const supplement = await client.POST('/api/v1/curriculum/supplements', {
         body: {
           classId,
