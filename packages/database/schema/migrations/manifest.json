@@ -313,7 +313,7 @@
       "version": "0032-external-resources-meetings",
       "sql": "0032-external-resources-meetings.sql",
       "modelSha256": "1f6ad957c336b703f221f4be9f4beb2e10ddf93ed1ffcd846f6949fe45db7a04",
-      "schemaSha256": "d3092d899f7b1b00d25a7881d097cc90f7fb4ad429aa4a690204513c57920342",
+      "schemaSha256": "fd80a6a92285c23d0436a2a474266f44d6a0658f816b81b279e59bc1ad2ee149",
       "artifact": "../forward/0032-external-resources-meetings.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0032-external-resources-meetings and recorded its artifact checksum",

@@ -31,6 +31,28 @@ INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state) V
   ('f3200000-0000-4000-8000-000000000018','f3200000-0000-4000-8000-000000000016','Local session','instruction',now()+interval '1 day',now()+interval '25 hours','scheduled'),
   ('f3200000-0000-4000-8000-000000000019','f3200000-0000-4000-8000-000000000016','Other local session','instruction',now()+interval '2 days',now()+interval '49 hours','scheduled');
 
+INSERT INTO accounts(id,status) VALUES ('f3200000-0000-4000-8000-000000000030','active');
+INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+  VALUES ('f3200000-0000-4000-8000-000000000031','f3200000-0000-4000-8000-000000000030','f3200000-0000-4000-8000-000000000003','self',now()-interval '1 hour');
+INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
+  VALUES ('f3200000-0000-4000-8000-000000000032','f3200000-0000-4000-8000-000000000030','fixture-resource-3',now()+interval '1 hour','f3200000-0000-4000-8000-000000000003','f3200000-0000-4000-8000-000000000031',now()-interval '1 minute',now(),'password');
+INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
+  VALUES ('f3200000-0000-4000-8000-000000000033','f3200000-0000-4000-8000-000000000032','f3200000-0000-4000-8000-000000000030','f3200000-0000-4000-8000-000000000003','f3200000-0000-4000-8000-000000000031','self','self',now()-interval '1 minute');
+INSERT INTO accounts(id,status) VALUES ('f3200000-0000-4000-8000-000000000034','active');
+INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+  VALUES ('f3200000-0000-4000-8000-000000000035','f3200000-0000-4000-8000-000000000034','f3200000-0000-4000-8000-000000000004','self',now()-interval '1 hour');
+INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
+  VALUES ('f3200000-0000-4000-8000-000000000036','f3200000-0000-4000-8000-000000000034','fixture-resource-4',now()+interval '1 hour','f3200000-0000-4000-8000-000000000004','f3200000-0000-4000-8000-000000000035',now()-interval '1 minute',now(),'password');
+INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
+  VALUES ('f3200000-0000-4000-8000-000000000037','f3200000-0000-4000-8000-000000000036','f3200000-0000-4000-8000-000000000034','f3200000-0000-4000-8000-000000000004','f3200000-0000-4000-8000-000000000035','self','self',now()-interval '1 minute');
+INSERT INTO accounts(id,status) VALUES ('f3200000-0000-4000-8000-000000000038','active');
+INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+  VALUES ('f3200000-0000-4000-8000-000000000039','f3200000-0000-4000-8000-000000000038','f3200000-0000-4000-8000-000000000005','self',now()-interval '1 hour');
+INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
+  VALUES ('f3200000-0000-4000-8000-000000000040','f3200000-0000-4000-8000-000000000038','fixture-resource-5',now()+interval '1 hour','f3200000-0000-4000-8000-000000000005','f3200000-0000-4000-8000-000000000039',now()-interval '1 minute',now(),'password');
+INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
+  VALUES ('f3200000-0000-4000-8000-000000000041','f3200000-0000-4000-8000-000000000040','f3200000-0000-4000-8000-000000000038','f3200000-0000-4000-8000-000000000005','f3200000-0000-4000-8000-000000000039','self','self',now()-interval '1 minute');
+
 SET LOCAL ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000003',true);
 DO $$
@@ -41,25 +63,36 @@ DECLARE
   meeting_id uuid := 'f3200000-0000-4000-8000-000000000022';
   envelope text := 'v1.' || repeat('a',64);
 BEGIN
-  PERFORM becomuna_auth.register_external_resource(owner_id,resource_id,v_version_id,
+  BEGIN
+    PERFORM becomuna_auth.register_external_resource('f3200000-0000-4000-8000-000000000032','wrong-digest',owner_id,resource_id,v_version_id,
+      'zoom','meeting','zoom.us:12345678901','https://zoom.us/j/12345678901',envelope,'recognized');
+    RAISE EXCEPTION 'actor context alone accepted for resource registration';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM becomuna_auth.register_external_resource('f3200000-0000-4000-8000-000000000032','fixture-resource-3',owner_id,resource_id,v_version_id,
     'zoom','meeting','zoom.us:12345678901','https://zoom.us/j/12345678901',envelope,'recognized');
-  PERFORM becomuna_auth.register_external_resource(owner_id,resource_id,v_version_id,
+  PERFORM becomuna_auth.register_external_resource('f3200000-0000-4000-8000-000000000032','fixture-resource-3',owner_id,resource_id,v_version_id,
     'zoom','meeting','zoom.us:12345678901','https://zoom.us/j/12345678901',envelope,'recognized');
-  IF (SELECT count(*) FROM becomuna_auth.read_external_resource(owner_id,resource_id) r
+  IF (SELECT count(*) FROM becomuna_auth.read_external_resource('f3200000-0000-4000-8000-000000000032','fixture-resource-3',owner_id,resource_id) r
       WHERE r.version_id=v_version_id AND r.access_kind='unknown'
         AND r.resolution_state='recognized' AND NOT (to_jsonb(r) ? 'access_envelope'))<>1 THEN
     RAISE EXCEPTION 'safe resource projection missing';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.register_external_resource(owner_id,resource_id,v_version_id,
+    PERFORM becomuna_auth.register_external_resource('f3200000-0000-4000-8000-000000000032','fixture-resource-3',owner_id,resource_id,v_version_id,
       'zoom','meeting','zoom.us:12345678901','https://zoom.us/j/12345678902',envelope,'recognized');
     RAISE EXCEPTION 'changed resource replay accepted';
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
-  PERFORM becomuna_auth.register_virtual_meeting(owner_id,resource_id,meeting_id);
-  PERFORM becomuna_auth.register_virtual_meeting(owner_id,resource_id,meeting_id);
-  PERFORM becomuna_auth.attach_event_virtual_meeting(owner_id,'f3200000-0000-4000-8000-000000000017',meeting_id,v_version_id,'f3200000-0000-4000-8000-000000000023');
-  PERFORM becomuna_auth.attach_event_virtual_meeting(owner_id,'f3200000-0000-4000-8000-000000000017',meeting_id,v_version_id,'f3200000-0000-4000-8000-000000000023');
+  BEGIN
+    PERFORM becomuna_auth.read_external_resource('f3200000-0000-4000-8000-000000000036','fixture-resource-4',owner_id,resource_id);
+    RAISE EXCEPTION 'mismatched authenticated actor accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM becomuna_auth.register_virtual_meeting('f3200000-0000-4000-8000-000000000032','fixture-resource-3',owner_id,resource_id,meeting_id);
+  PERFORM becomuna_auth.register_virtual_meeting('f3200000-0000-4000-8000-000000000032','fixture-resource-3',owner_id,resource_id,meeting_id);
+  PERFORM becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000032','fixture-resource-3',owner_id,'f3200000-0000-4000-8000-000000000017',meeting_id,v_version_id,'f3200000-0000-4000-8000-000000000023');
+  PERFORM becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000032','fixture-resource-3',owner_id,'f3200000-0000-4000-8000-000000000017',meeting_id,v_version_id,'f3200000-0000-4000-8000-000000000023');
   BEGIN
     PERFORM * FROM public.external_resource_versions;
     RAISE EXCEPTION 'restricted access material exposed';
@@ -71,7 +104,7 @@ SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-0000000000
 DO $$
 BEGIN
   BEGIN
-    PERFORM becomuna_auth.read_external_resource('f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000020');
+    PERFORM becomuna_auth.read_external_resource('f3200000-0000-4000-8000-000000000040','fixture-resource-5','f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000020');
     RAISE EXCEPTION 'unrelated actor read owner resource';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -81,7 +114,7 @@ SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-0000000000
 DO $$
 BEGIN
   BEGIN
-    PERFORM becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000018','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021','f3200000-0000-4000-8000-000000000024');
+    PERFORM becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000018','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021','f3200000-0000-4000-8000-000000000024');
     RAISE EXCEPTION 'cross-organization meeting attachment without grant';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -93,14 +126,14 @@ INSERT INTO external_resource_grants(id,resource_id,grantee_id,purpose,valid_fro
   VALUES ('f3200000-0000-4000-8000-000000000025','f3200000-0000-4000-8000-000000000020','f3200000-0000-4000-8000-000000000002','meeting',now()-interval '1 day','f3200000-0000-4000-8000-000000000003');
 SET LOCAL ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
-SELECT becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000018','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021','f3200000-0000-4000-8000-000000000024','f3200000-0000-4000-8000-000000000025');
+SELECT becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000018','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021','f3200000-0000-4000-8000-000000000024','f3200000-0000-4000-8000-000000000025');
 RESET ROLE;
 UPDATE external_resource_grants SET revoked_at=now(),revoked_by='f3200000-0000-4000-8000-000000000003' WHERE id='f3200000-0000-4000-8000-000000000025';
 SET LOCAL ROLE becomuna_app;
 DO $$
 BEGIN
   BEGIN
-    PERFORM becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000019','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021','f3200000-0000-4000-8000-000000000026','f3200000-0000-4000-8000-000000000025');
+    PERFORM becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000019','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021','f3200000-0000-4000-8000-000000000026','f3200000-0000-4000-8000-000000000025');
     RAISE EXCEPTION 'revoked grant accepted';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -113,7 +146,7 @@ BEGIN
      OR (SELECT count(*) FROM event_virtual_meetings WHERE meeting_id='f3200000-0000-4000-8000-000000000022'
           AND resource_version_id='f3200000-0000-4000-8000-000000000021')<>2
      OR EXISTS(SELECT 1 FROM event_virtual_meetings WHERE id='f3200000-0000-4000-8000-000000000026')
-     OR (SELECT count(*) FROM audit_events WHERE object_id='f3200000-0000-4000-8000-000000000020' AND action='resource.registered')<>1 THEN
+     OR (SELECT count(*) FROM audit_events WHERE object_id='f3200000-0000-4000-8000-000000000020' AND action='resource.registered' AND auth_session_id='f3200000-0000-4000-8000-000000000032')<>1 THEN
     RAISE EXCEPTION 'persisted resource, meeting, association or replay evidence mismatch';
   END IF;
 END $$;
