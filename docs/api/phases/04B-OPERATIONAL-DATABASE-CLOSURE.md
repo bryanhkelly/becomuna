@@ -2,6 +2,12 @@
 
 Owner-authorized scope expansion, December 4 2026. This is a staged candidate, not Phase 04 acceptance or a migration allocation. Distinct from the existing Phase 04 section 04B (API/SDK contracts). Phase 04's serial integration owner retains main and migration ownership. WS-09A may continue candidate reporting work, but acceptance depends on reconciled operational sources.
 
+## Owner-approved V1 closure scope (December 4)
+
+This section supersedes broader remaining-work lists below. Complete only tenant isolation/authorization, enrollment/participation integrity, financial transaction integrity, credit/noncredit learning, reporting source accuracy, multi-site instructional delivery, and consent/revocation. Preserve verified existing capabilities. Defer historical institutional ownership transfer, complex restructuring, retrospective policy corrections, advanced financial corrections, multiple communications-provider accounts and historical reconstruction. Synthetic-data classification is explicitly excluded. Do not create speculative schema or require advanced edge cases for V1 acceptance.
+
+Main now b82a18375508a09faadb06a67c52b6e4e00ab1fc, merged resource/meeting PR #41 with migration 0032; compiled blob 66da280fe2a1e15bddb4eab91a56a23ef2dca5ca. All prior isolated candidate tests ran against 0031; need exact 0032 reconciliation and regression before acceptance. Coordinate serial migration allocation with Phase 04 owner and reporting PR #45. Do not advance primary.
+
 ## Baseline and constraints
 
 - Main inspected at 8826f6adbcad7ec39368187147d0a975687c5809; compiled schema blob 49c4c4c74eddb349e8820740213532f8b49e1c3a; logical-model blob 24b4a769eda35f844dc2950fa66aa87c55d08b85 (403 tables).
