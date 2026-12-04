@@ -8,7 +8,10 @@ import {
 } from '../../foundation/webhooks.js';
 import type { EmailDeliveryEvent } from './email-provider.js';
 
-const maxBytes = 64 * 1024;
+export const resendWebhookMaxBytes = 64 * 1024;
+
+export class ResendWebhookAuthenticationError extends Error {}
+export class ResendWebhookPayloadError extends Error {}
 const stateByType = new Map<string, EmailDeliveryEvent['state']>([
   ['email.sent', 'sent'],
   ['email.delivered', 'delivered'],
@@ -35,7 +38,7 @@ export function readResendWebhook(
   const timestamp = headers.get('svix-timestamp');
   const signatures = headers.get('svix-signature');
   if (
-    body.byteLength > maxBytes ||
+    body.byteLength > resendWebhookMaxBytes ||
     !/^whsec_[A-Za-z0-9+/=]+$/.test(secret) ||
     !validId(id) ||
     !timestamp ||
@@ -43,7 +46,9 @@ export function readResendWebhook(
     signatures.length > 2048 ||
     !freshWebhookTimestamp(timestamp, now)
   ) {
-    throw new Error('Email webhook authentication failed');
+    throw new ResendWebhookAuthenticationError(
+      'Email webhook authentication failed',
+    );
   }
   const key = Buffer.from(secret.slice(6), 'base64');
   const expected = signedBodyDigest(key, id + '.' + timestamp + '.', body);
@@ -55,14 +60,16 @@ export function readResendWebhook(
       return equalDigest(expected, actual);
     })
   ) {
-    throw new Error('Email webhook authentication failed');
+    throw new ResendWebhookAuthenticationError(
+      'Email webhook authentication failed',
+    );
   }
 
   let event: Record<string, unknown> | undefined;
   try {
     event = parseWebhookBody(body);
   } catch {
-    throw new Error('Email webhook payload is invalid');
+    throw new ResendWebhookPayloadError('Email webhook payload is invalid');
   }
   const type = event?.['type'];
   const state = typeof type === 'string' ? stateByType.get(type) : undefined;

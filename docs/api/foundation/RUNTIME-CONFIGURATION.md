@@ -32,8 +32,12 @@ Each pass claims due work, rechecks eligibility, records uncertainty before
 transport, persists the outcome and stops on uncertainty or provider backpressure.
 Only counts are logged. The pass does not start a scheduler or run at API startup.
 Migrations 0030 and 0031 must be verified on the intended target before activation.
-Signed callback normalization and receipt persistence exist; HTTP ingestion,
-provider-account configuration and deployment approval are still outstanding.
+The canonical provider callback is `POST /api/v1/providers/resend/webhook`.
+Set `BECOMUNA_RESEND_WEBHOOK_ENABLED=1` and `RESEND_WEBHOOK_SECRET` to
+activate receipt ingestion for the explicit restricted worker target. The
+endpoint verifies exact request bytes and all three Svix headers before writing.
+Bind the secret to the intended Resend account; do not enable the callback
+until migrations and the intended deployment have been verified.
 
 ## Private storage provider
 
