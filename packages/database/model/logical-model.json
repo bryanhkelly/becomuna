@@ -32835,6 +32835,11 @@
           "name": "resolved_at",
           "type": "timestamptz",
           "nullable": false
+        },
+        {
+          "name": "access_fingerprint",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -32899,6 +32904,11 @@
           "name": "external_resource_versions_description_check",
           "kind": "check",
           "expression": "description IS NULL OR length(description) <= 4000"
+        },
+        {
+          "name": "external_resource_versions_fingerprint_check",
+          "kind": "check",
+          "expression": "(access_envelope IS NULL AND access_fingerprint IS NULL) OR (access_envelope IS NOT NULL AND access_fingerprint IS NOT NULL AND access_fingerprint ~ '^[0-9a-f]{64}$')"
         }
       ]
     },
