@@ -6,6 +6,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
+import type { ResourceAccessKeys } from '../../foundation/resource-access.js';
 import { createResourceService } from './service.js';
 
 const record = (properties: Record<string, object>) => ({
@@ -43,8 +44,9 @@ interface EventParams extends OrganizationParams {
 export function registerResourceRoutes(
   app: FastifyInstance,
   database: Database,
+  accessKeys?: ResourceAccessKeys,
 ): void {
-  const service = createResourceService(database);
+  const service = createResourceService(database, accessKeys);
 
   app.post<{
     Params: OrganizationParams;

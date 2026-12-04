@@ -127,3 +127,35 @@ export function openResourceAccess(
     throw new Error('Resource access material is unavailable');
   }
 }
+
+/** Missing configuration leaves protected registration disabled. Partial or
+ * malformed configuration must never fall back to plaintext or a test key.
+ */
+export function loadResourceAccessKeys(
+  environment: NodeJS.ProcessEnv = process.env,
+): ResourceAccessKeys | undefined {
+  const keyId = environment['RESOURCE_ACCESS_KEY_ID'];
+  const encryption = environment['RESOURCE_ACCESS_ENCRYPTION_KEY'];
+  const fingerprint = environment['RESOURCE_ACCESS_FINGERPRINT_KEY'];
+  if (
+    keyId === undefined &&
+    encryption === undefined &&
+    fingerprint === undefined
+  ) {
+    return undefined;
+  }
+  if (!keyId || !encryption || !fingerprint) {
+    throw new Error('Resource access key configuration is incomplete');
+  }
+  try {
+    const keys = {
+      keyId,
+      encryptionKey: decodeSegment(encryption, 32),
+      fingerprintKey: decodeSegment(fingerprint, 32),
+    };
+    validateKeys(keys);
+    return keys;
+  } catch {
+    throw new Error('Invalid resource access key configuration');
+  }
+}

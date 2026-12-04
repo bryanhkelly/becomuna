@@ -233,6 +233,13 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
+      {
+        resourceAccessKeys: {
+          keyId: 'fixture-key',
+          encryptionKey: Buffer.alloc(32, 1),
+          fingerprintKey: Buffer.alloc(32, 2),
+        },
+      },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
@@ -1770,7 +1777,7 @@ void test(
       await test('REF-07 resource recognition, meeting association, and scope', async () => {
         const path = { organizationId: IDS.harbor };
         const body = {
-          url: 'https://zoom.us/j/12345678901',
+          url: 'https://zoom.us/j/12345678901?pwd=synthetic-secret',
           idempotencyKey: 'resource-reference-01',
         };
         await signIn('staff-a');
@@ -1792,25 +1799,10 @@ void test(
           '/api/v1/organizations/{organizationId}/external-resources',
           {
             params: { path },
-            body: { ...body, url: 'https://zoom.us/j/12345678902' },
+            body: { ...body, url: body.url + '-changed' },
           },
         );
         assert.equal(conflict.response.status, 409);
-        const protectedUrl = await client.POST(
-          '/api/v1/organizations/{organizationId}/external-resources',
-          {
-            params: { path },
-            body: {
-              url: body.url + '?pwd=synthetic-secret',
-              idempotencyKey: 'protected-reference-01',
-            },
-          },
-        );
-        assert.equal(protectedUrl.response.status, 422);
-        assert.equal(
-          JSON.stringify(protectedUrl.error).includes('synthetic-secret'),
-          false,
-        );
         const resourcePath = { ...path, resourceId };
         const detail = await client.GET(
           '/api/v1/organizations/{organizationId}/external-resources/{resourceId}',
@@ -1820,6 +1812,11 @@ void test(
         assert.equal(detail.data?.versionId, versionId);
         assert.equal(detail.data?.provider, 'zoom');
         assert.equal(detail.data?.access, 'unknown');
+        assert.equal(detail.data?.canonicalUrl, 'https://zoom.us/j/12345678901');
+        assert.equal(
+          JSON.stringify(detail.data).includes('synthetic-secret'),
+          false,
+        );
         assert.equal(Object.hasOwn(detail.data ?? {}, 'accessEnvelope'), false);
         const meeting = await client.POST(
           '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/virtual-meetings',
@@ -1867,7 +1864,9 @@ void test(
           psql(
             DATABASE,
             `SELECT count(*) FROM external_resource_versions
-              WHERE resource_id='${resourceId}' AND access_envelope IS NULL`,
+              WHERE resource_id='${resourceId}' AND access_envelope LIKE 'v1.%'
+                AND access_fingerprint IS NOT NULL
+                AND access_envelope NOT LIKE '%synthetic-secret%'`,
           ).trim(),
           '1',
         );

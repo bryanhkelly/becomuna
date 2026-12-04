@@ -11,6 +11,11 @@ import {
   requireVisibleResult,
 } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
+import {
+  sealResourceAccess,
+  type ResourceAccessContext,
+  type ResourceAccessKeys,
+} from '../../foundation/resource-access.js';
 import { resolveResourceUrl } from '../../foundation/resource-resolution.js';
 import * as repository from './repository.js';
 
@@ -27,29 +32,44 @@ function command(principal: Principal, organizationId: string) {
   };
 }
 
-/**
- * Until protected access material has an encrypted, replay-safe persistence
- * contract, do not discard or store a restricted URL in plaintext. Only
- * exact canonical URLs can be registered by this first service slice.
- */
-export function prepareResourceRegistration(url: string) {
+export function prepareResourceRegistration(
+  url: string,
+  access?: { context: ResourceAccessContext; keys: ResourceAccessKeys },
+) {
   let resource: ReturnType<typeof resolveResourceUrl>;
   try {
     resource = resolveResourceUrl(url);
   } catch {
     throw new ApiError(400, 'invalid_request', 'The resource URL is invalid.');
   }
-  if (resource.restrictedAccessUrl !== resource.descriptor.canonicalUrl) {
+  if (resource.restrictedAccessUrl === resource.descriptor.canonicalUrl) {
+    return {
+      descriptor: resource.descriptor,
+      envelope: null,
+      fingerprint: null,
+    };
+  }
+  if (!access) {
     throw new ApiError(
       422,
       'invalid_precondition',
-      'Protected resource access is not yet available for this URL.',
+      'Protected resource access is not configured.',
     );
   }
-  return resource.descriptor;
+  return {
+    descriptor: resource.descriptor,
+    ...sealResourceAccess(
+      resource.restrictedAccessUrl,
+      access.context,
+      access.keys,
+    ),
+  };
 }
 
-export function createResourceService(database: Database) {
+export function createResourceService(
+  database: Database,
+  accessKeys?: ResourceAccessKeys,
+) {
   return {
     registerResource(
       credential: string,
@@ -62,7 +82,6 @@ export function createResourceService(database: Database) {
         false,
         async (sql, principal) => {
           const context = command(principal, organizationId);
-          const descriptor = prepareResourceRegistration(body.url);
           const parts = [
             principal.actorPersonId,
             organizationId,
@@ -70,12 +89,21 @@ export function createResourceService(database: Database) {
           ];
           const resourceId = deterministicId(['resource', ...parts]);
           const versionId = deterministicId(['resource-version', ...parts]);
+          const registration = prepareResourceRegistration(
+            body.url,
+            accessKeys
+              ? {
+                  context: { organizationId, resourceId, versionId },
+                  keys: accessKeys,
+                }
+              : undefined,
+          );
           const result = await repository.registerResource(
             sql,
             context,
             resourceId,
             versionId,
-            descriptor,
+            registration,
           );
           requireMutationReceipt(result.rows[0]?.id, resourceId);
           return { resourceId, versionId };

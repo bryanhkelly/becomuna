@@ -28,20 +28,25 @@ export function registerResource(
   command: ResourceCommand,
   resourceId: string,
   versionId: string,
-  descriptor: ResourceDescriptor,
+  registration: {
+    descriptor: ResourceDescriptor;
+    envelope: string | null;
+    fingerprint: string | null;
+  },
 ) {
   return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.register_external_resource($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id',
+    'SELECT becomuna_auth.register_external_resource($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS id',
     [
       ...commandArgs(command),
       resourceId,
       versionId,
-      descriptor.provider,
-      descriptor.kind,
-      descriptor.externalKey,
-      descriptor.canonicalUrl,
-      null,
-      descriptor.resolution,
+      registration.descriptor.provider,
+      registration.descriptor.kind,
+      registration.descriptor.externalKey,
+      registration.descriptor.canonicalUrl,
+      registration.envelope,
+      registration.descriptor.resolution,
+      registration.fingerprint,
     ],
   );
 }

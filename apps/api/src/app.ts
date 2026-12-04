@@ -37,6 +37,10 @@ import type { FileScanner } from './modules/files/quarantine.js';
 import type { FileStorage } from './modules/files/storage.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
+import {
+  loadResourceAccessKeys,
+  type ResourceAccessKeys,
+} from './foundation/resource-access.js';
 import { registerResourceRoutes } from './modules/resources/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
 import { registerSisRoutes } from './modules/sis/routes.js';
@@ -85,6 +89,7 @@ const errorSchema = {
 export interface AppOverrides {
   database?: Database;
   verifier?: IdentityVerifier;
+  resourceAccessKeys?: ResourceAccessKeys;
   fileStorage?: FileStorage;
   fileScanner?: FileScanner;
   resendReceiptTarget?: ResendReceiptTarget;
@@ -373,7 +378,11 @@ export async function createApp(
       : undefined,
   );
 
-  registerResourceRoutes(app, database);
+  registerResourceRoutes(
+    app,
+    database,
+    overrides.resourceAccessKeys ?? loadResourceAccessKeys(),
+  );
 
   return app;
 }
