@@ -13,6 +13,7 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws06';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -254,6 +255,28 @@ void test(
       response.end();
     });
     const jwksPort = await listen(jwks);
+    const evidenceBytes = Buffer.from('PLAT-03 institutional evidence');
+    const evidenceDigest = createHash('sha256')
+      .update(evidenceBytes)
+      .digest('hex');
+    const fileStorage = createR2Storage(
+      {
+        accountId: 'a'.repeat(32),
+        bucket: 'test-private',
+        accessKeyId: 'test-key',
+        secretAccessKey: 'test-secret',
+        namespace: 'isolated-test',
+      },
+      () =>
+        Promise.resolve(
+          new Response(new Uint8Array(evidenceBytes), {
+            headers: {
+              'Content-Length': String(evidenceBytes.length),
+              'Content-Type': 'application/pdf',
+            },
+          }),
+        ),
+    );
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -267,6 +290,18 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
+      {
+        fileStorage,
+        fileScanner: {
+          scan: (object) =>
+            Promise.resolve({
+              provider: 'fixture-scanner',
+              reference: 'fixture-evidence-receipt',
+              sha256: object.sha256,
+              verdict: 'clean',
+            }),
+        },
+      },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
@@ -511,6 +546,78 @@ void test(
       assert.equal(overview.data?.id, launchId);
       assert.equal(typeof overview.data?.stages.open.ready, 'boolean');
 
+      // PLAT-03 institutional evidence through the canonical SDK.
+      const uploadBody = {
+        operationId: IDS.operation,
+        contentType: 'application/pdf',
+        size: evidenceBytes.length,
+        sha256: evidenceDigest,
+        idempotencyKey: 'ws06-evidence-upload',
+      };
+      const begun = await client.POST('/api/v1/files/uploads', {
+        headers: harborHeaders,
+        body: uploadBody,
+      });
+      assert.equal(begun.response.status, 200, JSON.stringify(begun.error));
+      const uploadId = text(begun.data, 'uploadId');
+      const uploadParams = { path: { operationId: IDS.operation, uploadId } };
+      const completed = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+        { params: uploadParams, headers: harborHeaders },
+      );
+      assert.equal(completed.response.status, 200);
+      assert.equal(completed.data?.assetId, null);
+      const activated = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+        { params: uploadParams, headers: harborHeaders },
+      );
+      assert.equal(activated.response.status, 200);
+      assert.equal(activated.data?.assetId, uploadId);
+      const documentBody = {
+        uploadId,
+        title: 'Uploaded facility evidence',
+        expectedRevision: 0,
+        idempotencyKey: 'ws06-uploaded-document',
+      };
+      const documentParams = { path: { operationId: IDS.operation } };
+      const document = await client.POST(
+        '/api/v1/operations/{operationId}/files/documents/versions',
+        {
+          params: documentParams,
+          headers: harborHeaders,
+          body: documentBody,
+        },
+      );
+      assert.equal(
+        document.response.status,
+        200,
+        JSON.stringify(document.error),
+      );
+      const uploadedVersionId = text(document.data, 'versionId');
+      const uploadedDocumentId = text(document.data, 'documentId');
+      assert.equal(document.data?.revision, 1);
+      const documentReplay = await client.POST(
+        '/api/v1/operations/{operationId}/files/documents/versions',
+        {
+          params: documentParams,
+          headers: harborHeaders,
+          body: documentBody,
+        },
+      );
+      assert.equal(documentReplay.response.status, 200);
+      assert.deepEqual(documentReplay.data, document.data);
+      await signIn('outsider');
+      const foreignDocument = await client.POST(
+        '/api/v1/operations/{operationId}/files/documents/versions',
+        {
+          params: documentParams,
+          headers: harborHeaders,
+          body: documentBody,
+        },
+      );
+      assert.ok([403, 404].includes(foreignDocument.response.status));
+      await signIn('staff-a');
+
       const requirement = await client.POST(
         '/api/v1/organizations/{organizationId}/requirements',
         {
@@ -533,7 +640,7 @@ void test(
           headers: harborHeaders,
           body: {
             state: 'satisfied',
-            documentVersionIds: [IDS.documentVersion],
+            documentVersionIds: [uploadedVersionId],
             idempotencyKey: 'ws06-facility-evaluation',
           },
         },
@@ -547,7 +654,7 @@ void test(
           headers: harborHeaders,
           body: {
             state: 'satisfied',
-            documentVersionIds: [IDS.documentVersion],
+            documentVersionIds: [uploadedVersionId],
             idempotencyKey: 'ws06-facility-evaluation',
           },
         },
@@ -642,6 +749,20 @@ void test(
       );
       assert.equal(evidence.response.status, 200);
       const evidenceId = text(evidence.data, 'id');
+      const uploadedEvidence = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-evidence-requests/{requestId}/evidence',
+        {
+          params: { path: { ...path, requestId: evidenceRequestId } },
+          headers: harborHeaders,
+          body: {
+            evaluationId: null,
+            documentVersionId: uploadedVersionId,
+            idempotencyKey: 'ws06-uploaded-qualification-evidence',
+          },
+        },
+      );
+      assert.equal(uploadedEvidence.response.status, 200);
+      const uploadedEvidenceId = text(uploadedEvidence.data, 'id');
 
       const conditional = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications/{applicationId}/decision',
@@ -1229,6 +1350,22 @@ void test(
            (SELECT count(*) FROM website_publications WHERE id='${publicationId}' AND withdrawn_at IS NOT NULL)`,
       );
       assert.equal(persisted, '1|2|2|approved|approved|1');
+      assert.equal(
+        scalar(
+          `SELECT
+             (SELECT count(*) FROM document_versions
+               WHERE document_id='${uploadedDocumentId}'
+                 AND id='${uploadedVersionId}' AND revision=1
+                 AND asset_id='${uploadId}' AND digest='${evidenceDigest}') || '|' ||
+             (SELECT count(*) FROM requirement_evidence
+               WHERE evaluation_id='${evaluationId}'
+                 AND document_version_id='${uploadedVersionId}') || '|' ||
+             (SELECT count(*) FROM qualification_review_evidence
+               WHERE id='${uploadedEvidenceId}'
+                 AND document_version_id='${uploadedVersionId}')`,
+        ),
+        '1|1|1',
+      );
       assert.equal(
         scalar(
           `SELECT count(*) FROM requirement_evidence
