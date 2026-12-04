@@ -89,11 +89,15 @@ async function boundedJson(response: Response): Promise<unknown> {
     for (;;) {
       const item = await reader.read();
       if (item.done) break;
-      size += item.value.byteLength;
+      const chunk: unknown = item.value;
+      if (!(chunk instanceof Uint8Array)) {
+        throw new Error('Geocoder response chunk invalid');
+      }
+      size += chunk.byteLength;
       if (size > 512 * 1024) {
         throw new Error('Geocoder response too large');
       }
-      chunks.push(Buffer.from(item.value));
+      chunks.push(Buffer.from(chunk));
     }
     const result: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     return result;
