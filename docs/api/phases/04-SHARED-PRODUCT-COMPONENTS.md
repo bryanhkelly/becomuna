@@ -1,0 +1,67 @@
+# Phase 04 — shared product components
+
+Scope: discovery, media processing, questionnaire rendering, geography and
+addresses, consent/privacy, and calendar interoperability. No brand, website,
+Go Link, external resource or virtual meeting changes. PRs #41 and #42 remain
+owned by the URL consolidation workstream. Geography intelligence must align
+with WS-09; this slice introduces no reporting facts, metrics or dashboards.
+
+## Candidate inventory
+
+| Component | Implementation | Existing authoritative model and consumer | Remaining integration |
+| --- | --- | --- | --- |
+| Discovery | SDK discoverWorkspace; bounded, scoped domain reads, per-source completeness | Existing organization directory, operations, sites, programs, teaching and learning Class APIs | Server-side PostgreSQL indexed full-text search, relevance, resource-type policies, tags, broader types and performance evidence |
+| Media | Private FFmpeg thumbnail processor, exact source/derivative digests | Files, assets, quarantine, rights grants, media releases and upload activation | Derivative lineage, storage activation, scan/rights validation at publication, isolated workers, video/audio transcoding, captions and streaming |
+| Questionnaire | SDK projectQuestionnaire consumes generated invitation form type, conditional visibility and draft answer projection | survey_versions, survey_questions, survey_branch_rules, survey_answers and invitation submission | Brentwood screen composition, other form/admissions and assessment adapters, accessibility and field-level interaction tests |
+| Geography | Structured address normalization and explicit Census public institutional-site geocoder | sites.address, geographic_areas, geographic_area_versions, geographic_relationships, site_geographic_assignments, geographic_profiles | Reviewed mapping of provider layers to canonical area codes, effective-dated membership, pinned source vintages and coordination with WS-09 |
+| Consent/privacy | Current-head, exact-scope display projection; no grant inference | consents, consent_scopes, existing enrollment consent commands, media_releases, channel preferences, suppression | General scoped consent issuance/revocation/read APIs, lawful processing policy, retention/legal hold, access and disclosure evidence, subject request workflows |
+| Calendar | UTC iCalendar occurrence snapshot exporter with stable IDs, escaped/folded text | calendars, calendar_events, schedule_templates, class_sessions and conference events | Authorized download, subscriptions, provider connections, external identity/sequence and incremental synchronization; no competing calendar |
+
+## Boundaries
+
+- Discovery calls existing generated HTTP contracts through a principal-bound
+  SDK client. It does not index, cache, merge unauthorized data or claim
+  exhaustiveness for restricted/truncated/unavailable sources. People lookup
+  retains directory prefix semantics. Other sources use bounded client
+  filtering of authorized pages. Explicitly cancel and discard on identity
+  or workspace change. No new global search endpoint is activated.
+- Media accepts authorized, immutable, scan-cleared bytes, not arbitrary
+  URLs/paths. FFmpeg runs without shell expansion, with pipe-only protocols,
+  a timeout, pixel/allocation/output limits and one active job per processor.
+  CI uses a controlled scanner receipt and a real FFmpeg image conversion.
+  Provision FFmpeg with an approved version and OS-level resource isolation
+  before using untrusted content in production. A derived file is not
+  publication authorization.
+- Survey presentation uses existing generated invitation types and projects
+  only visible, valid draft answers. The existing SQL command remains the
+  authoritative validation, consent and redemption boundary. Do not send
+  hidden stale answers or build a parallel generic response store.
+- Census adapter is US-only and explicitly limited to approved public
+  institutional site addresses. It submits no actor or learner identifiers.
+  Coordinates are interpolated address-range estimates, not postal
+  verification or proof of occupancy. Preserve source benchmark/vintage and
+  retrieval time; Current is a rolling dataset, not immutable source history.
+  See https://geocoding.geo.census.gov/geocoder/Geocoding_Services_API.html .
+  No real address submission or live provider activation in acceptance.
+- Consent projection receives authorized current heads only, not arbitrary
+  data from client. Exact scope, policy revision, effective time, decision
+  and expiry determine display state; it never authorizes a business action.
+  Retain purpose-bound and guardian authority, correction lineage, separate
+  confidentiality and suppression rules.
+- Calendar export serializes selected authorized occurrences only. It is a
+  snapshot, not an invitation, subscription or sync engine. No participant
+  lists, private location, meeting credentials or inferred recurring rules.
+  Provider writeback must preserve canonical calendar events and require
+  current scoped authorization and provider connection consent.
+
+## Verification and sequencing
+
+No new tables, forward migration allocations, primary database changes,
+external credentials or generated HTTP operations in this slice. Existing
+database-backed directory and survey invitation/response journeys are the
+first functional consumers. The real image conversion, controlled geocoder,
+consent and calendar unit tests run in the existing suite. Keep DATA-05 and
+PLAT-06 deferred in the formal registry until actual server activation and
+acceptance satisfy the existing registry requirements. Do not claim these
+components have completed general data access, retention or provider sync
+based on pure component tests.

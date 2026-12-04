@@ -9,6 +9,7 @@ import {
   becomunaError,
   createBecomunaClient,
   credentialStore,
+  projectQuestionnaire,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
@@ -1398,13 +1399,18 @@ void test(
       assert.equal(unknownOption.response.status, 422);
       assert.equal(scalar('SELECT count(*) FROM survey_responses'), '0');
 
+      assert.ok(form.data);
+      const projection = projectQuestionnaire(form.data, {
+        [formatQuestion]: 'online',
+        [detailQuestion]: 'Stale hidden draft',
+        [commentQuestion]: 'More evening classes',
+      });
+      assert.equal(projection.complete, true);
+      assert.equal(projection.fields[1]?.visible, false);
       const submitBody = {
         id: responseId,
         receiptKey,
-        answers: [
-          { questionId: formatQuestion, value: 'online' },
-          { questionId: commentQuestion, value: 'More evening classes' },
-        ],
+        answers: projection.answers,
       };
       const submitted = await client.POST(
         '/api/v1/survey-campaigns/{campaignId}/invitations/{invitationId}/responses',
