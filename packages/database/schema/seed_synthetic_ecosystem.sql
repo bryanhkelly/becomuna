@@ -113,4 +113,53 @@ BEGIN
 END
 $$;
 
+-- Pending accounts only: no verified identity, active role, or login session
+-- is manufactured. The reserved prefixes are separate from the directory IDs.
+INSERT INTO accounts(id,status)
+SELECT ('10000003' || substr(p.id::text,9))::uuid,'pending'
+FROM persons p
+WHERE p.id::text LIKE '10000000-%'
+  AND NOT EXISTS (
+    SELECT 1 FROM account_person_grants g
+    WHERE g.person_id=p.id AND g.grant_kind='self' AND g.revoked_at IS NULL
+  )
+ON CONFLICT DO NOTHING;
+
+INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+SELECT ('10000004' || substr(p.id::text,9))::uuid,a.id,p.id,'self',p.created_at
+FROM persons p
+JOIN accounts a ON a.id=('10000003' || substr(p.id::text,9))::uuid
+WHERE p.id::text LIKE '10000000-%'
+  AND a.status='pending'
+  AND NOT EXISTS (
+    SELECT 1 FROM account_person_grants g
+    WHERE g.person_id=p.id AND g.grant_kind='self' AND g.revoked_at IS NULL
+  )
+ON CONFLICT DO NOTHING;
+
+INSERT INTO person_contacts(id,person_id,kind,value)
+SELECT ('10000005' || substr(p.id::text,9))::uuid,p.id,'email',
+       'persona-' || right(p.id::text,12) || '@example.invalid'
+FROM persons p
+WHERE p.id::text LIKE '10000000-%'
+  AND NOT EXISTS (
+    SELECT 1 FROM person_contacts c WHERE c.person_id=p.id AND c.kind='email'
+  )
+ON CONFLICT DO NOTHING;
+
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM persons p WHERE p.id::text LIKE '10000000-%'
+      AND EXISTS (SELECT 1 FROM account_person_grants g
+                  JOIN accounts a ON a.id=g.account_id
+                  WHERE g.person_id=p.id AND g.grant_kind='self'
+                    AND g.revoked_at IS NULL)) <> 10
+     OR (SELECT count(*) FROM persons p WHERE p.id::text LIKE '10000000-%'
+         AND EXISTS (SELECT 1 FROM person_contacts c
+                     WHERE c.person_id=p.id AND c.kind='email')) <> 10 THEN
+    RAISE EXCEPTION 'synthetic ecosystem pending account bootstrap verification failed';
+  END IF;
+END
+$$;
+
 COMMIT;
