@@ -24098,10 +24098,10 @@ END $$;
 CREATE OR REPLACE FUNCTION becomuna_auth.instruction_checkout_presence(
  p_session uuid,p_digest text,p_presence uuid,p_collector uuid,p_authorization uuid,p_event uuid
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE actor_id uuid; pp physical_presence%ROWTYPE; b supervision_blocks%ROWTYPE;
+DECLARE v_actor uuid; pp physical_presence%ROWTYPE; b supervision_blocks%ROWTYPE;
  auth pickup_authorizations%ROWTYPE;
 BEGIN
- actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ v_actor:=becomuna_auth.require_command_actor(p_session,p_digest);
  SELECT * INTO pp FROM physical_presence WHERE id=p_presence FOR UPDATE;
  SELECT * INTO b FROM supervision_blocks WHERE id=pp.block_id;
  IF pp.id IS NULL THEN
@@ -24113,14 +24113,14 @@ BEGIN
    SELECT 1 FROM pickup_events pe WHERE pe.id=p_event
     AND pe.presence_id=pp.id AND pe.collector_id=p_collector
     AND pe.authorization_id=p_authorization AND pe.decision='released'
-    AND pe.actor_id=actor_id
+    AND pe.actor_id=v_actor
   ) THEN RETURN pp.id; END IF;
   RAISE EXCEPTION 'presence checkout replay mismatch'
     USING ERRCODE='unique_violation';
  END IF;
  IF pp.departed_at IS NOT NULL OR NOT EXISTS(
   SELECT 1 FROM supervision_staff ss JOIN staff_assignments sa ON sa.id=ss.staff_assignment_id
-  WHERE ss.block_id=b.id AND ss.person_id=actor_id AND ss.role='primary'
+  WHERE ss.block_id=b.id AND ss.person_id=v_actor AND ss.role='primary'
    AND ss.released_at IS NULL AND sa.valid_from<=clock_timestamp()
    AND (sa.valid_to IS NULL OR sa.valid_to>clock_timestamp())
    AND (
@@ -24144,7 +24144,7 @@ BEGIN
  ) THEN RAISE EXCEPTION 'pickup authority unavailable' USING ERRCODE='insufficient_privilege'; END IF;
  INSERT INTO pickup_events(
   id,presence_id,dependent_person_id,collector_id,authorization_id,actor_id,decision,occurred_at
- ) VALUES(p_event,pp.id,pp.person_id,p_collector,auth.id,actor_id,'released',clock_timestamp());
+ ) VALUES(p_event,pp.id,pp.person_id,p_collector,auth.id,v_actor,'released',clock_timestamp());
  UPDATE physical_presence SET departed_at=clock_timestamp() WHERE id=pp.id;
  RETURN pp.id;
 END $$;

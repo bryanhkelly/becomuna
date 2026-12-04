@@ -133,7 +133,7 @@
       "version": "0014-instruction-delivery",
       "sql": "0014-instruction-delivery.sql",
       "modelSha256": "9260188a7ad288366cb4f90c3e7388947e853d83281ba397c4b8247fe0c47eb9",
-      "schemaSha256": "2d4f4da9b7e4a2ff4df50cba6658056338be8c4a2c957f4044b2b5a455477af5",
+      "schemaSha256": "68eb760a7f516a9da1c996e06d4d6b98ae0013bd1486cf26c39c8dd356833d5a",
       "artifact": "../forward/0014-instruction-delivery.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0014-instruction-delivery and recorded its artifact checksum",
