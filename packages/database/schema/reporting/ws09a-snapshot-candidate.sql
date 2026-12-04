@@ -9,7 +9,7 @@ ALTER TABLE public.metric_observations
  ADD COLUMN capture_key text UNIQUE,
  ADD COLUMN supersedes_id uuid UNIQUE REFERENCES public.metric_observations(id),
  ADD CONSTRAINT metric_observations_capture_context CHECK (
- (capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL AND capture_state IS NULL AND capture_fact_count IS NULL AND value IS NOT NULL) OR (capture_contract = 'ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND capture_state IS NOT NULL AND capture_fact_count IS NOT NULL AND capture_fact_count >= 0 AND (supersedes_id IS NULL OR supersedes_id <> id) AND ((capture_state = 'available' AND value IS NOT NULL AND capture_fact_count > 0) OR (capture_state = 'unavailable' AND value IS NULL AND capture_fact_count = 0 AND population_count = 0)))
+ (capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL AND capture_state IS NULL AND capture_fact_count IS NULL AND value IS NOT NULL) OR (capture_contract IS NOT NULL AND capture_contract = 'ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND capture_state IS NOT NULL AND capture_fact_count IS NOT NULL AND capture_fact_count >= 0 AND (supersedes_id IS NULL OR supersedes_id <> id) AND ((capture_state = 'available' AND value IS NOT NULL AND capture_fact_count > 0) OR (capture_state = 'unavailable' AND value IS NULL AND capture_fact_count = 0 AND population_count = 0)))
  );
 ALTER TABLE public.metric_observation_sources DROP CONSTRAINT metric_observation_sources_exactly_one;
 ALTER TABLE public.metric_observation_sources
@@ -201,7 +201,7 @@ $capture$;
 
 -- Owner-only eligibility check; not a public release. No values or identities leave this gate.
 CREATE FUNCTION becomuna_reporting.capture_disclosure_status(p_capture uuid,p_grant uuid,p_grantee uuid)
-RETURNS text LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $
+RETURNS text LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $disclosure$
  SELECT coalesce((
    SELECT CASE
     WHEN o.capture_contract IS DISTINCT FROM 'ws09a-v1' THEN 'ineligible'
@@ -214,7 +214,7 @@ RETURNS text LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,pub
     ELSE 'independent_review_required'
    END
    FROM public.metric_observations o JOIN public.metric_versions v ON v.id=o.metric_version_id WHERE o.id=p_capture
- ),'ineligible')
-$;
+ ) ,'ineligible')
+$disclosure$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC,becomuna_app,becomuna_api_runtime;
