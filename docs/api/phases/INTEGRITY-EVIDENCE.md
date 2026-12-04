@@ -9,23 +9,24 @@ This pass adds forward migrations `0018-integrity-closure` and `0019-funding-ind
 
 ## Corrections
 
-| Concern                                          | Result                                                                                                                                                                                                                 |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reserved-seat consent                            | `integrity-closure.test.ts` rejects a claim without consent, leaves the reservation `held`, binds the exact consent id on claim, and replays without a second enrollment                                               |
-| Transfer / expiry / revocation                   | Transfer reuses only a current, unexpired, granted consent for the same policy digest; expired consent is rejected. Revocation writes a successor `revoked` row and clears `is_current` on the predecessor             |
-| Class completion                                 | `record_class_completion` requires a current class adoption of the published policy, evaluates verified-time and activity-completion flags, and records a superseding outcome so the prior completion stays historical |
-| Funding settlement                               | A second disbursement id against the same claim is rejected. Replaying the same disbursement id with a different payment reference is rejected. One non-reversed disbursement per claim is indexed                     |
-| Campaign / CRM / survey                          | `communications-journeys.test.ts` HTTP/SDK coverage. Provider transport and WS-09 disclosure stay external                                                                                                             |
-| Guides, standards, files                         | Still deferred. No teacher-guide, standards-blueprint, or PLAT-03 route exists; the requirement is retained in the WS-04 handoff                                                                                       |
-| School qualification and launch-to-first-session | Community launch and a separate instructional-session suite exist. A single formal-school qualification journey that continues through the first instructional session is not in the committed suites and remains open |
-| Marketplace composition                          | Request, match, and completion remain HTTP-executed. A composed scheduling plus financial reconciliation journey is not added here                                                                                     |
+| Concern                                          | Result                                                                                                                                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Reserved-seat consent                            | `integrity-closure.test.ts` rejects a claim without consent, leaves the reservation `held`, binds the exact consent id on claim, and replays without a second enrollment                                                 |
+| Transfer / expiry / revocation                   | Transfer reuses only a current, unexpired, granted consent for the same policy digest; expired consent is rejected. Revocation writes a successor `revoked` row and clears `is_current` on the predecessor               |
+| Class completion                                 | `record_class_completion` requires a current class adoption of the published policy, evaluates verified-time and activity-completion flags, and records a superseding outcome so the prior completion stays historical   |
+| Funding settlement                               | A second disbursement id against the same claim is rejected. Replaying the same disbursement id with a different payment reference is rejected. `0019` drops the unmodeled partial index; the function remains the guard |
+| Campaign / CRM / survey                          | `communications-journeys.test.ts` HTTP/SDK coverage. Provider transport and WS-09 disclosure stay external                                                                                                               |
+| Guides, standards, files                         | Still deferred. No teacher-guide, standards-blueprint, or PLAT-03 route exists; the requirement is retained in the WS-04 handoff                                                                                         |
+| School qualification and launch-to-first-session | Community launch and a separate instructional-session suite exist. A single formal-school qualification journey that continues through the first instructional session is not in the committed suites and remains open   |
+| Marketplace composition                          | Request, match, and completion remain HTTP-executed. A composed scheduling plus financial reconciliation journey is not added here                                                                                       |
 
 ## Verification
 
-| Check                                 | Result                                                                                                               |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Disposable PostgreSQL                 | `integrity-closure.test.ts`, `phase02-closure.test.ts`, and `communications-journeys.test.ts` passed locally         |
-| Isolated Neon `br-odd-paper-bezg6tnb` | Ledger includes `0018-integrity-closure` checksum `ce1017fcb80d245d05ddb2fc005b615568007dcfe17e4c754b811b89cd3d1ad4` |
-| Primary `becomuna_v1`                 | Not advanced. See [PRIMARY-MIGRATION-SEQUENCE.md](PRIMARY-MIGRATION-SEQUENCE.md)                                     |
+| Check                                 | Result                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Disposable PostgreSQL                 | `integrity-closure.test.ts`, `phase02-closure.test.ts`, and `communications-journeys.test.ts` passed locally    |
+| Isolated Neon `br-odd-paper-bezg6tnb` | Ledger includes `0018-integrity-closure` (`ce1017fcb80d…`) and `0019-funding-index-alignment` (`6d4df041957f…`) |
+| Primary `becomuna_v1`                 | Not advanced. See [PRIMARY-MIGRATION-SEQUENCE.md](PRIMARY-MIGRATION-SEQUENCE.md)                                |
+| Exact-head CI                         | [verify 47307449763](https://github.com/bryanhkelly/becomuna/actions/runs/47307449763) success on `325cbfb`     |
 
-Exact-head CI is recorded on the commit that contains this file.
+Corrective tag `api-integrity-closure-v1.0` points at the revision that records this run. `api-consolidated-v1.0` and `api-functional-baseline-v1.0` are not moved.
