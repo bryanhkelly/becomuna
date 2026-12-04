@@ -156,7 +156,10 @@ export function registerOrganizationRoutes(
         tags: ['Organization'],
         security: [{ bearerAuth: [] }],
         querystring: pageQuerySchema,
-        response: { 200: collectionSchemaOf(organizationSummary), ...readErrors },
+        response: {
+          200: collectionSchemaOf(organizationSummary),
+          ...readErrors,
+        },
       },
     },
     async (request) =>
