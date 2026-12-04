@@ -1977,6 +1977,10 @@ void test(
           body,
         });
         assert.deepEqual(replay.data, published.data);
+        const changed = await client.POST('/api/v1/offerings/publications', {
+          body: { ...body, creditEligible: true },
+        });
+        assert.equal(changed.response.status, 409);
         const programs = read(`SELECT count(*) FROM programs
           WHERE title='Synthetic AI digital skills'`);
         assert.equal(programs, '1');
