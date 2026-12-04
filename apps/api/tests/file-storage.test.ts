@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import { createR2Storage, type StoredObject } from '../src/modules/files/storage.js';
+import {
+  createR2Storage,
+  type StoredObject,
+} from '../src/modules/files/storage.js';
 
 const credentials = {
   accountId: 'a'.repeat(32),
@@ -28,7 +31,10 @@ void test('private upload signs only a canonical scoped key and conditional PUT'
     url.pathname,
     `/private-fixtures/isolated-test/assets/${object.organizationId}/${object.assetId}`,
   );
-  assert.equal(url.hostname, `${credentials.accountId}.r2.cloudflarestorage.com`);
+  assert.equal(
+    url.hostname,
+    `${credentials.accountId}.r2.cloudflarestorage.com`,
+  );
   assert.equal(
     url.searchParams.get('X-Amz-SignedHeaders'),
     'content-type;host;if-none-match',
@@ -55,10 +61,7 @@ void test('rejects arbitrary paths, invalid metadata and excessive expiry', () =
     { ...object, size: 101 * 1024 * 1024 },
     { ...object, sha256: 'invalid' },
   ]) {
-    assert.throws(
-      () => storage.createUpload(invalid),
-      /Invalid file declaration/,
-    );
+    assert.throws(() => storage.createUpload(invalid), /Invalid file declaration/);
   }
   assert.throws(() => storage.createDownload(object, 901), /lifetime/);
   assert.throws(() =>
