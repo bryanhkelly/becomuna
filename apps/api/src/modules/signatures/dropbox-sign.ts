@@ -60,17 +60,18 @@ export function createDropboxSignProvider(
       input: Readonly<SignatureRequest>,
     ): Promise<SignatureReceipt> {
       const emails = input.signers.map((signer) => signer.email.toLowerCase());
+      const magic = Buffer.from(input.document.subarray(0, 5));
+      const signerIds = new Set(input.signers.map((signer) => signer.id));
       if (
         !uuidPattern.test(input.envelopeId) ||
         !input.title.trim() ||
         input.title.length > 255 ||
         input.document.byteLength > 20 * 1024 * 1024 ||
-        Buffer.from(input.document.subarray(0, 5)).toString('ascii') !== '%PDF-' ||
+        magic.toString('ascii') !== '%PDF-' ||
         input.signers.length < 1 ||
         input.signers.length > 20 ||
         new Set(emails).size !== emails.length ||
-        new Set(input.signers.map((signer) => signer.id)).size !==
-          input.signers.length ||
+        signerIds.size !== input.signers.length ||
         input.signers.some(
           (signer) =>
             !uuidPattern.test(signer.id) ||
@@ -85,27 +86,24 @@ export function createDropboxSignProvider(
       form.set('title', input.title);
       form.set('test_mode', testMode ? '1' : '0');
       form.set('metadata[becomuna_envelope_id]', input.envelopeId);
-      form.set(
-        'files[0]',
-        new Blob([Uint8Array.from(input.document)], { type: 'application/pdf' }),
-        'agreement.pdf',
-      );
+      const file = new Blob([Uint8Array.from(input.document)], {
+        type: 'application/pdf',
+      });
+      form.set('files[0]', file, 'agreement.pdf');
       for (const [index, signer] of input.signers.entries()) {
         form.set('signers[' + index + '][email_address]', signer.email);
         form.set('signers[' + index + '][name]', signer.name);
       }
       let response: Response;
       try {
-        response = await request(
-          endpoint + '/signature_request/create_embedded',
-          {
-            method: 'POST',
-            redirect: 'error',
-            signal: AbortSignal.timeout(60_000),
-            headers: { Authorization: authorization },
-            body: form,
-          },
-        );
+        const url = endpoint + '/signature_request/create_embedded';
+        response = await request(url, {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(60_000),
+          headers: { Authorization: authorization },
+          body: form,
+        });
       } catch {
         throw new SignatureProviderError('unconfirmed');
       }
@@ -120,14 +118,13 @@ export function createDropboxSignProvider(
         );
       }
       try {
-        const value = creationSchema.parse(
-          await response.json(),
-        ).signature_request;
+        const parsed = creationSchema.parse(await response.json());
+        const value = parsed.signature_request;
+        const ids = new Set(value.signatures.map((item) => item.signature_id));
         if (
           value.metadata.becomuna_envelope_id !== input.envelopeId ||
           value.signatures.length !== input.signers.length ||
-          new Set(value.signatures.map((signer) => signer.signature_id)).size !==
-            value.signatures.length
+          ids.size !== value.signatures.length
         ) {
           throw new SignatureProviderError('unconfirmed');
         }

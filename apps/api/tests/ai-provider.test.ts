@@ -27,12 +27,12 @@ void test('AI selection does not silently substitute a provider', () => {
   assert.throws(() => loadAiProvider({ AI_PROVIDER: 'gloo' }), /incomplete/);
   assert.throws(() => loadAiProvider({ AI_PROVIDER: 'other' }), /unsupported/);
   assert.equal(
-    loadAiProvider({ GLOO_API_KEY: 'synthetic-key', GLOO_MODEL: 'model' })?.name,
+    loadAiProvider({ GLOO_API_KEY: 'key', GLOO_MODEL: 'model' })?.name,
     'gloo',
   );
 });
 
-void test('Gloo sends one guarded request and returns normalized evidence', async () => {
+void test('Gloo returns normalized evidence', async () => {
   let calls = 0;
   const provider = createGlooProvider(config, (url, init) => {
     calls += 1;
@@ -63,7 +63,7 @@ void test('Gloo sends one guarded request and returns normalized evidence', asyn
   assert.equal(calls, 1);
 });
 
-void test('incomplete and refused output never becomes a completion', async () => {
+void test('refused or incomplete output fails', async () => {
   for (const response of [
     { ...output, status: 'incomplete' },
     { ...output, output: [] },
@@ -87,7 +87,7 @@ void test('incomplete and refused output never becomes a completion', async () =
   }
 });
 
-void test('transport and schema failures are normalized without fallback', async () => {
+void test('normalizes errors without fallback', async () => {
   for (const [request, code] of [
     [
       () => Promise.resolve(new Response('private detail', { status: 429 })),

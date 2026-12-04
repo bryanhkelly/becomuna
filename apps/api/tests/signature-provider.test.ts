@@ -3,11 +3,7 @@ import test from 'node:test';
 import { loadSignatureProvider } from '../src/modules/signatures/configuration.js';
 import { createDropboxSignProvider } from '../src/modules/signatures/dropbox-sign.js';
 
-const config = {
-  apiKey: 'synthetic-key',
-  clientId: 'client-id',
-  testMode: true,
-};
+const config = { apiKey: 'key', clientId: 'client-id', testMode: true };
 const input = {
   envelopeId: '11111111-1111-4111-8111-111111111111',
   title: 'Synthetic agreement',
@@ -25,12 +21,15 @@ const receipt = {
     signature_request_id: 'request-id',
     metadata: { becomuna_envelope_id: input.envelopeId },
     signatures: [
-      { signature_id: 'signer-id', signer_email_address: 'signer@example.test' },
+      {
+        signature_id: 'signer-id',
+        signer_email_address: 'signer@example.test',
+      },
     ],
   },
 };
 
-void test('signature provider requires an explicit test or production mode', () => {
+void test('requires explicit signature mode', () => {
   assert.equal(loadSignatureProvider({}), undefined);
   const environment = {
     SIGNATURE_PROVIDER: 'dropbox_sign',
@@ -45,7 +44,7 @@ void test('signature provider requires an explicit test or production mode', () 
   );
 });
 
-void test('embedded request binds the document, envelope and exact signer', async () => {
+void test('binds document, envelope and signer', async () => {
   const provider = createDropboxSignProvider(config, (url, init) => {
     assert.equal(
       url,
@@ -73,7 +72,7 @@ void test('embedded request binds the document, envelope and exact signer', asyn
   });
 });
 
-void test('a lost or unrelated envelope receipt never triggers a second creation', async () => {
+void test('uncertain creation never retries', async () => {
   for (const request of [
     () => Promise.reject(new Error('network error')),
     () => Promise.resolve(Response.json({})),
@@ -84,7 +83,9 @@ void test('a lost or unrelated envelope receipt never triggers a second creation
       calls += 1;
       return request();
     });
-    await assert.rejects(provider.createEmbedded(input), { code: 'unconfirmed' });
+    await assert.rejects(provider.createEmbedded(input), {
+      code: 'unconfirmed',
+    });
     assert.equal(calls, 1);
   }
 });

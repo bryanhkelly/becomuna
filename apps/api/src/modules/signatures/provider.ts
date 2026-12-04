@@ -26,11 +26,7 @@ export interface SignatureProvider {
 
 export class SignatureProviderError extends Error {
   constructor(
-    readonly code:
-      | 'invalid_request'
-      | 'rejected'
-      | 'unconfirmed'
-      | 'unavailable',
+    readonly code: 'invalid_request' | 'rejected' | 'unconfirmed' | 'unavailable',
   ) {
     super('Signature provider: ' + code);
     this.name = 'SignatureProviderError';
