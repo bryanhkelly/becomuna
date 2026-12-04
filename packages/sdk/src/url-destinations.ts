@@ -70,9 +70,7 @@ export function buildNavigationLink(
           return workspace(base + '/profile');
         case 'site-launch':
           return workspace(
-            destination.identity
-              ? base + '/launch'
-              : '/launch/site?siteId=' + id,
+            destination.identity ? base + '/launch' : '/launch/site?siteId=' + id,
           );
         case 'site-website':
           return workspace(
