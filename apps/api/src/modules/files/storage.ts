@@ -1,7 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
-const uuid =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const mime = /^[a-z0-9][a-z0-9.+-]*\/[a-z0-9][a-z0-9.+-]*$/;
 const digest = /^[0-9a-f]{64}$/;
 const maximumBytes = 100 * 1024 * 1024;
@@ -121,21 +120,15 @@ export function createR2Storage(
       .sort()
       .map((key) => `${encode(key)}=${encode(parameters[key]!)}`)
       .join('&');
-    const canonical = [
-      method,
-      '/' + path,
-      query,
-      headers,
-      signedHeaders,
-      'UNSIGNED-PAYLOAD',
-    ].join('\n');
+    const canonical = [method, '/' + path, query, headers, signedHeaders];
+    canonical.push('UNSIGNED-PAYLOAD');
     const signingKey = hmac(
       hmac(hmac(hmac('AWS4' + config.secretAccessKey, day), 'auto'), 's3'),
       'aws4_request',
     );
     const signature = hmac(
       signingKey,
-      ['AWS4-HMAC-SHA256', stamp, scope, sha256(canonical)].join('\n'),
+      ['AWS4-HMAC-SHA256', stamp, scope, sha256(canonical.join('\n'))].join('\n'),
     ).toString('hex');
     return `https://${host}/${path}?${query}&X-Amz-Signature=${signature}`;
   }
@@ -152,7 +145,7 @@ export function createR2Storage(
         expiresInSeconds,
       };
     },
-    /** Only expose after authorization, verification and quarantine clearance. */
+    // Only expose after authorization, verification and quarantine clearance.
     createDownload(object: StoredObject, expiresInSeconds = 60): string {
       return sign('GET', object, expiresInSeconds);
     },
