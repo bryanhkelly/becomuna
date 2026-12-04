@@ -45,6 +45,76 @@ BEGIN
   END;
 END $$;
 
+-- Existing teacher fixture from grade_release.sql, with a current draft.
+RESET ROLE;
+INSERT INTO assignments(id,class_id,title,state)
+  VALUES('00000000-0000-4000-8000-00000000f004','00000000-0000-4000-8000-000000000010','Platform attachment scenario','draft');
+INSERT INTO assignment_revisions(id,assignment_id,revision,instructions)
+  VALUES('00000000-0000-4000-8000-00000000f005','00000000-0000-4000-8000-00000000f004',1,'Read the attached resource.');
+SET LOCAL ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',true);
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM becomuna_auth.read_teacher_submission_file(
+    '00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-00000000f003','00000000-0000-4000-8000-00000000f001'))<>1 THEN
+    RAISE EXCEPTION 'authorized teacher cannot read submitted attachment';
+  END IF;
+  IF EXISTS(SELECT 1 FROM becomuna_auth.read_teacher_submission_file(
+    '00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000000017','00000000-0000-4000-8000-00000000f003','00000000-0000-4000-8000-00000000f001')) THEN
+    RAISE EXCEPTION 'attachment visible through another class';
+  END IF;
+  PERFORM becomuna_auth.begin_file_upload('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-00000000f006','application/pdf',32,'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',NULL,'00000000-0000-4000-8000-00000000f005');
+  PERFORM becomuna_auth.verify_file_upload('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-00000000f006');
+  PERFORM becomuna_auth.activate_file_upload('00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-00000000f006','fixture','fixture-teacher-clearance','bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+  PERFORM becomuna_auth.set_assignment_files(
+    '00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-00000000f004','00000000-0000-4000-8000-00000000f005',
+    ARRAY[]::uuid[],ARRAY['00000000-0000-4000-8000-00000000f006'::uuid]);
+  PERFORM becomuna_auth.set_assignment_files(
+    '00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-00000000f004','00000000-0000-4000-8000-00000000f005',
+    ARRAY[]::uuid[],ARRAY['00000000-0000-4000-8000-00000000f006'::uuid]);
+  BEGIN
+    PERFORM becomuna_auth.set_assignment_files(
+      '00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-00000000f004','00000000-0000-4000-8000-00000000f005',
+      ARRAY[]::uuid[],ARRAY[]::uuid[]);
+    RAISE EXCEPTION 'stale assignment attachment update accepted';
+  EXCEPTION WHEN serialization_failure THEN NULL;
+  END;
+END $$;
+
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',true);
+DO $$
+BEGIN
+  IF EXISTS(SELECT 1 FROM becomuna_auth.read_learner_assignment_files(
+    '00000000-0000-4000-8000-000000001702','synthetic-command-0','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-00000000f004')) THEN
+    RAISE EXCEPTION 'unpublished assignment files disclosed';
+  END IF;
+END $$;
+
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',true);
+SELECT * FROM becomuna_auth.publish_assignment(
+  '00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-00000000f004','00000000-0000-4000-8000-00000000f005','00000000-0000-4000-8000-00000000f007',100,
+  '[{"recipientId":"00000000-0000-4000-8000-00000000f008","classEnrollmentId":"00000000-0000-4000-8000-000000000012","evaluationId":"00000000-0000-4000-8000-00000000f009"}]'::jsonb);
+DO $$
+BEGIN
+  BEGIN
+    PERFORM becomuna_auth.set_assignment_files(
+      '00000000-0000-4000-8000-000000001900','synthetic-grading','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-00000000f004','00000000-0000-4000-8000-00000000f005',
+      ARRAY['00000000-0000-4000-8000-00000000f006'::uuid],ARRAY[]::uuid[]);
+    RAISE EXCEPTION 'published assignment file mutated';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END $$;
+
+SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',true);
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM becomuna_auth.read_learner_assignment_files(
+    '00000000-0000-4000-8000-000000001702','synthetic-command-0','00000000-0000-4000-8000-000000000010','00000000-0000-4000-8000-00000000f004')
+    WHERE asset_id='00000000-0000-4000-8000-00000000f006' AND position=1)<>1 THEN
+    RAISE EXCEPTION 'published assignment resource unavailable';
+  END IF;
+END $$;
+
 RESET ROLE;
 DO $$
 BEGIN
@@ -57,5 +127,12 @@ BEGIN
     RAISE EXCEPTION 'persisted attachment chain mismatch';
   END IF;
 END $$;
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM assignment_revision_assets WHERE revision_id='00000000-0000-4000-8000-00000000f005'
+    AND asset_id='00000000-0000-4000-8000-00000000f006' AND position=1)<>1 THEN
+    RAISE EXCEPTION 'assignment attachment chain mismatch';
+  END IF;
+END $$;
 ROLLBACK;
-SELECT 'platform candidate learner attachment SQL scenario passed' AS evidence;
+SELECT 'platform candidate learner and teacher attachment SQL scenarios passed' AS evidence;
