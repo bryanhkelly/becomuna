@@ -12,6 +12,7 @@ import {
   requireMutationReceipt,
   requireVisibleResult,
 } from '../../foundation/errors.js';
+import { decodeCursor, instant, limitOf, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   openResourceAccess,
@@ -171,6 +172,54 @@ export function createResourceService(
           );
           requireMutationReceipt(result.rows[0]?.id, meetingId);
           return { meetingId, resourceId };
+        },
+      );
+    },
+
+    listGrants(
+      credential: string,
+      organizationId: string,
+      query: {
+        direction: 'issued' | 'received';
+        limit?: number;
+        cursor?: string;
+      },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const context = command(principal, organizationId);
+          const result = await repository.listGrants(
+            sql,
+            context,
+            query.direction,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.grant_id);
+          return {
+            items: page.items.map((row) => ({
+              grantId: row.grant_id,
+              resourceId: row.resource_id,
+              ownerId: row.owner_id,
+              granteeId: row.grantee_id,
+              purpose: row.purpose,
+              validFrom: instant(row.valid_from),
+              validTo: instant(row.valid_to),
+              revokedAt: instant(row.revoked_at),
+              state: row.state,
+              provider: row.provider,
+              kind: row.resource_kind,
+              versionId: row.version_id,
+              meetingId: row.meeting_id,
+              title: row.title,
+            })),
+            nextCursor: page.nextCursor,
+          };
         },
       );
     },
