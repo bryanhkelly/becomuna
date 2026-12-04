@@ -603,3 +603,34 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.set_assignment_files(uuid,text,uuid,uuid,uuid,uuid[],uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.set_assignment_files(uuid,text,uuid,uuid,uuid,uuid[],uuid[]) TO becomuna_app;
+
+-- A learner sees only published resources assigned to their current enrollment.
+-- Do not require catalog permissions or use unrestricted organization asset reads.
+CREATE FUNCTION becomuna_auth.read_learner_assignment_files(
+  p_session uuid, p_digest text, p_class uuid, p_assignment uuid
+) RETURNS TABLE(asset_id uuid,position integer,content_type text,byte_size integer,
+  organization_id uuid,operation_id uuid,sha256 text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid;
+BEGIN
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  RETURN QUERY
+    SELECT a.asset_id,a.position,f.content_type,f.byte_size,
+      f.organization_id,f.operation_id,f.sha256
+    FROM assignments assignment
+    JOIN assignment_revisions av ON av.assignment_id=assignment.id
+    JOIN assignment_recipients ar ON ar.assignment_revision_id=av.id
+    JOIN class_enrollments ce ON ce.id=ar.class_enrollment_id
+    JOIN assignment_revision_assets a ON a.revision_id=av.id
+    JOIN file_upload_intents f ON f.activated_asset_id=a.asset_id
+    JOIN operations op ON op.id=ce.operation_id AND op.operator_id=f.organization_id
+    WHERE assignment.id=p_assignment AND assignment.class_id=p_class
+      AND assignment.state='published' AND av.published_at<=now()
+      AND ce.class_id=p_class AND ce.person_id=v_actor AND ce.state='active'
+      AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+      AND ce.operation_id=f.operation_id AND op.status='active'
+      AND f.recipient_id IS NULL AND f.state='verified'
+    ORDER BY a.position;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.read_learner_assignment_files(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_learner_assignment_files(uuid,text,uuid,uuid) TO becomuna_app;
