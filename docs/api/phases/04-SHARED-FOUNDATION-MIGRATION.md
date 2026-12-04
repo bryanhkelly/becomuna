@@ -1,7 +1,7 @@
 # Shared foundation structural migration
 
-Proposed next migration: `0033-shared-foundation-structure`, following the frozen
-`0032-external-resources-meetings` artifact. This is a provisional
+Proposed next migration: `0034-shared-foundation-structure`, following the frozen
+`0033-protected-resource-access` artifact. This is a provisional
 allocation pending serial Phase 04 integration acceptance. No primary
 database writes. PR #47 owns the combined consent command and privacy
 lineage reconciliation; do not migrate the older duplicate revocation
@@ -71,3 +71,11 @@ The full migration-runner and fresh/upgrade equivalence gate remains CI.
 First PR verification failed at Prettier on the migration-equivalence
 script; the formatting correction is included with this evidence.
 The primary database remains unchanged at 0022.
+
+## Serial integration correction
+
+Main allocated 0033 to protected resource access. The shared foundation candidate
+now follows that frozen artifact as 0034. The earlier isolated evidence applies
+to the predecessor candidate, not the corrected artifact. The corrected migration
+handles an optional externally provisioned runtime role without granting it new
+privileges. Fresh-schema, forward-runner and catalog acceptance must be repeated.

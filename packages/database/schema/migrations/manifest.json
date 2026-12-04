@@ -320,14 +320,24 @@
       "skippedMessage": "skipped 0032-external-resources-meetings; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0033-shared-foundation-structure",
-      "sql": "0033-shared-foundation-structure.sql",
-      "modelSha256": "2fb13b3563158c60acf01e8c7ac1063bc5529612c09d94d47b1d48734ff9a4a6",
-      "schemaSha256": "ac50542c821d2981d8dec61c5ab665f4a84769a58a78d711869da308d047f11c",
-      "artifact": "../forward/0033-shared-foundation-structure.sql",
+      "version": "0033-protected-resource-access",
+      "sql": "0033-protected-resource-access.sql",
+      "modelSha256": "75f3895c54e17b73d4185f65d0ac1c938f42dbcbddadedeaf1acdc7f0d4684b0",
+      "schemaSha256": "6c843763a33e52fcda56778aed71ca90005670ed2520a92485117c1b489e6074",
+      "artifact": "../forward/0033-protected-resource-access.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0033-shared-foundation-structure and recorded its artifact checksum",
-      "skippedMessage": "skipped 0033-shared-foundation-structure; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0033-protected-resource-access and recorded its artifact checksum",
+      "skippedMessage": "skipped 0033-protected-resource-access; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0034-shared-foundation-structure",
+      "sql": "0034-shared-foundation-structure.sql",
+      "modelSha256": "af39fc3d8adf7f33ca944ae187e95ae4d21141d8797798fe95d574151528f419",
+      "schemaSha256": "ac50542c821d2981d8dec61c5ab665f4a84769a58a78d711869da308d047f11c",
+      "artifact": "../forward/0034-shared-foundation-structure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0034-shared-foundation-structure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0034-shared-foundation-structure; recorded checksum matches the forward artifact"
     }
   ]
 }

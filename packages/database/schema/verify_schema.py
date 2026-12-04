@@ -485,7 +485,7 @@ WHERE extname = 'btree_gist';
         for candidate in table.get("index_candidates") or []:
             if candidate != pk:
                 expected_plain.append(signature(f"on {name} {candidate}"))
-    # Forward 0033 owns six exact derived GIN search indexes; validate them separately.
+    # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",
         "CREATE INDEX shared_search_operation_name_idx ON public.operations USING gin (to_tsvector('simple'::regconfig, name))",
