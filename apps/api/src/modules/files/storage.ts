@@ -185,11 +185,15 @@ export function createR2Storage(
         while (true) {
           const chunk = await reader.read();
           if (chunk.done) break;
-          size += chunk.value.byteLength;
+          const value: unknown = chunk.value;
+          if (!(value instanceof Uint8Array)) {
+            throw new Error('Storage object returned invalid bytes');
+          }
+          size += value.byteLength;
           if (size > declared.size) {
             throw new Error('Storage object exceeded declared size');
           }
-          hash.update(chunk.value);
+          hash.update(value);
         }
         if (
           size !== declared.size ||
