@@ -19,3 +19,10 @@ enrollment owner.
 Provider payment, refund and payout records are controlled synthetic or
 authorized sandbox evidence. WS-08 does not perform a real charge, refund or
 payout.
+
+## Phase 02 closure operations (`0016-phase02-closure`)
+
+- Funding: `publishFundingOpportunity`, `submitFundingApplication`, `awardFundingApplication`, `submitFundingClaim`, `reconcileFundingDisbursement`. Award creates the benefit; claim and disbursement stay append-only and idempotent. A disbursement record is a synthetic ledger fact, not provider acceptance.
+- Marketplace: `requestProfessionalService`, `matchProfessionalEngagement`, `completeProfessionalEngagement`. Completion records earnings; it neither schedules a session nor creates a task.
+- Subscription and license: `issueSubscription`, `cancelSubscription`, `issueContentLicense`. Renewal and expiry processing are not part of this contract.
+- Completion policy and outcome (`publishCompletionPolicy`, `recordClassCompletion`) are owned with the learning/programs consumers and execute from the same migration.

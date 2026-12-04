@@ -2,7 +2,12 @@
 
 ## Phase 03 status (2026-12-04)
 
-Integrated on main through migration `0010-commerce` plus funding/marketplace/subscription/license commands in `0016-phase02-closure` (and claim consent bind `0017`). Commerce HTTP/SDK journeys and `phase02-closure` evidence apply. Exact-head CI green: [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087). Primary apply of `0010`–`0017` remains deferred. Live provider charges/payouts remain external.
+Integrated on `main` as `0010-commerce` (SHA-256 `6d8e3d1840a5a6e07276d829bdd5621fa455691cb8a7cf2dc6d4b899990ba470`) plus funding, marketplace, subscription and content-license commands in `0016-phase02-closure` (and the claim consent fix `0017-claim-consent-bind`). The `0010-commerce` id is the actual allocation; `0016` and `0017` are the Phase 02 closure migrations that carry the funding and marketplace evidence.
+
+- Evidence: `commerce-lifecycle.test.ts` (API-E2E-10) and `phase02-closure.test.ts` (funding, marketplace, subscription, license, completion) passed in exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087) at `909cc11`.
+- Dependencies: WS-02 enrollment consent now binds through `0016`/`0017`; WS-03 and WS-06 are integrated (`0014`, `0015`) but this internal marketplace path does not consume sessions or launch tasks.
+- Not asserted through HTTP: `listMyEntitlements`, `getMyBenefitBalance`, `reserveOrReleaseLearnerBenefit`. Invoice void/reissue, subscription renewal, license expiry and live provider payout/webhook acceptance remain unimplemented or external.
+- Primary `becomuna_v1` is through `0009`; `0010`–`0017` are verified on disposable PostgreSQL and isolated Neon `br-odd-paper-bezg6tnb` only, and primary apply is owner-deferred.
 
 ## Integrated domain slice
 

@@ -812,7 +812,7 @@
       "verification_mode": "disposable-http-sdk-sql-readback",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "External provider delivery remains deferred; verification covers durable intent, authorized feed reads, read-state mutation, and independent persisted readback only.",
+      "limitations": "External provider delivery remains deferred; verification covers durable intent, authorized feed reads, read-state mutation, and independent persisted readback only. Campaign, CRM and survey operations in the communications, crm and surveys modules are registered but are not covered by this activation and have no committed HTTP assertion.",
       "evidence": {
         "contains": "assert.equal(read.response.status, 200)"
       },

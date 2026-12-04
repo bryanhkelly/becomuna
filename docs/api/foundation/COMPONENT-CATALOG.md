@@ -19,3 +19,21 @@ WS-01 organization, role, network, tag, and guardian routes live in `apps/api/sr
 WS-02 uses shared eligibility for enrollment, reservation claims and transfers, with private authorization helpers and durable command replay. Its typed programs contracts separate publication and learner selection of adopted instructional tracks. CI covers the authenticated journeys, schema and SDK equivalence, and authorization privileges. See [WS-02 handoff](../workstreams/ws-02/HANDOFF.md).
 
 The access checker defaults every operation to bearer authentication, except the existing exact health/session-bootstrap contracts. Verified components may register explicit operation-level exceptions in `operation_access`. See [API conventions](API-CONVENTIONS.md) for public and purpose-token requirements. This is an evidence gate, not a substitute for runtime authorization tests.
+
+## Phase 03 reconciliation
+
+Statuses were rechecked against `main` at `909cc11` (OpenAPI 265 operations, migrations through `0017-claim-consent-bind`, exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087)). No capability or component was added.
+
+| Component                  | Status       | Reconciled position                                                                                                                                                                                      |
+| -------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DATA-06, DATA-07, PLAT-05  | verified (D) | Activated by WS-01 organization contracts; unchanged.                                                                                                                                                    |
+| BIZ-06, BIZ-07             | verified (D) | Activated by the WS-06 launch module and asserted by `launch-workflows.test.ts`; still bounded launch functionality, not a generic workflow engine.                                                      |
+| BIZ-08                     | verified (V) | Programs and launch publication pins; unchanged.                                                                                                                                                         |
+| PLAT-01 Notifications      | verified (D) | Scope is the notification feed and read state (`listMyNotifications`, `markMyNotificationRead`) plus booking-to-intent readback. Campaign, CRM and survey operations are not covered by this activation. |
+| PLAT-02 Email and SMS      | deferred     | No provider transport exists; external dependency.                                                                                                                                                       |
+| PLAT-03 Files              | deferred     | No business consumer has activated a shared file contract.                                                                                                                                               |
+| PLAT-04 Background work    | deferred     | Delivery intent is durable rows only; no worker or scheduler is registered.                                                                                                                              |
+| PLAT-06 Geography, DATA-05 | deferred     | No HTTP route or service is registered; search and geography wait for a business consumer.                                                                                                               |
+| DATA-02 Filtering/sorting  | implemented  | Published query parameters only; no dedicated test reference is recorded.                                                                                                                                |
+
+Deferred and external scope is retained. Reporting (WS-09, Phase 05) and live provider acceptance are not claimed by any component.

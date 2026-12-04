@@ -19,29 +19,39 @@ Remaining remote branches after prune: `origin/main` only.
 
 GitHub issue write/close is unavailable to this agent token (403). Dispositions are recorded here and in workstream handoffs; owners may close the GitHub issues to match.
 
-| Issue                                        | Disposition                                          | Evidence                                                                                                                                                                                           |
-| -------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| #13 formatting blockers                      | **Resolved**                                         | Exact-head green [47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087); historical green [47286872609](https://github.com/bryanhkelly/becomuna/actions/runs/47286872609) |
-| #8 conference idempotency/series/outcomes    | **Resolved (internal)**                              | `0013-ws05-conference-lifecycle` + conferences module routes; primary apply deferred                                                                                                               |
-| #10 communications wiring                    | **Resolved (internal)**; provider transport deferred | `0012-communications` + `registerCommunicationsRoutes`; live provider receipts not claimed                                                                                                         |
-| #11 learning authoring/self-paced/completion | **Resolved (internal)**; guides/standards deferred   | `0011-ws04-learning` + `0016` completion policy; WS04-B04 remains deferred                                                                                                                         |
+| Issue                                        | Disposition                                                | Evidence                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #13 formatting blockers                      | **Resolved**                                               | Exact-head green [47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087); historical green [47286872609](https://github.com/bryanhkelly/becomuna/actions/runs/47286872609)                                                                                            |
+| #8 conference idempotency/series/outcomes    | **Resolved (internal)**                                    | `0013-ws05-conference-lifecycle` + conferences module routes; primary apply deferred                                                                                                                                                                                                          |
+| #10 communications wiring                    | **Partly resolved**; keep open or split a scoped follow-up | `0012-communications`, route registration and the notification feed/booking intent are verified (API-E2E-06). The 19 campaign, CRM and survey operations have no committed HTTP assertion; provider transport and receipts, public unsubscribe and survey disclosure remain external or WS-09 |
+| #11 learning authoring/self-paced/completion | **Resolved (internal)**; guides/standards deferred         | `0011-ws04-learning` + `0016` completion policy; WS04-B04 remains deferred                                                                                                                                                                                                                    |
 
 ## 03C — Documentation
 
-README, AGENTS, copilot-instructions, WS-00/coordination/directives, workstream handoffs/matrices, capability registry, PROVENANCE/API-HANDOFF, and this evidence file updated to serial Phase 03 reality. Parallel branch instructions marked historical. Migration numbers corrected to actual forward artifacts (`0010`–`0017`).
+Reconciled to `main` at `909cc11` (documentation only; no migration SQL, OpenAPI or SDK change):
+
+- `README.md`, `AGENTS.md` and `.github/copilot-instructions.md`: serial single owner, Phase 02 accepted, Phase 03 active, module inventory, primary deferral, next migration id `0018`.
+- `WS-00.md` and `00-EXECUTION-AND-COORDINATION.md`: foundation closed, migration table `0001`–`0017`, parallel protocol marked historical.
+- `00-COPILOT-INTEGRATION.md` and `ws-03` to `ws-08` `DIRECTIVE.md`: historical banner pointing to `docs/api/phases/README.md`; requirements and scenario IDs preserved.
+- Handoffs, matrices and registers WS-03 to WS-08: actual ids `0014-instruction-delivery`, `0011-ws04-learning`, `0013-ws05-conference-lifecycle`, `0015-ws06-launch`, `0012-communications`, `0010-commerce` with `0016` funding/marketplace/subscription/license evidence. Branch-era ids and results retained as history.
+- Statuses were not promoted by endpoint existence. WS-07 campaign, CRM and survey operations stay `implemented, not HTTP-executed`; WS-06 launch-through-first-session and formal-school journeys are recorded as open gaps.
+- `docs/capabilities/registry.csv`, `component-registry.json` and `COMPONENT-CATALOG.md`: operation ids corrected to OpenAPI, CAP-011 held at `implemented`, deferred and external scope retained.
 
 ## 03D — Redundant execution material removed
 
-Removed from the active tree (byte-identical to `packages/database/schema/forward/0012-communications.sql` function bodies; Source path comments retained in `0012`):
+Removed from the active tree. The four command candidates are contained verbatim in `packages/database/schema/forward/0012-communications.sql`, whose `-- Source:` comments retain the historical paths:
 
 - `docs/api/workstreams/ws-07/notification-command-candidate.sql`
 - `docs/api/workstreams/ws-07/campaign-command-candidate.sql`
 - `docs/api/workstreams/ws-07/crm-command-candidate.sql`
 - `docs/api/workstreams/ws-07/survey-command-candidate.sql`
+
+The two integration scripts are not duplicates of `0012`; they target the superseded `ws07_*` session-argument signatures and are removed as obsolete:
+
 - `docs/api/workstreams/ws-07/campaign-lifecycle.integration.sql`
 - `docs/api/workstreams/ws-07/conference-notifications.integration.sql`
 
-Historical commits retain the files. No migration, SDK, or build script depended on the live paths.
+All six remain in git history at `909cc11`. No migration, SDK, or build script depended on the live paths.
 
 ## 03E — Functional baseline
 

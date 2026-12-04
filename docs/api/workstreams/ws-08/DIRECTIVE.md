@@ -1,4 +1,4 @@
-> **Historical parallel directive.** Active execution follows `docs/api/phases/README.md` (Phase 02 accepted; Phase 03 cleanup active). Business requirements, scenario IDs, and acceptance criteria below remain authoritative; parallel branch/agent start instructions are superseded.
+> **Historical parallel directive.** Parallel WS-03 to WS-08 execution instructions in this document (branch names, agent roles, PR sequencing, direct-to-main and migration-allocation steps) are superseded by the [serial phase directives](../../phases/README.md). Phase 02 is accepted at `909cc11`; Phase 03 cleanup is active; one integration owner executes the phases in order. Do not start a parallel workstream from this file. Business requirements, original scenario IDs and acceptance criteria below remain authoritative and are preserved unchanged; migration ids and statuses in the workstream handoffs are reconciled to `main`, so read branch-era ids here as history.
 
 # Becomuna WS-08 — Commerce, subscriptions, licensing, funding and professional marketplace
 

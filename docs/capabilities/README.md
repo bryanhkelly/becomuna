@@ -1,6 +1,6 @@
 # Capability registry scaffold
 
-`registry.csv` is a traceability scaffold for the detailed API architecture phase. It uses stable capability IDs and source mappings without claiming implementation.
+`registry.csv` is the umbrella traceability register. It uses stable capability IDs and source mappings. Phase 03 reconciled statuses to `main` at `909cc11`: operation IDs come from the generated OpenAPI document, and a status is promoted only where a committed integration test or database scenario exercises the capability. An endpoint that exists but has no committed HTTP assertion stays `implemented`. The per-workstream capability matrices under `docs/api/workstreams/` carry the child capability detail.
 
 Status vocabulary: `identified`, `mapped`, `accepted`, `implemented`, `executed`, `verified`, `retired`, and `blocked`. A mapped capability is not implemented; `verified` requires relevant executable evidence.
 

@@ -4,13 +4,17 @@
 
 Effective historically for WS-03 through WS-08, continuation v1.2. Domain directives still control business scope and acceptance criteria. WS-00 foundation implementation is complete. Do not start independent parallel slices from this document; one serial integration owner advances shared files and primary migrations.
 
-## Accepted baseline
+## Current state
+
+WS-00 foundation closure is complete and the coordinated parallel wave has finished: WS-03 through WS-08 are integrated on `main` through migrations `0010`–`0017` (see the migration table in [WS-00](WS-00.md)). Phase 02 is accepted at `909cc11` with exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087); Phase 03 cleanup is active under [serial phases](../phases/README.md). The next unused migration id is `0018`; primary `becomuna_v1` is still `0001`–`0009`. The sections below describe the former parallel protocol and are retained for seam ownership, baseline history and verification requirements.
+
+## Accepted baseline (historical)
 
 Historical accepted baseline: main [17ea6f9](https://github.com/bryanhkelly/becomuna/commit/17ea6f92acbdd8d2b318409eedbd89d50bfb3966), [verify 47188634368](https://github.com/bryanhkelly/becomuna/actions/runs/47188634368): green on December 3, 2026. Primary becomuna_v1 ledger independently verified through 0009-programs-permissions; next unused migration at that baseline is 0010. Recheck current main and ledger every integration. WS-01/02 handoffs are accepted development evidence, not production signoff. Live Neon HTTP replay, approved live IdP and exact enrollment consent evidence remain open.
 
-## Integration protocol
+## Integration protocol (historical)
 
-The [Copilot integration recovery directive](00-COPILOT-INTEGRATION.md) controls current recovery and branch sequencing. Each active domain uses one short-lived branch/PR. No new direct feature commits to main; only the coordinator integrates coherent verified slices. Existing PRs are reused; stop previous agents before transfer. This supersedes direct-to-main instructions in earlier versions.
+The [Copilot integration recovery directive](00-COPILOT-INTEGRATION.md) controlled recovery and branch sequencing during the parallel wave and is now historical. Each former domain used one short-lived branch/PR; that arrangement has ended. No new direct feature commits to main; only the coordinator integrates coherent verified slices. Existing PRs are reused; stop previous agents before transfer. This supersedes direct-to-main instructions in earlier versions.
 
 - Each domain owns its module, per-domain integration tests and handoff. Read current main before work and immediately before integration. Submit cohesive source, tests and proposed shared changes in the assigned PR to the integration coordinator; do not overwrite changes from another agent or force push.
 - WS-00 is the single integration writer for app.ts, root package and lockfile, CI, logical model, schema compiler/support SQL, schema.sql, migrations/manifest, generated OpenAPI/SDK, foundation component registry, capability registry and shared reference test. Request integration with domain, source revision, changed shared paths, proposed operations/SQL, evidence and dependency. Keep other slices moving. No new lock service or alternate QA infrastructure.
@@ -18,9 +22,9 @@ The [Copilot integration recovery directive](00-COPILOT-INTEGRATION.md) controls
 - Generate OpenAPI and SDK from the latest combined source; never hand merge generated files. The coordinator integrates on current main through a verified PR/merge with current-head checks and full existing CI. Fix failures with the domain owner. The existing npm run check includes contract/SDK drift; integration and database scenarios remain separate.
 - If a consumer contract is not ready, continue independent work; do not write directly to the owner's tables, duplicate policy, invent a successful provider receipt, or release an affected security/integrity dependency.
 
-## Read/write seam matrix
+## Read/write seam matrix (ownership retained)
 
-Existing operation IDs below are executable at the accepted baseline. The remaining described seams are requirements, not claims of implemented APIs. Owners publish actual operation IDs, DTOs, method/path, scope, lifecycle, revision and negative tests in their consumer contract as each slice lands. Consume owner projections instead of reproducing queries or calculating business decisions in another module.
+Existing operation IDs below were executable at the historical accepted baseline; the generated OpenAPI document (265 operations at `909cc11`) is the current source of operation IDs. The remaining described seams are requirements, not claims of implemented APIs. Owners publish actual operation IDs, DTOs, method/path, scope, lifecycle, revision and negative tests in their consumer contract as each slice lands. Consume owner projections instead of reproducing queries or calculating business decisions in another module.
 
 | Owner | Authoritative write / read                                                                            | Consumers            | Current seam and ordering                                                                                                                                                                                                                    |
 | ----- | ----------------------------------------------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
