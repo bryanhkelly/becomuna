@@ -19,6 +19,7 @@ interface IntentRow extends QueryResultRow {
   sha256: string;
   state: 'pending' | 'verified' | 'cancelled';
   expires_at: Date;
+  activated_asset_id: string | null;
 }
 
 interface BeginUpload {
@@ -50,6 +51,7 @@ function receipt(row: IntentRow) {
         ? 'expired'
         : row.state,
     expiresAt: row.expires_at.toISOString(),
+    assetId: row.activated_asset_id ?? null,
   };
 }
 
@@ -211,6 +213,9 @@ export function createFileUploadService(
     // are configured. The client never supplies a scan receipt.
     async activate(credential: string, operationId: string, uploadId: string) {
       const row = await inspect(credential, operationId, uploadId);
+      if (row.activated_asset_id) {
+        return { assetId: row.activated_asset_id };
+      }
       if (row.state !== 'verified') {
         throw new ApiError(
           422,
@@ -253,6 +258,18 @@ export function createFileUploadService(
           return { assetId: requireVisibleResult(result.rows).asset_id };
         },
       );
+    },
+
+    async download(credential: string, operationId: string, uploadId: string) {
+      const row = await inspect(credential, operationId, uploadId);
+      if (row.state !== 'verified' || row.activated_asset_id !== row.id) {
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      }
+      return {
+        assetId: row.activated_asset_id,
+        url: storage.createDownload(object(row), 60),
+        expiresInSeconds: 60,
+      };
     },
 
     async createDocumentVersion(
