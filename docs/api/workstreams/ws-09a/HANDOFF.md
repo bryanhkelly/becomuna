@@ -4,41 +4,44 @@ Status: DEVELOPMENT CANDIDATE, NOT MERGE/RELEASE ACCEPTED. 2026-12-04.
 Canonical baseline: 2b17dad9d64ff92e635da6726ba85f12754f867e; compiled schema blob 49c4c4c74eddb349e8820740213532f8b49e1c3a. Phase 04 observed ledger through 0031-campaign-delivery-receipts; allocation remains with integration owner.
 
 ## Design and execution
+
 Review sources: canonical database API-HANDOFF, WS-02–08 consumer-contracts; legacy CAN OS docs/architecture/WS09-REPORTING-INTELLIGENCE.md and geographic-intelligence.md; Brentwood docs/ANALYTICS-CONTRACT.md. The candidate extends metric_definitions, metric_versions, metric_observations and metric_observation_sources and consumes existing entity_refs, reporting_grants, reporting_grant_metrics, relationships, tags and geographic assignments. No parallel operational data model or infrastructure.
 
 Candidate SQL lives in packages/database/schema/reporting (outside numbered migrations). Apply ws09a-candidate.sql, ws09a-snapshot-candidate.sql and ws09a-union-candidate.sql in order on a disposable database with the exact baseline compiled schema. stage_model_delta.py stages the structural changes to a copy of the logical model; the canonical compiler and upgrade equivalence still need execution with owner-allocated migration. Do not apply the candidate SQL to primary. The final numbered upgrade must reconcile structural ALTERs with the generated fresh schema and existing ledger; do not add the columns twice.
 
 ## Metric definitions
+
 The executable metric_catalog and current_facts views define the complete 22-entry candidate catalog, including unit, calculation, population and time basis. These are version 1 candidate definitions, not certified production metrics.
 
-| Code | Authoritative grain / semantics |
-|---|---|
-| organizations_created_still_active | Organization creation within period, currently active; not historical stock |
-| sites_created_still_active | Site creation within period, currently active |
-| operations_created_still_active | Operation creation within period, currently active |
-| class_enrollment_records | One Class enrollment, not a unique learner |
-| unique_enrolled_learners | Distinct canonical person across eligible Class enrollments |
-| attested_attendance | Current attested attendance record revision |
-| attendance_present_or_late_rate | Present/late divided by eligible attested attendance; recompute numerator/denominator |
-| completion_decisions | Completion decision with pinned completion policy version; unpinned legacy outcomes excluded |
-| verified_minutes | Verified learning-time fact minutes; local date encoded as date key, not instant |
-| assessment_points_rate | Sum earned points / sum possible points; not average of averages |
-| academic_credits_awarded | Formal awarded credits, distinct from noncredit completion |
-| official_grade_decisions | Official grade decision count |
-| sessions_ended | Ended instructional session |
-| launch_workflows | Launch workflow |
-| accepted_relationships | Accepted relationship with organization source |
-| funding_award_commitment | Award commitment amount, not cash |
-| funding_reconciled_receipts | Reconciled funding receipt amount |
-| settled_payment_amount | Settled payment amount |
-| settled_refund_amount | Settled refund amount, separate from payment |
-| campaign_recipient_records | Campaign recipient record count |
-| campaign_delivery_confirmed | Current confirmed delivery state, attempted_at time basis; not receipt-event time |
-| survey_response_records | Survey response record count, not unique respondents |
+| Code                               | Authoritative grain / semantics                                                               |
+| ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| organizations_created_still_active | Organization creation within period, currently active; not historical stock                   |
+| sites_created_still_active         | Site creation within period, currently active                                                 |
+| operations_created_still_active    | Operation creation within period, currently active                                            |
+| class_enrollment_records           | One Class enrollment, not a unique learner                                                    |
+| unique_enrolled_learners           | Distinct canonical person across eligible Class enrollments                                   |
+| attested_attendance                | Current attested attendance record revision                                                   |
+| attendance_present_or_late_rate    | Present/late divided by eligible attested attendance; recompute numerator/denominator         |
+| completion_decisions               | Completion decision with pinned completion policy version; unpinned legacy outcomes excluded  |
+| verified_minutes                   | Verified learning-time fact minutes; local date encoded as date key, not instant              |
+| assessment_points_rate             | Sum earned points / sum possible points; not average of averages                              |
+| academic_credits_awarded           | Formal awarded credits, distinct from noncredit completion                                    |
+| official_grade_decisions           | Official grade decision count                                                                 |
+| sessions_ended                     | Ended instructional session                                                                   |
+| launch_workflows                   | Launch workflow                                                                               |
+| accepted_relationships             | Accepted relationship with organization source                                                |
+| funding_award_commitment           | Award commitment amount, not cash                                                             |
+| funding_reconciled_receipts        | Reconciled funding receipt amount                                                             |
+| settled_payment_amount             | Settled payment amount                                                                        |
+| settled_refund_amount              | Settled refund amount, separate from payment                                                  |
+| campaign_recipient_records         | Campaign recipient record count                                                               |
+| campaign_delivery_confirmed        | Current delivered state with matching receipt; provider occurrence time, not preparation time |
+| survey_response_records            | Survey response record count, not unique respondents                                          |
 
 Operational grain keys and typed pins retain exact source identity. Reportable values derive from operational facts; no business decisions are made in reporting. Money remains grouped by currency; no FX assumptions. Rates recompute denominators. Current tag and network/relationship filters do not confer ownership. Geography requires effective assignment and boundary version. Class metrics have no invented site assignment. UTC half-open period boundaries; stored observation end is inclusive. Explicit timezone policy and source coverage are pending. Missing data is unavailable, not zero.
 
 ## Database contract for future WS-09
+
 All becomuna_reporting views/functions are owner-only today, NOT runtime/public interfaces. Do not grant application roles raw schema/view access or trust caller-supplied owner IDs. Future actor-authorized restricted commands must bind verified principal, current scope, grant and metric version, not accept a tenant ID as authority.
 - owner_aggregate: private live candidate aggregation by owner/time, optional direct scope/dimension filters; no cross-owner authorization implied.
 - capture_metric: private observation UUID, versioned definition, exact owned direct scope, date period and currency; same input replay returns same UUID; changed inputs require explicit predecessor. Source projections, typed pins, digest and correction chain retained. Null value + unavailable state for empty source. Current snapshot, not retrospective reconstruction. No dimension-filtered snapshots or persisted cross-owner union yet.
@@ -47,6 +50,7 @@ All becomuna_reporting views/functions are owner-only today, NOT runtime/public 
 - Future consumer contract per Brentwood: metric code/version, definition/unit, population, aggregation, authorized scope, interval/timezone, observation/freshness/evidence, missingness and disclosure status. Comparisons and targets need explicit baseline/target versions. Do not expose dedup keys, source-person IDs or suppressed values.
 
 ## Executed evidence
+
 Neon project bitter-shadow-86164679; dedicated branch creation rejected: branches limit exceeded. Two new databases on existing non-primary acceptance branch br-odd-paper-bezg6tnb, not the primary database: becomuna_test_ws09a, becomuna_test_ws09a_operational. Both loaded exact baseline compiled schema (3313 statements, 403 public tables, PG18.7); candidate DDL executed. No changes to primary or applied migrations.
 - First database: canonical ecosystem seed + core scenario passed; owner aggregation 2 Class enrollment records => 1 unique learner; USD40 settled payment.
 - ws09a-aggregate-fixture.sql: five assertions passed (dedup/tenant, weighted 60%, USD100 and EUR25 separated, refund USD10 separate, missing minutes not zero).
@@ -60,6 +64,7 @@ Neon project bitter-shadow-86164679; dedicated branch creation rejected: branche
 Reproduce using fresh disposable databases only: apply packages/database/schema/schema.sql (exact baseline) with psql -X -v ON_ERROR_STOP=1, use canonical ecosystem seed and core scenario on first database, core/sessions/session_completion without ecosystem seed on second; apply candidate SQL in order above; execute aggregate fixture, capture, dimension and union scenarios on first, operational scenario on second. Follow canonical disposable environment conventions. Some scenarios insert fixed identities; start fresh, do not run on shared fixtures.
 
 ## Phase 04 source fact corrections and integration gates
+
 1. Provide authoritative actual delivery/learner/site attribution with effective history; do not infer from deployment site or assume a multi-site Class is one site.
 2. Define temporal source histories for mutable enrollment, organization/operation/site state, funding and campaign delivery. Current state cannot reconstruct historical stock or as-of facts; preserve authenticated provider receipt event and delivery state/time reconciliation.
 3. Provide effective removal dates for tags and complete affiliation history; current accepted membership alone is insufficient for revoked historical membership. Clarify formal network/relationship semantics.
