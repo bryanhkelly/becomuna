@@ -49,8 +49,16 @@ await client.connect();
 try {
   await client.query('BEGIN');
   await client.query('SELECT pg_advisory_xact_lock(847300)');
+  const targetCheck = await client.query(
+    `SELECT current_database() AS database, current_user AS owner,
+            (SELECT count(*)::int FROM becomuna_migration_history) AS migrations`,
+  );
+  assert.equal(targetCheck.rows[0].database, 'becomuna_v1');
+  assert.equal(targetCheck.rows[0].owner, 'becomuna_dev_owner');
+  assert.equal(targetCheck.rows[0].migrations, 19);
+  assert.ok(identity.expiresAt.getTime() > Date.now());
   const prerequisite = await client.query(
-    `SELECT a.status FROM accounts a
+    `SELECT a.status, ra.valid_from='infinity' AS pending_role FROM accounts a
      JOIN account_person_grants g ON g.account_id=a.id
      JOIN role_assignments ra ON ra.person_id=g.person_id
      JOIN roles r ON r.id=ra.role_id
@@ -73,6 +81,7 @@ try {
   );
   if (existing.rowCount === 0) {
     assert.equal(prerequisite.rows[0].status, 'pending');
+    assert.equal(prerequisite.rows[0].pending_role, true);
     await client.query(
       `INSERT INTO auth_identities (id,account_id,issuer,subject)
        VALUES ($1,$2,$3,$4)`,
