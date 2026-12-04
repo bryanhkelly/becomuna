@@ -366,6 +366,106 @@ export function createFileUploadService(
       };
     },
 
+    async setAssignmentFiles(
+      credential: string,
+      classId: string,
+      assignmentId: string,
+      input: {
+        revisionId: string;
+        expectedAssetIds: string[];
+        uploadIds: string[];
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireTeacherWorkspace(sql, principal, classId);
+          const result = await sql.query<{
+            asset_id: string;
+            position: number;
+          }>(
+            `SELECT * FROM becomuna_auth.set_assignment_files(
+              $1,$2,$3,$4,$5,$6::uuid[],$7::uuid[]
+            )`,
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              assignmentId,
+              input.revisionId,
+              input.expectedAssetIds,
+              input.uploadIds,
+            ],
+          );
+          return {
+            items: result.rows.map((row) => ({
+              assetId: row.asset_id,
+              position: row.position,
+            })),
+          };
+        },
+      );
+    },
+
+    async learnerAssignmentFiles(
+      credential: string,
+      classId: string,
+      assignmentId: string,
+      assetId?: string,
+    ) {
+      const rows = await withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await sql.query<{
+            asset_id: string;
+            position: number;
+            content_type: string;
+            byte_size: number;
+            organization_id: string;
+            operation_id: string;
+            sha256: string;
+          }>(
+            `SELECT * FROM becomuna_auth.read_learner_assignment_files(
+              $1,$2,$3,$4
+            )`,
+            [principal.sessionId, principal.digest, classId, assignmentId],
+          );
+          return result.rows.filter((row) => classInWorkspace(principal, row));
+        },
+      );
+      if (!assetId) {
+        return {
+          items: rows.map((row) => ({
+            assetId: row.asset_id,
+            position: row.position,
+            contentType: row.content_type,
+            size: row.byte_size,
+          })),
+        };
+      }
+      const row = rows.find((item) => item.asset_id === assetId);
+      if (!row) {
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      }
+      const url = storage.createDownload(
+        {
+          organizationId: row.organization_id,
+          assetId: row.asset_id,
+          contentType: row.content_type,
+          size: row.byte_size,
+          sha256: row.sha256,
+        },
+        60,
+      );
+      return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+    },
+
     async createDocumentVersion(
       credential: string,
       operationId: string,
