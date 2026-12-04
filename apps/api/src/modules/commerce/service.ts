@@ -603,5 +603,601 @@ export function createCommerceService(database: Database) {
         };
       });
     },
+    publishFundingOpportunity(
+      credential: string,
+      body: {
+        sponsorId: string;
+        reference: string;
+        title: string;
+        amount: string;
+        currency: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const requestId = deterministicId([
+            'ws08-funding-opportunity',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.publishFundingOpportunity(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            sponsorId: body.sponsorId,
+            programId: deterministicId(['ws08-funding-program', requestId]),
+            versionId: deterministicId(['ws08-funding-version', requestId]),
+            opportunityId: deterministicId([
+              'ws08-funding-opportunity',
+              requestId,
+            ]),
+            reference: body.reference,
+            title: body.title,
+            amount: body.amount,
+            currency: body.currency,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            opportunityId: row.opportunity_id,
+            programVersionId: row.program_version_id,
+            state: row.state,
+          };
+        },
+      );
+    },
+    submitFundingApplication(
+      credential: string,
+      body: {
+        opportunityId: string;
+        applicantOrganizationId: string;
+        amount: string;
+        currency: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.submitFundingApplication(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            opportunityId: body.opportunityId,
+            applicationId: deterministicId([
+              'ws08-funding-application',
+              principal.actorPersonId,
+              body.idempotencyKey,
+            ]),
+            applicantId: body.applicantOrganizationId,
+            amount: body.amount,
+            currency: body.currency,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            applicationId: row.application_id,
+            opportunityId: row.opportunity_id,
+            state: row.state,
+          };
+        },
+      );
+    },
+    awardFundingApplication(
+      credential: string,
+      applicationId: string,
+      body: {
+        deploymentId: string;
+        amount: string;
+        learnerId: string;
+        quantity: string;
+        unit: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const requestId = deterministicId([
+            'ws08-funding-award',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.awardFundingApplication(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            applicationId,
+            awardId: deterministicId(['ws08-award', requestId]),
+            allocationId: deterministicId(['ws08-allocation', requestId]),
+            deploymentId: body.deploymentId,
+            amount: body.amount,
+            benefitId: deterministicId(['ws08-benefit', requestId]),
+            learnerId: body.learnerId,
+            quantity: body.quantity,
+            unit: body.unit,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            awardId: row.award_id,
+            allocationId: row.allocation_id,
+            benefitId: row.benefit_id,
+            state: row.state,
+          };
+        },
+      );
+    },
+    submitFundingClaim(
+      credential: string,
+      body: {
+        allocationId: string;
+        amount: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const requestId = deterministicId([
+            'ws08-funding-claim',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.submitFundingClaim(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            allocationId: body.allocationId,
+            claimId: deterministicId(['ws08-claim', requestId]),
+            amount: body.amount,
+            budgetId: deterministicId(['ws08-budget', requestId]),
+            requestId,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            claimId: row.claim_id,
+            allocationId: row.allocation_id,
+            state: row.state,
+            amount: money(row.amount),
+          };
+        },
+      );
+    },
+    reconcileFundingDisbursement(
+      credential: string,
+      claimId: string,
+      body: {
+        amount: string;
+        reference: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.reconcileFundingDisbursement(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            claimId,
+            disbursementId: deterministicId([
+              'ws08-disbursement',
+              principal.actorPersonId,
+              body.idempotencyKey,
+            ]),
+            amount: body.amount,
+            reference: body.reference,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            disbursementId: row.disbursement_id,
+            claimId: row.claim_id,
+            state: row.state,
+            amount: money(row.amount),
+          };
+        },
+      );
+    },
+    requestProfessionalService(
+      credential: string,
+      body: {
+        operationId: string;
+        deploymentId: string;
+        learnerId: string;
+        summary: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const requestId = deterministicId([
+            'ws08-pro-request',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.requestProfessionalService(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            requestId,
+            operationId: body.operationId,
+            deploymentId: body.deploymentId,
+            learnerId: body.learnerId,
+            capabilityId: deterministicId(['ws08-capability', requestId]),
+            summary: body.summary,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            requestId: row.request_id,
+            operationId: row.operation_id,
+            state: row.state,
+          };
+        },
+      );
+    },
+    matchProfessionalEngagement(
+      credential: string,
+      requestId: string,
+      body: {
+        providerId: string;
+        ownerId: string;
+        rate: string;
+        currency: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const key = deterministicId([
+            'ws08-pro-match',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.matchProfessionalEngagement(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            requestId,
+            engagementId: deterministicId(['ws08-engagement', key]),
+            offeringId: deterministicId(['ws08-pro-offering', key]),
+            providerId: body.providerId,
+            ownerId: body.ownerId,
+            termsId: deterministicId(['ws08-pro-terms', key]),
+            rate: body.rate,
+            currency: body.currency,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            engagementId: row.engagement_id,
+            requestId: row.request_id,
+            state: row.state,
+          };
+        },
+      );
+    },
+    completeProfessionalEngagement(
+      credential: string,
+      engagementId: string,
+      body: {
+        quantity: string;
+        amount: string;
+        evidenceId?: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.completeProfessionalEngagement(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            engagementId,
+            earningId: deterministicId([
+              'ws08-earning',
+              principal.actorPersonId,
+              body.idempotencyKey,
+            ]),
+            quantity: body.quantity,
+            amount: body.amount,
+            evidenceId: body.evidenceId ?? null,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            engagementId: row.engagement_id,
+            earningId: row.earning_id,
+            state: row.state,
+            amount: money(row.amount),
+          };
+        },
+      );
+    },
+    issueSubscription(
+      credential: string,
+      body: {
+        priceId: string;
+        startsAt: string;
+        endsAt: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.issueSubscription(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            subscriptionId: deterministicId([
+              'ws08-subscription',
+              principal.actorPersonId,
+              body.idempotencyKey,
+            ]),
+            priceId: body.priceId,
+            payerPersonId: principal.actorPersonId,
+            startsAt: new Date(body.startsAt),
+            endsAt: new Date(body.endsAt),
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            subscriptionId: row.subscription_id,
+            state: row.state,
+            endsAt: instant(row.ends_at),
+          };
+        },
+      );
+    },
+    cancelSubscription(credential: string, subscriptionId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.cancelSubscription(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            subscriptionId,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            subscriptionId: row.subscription_id,
+            state: row.state,
+            endsAt: instant(row.ends_at),
+          };
+        },
+      );
+    },
+    issueContentLicense(
+      credential: string,
+      body: {
+        courseVersionId: string;
+        licenseeId: string;
+        validFrom: string;
+        validTo?: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.issueContentLicense(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            licenseId: deterministicId([
+              'ws08-license',
+              principal.actorPersonId,
+              body.idempotencyKey,
+            ]),
+            courseVersionId: body.courseVersionId,
+            licenseeId: body.licenseeId,
+            validFrom: new Date(body.validFrom),
+            validTo: body.validTo ? new Date(body.validTo) : null,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            licenseId: row.license_id,
+            status: row.status,
+            validTo: row.valid_to === null ? null : instant(row.valid_to),
+          };
+        },
+      );
+    },
+    publishCompletionPolicy(
+      credential: string,
+      body: {
+        ownerId: string;
+        code: string;
+        revision: number;
+        requiresCourseCompletion: boolean;
+        requiresVerifiedTime: boolean;
+        minimumVerifiedMinutes?: number | null;
+        rules?: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.publishCompletionPolicy(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            ownerId: body.ownerId,
+            policyId: deterministicId([
+              'ws04-completion-policy',
+              principal.actorPersonId,
+              body.idempotencyKey,
+            ]),
+            code: body.code,
+            revision: body.revision,
+            requiresCourse: body.requiresCourseCompletion,
+            requiresTime: body.requiresVerifiedTime,
+            minimumMinutes: body.minimumVerifiedMinutes ?? null,
+            rules: body.rules ?? {},
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            policyId: row.policy_id,
+            code: row.code,
+            revision: row.revision,
+            state: row.state,
+          };
+        },
+      );
+    },
+    recordClassCompletion(
+      credential: string,
+      classEnrollmentId: string,
+      body: {
+        policyId: string;
+        result?: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.recordClassCompletion(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            classEnrollmentId,
+            outcomeId: deterministicId([
+              'ws04-completion',
+              principal.actorPersonId,
+              body.idempotencyKey,
+            ]),
+            policyId: body.policyId,
+            result: body.result ?? {},
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            outcomeId: row.outcome_id,
+            classEnrollmentId: row.class_enrollment_id,
+            kind: row.kind,
+            policyId: row.policy_id,
+          };
+        },
+      );
+    },
   };
 }

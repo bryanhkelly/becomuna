@@ -148,6 +148,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0015-ws06-launch and recorded its artifact checksum",
       "skippedMessage": "skipped 0015-ws06-launch; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0016-phase02-closure",
+      "sql": "0016-phase02-closure.sql",
+      "modelSha256": "e1fbf76c431f205ad42ebe4805f15076ce6ac8776cbb48c905890f9b21c97365",
+      "schemaSha256": "656d351b41d1118d0991dac64750d6307c62339a6c4b497af21f43f057a3ee83",
+      "artifact": "../forward/0016-phase02-closure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0016-phase02-closure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0016-phase02-closure; recorded checksum matches the forward artifact"
     }
   ]
 }

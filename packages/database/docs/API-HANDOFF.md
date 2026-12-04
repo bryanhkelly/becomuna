@@ -12,9 +12,8 @@
 - Application role: `becomuna_app`
 - Accepted WS-01 revision: main `559c0917da6f4d11f5f1c7c973b44dbadf4c13bd`
 - Primary ledger through `0009-programs-permissions` at WS-02 acceptance; see [provenance](../PROVENANCE.md).
-- Current migration numbering: [manifest](../schema/migrations/manifest.json) and [WS-00 integration record](../../../docs/api/workstreams/WS-00.md). At WS-02 acceptance the next id is `0010`.
-- WS-03 proposes `0010-instruction-delivery`; its isolated migration and HTTP
-  readback are complete, but primary advancement remains with WS-00.
+- Combined forward sequence through `0016-phase02-closure` is in [manifest](../schema/migrations/manifest.json). Isolated Neon `br-odd-paper-bezg6tnb` is ledger-verified through `0016`. Primary advancement of `0010`–`0016` still requires explicit owner authorization.
+- Phase 02 adds enrollment consent, funding, marketplace, subscription/license, and completion-policy commands consumed through the generated OpenAPI/SDK.
 
 ## Runtime boundary
 

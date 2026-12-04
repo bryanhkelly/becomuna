@@ -386,6 +386,148 @@ export function registerProgramsRoutes(
   );
 
   app.post(
+    '/api/v1/classes/:classId/registration/consent-policy',
+    {
+      schema: {
+        operationId: 'publishRegistrationConsentPolicy',
+        tags: ['Programs'],
+        security: bearer,
+        params: classParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'consentVersion',
+            'consentText',
+            'consentDigest',
+            'idempotencyKey',
+          ],
+          properties: {
+            consentVersion: { type: 'string', minLength: 3, maxLength: 80 },
+            consentText: { type: 'string', minLength: 25, maxLength: 4000 },
+            consentDigest: {
+              type: 'string',
+              pattern: '^[a-f0-9]{64}$',
+            },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'windowId',
+              'classId',
+              'consentVersion',
+              'consentDigest',
+              'idempotencyKey',
+            ],
+            properties: {
+              windowId: uuidSchema,
+              classId: uuidSchema,
+              consentVersion: { type: 'string' },
+              consentDigest: { type: 'string' },
+              idempotencyKey: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classId: string };
+      return service.publishRegistrationConsentPolicy(
+        credential(request.headers.authorization),
+        params.classId,
+        request.body as {
+          consentVersion: string;
+          consentText: string;
+          consentDigest: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/enrollment-consents',
+    {
+      schema: {
+        operationId: 'acceptEnrollmentConsent',
+        tags: ['Programs'],
+        security: bearer,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'personId',
+            'classId',
+            'consentVersion',
+            'consentDigest',
+            'acceptedConsent',
+            'idempotencyKey',
+          ],
+          properties: {
+            personId: uuidSchema,
+            classId: uuidSchema,
+            consentVersion: { type: 'string', minLength: 3, maxLength: 80 },
+            consentDigest: {
+              type: 'string',
+              pattern: '^[a-f0-9]{64}$',
+            },
+            acceptedConsent: { type: 'boolean', const: true },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'consentId',
+              'consentScopeId',
+              'subjectId',
+              'actorId',
+              'policyRevision',
+              'decision',
+              'recordedAt',
+            ],
+            properties: {
+              consentId: uuidSchema,
+              consentScopeId: uuidSchema,
+              subjectId: uuidSchema,
+              actorId: uuidSchema,
+              policyRevision: { type: 'string' },
+              decision: { type: 'string' },
+              recordedAt: { type: 'string', format: 'date-time' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.acceptEnrollmentConsent(
+        credential(request.headers.authorization),
+        request.body as {
+          personId: string;
+          classId: string;
+          consentVersion: string;
+          consentDigest: string;
+          acceptedConsent: boolean;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
     '/api/v1/applications',
     {
       schema: {

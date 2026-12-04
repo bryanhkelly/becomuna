@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 372686ff0985693c9d74c91de512c8590b5bbd0e18577ec432755c5b77506b37
+-- SHA256: e1fbf76c431f205ad42ebe4805f15076ce6ac8776cbb48c905890f9b21c97365
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -2471,179 +2471,6 @@ CREATE TABLE "academic_progression_decisions" (
 );
 COMMENT ON TABLE "academic_progression_decisions" IS 'Promotion or placement decision independent of class completion';
 
-CREATE TABLE "class_enrollments" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "class_id" uuid NOT NULL,
-  "enrollment_id" uuid NOT NULL,
-  "person_id" uuid NOT NULL,
-  "state" text NOT NULL,
-  "credit_mode" text NOT NULL,
-  "starts_at" timestamptz NOT NULL,
-  "ends_at" timestamptz,
-  "previous_id" uuid,
-  "deployment_id" uuid NOT NULL,
-  "operation_id" uuid NOT NULL,
-  CONSTRAINT "class_enrollments_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "class_enrollments_id_enrollment_id_key" UNIQUE ("id", "enrollment_id"),
-  CONSTRAINT "class_enrollments_id_class_id_key" UNIQUE ("id", "class_id"),
-  CONSTRAINT "class_enrollments_id_person_id_key" UNIQUE ("id", "person_id"),
-  CONSTRAINT "class_enrollments_id_person_id_previous_id_key" UNIQUE ("id", "person_id", "previous_id"),
-  CONSTRAINT "class_enrollments_id_operation_id_key" UNIQUE ("id", "operation_id"),
-  CONSTRAINT "class_enrollments_id_person_id_operation_id_key" UNIQUE ("id", "person_id", "operation_id"),
-  CONSTRAINT "class_enrollments_class_deployment" FOREIGN KEY ("class_id", "deployment_id") REFERENCES "classes" ("id", "deployment_id"),
-  CONSTRAINT "class_enrollments_enrollment_deployment" FOREIGN KEY ("enrollment_id", "deployment_id") REFERENCES "enrollments" ("id", "deployment_id"),
-  CONSTRAINT "class_enrollments_state_allowed" CHECK (state IN ('pending', 'active', 'withdrawn', 'transferred', 'completed', 'cancelled')),
-  CONSTRAINT "class_enrollments_credit_mode_allowed" CHECK (credit_mode IN ('credit', 'noncredit', 'audit')),
-  CONSTRAINT "class_enrollments_person" FOREIGN KEY ("enrollment_id", "person_id", "deployment_id") REFERENCES "enrollments" ("id", "person_id", "deployment_id"),
-  CONSTRAINT "class_enrollments_operation" FOREIGN KEY ("deployment_id", "operation_id") REFERENCES "deployments" ("id", "operation_id"),
-  CONSTRAINT "class_enrollments_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
-  CONSTRAINT "class_enrollments_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
-  CONSTRAINT "class_enrollments_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "class_enrollments_previous_id_fkey" FOREIGN KEY ("previous_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "class_enrollments_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id"),
-  CONSTRAINT "class_enrollments_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id")
-);
-COMMENT ON TABLE "class_enrollments" IS 'Class roster and repeated participation';
-
-CREATE TABLE "activity_completions" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "class_enrollment_id" uuid NOT NULL,
-  "activity_id" uuid NOT NULL,
-  "completed_at" timestamptz NOT NULL,
-  "basis" jsonb NOT NULL,
-  CONSTRAINT "activity_completions_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "activity_completions_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "activity_completions_activity_id_fkey" FOREIGN KEY ("activity_id") REFERENCES "activities" ("id")
-);
-COMMENT ON TABLE "activity_completions" IS 'Verified learning progress fact';
-
-CREATE TABLE "assessment_access_grants" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "administration_id" uuid NOT NULL,
-  "class_enrollment_id" uuid NOT NULL,
-  "class_id" uuid NOT NULL,
-  "granted_by" uuid NOT NULL,
-  "evidence_id" uuid,
-  "valid_from" timestamptz NOT NULL,
-  "valid_to" timestamptz NOT NULL,
-  "revoked_at" timestamptz,
-  CONSTRAINT "assessment_access_grants_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "assessment_access_grants_id_administration_id_class__ce9fb32dcb" UNIQUE ("id", "administration_id", "class_enrollment_id"),
-  CONSTRAINT "assessment_access_grants_admin_class" FOREIGN KEY ("administration_id", "class_id") REFERENCES "assessment_administrations" ("id", "class_id"),
-  CONSTRAINT "assessment_access_grants_learner_class" FOREIGN KEY ("class_enrollment_id", "class_id") REFERENCES "class_enrollments" ("id", "class_id"),
-  CONSTRAINT "assessment_access_grants_period" CHECK (valid_to > valid_from),
-  CONSTRAINT "assessment_access_grants_revocation" CHECK (revoked_at IS NULL OR (revoked_at >= valid_from AND revoked_at <= valid_to)),
-  CONSTRAINT "assessment_access_grants_no_overlap" EXCLUDE USING gist ("administration_id" WITH =, "class_enrollment_id" WITH =, tstzrange(valid_from, valid_to, '[)') WITH &&) WHERE (revoked_at IS NULL),
-  CONSTRAINT "assessment_access_grants_administration_id_fkey" FOREIGN KEY ("administration_id") REFERENCES "assessment_administrations" ("id"),
-  CONSTRAINT "assessment_access_grants_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "assessment_access_grants_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
-  CONSTRAINT "assessment_access_grants_granted_by_fkey" FOREIGN KEY ("granted_by") REFERENCES "persons" ("id"),
-  CONSTRAINT "assessment_access_grants_evidence_id_fkey" FOREIGN KEY ("evidence_id") REFERENCES "document_versions" ("id")
-);
-COMMENT ON TABLE "assessment_access_grants" IS 'Time-limited learner permission to start restricted assessment';
-
-CREATE TABLE "assessment_accommodation_decisions" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "administration_id" uuid NOT NULL,
-  "class_enrollment_id" uuid NOT NULL,
-  "accommodation_id" uuid,
-  "approved_by" uuid NOT NULL,
-  "decision" text NOT NULL,
-  "configuration" jsonb NOT NULL,
-  "decided_at" timestamptz NOT NULL,
-  CONSTRAINT "assessment_accommodation_decisions_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "assessment_accommodation_decisions_decision_allowed" CHECK (decision IN ('approved', 'denied', 'revoked')),
-  CONSTRAINT "assessment_accommodation_decisions_administration_id_fkey" FOREIGN KEY ("administration_id") REFERENCES "assessment_administrations" ("id"),
-  CONSTRAINT "assessment_accommodation_decisions_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "assessment_accommodation_decisions_accommodation_id_fkey" FOREIGN KEY ("accommodation_id") REFERENCES "accommodations" ("id"),
-  CONSTRAINT "assessment_accommodation_decisions_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id")
-);
-COMMENT ON TABLE "assessment_accommodation_decisions" IS 'Authorized assessment-specific accommodation';
-
-CREATE TABLE "assignment_recipients" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "assignment_revision_id" uuid NOT NULL,
-  "class_enrollment_id" uuid NOT NULL,
-  CONSTRAINT "assignment_recipients_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "assignment_recipients_assignment_revision_id_class_e_61e12341f2" UNIQUE ("assignment_revision_id", "class_enrollment_id"),
-  CONSTRAINT "assignment_recipients_assignment_revision_id_fkey" FOREIGN KEY ("assignment_revision_id") REFERENCES "assignment_revisions" ("id"),
-  CONSTRAINT "assignment_recipients_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id")
-);
-COMMENT ON TABLE "assignment_recipients" IS 'Eligible recipient and pinned instructions';
-
-CREATE TABLE "class_outcomes" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "class_enrollment_id" uuid NOT NULL,
-  "kind" text NOT NULL,
-  "result" jsonb NOT NULL,
-  "policy_version_id" uuid,
-  "actor_id" uuid NOT NULL,
-  "decided_at" timestamptz NOT NULL,
-  "supersedes_id" uuid,
-  "is_current" boolean NOT NULL DEFAULT true,
-  "completion_policy_version_id" uuid,
-  "grade_checkpoint_id" uuid,
-  "class_id" uuid NOT NULL,
-  CONSTRAINT "class_outcomes_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "class_outcomes_supersedes_id_key" UNIQUE ("supersedes_id"),
-  CONSTRAINT "class_outcomes_class_enrollment_id_kind_id_key" UNIQUE ("class_enrollment_id", "kind", "id"),
-  CONSTRAINT "class_outcomes_class_enrollment_id_id_key" UNIQUE ("class_enrollment_id", "id"),
-  CONSTRAINT "class_outcomes_class_enrollment_id_grade_checkpoint_id_id_key" UNIQUE ("class_enrollment_id", "grade_checkpoint_id", "id"),
-  CONSTRAINT "class_outcomes_class_enrollment_id_kind_grade_checkp_c2d2156f79" UNIQUE ("class_enrollment_id", "kind", "grade_checkpoint_id", "id"),
-  CONSTRAINT "class_outcomes_id_supersedes_id_key" UNIQUE ("id", "supersedes_id"),
-  CONSTRAINT "class_outcomes_not_self_superseding" CHECK (supersedes_id IS NULL OR supersedes_id <> id),
-  CONSTRAINT "class_outcomes_kind_allowed" CHECK (kind IN ('grade', 'completion', 'pass_fail', 'mastery_summary')),
-  CONSTRAINT "class_outcomes_checkpoint_kind" CHECK ((kind = 'grade') = (grade_checkpoint_id IS NOT NULL)),
-  CONSTRAINT "class_outcomes_grade_policy" CHECK (kind <> 'grade' OR policy_version_id IS NOT NULL),
-  CONSTRAINT "class_outcomes_enrollment_class" FOREIGN KEY ("class_enrollment_id", "class_id") REFERENCES "class_enrollments" ("id", "class_id"),
-  CONSTRAINT "class_outcomes_checkpoint_class" FOREIGN KEY ("grade_checkpoint_id", "class_id") REFERENCES "class_grade_checkpoints" ("id", "class_id"),
-  CONSTRAINT "class_outcomes_predecessor_kind" FOREIGN KEY ("class_enrollment_id", "kind", "supersedes_id") REFERENCES "class_outcomes" ("class_enrollment_id", "kind", "id"),
-  CONSTRAINT "class_outcomes_grade_predecessor" FOREIGN KEY ("class_enrollment_id", "kind", "grade_checkpoint_id", "supersedes_id") REFERENCES "class_outcomes" ("class_enrollment_id", "kind", "grade_checkpoint_id", "id"),
-  CONSTRAINT "class_outcomes_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "class_outcomes_policy_version_id_fkey" FOREIGN KEY ("policy_version_id") REFERENCES "grading_policy_versions" ("id"),
-  CONSTRAINT "class_outcomes_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "class_outcomes_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "class_outcomes" ("id"),
-  CONSTRAINT "class_outcomes_completion_policy_version_id_fkey" FOREIGN KEY ("completion_policy_version_id") REFERENCES "completion_policy_versions" ("id"),
-  CONSTRAINT "class_outcomes_grade_checkpoint_id_fkey" FOREIGN KEY ("grade_checkpoint_id") REFERENCES "class_grade_checkpoints" ("id"),
-  CONSTRAINT "class_outcomes_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id")
-);
-COMMENT ON TABLE "class_outcomes" IS 'Independent grade/completion/pass decisions';
-
-CREATE TABLE "class_repeat_authorizations" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "prior_enrollment_id" uuid NOT NULL,
-  "person_id" uuid NOT NULL,
-  "prior_outcome_id" uuid,
-  "approved_by" uuid NOT NULL,
-  "evidence_id" uuid,
-  "approved_at" timestamptz NOT NULL,
-  "expires_at" timestamptz,
-  "consumed_by_enrollment_id" uuid,
-  "revoked_at" timestamptz,
-  CONSTRAINT "class_repeat_authorizations_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "class_repeat_authorizations_consumed_by_enrollment_id_key" UNIQUE ("consumed_by_enrollment_id"),
-  CONSTRAINT "class_repeat_authorizations_expiry" CHECK (expires_at IS NULL OR expires_at > approved_at),
-  CONSTRAINT "class_repeat_authorizations_distinct" CHECK (consumed_by_enrollment_id IS NULL OR consumed_by_enrollment_id <> prior_enrollment_id),
-  CONSTRAINT "class_repeat_authorizations_prior_person" FOREIGN KEY ("prior_enrollment_id", "person_id") REFERENCES "class_enrollments" ("id", "person_id"),
-  CONSTRAINT "class_repeat_authorizations_consumed_predecessor" FOREIGN KEY ("consumed_by_enrollment_id", "person_id", "prior_enrollment_id") REFERENCES "class_enrollments" ("id", "person_id", "previous_id"),
-  CONSTRAINT "class_repeat_authorizations_prior_outcome" FOREIGN KEY ("prior_enrollment_id", "prior_outcome_id") REFERENCES "class_outcomes" ("class_enrollment_id", "id"),
-  CONSTRAINT "class_repeat_authorizations_revocation" CHECK (revoked_at IS NULL OR revoked_at >= approved_at),
-  CONSTRAINT "class_repeat_authorizations_prior_enrollment_id_fkey" FOREIGN KEY ("prior_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "class_repeat_authorizations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "class_repeat_authorizations_prior_outcome_id_fkey" FOREIGN KEY ("prior_outcome_id") REFERENCES "class_outcomes" ("id"),
-  CONSTRAINT "class_repeat_authorizations_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id"),
-  CONSTRAINT "class_repeat_authorizations_evidence_id_fkey" FOREIGN KEY ("evidence_id") REFERENCES "document_versions" ("id"),
-  CONSTRAINT "class_repeat_authorizations_consumed_by_enrollment_id_fkey" FOREIGN KEY ("consumed_by_enrollment_id") REFERENCES "class_enrollments" ("id")
-);
-COMMENT ON TABLE "class_repeat_authorizations" IS 'Approval to enroll again after a prior class enrollment';
-
 CREATE TABLE "cohort_members" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -2663,66 +2490,6 @@ CREATE TABLE "cohort_members" (
   CONSTRAINT "cohort_members_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id")
 );
 COMMENT ON TABLE "cohort_members" IS 'Effective-dated participation of an enrolled learner in an optional cohort';
-
-CREATE TABLE "competency_determinations" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "class_enrollment_id" uuid NOT NULL,
-  "competency_version_id" uuid NOT NULL,
-  "state" text NOT NULL,
-  "actor_id" uuid NOT NULL,
-  "decided_at" timestamptz NOT NULL,
-  "supersedes_id" uuid,
-  "is_current" boolean NOT NULL DEFAULT true,
-  CONSTRAINT "competency_determinations_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "competency_determinations_supersedes_id_key" UNIQUE ("supersedes_id"),
-  CONSTRAINT "competency_determinations_class_enrollment_id_compet_cd317b887c" UNIQUE ("class_enrollment_id", "competency_version_id", "id"),
-  CONSTRAINT "competency_determinations_not_self_superseding" CHECK (supersedes_id IS NULL OR supersedes_id <> id),
-  CONSTRAINT "competency_determinations_predecessor_same_key" FOREIGN KEY ("class_enrollment_id", "competency_version_id", "supersedes_id") REFERENCES "competency_determinations" ("class_enrollment_id", "competency_version_id", "id"),
-  CONSTRAINT "competency_determinations_state_allowed" CHECK (state IN ('not_assessed', 'developing', 'proficient', 'mastered')),
-  CONSTRAINT "competency_determinations_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "competency_determinations_competency_version_id_fkey" FOREIGN KEY ("competency_version_id") REFERENCES "competency_versions" ("id"),
-  CONSTRAINT "competency_determinations_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "competency_determinations_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "competency_determinations" ("id")
-);
-COMMENT ON TABLE "competency_determinations" IS 'Authorized mastery decision';
-
-CREATE TABLE "course_attempts" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "class_enrollment_id" uuid NOT NULL,
-  "class_id" uuid NOT NULL,
-  "class_curriculum_adoption_id" uuid NOT NULL,
-  "course_adoption_id" uuid NOT NULL,
-  "attempt_no" integer NOT NULL,
-  "state" text NOT NULL,
-  "started_at" timestamptz NOT NULL,
-  "ended_at" timestamptz,
-  CONSTRAINT "course_attempts_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "course_attempts_class_enrollment_id_course_adoption__bd269bc4da" UNIQUE ("class_enrollment_id", "course_adoption_id", "attempt_no"),
-  CONSTRAINT "course_attempts_id_class_enrollment_id_key" UNIQUE ("id", "class_enrollment_id"),
-  CONSTRAINT "course_attempts_enrollment_class" FOREIGN KEY ("class_enrollment_id", "class_id") REFERENCES "class_enrollments" ("id", "class_id"),
-  CONSTRAINT "course_attempts_curriculum" FOREIGN KEY ("class_curriculum_adoption_id", "class_id", "course_adoption_id") REFERENCES "class_curriculum_adoptions" ("id", "class_id", "adoption_id"),
-  CONSTRAINT "course_attempts_number" CHECK (attempt_no >= 1),
-  CONSTRAINT "course_attempts_end" CHECK ((state = 'started' AND ended_at IS NULL) OR (state <> 'started' AND ended_at IS NOT NULL AND ended_at >= started_at)),
-  CONSTRAINT "course_attempts_state_allowed" CHECK (state IN ('started', 'completed', 'abandoned', 'voided')),
-  CONSTRAINT "course_attempts_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "course_attempts_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
-  CONSTRAINT "course_attempts_class_curriculum_adoption_id_fkey" FOREIGN KEY ("class_curriculum_adoption_id") REFERENCES "class_curriculum_adoptions" ("id"),
-  CONSTRAINT "course_attempts_course_adoption_id_fkey" FOREIGN KEY ("course_adoption_id") REFERENCES "course_adoptions" ("id")
-);
-COMMENT ON TABLE "course_attempts" IS 'In-enrollment retry of an adopted course';
-
-CREATE TABLE "credential_outcome_evidence" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "issuance_id" uuid NOT NULL,
-  "outcome_id" uuid NOT NULL,
-  CONSTRAINT "credential_outcome_evidence_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "credential_outcome_evidence_issuance_id_fkey" FOREIGN KEY ("issuance_id") REFERENCES "credential_issuances" ("id"),
-  CONSTRAINT "credential_outcome_evidence_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
-);
-COMMENT ON TABLE "credential_outcome_evidence" IS 'Outcome supporting issuance';
 
 CREATE TABLE "daily_attendance" (
   "id" uuid NOT NULL,
@@ -2872,21 +2639,6 @@ CREATE TABLE "funding_claims" (
 );
 COMMENT ON TABLE "funding_claims" IS 'Claim against allocation';
 
-CREATE TABLE "funding_claim_evidence" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "claim_id" uuid NOT NULL,
-  "enrollment_id" uuid,
-  "document_version_id" uuid,
-  "outcome_id" uuid,
-  CONSTRAINT "funding_claim_evidence_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "funding_claim_evidence_claim_id_fkey" FOREIGN KEY ("claim_id") REFERENCES "funding_claims" ("id"),
-  CONSTRAINT "funding_claim_evidence_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
-  CONSTRAINT "funding_claim_evidence_document_version_id_fkey" FOREIGN KEY ("document_version_id") REFERENCES "document_versions" ("id"),
-  CONSTRAINT "funding_claim_evidence_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
-);
-COMMENT ON TABLE "funding_claim_evidence" IS 'Evidence for funding claim';
-
 CREATE TABLE "funding_disbursements" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -2993,67 +2745,6 @@ CREATE TABLE "learner_benefit_entries" (
 );
 COMMENT ON TABLE "learner_benefit_entries" IS 'Append-only reserve, consume and reverse benefit ledger';
 
-CREATE TABLE "learner_competency_sources" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "decision_id" uuid NOT NULL,
-  "source_id" uuid NOT NULL,
-  CONSTRAINT "learner_competency_sources_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "learner_competency_sources_decision_id_source_id_key" UNIQUE ("decision_id", "source_id"),
-  CONSTRAINT "learner_competency_sources_decision_id_fkey" FOREIGN KEY ("decision_id") REFERENCES "learner_competency_decisions" ("id"),
-  CONSTRAINT "learner_competency_sources_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "competency_determinations" ("id")
-);
-COMMENT ON TABLE "learner_competency_sources" IS 'Class evidence adopted into a cross-Class determination';
-
-CREATE TABLE "learner_lesson_notes" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "class_enrollment_id" uuid NOT NULL,
-  "lesson_id" uuid NOT NULL,
-  "body" text NOT NULL,
-  "revision" integer NOT NULL DEFAULT 1,
-  "updated_at" timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT "learner_lesson_notes_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "learner_lesson_notes_class_enrollment_id_lesson_id_key" UNIQUE ("class_enrollment_id", "lesson_id"),
-  CONSTRAINT "learner_lesson_notes_revision_positive" CHECK (revision >= 1),
-  CONSTRAINT "learner_lesson_notes_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "learner_lesson_notes_lesson_id_fkey" FOREIGN KEY ("lesson_id") REFERENCES "lessons" ("id")
-);
-COMMENT ON TABLE "learner_lesson_notes" IS 'Private learner-authored note for a lesson in a Class';
-
-CREATE TABLE "learning_outcome_correction_requests" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "class_enrollment_id" uuid NOT NULL,
-  "expected_outcome_id" uuid NOT NULL,
-  "credential_issuance_id" uuid,
-  "evidence_id" uuid NOT NULL,
-  "requested_by" uuid NOT NULL,
-  "reason" text NOT NULL,
-  "state" text NOT NULL,
-  "reviewed_by" uuid,
-  "reviewed_at" timestamptz,
-  "replacement_outcome_id" uuid,
-  "replacement_credential_id" uuid,
-  CONSTRAINT "learning_outcome_correction_requests_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "learning_correction_expected_context" FOREIGN KEY ("class_enrollment_id", "expected_outcome_id") REFERENCES "class_outcomes" ("class_enrollment_id", "id"),
-  CONSTRAINT "learning_correction_replacement_context" FOREIGN KEY ("class_enrollment_id", "replacement_outcome_id") REFERENCES "class_outcomes" ("class_enrollment_id", "id"),
-  CONSTRAINT "learning_correction_review" CHECK (state NOT IN ('approved','rejected','applied') OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)),
-  CONSTRAINT "learning_correction_applied" CHECK (state <> 'applied' OR replacement_outcome_id IS NOT NULL),
-  CONSTRAINT "learning_outcome_correction_requests_state_allowed" CHECK (state IN ('submitted', 'approved', 'rejected', 'applied', 'cancelled')),
-  CONSTRAINT "learning_correction_replacement_only_when_applied" CHECK (replacement_outcome_id IS NULL OR state = 'applied'),
-  CONSTRAINT "learning_correction_successor" FOREIGN KEY ("replacement_outcome_id", "expected_outcome_id") REFERENCES "class_outcomes" ("id", "supersedes_id"),
-  CONSTRAINT "learning_outcome_correction_requests_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "learning_outcome_correction_requests_expected_outcome_id_fkey" FOREIGN KEY ("expected_outcome_id") REFERENCES "class_outcomes" ("id"),
-  CONSTRAINT "learning_outcome_correction_requests_credential_issu_86524d3d93" FOREIGN KEY ("credential_issuance_id") REFERENCES "credential_issuances" ("id"),
-  CONSTRAINT "learning_outcome_correction_requests_evidence_id_fkey" FOREIGN KEY ("evidence_id") REFERENCES "document_versions" ("id"),
-  CONSTRAINT "learning_outcome_correction_requests_requested_by_fkey" FOREIGN KEY ("requested_by") REFERENCES "persons" ("id"),
-  CONSTRAINT "learning_outcome_correction_requests_reviewed_by_fkey" FOREIGN KEY ("reviewed_by") REFERENCES "persons" ("id"),
-  CONSTRAINT "learning_outcome_correction_requests_replacement_out_6714c68272" FOREIGN KEY ("replacement_outcome_id") REFERENCES "class_outcomes" ("id"),
-  CONSTRAINT "learning_outcome_correction_requests_replacement_cre_e38cbac653" FOREIGN KEY ("replacement_credential_id") REFERENCES "credential_issuances" ("id")
-);
-COMMENT ON TABLE "learning_outcome_correction_requests" IS 'Review supplemental evidence for correction of exact learning decision';
-
 CREATE TABLE "learning_requirements" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -3071,24 +2762,6 @@ CREATE TABLE "learning_requirements" (
 );
 COMMENT ON TABLE "learning_requirements" IS 'Prerequisite or refresher rule for an offering/course';
 
-CREATE TABLE "learner_requirement_assignments" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "enrollment_id" uuid NOT NULL,
-  "requirement_id" uuid NOT NULL,
-  "assigned_by" uuid,
-  "due_at" timestamptz,
-  "state" text NOT NULL,
-  "outcome_id" uuid,
-  CONSTRAINT "learner_requirement_assignments_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "learner_requirement_assignments_state_allowed" CHECK (state IN ('assigned', 'satisfied', 'waived', 'expired', 'cancelled')),
-  CONSTRAINT "learner_requirement_assignments_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
-  CONSTRAINT "learner_requirement_assignments_requirement_id_fkey" FOREIGN KEY ("requirement_id") REFERENCES "learning_requirements" ("id"),
-  CONSTRAINT "learner_requirement_assignments_assigned_by_fkey" FOREIGN KEY ("assigned_by") REFERENCES "persons" ("id"),
-  CONSTRAINT "learner_requirement_assignments_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
-);
-COMMENT ON TABLE "learner_requirement_assignments" IS 'Required foundation or refresher learning for a participant';
-
 CREATE TABLE "offering_courses" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -3102,105 +2775,6 @@ CREATE TABLE "offering_courses" (
   CONSTRAINT "offering_courses_course_version_id_fkey" FOREIGN KEY ("course_version_id") REFERENCES "course_versions" ("id")
 );
 COMMENT ON TABLE "offering_courses" IS 'Course releases included in package';
-
-CREATE TABLE "official_academic_grades" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "student_record_id" uuid NOT NULL,
-  "outcome_id" uuid NOT NULL,
-  "term_id" uuid,
-  "issuer_id" uuid NOT NULL,
-  "actor_id" uuid NOT NULL,
-  "result" jsonb NOT NULL,
-  "finalized_at" timestamptz NOT NULL,
-  "supersedes_id" uuid,
-  "class_enrollment_id" uuid NOT NULL,
-  "operation_id" uuid NOT NULL,
-  "operation_capability_id" uuid NOT NULL,
-  "capability_code" text NOT NULL,
-  "capability_enabled" boolean NOT NULL,
-  "is_current" boolean NOT NULL DEFAULT true,
-  "grade_checkpoint_id" uuid NOT NULL,
-  CONSTRAINT "official_academic_grades_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "official_academic_grades_supersedes_id_key" UNIQUE ("supersedes_id"),
-  CONSTRAINT "official_academic_grades_student_record_id_class_enr_55234927bc" UNIQUE ("student_record_id", "class_enrollment_id", "grade_checkpoint_id", "id"),
-  CONSTRAINT "official_academic_grades_not_self_superseding" CHECK (supersedes_id IS NULL OR supersedes_id <> id),
-  CONSTRAINT "official_academic_grades_predecessor_same_key" FOREIGN KEY ("student_record_id", "class_enrollment_id", "grade_checkpoint_id", "supersedes_id") REFERENCES "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id", "id"),
-  CONSTRAINT "official_academic_grades_outcome_checkpoint" FOREIGN KEY ("class_enrollment_id", "grade_checkpoint_id", "outcome_id") REFERENCES "class_outcomes" ("class_enrollment_id", "grade_checkpoint_id", "id"),
-  CONSTRAINT "official_academic_grades_enrollment_operation" FOREIGN KEY ("class_enrollment_id", "operation_id") REFERENCES "class_enrollments" ("id", "operation_id"),
-  CONSTRAINT "official_academic_grades_capability" CHECK (capability_code = 'institutional_academic_record' AND capability_enabled = true),
-  CONSTRAINT "official_academic_grades_capability_fk" FOREIGN KEY ("operation_capability_id", "operation_id", "capability_code", "capability_enabled") REFERENCES "operation_capabilities" ("id", "operation_id", "capability_code", "enabled"),
-  CONSTRAINT "official_academic_grades_issuer_operator" FOREIGN KEY ("operation_id", "issuer_id") REFERENCES "operations" ("id", "operator_id"),
-  CONSTRAINT "official_academic_grades_student_record_id_fkey" FOREIGN KEY ("student_record_id") REFERENCES "academic_student_records" ("id"),
-  CONSTRAINT "official_academic_grades_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id"),
-  CONSTRAINT "official_academic_grades_term_id_fkey" FOREIGN KEY ("term_id") REFERENCES "academic_terms" ("id"),
-  CONSTRAINT "official_academic_grades_issuer_id_fkey" FOREIGN KEY ("issuer_id") REFERENCES "organizations" ("id"),
-  CONSTRAINT "official_academic_grades_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "official_academic_grades_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "official_academic_grades" ("id"),
-  CONSTRAINT "official_academic_grades_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "official_academic_grades_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
-  CONSTRAINT "official_academic_grades_operation_capability_id_fkey" FOREIGN KEY ("operation_capability_id") REFERENCES "operation_capabilities" ("id"),
-  CONSTRAINT "official_academic_grades_grade_checkpoint_id_fkey" FOREIGN KEY ("grade_checkpoint_id") REFERENCES "class_grade_checkpoints" ("id")
-);
-COMMENT ON TABLE "official_academic_grades" IS 'Authorized adoption of common class grade';
-
-CREATE TABLE "academic_record_grade_pins" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "issuance_id" uuid NOT NULL,
-  "grade_id" uuid NOT NULL,
-  CONSTRAINT "academic_record_grade_pins_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "academic_record_grade_pins_issuance_id_grade_id_key" UNIQUE ("issuance_id", "grade_id"),
-  CONSTRAINT "academic_record_grade_pins_issuance_id_fkey" FOREIGN KEY ("issuance_id") REFERENCES "academic_record_issuances" ("id"),
-  CONSTRAINT "academic_record_grade_pins_grade_id_fkey" FOREIGN KEY ("grade_id") REFERENCES "official_academic_grades" ("id")
-);
-COMMENT ON TABLE "academic_record_grade_pins" IS 'Exact official grade revision included in an issued academic record';
-
-CREATE TABLE "credit_awards" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "student_record_id" uuid NOT NULL,
-  "grade_id" uuid,
-  "issuer_id" uuid NOT NULL,
-  "operation_id" uuid NOT NULL,
-  "operation_capability_id" uuid NOT NULL,
-  "capability_code" text NOT NULL,
-  "capability_enabled" boolean NOT NULL,
-  "credits" numeric(18,6) NOT NULL,
-  "subject" text NOT NULL,
-  "awarded_at" timestamptz NOT NULL,
-  "recognition_id" uuid,
-  CONSTRAINT "credit_awards_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "credit_awards_capability" CHECK (capability_code = 'institutional_academic_record' AND capability_enabled = true),
-  CONSTRAINT "credit_awards_capability_fk" FOREIGN KEY ("operation_capability_id", "operation_id", "capability_code", "capability_enabled") REFERENCES "operation_capabilities" ("id", "operation_id", "capability_code", "enabled"),
-  CONSTRAINT "credit_awards_issuer_operator" FOREIGN KEY ("operation_id", "issuer_id") REFERENCES "operations" ("id", "operator_id"),
-  CONSTRAINT "credit_awards_student_record_id_fkey" FOREIGN KEY ("student_record_id") REFERENCES "academic_student_records" ("id"),
-  CONSTRAINT "credit_awards_grade_id_fkey" FOREIGN KEY ("grade_id") REFERENCES "official_academic_grades" ("id"),
-  CONSTRAINT "credit_awards_issuer_id_fkey" FOREIGN KEY ("issuer_id") REFERENCES "organizations" ("id"),
-  CONSTRAINT "credit_awards_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
-  CONSTRAINT "credit_awards_operation_capability_id_fkey" FOREIGN KEY ("operation_capability_id") REFERENCES "operation_capabilities" ("id"),
-  CONSTRAINT "credit_awards_recognition_id_fkey" FOREIGN KEY ("recognition_id") REFERENCES "academic_recognition_decisions" ("id")
-);
-COMMENT ON TABLE "credit_awards" IS 'Formal academic credit decision';
-
-CREATE TABLE "academic_requirement_fulfillments" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "student_record_id" uuid NOT NULL,
-  "requirement_set_id" uuid NOT NULL,
-  "requirement_key" text NOT NULL,
-  "credit_award_id" uuid,
-  "recognition_id" uuid,
-  "decided_by" uuid NOT NULL,
-  "decided_at" timestamptz NOT NULL,
-  CONSTRAINT "academic_requirement_fulfillments_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "academic_requirement_fulfillments_student_record_id_fkey" FOREIGN KEY ("student_record_id") REFERENCES "academic_student_records" ("id"),
-  CONSTRAINT "academic_requirement_fulfillments_requirement_set_id_fkey" FOREIGN KEY ("requirement_set_id") REFERENCES "graduation_requirements" ("id"),
-  CONSTRAINT "academic_requirement_fulfillments_credit_award_id_fkey" FOREIGN KEY ("credit_award_id") REFERENCES "credit_awards" ("id"),
-  CONSTRAINT "academic_requirement_fulfillments_recognition_id_fkey" FOREIGN KEY ("recognition_id") REFERENCES "academic_recognition_decisions" ("id"),
-  CONSTRAINT "academic_requirement_fulfillments_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "persons" ("id")
-);
-COMMENT ON TABLE "academic_requirement_fulfillments" IS 'Evidence satisfying a published graduation or progression requirement';
 
 CREATE TABLE "prices" (
   "id" uuid NOT NULL,
@@ -3247,30 +2821,6 @@ CREATE TABLE "invoice_lines" (
   CONSTRAINT "invoice_lines_currency_fkey" FOREIGN KEY ("currency") REFERENCES "currencies" ("code")
 );
 COMMENT ON TABLE "invoice_lines" IS 'Itemized obligation';
-
-CREATE TABLE "professional_service_requests" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "operation_id" uuid NOT NULL,
-  "deployment_id" uuid,
-  "learner_id" uuid,
-  "class_enrollment_id" uuid,
-  "capability_id" uuid NOT NULL,
-  "requested_by" uuid NOT NULL,
-  "requested_at" timestamptz NOT NULL,
-  "request_summary" text,
-  "state" text NOT NULL,
-  CONSTRAINT "professional_service_requests_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "professional_service_requests_id_operation_id_key" UNIQUE ("id", "operation_id"),
-  CONSTRAINT "professional_service_requests_state_allowed" CHECK (state IN ('open', 'matched', 'fulfilled', 'cancelled')),
-  CONSTRAINT "professional_service_requests_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
-  CONSTRAINT "professional_service_requests_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id"),
-  CONSTRAINT "professional_service_requests_learner_id_fkey" FOREIGN KEY ("learner_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "professional_service_requests_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "professional_service_requests_capability_id_fkey" FOREIGN KEY ("capability_id") REFERENCES "capabilities" ("id"),
-  CONSTRAINT "professional_service_requests_requested_by_fkey" FOREIGN KEY ("requested_by") REFERENCES "persons" ("id")
-);
-COMMENT ON TABLE "professional_service_requests" IS 'Demand for an instructional or support service before a provider is selected';
 
 CREATE TABLE "prospects" (
   "id" uuid NOT NULL,
@@ -3455,10 +3005,14 @@ CREATE TABLE "registration_windows" (
   "audience" text NOT NULL,
   "eligibility" jsonb NOT NULL,
   "state" text NOT NULL,
+  "consent_version" text,
+  "consent_text" text,
+  "consent_digest" text,
   CONSTRAINT "registration_windows_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "registration_windows_class_deployment" FOREIGN KEY ("class_id", "deployment_id") REFERENCES "classes" ("id", "deployment_id"),
   CONSTRAINT "registration_windows_state_allowed" CHECK (state IN ('draft', 'open', 'closed', 'cancelled')),
   CONSTRAINT "registration_windows_audience_allowed" CHECK (audience IN ('enrolled', 'invited', 'open')),
+  CONSTRAINT "registration_windows_consent_pair" CHECK ((consent_version IS NULL AND consent_text IS NULL AND consent_digest IS NULL) OR (consent_version IS NOT NULL AND btrim(consent_version) <> '' AND consent_text IS NOT NULL AND char_length(btrim(consent_text)) >= 25 AND consent_digest IS NOT NULL AND consent_digest ~ '^[a-f0-9]{64}$')),
   CONSTRAINT "registration_windows_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id"),
   CONSTRAINT "registration_windows_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id")
 );
@@ -3700,24 +3254,6 @@ CREATE TABLE "gradebook_items" (
   CONSTRAINT "gradebook_items_rubric_version_id_fkey" FOREIGN KEY ("rubric_version_id") REFERENCES "rubric_versions" ("id")
 );
 COMMENT ON TABLE "gradebook_items" IS 'One graded work column, source explicitly typed';
-
-CREATE TABLE "evaluations" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "item_id" uuid NOT NULL,
-  "administration_key" text NOT NULL,
-  "class_enrollment_id" uuid NOT NULL,
-  "class_id" uuid NOT NULL,
-  CONSTRAINT "evaluations_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "evaluations_item_id_class_enrollment_id_key" UNIQUE ("item_id", "class_enrollment_id"),
-  CONSTRAINT "evaluations_id_class_enrollment_id_administration_key_key" UNIQUE ("id", "class_enrollment_id", "administration_key"),
-  CONSTRAINT "evaluations_item_administration" FOREIGN KEY ("item_id", "administration_key") REFERENCES "gradebook_items" ("id", "administration_key"),
-  CONSTRAINT "evaluations_enrollment_class" FOREIGN KEY ("class_enrollment_id", "class_id") REFERENCES "class_enrollments" ("id", "class_id"),
-  CONSTRAINT "evaluations_item_id_fkey" FOREIGN KEY ("item_id") REFERENCES "gradebook_items" ("id"),
-  CONSTRAINT "evaluations_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
-  CONSTRAINT "evaluations_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id")
-);
-COMMENT ON TABLE "evaluations" IS 'Authoritative gradebook result identity';
 
 CREATE TABLE "rubric_criteria" (
   "id" uuid NOT NULL,
@@ -4162,73 +3698,6 @@ CREATE TABLE "session_control_events" (
 );
 COMMENT ON TABLE "session_control_events" IS 'Ordered facilitator playback and control commands';
 
-CREATE TABLE "session_participants" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "session_id" uuid NOT NULL,
-  "class_enrollment_id" uuid NOT NULL,
-  CONSTRAINT "session_participants_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "session_participants_session_id_class_enrollment_id_key" UNIQUE ("session_id", "class_enrollment_id"),
-  CONSTRAINT "session_participants_session_id_fkey" FOREIGN KEY ("session_id") REFERENCES "class_sessions" ("id"),
-  CONSTRAINT "session_participants_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id")
-);
-COMMENT ON TABLE "session_participants" IS 'Expected class participant';
-
-CREATE TABLE "session_activity_responses" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "release_id" uuid NOT NULL,
-  "participant_id" uuid NOT NULL,
-  "recorded_by" uuid NOT NULL,
-  "client_submission_id" uuid NOT NULL,
-  "response" jsonb NOT NULL,
-  "assisted" boolean NOT NULL,
-  "submitted_at" timestamptz NOT NULL,
-  CONSTRAINT "session_activity_responses_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "session_activity_responses_release_id_participant_id_4acfcb0cfb" UNIQUE ("release_id", "participant_id", "client_submission_id"),
-  CONSTRAINT "session_activity_responses_release_id_fkey" FOREIGN KEY ("release_id") REFERENCES "session_activity_releases" ("id"),
-  CONSTRAINT "session_activity_responses_participant_id_fkey" FOREIGN KEY ("participant_id") REFERENCES "session_participants" ("id"),
-  CONSTRAINT "session_activity_responses_recorded_by_fkey" FOREIGN KEY ("recorded_by") REFERENCES "persons" ("id")
-);
-COMMENT ON TABLE "session_activity_responses" IS 'Individual or assisted response to released activity';
-
-CREATE TABLE "session_attendance" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "participant_id" uuid NOT NULL,
-  "recorded_by" uuid NOT NULL,
-  "state" text NOT NULL,
-  "observed_at" timestamptz NOT NULL,
-  "supersedes_id" uuid,
-  "is_current" boolean NOT NULL DEFAULT true,
-  CONSTRAINT "session_attendance_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "session_attendance_supersedes_id_key" UNIQUE ("supersedes_id"),
-  CONSTRAINT "session_attendance_participant_id_id_key" UNIQUE ("participant_id", "id"),
-  CONSTRAINT "session_attendance_not_self_superseding" CHECK (supersedes_id IS NULL OR supersedes_id <> id),
-  CONSTRAINT "session_attendance_predecessor_same_key" FOREIGN KEY ("participant_id", "supersedes_id") REFERENCES "session_attendance" ("participant_id", "id"),
-  CONSTRAINT "session_attendance_state_allowed" CHECK (state IN ('present', 'absent', 'late', 'excused', 'partial')),
-  CONSTRAINT "session_attendance_participant_id_fkey" FOREIGN KEY ("participant_id") REFERENCES "session_participants" ("id"),
-  CONSTRAINT "session_attendance_recorded_by_fkey" FOREIGN KEY ("recorded_by") REFERENCES "persons" ("id"),
-  CONSTRAINT "session_attendance_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "session_attendance" ("id")
-);
-COMMENT ON TABLE "session_attendance" IS 'Attested instructional attendance revision';
-
-CREATE TABLE "session_presence_evidence" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "run_id" uuid NOT NULL,
-  "participant_id" uuid NOT NULL,
-  "asserted_by" uuid NOT NULL,
-  "kind" text NOT NULL,
-  "occurred_at" timestamptz NOT NULL,
-  CONSTRAINT "session_presence_evidence_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "session_presence_evidence_kind_allowed" CHECK (kind IN ('observed', 'check_in', 'check_out', 'assisted')),
-  CONSTRAINT "session_presence_evidence_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "session_delivery_runs" ("id"),
-  CONSTRAINT "session_presence_evidence_participant_id_fkey" FOREIGN KEY ("participant_id") REFERENCES "session_participants" ("id"),
-  CONSTRAINT "session_presence_evidence_asserted_by_fkey" FOREIGN KEY ("asserted_by") REFERENCES "persons" ("id")
-);
-COMMENT ON TABLE "session_presence_evidence" IS 'Independent presence evidence supporting attendance decision';
-
 CREATE TABLE "session_staff" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -4376,6 +3845,241 @@ CREATE TABLE "consents" (
 );
 COMMENT ON TABLE "consents" IS 'Purpose-specific consent decision';
 
+CREATE TABLE "class_enrollments" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "class_id" uuid NOT NULL,
+  "enrollment_id" uuid NOT NULL,
+  "person_id" uuid NOT NULL,
+  "state" text NOT NULL,
+  "credit_mode" text NOT NULL,
+  "starts_at" timestamptz NOT NULL,
+  "ends_at" timestamptz,
+  "previous_id" uuid,
+  "deployment_id" uuid NOT NULL,
+  "operation_id" uuid NOT NULL,
+  "consent_id" uuid,
+  CONSTRAINT "class_enrollments_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "class_enrollments_id_enrollment_id_key" UNIQUE ("id", "enrollment_id"),
+  CONSTRAINT "class_enrollments_id_class_id_key" UNIQUE ("id", "class_id"),
+  CONSTRAINT "class_enrollments_id_person_id_key" UNIQUE ("id", "person_id"),
+  CONSTRAINT "class_enrollments_id_person_id_previous_id_key" UNIQUE ("id", "person_id", "previous_id"),
+  CONSTRAINT "class_enrollments_id_operation_id_key" UNIQUE ("id", "operation_id"),
+  CONSTRAINT "class_enrollments_id_person_id_operation_id_key" UNIQUE ("id", "person_id", "operation_id"),
+  CONSTRAINT "class_enrollments_class_deployment" FOREIGN KEY ("class_id", "deployment_id") REFERENCES "classes" ("id", "deployment_id"),
+  CONSTRAINT "class_enrollments_enrollment_deployment" FOREIGN KEY ("enrollment_id", "deployment_id") REFERENCES "enrollments" ("id", "deployment_id"),
+  CONSTRAINT "class_enrollments_state_allowed" CHECK (state IN ('pending', 'active', 'withdrawn', 'transferred', 'completed', 'cancelled')),
+  CONSTRAINT "class_enrollments_credit_mode_allowed" CHECK (credit_mode IN ('credit', 'noncredit', 'audit')),
+  CONSTRAINT "class_enrollments_person" FOREIGN KEY ("enrollment_id", "person_id", "deployment_id") REFERENCES "enrollments" ("id", "person_id", "deployment_id"),
+  CONSTRAINT "class_enrollments_operation" FOREIGN KEY ("deployment_id", "operation_id") REFERENCES "deployments" ("id", "operation_id"),
+  CONSTRAINT "class_enrollments_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
+  CONSTRAINT "class_enrollments_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "class_enrollments_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "class_enrollments_previous_id_fkey" FOREIGN KEY ("previous_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "class_enrollments_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id"),
+  CONSTRAINT "class_enrollments_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "class_enrollments_consent_id_fkey" FOREIGN KEY ("consent_id") REFERENCES "consents" ("id")
+);
+COMMENT ON TABLE "class_enrollments" IS 'Class roster and repeated participation';
+
+CREATE TABLE "activity_completions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "class_enrollment_id" uuid NOT NULL,
+  "activity_id" uuid NOT NULL,
+  "completed_at" timestamptz NOT NULL,
+  "basis" jsonb NOT NULL,
+  CONSTRAINT "activity_completions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "activity_completions_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "activity_completions_activity_id_fkey" FOREIGN KEY ("activity_id") REFERENCES "activities" ("id")
+);
+COMMENT ON TABLE "activity_completions" IS 'Verified learning progress fact';
+
+CREATE TABLE "assessment_access_grants" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "administration_id" uuid NOT NULL,
+  "class_enrollment_id" uuid NOT NULL,
+  "class_id" uuid NOT NULL,
+  "granted_by" uuid NOT NULL,
+  "evidence_id" uuid,
+  "valid_from" timestamptz NOT NULL,
+  "valid_to" timestamptz NOT NULL,
+  "revoked_at" timestamptz,
+  CONSTRAINT "assessment_access_grants_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "assessment_access_grants_id_administration_id_class__ce9fb32dcb" UNIQUE ("id", "administration_id", "class_enrollment_id"),
+  CONSTRAINT "assessment_access_grants_admin_class" FOREIGN KEY ("administration_id", "class_id") REFERENCES "assessment_administrations" ("id", "class_id"),
+  CONSTRAINT "assessment_access_grants_learner_class" FOREIGN KEY ("class_enrollment_id", "class_id") REFERENCES "class_enrollments" ("id", "class_id"),
+  CONSTRAINT "assessment_access_grants_period" CHECK (valid_to > valid_from),
+  CONSTRAINT "assessment_access_grants_revocation" CHECK (revoked_at IS NULL OR (revoked_at >= valid_from AND revoked_at <= valid_to)),
+  CONSTRAINT "assessment_access_grants_no_overlap" EXCLUDE USING gist ("administration_id" WITH =, "class_enrollment_id" WITH =, tstzrange(valid_from, valid_to, '[)') WITH &&) WHERE (revoked_at IS NULL),
+  CONSTRAINT "assessment_access_grants_administration_id_fkey" FOREIGN KEY ("administration_id") REFERENCES "assessment_administrations" ("id"),
+  CONSTRAINT "assessment_access_grants_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "assessment_access_grants_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
+  CONSTRAINT "assessment_access_grants_granted_by_fkey" FOREIGN KEY ("granted_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "assessment_access_grants_evidence_id_fkey" FOREIGN KEY ("evidence_id") REFERENCES "document_versions" ("id")
+);
+COMMENT ON TABLE "assessment_access_grants" IS 'Time-limited learner permission to start restricted assessment';
+
+CREATE TABLE "assessment_accommodation_decisions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "administration_id" uuid NOT NULL,
+  "class_enrollment_id" uuid NOT NULL,
+  "accommodation_id" uuid,
+  "approved_by" uuid NOT NULL,
+  "decision" text NOT NULL,
+  "configuration" jsonb NOT NULL,
+  "decided_at" timestamptz NOT NULL,
+  CONSTRAINT "assessment_accommodation_decisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "assessment_accommodation_decisions_decision_allowed" CHECK (decision IN ('approved', 'denied', 'revoked')),
+  CONSTRAINT "assessment_accommodation_decisions_administration_id_fkey" FOREIGN KEY ("administration_id") REFERENCES "assessment_administrations" ("id"),
+  CONSTRAINT "assessment_accommodation_decisions_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "assessment_accommodation_decisions_accommodation_id_fkey" FOREIGN KEY ("accommodation_id") REFERENCES "accommodations" ("id"),
+  CONSTRAINT "assessment_accommodation_decisions_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "assessment_accommodation_decisions" IS 'Authorized assessment-specific accommodation';
+
+CREATE TABLE "assignment_recipients" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "assignment_revision_id" uuid NOT NULL,
+  "class_enrollment_id" uuid NOT NULL,
+  CONSTRAINT "assignment_recipients_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "assignment_recipients_assignment_revision_id_class_e_61e12341f2" UNIQUE ("assignment_revision_id", "class_enrollment_id"),
+  CONSTRAINT "assignment_recipients_assignment_revision_id_fkey" FOREIGN KEY ("assignment_revision_id") REFERENCES "assignment_revisions" ("id"),
+  CONSTRAINT "assignment_recipients_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id")
+);
+COMMENT ON TABLE "assignment_recipients" IS 'Eligible recipient and pinned instructions';
+
+CREATE TABLE "class_outcomes" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "class_enrollment_id" uuid NOT NULL,
+  "kind" text NOT NULL,
+  "result" jsonb NOT NULL,
+  "policy_version_id" uuid,
+  "actor_id" uuid NOT NULL,
+  "decided_at" timestamptz NOT NULL,
+  "supersedes_id" uuid,
+  "is_current" boolean NOT NULL DEFAULT true,
+  "completion_policy_version_id" uuid,
+  "grade_checkpoint_id" uuid,
+  "class_id" uuid NOT NULL,
+  CONSTRAINT "class_outcomes_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "class_outcomes_supersedes_id_key" UNIQUE ("supersedes_id"),
+  CONSTRAINT "class_outcomes_class_enrollment_id_kind_id_key" UNIQUE ("class_enrollment_id", "kind", "id"),
+  CONSTRAINT "class_outcomes_class_enrollment_id_id_key" UNIQUE ("class_enrollment_id", "id"),
+  CONSTRAINT "class_outcomes_class_enrollment_id_grade_checkpoint_id_id_key" UNIQUE ("class_enrollment_id", "grade_checkpoint_id", "id"),
+  CONSTRAINT "class_outcomes_class_enrollment_id_kind_grade_checkp_c2d2156f79" UNIQUE ("class_enrollment_id", "kind", "grade_checkpoint_id", "id"),
+  CONSTRAINT "class_outcomes_id_supersedes_id_key" UNIQUE ("id", "supersedes_id"),
+  CONSTRAINT "class_outcomes_not_self_superseding" CHECK (supersedes_id IS NULL OR supersedes_id <> id),
+  CONSTRAINT "class_outcomes_kind_allowed" CHECK (kind IN ('grade', 'completion', 'pass_fail', 'mastery_summary')),
+  CONSTRAINT "class_outcomes_checkpoint_kind" CHECK ((kind = 'grade') = (grade_checkpoint_id IS NOT NULL)),
+  CONSTRAINT "class_outcomes_grade_policy" CHECK (kind <> 'grade' OR policy_version_id IS NOT NULL),
+  CONSTRAINT "class_outcomes_enrollment_class" FOREIGN KEY ("class_enrollment_id", "class_id") REFERENCES "class_enrollments" ("id", "class_id"),
+  CONSTRAINT "class_outcomes_checkpoint_class" FOREIGN KEY ("grade_checkpoint_id", "class_id") REFERENCES "class_grade_checkpoints" ("id", "class_id"),
+  CONSTRAINT "class_outcomes_predecessor_kind" FOREIGN KEY ("class_enrollment_id", "kind", "supersedes_id") REFERENCES "class_outcomes" ("class_enrollment_id", "kind", "id"),
+  CONSTRAINT "class_outcomes_grade_predecessor" FOREIGN KEY ("class_enrollment_id", "kind", "grade_checkpoint_id", "supersedes_id") REFERENCES "class_outcomes" ("class_enrollment_id", "kind", "grade_checkpoint_id", "id"),
+  CONSTRAINT "class_outcomes_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "class_outcomes_policy_version_id_fkey" FOREIGN KEY ("policy_version_id") REFERENCES "grading_policy_versions" ("id"),
+  CONSTRAINT "class_outcomes_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "class_outcomes_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "class_outcomes" ("id"),
+  CONSTRAINT "class_outcomes_completion_policy_version_id_fkey" FOREIGN KEY ("completion_policy_version_id") REFERENCES "completion_policy_versions" ("id"),
+  CONSTRAINT "class_outcomes_grade_checkpoint_id_fkey" FOREIGN KEY ("grade_checkpoint_id") REFERENCES "class_grade_checkpoints" ("id"),
+  CONSTRAINT "class_outcomes_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id")
+);
+COMMENT ON TABLE "class_outcomes" IS 'Independent grade/completion/pass decisions';
+
+CREATE TABLE "class_repeat_authorizations" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "prior_enrollment_id" uuid NOT NULL,
+  "person_id" uuid NOT NULL,
+  "prior_outcome_id" uuid,
+  "approved_by" uuid NOT NULL,
+  "evidence_id" uuid,
+  "approved_at" timestamptz NOT NULL,
+  "expires_at" timestamptz,
+  "consumed_by_enrollment_id" uuid,
+  "revoked_at" timestamptz,
+  CONSTRAINT "class_repeat_authorizations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "class_repeat_authorizations_consumed_by_enrollment_id_key" UNIQUE ("consumed_by_enrollment_id"),
+  CONSTRAINT "class_repeat_authorizations_expiry" CHECK (expires_at IS NULL OR expires_at > approved_at),
+  CONSTRAINT "class_repeat_authorizations_distinct" CHECK (consumed_by_enrollment_id IS NULL OR consumed_by_enrollment_id <> prior_enrollment_id),
+  CONSTRAINT "class_repeat_authorizations_prior_person" FOREIGN KEY ("prior_enrollment_id", "person_id") REFERENCES "class_enrollments" ("id", "person_id"),
+  CONSTRAINT "class_repeat_authorizations_consumed_predecessor" FOREIGN KEY ("consumed_by_enrollment_id", "person_id", "prior_enrollment_id") REFERENCES "class_enrollments" ("id", "person_id", "previous_id"),
+  CONSTRAINT "class_repeat_authorizations_prior_outcome" FOREIGN KEY ("prior_enrollment_id", "prior_outcome_id") REFERENCES "class_outcomes" ("class_enrollment_id", "id"),
+  CONSTRAINT "class_repeat_authorizations_revocation" CHECK (revoked_at IS NULL OR revoked_at >= approved_at),
+  CONSTRAINT "class_repeat_authorizations_prior_enrollment_id_fkey" FOREIGN KEY ("prior_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "class_repeat_authorizations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "class_repeat_authorizations_prior_outcome_id_fkey" FOREIGN KEY ("prior_outcome_id") REFERENCES "class_outcomes" ("id"),
+  CONSTRAINT "class_repeat_authorizations_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "class_repeat_authorizations_evidence_id_fkey" FOREIGN KEY ("evidence_id") REFERENCES "document_versions" ("id"),
+  CONSTRAINT "class_repeat_authorizations_consumed_by_enrollment_id_fkey" FOREIGN KEY ("consumed_by_enrollment_id") REFERENCES "class_enrollments" ("id")
+);
+COMMENT ON TABLE "class_repeat_authorizations" IS 'Approval to enroll again after a prior class enrollment';
+
+CREATE TABLE "competency_determinations" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "class_enrollment_id" uuid NOT NULL,
+  "competency_version_id" uuid NOT NULL,
+  "state" text NOT NULL,
+  "actor_id" uuid NOT NULL,
+  "decided_at" timestamptz NOT NULL,
+  "supersedes_id" uuid,
+  "is_current" boolean NOT NULL DEFAULT true,
+  CONSTRAINT "competency_determinations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "competency_determinations_supersedes_id_key" UNIQUE ("supersedes_id"),
+  CONSTRAINT "competency_determinations_class_enrollment_id_compet_cd317b887c" UNIQUE ("class_enrollment_id", "competency_version_id", "id"),
+  CONSTRAINT "competency_determinations_not_self_superseding" CHECK (supersedes_id IS NULL OR supersedes_id <> id),
+  CONSTRAINT "competency_determinations_predecessor_same_key" FOREIGN KEY ("class_enrollment_id", "competency_version_id", "supersedes_id") REFERENCES "competency_determinations" ("class_enrollment_id", "competency_version_id", "id"),
+  CONSTRAINT "competency_determinations_state_allowed" CHECK (state IN ('not_assessed', 'developing', 'proficient', 'mastered')),
+  CONSTRAINT "competency_determinations_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "competency_determinations_competency_version_id_fkey" FOREIGN KEY ("competency_version_id") REFERENCES "competency_versions" ("id"),
+  CONSTRAINT "competency_determinations_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "competency_determinations_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "competency_determinations" ("id")
+);
+COMMENT ON TABLE "competency_determinations" IS 'Authorized mastery decision';
+
+CREATE TABLE "course_attempts" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "class_enrollment_id" uuid NOT NULL,
+  "class_id" uuid NOT NULL,
+  "class_curriculum_adoption_id" uuid NOT NULL,
+  "course_adoption_id" uuid NOT NULL,
+  "attempt_no" integer NOT NULL,
+  "state" text NOT NULL,
+  "started_at" timestamptz NOT NULL,
+  "ended_at" timestamptz,
+  CONSTRAINT "course_attempts_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "course_attempts_class_enrollment_id_course_adoption__bd269bc4da" UNIQUE ("class_enrollment_id", "course_adoption_id", "attempt_no"),
+  CONSTRAINT "course_attempts_id_class_enrollment_id_key" UNIQUE ("id", "class_enrollment_id"),
+  CONSTRAINT "course_attempts_enrollment_class" FOREIGN KEY ("class_enrollment_id", "class_id") REFERENCES "class_enrollments" ("id", "class_id"),
+  CONSTRAINT "course_attempts_curriculum" FOREIGN KEY ("class_curriculum_adoption_id", "class_id", "course_adoption_id") REFERENCES "class_curriculum_adoptions" ("id", "class_id", "adoption_id"),
+  CONSTRAINT "course_attempts_number" CHECK (attempt_no >= 1),
+  CONSTRAINT "course_attempts_end" CHECK ((state = 'started' AND ended_at IS NULL) OR (state <> 'started' AND ended_at IS NOT NULL AND ended_at >= started_at)),
+  CONSTRAINT "course_attempts_state_allowed" CHECK (state IN ('started', 'completed', 'abandoned', 'voided')),
+  CONSTRAINT "course_attempts_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "course_attempts_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
+  CONSTRAINT "course_attempts_class_curriculum_adoption_id_fkey" FOREIGN KEY ("class_curriculum_adoption_id") REFERENCES "class_curriculum_adoptions" ("id"),
+  CONSTRAINT "course_attempts_course_adoption_id_fkey" FOREIGN KEY ("course_adoption_id") REFERENCES "course_adoptions" ("id")
+);
+COMMENT ON TABLE "course_attempts" IS 'In-enrollment retry of an adopted course';
+
+CREATE TABLE "credential_outcome_evidence" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "issuance_id" uuid NOT NULL,
+  "outcome_id" uuid NOT NULL,
+  CONSTRAINT "credential_outcome_evidence_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "credential_outcome_evidence_issuance_id_fkey" FOREIGN KEY ("issuance_id") REFERENCES "credential_issuances" ("id"),
+  CONSTRAINT "credential_outcome_evidence_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
+);
+COMMENT ON TABLE "credential_outcome_evidence" IS 'Outcome supporting issuance';
+
 CREATE TABLE "domain_events" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -4408,6 +4112,24 @@ CREATE TABLE "equipment_assignments" (
 );
 COMMENT ON TABLE "equipment_assignments" IS 'Effective-dated equipment custody';
 
+CREATE TABLE "evaluations" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "item_id" uuid NOT NULL,
+  "administration_key" text NOT NULL,
+  "class_enrollment_id" uuid NOT NULL,
+  "class_id" uuid NOT NULL,
+  CONSTRAINT "evaluations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "evaluations_item_id_class_enrollment_id_key" UNIQUE ("item_id", "class_enrollment_id"),
+  CONSTRAINT "evaluations_id_class_enrollment_id_administration_key_key" UNIQUE ("id", "class_enrollment_id", "administration_key"),
+  CONSTRAINT "evaluations_item_administration" FOREIGN KEY ("item_id", "administration_key") REFERENCES "gradebook_items" ("id", "administration_key"),
+  CONSTRAINT "evaluations_enrollment_class" FOREIGN KEY ("class_enrollment_id", "class_id") REFERENCES "class_enrollments" ("id", "class_id"),
+  CONSTRAINT "evaluations_item_id_fkey" FOREIGN KEY ("item_id") REFERENCES "gradebook_items" ("id"),
+  CONSTRAINT "evaluations_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "evaluations_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id")
+);
+COMMENT ON TABLE "evaluations" IS 'Authoritative gradebook result identity';
+
 CREATE TABLE "field_trip_participants" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -4436,6 +4158,21 @@ CREATE TABLE "field_trip_attendance" (
   CONSTRAINT "field_trip_attendance_recorded_by_fkey" FOREIGN KEY ("recorded_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "field_trip_attendance" IS 'Actual trip participation evidence';
+
+CREATE TABLE "funding_claim_evidence" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "claim_id" uuid NOT NULL,
+  "enrollment_id" uuid,
+  "document_version_id" uuid,
+  "outcome_id" uuid,
+  CONSTRAINT "funding_claim_evidence_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "funding_claim_evidence_claim_id_fkey" FOREIGN KEY ("claim_id") REFERENCES "funding_claims" ("id"),
+  CONSTRAINT "funding_claim_evidence_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "funding_claim_evidence_document_version_id_fkey" FOREIGN KEY ("document_version_id") REFERENCES "document_versions" ("id"),
+  CONSTRAINT "funding_claim_evidence_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
+);
+COMMENT ON TABLE "funding_claim_evidence" IS 'Evidence for funding claim';
 
 CREATE TABLE "launch_workflows" (
   "id" uuid NOT NULL,
@@ -4466,6 +4203,85 @@ CREATE TABLE "blueprint_launches" (
   CONSTRAINT "blueprint_launches_applied_by_fkey" FOREIGN KEY ("applied_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "blueprint_launches" IS 'Application of a blueprint to existing canonical launch workflow';
+
+CREATE TABLE "learner_competency_sources" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "decision_id" uuid NOT NULL,
+  "source_id" uuid NOT NULL,
+  CONSTRAINT "learner_competency_sources_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "learner_competency_sources_decision_id_source_id_key" UNIQUE ("decision_id", "source_id"),
+  CONSTRAINT "learner_competency_sources_decision_id_fkey" FOREIGN KEY ("decision_id") REFERENCES "learner_competency_decisions" ("id"),
+  CONSTRAINT "learner_competency_sources_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "competency_determinations" ("id")
+);
+COMMENT ON TABLE "learner_competency_sources" IS 'Class evidence adopted into a cross-Class determination';
+
+CREATE TABLE "learner_lesson_notes" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "class_enrollment_id" uuid NOT NULL,
+  "lesson_id" uuid NOT NULL,
+  "body" text NOT NULL,
+  "revision" integer NOT NULL DEFAULT 1,
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "learner_lesson_notes_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "learner_lesson_notes_class_enrollment_id_lesson_id_key" UNIQUE ("class_enrollment_id", "lesson_id"),
+  CONSTRAINT "learner_lesson_notes_revision_positive" CHECK (revision >= 1),
+  CONSTRAINT "learner_lesson_notes_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "learner_lesson_notes_lesson_id_fkey" FOREIGN KEY ("lesson_id") REFERENCES "lessons" ("id")
+);
+COMMENT ON TABLE "learner_lesson_notes" IS 'Private learner-authored note for a lesson in a Class';
+
+CREATE TABLE "learner_requirement_assignments" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "enrollment_id" uuid NOT NULL,
+  "requirement_id" uuid NOT NULL,
+  "assigned_by" uuid,
+  "due_at" timestamptz,
+  "state" text NOT NULL,
+  "outcome_id" uuid,
+  CONSTRAINT "learner_requirement_assignments_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "learner_requirement_assignments_state_allowed" CHECK (state IN ('assigned', 'satisfied', 'waived', 'expired', 'cancelled')),
+  CONSTRAINT "learner_requirement_assignments_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "learner_requirement_assignments_requirement_id_fkey" FOREIGN KEY ("requirement_id") REFERENCES "learning_requirements" ("id"),
+  CONSTRAINT "learner_requirement_assignments_assigned_by_fkey" FOREIGN KEY ("assigned_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "learner_requirement_assignments_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
+);
+COMMENT ON TABLE "learner_requirement_assignments" IS 'Required foundation or refresher learning for a participant';
+
+CREATE TABLE "learning_outcome_correction_requests" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "class_enrollment_id" uuid NOT NULL,
+  "expected_outcome_id" uuid NOT NULL,
+  "credential_issuance_id" uuid,
+  "evidence_id" uuid NOT NULL,
+  "requested_by" uuid NOT NULL,
+  "reason" text NOT NULL,
+  "state" text NOT NULL,
+  "reviewed_by" uuid,
+  "reviewed_at" timestamptz,
+  "replacement_outcome_id" uuid,
+  "replacement_credential_id" uuid,
+  CONSTRAINT "learning_outcome_correction_requests_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "learning_correction_expected_context" FOREIGN KEY ("class_enrollment_id", "expected_outcome_id") REFERENCES "class_outcomes" ("class_enrollment_id", "id"),
+  CONSTRAINT "learning_correction_replacement_context" FOREIGN KEY ("class_enrollment_id", "replacement_outcome_id") REFERENCES "class_outcomes" ("class_enrollment_id", "id"),
+  CONSTRAINT "learning_correction_review" CHECK (state NOT IN ('approved','rejected','applied') OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)),
+  CONSTRAINT "learning_correction_applied" CHECK (state <> 'applied' OR replacement_outcome_id IS NOT NULL),
+  CONSTRAINT "learning_outcome_correction_requests_state_allowed" CHECK (state IN ('submitted', 'approved', 'rejected', 'applied', 'cancelled')),
+  CONSTRAINT "learning_correction_replacement_only_when_applied" CHECK (replacement_outcome_id IS NULL OR state = 'applied'),
+  CONSTRAINT "learning_correction_successor" FOREIGN KEY ("replacement_outcome_id", "expected_outcome_id") REFERENCES "class_outcomes" ("id", "supersedes_id"),
+  CONSTRAINT "learning_outcome_correction_requests_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "learning_outcome_correction_requests_expected_outcome_id_fkey" FOREIGN KEY ("expected_outcome_id") REFERENCES "class_outcomes" ("id"),
+  CONSTRAINT "learning_outcome_correction_requests_credential_issu_86524d3d93" FOREIGN KEY ("credential_issuance_id") REFERENCES "credential_issuances" ("id"),
+  CONSTRAINT "learning_outcome_correction_requests_evidence_id_fkey" FOREIGN KEY ("evidence_id") REFERENCES "document_versions" ("id"),
+  CONSTRAINT "learning_outcome_correction_requests_requested_by_fkey" FOREIGN KEY ("requested_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "learning_outcome_correction_requests_reviewed_by_fkey" FOREIGN KEY ("reviewed_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "learning_outcome_correction_requests_replacement_out_6714c68272" FOREIGN KEY ("replacement_outcome_id") REFERENCES "class_outcomes" ("id"),
+  CONSTRAINT "learning_outcome_correction_requests_replacement_cre_e38cbac653" FOREIGN KEY ("replacement_credential_id") REFERENCES "credential_issuances" ("id")
+);
+COMMENT ON TABLE "learning_outcome_correction_requests" IS 'Review supplemental evidence for correction of exact learning decision';
 
 CREATE TABLE "marketing_packages" (
   "id" uuid NOT NULL,
@@ -4576,6 +4392,105 @@ CREATE TABLE "metric_observations" (
 );
 COMMENT ON TABLE "metric_observations" IS 'External or manually verified metric fact, not duplicate operational counts';
 
+CREATE TABLE "official_academic_grades" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "student_record_id" uuid NOT NULL,
+  "outcome_id" uuid NOT NULL,
+  "term_id" uuid,
+  "issuer_id" uuid NOT NULL,
+  "actor_id" uuid NOT NULL,
+  "result" jsonb NOT NULL,
+  "finalized_at" timestamptz NOT NULL,
+  "supersedes_id" uuid,
+  "class_enrollment_id" uuid NOT NULL,
+  "operation_id" uuid NOT NULL,
+  "operation_capability_id" uuid NOT NULL,
+  "capability_code" text NOT NULL,
+  "capability_enabled" boolean NOT NULL,
+  "is_current" boolean NOT NULL DEFAULT true,
+  "grade_checkpoint_id" uuid NOT NULL,
+  CONSTRAINT "official_academic_grades_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "official_academic_grades_supersedes_id_key" UNIQUE ("supersedes_id"),
+  CONSTRAINT "official_academic_grades_student_record_id_class_enr_55234927bc" UNIQUE ("student_record_id", "class_enrollment_id", "grade_checkpoint_id", "id"),
+  CONSTRAINT "official_academic_grades_not_self_superseding" CHECK (supersedes_id IS NULL OR supersedes_id <> id),
+  CONSTRAINT "official_academic_grades_predecessor_same_key" FOREIGN KEY ("student_record_id", "class_enrollment_id", "grade_checkpoint_id", "supersedes_id") REFERENCES "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id", "id"),
+  CONSTRAINT "official_academic_grades_outcome_checkpoint" FOREIGN KEY ("class_enrollment_id", "grade_checkpoint_id", "outcome_id") REFERENCES "class_outcomes" ("class_enrollment_id", "grade_checkpoint_id", "id"),
+  CONSTRAINT "official_academic_grades_enrollment_operation" FOREIGN KEY ("class_enrollment_id", "operation_id") REFERENCES "class_enrollments" ("id", "operation_id"),
+  CONSTRAINT "official_academic_grades_capability" CHECK (capability_code = 'institutional_academic_record' AND capability_enabled = true),
+  CONSTRAINT "official_academic_grades_capability_fk" FOREIGN KEY ("operation_capability_id", "operation_id", "capability_code", "capability_enabled") REFERENCES "operation_capabilities" ("id", "operation_id", "capability_code", "enabled"),
+  CONSTRAINT "official_academic_grades_issuer_operator" FOREIGN KEY ("operation_id", "issuer_id") REFERENCES "operations" ("id", "operator_id"),
+  CONSTRAINT "official_academic_grades_student_record_id_fkey" FOREIGN KEY ("student_record_id") REFERENCES "academic_student_records" ("id"),
+  CONSTRAINT "official_academic_grades_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id"),
+  CONSTRAINT "official_academic_grades_term_id_fkey" FOREIGN KEY ("term_id") REFERENCES "academic_terms" ("id"),
+  CONSTRAINT "official_academic_grades_issuer_id_fkey" FOREIGN KEY ("issuer_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "official_academic_grades_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "official_academic_grades_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "official_academic_grades" ("id"),
+  CONSTRAINT "official_academic_grades_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "official_academic_grades_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "official_academic_grades_operation_capability_id_fkey" FOREIGN KEY ("operation_capability_id") REFERENCES "operation_capabilities" ("id"),
+  CONSTRAINT "official_academic_grades_grade_checkpoint_id_fkey" FOREIGN KEY ("grade_checkpoint_id") REFERENCES "class_grade_checkpoints" ("id")
+);
+COMMENT ON TABLE "official_academic_grades" IS 'Authorized adoption of common class grade';
+
+CREATE TABLE "academic_record_grade_pins" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "issuance_id" uuid NOT NULL,
+  "grade_id" uuid NOT NULL,
+  CONSTRAINT "academic_record_grade_pins_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "academic_record_grade_pins_issuance_id_grade_id_key" UNIQUE ("issuance_id", "grade_id"),
+  CONSTRAINT "academic_record_grade_pins_issuance_id_fkey" FOREIGN KEY ("issuance_id") REFERENCES "academic_record_issuances" ("id"),
+  CONSTRAINT "academic_record_grade_pins_grade_id_fkey" FOREIGN KEY ("grade_id") REFERENCES "official_academic_grades" ("id")
+);
+COMMENT ON TABLE "academic_record_grade_pins" IS 'Exact official grade revision included in an issued academic record';
+
+CREATE TABLE "credit_awards" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "student_record_id" uuid NOT NULL,
+  "grade_id" uuid,
+  "issuer_id" uuid NOT NULL,
+  "operation_id" uuid NOT NULL,
+  "operation_capability_id" uuid NOT NULL,
+  "capability_code" text NOT NULL,
+  "capability_enabled" boolean NOT NULL,
+  "credits" numeric(18,6) NOT NULL,
+  "subject" text NOT NULL,
+  "awarded_at" timestamptz NOT NULL,
+  "recognition_id" uuid,
+  CONSTRAINT "credit_awards_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "credit_awards_capability" CHECK (capability_code = 'institutional_academic_record' AND capability_enabled = true),
+  CONSTRAINT "credit_awards_capability_fk" FOREIGN KEY ("operation_capability_id", "operation_id", "capability_code", "capability_enabled") REFERENCES "operation_capabilities" ("id", "operation_id", "capability_code", "enabled"),
+  CONSTRAINT "credit_awards_issuer_operator" FOREIGN KEY ("operation_id", "issuer_id") REFERENCES "operations" ("id", "operator_id"),
+  CONSTRAINT "credit_awards_student_record_id_fkey" FOREIGN KEY ("student_record_id") REFERENCES "academic_student_records" ("id"),
+  CONSTRAINT "credit_awards_grade_id_fkey" FOREIGN KEY ("grade_id") REFERENCES "official_academic_grades" ("id"),
+  CONSTRAINT "credit_awards_issuer_id_fkey" FOREIGN KEY ("issuer_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "credit_awards_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "credit_awards_operation_capability_id_fkey" FOREIGN KEY ("operation_capability_id") REFERENCES "operation_capabilities" ("id"),
+  CONSTRAINT "credit_awards_recognition_id_fkey" FOREIGN KEY ("recognition_id") REFERENCES "academic_recognition_decisions" ("id")
+);
+COMMENT ON TABLE "credit_awards" IS 'Formal academic credit decision';
+
+CREATE TABLE "academic_requirement_fulfillments" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "student_record_id" uuid NOT NULL,
+  "requirement_set_id" uuid NOT NULL,
+  "requirement_key" text NOT NULL,
+  "credit_award_id" uuid,
+  "recognition_id" uuid,
+  "decided_by" uuid NOT NULL,
+  "decided_at" timestamptz NOT NULL,
+  CONSTRAINT "academic_requirement_fulfillments_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "academic_requirement_fulfillments_student_record_id_fkey" FOREIGN KEY ("student_record_id") REFERENCES "academic_student_records" ("id"),
+  CONSTRAINT "academic_requirement_fulfillments_requirement_set_id_fkey" FOREIGN KEY ("requirement_set_id") REFERENCES "graduation_requirements" ("id"),
+  CONSTRAINT "academic_requirement_fulfillments_credit_award_id_fkey" FOREIGN KEY ("credit_award_id") REFERENCES "credit_awards" ("id"),
+  CONSTRAINT "academic_requirement_fulfillments_recognition_id_fkey" FOREIGN KEY ("recognition_id") REFERENCES "academic_recognition_decisions" ("id"),
+  CONSTRAINT "academic_requirement_fulfillments_decided_by_fkey" FOREIGN KEY ("decided_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "academic_requirement_fulfillments" IS 'Evidence satisfying a published graduation or progression requirement';
+
 CREATE TABLE "operation_sites" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -4588,6 +4503,30 @@ CREATE TABLE "operation_sites" (
   CONSTRAINT "operation_sites_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id")
 );
 COMMENT ON TABLE "operation_sites" IS 'Approved delivery locations';
+
+CREATE TABLE "professional_service_requests" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "operation_id" uuid NOT NULL,
+  "deployment_id" uuid,
+  "learner_id" uuid,
+  "class_enrollment_id" uuid,
+  "capability_id" uuid NOT NULL,
+  "requested_by" uuid NOT NULL,
+  "requested_at" timestamptz NOT NULL,
+  "request_summary" text,
+  "state" text NOT NULL,
+  CONSTRAINT "professional_service_requests_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "professional_service_requests_id_operation_id_key" UNIQUE ("id", "operation_id"),
+  CONSTRAINT "professional_service_requests_state_allowed" CHECK (state IN ('open', 'matched', 'fulfilled', 'cancelled')),
+  CONSTRAINT "professional_service_requests_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "professional_service_requests_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id"),
+  CONSTRAINT "professional_service_requests_learner_id_fkey" FOREIGN KEY ("learner_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "professional_service_requests_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "professional_service_requests_capability_id_fkey" FOREIGN KEY ("capability_id") REFERENCES "capabilities" ("id"),
+  CONSTRAINT "professional_service_requests_requested_by_fkey" FOREIGN KEY ("requested_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "professional_service_requests" IS 'Demand for an instructional or support service before a provider is selected';
 
 CREATE TABLE "qualification_site_proposals" (
   "id" uuid NOT NULL,
@@ -4661,27 +4600,6 @@ CREATE TABLE "authority_grants" (
   CONSTRAINT "authority_grants_scope_id_fkey" FOREIGN KEY ("scope_id") REFERENCES "entity_refs" ("id")
 );
 COMMENT ON TABLE "authority_grants" IS 'Explicit delegated business authority';
-
-CREATE TABLE "outcome_attributions" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "rule_id" uuid NOT NULL,
-  "relationship_id" uuid NOT NULL,
-  "attendance_id" uuid,
-  "outcome_id" uuid,
-  "attributed_at" timestamptz NOT NULL,
-  "fact_at" timestamptz NOT NULL,
-  CONSTRAINT "outcome_attributions_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "outcome_attributions_rule_id_attendance_id_key" UNIQUE ("rule_id", "attendance_id"),
-  CONSTRAINT "outcome_attributions_rule_id_outcome_id_key" UNIQUE ("rule_id", "outcome_id"),
-  CONSTRAINT "outcome_attributions_rule_relationship" FOREIGN KEY ("rule_id", "relationship_id") REFERENCES "attribution_rules" ("id", "relationship_id"),
-  CONSTRAINT "outcome_attributions_one_source" CHECK (num_nonnulls(attendance_id,outcome_id) = 1),
-  CONSTRAINT "outcome_attributions_rule_id_fkey" FOREIGN KEY ("rule_id") REFERENCES "attribution_rules" ("id"),
-  CONSTRAINT "outcome_attributions_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id"),
-  CONSTRAINT "outcome_attributions_attendance_id_fkey" FOREIGN KEY ("attendance_id") REFERENCES "session_attendance" ("id"),
-  CONSTRAINT "outcome_attributions_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
-);
-COMMENT ON TABLE "outcome_attributions" IS 'Governed attribution of individual attendance or outcomes';
 
 CREATE TABLE "participation_attributions" (
   "id" uuid NOT NULL,
@@ -4998,6 +4916,94 @@ CREATE TABLE "individual_data_disclosures" (
   CONSTRAINT "individual_data_disclosures_basis_evidence_id_fkey" FOREIGN KEY ("basis_evidence_id") REFERENCES "document_versions" ("id")
 );
 COMMENT ON TABLE "individual_data_disclosures" IS 'Restricted evidence of an authorized individual-record disclosure to an explicit recipient';
+
+CREATE TABLE "session_participants" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "session_id" uuid NOT NULL,
+  "class_enrollment_id" uuid NOT NULL,
+  CONSTRAINT "session_participants_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "session_participants_session_id_class_enrollment_id_key" UNIQUE ("session_id", "class_enrollment_id"),
+  CONSTRAINT "session_participants_session_id_fkey" FOREIGN KEY ("session_id") REFERENCES "class_sessions" ("id"),
+  CONSTRAINT "session_participants_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id")
+);
+COMMENT ON TABLE "session_participants" IS 'Expected class participant';
+
+CREATE TABLE "session_activity_responses" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "release_id" uuid NOT NULL,
+  "participant_id" uuid NOT NULL,
+  "recorded_by" uuid NOT NULL,
+  "client_submission_id" uuid NOT NULL,
+  "response" jsonb NOT NULL,
+  "assisted" boolean NOT NULL,
+  "submitted_at" timestamptz NOT NULL,
+  CONSTRAINT "session_activity_responses_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "session_activity_responses_release_id_participant_id_4acfcb0cfb" UNIQUE ("release_id", "participant_id", "client_submission_id"),
+  CONSTRAINT "session_activity_responses_release_id_fkey" FOREIGN KEY ("release_id") REFERENCES "session_activity_releases" ("id"),
+  CONSTRAINT "session_activity_responses_participant_id_fkey" FOREIGN KEY ("participant_id") REFERENCES "session_participants" ("id"),
+  CONSTRAINT "session_activity_responses_recorded_by_fkey" FOREIGN KEY ("recorded_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "session_activity_responses" IS 'Individual or assisted response to released activity';
+
+CREATE TABLE "session_attendance" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "participant_id" uuid NOT NULL,
+  "recorded_by" uuid NOT NULL,
+  "state" text NOT NULL,
+  "observed_at" timestamptz NOT NULL,
+  "supersedes_id" uuid,
+  "is_current" boolean NOT NULL DEFAULT true,
+  CONSTRAINT "session_attendance_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "session_attendance_supersedes_id_key" UNIQUE ("supersedes_id"),
+  CONSTRAINT "session_attendance_participant_id_id_key" UNIQUE ("participant_id", "id"),
+  CONSTRAINT "session_attendance_not_self_superseding" CHECK (supersedes_id IS NULL OR supersedes_id <> id),
+  CONSTRAINT "session_attendance_predecessor_same_key" FOREIGN KEY ("participant_id", "supersedes_id") REFERENCES "session_attendance" ("participant_id", "id"),
+  CONSTRAINT "session_attendance_state_allowed" CHECK (state IN ('present', 'absent', 'late', 'excused', 'partial')),
+  CONSTRAINT "session_attendance_participant_id_fkey" FOREIGN KEY ("participant_id") REFERENCES "session_participants" ("id"),
+  CONSTRAINT "session_attendance_recorded_by_fkey" FOREIGN KEY ("recorded_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "session_attendance_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "session_attendance" ("id")
+);
+COMMENT ON TABLE "session_attendance" IS 'Attested instructional attendance revision';
+
+CREATE TABLE "outcome_attributions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "rule_id" uuid NOT NULL,
+  "relationship_id" uuid NOT NULL,
+  "attendance_id" uuid,
+  "outcome_id" uuid,
+  "attributed_at" timestamptz NOT NULL,
+  "fact_at" timestamptz NOT NULL,
+  CONSTRAINT "outcome_attributions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "outcome_attributions_rule_id_attendance_id_key" UNIQUE ("rule_id", "attendance_id"),
+  CONSTRAINT "outcome_attributions_rule_id_outcome_id_key" UNIQUE ("rule_id", "outcome_id"),
+  CONSTRAINT "outcome_attributions_rule_relationship" FOREIGN KEY ("rule_id", "relationship_id") REFERENCES "attribution_rules" ("id", "relationship_id"),
+  CONSTRAINT "outcome_attributions_one_source" CHECK (num_nonnulls(attendance_id,outcome_id) = 1),
+  CONSTRAINT "outcome_attributions_rule_id_fkey" FOREIGN KEY ("rule_id") REFERENCES "attribution_rules" ("id"),
+  CONSTRAINT "outcome_attributions_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id"),
+  CONSTRAINT "outcome_attributions_attendance_id_fkey" FOREIGN KEY ("attendance_id") REFERENCES "session_attendance" ("id"),
+  CONSTRAINT "outcome_attributions_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
+);
+COMMENT ON TABLE "outcome_attributions" IS 'Governed attribution of individual attendance or outcomes';
+
+CREATE TABLE "session_presence_evidence" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "run_id" uuid NOT NULL,
+  "participant_id" uuid NOT NULL,
+  "asserted_by" uuid NOT NULL,
+  "kind" text NOT NULL,
+  "occurred_at" timestamptz NOT NULL,
+  CONSTRAINT "session_presence_evidence_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "session_presence_evidence_kind_allowed" CHECK (kind IN ('observed', 'check_in', 'check_out', 'assisted')),
+  CONSTRAINT "session_presence_evidence_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "session_delivery_runs" ("id"),
+  CONSTRAINT "session_presence_evidence_participant_id_fkey" FOREIGN KEY ("participant_id") REFERENCES "session_participants" ("id"),
+  CONSTRAINT "session_presence_evidence_asserted_by_fkey" FOREIGN KEY ("asserted_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "session_presence_evidence" IS 'Independent presence evidence supporting attendance decision';
 
 CREATE TABLE "site_device_policies" (
   "id" uuid NOT NULL,
@@ -7039,28 +7045,14 @@ CREATE UNIQUE INDEX "applications_one_open" ON "applications" ("deployment_id", 
 CREATE UNIQUE INDEX "class_grade_checkpoints_one_final" ON "class_grade_checkpoints" ("class_id") WHERE (kind = 'final');
 CREATE UNIQUE INDEX "class_grade_checkpoints_interim_period_once" ON "class_grade_checkpoints" ("class_id", "grading_period_id") WHERE (kind = 'interim' AND grading_period_id IS NOT NULL);
 CREATE UNIQUE INDEX "enrollments_one_live" ON "enrollments" ("person_id", "deployment_id") WHERE (state IN ('pending','active'));
-CREATE UNIQUE INDEX "class_enrollments_one_live" ON "class_enrollments" ("class_id", "enrollment_id") WHERE (state IN ('pending','active'));
-CREATE UNIQUE INDEX "class_outcomes_grade_root" ON "class_outcomes" ("class_enrollment_id", "grade_checkpoint_id") WHERE (kind = 'grade' AND supersedes_id IS NULL);
-CREATE UNIQUE INDEX "class_outcomes_grade_head" ON "class_outcomes" ("class_enrollment_id", "grade_checkpoint_id") WHERE (kind = 'grade' AND is_current);
-CREATE UNIQUE INDEX "class_outcomes_other_root" ON "class_outcomes" ("class_enrollment_id", "kind") WHERE (kind <> 'grade' AND supersedes_id IS NULL);
-CREATE UNIQUE INDEX "class_outcomes_other_head" ON "class_outcomes" ("class_enrollment_id", "kind") WHERE (kind <> 'grade' AND is_current);
-CREATE UNIQUE INDEX "class_repeat_authorizations_one_open" ON "class_repeat_authorizations" ("prior_enrollment_id") WHERE (consumed_by_enrollment_id IS NULL AND revoked_at IS NULL);
-CREATE UNIQUE INDEX "competency_determinations_one_root" ON "competency_determinations" ("class_enrollment_id", "competency_version_id") WHERE (supersedes_id IS NULL);
-CREATE UNIQUE INDEX "competency_determinations_one_current" ON "competency_determinations" ("class_enrollment_id", "competency_version_id") WHERE (is_current);
-CREATE UNIQUE INDEX "course_attempts_one_active" ON "course_attempts" ("class_enrollment_id", "course_adoption_id") WHERE (state = 'started');
 CREATE UNIQUE INDEX "daily_attendance_one_root" ON "daily_attendance" ("enrollment_id", "attendance_date") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "daily_attendance_one_current" ON "daily_attendance" ("enrollment_id", "attendance_date") WHERE (is_current);
-CREATE UNIQUE INDEX "learning_correction_one_open" ON "learning_outcome_correction_requests" ("expected_outcome_id") WHERE (state IN ('submitted', 'approved'));
-CREATE UNIQUE INDEX "official_academic_grades_one_root" ON "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id") WHERE (supersedes_id IS NULL);
-CREATE UNIQUE INDEX "official_academic_grades_one_current" ON "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id") WHERE (is_current);
 CREATE UNIQUE INDEX "invoice_lines_one_open_obligation" ON "invoice_lines" ("obligation_id") WHERE (obligation_id IS NOT NULL AND invoice_state <> 'void');
 CREATE UNIQUE INDEX "financial_receipts_payment_once" ON "financial_receipts" ("payment_id") WHERE (payment_id IS NOT NULL);
 CREATE UNIQUE INDEX "financial_receipts_refund_once" ON "financial_receipts" ("refund_id") WHERE (refund_id IS NOT NULL);
 CREATE UNIQUE INDEX "funding_eligibility_evaluations_root" ON "funding_eligibility_evaluations" ("application_id", "requirement_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "funding_eligibility_evaluations_head" ON "funding_eligibility_evaluations" ("application_id", "requirement_id") WHERE (is_current);
 CREATE UNIQUE INDEX "calendar_events_one_generated_occurrence" ON "calendar_events" ("template_period_id", "occurrence_local_date") WHERE (template_period_id IS NOT NULL);
-CREATE UNIQUE INDEX "session_attendance_one_root" ON "session_attendance" ("participant_id") WHERE (supersedes_id IS NULL);
-CREATE UNIQUE INDEX "session_attendance_one_current" ON "session_attendance" ("participant_id") WHERE (is_current);
 CREATE UNIQUE INDEX "entity_refs_organization_id_unique" ON "entity_refs" ("organization_id") WHERE (organization_id IS NOT NULL);
 CREATE UNIQUE INDEX "entity_refs_site_id_unique" ON "entity_refs" ("site_id") WHERE (site_id IS NOT NULL);
 CREATE UNIQUE INDEX "entity_refs_operation_id_unique" ON "entity_refs" ("operation_id") WHERE (operation_id IS NOT NULL);
@@ -7072,7 +7064,21 @@ CREATE UNIQUE INDEX "entity_refs_class_id_unique" ON "entity_refs" ("class_id") 
 CREATE UNIQUE INDEX "entity_refs_initiative_id_unique" ON "entity_refs" ("initiative_id") WHERE (initiative_id IS NOT NULL);
 CREATE UNIQUE INDEX "consents_one_root" ON "consents" ("subject_id", "consent_scope_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "consents_one_current" ON "consents" ("subject_id", "consent_scope_id") WHERE (is_current);
+CREATE UNIQUE INDEX "class_enrollments_one_live" ON "class_enrollments" ("class_id", "enrollment_id") WHERE (state IN ('pending','active'));
+CREATE UNIQUE INDEX "class_outcomes_grade_root" ON "class_outcomes" ("class_enrollment_id", "grade_checkpoint_id") WHERE (kind = 'grade' AND supersedes_id IS NULL);
+CREATE UNIQUE INDEX "class_outcomes_grade_head" ON "class_outcomes" ("class_enrollment_id", "grade_checkpoint_id") WHERE (kind = 'grade' AND is_current);
+CREATE UNIQUE INDEX "class_outcomes_other_root" ON "class_outcomes" ("class_enrollment_id", "kind") WHERE (kind <> 'grade' AND supersedes_id IS NULL);
+CREATE UNIQUE INDEX "class_outcomes_other_head" ON "class_outcomes" ("class_enrollment_id", "kind") WHERE (kind <> 'grade' AND is_current);
+CREATE UNIQUE INDEX "class_repeat_authorizations_one_open" ON "class_repeat_authorizations" ("prior_enrollment_id") WHERE (consumed_by_enrollment_id IS NULL AND revoked_at IS NULL);
+CREATE UNIQUE INDEX "competency_determinations_one_root" ON "competency_determinations" ("class_enrollment_id", "competency_version_id") WHERE (supersedes_id IS NULL);
+CREATE UNIQUE INDEX "competency_determinations_one_current" ON "competency_determinations" ("class_enrollment_id", "competency_version_id") WHERE (is_current);
+CREATE UNIQUE INDEX "course_attempts_one_active" ON "course_attempts" ("class_enrollment_id", "course_adoption_id") WHERE (state = 'started');
+CREATE UNIQUE INDEX "learning_correction_one_open" ON "learning_outcome_correction_requests" ("expected_outcome_id") WHERE (state IN ('submitted', 'approved'));
+CREATE UNIQUE INDEX "official_academic_grades_one_root" ON "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id") WHERE (supersedes_id IS NULL);
+CREATE UNIQUE INDEX "official_academic_grades_one_current" ON "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id") WHERE (is_current);
 CREATE UNIQUE INDEX "relationships_live_key" ON "relationships" ("source_id", "target_id", "type_id") WHERE (state IN ('proposed','accepted'));
+CREATE UNIQUE INDEX "session_attendance_one_root" ON "session_attendance" ("participant_id") WHERE (supersedes_id IS NULL);
+CREATE UNIQUE INDEX "session_attendance_one_current" ON "session_attendance" ("participant_id") WHERE (is_current);
 CREATE UNIQUE INDEX "auth_session_contexts_one_open" ON "auth_session_contexts" ("session_id") WHERE (ended_at IS NULL);
 CREATE UNIQUE INDEX "learner_study_sessions_one_active_client" ON "learner_study_sessions" ("class_enrollment_id", "client_instance_id") WHERE (state = 'active');
 CREATE UNIQUE INDEX "learner_activity_events_client_event_once" ON "learner_activity_events" ("study_session_id", "client_event_key") WHERE (study_session_id IS NOT NULL AND client_event_key IS NOT NULL);
@@ -7376,43 +7382,8 @@ CREATE INDEX "ix_academic_progression_decisions_student_record_id" ON "academic_
 CREATE INDEX "ix_academic_progression_decisions_placement_id" ON "academic_progression_decisions" ("placement_id");
 CREATE INDEX "ix_academic_progression_decisions_decided_by" ON "academic_progression_decisions" ("decided_by");
 CREATE INDEX "ix_academic_progression_decisions_evidence_id" ON "academic_progression_decisions" ("evidence_id");
-CREATE INDEX "ix_class_enrollments_class_id" ON "class_enrollments" ("class_id");
-CREATE INDEX "ix_class_enrollments_enrollment_id" ON "class_enrollments" ("enrollment_id");
-CREATE INDEX "ix_class_enrollments_previous_id" ON "class_enrollments" ("previous_id");
-CREATE INDEX "ix_activity_completions_class_enrollment_id" ON "activity_completions" ("class_enrollment_id");
-CREATE INDEX "ix_activity_completions_activity_id" ON "activity_completions" ("activity_id");
-CREATE INDEX "ix_assessment_access_grants_administration_id" ON "assessment_access_grants" ("administration_id");
-CREATE INDEX "ix_assessment_access_grants_class_enrollment_id" ON "assessment_access_grants" ("class_enrollment_id");
-CREATE INDEX "ix_assessment_access_grants_class_id" ON "assessment_access_grants" ("class_id");
-CREATE INDEX "ix_assessment_access_grants_granted_by" ON "assessment_access_grants" ("granted_by");
-CREATE INDEX "ix_assessment_access_grants_evidence_id" ON "assessment_access_grants" ("evidence_id");
-CREATE INDEX "ix_assessment_accommodation_decisions_administration_id" ON "assessment_accommodation_decisions" ("administration_id");
-CREATE INDEX "ix_assessment_accommodation_decisions_class_enrollment_id" ON "assessment_accommodation_decisions" ("class_enrollment_id");
-CREATE INDEX "ix_assessment_accommodation_decisions_accommodation_id" ON "assessment_accommodation_decisions" ("accommodation_id");
-CREATE INDEX "ix_assessment_accommodation_decisions_approved_by" ON "assessment_accommodation_decisions" ("approved_by");
-CREATE INDEX "ix_assignment_recipients_assignment_revision_id" ON "assignment_recipients" ("assignment_revision_id");
-CREATE INDEX "ix_assignment_recipients_class_enrollment_id" ON "assignment_recipients" ("class_enrollment_id");
-CREATE INDEX "ix_class_outcomes_class_enrollment_id" ON "class_outcomes" ("class_enrollment_id");
-CREATE INDEX "ix_class_outcomes_policy_version_id" ON "class_outcomes" ("policy_version_id");
-CREATE INDEX "ix_class_outcomes_actor_id" ON "class_outcomes" ("actor_id");
-CREATE INDEX "ix_class_outcomes_supersedes_id" ON "class_outcomes" ("supersedes_id");
-CREATE INDEX "ix_class_repeat_authorizations_prior_enrollment_id" ON "class_repeat_authorizations" ("prior_enrollment_id");
-CREATE INDEX "ix_class_repeat_authorizations_prior_outcome_id" ON "class_repeat_authorizations" ("prior_outcome_id");
-CREATE INDEX "ix_class_repeat_authorizations_approved_by" ON "class_repeat_authorizations" ("approved_by");
-CREATE INDEX "ix_class_repeat_authorizations_evidence_id" ON "class_repeat_authorizations" ("evidence_id");
-CREATE INDEX "ix_class_repeat_authorizations_consumed_by_enrollment_id" ON "class_repeat_authorizations" ("consumed_by_enrollment_id");
 CREATE INDEX "ix_cohort_members_cohort_id" ON "cohort_members" ("cohort_id");
 CREATE INDEX "ix_cohort_members_enrollment_id" ON "cohort_members" ("enrollment_id");
-CREATE INDEX "ix_competency_determinations_class_enrollment_id" ON "competency_determinations" ("class_enrollment_id");
-CREATE INDEX "ix_competency_determinations_competency_version_id" ON "competency_determinations" ("competency_version_id");
-CREATE INDEX "ix_competency_determinations_actor_id" ON "competency_determinations" ("actor_id");
-CREATE INDEX "ix_competency_determinations_supersedes_id" ON "competency_determinations" ("supersedes_id");
-CREATE INDEX "ix_course_attempts_class_enrollment_id" ON "course_attempts" ("class_enrollment_id");
-CREATE INDEX "ix_course_attempts_class_id" ON "course_attempts" ("class_id");
-CREATE INDEX "ix_course_attempts_class_curriculum_adoption_id" ON "course_attempts" ("class_curriculum_adoption_id");
-CREATE INDEX "ix_course_attempts_course_adoption_id" ON "course_attempts" ("course_adoption_id");
-CREATE INDEX "ix_credential_outcome_evidence_issuance_id" ON "credential_outcome_evidence" ("issuance_id");
-CREATE INDEX "ix_credential_outcome_evidence_outcome_id" ON "credential_outcome_evidence" ("outcome_id");
 CREATE INDEX "ix_daily_attendance_enrollment_id" ON "daily_attendance" ("enrollment_id");
 CREATE INDEX "ix_daily_attendance_recorded_by" ON "daily_attendance" ("recorded_by");
 CREATE INDEX "ix_daily_attendance_supersedes_id" ON "daily_attendance" ("supersedes_id");
@@ -7434,10 +7405,6 @@ CREATE INDEX "ix_funding_award_eligible_deployments_award_id" ON "funding_award_
 CREATE INDEX "ix_funding_award_eligible_deployments_deployment_id" ON "funding_award_eligible_deployments" ("deployment_id");
 CREATE INDEX "ix_funding_award_eligible_deployments_evidence_id" ON "funding_award_eligible_deployments" ("evidence_id");
 CREATE INDEX "ix_funding_claims_allocation_id" ON "funding_claims" ("allocation_id");
-CREATE INDEX "ix_funding_claim_evidence_claim_id" ON "funding_claim_evidence" ("claim_id");
-CREATE INDEX "ix_funding_claim_evidence_enrollment_id" ON "funding_claim_evidence" ("enrollment_id");
-CREATE INDEX "ix_funding_claim_evidence_document_version_id" ON "funding_claim_evidence" ("document_version_id");
-CREATE INDEX "ix_funding_claim_evidence_outcome_id" ON "funding_claim_evidence" ("outcome_id");
 CREATE INDEX "ix_funding_disbursements_award_id" ON "funding_disbursements" ("award_id");
 CREATE INDEX "ix_funding_disbursements_claim_id" ON "funding_disbursements" ("claim_id");
 CREATE INDEX "ix_initiative_deployments_initiative_id" ON "initiative_deployments" ("initiative_id");
@@ -7450,49 +7417,16 @@ CREATE INDEX "ix_learner_benefits_award_id" ON "learner_benefits" ("award_id");
 CREATE INDEX "ix_learner_benefit_entries_benefit_id" ON "learner_benefit_entries" ("benefit_id");
 CREATE INDEX "ix_learner_benefit_entries_enrollment_id" ON "learner_benefit_entries" ("enrollment_id");
 CREATE INDEX "ix_learner_benefit_entries_predecessor_id" ON "learner_benefit_entries" ("predecessor_id");
-CREATE INDEX "ix_learner_competency_sources_decision_id" ON "learner_competency_sources" ("decision_id");
-CREATE INDEX "ix_learner_competency_sources_source_id" ON "learner_competency_sources" ("source_id");
-CREATE INDEX "ix_learner_lesson_notes_class_enrollment_id" ON "learner_lesson_notes" ("class_enrollment_id");
-CREATE INDEX "ix_learning_outcome_correction_requests_class_enrollment_id" ON "learning_outcome_correction_requests" ("class_enrollment_id");
-CREATE INDEX "ix_learning_outcome_correction_requests_expected_outcome_id" ON "learning_outcome_correction_requests" ("expected_outcome_id");
-CREATE INDEX "ix_learning_outcome_correction_requests_credential_issuance_id" ON "learning_outcome_correction_requests" ("credential_issuance_id");
-CREATE INDEX "ix_learning_outcome_correction_requests_evidence_id" ON "learning_outcome_correction_requests" ("evidence_id");
-CREATE INDEX "ix_learning_outcome_correction_requests_requested_by" ON "learning_outcome_correction_requests" ("requested_by");
-CREATE INDEX "ix_learning_outcome_correction_requests_reviewed_by" ON "learning_outcome_correction_requests" ("reviewed_by");
-CREATE INDEX "ix_learning_outcome_correction_requests_replacement_outcome_id" ON "learning_outcome_correction_requests" ("replacement_outcome_id");
-CREATE INDEX "ix_learning_outcome_correction_requests_replacement__726d255286" ON "learning_outcome_correction_requests" ("replacement_credential_id");
 CREATE INDEX "ix_learning_requirements_offering_version_id" ON "learning_requirements" ("offering_version_id");
 CREATE INDEX "ix_learning_requirements_course_version_id" ON "learning_requirements" ("course_version_id");
 CREATE INDEX "ix_learning_requirements_competency_version_id" ON "learning_requirements" ("competency_version_id");
 CREATE INDEX "ix_learning_requirements_required_course_version_id" ON "learning_requirements" ("required_course_version_id");
-CREATE INDEX "ix_learner_requirement_assignments_enrollment_id" ON "learner_requirement_assignments" ("enrollment_id");
-CREATE INDEX "ix_learner_requirement_assignments_requirement_id" ON "learner_requirement_assignments" ("requirement_id");
-CREATE INDEX "ix_learner_requirement_assignments_assigned_by" ON "learner_requirement_assignments" ("assigned_by");
-CREATE INDEX "ix_learner_requirement_assignments_outcome_id" ON "learner_requirement_assignments" ("outcome_id");
 CREATE INDEX "ix_offering_courses_offering_version_id" ON "offering_courses" ("offering_version_id");
 CREATE INDEX "ix_offering_courses_course_version_id" ON "offering_courses" ("course_version_id");
-CREATE INDEX "ix_official_academic_grades_student_record_id" ON "official_academic_grades" ("student_record_id");
-CREATE INDEX "ix_official_academic_grades_outcome_id" ON "official_academic_grades" ("outcome_id");
-CREATE INDEX "ix_official_academic_grades_term_id" ON "official_academic_grades" ("term_id");
-CREATE INDEX "ix_official_academic_grades_issuer_id" ON "official_academic_grades" ("issuer_id");
-CREATE INDEX "ix_official_academic_grades_actor_id" ON "official_academic_grades" ("actor_id");
-CREATE INDEX "ix_official_academic_grades_supersedes_id" ON "official_academic_grades" ("supersedes_id");
-CREATE INDEX "ix_academic_record_grade_pins_grade_id" ON "academic_record_grade_pins" ("grade_id");
-CREATE INDEX "ix_credit_awards_student_record_id" ON "credit_awards" ("student_record_id");
-CREATE INDEX "ix_credit_awards_grade_id" ON "credit_awards" ("grade_id");
-CREATE INDEX "ix_credit_awards_issuer_id" ON "credit_awards" ("issuer_id");
-CREATE INDEX "ix_academic_requirement_fulfillments_student_record_id" ON "academic_requirement_fulfillments" ("student_record_id");
-CREATE INDEX "ix_academic_requirement_fulfillments_requirement_set_id" ON "academic_requirement_fulfillments" ("requirement_set_id");
-CREATE INDEX "ix_academic_requirement_fulfillments_credit_award_id" ON "academic_requirement_fulfillments" ("credit_award_id");
-CREATE INDEX "ix_academic_requirement_fulfillments_recognition_id" ON "academic_requirement_fulfillments" ("recognition_id");
-CREATE INDEX "ix_academic_requirement_fulfillments_decided_by" ON "academic_requirement_fulfillments" ("decided_by");
 CREATE INDEX "ix_prices_offering_version_id" ON "prices" ("offering_version_id");
 CREATE INDEX "ix_invoice_lines_invoice_id" ON "invoice_lines" ("invoice_id");
 CREATE INDEX "ix_invoice_lines_price_id" ON "invoice_lines" ("price_id");
 CREATE INDEX "ix_invoice_lines_enrollment_id" ON "invoice_lines" ("enrollment_id");
-CREATE INDEX "ix_professional_service_requests_operation_id" ON "professional_service_requests" ("operation_id");
-CREATE INDEX "ix_professional_service_requests_learner_id" ON "professional_service_requests" ("learner_id");
-CREATE INDEX "ix_professional_service_requests_capability_id" ON "professional_service_requests" ("capability_id");
 CREATE INDEX "ix_prospects_owner_id" ON "prospects" ("owner_id");
 CREATE INDEX "ix_prospects_person_id" ON "prospects" ("person_id");
 CREATE INDEX "ix_campaign_list_members_list_id" ON "campaign_list_members" ("list_id");
@@ -7559,8 +7493,6 @@ CREATE INDEX "ix_gradebook_items_assignment_id" ON "gradebook_items" ("assignmen
 CREATE INDEX "ix_gradebook_items_administration_id" ON "gradebook_items" ("administration_id");
 CREATE INDEX "ix_gradebook_items_activity_id" ON "gradebook_items" ("activity_id");
 CREATE INDEX "ix_gradebook_items_rubric_version_id" ON "gradebook_items" ("rubric_version_id");
-CREATE INDEX "ix_evaluations_item_id" ON "evaluations" ("item_id");
-CREATE INDEX "ix_evaluations_class_enrollment_id" ON "evaluations" ("class_enrollment_id");
 CREATE INDEX "ix_rubric_criteria_rubric_version_id" ON "rubric_criteria" ("rubric_version_id");
 CREATE INDEX "ix_safeguarding_cases_operation_id" ON "safeguarding_cases" ("operation_id");
 CREATE INDEX "ix_safeguarding_cases_subject_id" ON "safeguarding_cases" ("subject_id");
@@ -7624,17 +7556,6 @@ CREATE INDEX "ix_session_activity_releases_released_by" ON "session_activity_rel
 CREATE INDEX "ix_session_control_events_run_id" ON "session_control_events" ("run_id");
 CREATE INDEX "ix_session_control_events_actor_id" ON "session_control_events" ("actor_id");
 CREATE INDEX "ix_session_control_events_asset_id" ON "session_control_events" ("asset_id");
-CREATE INDEX "ix_session_participants_session_id" ON "session_participants" ("session_id");
-CREATE INDEX "ix_session_participants_class_enrollment_id" ON "session_participants" ("class_enrollment_id");
-CREATE INDEX "ix_session_activity_responses_release_id" ON "session_activity_responses" ("release_id");
-CREATE INDEX "ix_session_activity_responses_participant_id" ON "session_activity_responses" ("participant_id");
-CREATE INDEX "ix_session_activity_responses_recorded_by" ON "session_activity_responses" ("recorded_by");
-CREATE INDEX "ix_session_attendance_participant_id" ON "session_attendance" ("participant_id");
-CREATE INDEX "ix_session_attendance_recorded_by" ON "session_attendance" ("recorded_by");
-CREATE INDEX "ix_session_attendance_supersedes_id" ON "session_attendance" ("supersedes_id");
-CREATE INDEX "ix_session_presence_evidence_run_id" ON "session_presence_evidence" ("run_id");
-CREATE INDEX "ix_session_presence_evidence_participant_id" ON "session_presence_evidence" ("participant_id");
-CREATE INDEX "ix_session_presence_evidence_asserted_by" ON "session_presence_evidence" ("asserted_by");
 CREATE INDEX "ix_session_staff_session_id" ON "session_staff" ("session_id");
 CREATE INDEX "ix_session_staff_person_id" ON "session_staff" ("person_id");
 CREATE INDEX "ix_deployment_sites_deployment_id" ON "deployment_sites" ("deployment_id");
@@ -7658,22 +7579,78 @@ CREATE INDEX "ix_consent_scopes_recipient_id" ON "consent_scopes" ("recipient_id
 CREATE INDEX "ix_consent_scopes_scope_id" ON "consent_scopes" ("scope_id");
 CREATE INDEX "ix_consents_subject_id" ON "consents" ("subject_id");
 CREATE INDEX "ix_consents_actor_id" ON "consents" ("actor_id");
+CREATE INDEX "ix_class_enrollments_class_id" ON "class_enrollments" ("class_id");
+CREATE INDEX "ix_class_enrollments_enrollment_id" ON "class_enrollments" ("enrollment_id");
+CREATE INDEX "ix_class_enrollments_previous_id" ON "class_enrollments" ("previous_id");
+CREATE INDEX "ix_activity_completions_class_enrollment_id" ON "activity_completions" ("class_enrollment_id");
+CREATE INDEX "ix_activity_completions_activity_id" ON "activity_completions" ("activity_id");
+CREATE INDEX "ix_assessment_access_grants_administration_id" ON "assessment_access_grants" ("administration_id");
+CREATE INDEX "ix_assessment_access_grants_class_enrollment_id" ON "assessment_access_grants" ("class_enrollment_id");
+CREATE INDEX "ix_assessment_access_grants_class_id" ON "assessment_access_grants" ("class_id");
+CREATE INDEX "ix_assessment_access_grants_granted_by" ON "assessment_access_grants" ("granted_by");
+CREATE INDEX "ix_assessment_access_grants_evidence_id" ON "assessment_access_grants" ("evidence_id");
+CREATE INDEX "ix_assessment_accommodation_decisions_administration_id" ON "assessment_accommodation_decisions" ("administration_id");
+CREATE INDEX "ix_assessment_accommodation_decisions_class_enrollment_id" ON "assessment_accommodation_decisions" ("class_enrollment_id");
+CREATE INDEX "ix_assessment_accommodation_decisions_accommodation_id" ON "assessment_accommodation_decisions" ("accommodation_id");
+CREATE INDEX "ix_assessment_accommodation_decisions_approved_by" ON "assessment_accommodation_decisions" ("approved_by");
+CREATE INDEX "ix_assignment_recipients_assignment_revision_id" ON "assignment_recipients" ("assignment_revision_id");
+CREATE INDEX "ix_assignment_recipients_class_enrollment_id" ON "assignment_recipients" ("class_enrollment_id");
+CREATE INDEX "ix_class_outcomes_class_enrollment_id" ON "class_outcomes" ("class_enrollment_id");
+CREATE INDEX "ix_class_outcomes_policy_version_id" ON "class_outcomes" ("policy_version_id");
+CREATE INDEX "ix_class_outcomes_actor_id" ON "class_outcomes" ("actor_id");
+CREATE INDEX "ix_class_outcomes_supersedes_id" ON "class_outcomes" ("supersedes_id");
+CREATE INDEX "ix_class_repeat_authorizations_prior_enrollment_id" ON "class_repeat_authorizations" ("prior_enrollment_id");
+CREATE INDEX "ix_class_repeat_authorizations_prior_outcome_id" ON "class_repeat_authorizations" ("prior_outcome_id");
+CREATE INDEX "ix_class_repeat_authorizations_approved_by" ON "class_repeat_authorizations" ("approved_by");
+CREATE INDEX "ix_class_repeat_authorizations_evidence_id" ON "class_repeat_authorizations" ("evidence_id");
+CREATE INDEX "ix_class_repeat_authorizations_consumed_by_enrollment_id" ON "class_repeat_authorizations" ("consumed_by_enrollment_id");
+CREATE INDEX "ix_competency_determinations_class_enrollment_id" ON "competency_determinations" ("class_enrollment_id");
+CREATE INDEX "ix_competency_determinations_competency_version_id" ON "competency_determinations" ("competency_version_id");
+CREATE INDEX "ix_competency_determinations_actor_id" ON "competency_determinations" ("actor_id");
+CREATE INDEX "ix_competency_determinations_supersedes_id" ON "competency_determinations" ("supersedes_id");
+CREATE INDEX "ix_course_attempts_class_enrollment_id" ON "course_attempts" ("class_enrollment_id");
+CREATE INDEX "ix_course_attempts_class_id" ON "course_attempts" ("class_id");
+CREATE INDEX "ix_course_attempts_class_curriculum_adoption_id" ON "course_attempts" ("class_curriculum_adoption_id");
+CREATE INDEX "ix_course_attempts_course_adoption_id" ON "course_attempts" ("course_adoption_id");
+CREATE INDEX "ix_credential_outcome_evidence_issuance_id" ON "credential_outcome_evidence" ("issuance_id");
+CREATE INDEX "ix_credential_outcome_evidence_outcome_id" ON "credential_outcome_evidence" ("outcome_id");
 CREATE INDEX "ix_domain_events_scope_id" ON "domain_events" ("scope_id");
 CREATE INDEX "ix_equipment_assignments_equipment_id" ON "equipment_assignments" ("equipment_id");
 CREATE INDEX "ix_equipment_assignments_site_id" ON "equipment_assignments" ("site_id");
 CREATE INDEX "ix_equipment_assignments_person_id" ON "equipment_assignments" ("person_id");
 CREATE INDEX "ix_equipment_assignments_assigned_by" ON "equipment_assignments" ("assigned_by");
+CREATE INDEX "ix_evaluations_item_id" ON "evaluations" ("item_id");
+CREATE INDEX "ix_evaluations_class_enrollment_id" ON "evaluations" ("class_enrollment_id");
 CREATE INDEX "ix_field_trip_participants_trip_id" ON "field_trip_participants" ("trip_id");
 CREATE INDEX "ix_field_trip_participants_enrollment_id" ON "field_trip_participants" ("enrollment_id");
 CREATE INDEX "ix_field_trip_participants_consent_id" ON "field_trip_participants" ("consent_id");
 CREATE INDEX "ix_field_trip_attendance_participant_id" ON "field_trip_attendance" ("participant_id");
 CREATE INDEX "ix_field_trip_attendance_recorded_by" ON "field_trip_attendance" ("recorded_by");
+CREATE INDEX "ix_funding_claim_evidence_claim_id" ON "funding_claim_evidence" ("claim_id");
+CREATE INDEX "ix_funding_claim_evidence_enrollment_id" ON "funding_claim_evidence" ("enrollment_id");
+CREATE INDEX "ix_funding_claim_evidence_document_version_id" ON "funding_claim_evidence" ("document_version_id");
+CREATE INDEX "ix_funding_claim_evidence_outcome_id" ON "funding_claim_evidence" ("outcome_id");
 CREATE INDEX "ix_launch_workflows_operation_id" ON "launch_workflows" ("operation_id");
 CREATE INDEX "ix_launch_workflows_site_id" ON "launch_workflows" ("site_id");
 CREATE INDEX "ix_launch_workflows_owner_id" ON "launch_workflows" ("owner_id");
 CREATE INDEX "ix_blueprint_launches_version_id" ON "blueprint_launches" ("version_id");
 CREATE INDEX "ix_blueprint_launches_launch_id" ON "blueprint_launches" ("launch_id");
 CREATE INDEX "ix_blueprint_launches_applied_by" ON "blueprint_launches" ("applied_by");
+CREATE INDEX "ix_learner_competency_sources_decision_id" ON "learner_competency_sources" ("decision_id");
+CREATE INDEX "ix_learner_competency_sources_source_id" ON "learner_competency_sources" ("source_id");
+CREATE INDEX "ix_learner_lesson_notes_class_enrollment_id" ON "learner_lesson_notes" ("class_enrollment_id");
+CREATE INDEX "ix_learner_requirement_assignments_enrollment_id" ON "learner_requirement_assignments" ("enrollment_id");
+CREATE INDEX "ix_learner_requirement_assignments_requirement_id" ON "learner_requirement_assignments" ("requirement_id");
+CREATE INDEX "ix_learner_requirement_assignments_assigned_by" ON "learner_requirement_assignments" ("assigned_by");
+CREATE INDEX "ix_learner_requirement_assignments_outcome_id" ON "learner_requirement_assignments" ("outcome_id");
+CREATE INDEX "ix_learning_outcome_correction_requests_class_enrollment_id" ON "learning_outcome_correction_requests" ("class_enrollment_id");
+CREATE INDEX "ix_learning_outcome_correction_requests_expected_outcome_id" ON "learning_outcome_correction_requests" ("expected_outcome_id");
+CREATE INDEX "ix_learning_outcome_correction_requests_credential_issuance_id" ON "learning_outcome_correction_requests" ("credential_issuance_id");
+CREATE INDEX "ix_learning_outcome_correction_requests_evidence_id" ON "learning_outcome_correction_requests" ("evidence_id");
+CREATE INDEX "ix_learning_outcome_correction_requests_requested_by" ON "learning_outcome_correction_requests" ("requested_by");
+CREATE INDEX "ix_learning_outcome_correction_requests_reviewed_by" ON "learning_outcome_correction_requests" ("reviewed_by");
+CREATE INDEX "ix_learning_outcome_correction_requests_replacement_outcome_id" ON "learning_outcome_correction_requests" ("replacement_outcome_id");
+CREATE INDEX "ix_learning_outcome_correction_requests_replacement__726d255286" ON "learning_outcome_correction_requests" ("replacement_credential_id");
 CREATE INDEX "ix_marketing_packages_owner_id" ON "marketing_packages" ("owner_id");
 CREATE INDEX "ix_marketing_packages_site_id" ON "marketing_packages" ("site_id");
 CREATE INDEX "ix_marketing_package_releases_package_id" ON "marketing_package_releases" ("package_id");
@@ -7690,8 +7667,26 @@ CREATE INDEX "ix_medication_administrations_actor_id" ON "medication_administrat
 CREATE INDEX "ix_metric_observations_metric_version_id" ON "metric_observations" ("metric_version_id");
 CREATE INDEX "ix_metric_observations_scope_id" ON "metric_observations" ("scope_id");
 CREATE INDEX "ix_metric_observations_evidence_id" ON "metric_observations" ("evidence_id");
+CREATE INDEX "ix_official_academic_grades_student_record_id" ON "official_academic_grades" ("student_record_id");
+CREATE INDEX "ix_official_academic_grades_outcome_id" ON "official_academic_grades" ("outcome_id");
+CREATE INDEX "ix_official_academic_grades_term_id" ON "official_academic_grades" ("term_id");
+CREATE INDEX "ix_official_academic_grades_issuer_id" ON "official_academic_grades" ("issuer_id");
+CREATE INDEX "ix_official_academic_grades_actor_id" ON "official_academic_grades" ("actor_id");
+CREATE INDEX "ix_official_academic_grades_supersedes_id" ON "official_academic_grades" ("supersedes_id");
+CREATE INDEX "ix_academic_record_grade_pins_grade_id" ON "academic_record_grade_pins" ("grade_id");
+CREATE INDEX "ix_credit_awards_student_record_id" ON "credit_awards" ("student_record_id");
+CREATE INDEX "ix_credit_awards_grade_id" ON "credit_awards" ("grade_id");
+CREATE INDEX "ix_credit_awards_issuer_id" ON "credit_awards" ("issuer_id");
+CREATE INDEX "ix_academic_requirement_fulfillments_student_record_id" ON "academic_requirement_fulfillments" ("student_record_id");
+CREATE INDEX "ix_academic_requirement_fulfillments_requirement_set_id" ON "academic_requirement_fulfillments" ("requirement_set_id");
+CREATE INDEX "ix_academic_requirement_fulfillments_credit_award_id" ON "academic_requirement_fulfillments" ("credit_award_id");
+CREATE INDEX "ix_academic_requirement_fulfillments_recognition_id" ON "academic_requirement_fulfillments" ("recognition_id");
+CREATE INDEX "ix_academic_requirement_fulfillments_decided_by" ON "academic_requirement_fulfillments" ("decided_by");
 CREATE INDEX "ix_operation_sites_operation_id" ON "operation_sites" ("operation_id");
 CREATE INDEX "ix_operation_sites_site_id" ON "operation_sites" ("site_id");
+CREATE INDEX "ix_professional_service_requests_operation_id" ON "professional_service_requests" ("operation_id");
+CREATE INDEX "ix_professional_service_requests_learner_id" ON "professional_service_requests" ("learner_id");
+CREATE INDEX "ix_professional_service_requests_capability_id" ON "professional_service_requests" ("capability_id");
 CREATE INDEX "ix_qualification_site_proposals_applicant_id" ON "qualification_site_proposals" ("applicant_id");
 CREATE INDEX "ix_relationships_source_id" ON "relationships" ("source_id");
 CREATE INDEX "ix_relationships_target_id" ON "relationships" ("target_id");
@@ -7703,10 +7698,6 @@ CREATE INDEX "ix_authority_grants_relationship_id" ON "authority_grants" ("relat
 CREATE INDEX "ix_authority_grants_grantee_id" ON "authority_grants" ("grantee_id");
 CREATE INDEX "ix_authority_grants_permission_id" ON "authority_grants" ("permission_id");
 CREATE INDEX "ix_authority_grants_scope_id" ON "authority_grants" ("scope_id");
-CREATE INDEX "ix_outcome_attributions_rule_id" ON "outcome_attributions" ("rule_id");
-CREATE INDEX "ix_outcome_attributions_relationship_id" ON "outcome_attributions" ("relationship_id");
-CREATE INDEX "ix_outcome_attributions_attendance_id" ON "outcome_attributions" ("attendance_id");
-CREATE INDEX "ix_outcome_attributions_outcome_id" ON "outcome_attributions" ("outcome_id");
 CREATE INDEX "ix_participation_attributions_enrollment_id" ON "participation_attributions" ("enrollment_id");
 CREATE INDEX "ix_participation_attributions_rule_id" ON "participation_attributions" ("rule_id");
 CREATE INDEX "ix_participation_attributions_relationship_id" ON "participation_attributions" ("relationship_id");
@@ -7749,6 +7740,21 @@ CREATE INDEX "ix_individual_access_grants_grantee_id" ON "individual_access_gran
 CREATE INDEX "ix_individual_access_grants_scope_id" ON "individual_access_grants" ("scope_id");
 CREATE INDEX "ix_individual_data_disclosures_subject_id" ON "individual_data_disclosures" ("subject_id");
 CREATE INDEX "ix_individual_data_disclosures_disclosed_at" ON "individual_data_disclosures" ("disclosed_at");
+CREATE INDEX "ix_session_participants_session_id" ON "session_participants" ("session_id");
+CREATE INDEX "ix_session_participants_class_enrollment_id" ON "session_participants" ("class_enrollment_id");
+CREATE INDEX "ix_session_activity_responses_release_id" ON "session_activity_responses" ("release_id");
+CREATE INDEX "ix_session_activity_responses_participant_id" ON "session_activity_responses" ("participant_id");
+CREATE INDEX "ix_session_activity_responses_recorded_by" ON "session_activity_responses" ("recorded_by");
+CREATE INDEX "ix_session_attendance_participant_id" ON "session_attendance" ("participant_id");
+CREATE INDEX "ix_session_attendance_recorded_by" ON "session_attendance" ("recorded_by");
+CREATE INDEX "ix_session_attendance_supersedes_id" ON "session_attendance" ("supersedes_id");
+CREATE INDEX "ix_outcome_attributions_rule_id" ON "outcome_attributions" ("rule_id");
+CREATE INDEX "ix_outcome_attributions_relationship_id" ON "outcome_attributions" ("relationship_id");
+CREATE INDEX "ix_outcome_attributions_attendance_id" ON "outcome_attributions" ("attendance_id");
+CREATE INDEX "ix_outcome_attributions_outcome_id" ON "outcome_attributions" ("outcome_id");
+CREATE INDEX "ix_session_presence_evidence_run_id" ON "session_presence_evidence" ("run_id");
+CREATE INDEX "ix_session_presence_evidence_participant_id" ON "session_presence_evidence" ("participant_id");
+CREATE INDEX "ix_session_presence_evidence_asserted_by" ON "session_presence_evidence" ("asserted_by");
 CREATE INDEX "ix_site_device_policies_site_id" ON "site_device_policies" ("site_id");
 CREATE INDEX "ix_site_device_policies_approved_by" ON "site_device_policies" ("approved_by");
 CREATE INDEX "ix_site_device_registrations_site_id" ON "site_device_registrations" ("site_id");
@@ -26130,5 +26136,940 @@ REVOKE ALL ON FUNCTION becomuna_auth.ws06_publish_launch_package(uuid,text,uuid,
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_create_interest_event(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_publish_launch_package(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_create_interest_event(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,text) TO becomuna_app;
+
+-- forward/0016-phase02-closure.sql
+-- Phase 02 functional closure: enrollment consent, funding, marketplace,
+-- subscription/license, and class completion policy commands.
+-- Applied only after 0015. Does not rewrite 0001-0015 artifacts.
+
+ALTER TABLE registration_windows
+  ADD COLUMN IF NOT EXISTS consent_version text,
+  ADD COLUMN IF NOT EXISTS consent_text text,
+  ADD COLUMN IF NOT EXISTS consent_digest text;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'registration_windows'::regclass
+      AND conname = 'registration_windows_consent_pair'
+  ) THEN
+    ALTER TABLE registration_windows
+      ADD CONSTRAINT registration_windows_consent_pair CHECK (
+        (consent_version IS NULL AND consent_text IS NULL AND consent_digest IS NULL)
+        OR (
+          consent_version IS NOT NULL AND btrim(consent_version) <> ''
+          AND consent_text IS NOT NULL AND char_length(btrim(consent_text)) >= 25
+          AND consent_digest IS NOT NULL AND consent_digest ~ '^[a-f0-9]{64}$'
+        )
+      );
+  END IF;
+END $$;
+
+ALTER TABLE class_enrollments
+  ADD COLUMN IF NOT EXISTS consent_id uuid;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'class_enrollments'::regclass
+      AND conname = 'class_enrollments_consent_id_fkey'
+  ) THEN
+    ALTER TABLE class_enrollments
+      ADD CONSTRAINT class_enrollments_consent_id_fkey
+      FOREIGN KEY (consent_id) REFERENCES consents(id);
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.publish_registration_consent_policy(
+  p_session uuid, p_digest text, p_class uuid, p_window uuid,
+  p_version text, p_text text, p_policy_digest text, p_command uuid
+) RETURNS TABLE(
+  window_id uuid, class_id uuid, consent_version text, consent_digest text
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  request_data jsonb;
+  saved jsonb;
+BEGIN
+  SELECT * INTO cls FROM classes WHERE id = p_class FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  IF cls.id IS NULL THEN
+    RAISE EXCEPTION 'registration not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_operation_actor(
+    p_session, p_digest, dep.operation_id, dep.id, cls.id, 'write_enrollment'
+  );
+  IF btrim(p_version) = '' OR char_length(btrim(p_text)) < 25
+     OR p_policy_digest IS NULL OR p_policy_digest !~ '^[a-f0-9]{64}$' THEN
+    RAISE EXCEPTION 'consent policy is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  request_data := jsonb_build_object(
+    'classId', p_class, 'windowId', p_window,
+    'consentVersion', btrim(p_version), 'consentDigest', p_policy_digest
+  );
+  SELECT a.details->'result' INTO saved FROM audit_events a WHERE a.id = p_command;
+  IF FOUND THEN
+    PERFORM becomuna_auth.assert_program_replay(p_command, 'publish_registration_consent', request_data);
+    RETURN QUERY SELECT
+      (saved->>'windowId')::uuid, p_class, saved->>'consentVersion', saved->>'consentDigest';
+    RETURN;
+  END IF;
+  SELECT * INTO win FROM registration_windows WHERE id = p_window FOR UPDATE;
+  IF win.id IS NULL OR win.class_id IS DISTINCT FROM cls.id OR win.deployment_id IS DISTINCT FROM dep.id THEN
+    RAISE EXCEPTION 'registration window not found' USING ERRCODE = 'check_violation';
+  END IF;
+  IF win.consent_digest IS NOT NULL
+     AND (win.consent_version, win.consent_text, win.consent_digest)
+         IS DISTINCT FROM (btrim(p_version), btrim(p_text), p_policy_digest) THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  UPDATE registration_windows
+  SET consent_version = btrim(p_version),
+      consent_text = btrim(p_text),
+      consent_digest = p_policy_digest
+  WHERE id = p_window;
+  PERFORM becomuna_auth.record_program_receipt(
+    p_command, p_session, 'publish_registration_consent', request_data,
+    jsonb_build_object(
+      'windowId', p_window, 'consentVersion', btrim(p_version), 'consentDigest', p_policy_digest
+    )
+  );
+  RETURN QUERY SELECT p_window, cls.id, btrim(p_version), p_policy_digest;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.publish_registration_consent_policy(uuid,text,uuid,uuid,text,text,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.publish_registration_consent_policy(uuid,text,uuid,uuid,text,text,text,uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.accept_enrollment_consent(
+  p_session uuid, p_digest text, p_person uuid, p_class uuid,
+  p_consent uuid, p_scope uuid, p_version text, p_policy_digest text,
+  p_accepted boolean
+) RETURNS TABLE(
+  consent_id uuid, consent_scope_id uuid, subject_id uuid, actor_id uuid,
+  policy_revision text, decision text, recorded_at timestamptz
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  op operations%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  existing consents%ROWTYPE;
+  scope consent_scopes%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO cls FROM classes WHERE id = p_class;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  SELECT * INTO op FROM operations WHERE id = dep.operation_id;
+  IF cls.id IS NULL OR op.id IS NULL
+     OR NOT becomuna_auth.enrollment_actor_may_represent(
+       actor_id, p_person, dep.operation_id, dep.id, cls.id
+     ) THEN
+    RAISE EXCEPTION 'enrollment consent not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_accepted IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'current terms must be accepted' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO win FROM registration_windows
+  WHERE class_id = cls.id AND state = 'open'
+    AND opens_at <= now() AND (closes_at IS NULL OR closes_at > now())
+  ORDER BY opens_at DESC LIMIT 1;
+  IF win.id IS NULL OR win.consent_digest IS NULL THEN
+    RAISE EXCEPTION 'enrollment consent policy is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF btrim(p_version) IS DISTINCT FROM win.consent_version
+     OR p_policy_digest IS DISTINCT FROM win.consent_digest THEN
+    RAISE EXCEPTION 'consent policy does not match' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM consents WHERE id = p_consent;
+  IF FOUND THEN
+    IF existing.subject_id IS DISTINCT FROM p_person
+       OR existing.actor_id IS DISTINCT FROM actor_id
+       OR existing.purpose IS DISTINCT FROM 'class_enrollment'
+       OR existing.policy_revision IS DISTINCT FROM p_policy_digest
+       OR existing.decision IS DISTINCT FROM 'granted'
+       OR existing.consent_scope_id IS DISTINCT FROM p_scope THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.consent_scope_id, existing.subject_id,
+      existing.actor_id, existing.policy_revision, existing.decision, existing.recorded_at;
+    RETURN;
+  END IF;
+  SELECT * INTO scope FROM consent_scopes WHERE id = p_scope;
+  IF FOUND THEN
+    IF scope.controller_id IS DISTINCT FROM op.operator_id
+       OR scope.purpose IS DISTINCT FROM 'class_enrollment'
+       OR scope.policy_version IS DISTINCT FROM win.consent_version THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO consent_scopes(id, controller_id, purpose, policy_version)
+    VALUES (p_scope, op.operator_id, 'class_enrollment', win.consent_version);
+  END IF;
+  UPDATE consents SET is_current = false
+  WHERE subject_id = p_person AND consent_scope_id = p_scope AND is_current;
+  INSERT INTO consents(
+    id, subject_id, actor_id, purpose, policy_revision, decision,
+    recorded_at, is_current, consent_scope_id
+  ) VALUES (
+    p_consent, p_person, actor_id, 'class_enrollment', p_policy_digest, 'granted',
+    now(), true, p_scope
+  );
+  RETURN QUERY SELECT p_consent, p_scope, p_person, actor_id, p_policy_digest,
+    'granted'::text, now();
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.accept_enrollment_consent(uuid,text,uuid,uuid,uuid,uuid,text,text,boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.accept_enrollment_consent(uuid,text,uuid,uuid,uuid,uuid,text,text,boolean) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.require_enrollment_consent(
+  p_actor uuid, p_person uuid, p_class uuid, p_purpose text
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  op operations%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  prior class_enrollments%ROWTYPE;
+  consent_row consents%ROWTYPE;
+BEGIN
+  SELECT * INTO cls FROM classes WHERE id = p_class;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  SELECT * INTO op FROM operations WHERE id = dep.operation_id;
+  SELECT * INTO win FROM registration_windows
+  WHERE class_id = cls.id AND state = 'open'
+    AND opens_at <= now() AND (closes_at IS NULL OR closes_at > now())
+  ORDER BY opens_at DESC LIMIT 1;
+  IF win.id IS NULL OR win.consent_digest IS NULL THEN
+    RETURN NULL;
+  END IF;
+  IF p_purpose = 'transfer' THEN
+    SELECT * INTO prior FROM class_enrollments
+    WHERE person_id = p_person AND deployment_id = dep.id AND state = 'active'
+    ORDER BY created_at DESC LIMIT 1;
+    IF prior.consent_id IS NOT NULL THEN
+      SELECT * INTO consent_row FROM consents WHERE id = prior.consent_id;
+      IF consent_row.policy_revision = win.consent_digest
+         AND consent_row.decision = 'granted'
+         AND consent_row.subject_id = p_person THEN
+        RETURN prior.consent_id;
+      END IF;
+    END IF;
+  END IF;
+  SELECT c.* INTO consent_row
+  FROM consents c
+  JOIN consent_scopes s ON s.id = c.consent_scope_id
+  WHERE c.subject_id = p_person
+    AND c.is_current
+    AND c.decision = 'granted'
+    AND c.purpose = 'class_enrollment'
+    AND c.policy_revision = win.consent_digest
+    AND s.controller_id = op.operator_id
+    AND s.purpose = 'class_enrollment'
+    AND s.policy_version = win.consent_version
+    AND (c.expires_at IS NULL OR c.expires_at > now())
+  ORDER BY c.recorded_at DESC
+  LIMIT 1;
+  IF consent_row.id IS NULL THEN
+    RAISE EXCEPTION 'enrollment consent required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF consent_row.actor_id IS DISTINCT FROM p_actor
+     AND NOT becomuna_auth.enrollment_actor_may_represent(
+       p_actor, p_person, dep.operation_id, dep.id, cls.id
+     ) THEN
+    RAISE EXCEPTION 'enrollment consent not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN consent_row.id;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.require_enrollment_consent(uuid,uuid,uuid,text) FROM PUBLIC;
+
+DROP FUNCTION IF EXISTS becomuna_auth.enroll_class(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid);
+CREATE FUNCTION becomuna_auth.enroll_class(
+  p_session uuid, p_digest text, p_person uuid, p_class uuid, p_enrollment uuid, p_class_enrollment uuid,
+  p_credit_mode text, p_offer uuid, p_repeat uuid
+) RETURNS TABLE (
+  enrollment_id uuid, class_enrollment_id uuid, class_id uuid, person_id uuid, state text,
+  credit_mode text, previous_id uuid
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  live_enrollment uuid;
+  prior_id uuid;
+  authz class_repeat_authorizations%ROWTYPE;
+  existing class_enrollments%ROWTYPE;
+  request_data jsonb;
+  consent_id uuid;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  request_data := jsonb_build_object(
+    'person', p_person, 'class', p_class, 'enrollment', p_enrollment,
+    'credit', p_credit_mode, 'offer', p_offer, 'repeat', p_repeat
+  );
+  SELECT * INTO cls FROM classes WHERE id = p_class FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  IF cls.id IS NULL OR NOT becomuna_auth.enrollment_actor_may_represent(
+    actor_id, p_person, dep.operation_id, dep.id, cls.id
+  ) THEN
+    RAISE EXCEPTION 'enrollment not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM class_enrollments WHERE id = p_class_enrollment;
+  IF FOUND THEN
+    IF existing.class_id <> cls.id OR existing.person_id <> p_person
+       OR existing.credit_mode <> p_credit_mode THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    PERFORM becomuna_auth.assert_program_replay(p_class_enrollment, 'enroll_class', request_data);
+    RETURN QUERY
+    SELECT existing.enrollment_id, existing.id, existing.class_id, existing.person_id,
+      existing.state, existing.credit_mode, existing.previous_id;
+    RETURN;
+  END IF;
+  SELECT eligible.prior_enrollment_id INTO prior_id
+  FROM becomuna_auth.assert_class_enrollment_eligible(
+    actor_id, p_person, cls.id, p_credit_mode, p_offer, p_repeat, p_class_enrollment, 'enroll'
+  ) AS eligible;
+  consent_id := becomuna_auth.require_enrollment_consent(actor_id, p_person, cls.id, 'enroll');
+  IF p_offer IS NOT NULL THEN
+    UPDATE admission_offers SET state = 'accepted' WHERE id = p_offer AND state = 'pending';
+  END IF;
+  IF p_repeat IS NOT NULL THEN
+    SELECT * INTO authz FROM class_repeat_authorizations WHERE id = p_repeat FOR UPDATE;
+  END IF;
+  live_enrollment := becomuna_auth.ensure_program_enrollment(p_person, dep.id, p_enrollment, p_offer);
+  INSERT INTO class_enrollments (
+    id, class_id, enrollment_id, person_id, state, credit_mode, starts_at,
+    previous_id, deployment_id, operation_id, consent_id
+  ) VALUES (
+    p_class_enrollment, cls.id, live_enrollment, p_person, 'active', p_credit_mode, now(),
+    prior_id, dep.id, dep.operation_id, consent_id
+  );
+  IF authz.id IS NOT NULL AND authz.consumed_by_enrollment_id IS NULL THEN
+    UPDATE class_repeat_authorizations
+    SET consumed_by_enrollment_id = p_class_enrollment
+    WHERE id = authz.id;
+  END IF;
+  PERFORM becomuna_auth.record_program_receipt(
+    p_class_enrollment, p_session, 'enroll_class', request_data, '{}'::jsonb
+  );
+  RETURN QUERY
+  SELECT live_enrollment, p_class_enrollment, cls.id, p_person, 'active'::text, p_credit_mode, prior_id;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.enroll_class(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.enroll_class(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.claim_reserved_seat(
+  p_session uuid, p_digest text, p_reservation uuid, p_person uuid, p_enrollment uuid,
+  p_class_enrollment uuid, p_credit_mode text, p_offer uuid, p_repeat uuid
+) RETURNS TABLE (class_enrollment_id uuid, enrollment_id uuid, reservation_state text, credit_mode text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  hold seat_reservations%ROWTYPE;
+  entry waitlist_entries%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  dep deployments%ROWTYPE;
+  live_enrollment uuid;
+  claimed uuid;
+  prior_id uuid;
+  existing class_enrollments%ROWTYPE;
+  request_data jsonb;
+  consent_id uuid;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  request_data := jsonb_build_object(
+    'person', p_person, 'reservation', p_reservation, 'enrollment', p_enrollment,
+    'credit', p_credit_mode, 'offer', p_offer, 'repeat', p_repeat
+  );
+  SELECT * INTO hold FROM seat_reservations WHERE id = p_reservation;
+  SELECT * INTO entry FROM waitlist_entries WHERE id = hold.waitlist_id;
+  SELECT * INTO win FROM registration_windows WHERE id = entry.window_id;
+  SELECT * INTO dep FROM deployments WHERE id = win.deployment_id;
+  PERFORM id FROM classes WHERE id = win.class_id FOR UPDATE;
+  SELECT * INTO hold FROM seat_reservations WHERE id = p_reservation FOR UPDATE;
+  IF hold.id IS NULL OR entry.person_id <> p_person OR win.class_id IS NULL
+     OR NOT becomuna_auth.enrollment_actor_may_represent(
+       actor_id, p_person, dep.operation_id, dep.id, win.class_id
+     ) THEN
+    RAISE EXCEPTION 'reservation not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF hold.state = 'consumed' THEN
+    SELECT * INTO existing FROM class_enrollments WHERE id = hold.class_enrollment_id;
+    IF existing.id IS DISTINCT FROM p_class_enrollment OR existing.person_id IS DISTINCT FROM p_person
+       OR existing.credit_mode IS DISTINCT FROM p_credit_mode THEN
+      RAISE EXCEPTION 'reservation already consumed' USING ERRCODE = 'check_violation';
+    END IF;
+    PERFORM becomuna_auth.assert_program_replay(p_class_enrollment, 'claim_reserved_seat', request_data);
+    RETURN QUERY SELECT existing.id, existing.enrollment_id, 'consumed'::text, existing.credit_mode;
+    RETURN;
+  END IF;
+  SELECT eligible.prior_enrollment_id INTO prior_id
+  FROM becomuna_auth.assert_class_enrollment_eligible(
+    actor_id, p_person, win.class_id, p_credit_mode, p_offer, p_repeat, p_class_enrollment, 'enroll'
+  ) eligible;
+  consent_id := becomuna_auth.require_enrollment_consent(actor_id, p_person, win.class_id, 'enroll');
+  IF p_offer IS NOT NULL THEN
+    UPDATE admission_offers SET state = 'accepted' WHERE id = p_offer AND state = 'pending';
+  END IF;
+  live_enrollment := becomuna_auth.ensure_program_enrollment(p_person, dep.id, p_enrollment, p_offer);
+  claimed := claim_class_seat(p_reservation, p_person, live_enrollment, p_class_enrollment, p_credit_mode);
+  UPDATE class_enrollments
+  SET previous_id = COALESCE(prior_id, previous_id), consent_id = consent_id
+  WHERE id = claimed;
+  IF p_repeat IS NOT NULL THEN
+    UPDATE class_repeat_authorizations
+    SET consumed_by_enrollment_id = claimed
+    WHERE id = p_repeat AND consumed_by_enrollment_id IS NULL;
+  END IF;
+  PERFORM becomuna_auth.record_program_receipt(
+    p_class_enrollment, p_session, 'claim_reserved_seat', request_data, '{}'::jsonb
+  );
+  RETURN QUERY SELECT claimed, live_enrollment, 'consumed'::text, p_credit_mode;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.claim_reserved_seat(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.claim_reserved_seat(uuid,text,uuid,uuid,uuid,uuid,text,uuid,uuid) TO becomuna_app;
+
+-- Funding lifecycle
+CREATE OR REPLACE FUNCTION becomuna_auth.publish_funding_opportunity(
+  p_session uuid, p_digest text, p_sponsor uuid, p_program uuid, p_version uuid,
+  p_opportunity uuid, p_reference text, p_title text, p_amount numeric, p_currency text
+) RETURNS TABLE(opportunity_id uuid, program_version_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; existing funding_opportunities%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_finance_actor(p_session, p_digest, p_sponsor);
+  IF p_amount IS NULL OR p_amount <= 0 OR p_currency IS NULL OR btrim(p_reference) = '' THEN
+    RAISE EXCEPTION 'funding opportunity is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO funding_programs(id, sponsor_id, title, eligibility, state)
+  VALUES (p_program, p_sponsor, p_title, '{}'::jsonb, 'active')
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO funding_program_versions(
+    id, program_id, revision, eligibility_policy, terms, state, published_at
+  ) VALUES (
+    p_version, p_program, 1, '{}'::jsonb,
+    jsonb_build_object('amount', p_amount, 'currency', p_currency),
+    'published', now()
+  ) ON CONFLICT (id) DO NOTHING;
+  SELECT * INTO existing FROM funding_opportunities WHERE id = p_opportunity;
+  IF FOUND THEN
+    IF existing.program_id IS DISTINCT FROM p_program
+       OR existing.funder_id IS DISTINCT FROM p_sponsor
+       OR existing.reference IS DISTINCT FROM btrim(p_reference) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.program_version_id, existing.state;
+    RETURN;
+  END IF;
+  INSERT INTO funding_opportunities(
+    id, program_id, funder_id, reference, title, state, program_version_id
+  ) VALUES (
+    p_opportunity, p_program, p_sponsor, btrim(p_reference), p_title, 'open', p_version
+  );
+  RETURN QUERY SELECT p_opportunity, p_version, 'open'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.publish_funding_opportunity(uuid,text,uuid,uuid,uuid,uuid,text,text,numeric,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.publish_funding_opportunity(uuid,text,uuid,uuid,uuid,uuid,text,text,numeric,text) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_funding_application(
+  p_session uuid, p_digest text, p_opportunity uuid, p_application uuid,
+  p_applicant uuid, p_amount numeric, p_currency text
+) RETURNS TABLE(application_id uuid, opportunity_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; opp funding_opportunities%ROWTYPE; existing funding_applications%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO opp FROM funding_opportunities WHERE id = p_opportunity FOR SHARE;
+  IF opp.id IS NULL OR opp.state <> 'open' THEN
+    RAISE EXCEPTION 'funding opportunity unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM organizations WHERE id = p_applicant AND status = 'active') THEN
+    RAISE EXCEPTION 'funding applicant organization unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT (
+    becomuna_auth.actor_has_organization_permission(p_applicant, 'manage_organization')
+    OR becomuna_auth.actor_has_organization_permission(p_applicant, 'write_finance')
+    OR EXISTS (
+      SELECT 1 FROM operations operation
+      WHERE operation.operator_id = p_applicant
+        AND becomuna_auth.has_role_permission(
+          operation.id, NULL, NULL, 'write_finance'
+        )
+    )
+  ) THEN
+    RAISE EXCEPTION 'funding application not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM funding_applications WHERE id = p_application;
+  IF FOUND THEN
+    IF existing.opportunity_id IS DISTINCT FROM p_opportunity
+       OR existing.applicant_id IS DISTINCT FROM p_applicant
+       OR existing.amount IS DISTINCT FROM p_amount
+       OR existing.currency IS DISTINCT FROM p_currency THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.opportunity_id, existing.state;
+    RETURN;
+  END IF;
+  INSERT INTO funding_applications(
+    id, opportunity_id, applicant_id, amount, currency, state, submitted_at
+  ) VALUES (
+    p_application, p_opportunity, p_applicant, p_amount, p_currency, 'submitted', now()
+  );
+  RETURN QUERY SELECT p_application, p_opportunity, 'submitted'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.submit_funding_application(uuid,text,uuid,uuid,uuid,numeric,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.submit_funding_application(uuid,text,uuid,uuid,uuid,numeric,text) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.award_funding_application(
+  p_session uuid, p_digest text, p_application uuid, p_award uuid,
+  p_allocation uuid, p_deployment uuid, p_amount numeric, p_benefit uuid,
+  p_learner uuid, p_quantity numeric, p_unit text
+) RETURNS TABLE(award_id uuid, allocation_id uuid, benefit_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  app funding_applications%ROWTYPE;
+  opp funding_opportunities%ROWTYPE;
+  prog funding_programs%ROWTYPE;
+  dep deployments%ROWTYPE;
+  existing funding_awards%ROWTYPE;
+BEGIN
+  SELECT * INTO app FROM funding_applications WHERE id = p_application FOR UPDATE;
+  SELECT * INTO opp FROM funding_opportunities WHERE id = app.opportunity_id;
+  SELECT * INTO prog FROM funding_programs WHERE id = opp.program_id;
+  actor_id := becomuna_auth.require_finance_actor(p_session, p_digest, prog.sponsor_id);
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment FOR SHARE;
+  IF app.id IS NULL OR app.state NOT IN ('submitted', 'approved') OR opp.state <> 'open'
+     OR dep.id IS NULL OR p_amount <= 0 OR p_amount > app.amount THEN
+    RAISE EXCEPTION 'funding award is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM funding_awards WHERE id = p_award;
+  IF FOUND THEN
+    IF existing.application_id IS DISTINCT FROM p_application
+       OR existing.amount IS DISTINCT FROM p_amount THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, p_allocation, p_benefit, existing.state;
+    RETURN;
+  END IF;
+  UPDATE funding_applications SET state = 'approved' WHERE id = p_application;
+  INSERT INTO funding_awards(
+    id, program_id, recipient_id, amount, currency, terms, valid_from, state,
+    application_id, program_version_id
+  ) VALUES (
+    p_award, prog.id, app.applicant_id, p_amount, app.currency, '{}'::jsonb, now(), 'active',
+    p_application, opp.program_version_id
+  );
+  INSERT INTO funding_allocations(id, award_id, deployment_id, amount)
+  VALUES (p_allocation, p_award, p_deployment, p_amount);
+  INSERT INTO learner_benefits(
+    id, person_id, award_id, unit, currency, authorized_quantity, valid_from
+  ) VALUES (
+    p_benefit, p_learner, p_award, p_unit,
+    CASE WHEN p_unit = 'money' THEN app.currency ELSE NULL END,
+    p_quantity, now()
+  );
+  RETURN QUERY SELECT p_award, p_allocation, p_benefit, 'active'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.award_funding_application(uuid,text,uuid,uuid,uuid,uuid,numeric,uuid,uuid,numeric,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.award_funding_application(uuid,text,uuid,uuid,uuid,uuid,numeric,uuid,uuid,numeric,text) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_funding_claim(
+  p_session uuid, p_digest text, p_allocation uuid, p_claim uuid, p_amount numeric,
+  p_budget uuid, p_request uuid
+) RETURNS TABLE(claim_id uuid, allocation_id uuid, state text, amount numeric)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  alloc funding_allocations%ROWTYPE;
+  award funding_awards%ROWTYPE;
+  existing funding_claims%ROWTYPE;
+BEGIN
+  SELECT * INTO alloc FROM funding_allocations WHERE id = p_allocation FOR UPDATE;
+  SELECT * INTO award FROM funding_awards WHERE id = alloc.award_id FOR UPDATE;
+  actor_id := becomuna_auth.require_finance_actor(
+    p_session, p_digest,
+    (SELECT sponsor_id FROM funding_programs WHERE id = award.program_id)
+  );
+  IF alloc.id IS NULL OR award.state <> 'active' OR p_amount <= 0 OR p_amount > alloc.amount THEN
+    RAISE EXCEPTION 'funding claim is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM funding_claims WHERE id = p_claim;
+  IF FOUND THEN
+    IF existing.allocation_id IS DISTINCT FROM p_allocation
+       OR existing.amount IS DISTINCT FROM p_amount THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.allocation_id, existing.state, existing.amount;
+    RETURN;
+  END IF;
+  INSERT INTO funding_budget_versions(id, award_id, revision, state, approved_by)
+  VALUES (p_budget, award.id, 1, 'approved', actor_id)
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO funding_claims(
+    id, allocation_id, amount, state, submitted_at, award_id, deployment_id,
+    currency, budget_version_id
+  ) VALUES (
+    p_claim, p_allocation, p_amount, 'submitted', now(), award.id, alloc.deployment_id,
+    award.currency, p_budget
+  );
+  RETURN QUERY SELECT p_claim, p_allocation, 'submitted'::text, p_amount;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.submit_funding_claim(uuid,text,uuid,uuid,numeric,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.submit_funding_claim(uuid,text,uuid,uuid,numeric,uuid,uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.reconcile_funding_disbursement(
+  p_session uuid, p_digest text, p_claim uuid, p_disbursement uuid,
+  p_amount numeric, p_reference text
+) RETURNS TABLE(disbursement_id uuid, claim_id uuid, state text, amount numeric)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  claim funding_claims%ROWTYPE;
+  award funding_awards%ROWTYPE;
+  existing funding_disbursements%ROWTYPE;
+BEGIN
+  SELECT * INTO claim FROM funding_claims WHERE id = p_claim FOR UPDATE;
+  SELECT * INTO award FROM funding_awards WHERE id = claim.award_id;
+  actor_id := becomuna_auth.require_finance_actor(
+    p_session, p_digest,
+    (SELECT sponsor_id FROM funding_programs WHERE id = award.program_id)
+  );
+  IF claim.id IS NULL OR claim.state NOT IN ('submitted', 'approved')
+     OR p_amount IS DISTINCT FROM claim.amount THEN
+    RAISE EXCEPTION 'funding disbursement is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM funding_disbursements WHERE id = p_disbursement;
+  IF FOUND THEN
+    IF existing.claim_id IS DISTINCT FROM p_claim OR existing.amount IS DISTINCT FROM p_amount THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.claim_id, existing.state, existing.amount;
+    RETURN;
+  END IF;
+  UPDATE funding_claims AS fc
+  SET state = 'approved'
+  WHERE fc.id = p_claim AND fc.state = 'submitted';
+  INSERT INTO funding_disbursements(
+    id, award_id, claim_id, amount, reference, received_at, state, currency
+  ) VALUES (
+    p_disbursement, award.id, p_claim, p_amount, btrim(p_reference), now(), 'received',
+    award.currency
+  );
+  RETURN QUERY SELECT p_disbursement, p_claim, 'received'::text, p_amount;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reconcile_funding_disbursement(uuid,text,uuid,uuid,numeric,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reconcile_funding_disbursement(uuid,text,uuid,uuid,numeric,text) TO becomuna_app;
+
+-- Professional marketplace
+CREATE OR REPLACE FUNCTION becomuna_auth.request_professional_service(
+  p_session uuid, p_digest text, p_request uuid, p_operation uuid, p_deployment uuid,
+  p_learner uuid, p_capability uuid, p_summary text
+) RETURNS TABLE(request_id uuid, operation_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; existing professional_service_requests%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, p_operation, p_deployment, NULL, 'write_enrollment'
+  );
+  INSERT INTO capabilities(id, code, name)
+  VALUES (p_capability, 'phase02_' || replace(p_capability::text, '-', ''), 'Phase 02 capability')
+  ON CONFLICT (id) DO NOTHING;
+  SELECT * INTO existing FROM professional_service_requests WHERE id = p_request;
+  IF FOUND THEN
+    IF existing.operation_id IS DISTINCT FROM p_operation
+       OR existing.learner_id IS DISTINCT FROM p_learner THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.operation_id, existing.state;
+    RETURN;
+  END IF;
+  INSERT INTO professional_service_requests(
+    id, operation_id, deployment_id, learner_id, capability_id, requested_by,
+    requested_at, request_summary, state
+  ) VALUES (
+    p_request, p_operation, p_deployment, p_learner, p_capability, actor_id,
+    now(), COALESCE(p_summary, ''), 'open'
+  );
+  RETURN QUERY SELECT p_request, p_operation, 'open'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.request_professional_service(uuid,text,uuid,uuid,uuid,uuid,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.request_professional_service(uuid,text,uuid,uuid,uuid,uuid,uuid,text) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.match_professional_engagement(
+  p_session uuid, p_digest text, p_request uuid, p_engagement uuid, p_offering uuid,
+  p_provider uuid, p_owner uuid, p_terms uuid, p_rate numeric, p_currency text
+) RETURNS TABLE(engagement_id uuid, request_id uuid, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  req professional_service_requests%ROWTYPE;
+  existing professional_service_engagements%ROWTYPE;
+BEGIN
+  SELECT * INTO req FROM professional_service_requests WHERE id = p_request FOR UPDATE;
+  IF req.id IS NULL OR req.state <> 'open' THEN
+    RAISE EXCEPTION 'professional request unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, req.operation_id, req.deployment_id, NULL, 'write_enrollment'
+  );
+  INSERT INTO professional_qualifications(id, person_id, issuer, kind, valid_from, state)
+  VALUES (p_provider, p_provider, 'synthetic-test', 'certification', now(), 'verified')
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO professional_service_offerings(
+    id, provider_id, owner_id, capability_id, title, state
+  ) VALUES (
+    p_offering, p_provider, p_owner, req.capability_id, 'Phase 02 service', 'available'
+  ) ON CONFLICT (id) DO NOTHING;
+  INSERT INTO professional_compensation_terms(
+    id, service_id, payer_id, rate, currency, basis, valid_from
+  ) VALUES (
+    p_terms, p_offering, p_owner, p_rate, p_currency, 'session', now()
+  ) ON CONFLICT (id) DO NOTHING;
+  SELECT * INTO existing FROM professional_service_engagements WHERE id = p_engagement;
+  IF FOUND THEN
+    IF existing.request_id IS DISTINCT FROM p_request
+       OR existing.provider_person_id IS DISTINCT FROM p_provider THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.request_id, existing.state;
+    RETURN;
+  END IF;
+  INSERT INTO professional_service_engagements(
+    id, service_id, operation_id, provider_person_id, learner_id, requested_by, state, request_id
+  ) VALUES (
+    p_engagement, p_offering, req.operation_id, p_provider, req.learner_id, actor_id, 'accepted', p_request
+  );
+  UPDATE professional_service_requests SET state = 'matched' WHERE id = p_request;
+  RETURN QUERY SELECT p_engagement, p_request, 'accepted'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.match_professional_engagement(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,numeric,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.match_professional_engagement(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,numeric,text) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.complete_professional_engagement(
+  p_session uuid, p_digest text, p_engagement uuid, p_earning uuid,
+  p_quantity numeric, p_amount numeric, p_evidence uuid
+) RETURNS TABLE(engagement_id uuid, earning_id uuid, state text, amount numeric)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  eng professional_service_engagements%ROWTYPE;
+  terms professional_compensation_terms%ROWTYPE;
+  existing professional_service_earnings%ROWTYPE;
+BEGIN
+  SELECT * INTO eng FROM professional_service_engagements WHERE id = p_engagement FOR UPDATE;
+  IF eng.id IS NULL OR eng.state NOT IN ('accepted', 'scheduled', 'delivered') THEN
+    RAISE EXCEPTION 'professional engagement unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, eng.operation_id, NULL, NULL, 'write_enrollment'
+  );
+  SELECT * INTO terms FROM professional_compensation_terms
+  WHERE service_id = eng.service_id ORDER BY valid_from DESC LIMIT 1;
+  SELECT * INTO existing FROM professional_service_earnings WHERE id = p_earning;
+  IF FOUND THEN
+    IF existing.engagement_id IS DISTINCT FROM p_engagement
+       OR existing.amount IS DISTINCT FROM p_amount THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT eng.id, existing.id, eng.state, existing.amount;
+    RETURN;
+  END IF;
+  UPDATE professional_service_engagements
+  SET state = 'delivered', evidence_id = COALESCE(p_evidence, evidence_id)
+  WHERE id = p_engagement;
+  UPDATE professional_service_requests SET state = 'fulfilled' WHERE id = eng.request_id;
+  INSERT INTO professional_service_earnings(
+    id, engagement_id, terms_id, quantity, amount, approved_by
+  ) VALUES (
+    p_earning, p_engagement, terms.id, p_quantity, p_amount, actor_id
+  );
+  RETURN QUERY SELECT p_engagement, p_earning, 'delivered'::text, p_amount;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.complete_professional_engagement(uuid,text,uuid,uuid,numeric,numeric,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.complete_professional_engagement(uuid,text,uuid,uuid,numeric,numeric,uuid) TO becomuna_app;
+
+-- Subscriptions and licenses
+CREATE OR REPLACE FUNCTION becomuna_auth.issue_subscription(
+  p_session uuid, p_digest text, p_subscription uuid, p_price uuid,
+  p_payer_person uuid, p_starts timestamptz, p_ends timestamptz
+) RETURNS TABLE(subscription_id uuid, state text, ends_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; existing subscriptions%ROWTYPE; price prices%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO price FROM prices WHERE id = p_price;
+  IF price.id IS NULL OR p_ends <= p_starts THEN
+    RAISE EXCEPTION 'subscription terms are invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF actor_id IS DISTINCT FROM p_payer_person THEN
+    RAISE EXCEPTION 'subscription not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM subscriptions WHERE id = p_subscription;
+  IF FOUND THEN
+    IF existing.price_id IS DISTINCT FROM p_price OR existing.payer_person_id IS DISTINCT FROM p_payer_person THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.state, existing.ends_at;
+    RETURN;
+  END IF;
+  INSERT INTO subscriptions(id, payer_person_id, price_id, state, starts_at, ends_at)
+  VALUES (p_subscription, p_payer_person, p_price, 'active', p_starts, p_ends);
+  RETURN QUERY SELECT p_subscription, 'active'::text, p_ends;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.issue_subscription(uuid,text,uuid,uuid,uuid,timestamptz,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.issue_subscription(uuid,text,uuid,uuid,uuid,timestamptz,timestamptz) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.cancel_subscription(
+  p_session uuid, p_digest text, p_subscription uuid
+) RETURNS TABLE(subscription_id uuid, state text, ends_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE actor_id uuid; sub subscriptions%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO sub FROM subscriptions WHERE id = p_subscription FOR UPDATE;
+  IF sub.id IS NULL OR sub.payer_person_id IS DISTINCT FROM actor_id THEN
+    RAISE EXCEPTION 'subscription not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  UPDATE subscriptions AS s
+  SET state = 'cancelled', ends_at = least(s.ends_at, now())
+  WHERE s.id = p_subscription AND s.state = 'active';
+  SELECT * INTO sub FROM subscriptions WHERE id = p_subscription;
+  RETURN QUERY SELECT sub.id, sub.state, sub.ends_at;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.cancel_subscription(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_subscription(uuid,text,uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.issue_content_license(
+  p_session uuid, p_digest text, p_license uuid, p_course_version uuid,
+  p_licensee uuid, p_valid_from timestamptz, p_valid_to timestamptz
+) RETURNS TABLE(license_id uuid, status text, valid_to timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; existing content_licenses%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_finance_actor(p_session, p_digest, p_licensee);
+  IF p_valid_to IS NOT NULL AND p_valid_to <= p_valid_from THEN
+    RAISE EXCEPTION 'license interval is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM content_licenses WHERE id = p_license;
+  IF FOUND THEN
+    IF existing.course_version_id IS DISTINCT FROM p_course_version
+       OR existing.licensee_id IS DISTINCT FROM p_licensee THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.status, existing.valid_to;
+    RETURN;
+  END IF;
+  INSERT INTO content_licenses(
+    id, course_version_id, licensee_id, valid_from, valid_to, terms, status
+  ) VALUES (
+    p_license, p_course_version, p_licensee, p_valid_from, p_valid_to, '{}'::jsonb, 'active'
+  );
+  RETURN QUERY SELECT p_license, 'active'::text, p_valid_to;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.issue_content_license(uuid,text,uuid,uuid,uuid,timestamptz,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.issue_content_license(uuid,text,uuid,uuid,uuid,timestamptz,timestamptz) TO becomuna_app;
+
+-- Completion policy
+CREATE OR REPLACE FUNCTION becomuna_auth.publish_completion_policy(
+  p_session uuid, p_digest text, p_owner uuid, p_policy uuid, p_code text,
+  p_revision integer, p_requires_course boolean, p_requires_time boolean,
+  p_minimum_minutes integer, p_rules jsonb
+) RETURNS TABLE(policy_id uuid, code text, revision integer, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; existing completion_policy_versions%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner, 'write_catalog')
+     AND NOT becomuna_auth.actor_has_organization_permission(p_owner, 'manage_organization') THEN
+    RAISE EXCEPTION 'completion policy not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM completion_policy_versions WHERE id = p_policy;
+  IF FOUND THEN
+    IF existing.owner_id IS DISTINCT FROM p_owner OR existing.code IS DISTINCT FROM p_code
+       OR existing.revision IS DISTINCT FROM p_revision THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.code, existing.revision, existing.state;
+    RETURN;
+  END IF;
+  INSERT INTO completion_policy_versions(
+    id, owner_id, code, revision, requires_course_completion, requires_verified_time,
+    minimum_verified_minutes, rules, state
+  ) VALUES (
+    p_policy, p_owner, p_code, p_revision, p_requires_course, p_requires_time,
+    p_minimum_minutes, COALESCE(p_rules, '{}'::jsonb), 'published'
+  );
+  RETURN QUERY SELECT p_policy, p_code, p_revision, 'published'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.publish_completion_policy(uuid,text,uuid,uuid,text,integer,boolean,boolean,integer,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.publish_completion_policy(uuid,text,uuid,uuid,text,integer,boolean,boolean,integer,jsonb) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_class_completion(
+  p_session uuid, p_digest text, p_class_enrollment uuid, p_outcome uuid,
+  p_policy uuid, p_result jsonb
+) RETURNS TABLE(outcome_id uuid, class_enrollment_id uuid, kind text, policy_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  ce class_enrollments%ROWTYPE;
+  policy completion_policy_versions%ROWTYPE;
+  existing class_outcomes%ROWTYPE;
+BEGIN
+  SELECT * INTO ce FROM class_enrollments WHERE id = p_class_enrollment FOR UPDATE;
+  IF ce.id IS NULL THEN
+    RAISE EXCEPTION 'completion not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, ce.operation_id, ce.deployment_id, ce.class_id, 'write_enrollment'
+  );
+  SELECT * INTO policy FROM completion_policy_versions WHERE id = p_policy FOR SHARE;
+  IF policy.id IS NULL OR policy.state <> 'published' THEN
+    RAISE EXCEPTION 'completion policy unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM class_outcomes WHERE id = p_outcome;
+  IF FOUND THEN
+    IF existing.class_enrollment_id IS DISTINCT FROM p_class_enrollment
+       OR existing.completion_policy_version_id IS DISTINCT FROM p_policy THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.class_enrollment_id, existing.kind,
+      existing.completion_policy_version_id;
+    RETURN;
+  END IF;
+  UPDATE class_outcomes AS outcome
+  SET is_current = false
+  WHERE outcome.class_enrollment_id = p_class_enrollment
+    AND outcome.kind = 'completion'
+    AND outcome.is_current;
+  INSERT INTO class_outcomes(
+    id, class_enrollment_id, kind, result, actor_id, decided_at, is_current,
+    completion_policy_version_id, class_id
+  ) VALUES (
+    p_outcome, p_class_enrollment, 'completion', COALESCE(p_result, '{}'::jsonb),
+    actor_id, now(), true, p_policy, ce.class_id
+  );
+  UPDATE class_enrollments AS enrollment
+  SET state = 'completed', ends_at = now()
+  WHERE enrollment.id = p_class_enrollment AND enrollment.state = 'active';
+  RETURN QUERY SELECT p_outcome, p_class_enrollment, 'completion'::text, p_policy;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.record_class_completion(uuid,text,uuid,uuid,uuid,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_class_completion(uuid,text,uuid,uuid,uuid,jsonb) TO becomuna_app;
 
 COMMIT;

@@ -325,6 +325,62 @@ export function decideApplication(
   );
 }
 
+export function publishRegistrationConsentPolicy(
+  sql: Sql,
+  input: Command & {
+    classId: string;
+    windowId: string;
+    version: string;
+    text: string;
+    policyDigest: string;
+    commandId: string;
+  },
+) {
+  return sql.query(
+    `SELECT window_id, class_id, consent_version, consent_digest
+     FROM becomuna_auth.publish_registration_consent_policy($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.windowId,
+      input.version,
+      input.text,
+      input.policyDigest,
+      input.commandId,
+    ],
+  );
+}
+
+export function acceptEnrollmentConsent(
+  sql: Sql,
+  input: Command & {
+    personId: string;
+    classId: string;
+    consentId: string;
+    scopeId: string;
+    version: string;
+    policyDigest: string;
+    accepted: boolean;
+  },
+) {
+  return sql.query(
+    `SELECT consent_id, consent_scope_id, subject_id, actor_id, policy_revision, decision, recorded_at
+     FROM becomuna_auth.accept_enrollment_consent($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.personId,
+      input.classId,
+      input.consentId,
+      input.scopeId,
+      input.version,
+      input.policyDigest,
+      input.accepted,
+    ],
+  );
+}
+
 export function enrollClass(
   sql: Sql,
   input: Command & {

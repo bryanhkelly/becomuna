@@ -402,3 +402,418 @@ export function reserveOrReleaseLearnerBenefit(
     ],
   );
 }
+
+type Command = { sessionId: string; digest: string };
+
+export interface FundingOpportunityRow extends QueryResultRow {
+  opportunity_id: string;
+  program_version_id: string;
+  state: string;
+}
+
+export interface FundingApplicationRow extends QueryResultRow {
+  application_id: string;
+  opportunity_id: string;
+  state: string;
+}
+
+export interface FundingAwardRow extends QueryResultRow {
+  award_id: string;
+  allocation_id: string;
+  benefit_id: string;
+  state: string;
+}
+
+export interface FundingClaimRow extends QueryResultRow {
+  claim_id: string;
+  allocation_id: string;
+  state: string;
+  amount: string;
+}
+
+export interface FundingDisbursementRow extends QueryResultRow {
+  disbursement_id: string;
+  claim_id: string;
+  state: string;
+  amount: string;
+}
+
+export interface ProfessionalRequestRow extends QueryResultRow {
+  request_id: string;
+  operation_id: string;
+  state: string;
+}
+
+export interface ProfessionalEngagementRow extends QueryResultRow {
+  engagement_id: string;
+  request_id: string;
+  state: string;
+}
+
+export interface ProfessionalCompletionRow extends QueryResultRow {
+  engagement_id: string;
+  earning_id: string;
+  state: string;
+  amount: string;
+}
+
+export interface SubscriptionRow extends QueryResultRow {
+  subscription_id: string;
+  state: string;
+  ends_at: Date;
+}
+
+export interface ContentLicenseRow extends QueryResultRow {
+  license_id: string;
+  status: string;
+  valid_to: Date | null;
+}
+
+export interface CompletionPolicyRow extends QueryResultRow {
+  policy_id: string;
+  code: string;
+  revision: number;
+  state: string;
+}
+
+export interface ClassCompletionRow extends QueryResultRow {
+  outcome_id: string;
+  class_enrollment_id: string;
+  kind: string;
+  policy_id: string;
+}
+
+export function publishFundingOpportunity(
+  sql: Sql,
+  input: Command & {
+    sponsorId: string;
+    programId: string;
+    versionId: string;
+    opportunityId: string;
+    reference: string;
+    title: string;
+    amount: string;
+    currency: string;
+  },
+) {
+  return sql.query<FundingOpportunityRow>(
+    `SELECT opportunity_id, program_version_id, state
+     FROM becomuna_auth.publish_funding_opportunity($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.sponsorId,
+      input.programId,
+      input.versionId,
+      input.opportunityId,
+      input.reference,
+      input.title,
+      input.amount,
+      input.currency,
+    ],
+  );
+}
+
+export function submitFundingApplication(
+  sql: Sql,
+  input: Command & {
+    opportunityId: string;
+    applicationId: string;
+    applicantId: string;
+    amount: string;
+    currency: string;
+  },
+) {
+  return sql.query<FundingApplicationRow>(
+    `SELECT application_id, opportunity_id, state
+     FROM becomuna_auth.submit_funding_application($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.opportunityId,
+      input.applicationId,
+      input.applicantId,
+      input.amount,
+      input.currency,
+    ],
+  );
+}
+
+export function awardFundingApplication(
+  sql: Sql,
+  input: Command & {
+    applicationId: string;
+    awardId: string;
+    allocationId: string;
+    deploymentId: string;
+    amount: string;
+    benefitId: string;
+    learnerId: string;
+    quantity: string;
+    unit: string;
+  },
+) {
+  return sql.query<FundingAwardRow>(
+    `SELECT award_id, allocation_id, benefit_id, state
+     FROM becomuna_auth.award_funding_application($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.applicationId,
+      input.awardId,
+      input.allocationId,
+      input.deploymentId,
+      input.amount,
+      input.benefitId,
+      input.learnerId,
+      input.quantity,
+      input.unit,
+    ],
+  );
+}
+
+export function submitFundingClaim(
+  sql: Sql,
+  input: Command & {
+    allocationId: string;
+    claimId: string;
+    amount: string;
+    budgetId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<FundingClaimRow>(
+    `SELECT claim_id, allocation_id, state, amount::text
+     FROM becomuna_auth.submit_funding_claim($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.allocationId,
+      input.claimId,
+      input.amount,
+      input.budgetId,
+      input.requestId,
+    ],
+  );
+}
+
+export function reconcileFundingDisbursement(
+  sql: Sql,
+  input: Command & {
+    claimId: string;
+    disbursementId: string;
+    amount: string;
+    reference: string;
+  },
+) {
+  return sql.query<FundingDisbursementRow>(
+    `SELECT disbursement_id, claim_id, state, amount::text
+     FROM becomuna_auth.reconcile_funding_disbursement($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.claimId,
+      input.disbursementId,
+      input.amount,
+      input.reference,
+    ],
+  );
+}
+
+export function requestProfessionalService(
+  sql: Sql,
+  input: Command & {
+    requestId: string;
+    operationId: string;
+    deploymentId: string;
+    learnerId: string;
+    capabilityId: string;
+    summary: string;
+  },
+) {
+  return sql.query<ProfessionalRequestRow>(
+    `SELECT request_id, operation_id, state
+     FROM becomuna_auth.request_professional_service($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.requestId,
+      input.operationId,
+      input.deploymentId,
+      input.learnerId,
+      input.capabilityId,
+      input.summary,
+    ],
+  );
+}
+
+export function matchProfessionalEngagement(
+  sql: Sql,
+  input: Command & {
+    requestId: string;
+    engagementId: string;
+    offeringId: string;
+    providerId: string;
+    ownerId: string;
+    termsId: string;
+    rate: string;
+    currency: string;
+  },
+) {
+  return sql.query<ProfessionalEngagementRow>(
+    `SELECT engagement_id, request_id, state
+     FROM becomuna_auth.match_professional_engagement($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.requestId,
+      input.engagementId,
+      input.offeringId,
+      input.providerId,
+      input.ownerId,
+      input.termsId,
+      input.rate,
+      input.currency,
+    ],
+  );
+}
+
+export function completeProfessionalEngagement(
+  sql: Sql,
+  input: Command & {
+    engagementId: string;
+    earningId: string;
+    quantity: string;
+    amount: string;
+    evidenceId: string | null;
+  },
+) {
+  return sql.query<ProfessionalCompletionRow>(
+    `SELECT engagement_id, earning_id, state, amount::text
+     FROM becomuna_auth.complete_professional_engagement($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.engagementId,
+      input.earningId,
+      input.quantity,
+      input.amount,
+      input.evidenceId,
+    ],
+  );
+}
+
+export function issueSubscription(
+  sql: Sql,
+  input: Command & {
+    subscriptionId: string;
+    priceId: string;
+    payerPersonId: string;
+    startsAt: Date;
+    endsAt: Date;
+  },
+) {
+  return sql.query<SubscriptionRow>(
+    `SELECT subscription_id, state, ends_at
+     FROM becomuna_auth.issue_subscription($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.subscriptionId,
+      input.priceId,
+      input.payerPersonId,
+      input.startsAt,
+      input.endsAt,
+    ],
+  );
+}
+
+export function cancelSubscription(
+  sql: Sql,
+  input: Command & { subscriptionId: string },
+) {
+  return sql.query<SubscriptionRow>(
+    `SELECT subscription_id, state, ends_at
+     FROM becomuna_auth.cancel_subscription($1,$2,$3)`,
+    [input.sessionId, input.digest, input.subscriptionId],
+  );
+}
+
+export function issueContentLicense(
+  sql: Sql,
+  input: Command & {
+    licenseId: string;
+    courseVersionId: string;
+    licenseeId: string;
+    validFrom: Date;
+    validTo: Date | null;
+  },
+) {
+  return sql.query<ContentLicenseRow>(
+    `SELECT license_id, status, valid_to
+     FROM becomuna_auth.issue_content_license($1,$2,$3,$4,$5,$6,$7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.licenseId,
+      input.courseVersionId,
+      input.licenseeId,
+      input.validFrom,
+      input.validTo,
+    ],
+  );
+}
+
+export function publishCompletionPolicy(
+  sql: Sql,
+  input: Command & {
+    ownerId: string;
+    policyId: string;
+    code: string;
+    revision: number;
+    requiresCourse: boolean;
+    requiresTime: boolean;
+    minimumMinutes: number | null;
+    rules: Record<string, unknown>;
+  },
+) {
+  return sql.query<CompletionPolicyRow>(
+    `SELECT policy_id, code, revision, state
+     FROM becomuna_auth.publish_completion_policy($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.ownerId,
+      input.policyId,
+      input.code,
+      input.revision,
+      input.requiresCourse,
+      input.requiresTime,
+      input.minimumMinutes,
+      JSON.stringify(input.rules),
+    ],
+  );
+}
+
+export function recordClassCompletion(
+  sql: Sql,
+  input: Command & {
+    classEnrollmentId: string;
+    outcomeId: string;
+    policyId: string;
+    result: Record<string, unknown>;
+  },
+) {
+  return sql.query<ClassCompletionRow>(
+    `SELECT outcome_id, class_enrollment_id, kind, policy_id
+     FROM becomuna_auth.record_class_completion($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classEnrollmentId,
+      input.outcomeId,
+      input.policyId,
+      JSON.stringify(input.result),
+    ],
+  );
+}

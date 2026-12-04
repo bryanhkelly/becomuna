@@ -374,6 +374,87 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    publishRegistrationConsentPolicy(
+      credential: string,
+      classId: string,
+      body: {
+        consentVersion: string;
+        consentText: string;
+        consentDigest: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const published = row(
+          await repository.publishRegistrationConsentPolicy(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            classId,
+            windowId: deterministicId(['registration-window', classId]),
+            version: body.consentVersion,
+            text: body.consentText,
+            policyDigest: body.consentDigest,
+            commandId: idFor(
+              'registration-consent',
+              body.idempotencyKey,
+              classId,
+            ),
+          }),
+        );
+        return {
+          windowId: published['window_id'],
+          classId: published['class_id'],
+          consentVersion: published['consent_version'],
+          consentDigest: published['consent_digest'],
+          idempotencyKey: body.idempotencyKey,
+        };
+      });
+    },
+    acceptEnrollmentConsent(
+      credential: string,
+      body: {
+        personId: string;
+        classId: string;
+        consentVersion: string;
+        consentDigest: string;
+        acceptedConsent: boolean;
+        idempotencyKey: string;
+      },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const accepted = row(
+          await repository.acceptEnrollmentConsent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            personId: body.personId,
+            classId: body.classId,
+            consentId: idFor(
+              'enrollment-consent',
+              body.idempotencyKey,
+              body.classId,
+              body.personId,
+            ),
+            scopeId: idFor(
+              'enrollment-consent-scope',
+              body.classId,
+              body.consentVersion,
+            ),
+            version: body.consentVersion,
+            policyDigest: body.consentDigest,
+            accepted: body.acceptedConsent,
+          }),
+        );
+        return {
+          consentId: accepted['consent_id'],
+          consentScopeId: accepted['consent_scope_id'],
+          subjectId: accepted['subject_id'],
+          actorId: accepted['actor_id'],
+          policyRevision: accepted['policy_revision'],
+          decision: accepted['decision'],
+          recordedAt: instant(accepted['recorded_at'] as Date),
+        };
+      });
+    },
     submitApplication(
       credential: string,
       body: { deploymentId: string; personId: string; idempotencyKey: string },

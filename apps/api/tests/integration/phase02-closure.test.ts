@@ -1,0 +1,589 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import {
+  becomunaError,
+  createBecomunaClient,
+  credentialStore,
+} from '../../../../packages/sdk/src/index.js';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
+import { createDatabase } from '../../src/foundation/database.js';
+import type { IdentityVerifier } from '../../src/foundation/identity.js';
+
+const DATABASE = 'becomuna_test_phase02';
+const ISSUER = 'https://identity.test.becomuna.local';
+const PASSWORD = 'foundation-test';
+const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
+const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
+const runtimeUrl = suppliedRuntimeUrl
+  ? (() => {
+      const url = new URL(suppliedRuntimeUrl);
+      url.pathname = `/${DATABASE}`;
+      return url.toString();
+    })()
+  : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
+
+const IDS = {
+  harbor: 'f1000000-0000-4000-8000-000000000001',
+  harborOperation: 'f1000000-0000-4000-8000-000000000006',
+  harborDeployment: 'f1000000-0000-4000-8000-000000000010',
+  offeringVersion: 'f1000000-0000-4000-8000-00000000000e',
+  fieldsOfferingVersion: 'f1000000-0000-4000-8000-00000000000f',
+  reading: 'f1000000-0000-4000-8000-000000000031',
+  writingEnrollment: 'f1000000-0000-4000-8000-000000000035',
+  ada: 'f1000000-0000-4000-8000-000000000020',
+  grace: 'f1000000-0000-4000-8000-000000000021',
+  fern: 'f1000000-0000-4000-8000-000000000025',
+  uma: 'f1000000-0000-4000-8000-000000000027',
+  subscriptionPrice: 'f8000000-0000-4000-8000-000000000101',
+  course: 'f8000000-0000-4000-8000-000000000102',
+  courseVersion: 'f8000000-0000-4000-8000-000000000103',
+} as const;
+
+const CONSENT_VERSION = 'phase02-enrollment-v1';
+const CONSENT_TEXT =
+  'Harbor Learning Center enrollment consent for Phase 02 verification covering instruction, records, and contact.';
+const CONSENT_DIGEST = createHash('sha256')
+  .update(`${CONSENT_VERSION}\n${CONSENT_TEXT}`)
+  .digest('hex');
+
+function assertDisposable(name: string): void {
+  if (
+    name === 'becomuna_v1' ||
+    name === 'becomuna_dev' ||
+    name === 'becomuna_integration' ||
+    !name.startsWith('becomuna_test_')
+  ) {
+    throw new Error(`Refusing to use database ${name}.`);
+  }
+  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
+    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
+  }
+}
+
+function psql(database: string, sql: string, file?: string): string {
+  if (database !== 'postgres') {
+    assertDisposable(database);
+  }
+  const command = file ? ['-f', file] : ['-At', '-c', sql];
+  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X'];
+  if (adminUrl) {
+    const url = new URL(adminUrl);
+    url.pathname = `/${database}`;
+    return execFileSync('psql', [...prefix, '-d', url.toString(), ...command], {
+      encoding: 'utf8',
+    });
+  }
+  return execFileSync(
+    'sudo',
+    ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
+    { encoding: 'utf8' },
+  );
+}
+
+function resetDatabase(): void {
+  assertDisposable(DATABASE);
+  if (suppliedRuntimeUrl && !adminUrl) {
+    throw new Error('An explicit admin URL is required with a runtime URL.');
+  }
+  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+  psql('postgres', `CREATE DATABASE ${DATABASE}`);
+  const migrationUrl = adminUrl
+    ? new URL(adminUrl)
+    : new URL(`postgresql:///${DATABASE}`);
+  migrationUrl.pathname = `/${DATABASE}`;
+  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: migrationUrl.toString(),
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+    stdio: 'inherit',
+  });
+  if (suppliedRuntimeUrl) {
+    psql(
+      DATABASE,
+      `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime`,
+    );
+  } else {
+    psql(
+      DATABASE,
+      `DO $$ BEGIN
+         CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
+           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+       EXCEPTION WHEN duplicate_object THEN
+         ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
+       END $$;
+       GRANT becomuna_app TO becomuna_api_runtime;
+       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
+    );
+  }
+  const seed = fileURLToPath(
+    new URL(
+      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
+      import.meta.url,
+    ),
+  );
+  psql(DATABASE, '', seed);
+  psql(
+    DATABASE,
+    `INSERT INTO prices(id, offering_version_id, currency, amount, valid_from)
+     VALUES ('${IDS.subscriptionPrice}', '${IDS.fieldsOfferingVersion}', 'USD', 24, now() - interval '1 day');
+     INSERT INTO courses(id, publisher_id, title, code)
+     VALUES ('${IDS.course}', '${IDS.harbor}', 'Harbor studio course', 'HARBOR-STUDIO');
+     INSERT INTO course_versions(id, course_id, revision, title, state, published_at)
+     VALUES ('${IDS.courseVersion}', '${IDS.course}', 1, 'Harbor studio course v1', 'published', now());`,
+  );
+}
+
+function value(data: unknown, key: string): string {
+  if (!data || typeof data !== 'object') {
+    throw new Error(`Expected response data for ${key}.`);
+  }
+  const result = (data as Record<string, unknown>)[key];
+  if (typeof result === 'string' || typeof result === 'number') {
+    return String(result);
+  }
+  throw new Error(`Expected ${key} on ${JSON.stringify(data)}`);
+}
+
+if (
+  process.env['CI'] === 'true' &&
+  process.env['BECOMUNA_DISPOSABLE'] !== '1'
+) {
+  throw new Error('CI must run the disposable API integration suite.');
+}
+
+void test(
+  'Phase 02 closure: consent, funding, marketplace, subscription, completion',
+  {
+    skip:
+      process.env['BECOMUNA_DISPOSABLE'] === '1'
+        ? false
+        : 'disposable database not requested',
+  },
+  async () => {
+    resetDatabase();
+    const subjects = new Map([
+      ['identity-token-learner-a', 'learner-a'],
+      ['identity-token-finance-a', 'finance-a'],
+      ['identity-token-staff-a', 'staff-a'],
+      ['identity-token-outsider', 'outsider'],
+    ]);
+    const verifier: IdentityVerifier = {
+      verify(token) {
+        const subject = subjects.get(token);
+        if (!subject) {
+          throw new Error(`Unexpected identity token ${token}`);
+        }
+        return Promise.resolve({
+          issuer: ISSUER,
+          subject,
+          expiresAt: new Date(Date.now() + 60_000),
+          emailVerified: false,
+        });
+      },
+    };
+    const database = createDatabase({
+      connectionString: runtimeUrl,
+      runtimeRole: 'becomuna_api_runtime',
+      appRole: 'becomuna_app',
+      databaseName: DATABASE,
+      poolMax: 3,
+    });
+    const app = await createApp(
+      loadConfig({
+        NODE_ENV: 'test',
+        HOST: '127.0.0.1',
+        PORT: '3000',
+        LOG_LEVEL: 'fatal',
+        DATABASE_URL: runtimeUrl,
+        DATABASE_NAME: DATABASE,
+        DB_POOL_MAX: '3',
+      }),
+      { database, verifier },
+    );
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const address = app.server.address();
+    if (!address || typeof address === 'string') {
+      throw new Error('API did not bind to a TCP port.');
+    }
+    const credentials = credentialStore();
+    const client = createBecomunaClient({
+      baseUrl: `http://127.0.0.1:${address.port}`,
+      accessToken: credentials.accessToken,
+    });
+    const signIn = async (token: string) => {
+      const opened = await client.POST('/api/v1/auth/sessions', {
+        body: { idToken: token },
+      });
+      assert.equal(opened.response.status, 201);
+      credentials.replace(opened.data?.credential ?? '');
+    };
+
+    try {
+      await signIn('identity-token-staff-a');
+      const registration = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: { classId: IDS.reading } },
+          body: {
+            open: true,
+            audience: 'open',
+            idempotencyKey: 'phase02-reading-registration',
+          },
+        },
+      );
+      assert.equal(registration.response.status, 200);
+      assert.equal(value(registration.data, 'state'), 'open');
+
+      const consentPolicy = await client.POST(
+        '/api/v1/classes/{classId}/registration/consent-policy',
+        {
+          params: { path: { classId: IDS.reading } },
+          body: {
+            consentVersion: CONSENT_VERSION,
+            consentText: CONSENT_TEXT,
+            consentDigest: CONSENT_DIGEST,
+            idempotencyKey: 'phase02-reading-consent-policy',
+          },
+        },
+      );
+      assert.equal(consentPolicy.response.status, 200);
+      assert.equal(value(consentPolicy.data, 'consentDigest'), CONSENT_DIGEST);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT consent_version || '|' || consent_digest
+           FROM registration_windows
+           WHERE id='${value(consentPolicy.data, 'windowId')}'`,
+        ).trim(),
+        `${CONSENT_VERSION}|${CONSENT_DIGEST}`,
+      );
+
+      const deniedWithoutConsent = await client.POST(
+        '/api/v1/class-enrollments',
+        {
+          body: {
+            classId: IDS.reading,
+            personId: IDS.uma,
+            creditMode: 'noncredit',
+            idempotencyKey: 'phase02-uma-enroll-denied',
+          },
+        },
+      );
+      assert.equal(deniedWithoutConsent.response.status, 422);
+      assert.equal(
+        becomunaError(deniedWithoutConsent.error)?.code,
+        'invalid_precondition',
+      );
+
+      await signIn('identity-token-outsider');
+      const accepted = await client.POST('/api/v1/enrollment-consents', {
+        body: {
+          personId: IDS.uma,
+          classId: IDS.reading,
+          consentVersion: CONSENT_VERSION,
+          consentDigest: CONSENT_DIGEST,
+          acceptedConsent: true,
+          idempotencyKey: 'phase02-uma-consent',
+        },
+      });
+      assert.equal(accepted.response.status, 200);
+      const consentId = value(accepted.data, 'consentId');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT decision || '|' || purpose || '|' || is_current::text
+           FROM consents WHERE id='${consentId}'`,
+        ).trim(),
+        'granted|class_enrollment|true',
+      );
+
+      const enrolled = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          classId: IDS.reading,
+          personId: IDS.uma,
+          creditMode: 'noncredit',
+          idempotencyKey: 'phase02-uma-enroll',
+        },
+      });
+      assert.equal(enrolled.response.status, 200);
+      const umaEnrollment = value(enrolled.data, 'classEnrollmentId');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT consent_id::text || '|' || state
+           FROM class_enrollments WHERE id='${umaEnrollment}'`,
+        ).trim(),
+        `${consentId}|active`,
+      );
+
+      await signIn('identity-token-finance-a');
+      const opportunity = await client.POST('/api/v1/funding-opportunities', {
+        body: {
+          sponsorId: IDS.harbor,
+          reference: 'PHASE02-SCHOLARSHIP',
+          title: 'Harbor Phase 02 scholarship',
+          amount: '250.00',
+          currency: 'USD',
+          idempotencyKey: 'phase02-funding-opportunity',
+        },
+      });
+      assert.equal(opportunity.response.status, 200);
+      const opportunityId = value(opportunity.data, 'opportunityId');
+      assert.equal(value(opportunity.data, 'state'), 'open');
+
+      await signIn('identity-token-staff-a');
+      const application = await client.POST('/api/v1/funding-applications', {
+        body: {
+          opportunityId,
+          applicantOrganizationId: IDS.harbor,
+          amount: '200.00',
+          currency: 'USD',
+          idempotencyKey: 'phase02-funding-application',
+        },
+      });
+      assert.equal(application.response.status, 200);
+      const applicationId = value(application.data, 'applicationId');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT state || '|' || amount::text
+           FROM funding_applications WHERE id='${applicationId}'`,
+        ).trim(),
+        'submitted|200.000000',
+      );
+
+      await signIn('identity-token-finance-a');
+      const award = await client.POST(
+        '/api/v1/funding-applications/{applicationId}/award',
+        {
+          params: { path: { applicationId } },
+          body: {
+            deploymentId: IDS.harborDeployment,
+            amount: '200.00',
+            learnerId: IDS.ada,
+            quantity: '200.00',
+            unit: 'money',
+            idempotencyKey: 'phase02-funding-award',
+          },
+        },
+      );
+      assert.equal(award.response.status, 200);
+      const allocationId = value(award.data, 'allocationId');
+      const benefitId = value(award.data, 'benefitId');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT a.state || '|' || f.amount::text || '|' || b.authorized_quantity::text
+           FROM funding_awards a
+           JOIN funding_allocations f ON f.award_id=a.id
+           JOIN learner_benefits b ON b.id='${benefitId}'
+           WHERE f.id='${allocationId}'`,
+        ).trim(),
+        'active|200.000000|200.000000',
+      );
+
+      const claim = await client.POST('/api/v1/funding-claims', {
+        body: {
+          allocationId,
+          amount: '150.00',
+          idempotencyKey: 'phase02-funding-claim',
+        },
+      });
+      assert.equal(claim.response.status, 200);
+      const claimId = value(claim.data, 'claimId');
+      assert.equal(value(claim.data, 'state'), 'submitted');
+
+      const disbursement = await client.POST(
+        '/api/v1/funding-claims/{claimId}/disbursements',
+        {
+          params: { path: { claimId } },
+          body: {
+            amount: '150.00',
+            reference: 'phase02-disbursement-1',
+            idempotencyKey: 'phase02-funding-disbursement',
+          },
+        },
+      );
+      assert.equal(disbursement.response.status, 200);
+      assert.equal(value(disbursement.data, 'state'), 'received');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT c.state || '|' || d.state || '|' || d.amount::text
+           FROM funding_claims c
+           JOIN funding_disbursements d ON d.claim_id=c.id
+           WHERE c.id='${claimId}'`,
+        ).trim(),
+        'approved|received|150.000000',
+      );
+
+      const license = await client.POST('/api/v1/content-licenses', {
+        body: {
+          courseVersionId: IDS.courseVersion,
+          licenseeId: IDS.harbor,
+          validFrom: new Date(Date.now() - 60_000).toISOString(),
+          validTo: new Date(
+            Date.now() + 90 * 24 * 60 * 60 * 1000,
+          ).toISOString(),
+          idempotencyKey: 'phase02-content-license',
+        },
+      });
+      assert.equal(license.response.status, 200);
+      assert.equal(value(license.data, 'status'), 'active');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT status FROM content_licenses
+           WHERE id='${value(license.data, 'licenseId')}'`,
+        ).trim(),
+        'active',
+      );
+
+      await signIn('identity-token-staff-a');
+      const serviceRequest = await client.POST(
+        '/api/v1/professional-service-requests',
+        {
+          body: {
+            operationId: IDS.harborOperation,
+            deploymentId: IDS.harborDeployment,
+            learnerId: IDS.ada,
+            summary: 'Phase 02 tutoring engagement',
+            idempotencyKey: 'phase02-pro-request',
+          },
+        },
+      );
+      assert.equal(serviceRequest.response.status, 200);
+      const requestId = value(serviceRequest.data, 'requestId');
+
+      const engagement = await client.POST(
+        '/api/v1/professional-service-requests/{requestId}/engagements',
+        {
+          params: { path: { requestId } },
+          body: {
+            providerId: IDS.grace,
+            ownerId: IDS.harbor,
+            rate: '75.00',
+            currency: 'USD',
+            idempotencyKey: 'phase02-pro-match',
+          },
+        },
+      );
+      assert.equal(engagement.response.status, 200);
+      const engagementId = value(engagement.data, 'engagementId');
+      assert.equal(value(engagement.data, 'state'), 'accepted');
+
+      const completedEngagement = await client.POST(
+        '/api/v1/professional-engagements/{engagementId}/completion',
+        {
+          params: { path: { engagementId } },
+          body: {
+            quantity: '1.00',
+            amount: '75.00',
+            idempotencyKey: 'phase02-pro-complete',
+          },
+        },
+      );
+      assert.equal(completedEngagement.response.status, 200);
+      assert.equal(value(completedEngagement.data, 'state'), 'delivered');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT e.state || '|' || r.state || '|' || earn.amount::text
+           FROM professional_service_engagements e
+           JOIN professional_service_requests r ON r.id=e.request_id
+           JOIN professional_service_earnings earn ON earn.engagement_id=e.id
+           WHERE e.id='${engagementId}'`,
+        ).trim(),
+        'delivered|fulfilled|75.000000',
+      );
+
+      const policy = await client.POST('/api/v1/completion-policies', {
+        body: {
+          ownerId: IDS.harbor,
+          code: 'phase02-noncredit',
+          revision: 1,
+          requiresCourseCompletion: false,
+          requiresVerifiedTime: false,
+          rules: { recognition: 'noncredit' },
+          idempotencyKey: 'phase02-completion-policy',
+        },
+      });
+      assert.equal(policy.response.status, 200);
+      const policyId = value(policy.data, 'policyId');
+      assert.equal(value(policy.data, 'state'), 'published');
+
+      const completion = await client.POST(
+        '/api/v1/class-enrollments/{classEnrollmentId}/completion',
+        {
+          params: { path: { classEnrollmentId: IDS.writingEnrollment } },
+          body: {
+            policyId,
+            result: { status: 'completed', credit: false },
+            idempotencyKey: 'phase02-class-completion',
+          },
+        },
+      );
+      assert.equal(completion.response.status, 200);
+      assert.equal(value(completion.data, 'kind'), 'completion');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT ce.state || '|' || o.kind || '|' || o.is_current::text
+           FROM class_enrollments ce
+           JOIN class_outcomes o ON o.class_enrollment_id=ce.id AND o.is_current
+           WHERE ce.id='${IDS.writingEnrollment}'`,
+        ).trim(),
+        'completed|completion|true',
+      );
+
+      await signIn('identity-token-learner-a');
+      const subscription = await client.POST('/api/v1/subscriptions', {
+        body: {
+          priceId: IDS.subscriptionPrice,
+          startsAt: new Date(Date.now() - 60_000).toISOString(),
+          endsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          idempotencyKey: 'phase02-subscription',
+        },
+      });
+      assert.equal(subscription.response.status, 200);
+      const subscriptionId = value(subscription.data, 'subscriptionId');
+      assert.equal(value(subscription.data, 'state'), 'active');
+
+      const cancelled = await client.POST(
+        '/api/v1/subscriptions/{subscriptionId}/cancellation',
+        {
+          params: { path: { subscriptionId } },
+        },
+      );
+      assert.equal(cancelled.response.status, 200);
+      assert.equal(value(cancelled.data, 'state'), 'cancelled');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT state FROM subscriptions WHERE id='${subscriptionId}'`,
+        ).trim(),
+        'cancelled',
+      );
+
+      const replay = await client.POST('/api/v1/subscriptions', {
+        body: {
+          priceId: IDS.subscriptionPrice,
+          startsAt: new Date(Date.now() - 60_000).toISOString(),
+          endsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          idempotencyKey: 'phase02-subscription',
+        },
+      });
+      assert.equal(replay.response.status, 200);
+      assert.equal(value(replay.data, 'subscriptionId'), subscriptionId);
+    } finally {
+      await app.close();
+    }
+  },
+);

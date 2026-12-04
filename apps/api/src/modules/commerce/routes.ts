@@ -826,4 +826,796 @@ export function registerCommerceRoutes(
       );
     },
   );
+
+  const key = {
+    type: 'string',
+    minLength: 8,
+    maxLength: 128,
+  } as const;
+
+  app.post(
+    '/api/v1/funding-opportunities',
+    {
+      schema: {
+        operationId: 'publishFundingOpportunity',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'sponsorId',
+            'reference',
+            'title',
+            'amount',
+            'currency',
+            'idempotencyKey',
+          ],
+          properties: {
+            sponsorId: uuidSchema,
+            reference: { type: 'string', minLength: 1, maxLength: 64 },
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            amount: decimalText,
+            currency: { type: 'string', minLength: 3, maxLength: 3 },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['opportunityId', 'programVersionId', 'state'],
+            properties: {
+              opportunityId: uuidSchema,
+              programVersionId: uuidSchema,
+              state: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      return service.publishFundingOpportunity(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          sponsorId: string;
+          reference: string;
+          title: string;
+          amount: string;
+          currency: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/funding-applications',
+    {
+      schema: {
+        operationId: 'submitFundingApplication',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'opportunityId',
+            'applicantOrganizationId',
+            'amount',
+            'currency',
+            'idempotencyKey',
+          ],
+          properties: {
+            opportunityId: uuidSchema,
+            applicantOrganizationId: uuidSchema,
+            amount: decimalText,
+            currency: { type: 'string', minLength: 3, maxLength: 3 },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['applicationId', 'opportunityId', 'state'],
+            properties: {
+              applicationId: uuidSchema,
+              opportunityId: uuidSchema,
+              state: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      return service.submitFundingApplication(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          opportunityId: string;
+          applicantOrganizationId: string;
+          amount: string;
+          currency: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/funding-applications/:applicationId/award',
+    {
+      schema: {
+        operationId: 'awardFundingApplication',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['applicationId'],
+          properties: { applicationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'deploymentId',
+            'amount',
+            'learnerId',
+            'quantity',
+            'unit',
+            'idempotencyKey',
+          ],
+          properties: {
+            deploymentId: uuidSchema,
+            amount: decimalText,
+            learnerId: uuidSchema,
+            quantity: decimalText,
+            unit: { type: 'string', minLength: 1, maxLength: 32 },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['awardId', 'allocationId', 'benefitId', 'state'],
+            properties: {
+              awardId: uuidSchema,
+              allocationId: uuidSchema,
+              benefitId: uuidSchema,
+              state: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      const params = request.params as { applicationId: string };
+      return service.awardFundingApplication(
+        bearerCredential(request.headers.authorization),
+        params.applicationId,
+        request.body as {
+          deploymentId: string;
+          amount: string;
+          learnerId: string;
+          quantity: string;
+          unit: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/funding-claims',
+    {
+      schema: {
+        operationId: 'submitFundingClaim',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['allocationId', 'amount', 'idempotencyKey'],
+          properties: {
+            allocationId: uuidSchema,
+            amount: decimalText,
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['claimId', 'allocationId', 'state', 'amount'],
+            properties: {
+              claimId: uuidSchema,
+              allocationId: uuidSchema,
+              state: { type: 'string' },
+              amount: decimalText,
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      return service.submitFundingClaim(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          allocationId: string;
+          amount: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/funding-claims/:claimId/disbursements',
+    {
+      schema: {
+        operationId: 'reconcileFundingDisbursement',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['claimId'],
+          properties: { claimId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['amount', 'reference', 'idempotencyKey'],
+          properties: {
+            amount: decimalText,
+            reference: { type: 'string', minLength: 1, maxLength: 128 },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['disbursementId', 'claimId', 'state', 'amount'],
+            properties: {
+              disbursementId: uuidSchema,
+              claimId: uuidSchema,
+              state: { type: 'string' },
+              amount: decimalText,
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      const params = request.params as { claimId: string };
+      return service.reconcileFundingDisbursement(
+        bearerCredential(request.headers.authorization),
+        params.claimId,
+        request.body as {
+          amount: string;
+          reference: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/professional-service-requests',
+    {
+      schema: {
+        operationId: 'requestProfessionalService',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'deploymentId',
+            'learnerId',
+            'summary',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            deploymentId: uuidSchema,
+            learnerId: uuidSchema,
+            summary: { type: 'string', maxLength: 500 },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['requestId', 'operationId', 'state'],
+            properties: {
+              requestId: uuidSchema,
+              operationId: uuidSchema,
+              state: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      return service.requestProfessionalService(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          deploymentId: string;
+          learnerId: string;
+          summary: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/professional-service-requests/:requestId/engagements',
+    {
+      schema: {
+        operationId: 'matchProfessionalEngagement',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['requestId'],
+          properties: { requestId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'providerId',
+            'ownerId',
+            'rate',
+            'currency',
+            'idempotencyKey',
+          ],
+          properties: {
+            providerId: uuidSchema,
+            ownerId: uuidSchema,
+            rate: decimalText,
+            currency: { type: 'string', minLength: 3, maxLength: 3 },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['engagementId', 'requestId', 'state'],
+            properties: {
+              engagementId: uuidSchema,
+              requestId: uuidSchema,
+              state: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      const params = request.params as { requestId: string };
+      return service.matchProfessionalEngagement(
+        bearerCredential(request.headers.authorization),
+        params.requestId,
+        request.body as {
+          providerId: string;
+          ownerId: string;
+          rate: string;
+          currency: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/professional-engagements/:engagementId/completion',
+    {
+      schema: {
+        operationId: 'completeProfessionalEngagement',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['engagementId'],
+          properties: { engagementId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['quantity', 'amount', 'idempotencyKey'],
+          properties: {
+            quantity: decimalText,
+            amount: decimalText,
+            evidenceId: { ...uuidSchema, nullable: true },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['engagementId', 'earningId', 'state', 'amount'],
+            properties: {
+              engagementId: uuidSchema,
+              earningId: uuidSchema,
+              state: { type: 'string' },
+              amount: decimalText,
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      const params = request.params as { engagementId: string };
+      return service.completeProfessionalEngagement(
+        bearerCredential(request.headers.authorization),
+        params.engagementId,
+        request.body as {
+          quantity: string;
+          amount: string;
+          evidenceId?: string | null;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/subscriptions',
+    {
+      schema: {
+        operationId: 'issueSubscription',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['priceId', 'startsAt', 'endsAt', 'idempotencyKey'],
+          properties: {
+            priceId: uuidSchema,
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['subscriptionId', 'state', 'endsAt'],
+            properties: {
+              subscriptionId: uuidSchema,
+              state: { type: 'string' },
+              endsAt: { type: 'string', format: 'date-time' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      return service.issueSubscription(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          priceId: string;
+          startsAt: string;
+          endsAt: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/subscriptions/:subscriptionId/cancellation',
+    {
+      schema: {
+        operationId: 'cancelSubscription',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['subscriptionId'],
+          properties: { subscriptionId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['subscriptionId', 'state', 'endsAt'],
+            properties: {
+              subscriptionId: uuidSchema,
+              state: { type: 'string' },
+              endsAt: { type: 'string', format: 'date-time' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { subscriptionId: string };
+      return service.cancelSubscription(
+        bearerCredential(request.headers.authorization),
+        params.subscriptionId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/content-licenses',
+    {
+      schema: {
+        operationId: 'issueContentLicense',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'courseVersionId',
+            'licenseeId',
+            'validFrom',
+            'idempotencyKey',
+          ],
+          properties: {
+            courseVersionId: uuidSchema,
+            licenseeId: uuidSchema,
+            validFrom: { type: 'string', format: 'date-time' },
+            validTo: { type: 'string', format: 'date-time', nullable: true },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['licenseId', 'status', 'validTo'],
+            properties: {
+              licenseId: uuidSchema,
+              status: { type: 'string' },
+              validTo: nullableInstant,
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      return service.issueContentLicense(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          courseVersionId: string;
+          licenseeId: string;
+          validFrom: string;
+          validTo?: string | null;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/completion-policies',
+    {
+      schema: {
+        operationId: 'publishCompletionPolicy',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'ownerId',
+            'code',
+            'revision',
+            'requiresCourseCompletion',
+            'requiresVerifiedTime',
+            'idempotencyKey',
+          ],
+          properties: {
+            ownerId: uuidSchema,
+            code: { type: 'string', minLength: 1, maxLength: 64 },
+            revision: { type: 'integer', minimum: 1 },
+            requiresCourseCompletion: { type: 'boolean' },
+            requiresVerifiedTime: { type: 'boolean' },
+            minimumVerifiedMinutes: {
+              type: 'integer',
+              minimum: 0,
+              nullable: true,
+            },
+            rules: { type: 'object', additionalProperties: true },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['policyId', 'code', 'revision', 'state'],
+            properties: {
+              policyId: uuidSchema,
+              code: { type: 'string' },
+              revision: { type: 'integer' },
+              state: { type: 'string' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      return service.publishCompletionPolicy(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          ownerId: string;
+          code: string;
+          revision: number;
+          requiresCourseCompletion: boolean;
+          requiresVerifiedTime: boolean;
+          minimumVerifiedMinutes?: number | null;
+          rules?: Record<string, unknown>;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-enrollments/:classEnrollmentId/completion',
+    {
+      schema: {
+        operationId: 'recordClassCompletion',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classEnrollmentId'],
+          properties: { classEnrollmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['policyId', 'idempotencyKey'],
+          properties: {
+            policyId: uuidSchema,
+            result: { type: 'object', additionalProperties: true },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['outcomeId', 'classEnrollmentId', 'kind', 'policyId'],
+            properties: {
+              outcomeId: uuidSchema,
+              classEnrollmentId: uuidSchema,
+              kind: { type: 'string' },
+              policyId: uuidSchema,
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      const params = request.params as { classEnrollmentId: string };
+      return service.recordClassCompletion(
+        bearerCredential(request.headers.authorization),
+        params.classEnrollmentId,
+        request.body as {
+          policyId: string;
+          result?: Record<string, unknown>;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
 }

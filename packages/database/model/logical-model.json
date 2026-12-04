@@ -4546,6 +4546,12 @@
           "type": "uuid",
           "nullable": false,
           "references": "operations.id"
+        },
+        {
+          "name": "consent_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "consents.id"
         }
       ],
       "constraints": [
@@ -14242,78 +14248,312 @@
       "domain": "06 Commerce partnerships intelligence",
       "meaning": "Canonical commercial purchase commitment",
       "columns": [
-        {"name":"id","type":"uuid","nullable":false,"pk":true},
-        {"name":"created_at","type":"timestamptz","nullable":false,"default":"now()"},
-        {"name":"buyer_person_id","type":"uuid","nullable":true,"references":"persons.id"},
-        {"name":"buyer_organization_id","type":"uuid","nullable":true,"references":"organizations.id"},
-        {"name":"seller_organization_id","type":"uuid","nullable":false,"references":"organizations.id"},
-        {"name":"currency","type":"text","nullable":false,"references":"currencies.code"},
-        {"name":"request_key","type":"uuid","nullable":false},
-        {"name":"state","type":"text","nullable":false,"allowed_values":["draft","submitted","accepted","cancelled","completed"]}
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "buyer_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "buyer_organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "seller_organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "draft",
+            "submitted",
+            "accepted",
+            "cancelled",
+            "completed"
+          ]
+        }
       ],
-      "unique":[["request_key"],["id","currency","seller_organization_id"]],
-      "constraints":["Exactly one buyer.","Submitted or later orders have pinned commercial terms."],
-      "index_candidates":["buyer_person_id","buyer_organization_id","seller_organization_id","currency"],
-      "verbs":"submit, accept, cancel, complete",
-      "history":"Stable identity; lines preserve offer and price snapshots",
-      "security":"Buyer and seller scoped authority; affiliation does not grant purchase authority",
-      "structured_constraints":[
-        {"name":"purchase_orders_one_buyer","kind":"check","expression":"num_nonnulls(buyer_person_id,buyer_organization_id)=1"},
-        {"name":"purchase_orders_state_allowed","kind":"check","expression":"state IN ('draft','submitted','accepted','cancelled','completed')"}
+      "unique": [
+        [
+          "request_key"
+        ],
+        [
+          "id",
+          "currency",
+          "seller_organization_id"
+        ]
+      ],
+      "constraints": [
+        "Exactly one buyer.",
+        "Submitted or later orders have pinned commercial terms."
+      ],
+      "index_candidates": [
+        "buyer_person_id",
+        "buyer_organization_id",
+        "seller_organization_id",
+        "currency"
+      ],
+      "verbs": "submit, accept, cancel, complete",
+      "history": "Stable identity; lines preserve offer and price snapshots",
+      "security": "Buyer and seller scoped authority; affiliation does not grant purchase authority",
+      "structured_constraints": [
+        {
+          "name": "purchase_orders_one_buyer",
+          "kind": "check",
+          "expression": "num_nonnulls(buyer_person_id,buyer_organization_id)=1"
+        },
+        {
+          "name": "purchase_orders_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('draft','submitted','accepted','cancelled','completed')"
+        }
       ]
     },
     "purchase_order_lines": {
-      "domain":"06 Commerce partnerships intelligence",
-      "meaning":"Pinned purchase offer line and quantity",
-      "columns":[
-        {"name":"id","type":"uuid","nullable":false,"pk":true},
-        {"name":"created_at","type":"timestamptz","nullable":false,"default":"now()"},
-        {"name":"order_id","type":"uuid","nullable":false,"references":"purchase_orders.id"},
-        {"name":"offering_version_id","type":"uuid","nullable":false,"references":"offering_versions.id"},
-        {"name":"price_id","type":"uuid","nullable":false,"references":"prices.id"},
-        {"name":"quantity","type":"integer","nullable":false},
-        {"name":"unit_amount","type":"numeric(18,6)","nullable":false},
-        {"name":"currency","type":"text","nullable":false,"references":"currencies.code"},
-        {"name":"beneficiary_person_id","type":"uuid","nullable":true,"references":"persons.id"},
-        {"name":"beneficiary_organization_id","type":"uuid","nullable":true,"references":"organizations.id"},
-        {"name":"state","type":"text","nullable":false,"allowed_values":["open","fulfilled","cancelled","refunded"]}
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Pinned purchase offer line and quantity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "purchase_orders.id"
+        },
+        {
+          "name": "offering_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "offering_versions.id"
+        },
+        {
+          "name": "price_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "prices.id"
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "unit_amount",
+          "type": "numeric(18,6)",
+          "nullable": false
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "nullable": false,
+          "references": "currencies.code"
+        },
+        {
+          "name": "beneficiary_person_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "beneficiary_organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "open",
+            "fulfilled",
+            "cancelled",
+            "refunded"
+          ]
+        }
       ],
-      "unique":[["id","order_id","currency"]],
-      "constraints":["Quantity positive.","Unit amount nonnegative.","Fulfillment quantity cannot exceed line quantity."],
-      "index_candidates":["order_id","offering_version_id","price_id","currency","beneficiary_person_id","beneficiary_organization_id"],
-      "verbs":"fulfill, cancel, refund",
-      "history":"Immutable price snapshot after submission",
-      "security":"Buyer and seller scoped authority",
-      "structured_constraints":[
-        {"name":"purchase_order_lines_quantity","kind":"check","expression":"quantity>0"},
-        {"name":"purchase_order_lines_amount","kind":"check","expression":"unit_amount>=0"},
-        {"name":"purchase_order_lines_state_allowed","kind":"check","expression":"state IN ('open','fulfilled','cancelled','refunded')"}
+      "unique": [
+        [
+          "id",
+          "order_id",
+          "currency"
+        ]
+      ],
+      "constraints": [
+        "Quantity positive.",
+        "Unit amount nonnegative.",
+        "Fulfillment quantity cannot exceed line quantity."
+      ],
+      "index_candidates": [
+        "order_id",
+        "offering_version_id",
+        "price_id",
+        "currency",
+        "beneficiary_person_id",
+        "beneficiary_organization_id"
+      ],
+      "verbs": "fulfill, cancel, refund",
+      "history": "Immutable price snapshot after submission",
+      "security": "Buyer and seller scoped authority",
+      "structured_constraints": [
+        {
+          "name": "purchase_order_lines_quantity",
+          "kind": "check",
+          "expression": "quantity>0"
+        },
+        {
+          "name": "purchase_order_lines_amount",
+          "kind": "check",
+          "expression": "unit_amount>=0"
+        },
+        {
+          "name": "purchase_order_lines_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open','fulfilled','cancelled','refunded')"
+        }
       ]
     },
     "purchase_fulfillments": {
-      "domain":"06 Commerce partnerships intelligence",
-      "meaning":"Entitlement, license or subscription caused by a purchase line",
-      "columns":[
-        {"name":"id","type":"uuid","nullable":false,"pk":true},
-        {"name":"created_at","type":"timestamptz","nullable":false,"default":"now()"},
-        {"name":"line_id","type":"uuid","nullable":false,"references":"purchase_order_lines.id"},
-        {"name":"entitlement_id","type":"uuid","nullable":true,"references":"entitlements.id"},
-        {"name":"content_license_id","type":"uuid","nullable":true,"references":"content_licenses.id"},
-        {"name":"subscription_id","type":"uuid","nullable":true,"references":"subscriptions.id"},
-        {"name":"quantity","type":"integer","nullable":false},
-        {"name":"request_key","type":"uuid","nullable":false},
-        {"name":"state","type":"text","nullable":false,"allowed_values":["pending","active","cancelled","refunded"]}
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Entitlement, license or subscription caused by a purchase line",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "line_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "purchase_order_lines.id"
+        },
+        {
+          "name": "entitlement_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "entitlements.id"
+        },
+        {
+          "name": "content_license_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "content_licenses.id"
+        },
+        {
+          "name": "subscription_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "subscriptions.id"
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "pending",
+            "active",
+            "cancelled",
+            "refunded"
+          ]
+        }
       ],
-      "unique":[["request_key"],["line_id","request_key"]],
-      "constraints":["Quantity positive.","Exactly one fulfillment target.","Refunded fulfillment remains evidenced."],
-      "index_candidates":["line_id","entitlement_id","content_license_id","subscription_id"],
-      "verbs":"activate, cancel, refund",
-      "history":"Append-only fulfillment lineage",
-      "security":"Buyer and seller scoped authority",
-      "structured_constraints":[
-        {"name":"purchase_fulfillments_quantity","kind":"check","expression":"quantity>0"},
-        {"name":"purchase_fulfillments_one_target","kind":"check","expression":"num_nonnulls(entitlement_id,content_license_id,subscription_id)=1"},
-        {"name":"purchase_fulfillments_state_allowed","kind":"check","expression":"state IN ('pending','active','cancelled','refunded')"}
+      "unique": [
+        [
+          "request_key"
+        ],
+        [
+          "line_id",
+          "request_key"
+        ]
+      ],
+      "constraints": [
+        "Quantity positive.",
+        "Exactly one fulfillment target.",
+        "Refunded fulfillment remains evidenced."
+      ],
+      "index_candidates": [
+        "line_id",
+        "entitlement_id",
+        "content_license_id",
+        "subscription_id"
+      ],
+      "verbs": "activate, cancel, refund",
+      "history": "Append-only fulfillment lineage",
+      "security": "Buyer and seller scoped authority",
+      "structured_constraints": [
+        {
+          "name": "purchase_fulfillments_quantity",
+          "kind": "check",
+          "expression": "quantity>0"
+        },
+        {
+          "name": "purchase_fulfillments_one_target",
+          "kind": "check",
+          "expression": "num_nonnulls(entitlement_id,content_license_id,subscription_id)=1"
+        },
+        {
+          "name": "purchase_fulfillments_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('pending','active','cancelled','refunded')"
+        }
       ]
     },
     "entitlements": {
@@ -16718,6 +16958,21 @@
             "closed",
             "cancelled"
           ]
+        },
+        {
+          "name": "consent_version",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "consent_text",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "consent_digest",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [
@@ -16755,6 +17010,11 @@
           "name": "registration_windows_audience_allowed",
           "kind": "check",
           "expression": "audience IN ('enrolled', 'invited', 'open')"
+        },
+        {
+          "name": "registration_windows_consent_pair",
+          "kind": "check",
+          "expression": "(consent_version IS NULL AND consent_text IS NULL AND consent_digest IS NULL) OR (consent_version IS NOT NULL AND btrim(consent_version) <> '' AND consent_text IS NOT NULL AND char_length(btrim(consent_text)) >= 25 AND consent_digest IS NOT NULL AND consent_digest ~ '^[a-f0-9]{64}$')"
         }
       ]
     },
@@ -24491,7 +24751,7 @@
         }
       ],
       "constraints": [
-        "ISO weekday 1–7, same-day end after start; overnight activities use separate calendar events."
+        "ISO weekday 1\u20137, same-day end after start; overnight activities use separate calendar events."
       ],
       "index_candidates": [
         "template_id"

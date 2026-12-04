@@ -1,0 +1,35 @@
+# Phase 02 acceptance evidence
+
+Baseline tag: `api-consolidated-v1.0` @ `32b8ba0f35638d15873e6452c528149a813ea953`.
+
+## Implemented closure
+
+- Migration `0016-phase02-closure` (artifact SHA-256 `656d351b41d1118d0991dac64750d6307c62339a6c4b497af21f43f057a3ee83`).
+- Enrollment consent policy publish/accept; enroll and reserved-seat claim bind current consent when a window digest is set.
+- Funding opportunity → organization application → award/benefit → claim → disbursement.
+- Professional marketplace request → match → completion/earnings.
+- Subscription issue/cancel and content-license issue.
+- Completion-policy publish and class completion outcome.
+- Generated OpenAPI/SDK regenerated (265 operations at this revision).
+
+## Verification executed
+
+| Check                                                                                          | Result                                                 |
+| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `npm run typecheck` (api/sdk)                                                                  | pass                                                   |
+| `npm run lint`                                                                                 | pass                                                   |
+| `npm run contracts:generate` / `sdk:generate`                                                  | current                                                |
+| `npm run db:scenarios` (16 files + 4 races)                                                    | pass                                                   |
+| `npm run db:migration-equivalence`                                                             | pass                                                   |
+| `programs-enrollment.test.ts`                                                                  | pass                                                   |
+| `commerce-lifecycle.test.ts` (API-E2E-10)                                                      | pass                                                   |
+| `phase02-closure.test.ts` (consent/funding/marketplace/subscription/completion + SQL readback) | pass                                                   |
+| Isolated Neon `br-odd-paper-bezg6tnb` migrate through `0016`                                   | pass; ledger checksums match manifest                  |
+| Primary `becomuna_v1` apply of `0010`–`0016`                                                   | **unexecuted** — requires explicit owner authorization |
+
+## Disposition
+
+- Internal non-reporting business gaps for WS-01–08 addressed by this slice are implemented and verified, or named as external/provider/reporting deferrals.
+- Issues #8/#10/#11/#13 remain Phase 03 reconciliation targets; do not treat them as Phase 02 reopeners.
+- CAP-013 reporting remains blocked for Phase 03/WS-09.
+- Phase 03 (repository cleanup) must not begin until the owner accepts the primary-environment deferral or advances primary.
