@@ -6,9 +6,9 @@ REVOKE ALL ON SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app, becomuna_api_
 
 CREATE VIEW becomuna_reporting.metric_catalog AS
 SELECT * FROM (VALUES
-  ('organizations_active', 'executive', 'organizations', 'organization', 'count', 'organizations', 'status active at refresh; current stock', 'created_at', 'current'),
-  ('sites_active', 'geographic', 'sites', 'site', 'count', 'sites', 'active sites; not delivery sites or reach', 'created_at', 'current'),
-  ('operations_active', 'institutional', 'operations', 'operation', 'count', 'operations', 'active operations at refresh', 'created_at', 'current'),
+  ('organizations_created_still_active', 'executive', 'organizations', 'organization', 'count', 'organizations', 'created in window and still active at refresh; not historical stock', 'created_at', 'current'),
+  ('sites_created_still_active', 'geographic', 'sites', 'site', 'count', 'sites', 'created in window and still active; not delivery sites or reach', 'created_at', 'current'),
+  ('operations_created_still_active', 'institutional', 'operations', 'operation', 'count', 'operations', 'created in window and still active at refresh', 'created_at', 'current'),
   ('class_enrollment_records', 'enrollment', 'class_enrollments', 'Class enrollment', 'count', 'enrollments', 'active, completed, transferred or withdrawn; excludes pending/cancelled', 'starts_at', 'current'),
   ('unique_enrolled_learners', 'community_impact', 'class_enrollments', 'canonical Person', 'distinct_person', 'learners', 'same eligible Class enrollment cohort; dedupe across Classes', 'starts_at', 'current'),
   ('attested_attendance', 'participation', 'session_attendance', 'current attendance decision', 'count', 'decisions', 'all current attested decisions; not physical presence', 'observed_at', 'revisioned'),
@@ -33,21 +33,21 @@ SELECT * FROM (VALUES
 -- Current observation, not a historical reconstruction. Source revision IDs retained.
 -- Class delivery site is deliberately NULL until an authoritative assignment is supplied.
 CREATE VIEW becomuna_reporting.current_facts AS
-SELECT 'organizations_active'::text AS metric_code, 'organizations'::text AS source_table, x.id AS source_id,
+SELECT 'organizations_created_still_active'::text AS metric_code, 'organizations'::text AS source_table, x.id AS source_id,
        x.id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
        NULL::uuid AS person_id, x.created_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
        1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
 FROM public.organizations x
 WHERE x.status='active'
 UNION ALL
-SELECT 'sites_active'::text AS metric_code, 'sites'::text AS source_table, x.id AS source_id,
+SELECT 'sites_created_still_active'::text AS metric_code, 'sites'::text AS source_table, x.id AS source_id,
        x.owner_id AS owner_id, NULL::uuid AS operation_id, x.id AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
        NULL::uuid AS person_id, x.created_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
        1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
 FROM public.sites x
 WHERE x.status='active'
 UNION ALL
-SELECT 'operations_active'::text AS metric_code, 'operations'::text AS source_table, x.id AS source_id,
+SELECT 'operations_created_still_active'::text AS metric_code, 'operations'::text AS source_table, x.id AS source_id,
        x.operator_id AS owner_id, x.id AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
        NULL::uuid AS person_id, x.created_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
        1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
@@ -208,10 +208,43 @@ WHERE g.aggregation='aggregate_only' AND g.revoked_at IS NULL
   AND r.state='accepted' AND r.valid_from<=now() AND (r.valid_to IS NULL OR r.valid_to>now())
   AND g.min_cell_size>0;
 
+-- Direct classifications are separate from authorization. Tags have no temporal removal
+-- history in the operational model; do not claim they are historical.
+CREATE VIEW becomuna_reporting.fact_entity_scopes AS
+SELECT f.metric_code,f.source_id,f.owner_id,r.id AS scope_id
+FROM becomuna_reporting.current_facts f
+JOIN public.entity_refs r ON
+ (r.kind='organization' AND r.organization_id=f.owner_id)
+ OR (r.kind='operation' AND r.operation_id=f.operation_id)
+ OR (r.kind='site' AND r.site_id=f.site_id)
+ OR (r.kind='program' AND r.program_id=f.program_id)
+ OR (r.kind='class' AND r.class_id=f.class_id)
+ OR (r.kind='deployment' AND EXISTS (SELECT 1 FROM public.classes c WHERE c.id=f.class_id AND c.deployment_id=r.deployment_id));
+
+CREATE VIEW becomuna_reporting.fact_current_tags AS
+SELECT DISTINCT s.metric_code,s.source_id,s.owner_id,t.tag_id
+FROM becomuna_reporting.fact_entity_scopes s
+JOIN public.entity_tags t ON t.entity_id=s.scope_id
+JOIN public.tags tag ON tag.id=t.tag_id AND tag.owner_id=s.owner_id;
+
+CREATE VIEW becomuna_reporting.fact_formal_relationships AS
+SELECT DISTINCT s.metric_code,s.source_id,s.owner_id,r.id AS relationship_id,
+       target.organization_id AS affiliated_organization_id,target.network_id
+FROM becomuna_reporting.fact_entity_scopes s
+JOIN becomuna_reporting.current_facts f USING(metric_code,source_id,owner_id)
+JOIN public.relationships r ON r.source_id=s.scope_id
+JOIN public.entity_refs target ON target.id=r.target_id
+WHERE r.state='accepted' AND r.valid_from<=f.business_at
+  AND (r.valid_to IS NULL OR r.valid_to>f.business_at)
+  AND r.valid_from<=now() AND (r.valid_to IS NULL OR r.valid_to>now())
+  AND target.kind IN ('organization','network');
+
 CREATE FUNCTION becomuna_reporting.owner_aggregate(
  p_owner uuid,p_from timestamptz,p_to timestamptz,
  p_operation uuid DEFAULT NULL,p_class uuid DEFAULT NULL,
- p_program uuid DEFAULT NULL,p_site uuid DEFAULT NULL
+ p_program uuid DEFAULT NULL,p_site uuid DEFAULT NULL,
+ p_area uuid DEFAULT NULL,p_tag uuid DEFAULT NULL,p_network uuid DEFAULT NULL,
+ p_relationship uuid DEFAULT NULL
 ) RETURNS TABLE(metric_code text,owner_id uuid,currency text,unit text,aggregation text,
  fact_count bigint,identified_person_count bigint,value numeric)
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public
@@ -227,10 +260,20 @@ SELECT f.metric_code, f.owner_id, f.currency, m.unit, m.aggregation,
 FROM becomuna_reporting.current_facts f
 JOIN becomuna_reporting.metric_catalog m USING(metric_code)
 WHERE f.owner_id=p_owner AND f.business_at>=p_from AND f.business_at<p_to
+  -- Stock measures represent creations still active at the current refresh, not past stock.
   AND (p_operation IS NULL OR f.operation_id=p_operation)
   AND (p_class IS NULL OR f.class_id=p_class)
   AND (p_program IS NULL OR f.program_id=p_program)
   AND (p_site IS NULL OR f.site_id=p_site)
+  AND (p_area IS NULL OR EXISTS (SELECT 1 FROM becomuna_reporting.fact_geography g
+    WHERE g.metric_code=f.metric_code AND g.source_id=f.source_id AND g.owner_id=f.owner_id AND g.area_id=p_area))
+  AND (p_tag IS NULL OR EXISTS (SELECT 1 FROM becomuna_reporting.fact_current_tags t
+    WHERE t.metric_code=f.metric_code AND t.source_id=f.source_id AND t.owner_id=f.owner_id AND t.tag_id=p_tag))
+  AND ((p_network IS NULL AND p_relationship IS NULL) OR EXISTS (
+    SELECT 1 FROM becomuna_reporting.fact_formal_relationships r
+    WHERE r.metric_code=f.metric_code AND r.source_id=f.source_id AND r.owner_id=f.owner_id
+      AND (p_network IS NULL OR r.network_id=p_network)
+      AND (p_relationship IS NULL OR r.relationship_id=p_relationship)))
 GROUP BY f.metric_code,f.owner_id,f.currency,m.unit,m.aggregation
 $aggregate$;
 
