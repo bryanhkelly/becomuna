@@ -482,3 +482,40 @@ BEGIN
   END IF;
   RETURN QUERY SELECT p_asset, p_storage_key, p_digest_value;
 END $$;
+
+-- Teachers read only assets pinned to an actual submitted revision.
+-- Never expose the learner's upload inventory or unattached draft objects.
+CREATE FUNCTION becomuna_auth.read_teacher_submission_file(
+  p_session uuid, p_digest text, p_revision uuid, p_asset uuid
+) RETURNS SETOF public.file_upload_intents
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_class uuid;
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT ce.class_id INTO v_class
+    FROM submission_revisions sr
+    JOIN submissions s ON s.id=sr.submission_id
+    JOIN assignment_recipients ar ON ar.id=s.recipient_id
+    JOIN class_enrollments ce ON ce.id=ar.class_enrollment_id
+    JOIN submission_assets sa ON sa.revision_id=sr.id
+    WHERE sr.id=p_revision AND sa.asset_id=p_asset
+      AND sr.submitted_at IS NOT NULL
+      AND s.state IN ('submitted','reviewed','returned');
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  PERFORM becomuna_auth.require_learning_staff(p_session,p_digest,v_class);
+  RETURN QUERY
+    SELECT f.* FROM file_upload_intents f
+    JOIN submission_assets sa ON sa.asset_id=f.activated_asset_id
+    JOIN submission_revisions sr ON sr.id=sa.revision_id
+    JOIN submissions s ON s.id=sr.submission_id
+    JOIN assignment_recipients ar ON ar.id=s.recipient_id
+    JOIN class_enrollments ce ON ce.id=ar.class_enrollment_id
+    WHERE sr.id=p_revision AND sa.asset_id=p_asset
+      AND ce.class_id=v_class AND ce.operation_id=f.operation_id
+      AND ar.id=f.recipient_id AND ce.person_id=f.actor_id
+      AND f.state='verified';
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.read_teacher_submission_file(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_teacher_submission_file(uuid,text,uuid,uuid) TO becomuna_app;
