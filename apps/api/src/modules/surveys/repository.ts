@@ -150,11 +150,7 @@ export function createCampaign(
   );
 }
 
-export function openCampaign(
-  sql: Sql,
-  owner: string,
-  campaignId: string,
-) {
+export function openCampaign(sql: Sql, owner: string, campaignId: string) {
   return sql.query<SurveyCampaignRow>(
     `SELECT campaign_id, campaign_state
        FROM becomuna_auth.open_survey_campaign($1,$2)`,

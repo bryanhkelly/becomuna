@@ -1,0 +1,1260 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import {
+  becomunaError,
+  createBecomunaClient,
+  credentialStore,
+} from '../../../../packages/sdk/src/index.js';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
+
+const DATABASE = 'becomuna_test_ws06';
+const ISSUER = 'https://identity.test.becomuna.local';
+const AUDIENCE = 'becomuna-api';
+const PASSWORD = 'foundation-test';
+const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
+const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
+const runtimeUrl = suppliedRuntimeUrl
+  ? (() => {
+      const url = new URL(suppliedRuntimeUrl);
+      url.pathname = `/${DATABASE}`;
+      return url.toString();
+    })()
+  : `postgresql://becomuna_api_runtime:${PASSWORD}@127.0.0.1:5432/${DATABASE}`;
+
+const IDS = {
+  organization: 'f1000000-0000-4000-8000-000000000001',
+  otherOrganization: 'f1000000-0000-4000-8000-000000000002',
+  site: 'f1000000-0000-4000-8000-000000000004',
+  otherSite: 'f1000000-0000-4000-8000-000000000005',
+  operation: 'f1000000-0000-4000-8000-000000000006',
+  otherOperation: 'f1000000-0000-4000-8000-000000000007',
+  deployment: 'f1000000-0000-4000-8000-000000000010',
+  class: 'f1000000-0000-4000-8000-000000000030',
+  teacher: 'f1000000-0000-4000-8000-000000000021',
+  staff: 'f1000000-0000-4000-8000-000000000026',
+  outsider: 'f1000000-0000-4000-8000-000000000027',
+  interestCalendarEvent: 'f5000000-0000-4000-8000-000000000004',
+  documentAsset: 'f5000000-0000-4000-8000-000000000001',
+  document: 'f5000000-0000-4000-8000-000000000002',
+  documentVersion: 'f5000000-0000-4000-8000-000000000003',
+  audienceConsentScope: 'f5000000-0000-4000-8000-000000000005',
+  prospect: 'f5000000-0000-4000-8000-000000000006',
+  audienceConsent: 'f5000000-0000-4000-8000-000000000007',
+  siteStoryConsentScope: 'f5000000-0000-4000-8000-000000000008',
+  siteStoryConsent: 'f5000000-0000-4000-8000-000000000009',
+} as const;
+
+const forbiddenDatabases = new Set([
+  'becomuna_v1',
+  'becomuna_dev',
+  'becomuna_integration',
+]);
+
+function assertDisposable(name: string): void {
+  if (forbiddenDatabases.has(name) || !name.startsWith('becomuna_test_')) {
+    throw new Error(`Refusing to use database ${name}.`);
+  }
+  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
+    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
+  }
+}
+
+function psql(database: string, sql: string, file?: string): string {
+  if (database !== 'postgres') {
+    assertDisposable(database);
+  }
+  const command = file ? ['-f', file] : ['-At', '-c', sql];
+  const prefix = ['-v', 'ON_ERROR_STOP=1', '-X'];
+  if (adminUrl) {
+    const url = new URL(adminUrl);
+    url.pathname = `/${database}`;
+    return execFileSync('psql', [...prefix, '-d', url.toString(), ...command], {
+      encoding: 'utf8',
+    });
+  }
+  return execFileSync(
+    'sudo',
+    ['-u', 'postgres', 'psql', ...prefix, '-d', database, ...command],
+    { encoding: 'utf8' },
+  );
+}
+
+function resetDatabase(): void {
+  assertDisposable(DATABASE);
+  if (suppliedRuntimeUrl && !adminUrl) {
+    throw new Error('An explicit admin URL is required with a runtime URL.');
+  }
+  if (
+    adminUrl &&
+    !['localhost', '127.0.0.1', '[::1]'].includes(new URL(adminUrl).hostname) &&
+    !suppliedRuntimeUrl
+  ) {
+    throw new Error('Remote verification requires an existing runtime URL.');
+  }
+
+  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+  psql('postgres', `CREATE DATABASE ${DATABASE}`);
+  const migrationUrl = adminUrl
+    ? new URL(adminUrl)
+    : new URL(`postgresql:///${DATABASE}`);
+  migrationUrl.pathname = `/${DATABASE}`;
+  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: migrationUrl.toString(),
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+    stdio: 'inherit',
+  });
+  const runtimeSql = suppliedRuntimeUrl
+    ? `GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`
+    : `DO $$ BEGIN
+         CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${PASSWORD}'
+           NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+       EXCEPTION WHEN duplicate_object THEN
+         ALTER ROLE becomuna_api_runtime PASSWORD '${PASSWORD}';
+       END $$;
+       GRANT becomuna_app TO becomuna_api_runtime;
+       GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`;
+  psql(DATABASE, runtimeSql);
+  psql(
+    DATABASE,
+    '',
+    fileURLToPath(
+      new URL(
+        '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
+        import.meta.url,
+      ),
+    ),
+  );
+}
+
+async function listen(server: Server): Promise<number> {
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('Test server did not bind a TCP port.');
+  }
+  return address.port;
+}
+
+function value<T extends object>(
+  item: T | undefined,
+  key: keyof T,
+): Exclude<T[keyof T], undefined> {
+  const result = item?.[key];
+  if (result === undefined) {
+    throw new Error(`Missing ${String(key)} on ${JSON.stringify(item)}`);
+  }
+  return result as Exclude<T[keyof T], undefined>;
+}
+
+function text(
+  row: { [key: string]: unknown } | undefined,
+  key: string,
+): string {
+  const result = row?.[key];
+  if (typeof result !== 'string' && typeof result !== 'number') {
+    throw new Error(`Missing ${key} on ${JSON.stringify(row)}`);
+  }
+  return String(result);
+}
+
+function scalar(sql: string): string {
+  return psql(DATABASE, sql).trim();
+}
+
+if (
+  process.env['CI'] === 'true' &&
+  process.env['BECOMUNA_DISPOSABLE'] !== '1'
+) {
+  throw new Error('CI must run the disposable API integration suite.');
+}
+
+void test(
+  'API-E2E-08 WS06 minimum launch journey',
+  {
+    skip:
+      process.env['BECOMUNA_DISPOSABLE'] === '1'
+        ? false
+        : 'disposable database not requested',
+  },
+  async () => {
+    resetDatabase();
+    const digest = createHash('sha256')
+      .update('synthetic launch evidence')
+      .digest('hex');
+    psql(
+      DATABASE,
+      `INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+         VALUES('${IDS.documentAsset}','${IDS.organization}',
+           'ws06/synthetic-launch-evidence.pdf','application/pdf','${digest}','owned');
+       INSERT INTO documents(id,owner_id,title,classification)
+         VALUES('${IDS.document}','${IDS.organization}',
+           'Synthetic facility evidence','internal');
+       INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
+         VALUES('${IDS.documentVersion}','${IDS.document}',1,
+           '${IDS.documentAsset}','${digest}');
+       INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+         VALUES('${IDS.interestCalendarEvent}',
+           'f1000000-0000-4000-8000-000000000040',
+           'Synthetic Harbor interest event','community_event',
+           now() + interval '10 days',now() + interval '10 days 1 hour','scheduled');
+       INSERT INTO consent_scopes(id,controller_id,purpose,policy_version)
+         VALUES('${IDS.audienceConsentScope}','${IDS.organization}',
+           'interest','2026-ws06');
+       INSERT INTO prospects(id,owner_id,person_id,status)
+         VALUES('${IDS.prospect}','${IDS.organization}','${IDS.outsider}','new');
+       INSERT INTO consents(
+         id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,
+         is_current,consent_scope_id
+       ) VALUES(
+         '${IDS.audienceConsent}','${IDS.outsider}','${IDS.outsider}',
+         'interest','2026-ws06','granted',now(),true,'${IDS.audienceConsentScope}'
+       );
+       INSERT INTO consent_scopes(id,controller_id,purpose,policy_version)
+         VALUES('${IDS.siteStoryConsentScope}','${IDS.organization}',
+           'site_story','2026-ws06');
+       INSERT INTO consents(
+         id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,
+         is_current,consent_scope_id
+       ) VALUES(
+         '${IDS.siteStoryConsent}','${IDS.outsider}','${IDS.outsider}',
+         'site_story','2026-ws06','granted',now(),true,'${IDS.siteStoryConsentScope}'
+       );`,
+    );
+
+    const { publicKey, privateKey } = await generateKeyPair('RS256', {
+      extractable: true,
+    });
+    const jwk = await exportJWK(publicKey);
+    const published: JWK = {
+      ...jwk,
+      alg: 'RS256',
+      use: 'sig',
+      kid: 'foundation-test',
+    };
+    const jwks = createServer((request, response) => {
+      if (request.url === '/jwks') {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify({ keys: [published] }));
+        return;
+      }
+      response.statusCode = 404;
+      response.end();
+    });
+    const jwksPort = await listen(jwks);
+    const app = await createApp(
+      loadConfig({
+        NODE_ENV: 'test',
+        HOST: '127.0.0.1',
+        PORT: '3000',
+        LOG_LEVEL: 'error',
+        DATABASE_URL: runtimeUrl,
+        DATABASE_NAME: DATABASE,
+        DB_POOL_MAX: '2',
+        OIDC_ISSUER: ISSUER,
+        OIDC_AUDIENCE: AUDIENCE,
+        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
+      }),
+    );
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const bound = app.server.address();
+    if (!bound || typeof bound === 'string') {
+      throw new Error('API did not bind a TCP port.');
+    }
+    const credentials = credentialStore();
+    const client = createBecomunaClient({
+      baseUrl: `http://127.0.0.1:${bound.port}`,
+      accessToken: credentials.accessToken,
+    });
+    const harborHeaders = {
+      'X-Becomuna-Organization': IDS.organization,
+    };
+    const sign = (subject: string) =>
+      new SignJWT({ sub: subject })
+        .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
+        .setIssuer(ISSUER)
+        .setAudience(AUDIENCE)
+        .setIssuedAt()
+        .setExpirationTime('1h')
+        .sign(privateKey);
+    const signIn = async (subject: string) => {
+      const created = await client.POST('/api/v1/auth/sessions', {
+        body: { idToken: await sign(subject) },
+      });
+      assert.equal(created.response.status, 201, subject);
+      credentials.replace(text(created.data, 'credential'));
+      return created.data;
+    };
+
+    try {
+      const deniedLaunchCount = scalar('SELECT count(*) FROM launch_workflows');
+      await signIn('teacher-a');
+      const sameTenantDenial = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
+        {
+          params: {
+            path: {
+              organizationId: IDS.organization,
+              operationId: IDS.operation,
+              siteId: IDS.site,
+            },
+          },
+          headers: harborHeaders,
+          body: { idempotencyKey: 'ws06-denied-same-tenant' },
+        },
+      );
+      assert.ok([403, 404].includes(sameTenantDenial.response.status));
+      assert.equal(
+        scalar('SELECT count(*) FROM launch_workflows'),
+        deniedLaunchCount,
+      );
+
+      await signIn('outsider');
+      const otherTenantDenial = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
+        {
+          params: {
+            path: {
+              organizationId: IDS.organization,
+              operationId: IDS.operation,
+              siteId: IDS.site,
+            },
+          },
+          headers: harborHeaders,
+          body: { idempotencyKey: 'ws06-denied-other-tenant' },
+        },
+      );
+      assert.ok([403, 404].includes(otherTenantDenial.response.status));
+      assert.equal(
+        scalar('SELECT count(*) FROM launch_workflows'),
+        deniedLaunchCount,
+      );
+
+      const authorizedSession = await signIn('staff-a');
+      assert.equal(authorizedSession?.personId, IDS.staff);
+      const path = {
+        organizationId: IDS.organization,
+        operationId: IDS.operation,
+        siteId: IDS.site,
+      };
+
+      const launch = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: { idempotencyKey: 'ws06-launch-primary' },
+        },
+      );
+      assert.equal(launch.response.status, 200);
+      const launchId = text(launch.data, 'id');
+      assert.equal(text(launch.data, 'state'), 'draft');
+      const launchReplay = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: { idempotencyKey: 'ws06-launch-primary' },
+        },
+      );
+      assert.equal(launchReplay.response.status, 200);
+      assert.equal(text(launchReplay.data, 'id'), launchId);
+      assert.equal(scalar('SELECT count(*) FROM launch_workflows'), '1');
+
+      const prerequisite = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks',
+        {
+          params: { path: { ...path, launchId } },
+          headers: harborHeaders,
+          body: {
+            title: 'Establish facility evidence',
+            idempotencyKey: 'ws06-task-prerequisite',
+          },
+        },
+      );
+      assert.equal(
+        prerequisite.response.status,
+        200,
+        JSON.stringify(prerequisite.error),
+      );
+      const prerequisiteId = text(prerequisite.data, 'id');
+      const dependent = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks',
+        {
+          params: { path: { ...path, launchId } },
+          headers: harborHeaders,
+          body: {
+            title: 'Approve opening readiness',
+            idempotencyKey: 'ws06-task-dependent',
+          },
+        },
+      );
+      assert.equal(dependent.response.status, 200);
+      const dependentId = text(dependent.data, 'id');
+      assert.notEqual(dependentId, prerequisiteId);
+
+      const assignment = await client.PUT(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks/{taskId}/assignee',
+        {
+          params: { path: { ...path, launchId, taskId: prerequisiteId } },
+          headers: harborHeaders,
+          body: {
+            assigneeId: IDS.staff,
+            expectedAssigneeId: null,
+          },
+        },
+      );
+      assert.equal(assignment.response.status, 200);
+      assert.equal(text(assignment.data, 'assigneeId'), IDS.staff);
+
+      const dependency = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks/{taskId}/dependencies',
+        {
+          params: { path: { ...path, launchId, taskId: dependentId } },
+          headers: harborHeaders,
+          body: {
+            prerequisiteId,
+            idempotencyKey: 'ws06-task-dependency',
+          },
+        },
+      );
+      assert.equal(dependency.response.status, 200);
+      assert.equal(text(dependency.data, 'taskId'), dependentId);
+      assert.equal(text(dependency.data, 'prerequisiteId'), prerequisiteId);
+
+      const blockedReadiness = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/readiness',
+        {
+          params: { path: { ...path, launchId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(blockedReadiness.response.status, 200);
+      assert.equal(value(blockedReadiness.data, 'totalTasks'), 2);
+      assert.equal(value(blockedReadiness.data, 'completedTasks'), 0);
+      assert.equal(value(blockedReadiness.data, 'blockedTasks'), 1);
+      assert.equal(value(blockedReadiness.data, 'nextTaskId'), prerequisiteId);
+
+      const blockedCompletion = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks/{taskId}/completion',
+        {
+          params: { path: { ...path, launchId, taskId: dependentId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(blockedCompletion.response.status, 422);
+      assert.equal(
+        scalar(`SELECT state FROM work_tasks WHERE id='${dependentId}'`),
+        'pending',
+      );
+
+      const completedPrerequisite = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks/{taskId}/completion',
+        {
+          params: { path: { ...path, launchId, taskId: prerequisiteId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(completedPrerequisite.response.status, 200);
+      assert.equal(text(completedPrerequisite.data, 'state'), 'completed');
+      const completedDependent = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks/{taskId}/completion',
+        {
+          params: { path: { ...path, launchId, taskId: dependentId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(completedDependent.response.status, 200);
+      assert.equal(text(completedDependent.data, 'state'), 'completed');
+
+      const ready = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/readiness',
+        {
+          params: { path: { ...path, launchId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(value(ready.data, 'totalTasks'), 2);
+      assert.equal(value(ready.data, 'completedTasks'), 2);
+      assert.equal(value(ready.data, 'blockedTasks'), 0);
+      assert.equal(value(ready.data, 'nextTaskId'), null);
+      const taskHistory = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/task-history',
+        {
+          params: { path: { ...path, launchId }, query: { limit: 20 } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(taskHistory.response.status, 200);
+      assert.ok((taskHistory.data?.items.length ?? 0) >= 6);
+
+      const overview = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/overview',
+        {
+          params: { path: { ...path, launchId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(overview.response.status, 200);
+      assert.equal(text(overview.data, 'id'), launchId);
+
+      const requirement = await client.POST(
+        '/api/v1/organizations/{organizationId}/requirements',
+        {
+          params: { path: { organizationId: IDS.organization } },
+          headers: harborHeaders,
+          body: {
+            code: 'facility_safety',
+            title: 'Facility safety',
+            criterion: 'A current facility review and usable evidence exist.',
+            idempotencyKey: 'ws06-facility-requirement',
+          },
+        },
+      );
+      assert.equal(requirement.response.status, 200);
+      const requirementVersionId = text(requirement.data, 'versionId');
+      const evaluation = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/requirements/{versionId}/evaluations',
+        {
+          params: { path: { ...path, versionId: requirementVersionId } },
+          headers: harborHeaders,
+          body: {
+            state: 'satisfied',
+            documentVersionIds: [IDS.documentVersion],
+            idempotencyKey: 'ws06-facility-evaluation',
+          },
+        },
+      );
+      assert.equal(evaluation.response.status, 200);
+      const evaluationId = text(evaluation.data, 'id');
+      const evaluationReplay = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/requirements/{versionId}/evaluations',
+        {
+          params: { path: { ...path, versionId: requirementVersionId } },
+          headers: harborHeaders,
+          body: {
+            state: 'satisfied',
+            documentVersionIds: [IDS.documentVersion],
+            idempotencyKey: 'ws06-facility-evaluation',
+          },
+        },
+      );
+      assert.equal(evaluationReplay.response.status, 200);
+      assert.equal(text(evaluationReplay.data, 'id'), evaluationId);
+
+      const evaluationRead = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/requirements/{versionId}/evaluations',
+        {
+          params: { path: { ...path, versionId: requirementVersionId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(evaluationRead.response.status, 200);
+      assert.equal(evaluationRead.data?.items.length, 1);
+
+      const qualification = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualifications',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            code: 'community_launch',
+            title: 'Community launch qualification',
+            purpose: 'base',
+            surveyVersionId: null,
+            requirementVersionIds: [requirementVersionId],
+            idempotencyKey: 'ws06-launch-qualification',
+          },
+        },
+      );
+      assert.equal(qualification.response.status, 200);
+      const qualificationVersionId = text(qualification.data, 'versionId');
+      const qualificationRequirementId = scalar(
+        `SELECT id FROM qualification_requirements
+         WHERE qualification_version_id='${qualificationVersionId}'`,
+      );
+      assert.match(qualificationRequirementId, /^[0-9a-f-]{36}$/i);
+
+      const application = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            versionId: qualificationVersionId,
+            responseId: null,
+            deploymentId: null,
+            previousApplicationId: null,
+            idempotencyKey: 'ws06-launch-application',
+          },
+        },
+      );
+      assert.equal(application.response.status, 200);
+      const applicationId = text(application.data, 'id');
+      const submission = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications/{applicationId}/submission',
+        {
+          params: { path: { ...path, applicationId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(submission.response.status, 200);
+      assert.equal(text(submission.data, 'state'), 'submitted');
+
+      const evidenceRequest = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications/{applicationId}/evidence-requests',
+        {
+          params: { path: { ...path, applicationId } },
+          headers: harborHeaders,
+          body: {
+            requirementId: qualificationRequirementId,
+            dueAt: null,
+            idempotencyKey: 'ws06-qualification-evidence-request',
+          },
+        },
+      );
+      assert.equal(evidenceRequest.response.status, 200);
+      const evidenceRequestId = text(evidenceRequest.data, 'id');
+      const evidence = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-evidence-requests/{requestId}/evidence',
+        {
+          params: { path: { ...path, requestId: evidenceRequestId } },
+          headers: harborHeaders,
+          body: {
+            evaluationId,
+            documentVersionId: null,
+            idempotencyKey: 'ws06-qualification-evidence',
+          },
+        },
+      );
+      assert.equal(evidence.response.status, 200);
+      const evidenceId = text(evidence.data, 'id');
+
+      const conditional = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications/{applicationId}/decision',
+        {
+          params: { path: { ...path, applicationId } },
+          headers: harborHeaders,
+          body: {
+            decision: 'conditional',
+            conditions: { review: 'annual' },
+            conditionRequirementIds: [qualificationRequirementId],
+            validTo: null,
+            evidenceIds: [evidenceId],
+            supersedesId: null,
+            idempotencyKey: 'ws06-conditional-decision',
+          },
+        },
+      );
+      assert.equal(conditional.response.status, 200);
+      const conditionalId = text(conditional.data, 'id');
+      assert.equal(value(conditional.data, 'isCurrent'), true);
+      const authorizationsBeforeConditional = scalar(
+        `SELECT count(*) FROM operating_authorizations
+         WHERE qualification_decision_id='${conditionalId}'`,
+      );
+      const deniedAuthorization = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/operating-authorizations',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            jurisdictionId: null,
+            kind: 'facility',
+            deploymentId: null,
+            qualificationDecisionId: conditionalId,
+            validTo: null,
+            idempotencyKey: 'ws06-conditional-authorization',
+          },
+        },
+      );
+      assert.equal(deniedAuthorization.response.status, 422);
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM operating_authorizations
+           WHERE qualification_decision_id='${conditionalId}'`,
+        ),
+        authorizationsBeforeConditional,
+      );
+
+      const approved = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications/{applicationId}/decision',
+        {
+          params: { path: { ...path, applicationId } },
+          headers: harborHeaders,
+          body: {
+            decision: 'approved',
+            conditions: {},
+            conditionRequirementIds: [],
+            validTo: null,
+            evidenceIds: [evidenceId],
+            supersedesId: conditionalId,
+            idempotencyKey: 'ws06-approved-decision',
+          },
+        },
+      );
+      assert.equal(approved.response.status, 200);
+      const approvedDecisionId = text(approved.data, 'id');
+      const authorization = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/operating-authorizations',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            jurisdictionId: null,
+            kind: 'program',
+            deploymentId: IDS.deployment,
+            qualificationDecisionId: approvedDecisionId,
+            validTo: null,
+            idempotencyKey: 'ws06-operating-authorization',
+          },
+        },
+      );
+      assert.equal(authorization.response.status, 200);
+      const authorizationId = text(authorization.data, 'id');
+      assert.equal(text(authorization.data, 'state'), 'approved');
+
+      const brand = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/brands',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            name: 'Harbor Launch Brand',
+            tokens: {
+              colors: { primary: '#123456', secondary: '#fedcba' },
+              typography: { heading: 'system-ui', body: 'system-ui' },
+            },
+            parentVersionId: null,
+            idempotencyKey: 'ws06-launch-brand',
+          },
+        },
+      );
+      assert.equal(brand.response.status, 200);
+      const brandVersionId = text(brand.data, 'versionId');
+      const templates = await client.GET('/api/v1/website-templates', {
+        headers: harborHeaders,
+      });
+      assert.equal(templates.response.status, 200);
+      assert.equal(templates.data?.length, 7);
+      const template = templates.data?.find(
+        (item) => item.code === 'community-center',
+      );
+      assert.ok(template);
+
+      const website = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            name: 'Harbor Community Website',
+            idempotencyKey: 'ws06-launch-website',
+          },
+        },
+      );
+      assert.equal(website.response.status, 200);
+      const websiteId = text(website.data, 'id');
+      const revision = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+          body: {
+            templateVersionId: text(template, 'versionId'),
+            brandVersionId,
+            content: {
+              identity: 'Harbor Community Learning',
+              about: 'A welcoming learning community.',
+              programs: ['Creative studios'],
+              audiences: ['adults', 'older-adults', 'families'],
+              contact: 'hello@harbor.example.test',
+              actions: ['/apply/community'],
+              siteStory: {
+                title: 'A place to begin',
+                consentId: IDS.siteStoryConsent,
+              },
+            },
+            idempotencyKey: 'ws06-launch-website-revision',
+          },
+        },
+      );
+      assert.equal(revision.response.status, 200);
+      const revisionId = text(revision.data, 'id');
+
+      const preview = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/preview-grants',
+        {
+          params: { path: { ...path, websiteId, revisionId } },
+          headers: harborHeaders,
+          body: {
+            expiresAt: new Date(Date.now() + 120_000).toISOString(),
+            idempotencyKey: 'ws06-launch-preview',
+          },
+        },
+      );
+      assert.equal(preview.response.status, 200);
+      const previewId = text(preview.data, 'id');
+      const previewToken = text(preview.data, 'token');
+      const previewRead = await client.GET('/api/v1/public/website-preview', {
+        headers: { 'X-Becomuna-Preview-Token': previewToken },
+      });
+      assert.equal(previewRead.response.status, 200);
+      assert.equal(text(previewRead.data, 'revisionId'), revisionId);
+      const previewRevocation = await client.DELETE(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/preview-grants/{grantId}',
+        {
+          params: {
+            path: { ...path, websiteId, grantId: previewId },
+          },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(previewRevocation.response.status, 200);
+      const revokedPreview = await client.GET(
+        '/api/v1/public/website-preview',
+        {
+          headers: { 'X-Becomuna-Preview-Token': previewToken },
+        },
+      );
+      assert.equal(revokedPreview.response.status, 404);
+
+      const domain = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+          body: {
+            hostname: 'harbor-launch.example.test',
+            idempotencyKey: 'ws06-launch-domain',
+          },
+        },
+      );
+      assert.equal(domain.response.status, 200);
+      const draftHidden = await client.GET(
+        '/api/v1/public/websites/{hostname}',
+        {
+          params: { path: { hostname: 'harbor-launch.example.test' } },
+        },
+      );
+      assert.equal(draftHidden.response.status, 404);
+
+      const review = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
+        {
+          params: { path: { ...path, websiteId, revisionId } },
+          headers: harborHeaders,
+          body: {
+            evidenceId: IDS.documentVersion,
+            idempotencyKey: 'ws06-website-review',
+          },
+        },
+      );
+      assert.equal(review.response.status, 200);
+      assert.equal(text(review.data, 'state'), 'approved');
+      const launchPackage = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launch-packages',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            brandVersionId,
+            title: 'Harbor community introduction',
+            content: {
+              who: 'Families and adult learners',
+              what: 'Creative learning studios',
+              do: 'Attend an interest event',
+              how: '/apply/community',
+            },
+            idempotencyKey: 'ws06-launch-package',
+          },
+        },
+      );
+      assert.equal(launchPackage.response.status, 200);
+      const packageId = text(launchPackage.data, 'id');
+      const packageReplay = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launch-packages',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            brandVersionId,
+            title: 'Harbor community introduction',
+            content: {
+              who: 'Families and adult learners',
+              what: 'Creative learning studios',
+              do: 'Attend an interest event',
+              how: '/apply/community',
+            },
+            idempotencyKey: 'ws06-launch-package',
+          },
+        },
+      );
+      assert.equal(packageReplay.response.status, 200);
+      assert.equal(text(packageReplay.data, 'id'), packageId);
+
+      const interestEvent = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/interest-events',
+        {
+          params: { path },
+          headers: harborHeaders,
+          body: {
+            eventId: IDS.interestCalendarEvent,
+            deploymentId: IDS.deployment,
+            title: 'Harbor open studio event',
+            idempotencyKey: 'ws06-interest-event',
+          },
+        },
+      );
+      assert.equal(interestEvent.response.status, 200);
+
+      const enrollmentsBeforePublication = scalar(
+        'SELECT count(*) FROM enrollments',
+      );
+      const publication = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
+        {
+          params: { path: { ...path, websiteId, revisionId } },
+          headers: harborHeaders,
+          body: { idempotencyKey: 'ws06-website-publication' },
+        },
+      );
+      assert.equal(publication.response.status, 200);
+      const publicationId = text(publication.data, 'id');
+      const publicationReplay = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
+        {
+          params: { path: { ...path, websiteId, revisionId } },
+          headers: harborHeaders,
+          body: { idempotencyKey: 'ws06-website-publication' },
+        },
+      );
+      assert.equal(publicationReplay.response.status, 200);
+      assert.equal(text(publicationReplay.data, 'id'), publicationId);
+      assert.equal(
+        scalar('SELECT count(*) FROM enrollments'),
+        enrollmentsBeforePublication,
+      );
+
+      const publicWebsite = await client.GET(
+        '/api/v1/public/websites/{hostname}',
+        {
+          params: { path: { hostname: 'harbor-launch.example.test' } },
+        },
+      );
+      assert.equal(publicWebsite.response.status, 200);
+      assert.equal(text(publicWebsite.data, 'publicationId'), publicationId);
+      assert.deepEqual(publicWebsite.data?.content, {
+        identity: 'Harbor Community Learning',
+        about: 'A welcoming learning community.',
+        programs: ['Creative studios'],
+        audiences: ['adults', 'older-adults', 'families'],
+        contact: 'hello@harbor.example.test',
+        actions: ['/apply/community'],
+        siteStory: {
+          title: 'A place to begin',
+          consentId: IDS.siteStoryConsent,
+        },
+      });
+
+      const websiteForm = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/forms',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+          body: {
+            kind: 'interest',
+            configuration: {
+              fields: ['name', 'email', 'audience', 'interest'],
+            },
+            consentText:
+              'I agree to use this interest response for site launch follow-up.',
+            idempotencyKey: 'ws06-interest-form',
+          },
+        },
+      );
+      assert.equal(websiteForm.response.status, 200);
+      const deniedCapture = await client.POST(
+        '/api/v1/public/website-forms/{formId}/versions/{versionId}/submissions',
+        {
+          params: {
+            path: {
+              formId: text(websiteForm.data, 'id'),
+              versionId: text(websiteForm.data, 'versionId'),
+            },
+          },
+          body: {
+            prospectId: IDS.prospect,
+            consentId: '00000000-0000-4000-8000-000000000000',
+            response: { audience: 'older-adults' },
+            idempotencyKey: 'ws06-denied-interest-capture',
+          },
+        },
+      );
+      assert.equal(deniedCapture.response.status, 422);
+      assert.equal(
+        scalar('SELECT count(*) FROM website_form_submissions'),
+        '0',
+      );
+      const capture = await client.POST(
+        '/api/v1/public/website-forms/{formId}/versions/{versionId}/submissions',
+        {
+          params: {
+            path: {
+              formId: text(websiteForm.data, 'id'),
+              versionId: text(websiteForm.data, 'versionId'),
+            },
+          },
+          body: {
+            prospectId: IDS.prospect,
+            consentId: IDS.audienceConsent,
+            response: { audience: 'older-adults', interest: 'creative studio' },
+            idempotencyKey: 'ws06-approved-interest-capture',
+          },
+        },
+      );
+      assert.equal(capture.response.status, 200);
+      assert.equal(
+        scalar('SELECT count(*) FROM website_form_submissions'),
+        '1',
+      );
+
+      const openRegistration = await client.POST(
+        '/api/v1/classes/{classId}/registration',
+        {
+          params: { path: { classId: IDS.class } },
+          headers: harborHeaders,
+          body: {
+            open: true,
+            audience: 'open',
+            idempotencyKey: 'ws06-enable-enrollment',
+          },
+        },
+      );
+      assert.equal(openRegistration.response.status, 200);
+      await signIn('outsider');
+      const learnerApplication = await client.POST('/api/v1/applications', {
+        body: {
+          deploymentId: IDS.deployment,
+          personId: IDS.outsider,
+          idempotencyKey: 'ws06-first-learner-application',
+        },
+      });
+      assert.equal(learnerApplication.response.status, 200);
+      const learnerApplicationId = text(
+        learnerApplication.data,
+        'applicationId',
+      );
+      await signIn('staff-a');
+      const learnerDecision = await client.POST(
+        '/api/v1/applications/{applicationId}/decisions',
+        {
+          params: { path: { applicationId: learnerApplicationId } },
+          headers: harborHeaders,
+          body: {
+            decision: 'admit',
+            reason: 'Approved launch learner.',
+            idempotencyKey: 'ws06-first-learner-admission',
+          },
+        },
+      );
+      assert.equal(learnerDecision.response.status, 200);
+      await signIn('outsider');
+      const firstEnrollment = await client.POST('/api/v1/class-enrollments', {
+        body: {
+          personId: IDS.outsider,
+          classId: IDS.class,
+          creditMode: 'noncredit',
+          admissionOfferId: text(learnerDecision.data, 'offerId'),
+          idempotencyKey: 'ws06-first-learner-enrollment',
+        },
+      });
+      assert.equal(firstEnrollment.response.status, 200);
+      await signIn('staff-a');
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM class_enrollments
+           WHERE person_id='${IDS.outsider}' AND class_id='${IDS.class}' AND state='active'`,
+        ),
+        '1',
+      );
+
+      const goLinksBeforeUnsafe = scalar(
+        'SELECT count(*) FROM website_go_links',
+      );
+      const unsafe = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+          body: {
+            code: 'unsafe-redirect',
+            destination: '//evil.example.test/steal',
+            expiresAt: null,
+            idempotencyKey: 'ws06-unsafe-go-link',
+          },
+        },
+      );
+      assert.equal(unsafe.response.status, 422);
+      assert.equal(
+        scalar('SELECT count(*) FROM website_go_links'),
+        goLinksBeforeUnsafe,
+      );
+
+      const safeLinkBody = {
+        code: 'harbor-safe',
+        destination: '/apply/community',
+        expiresAt: null,
+        idempotencyKey: 'ws06-safe-go-link',
+      } as const;
+      const safeLink = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+          body: safeLinkBody,
+        },
+      );
+      assert.equal(safeLink.response.status, 200);
+      const safeLinkId = text(safeLink.data, 'id');
+      const safeLinkReplay = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+          body: safeLinkBody,
+        },
+      );
+      assert.equal(safeLinkReplay.response.status, 200);
+      assert.equal(text(safeLinkReplay.data, 'id'), safeLinkId);
+      const safeResolve = await client.GET('/api/v1/go/{code}', {
+        params: { path: { code: safeLinkBody.code } },
+      });
+      assert.equal(safeResolve.response.status, 200);
+      assert.equal(text(safeResolve.data, 'destination'), '/apply/community');
+
+      const revokedLink = await client.DELETE(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links/{linkId}',
+        {
+          params: { path: { ...path, websiteId, linkId: safeLinkId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(revokedLink.response.status, 200);
+      assert.equal(text(revokedLink.data, 'state'), 'disabled');
+      const revokedResolve = await client.GET('/api/v1/go/{code}', {
+        params: { path: { code: safeLinkBody.code } },
+      });
+      assert.equal(revokedResolve.response.status, 404);
+
+      const expiringLink = await client.POST(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+          body: {
+            code: 'harbor-expire',
+            destination: '/events/harbor',
+            expiresAt: new Date(Date.now() + 500).toISOString(),
+            idempotencyKey: 'ws06-expiring-go-link',
+          },
+        },
+      );
+      assert.equal(expiringLink.response.status, 200);
+      await delay(700);
+      const expiredResolve = await client.GET('/api/v1/go/{code}', {
+        params: { path: { code: 'harbor-expire' } },
+      });
+      assert.equal(expiredResolve.response.status, 404);
+
+      const withdrawal = await client.DELETE(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publication',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(withdrawal.response.status, 200);
+      assert.equal(text(withdrawal.data, 'id'), publicationId);
+      const withdrawnPublic = await client.GET(
+        '/api/v1/public/websites/{hostname}',
+        {
+          params: { path: { hostname: 'harbor-launch.example.test' } },
+        },
+      );
+      assert.equal(withdrawnPublic.response.status, 404);
+      assert.equal(
+        scalar(
+          `SELECT withdrawn_at IS NOT NULL FROM website_publications
+           WHERE id='${publicationId}'`,
+        ),
+        't',
+      );
+
+      const persisted = scalar(
+        `SELECT
+           (SELECT count(*) FROM launch_workflows WHERE id='${launchId}') || '|' ||
+           (SELECT count(*) FROM work_tasks WHERE launch_id='${launchId}' AND state='completed') || '|' ||
+           (SELECT count(*) FROM qualification_decisions WHERE application_id='${applicationId}') || '|' ||
+           (SELECT decision FROM qualification_decisions WHERE id='${approvedDecisionId}') || '|' ||
+           (SELECT state FROM operating_authorizations WHERE id='${authorizationId}') || '|' ||
+           (SELECT count(*) FROM website_publications WHERE id='${publicationId}' AND withdrawn_at IS NOT NULL)`,
+      );
+      assert.equal(persisted, '1|2|2|approved|approved|1');
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM requirement_evidence
+           WHERE evaluation_id='${evaluationId}'`,
+        ),
+        '1',
+      );
+      assert.equal(
+        scalar(
+          `SELECT count(*) FROM publication_review_decisions
+           WHERE website_revision_id='${revisionId}' AND decision='approved'
+             AND evidence_id='${IDS.documentVersion}'`,
+        ),
+        '1',
+      );
+      assert.equal(
+        becomunaError(
+          (
+            await client.GET(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/readiness',
+              {
+                params: {
+                  path: {
+                    ...path,
+                    organizationId: IDS.otherOrganization,
+                    operationId: IDS.otherOperation,
+                    siteId: IDS.otherSite,
+                    launchId,
+                  },
+                },
+                headers: harborHeaders,
+              },
+            )
+          ).error,
+        )?.code,
+        'not_found',
+      );
+    } finally {
+      await app.close();
+      await new Promise<void>((resolve, reject) => {
+        jwks.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  },
+);

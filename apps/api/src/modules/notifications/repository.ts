@@ -9,7 +9,11 @@ export interface NotificationRow extends QueryResultRow {
   created_at: Date;
 }
 
-export function listNotifications(sql: Sql, limit: number, after: string | null) {
+export function listNotifications(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
   return sql.query<NotificationRow>(
     'SELECT id, event_kind, booking_id, state, created_at FROM becomuna_auth.ws07_my_conference_notifications($1, $2)',
     [limit, after],

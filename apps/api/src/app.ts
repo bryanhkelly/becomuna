@@ -24,6 +24,7 @@ import { createIdentityService } from './modules/identity/service.js';
 import { registerOrganizationRoutes } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
+import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 
 const healthResponseSchema = {
@@ -171,6 +172,11 @@ export async function createApp(
         { name: 'Conferences', description: 'Authorized conference booking' },
         { name: 'Commerce', description: 'Scoped invoice reads' },
         {
+          name: 'Launch',
+          description:
+            'Site launch readiness, qualification, requirements, and publication',
+        },
+        {
           name: 'Programs',
           description:
             'Programs, offerings, curriculum, deployment, and enrollment',
@@ -179,6 +185,11 @@ export async function createApp(
       components: {
         securitySchemes: {
           bearerAuth: { type: 'http', scheme: 'bearer' },
+          websitePreviewToken: {
+            type: 'apiKey',
+            in: 'header',
+            name: 'x-becomuna-preview-token',
+          },
         },
       },
     },
@@ -289,6 +300,7 @@ export async function createApp(
   registerConferenceRoutes(app, database);
   registerCommerceRoutes(app, database);
   registerProgramsRoutes(app, database);
+  registerLaunchRoutes(app, database);
 
   return app;
 }

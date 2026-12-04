@@ -121,3 +121,20 @@ Use `becomuna_v1` in the `becomuna-v2-db` Neon project, not either older databas
 ## WS-02 corrective contracts
 
 `assert_class_enrollment_eligible` and `enrollment_actor_may_represent` are private implementation helpers, not application-callable functions. Enrollment commands share eligibility and preserve audit-backed command receipts for exact replay. Authorized catalog publication uses `publish_instructional_track`; learner selection uses `select_instructional_track` against an approved adoption and policy. `list_class_instructional_tracks` is the scoped projection. These contracts are represented in the generated OpenAPI and SDK.
+
+## WS-06 launch, qualification and publication contracts
+
+Forward migration `0010-ws06-launch` activates bounded `becomuna_auth.ws06_*` commands only for `becomuna_app`. PUBLIC retains no execution on any function. The application role receives no table privileges.
+
+| Business area | Canonical functions |
+| ------------- | ------------------- |
+| Launch and tasks | `ws06_create_launch`, `ws06_create_task`, `ws06_add_task_dependency`, `ws06_assign_task`, `ws06_complete_task`, `ws06_list_tasks`, `ws06_list_task_history`, `ws06_launch_readiness`, `ws06_launch_overview` |
+| Requirement/evidence | `ws06_publish_requirement`, `ws06_evaluate_requirement`, `ws06_list_requirement_evaluations` |
+| Qualification | `ws06_publish_qualification`, `ws06_create_qualification_application`, `ws06_submit_qualification_application`, `ws06_request_qualification_evidence`, `ws06_submit_qualification_evidence`, `ws06_decide_qualification` |
+| Operating authority | `ws06_grant_operating_authorization` |
+| Brand and website | `ws06_publish_brand`, `ws06_list_website_templates`, `ws06_create_website`, `ws06_create_website_revision`, `ws06_activate_website_domain`, `ws06_list_website_publications` |
+| Preview/publication | `ws06_grant_website_preview`, `ws06_resolve_website_preview`, `ws06_revoke_website_preview`, `ws06_approve_website_revision`, `ws06_publish_website`, `ws06_withdraw_website`, `ws06_resolve_public_website` |
+| Audience and links | `ws06_publish_website_form`, `ws06_capture_website_interest`, `ws06_create_go_link`, `ws06_revoke_go_link`, `ws06_resolve_go_link` |
+| Introduction | `ws06_publish_launch_package`, `ws06_create_interest_event` |
+
+The public/purpose-token functions accept only a digest, hostname, form version/prospect/consent evidence, or opaque Go code. They do not accept actor or tenant assertions. Qualification is not operating authority, publication does not enable enrollment, and enrollment remains a WS-02 command.

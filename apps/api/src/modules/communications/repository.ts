@@ -108,12 +108,7 @@ export function scheduleCampaignFromList(
   }>(
     `SELECT campaign_id, campaign_state, recipient_count
        FROM becomuna_auth.schedule_campaign_from_list($1, $2, $3, $4)`,
-    [
-      input.organizationId,
-      input.campaignId,
-      input.listId,
-      input.scheduledAt,
-    ],
+    [input.organizationId, input.campaignId, input.listId, input.scheduledAt],
   );
 }
 

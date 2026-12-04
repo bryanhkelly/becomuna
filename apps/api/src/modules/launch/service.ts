@@ -6,11 +6,15 @@ import {
   type Principal,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
-import { deterministicId } from '../../foundation/identity.js';
+import {
+  deterministicId,
+  digestCredential,
+} from '../../foundation/identity.js';
 import { decodeCursor, limitOf, pageOf } from '../../foundation/http.js';
+import type { LaunchScope, RequirementInput } from './contracts.js';
 import * as repository from './repository.js';
 
-function requireScope(principal: Principal, scope: repository.LaunchScope) {
+function requireScope(principal: Principal, scope: LaunchScope) {
   requireCommandAttribution(principal);
   requireWorkspaceSelection(principal);
   const workspace = principal.workspace;
@@ -34,262 +38,1396 @@ function one<T>(rows: T[]): T {
   return item;
 }
 
+function onePublic<T>(rows: T[]): T {
+  const item = rows[0];
+  if (!item) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  return item;
+}
+
 export function createLaunchService(database: Database) {
   return {
     createLaunch(
       credential: string,
-      scope: repository.LaunchScope,
+      scope: LaunchScope,
       idempotencyKey: string,
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireScope(principal, scope);
-        const id = deterministicId([
-          'ws06-launch',
-          principal.actorPersonId,
-          scope.organizationId,
-          idempotencyKey,
-        ]);
-        const result = await repository.createLaunch(
-          sql,
-          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
-          id,
-        );
-        return one(result.rows);
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const id = deterministicId([
+            'ws06-launch',
+            principal.actorPersonId,
+            scope.organizationId,
+            idempotencyKey,
+          ]);
+          const result = await repository.createLaunch(
+            sql,
+            {
+              ...scope,
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+            },
+            id,
+          );
+          return one(result.rows);
+        },
+      );
     },
     createTask(
       credential: string,
-      scope: repository.LaunchScope,
+      scope: LaunchScope,
       launchId: string,
       body: { title: string; idempotencyKey: string },
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireScope(principal, scope);
-        const id = deterministicId([
-          'ws06-task',
-          principal.actorPersonId,
-          scope.organizationId,
-          body.idempotencyKey,
-        ]);
-        const result = await repository.createTask(
-          sql,
-          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
-          launchId,
-          id,
-          body.title,
-        );
-        return one(result.rows);
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const id = deterministicId([
+            'ws06-task',
+            principal.actorPersonId,
+            scope.organizationId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.createTask(
+            sql,
+            {
+              ...scope,
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+            },
+            launchId,
+            id,
+            body.title,
+          );
+          return one(result.rows);
+        },
+      );
     },
     addTaskDependency(
       credential: string,
-      scope: repository.LaunchScope,
+      scope: LaunchScope,
       launchId: string,
       taskId: string,
       body: { prerequisiteId: string; idempotencyKey: string },
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireScope(principal, scope);
-        const id = deterministicId([
-          'ws06-task-dependency',
-          principal.actorPersonId,
-          scope.organizationId,
-          body.idempotencyKey,
-        ]);
-        const result = await repository.addTaskDependency(
-          sql,
-          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
-          launchId,
-          taskId,
-          body.prerequisiteId,
-          id,
-        );
-        const row = one(result.rows);
-        return {
-          id: row.id,
-          taskId: row.task_id,
-          prerequisiteId: row.prerequisite_id,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const id = deterministicId([
+            'ws06-task-dependency',
+            principal.actorPersonId,
+            scope.organizationId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.addTaskDependency(
+            sql,
+            {
+              ...scope,
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+            },
+            launchId,
+            taskId,
+            body.prerequisiteId,
+            id,
+          );
+          const row = one(result.rows);
+          return {
+            id: row.id,
+            taskId: row.task_id,
+            prerequisiteId: row.prerequisite_id,
+          };
+        },
+      );
     },
     completeTask(
       credential: string,
-      scope: repository.LaunchScope,
+      scope: LaunchScope,
       launchId: string,
       taskId: string,
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireScope(principal, scope);
-        const result = await repository.completeTask(
-          sql,
-          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
-          launchId,
-          taskId,
-        );
-        return one(result.rows);
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const result = await repository.completeTask(
+            sql,
+            {
+              ...scope,
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+            },
+            launchId,
+            taskId,
+          );
+          return one(result.rows);
+        },
+      );
     },
     assignTask(
       credential: string,
-      scope: repository.LaunchScope,
+      scope: LaunchScope,
       launchId: string,
       taskId: string,
       body: { assigneeId: string | null; expectedAssigneeId: string | null },
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireScope(principal, scope);
-        const result = await repository.assignTask(
-          sql,
-          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
-          launchId,
-          taskId,
-          body.assigneeId,
-          body.expectedAssigneeId,
-        );
-        const row = one(result.rows);
-        return {
-          id: row.id,
-          state: row.state,
-          title: row.title,
-          assigneeId: row.assignee_id,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const result = await repository.assignTask(
+            sql,
+            {
+              ...scope,
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+            },
+            launchId,
+            taskId,
+            body.assigneeId,
+            body.expectedAssigneeId,
+          );
+          const row = one(result.rows);
+          return {
+            id: row.id,
+            state: row.state,
+            title: row.title,
+            assigneeId: row.assignee_id,
+          };
+        },
+      );
     },
     publishRequirement(
       credential: string,
       organizationId: string,
-      body: repository.RequirementInput,
+      body: RequirementInput,
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        requireWorkspaceSelection(principal);
-        if (
-          principal.workspace.state !== 'resolved' ||
-          principal.workspace.organizationId !== organizationId ||
-          !principal.workspace.organizationWide
-        ) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
-        }
-        const parts = [
-          principal.actorPersonId,
-          organizationId,
-          body.idempotencyKey,
-        ];
-        const result = await repository.publishRequirement(
-          sql,
-          { organizationId, sessionId: principal.sessionId, digest: principal.digest },
-          deterministicId(['ws06-requirement', ...parts]),
-          deterministicId(['ws06-requirement-version', ...parts]),
-          body,
-        );
-        const row = one(result.rows);
-        return {
-          id: row.id,
-          versionId: row.version_id,
-          state: row.state,
-          revision: row.revision,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          if (
+            principal.workspace.state !== 'resolved' ||
+            principal.workspace.organizationId !== organizationId ||
+            !principal.workspace.organizationWide
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const parts = [
+            principal.actorPersonId,
+            organizationId,
+            body.idempotencyKey,
+          ];
+          const result = await repository.publishRequirement(
+            sql,
+            {
+              organizationId,
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+            },
+            deterministicId(['ws06-requirement', ...parts]),
+            deterministicId(['ws06-requirement-version', ...parts]),
+            body,
+          );
+          const row = one(result.rows);
+          return {
+            id: row.id,
+            versionId: row.version_id,
+            state: row.state,
+            revision: row.revision,
+          };
+        },
+      );
     },
     evaluateRequirement(
       credential: string,
-      scope: repository.LaunchScope,
+      scope: LaunchScope,
       versionId: string,
-      body: { state: 'pending' | 'unsatisfied'; idempotencyKey: string },
+      body: {
+        state: 'pending' | 'satisfied' | 'unsatisfied' | 'waived' | 'expired';
+        documentVersionIds: string[];
+        idempotencyKey: string;
+      },
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireScope(principal, scope);
-        const id = deterministicId([
-          'ws06-requirement-evaluation',
-          principal.actorPersonId,
-          scope.organizationId,
-          body.idempotencyKey,
-        ]);
-        const result = await repository.evaluateRequirement(
-          sql,
-          { ...scope, sessionId: principal.sessionId, digest: principal.digest },
-          versionId,
-          id,
-          body.state,
-        );
-        const row = one(result.rows);
-        return {
-          id: row.id,
-          requirementVersionId: row.requirement_version_id,
-          subjectId: row.subject_id,
-          state: row.state,
-          actorId: row.actor_id,
-        };
-      });
-    },
-    launchReadiness(
-      credential: string,
-      scope: repository.LaunchScope,
-      launchId: string,
-    ) {
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireScope(principal, scope);
-        const row = one((await repository.launchReadiness(sql, scope, launchId)).rows);
-        return {
-          id: row.id,
-          state: row.state,
-          totalTasks: row.total_tasks,
-          completedTasks: row.completed_tasks,
-          blockedTasks: row.blocked_tasks,
-          nextTaskId: row.next_task_id,
-        };
-      });
-    },
-    listRequirementEvaluations(
-      credential: string,
-      scope: repository.LaunchScope,
-      versionId: string,
-      query: { limit?: number; cursor?: string },
-    ) {
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireScope(principal, scope);
-        const limit = limitOf(query.limit);
-        const after = query.cursor ? decodeCursor(query.cursor) : null;
-        const result = await repository.listRequirementEvaluations(
-          sql,
-          scope,
-          versionId,
-          limit + 1,
-          after,
-        );
-        const page = pageOf(result.rows, limit, (item) => item.id);
-        return {
-          items: page.items.map((row) => ({
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const id = deterministicId([
+            'ws06-requirement-evaluation',
+            principal.actorPersonId,
+            scope.organizationId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.evaluateRequirement(
+            sql,
+            {
+              ...scope,
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+            },
+            versionId,
+            id,
+            body.state,
+            body.documentVersionIds,
+          );
+          const row = one(result.rows);
+          return {
             id: row.id,
             requirementVersionId: row.requirement_version_id,
             subjectId: row.subject_id,
-            actorId: row.actor_id,
             state: row.state,
-            evaluatedAt: row.evaluated_at.toISOString(),
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+            actorId: row.actor_id,
+          };
+        },
+      );
+    },
+    launchReadiness(credential: string, scope: LaunchScope, launchId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = onePublic(
+            (await repository.launchReadiness(sql, scope, launchId)).rows,
+          );
+          return {
+            id: row.id,
+            state: row.state,
+            totalTasks: row.total_tasks,
+            completedTasks: row.completed_tasks,
+            blockedTasks: row.blocked_tasks,
+            nextTaskId: row.next_task_id,
+          };
+        },
+      );
+    },
+    listRequirementEvaluations(
+      credential: string,
+      scope: LaunchScope,
+      versionId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const limit = limitOf(query.limit);
+          const after = query.cursor ? decodeCursor(query.cursor) : null;
+          const result = await repository.listRequirementEvaluations(
+            sql,
+            scope,
+            versionId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (item) => item.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              requirementVersionId: row.requirement_version_id,
+              subjectId: row.subject_id,
+              actorId: row.actor_id,
+              state: row.state,
+              evaluatedAt: row.evaluated_at.toISOString(),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     listTasks(
       credential: string,
-      scope: repository.LaunchScope,
+      scope: LaunchScope,
       launchId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireScope(principal, scope);
-        const limit = limitOf(query.limit);
-        const after = query.cursor ? decodeCursor(query.cursor) : null;
-        const result = await repository.listTasks(
-          sql,
-          scope,
-          launchId,
-          limit + 1,
-          after,
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const limit = limitOf(query.limit);
+          const after = query.cursor ? decodeCursor(query.cursor) : null;
+          const result = await repository.listTasks(
+            sql,
+            scope,
+            launchId,
+            limit + 1,
+            after,
+          );
+          return pageOf(result.rows, limit, (item) => item.id);
+        },
+      );
+    },
+    listTaskHistory(
+      credential: string,
+      scope: LaunchScope,
+      launchId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const limit = limitOf(query.limit);
+          const after = query.cursor ? decodeCursor(query.cursor) : null;
+          const result = await repository.listTaskHistory(
+            sql,
+            scope,
+            launchId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (item) => item.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              taskId: row.task_id,
+              action: row.action,
+              actorId: row.actor_id,
+              occurredAt: row.occurred_at.toISOString(),
+              details: row.details,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    launchOverview(credential: string, scope: LaunchScope, launchId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = onePublic(
+            (await repository.launchOverview(sql, scope, launchId)).rows,
+          );
+          return {
+            id: row.id,
+            state: row.state,
+            stages: row.stages,
+            blockers: row.blockers,
+            nextTaskId: row.next_task_id,
+          };
+        },
+      );
+    },
+    publishBrand(
+      credential: string,
+      scope: LaunchScope,
+      body: {
+        name: string;
+        tokens: Record<string, unknown>;
+        parentVersionId: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.publishBrand(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                body,
+                deterministicId([
+                  'ws06-brand',
+                  scope.organizationId,
+                  body.idempotencyKey,
+                ]),
+                deterministicId([
+                  'ws06-brand-version',
+                  scope.organizationId,
+                  body.idempotencyKey,
+                ]),
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            versionId: row.version_id,
+            revision: row.revision,
+            state: row.state,
+          };
+        },
+      );
+    },
+    listWebsiteTemplates(credential: string) {
+      return withPrincipal(database, credential, true, async (sql) =>
+        (await repository.listWebsiteTemplates(sql)).rows.map((row) => ({
+          id: row.id,
+          code: row.code,
+          name: row.name,
+          versionId: row.version_id,
+          contract: row.contract,
+        })),
+      );
+    },
+    createWebsite(
+      credential: string,
+      scope: LaunchScope,
+      body: { name: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const websiteId = deterministicId([
+            'ws06-website',
+            principal.actorPersonId,
+            scope.siteId,
+            body.idempotencyKey,
+          ]);
+          const row = one(
+            (
+              await repository.createWebsite(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                deterministicId(['ws06-website-binding', websiteId]),
+                body.name,
+              )
+            ).rows,
+          );
+          return { id: row.id, state: row.state, siteId: row.site_id };
+        },
+      );
+    },
+    createWebsiteRevision(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      body: {
+        templateVersionId: string;
+        brandVersionId: string;
+        content: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.createWebsiteRevision(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                deterministicId([
+                  'ws06-website-revision',
+                  principal.actorPersonId,
+                  websiteId,
+                  body.idempotencyKey,
+                ]),
+                body,
+              )
+            ).rows,
+          );
+          return { id: row.id, revision: row.revision, state: row.state };
+        },
+      );
+    },
+    grantWebsitePreview(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      revisionId: string,
+      body: { expiresAt: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const token = deterministicId([
+            'ws06-preview-token',
+            principal.digest,
+            revisionId,
+            body.idempotencyKey,
+          ]);
+          const row = one(
+            (
+              await repository.grantWebsitePreview(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                revisionId,
+                deterministicId([
+                  'ws06-website-preview',
+                  principal.actorPersonId,
+                  revisionId,
+                  body.idempotencyKey,
+                ]),
+                digestCredential(token),
+                null,
+                body.expiresAt,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            token,
+            expiresAt: row.expires_at.toISOString(),
+          };
+        },
+      );
+    },
+    revokeWebsitePreview(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      grantId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.revokeWebsitePreview(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                grantId,
+              )
+            ).rows,
+          );
+          return { id: row.id, revokedAt: row.revoked_at.toISOString() };
+        },
+      );
+    },
+    publishWebsiteForm(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      body: {
+        kind: string;
+        configuration: Record<string, unknown>;
+        consentText: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const parts = [
+            principal.actorPersonId,
+            websiteId,
+            body.idempotencyKey,
+          ];
+          const row = one(
+            (
+              await repository.publishWebsiteForm(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                deterministicId(['ws06-website-form', ...parts]),
+                deterministicId(['ws06-website-form-version', ...parts]),
+                body,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            versionId: row.version_id,
+            revision: row.revision,
+            state: row.state,
+          };
+        },
+      );
+    },
+    captureWebsiteInterest(
+      formId: string,
+      versionId: string,
+      body: {
+        prospectId: string;
+        consentId: string;
+        response: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const row = onePublic(
+          (
+            await repository.captureWebsiteInterest(
+              sql,
+              deterministicId([
+                'ws06-website-interest',
+                formId,
+                versionId,
+                body.prospectId,
+                body.idempotencyKey,
+              ]),
+              formId,
+              versionId,
+              body.prospectId,
+              body.consentId,
+              body.response,
+            )
+          ).rows,
         );
-        return pageOf(result.rows, limit, (item) => item.id);
+        return { id: row.id, submittedAt: row.submitted_at.toISOString() };
       });
+    },
+    approveWebsiteRevision(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      revisionId: string,
+      body: { evidenceId: string | null; idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.approveWebsiteRevision(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                revisionId,
+                deterministicId([
+                  'ws06-website-review',
+                  principal.actorPersonId,
+                  revisionId,
+                  body.idempotencyKey,
+                ]),
+                body.evidenceId,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            state: row.state,
+            reviewId: row.review_id,
+          };
+        },
+      );
+    },
+    publishWebsite(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      revisionId: string,
+      body: { idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.publishWebsite(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                revisionId,
+                deterministicId([
+                  'ws06-website-publication',
+                  principal.actorPersonId,
+                  revisionId,
+                  body.idempotencyKey,
+                ]),
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            websiteRevisionId: row.website_revision_id,
+            publishedAt: row.published_at.toISOString(),
+          };
+        },
+      );
+    },
+    withdrawWebsite(credential: string, scope: LaunchScope, websiteId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.withdrawWebsite(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+              )
+            ).rows,
+          );
+          return { id: row.id, withdrawnAt: row.withdrawn_at.toISOString() };
+        },
+      );
+    },
+    activateWebsiteDomain(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      body: { hostname: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.activateWebsiteDomain(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                deterministicId([
+                  'ws06-website-domain',
+                  principal.actorPersonId,
+                  websiteId,
+                  body.idempotencyKey,
+                ]),
+                body.hostname,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            hostname: row.hostname,
+            state: row.state,
+            verifiedAt: row.verified_at.toISOString(),
+          };
+        },
+      );
+    },
+    listWebsitePublications(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const limit = limitOf(query.limit);
+          const result = await repository.listWebsitePublications(
+            sql,
+            scope,
+            websiteId,
+            limit + 1,
+            query.cursor ? decodeCursor(query.cursor) : null,
+          );
+          const page = pageOf(result.rows, limit, (item) => item.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              revisionId: row.revision_id,
+              revision: row.revision,
+              content: row.content,
+              templateContract: row.template_contract,
+              brandTokens: row.brand_tokens,
+              publishedAt: row.published_at.toISOString(),
+              withdrawnAt: row.withdrawn_at?.toISOString() ?? null,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    resolveWebsitePreview(token: string) {
+      return database.run({ readOnly: true }, async (sql) => {
+        const row = onePublic(
+          (await repository.resolveWebsitePreview(sql, digestCredential(token)))
+            .rows,
+        );
+        return {
+          grantId: row.grant_id,
+          websiteId: row.website_id,
+          revisionId: row.revision_id,
+          revision: row.revision,
+          content: row.content,
+          templateContract: row.template_contract,
+          brandTokens: row.brand_tokens,
+          expiresAt: row.expires_at.toISOString(),
+        };
+      });
+    },
+    resolvePublicWebsite(hostname: string) {
+      return database.run({ readOnly: true }, async (sql) => {
+        const row = onePublic(
+          (await repository.resolvePublicWebsite(sql, hostname)).rows,
+        );
+        return {
+          websiteId: row.website_id,
+          publicationId: row.publication_id,
+          revisionId: row.revision_id,
+          revision: row.revision,
+          content: row.content,
+          templateContract: row.template_contract,
+          brandTokens: row.brand_tokens,
+          publishedAt: row.published_at.toISOString(),
+        };
+      });
+    },
+    createGoLink(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      body: {
+        code: string;
+        destination: string;
+        expiresAt: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.createGoLink(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                deterministicId([
+                  'ws06-go-link',
+                  principal.actorPersonId,
+                  websiteId,
+                  body.idempotencyKey,
+                ]),
+                body,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            code: row.code,
+            destination: row.destination,
+            expiresAt: row.expires_at?.toISOString() ?? null,
+          };
+        },
+      );
+    },
+    revokeGoLink(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      linkId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.revokeGoLink(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                websiteId,
+                linkId,
+              )
+            ).rows,
+          );
+          return { id: row.id, state: row.state };
+        },
+      );
+    },
+    resolveGoLink(code: string) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const row = onePublic((await repository.resolveGoLink(sql, code)).rows);
+        return {
+          id: row.id,
+          websiteId: row.website_id,
+          destination: row.destination,
+        };
+      });
+    },
+    publishQualification(
+      credential: string,
+      scope: LaunchScope,
+      body: {
+        code: string;
+        title: string;
+        purpose: string;
+        surveyVersionId: string | null;
+        requirementVersionIds: string[];
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.publishQualification(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                deterministicId([
+                  'ws06-qualification',
+                  principal.actorPersonId,
+                  scope.organizationId,
+                  body.idempotencyKey,
+                ]),
+                deterministicId([
+                  'ws06-qualification-version',
+                  principal.actorPersonId,
+                  scope.organizationId,
+                  body.idempotencyKey,
+                ]),
+                body,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            versionId: row.version_id,
+            revision: row.revision,
+            state: row.state,
+          };
+        },
+      );
+    },
+    createQualificationApplication(
+      credential: string,
+      scope: LaunchScope,
+      body: {
+        versionId: string;
+        responseId: string | null;
+        deploymentId: string | null;
+        previousApplicationId: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.createQualificationApplication(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                deterministicId([
+                  'ws06-qualification-application',
+                  principal.actorPersonId,
+                  scope.siteId,
+                  body.idempotencyKey,
+                ]),
+                body,
+              )
+            ).rows,
+          );
+          return { id: row.id, state: row.state, versionId: row.version_id };
+        },
+      );
+    },
+    submitQualificationApplication(
+      credential: string,
+      scope: LaunchScope,
+      applicationId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.submitQualificationApplication(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                applicationId,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            state: row.state,
+            submittedAt: row.submitted_at.toISOString(),
+          };
+        },
+      );
+    },
+    requestQualificationEvidence(
+      credential: string,
+      scope: LaunchScope,
+      applicationId: string,
+      body: {
+        requirementId: string;
+        dueAt: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.requestQualificationEvidence(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                applicationId,
+                deterministicId([
+                  'ws06-qualification-evidence-request',
+                  principal.actorPersonId,
+                  applicationId,
+                  body.idempotencyKey,
+                ]),
+                body.requirementId,
+                body.dueAt,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            state: row.state,
+            requirementId: row.requirement_id,
+          };
+        },
+      );
+    },
+    submitQualificationEvidence(
+      credential: string,
+      scope: LaunchScope,
+      requestId: string,
+      body: {
+        evaluationId: string | null;
+        documentVersionId: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.submitQualificationEvidence(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                requestId,
+                deterministicId([
+                  'ws06-qualification-review-evidence',
+                  principal.actorPersonId,
+                  requestId,
+                  body.idempotencyKey,
+                ]),
+                body.evaluationId,
+                body.documentVersionId,
+              )
+            ).rows,
+          );
+          return { id: row.id, state: row.state };
+        },
+      );
+    },
+    decideQualification(
+      credential: string,
+      scope: LaunchScope,
+      applicationId: string,
+      body: {
+        decision: string;
+        conditions: Record<string, unknown>;
+        conditionRequirementIds: string[];
+        validTo: string | null;
+        evidenceIds: string[];
+        supersedesId: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.decideQualification(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                applicationId,
+                deterministicId([
+                  'ws06-qualification-decision',
+                  principal.actorPersonId,
+                  applicationId,
+                  body.idempotencyKey,
+                ]),
+                body,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            decision: row.decision,
+            isCurrent: row.is_current,
+          };
+        },
+      );
+    },
+    grantOperatingAuthorization(
+      credential: string,
+      scope: LaunchScope,
+      body: {
+        jurisdictionId: string | null;
+        kind: string;
+        deploymentId: string | null;
+        qualificationDecisionId: string;
+        validTo: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.grantOperatingAuthorization(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                deterministicId([
+                  'ws06-operating-authorization',
+                  principal.actorPersonId,
+                  scope.operationId,
+                  body.idempotencyKey,
+                ]),
+                body,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            state: row.state,
+            qualificationDecisionId: row.qualification_decision_id,
+          };
+        },
+      );
+    },
+    publishLaunchPackage(
+      credential: string,
+      scope: LaunchScope,
+      body: {
+        brandVersionId: string;
+        title: string;
+        content: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const parts = [
+            principal.actorPersonId,
+            scope.siteId,
+            body.idempotencyKey,
+          ];
+          const row = one(
+            (
+              await repository.publishLaunchPackage(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                deterministicId(['ws06-launch-package', ...parts]),
+                deterministicId(['ws06-launch-package-release', ...parts]),
+                body,
+              )
+            ).rows,
+          );
+          return {
+            id: row.id,
+            releaseId: row.release_id,
+            revision: row.revision,
+            state: row.state,
+          };
+        },
+      );
+    },
+    createInterestEvent(
+      credential: string,
+      scope: LaunchScope,
+      body: {
+        eventId: string;
+        deploymentId: string | null;
+        title: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const row = one(
+            (
+              await repository.createInterestEvent(
+                sql,
+                {
+                  ...scope,
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                },
+                deterministicId([
+                  'ws06-interest-event',
+                  principal.actorPersonId,
+                  scope.siteId,
+                  body.idempotencyKey,
+                ]),
+                body,
+              )
+            ).rows,
+          );
+          return { id: row.id, eventId: row.event_id, title: row.title };
+        },
+      );
     },
   };
 }

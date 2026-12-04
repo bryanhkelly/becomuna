@@ -12,12 +12,12 @@ Updated December 3, 2026. This records actual progress, not production or full-d
 
 ## Acceptance distinctions
 
-| Capability / scenario | Existing actual implementation | Executed by this pass | Remaining |
-| --- | --- | --- | --- |
-| CAP-007 / WS04-01 assignments, submission, scoring, release | Existing learner/teacher API and SQL commands, with paginated lookup correction | Source committed; unit regression added, CI pending | Authoring/publishing command and full graded zero-session SDK journey with independent readback |
-| CAP-006 / WS04-02 self-paced study | Not established | No | Authenticated study/activity commands, source-clock/time validation, private notes, completion and corrections |
-| CAP-008 / WS04-03 fixed-form assessment | Restricted SQL commands exist | No | HTTP operations, SDK generation, item-safe read projections, scorer review/adoption and negative execution |
-| CAP-009 / WS04-04 shared gradebook and completion | Existing released learner gradebook, noncredit reference fixture | No new executed journey | Credit/noncredit lifecycle, authorized guardian, final checkpoint, durable completion without academic issuance |
+| Capability / scenario                                       | Existing actual implementation                                                  | Executed by this pass                               | Remaining                                                                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| CAP-007 / WS04-01 assignments, submission, scoring, release | Existing learner/teacher API and SQL commands, with paginated lookup correction | Source committed; unit regression added, CI pending | Authoring/publishing command and full graded zero-session SDK journey with independent readback                 |
+| CAP-006 / WS04-02 self-paced study                          | Not established                                                                 | No                                                  | Authenticated study/activity commands, source-clock/time validation, private notes, completion and corrections  |
+| CAP-008 / WS04-03 fixed-form assessment                     | Restricted SQL commands exist                                                   | No                                                  | HTTP operations, SDK generation, item-safe read projections, scorer review/adoption and negative execution      |
+| CAP-009 / WS04-04 shared gradebook and completion           | Existing released learner gradebook, noncredit reference fixture                | No new executed journey                             | Credit/noncredit lifecycle, authorized guardian, final checkpoint, durable completion without academic issuance |
 
 No live Neon HTTP operation or independent database readback was executed in this pass. Local authenticated SDK journey, PG18 SQL scenarios and Neon HTTP replay are **unverified**, not passed. Existing historical reference tests do not constitute new verification of these changes.
 

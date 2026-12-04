@@ -276,10 +276,11 @@ export function createCommunicationsService(database: Database) {
             bookingId,
             principal.actorPersonId,
           ]);
-          const result = await repository.invalidateCancelledBookingNotification(
-            sql,
-            { bookingId, notificationId },
-          );
+          const result =
+            await repository.invalidateCancelledBookingNotification(sql, {
+              bookingId,
+              notificationId,
+            });
           const row = result.rows[0];
           if (!row || row.id !== notificationId || row.state !== 'archived') {
             throw new ApiError(

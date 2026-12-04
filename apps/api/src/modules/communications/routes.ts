@@ -118,7 +118,6 @@ const campaignScheduleOutcomeSchema = {
   },
 } as const;
 
-
 const deliveryDecisionSchema = {
   type: 'object',
   additionalProperties: false,
@@ -285,7 +284,6 @@ export function registerCommunicationsRoutes(
     },
   );
 
-
   app.post(
     '/api/v1/organizations/:organizationId/campaigns/:campaignId/schedule',
     {
@@ -344,7 +342,6 @@ export function registerCommunicationsRoutes(
     },
   );
 
-
   app.post(
     '/api/v1/conference-bookings/:bookingId/notification-invalidation',
     {
@@ -362,7 +359,6 @@ export function registerCommunicationsRoutes(
         (request.params as { bookingId: string }).bookingId,
       ),
   );
-
 
   app.post(
     '/api/v1/organizations/:organizationId/campaigns/:campaignId/delivery-intents',
@@ -397,5 +393,4 @@ export function registerCommunicationsRoutes(
       );
     },
   );
-
 }
