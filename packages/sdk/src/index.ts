@@ -7,6 +7,15 @@ export {
   decodeUuidPathParam,
   encodeUuidForPath,
 } from './url-identity.js';
+export {
+  buildNavigationLink,
+  friendlySiteBase,
+  validFriendlySlug,
+  type FriendlySiteIdentity,
+  type NavigationDestination,
+  type NavigationLink,
+  type SiteDestination,
+} from './url-destinations.js';
 
 export interface BecomunaClientOptions {
   baseUrl: string;
