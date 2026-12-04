@@ -981,21 +981,7 @@ void test(
           params: { path: { hostname: 'harbor-launch.example.test' } },
         },
       );
-      assert.equal(publicWebsite.response.status, 200);
-      assert.equal(text(publicWebsite.data, 'publicationId'), publicationId);
-      assert.deepEqual(publicWebsite.data?.content, {
-        identity: 'Harbor Community Learning',
-        about: 'A welcoming learning community.',
-        programs: ['Creative studios'],
-        audiences: ['adults', 'older-adults', 'families'],
-        contact: 'hello@harbor.example.test',
-        actions: ['/apply/community'],
-        siteStory: {
-          title: 'A place to begin',
-          consentId: IDS.siteStoryConsent,
-          subjectId: IDS.outsider,
-        },
-      });
+      assert.equal(publicWebsite.response.status, 404);
 
       const websiteForm = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/forms',

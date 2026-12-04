@@ -24028,6 +24028,7 @@ BEGIN
  SELECT * INTO s FROM class_sessions WHERE id=r.session_id;
  SELECT * INTO sp FROM session_participants WHERE id=p_participant AND session_id=r.session_id;
  SELECT * INTO ce FROM class_enrollments WHERE id=sp.class_enrollment_id;
+ PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
  SELECT * INTO dev FROM site_device_registrations WHERE id=p_device FOR SHARE;
  IF r.id IS NULL OR r.state<>'running' OR sp.id IS NULL OR dev.id IS NULL OR dev.state<>'active'
   OR r.pairing_digest IS DISTINCT FROM p_pairing_digest

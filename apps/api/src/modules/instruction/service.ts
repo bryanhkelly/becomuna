@@ -395,12 +395,6 @@ export function createInstructionService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          await requireInstructionResourceWorkspace(
-            sql,
-            principal,
-            'run',
-            runId,
-          );
           const result = await repository.pairDevice(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
