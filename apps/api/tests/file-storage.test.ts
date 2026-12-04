@@ -126,9 +126,8 @@ void test('internal cleanup verifies absence after provider deletion', async () 
       const url = new URL(input);
       assert.ok(url.pathname.endsWith(object.assetId));
       methods.push(options?.method ?? '');
-      return Promise.resolve(
-        new Response(null, { status: options?.method === 'DELETE' ? 204 : 404 }),
-      );
+      const status = options?.method === 'DELETE' ? 204 : 404;
+      return Promise.resolve(new Response(null, { status }));
     },
     clock,
   );
@@ -145,10 +144,10 @@ void test('cleanup never treats forbidden or surviving objects as absent', async
   await assert.rejects(forbidden.deleteAbandonedObject(object), /deletion/);
   const surviving = createR2Storage(
     credentials,
-    (_input, options) =>
-      Promise.resolve(
-        new Response(null, { status: options?.method === 'DELETE' ? 204 : 200 }),
-      ),
+    (_input, options) => {
+      const status = options?.method === 'DELETE' ? 204 : 200;
+      return Promise.resolve(new Response(null, { status }));
+    },
     clock,
   );
   await assert.rejects(surviving.deleteAbandonedObject(object), /absence/);
