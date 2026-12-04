@@ -2676,11 +2676,7 @@ void test(
               },
             },
           );
-          assert.equal(
-            event.response.status,
-            201,
-            JSON.stringify(event.error),
-          );
+          assert.equal(event.response.status, 201, JSON.stringify(event.error));
           const completedActivity = await client.POST(
             '/api/v1/study-sessions/{studyId}/activities/{activityId}/completion',
             {
