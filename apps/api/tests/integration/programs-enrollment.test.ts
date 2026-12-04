@@ -979,7 +979,9 @@ void test(
       });
       assert.ok([403, 404].includes(bypass.response.status));
       assert.equal(
-        read(`SELECT count(*) FROM assets WHERE storage_key='${privateStorageKey}'`),
+        read(
+          `SELECT count(*) FROM assets WHERE storage_key='${privateStorageKey}'`,
+        ),
         '1',
       );
       const rights = await client.POST('/api/v1/curriculum/rights', {

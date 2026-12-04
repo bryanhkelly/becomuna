@@ -743,7 +743,7 @@
         ]
       },
       "evidence": {
-        "contains": "documentVersionIds: [IDS.documentVersion]"
+        "contains": "documentVersionIds: [uploadedVersionId]"
       }
     },
     {
