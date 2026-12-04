@@ -47,3 +47,27 @@ Proposed address observations, geographic namespaces, retention,
 disclosure intents, calendar recurrence/bindings and processing-job
 models require the agreed foundation/model review. Do not migrate
 speculative structures merely to declare all six capabilities complete.
+
+## Executed isolated evidence
+
+The acceptance database on non-primary branch br-cool-salad-begljlym
+recorded the exact frozen 0032 artifact checksum and ledger entry.
+For candidate verification, a new dedicated database
+`becomuna_test_shared_migration_0033` was created on that branch. The
+0032 compiled artifact (blob 66da280fe2a1e15bddb4eab91a56a23ef2dca5ca)
+was loaded in 3,366 statements. The server independently verified SHA-256
+37ad9bb7f886c75cb7c0f76d3bd1980b17ab693ca97312fa2da83f4ccbc26ef9
+of the proposed forward artifact, then executed all 17 forward statements
+in one transaction. All 59 combined acceptance statements passed:
+three initial authorized matches, six-kind ranked search, restricted
+actor denial, keyset pagination, three valid site assignments and
+rejected invalid intervals/version, and one private derivative lineage
+with rejected unauthorized/incorrect input. Only synthetic fixtures
+were used. The connector transaction retained the fixtures in this
+separate disposable database; the canonical scenario rolls them back.
+No 0033 ledger row was fabricated for the compiled-schema test target.
+The full migration-runner and fresh/upgrade equivalence gate remains CI.
+
+First PR verification failed at Prettier on the migration-equivalence
+script; the formatting correction is included with this evidence.
+The primary database remains unchanged at 0022.

@@ -312,7 +312,9 @@ if (
   sharedBaseline !== sharedCatalog(upgraded) ||
   sharedBaseline !== sharedCatalog(compiled)
 ) {
-  throw new Error('Shared foundation fresh, upgrade and compiled catalogs differ.');
+  throw new Error(
+    'Shared foundation fresh, upgrade and compiled catalogs differ.',
+  );
 }
 
 const freshCatalog = catalog(fresh);
