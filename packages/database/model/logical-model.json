@@ -13022,7 +13022,10 @@
             "delivered",
             "failed",
             "suppressed",
-            "bounced"
+            "bounced",
+            "accepted",
+            "unconfirmed",
+            "complained"
           ]
         },
         {
@@ -13042,7 +13045,7 @@
         {
           "name": "campaign_deliveries_state_allowed",
           "kind": "check",
-          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced')"
+          "expression": "state IN ('queued', 'sent', 'delivered', 'failed', 'suppressed', 'bounced', 'accepted', 'unconfirmed', 'complained')"
         }
       ]
     },

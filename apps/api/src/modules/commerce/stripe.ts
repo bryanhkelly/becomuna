@@ -1,0 +1,216 @@
+import { z } from 'zod';
+import { uuidPattern } from '../../foundation/http.js';
+import {
+  PaymentProviderError,
+  type CheckoutRequest,
+  type PaymentProvider,
+  type RefundRequest,
+} from './payment-provider.js';
+
+const id = z.string().regex(/^[A-Za-z0-9_]{1,255}$/);
+const amount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const currency = z.string().regex(/^[a-z]{3}$/);
+const keyPattern = /^[A-Za-z0-9._:/-]{8,128}$/;
+
+const checkoutSchema = z.object({
+  id,
+  url: z.string().url(),
+  client_reference_id: z.string(),
+  amount_total: amount,
+  currency,
+});
+
+const paymentSchema = z.object({
+  id,
+  amount: amount,
+  amount_received: amount,
+  currency,
+  status: z.string(),
+  metadata: z.object({ becomuna_order_id: z.string().uuid() }),
+});
+
+const refundSchema = z.object({
+  id,
+  amount: amount,
+  currency,
+  payment_intent: id,
+  status: z.enum([
+    'pending',
+    'requires_action',
+    'succeeded',
+    'failed',
+    'canceled',
+  ]),
+  metadata: z.object({ becomuna_refund_id: z.string().uuid() }),
+});
+
+function httpsUrl(value: string): URL {
+  const url = new URL(value);
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    throw new PaymentProviderError('invalid');
+  }
+  return url;
+}
+
+function validAmount(value: number): boolean {
+  return amount.safeParse(value).success && value > 0;
+}
+
+/** All amounts and return destinations must originate from authorized owners. */
+export function createStripeProvider(
+  config: { apiKey: string; successUrl: string; cancelUrl: string },
+  request: typeof fetch = fetch,
+): PaymentProvider {
+  const { apiKey } = config;
+  if (!/^(sk|rk)_(test|live)_[A-Za-z0-9_]+$/.test(apiKey)) {
+    throw new Error('Payment provider configuration is invalid');
+  }
+  const successUrl = httpsUrl(config.successUrl).href;
+  const cancelUrl = httpsUrl(config.cancelUrl).href;
+
+  async function call(
+    path: string,
+    form?: URLSearchParams,
+    key?: string,
+  ): Promise<unknown> {
+    try {
+      const response = await request('https://api.stripe.com/v1/' + path, {
+        method: form ? 'POST' : 'GET',
+        redirect: 'error',
+        signal: AbortSignal.timeout(30_000),
+        headers: {
+          Authorization: 'Bearer ' + apiKey,
+          ...(form
+            ? { 'Content-Type': 'application/x-www-form-urlencoded' }
+            : {}),
+          ...(key ? { 'Idempotency-Key': key } : {}),
+        },
+        ...(form ? { body: form } : {}),
+      });
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        const uncertain =
+          response.status >= 500 || [408, 409, 429].includes(response.status);
+        throw new PaymentProviderError(uncertain ? 'unconfirmed' : 'rejected');
+      }
+      return (await response.json()) as unknown;
+    } catch (error) {
+      if (error instanceof PaymentProviderError) throw error;
+      throw new PaymentProviderError('unconfirmed');
+    }
+  }
+
+  return {
+    name: 'stripe',
+    async createCheckout(input: Readonly<CheckoutRequest>) {
+      if (
+        !uuidPattern.test(input.orderId) ||
+        !validAmount(input.amountMinor) ||
+        !currency.safeParse(input.currency).success ||
+        !input.description.trim() ||
+        input.description.length > 255 ||
+        !keyPattern.test(input.idempotencyKey)
+      ) {
+        throw new PaymentProviderError('invalid');
+      }
+      const form = new URLSearchParams({
+        mode: 'payment',
+        success_url: successUrl,
+        cancel_url: cancelUrl,
+        client_reference_id: input.orderId,
+        'payment_intent_data[metadata][becomuna_order_id]': input.orderId,
+        'line_items[0][price_data][currency]': input.currency,
+        'line_items[0][price_data][unit_amount]': String(input.amountMinor),
+        'line_items[0][price_data][product_data][name]': input.description,
+        'line_items[0][quantity]': '1',
+      });
+      const result = checkoutSchema.safeParse(
+        await call('checkout/sessions', form, input.idempotencyKey),
+      );
+      if (!result.success) throw new PaymentProviderError('unconfirmed');
+      const value = result.data;
+      const url = httpsUrl(value.url);
+      if (
+        !value.id.startsWith('cs_') ||
+        url.hostname !== 'checkout.stripe.com' ||
+        url.port ||
+        value.client_reference_id !== input.orderId ||
+        value.amount_total !== input.amountMinor ||
+        value.currency !== input.currency
+      ) {
+        throw new PaymentProviderError('unconfirmed');
+      }
+      return { provider: 'stripe', reference: value.id, url: value.url };
+    },
+    async readPayment(reference: string) {
+      if (!id.safeParse(reference).success || !reference.startsWith('pi_')) {
+        throw new PaymentProviderError('invalid');
+      }
+      const result = paymentSchema.safeParse(
+        await call('payment_intents/' + reference),
+      );
+      if (!result.success || result.data.id !== reference) {
+        throw new PaymentProviderError('unconfirmed');
+      }
+      const value = result.data;
+      const state =
+        value.status === 'succeeded'
+          ? 'succeeded'
+          : value.status === 'canceled'
+            ? 'cancelled'
+            : 'pending';
+      return {
+        provider: 'stripe',
+        reference: value.id,
+        orderId: value.metadata.becomuna_order_id,
+        amountMinor: value.amount_received,
+        currency: value.currency,
+        state,
+      };
+    },
+    async createRefund(input: Readonly<RefundRequest>) {
+      if (
+        !uuidPattern.test(input.refundId) ||
+        !id.safeParse(input.paymentReference).success ||
+        !input.paymentReference.startsWith('pi_') ||
+        !validAmount(input.amountMinor) ||
+        !keyPattern.test(input.idempotencyKey)
+      ) {
+        throw new PaymentProviderError('invalid');
+      }
+      const form = new URLSearchParams({
+        payment_intent: input.paymentReference,
+        amount: String(input.amountMinor),
+        'metadata[becomuna_refund_id]': input.refundId,
+      });
+      const result = refundSchema.safeParse(
+        await call('refunds', form, input.idempotencyKey),
+      );
+      if (!result.success) throw new PaymentProviderError('unconfirmed');
+      const value = result.data;
+      if (
+        !value.id.startsWith('re_') ||
+        value.payment_intent !== input.paymentReference ||
+        value.amount !== input.amountMinor ||
+        value.metadata.becomuna_refund_id !== input.refundId
+      ) {
+        throw new PaymentProviderError('unconfirmed');
+      }
+      const state =
+        value.status === 'canceled'
+          ? 'cancelled'
+          : value.status === 'requires_action'
+            ? 'pending'
+            : value.status;
+      return {
+        provider: 'stripe',
+        reference: value.id,
+        refundId: input.refundId,
+        paymentReference: value.payment_intent,
+        amountMinor: value.amount,
+        currency: value.currency,
+        state,
+      };
+    },
+  };
+}

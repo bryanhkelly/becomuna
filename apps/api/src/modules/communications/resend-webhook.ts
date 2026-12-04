@@ -1,5 +1,11 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
 import { uuidPattern } from '../../foundation/http.js';
+import {
+  equalDigest,
+  freshWebhookTimestamp,
+  parseWebhookBody,
+  signedBodyDigest,
+  webhookObject,
+} from '../../foundation/webhooks.js';
 import type { EmailDeliveryEvent } from './email-provider.js';
 
 const maxBytes = 64 * 1024;
@@ -11,12 +17,6 @@ const stateByType = new Map<string, EmailDeliveryEvent['state']>([
   ['email.failed', 'failed'],
   ['email.suppressed', 'suppressed'],
 ]);
-
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
 
 function validId(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -39,27 +39,20 @@ export function readResendWebhook(
     !/^whsec_[A-Za-z0-9+/=]+$/.test(secret) ||
     !validId(id) ||
     !timestamp ||
-    !/^\d{10}$/.test(timestamp) ||
     !signatures ||
     signatures.length > 2048 ||
-    !Number.isFinite(now) ||
-    Math.abs(Math.floor(now / 1000) - Number(timestamp)) > 300
+    !freshWebhookTimestamp(timestamp, now)
   ) {
     throw new Error('Email webhook authentication failed');
   }
   const key = Buffer.from(secret.slice(6), 'base64');
-  const expected = createHmac('sha256', key)
-    .update(id + '.' + timestamp + '.')
-    .update(body)
-    .digest();
+  const expected = signedBodyDigest(key, id + '.' + timestamp + '.', body);
   if (
     key.length < 16 ||
     !signatures.split(/\s+/).some((part) => {
       if (!/^v1,[A-Za-z0-9+/=]+$/.test(part)) return false;
       const actual = Buffer.from(part.slice(3), 'base64');
-      return (
-        actual.length === expected.length && timingSafeEqual(actual, expected)
-      );
+      return equalDigest(expected, actual);
     })
   ) {
     throw new Error('Email webhook authentication failed');
@@ -67,17 +60,15 @@ export function readResendWebhook(
 
   let event: Record<string, unknown> | undefined;
   try {
-    event = record(
-      JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)),
-    );
+    event = parseWebhookBody(body);
   } catch {
     throw new Error('Email webhook payload is invalid');
   }
   const type = event?.['type'];
   const state = typeof type === 'string' ? stateByType.get(type) : undefined;
   if (!state) return undefined;
-  const data = record(event?.['data']);
-  const deliveryId = record(data?.['tags'])?.['becomuna_delivery_id'];
+  const data = webhookObject(event?.['data']);
+  const deliveryId = webhookObject(data?.['tags'])?.['becomuna_delivery_id'];
   const reference = data?.['email_id'];
   const occurredAt = event?.['created_at'];
   if (
