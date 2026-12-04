@@ -64,3 +64,25 @@ CREATE UNIQUE INDEX ws09a_one_capture_root ON public.metric_observations(capture
 DO $$ DECLARE c uuid; BEGIN FOR c IN SELECT id FROM public.metric_observations WHERE capture_contract='ws09a-v1' LOOP PERFORM becomuna_reporting.assert_capture_pin_count(c); END LOOP; END $$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+
+-- Enforce compatible correction identity even for direct inserts.
+CREATE FUNCTION becomuna_reporting.check_capture_predecessor() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE p public.metric_observations%ROWTYPE;
+BEGIN
+ IF NEW.supersedes_id IS NULL THEN RETURN NEW; END IF;
+ SELECT * INTO STRICT p FROM public.metric_observations WHERE id=NEW.supersedes_id;
+ IF p.capture_contract IS DISTINCT FROM NEW.capture_contract
+ OR p.capture_owner_id IS DISTINCT FROM NEW.capture_owner_id
+ OR p.scope_id IS DISTINCT FROM NEW.scope_id
+ OR p.metric_version_id IS DISTINCT FROM NEW.metric_version_id
+ OR p.period_start IS DISTINCT FROM NEW.period_start
+ OR p.period_end IS DISTINCT FROM NEW.period_end
+ OR p.capture_currency IS DISTINCT FROM NEW.capture_currency THEN
+  RAISE EXCEPTION 'incompatible reporting capture predecessor' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+
+CREATE TRIGGER ws09a_check_predecessor BEFORE INSERT ON public.metric_observations FOR EACH ROW WHEN (NEW.capture_contract='ws09a-v1') EXECUTE FUNCTION becomuna_reporting.check_capture_predecessor();
+
+REVOKE ALL ON FUNCTION becomuna_reporting.check_capture_predecessor() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
