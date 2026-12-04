@@ -30254,7 +30254,7 @@ CREATE FUNCTION becomuna_auth.register_external_resource(
   p_owner uuid,p_resource uuid,p_version uuid,p_provider text,p_kind text,
   p_key text,p_url text,p_access_envelope text,p_resolution text
 ) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path=public,pg_temp AS $
+SET search_path=public,pg_temp AS $$
 DECLARE
   v_actor uuid := becomuna_auth.actor();
   v_existing public.external_resources%ROWTYPE;
@@ -30291,12 +30291,12 @@ BEGIN
     VALUES(gen_random_uuid(),v_actor,'resource.registered','external_resource',p_resource,clock_timestamp(),
       jsonb_build_object('ownerId',p_owner,'versionId',p_version,'provider',p_provider,'kind',p_kind));
   RETURN p_resource;
-END $;
+END $$;
 
 CREATE FUNCTION becomuna_auth.read_external_resource(
   p_owner uuid,p_resource uuid
 ) RETURNS TABLE(id uuid,provider text,resource_kind text,external_key text,version_id uuid,revision integer,canonical_url text,resolution_state text,access_kind text)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
   IF becomuna_auth.actor() IS NULL OR NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
     RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='42501';
@@ -30305,11 +30305,11 @@ BEGIN
   FROM public.external_resources r JOIN public.external_resource_versions v ON v.resource_id=r.id
   WHERE r.owner_id=p_owner AND r.id=p_resource
   ORDER BY v.revision DESC LIMIT 1;
-END $;
+END $$;
 
 CREATE FUNCTION becomuna_auth.register_virtual_meeting(
   p_owner uuid,p_resource uuid,p_meeting uuid
-) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid := becomuna_auth.actor(); v_row public.virtual_meetings%ROWTYPE;
 BEGIN
   IF v_actor IS NULL OR NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
@@ -30330,11 +30330,11 @@ BEGIN
   INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details)
     VALUES(gen_random_uuid(),v_actor,'meeting.registered','virtual_meeting',p_meeting,clock_timestamp(),jsonb_build_object('resourceId',p_resource));
   RETURN p_meeting;
-END $;
+END $$;
 
 CREATE FUNCTION becomuna_auth.attach_event_virtual_meeting(
   p_owner uuid,p_event uuid,p_meeting uuid,p_version uuid,p_association uuid,p_grant uuid DEFAULT NULL
-) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
   v_actor uuid := becomuna_auth.actor();
   v_meeting public.virtual_meetings%ROWTYPE;
@@ -30376,7 +30376,7 @@ BEGIN
     VALUES(gen_random_uuid(),v_actor,'meeting.attached','calendar_event',p_event,v_now,
       jsonb_build_object('meetingId',p_meeting,'associationId',p_association,'versionId',p_version));
   RETURN p_association;
-END $;
+END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.register_external_resource(uuid,uuid,uuid,text,text,text,text,text,text),
   becomuna_auth.read_external_resource(uuid,uuid),
