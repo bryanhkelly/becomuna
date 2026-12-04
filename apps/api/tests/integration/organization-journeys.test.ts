@@ -636,6 +636,29 @@ void test(
           ),
           false,
         );
+        const secondPage = await client.GET(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { limit: 99, cursor: firstPage.data!.nextCursor! },
+            },
+          },
+        );
+        assert.equal(secondPage.response.status, 200);
+        const firstIds = new Set(
+          firstPage.data?.items.map((row) => text(row, 'assignmentId')),
+        );
+        assert.ok(
+          secondPage.data?.items.every(
+            (row) => !firstIds.has(text(row, 'assignmentId')),
+          ),
+        );
+        assert.ok(
+          secondPage.data?.items.some(
+            (row) => text(row, 'assignmentId') === IDS.teacherAssignment,
+          ),
+        );
         const wrongOrganization = await client.POST(
           '/api/v1/role-assignments/{assignmentId}/revocation',
           {
@@ -644,6 +667,13 @@ void test(
           },
         );
         assert.equal(wrongOrganization.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT revoked_at IS NULL FROM role_assignments WHERE id = '${IDS.teacherAssignment}'`,
+          ).trim(),
+          't',
+        );
         const revoked = await client.POST(
           '/api/v1/role-assignments/{assignmentId}/revocation',
           {
@@ -652,6 +682,15 @@ void test(
           },
         );
         assert.equal(revoked.response.status, 200);
+        const replay = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          {
+            params: { path: { assignmentId: IDS.teacherAssignment } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        assert.equal(replay.response.status, 200);
+        assert.deepEqual(replay.data, revoked.data);
         psql(
           DATABASE,
           `DELETE FROM role_assignments
