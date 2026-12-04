@@ -4,9 +4,10 @@ import test from 'node:test';
 import {
   createBecomunaClient,
   discoverWorkspace,
+  exportCalendar,
+  exportClassCalendar,
   projectQuestionnaire,
 } from '../../../packages/sdk/src/index.js';
-import { exportCalendar } from '../src/foundation/calendar-interchange.js';
 import { projectConsentStatus } from '../src/foundation/consent-privacy.js';
 import {
   createCensusGeocoder,
@@ -338,4 +339,49 @@ void test('FFmpeg produces a bounded digest-pinned image derivative', async () =
     result.sha256,
     createHash('sha256').update(result.bytes).digest('hex'),
   );
+});
+
+void test('Class calendar uses authorized schedule and fails on a denied page', async () => {
+  const row = {
+    id,
+    state: 'scheduled',
+    title: 'Class session',
+    startsAt: '2026-03-08T09:30:00Z',
+    endsAt: '2026-03-08T10:30:00Z',
+    actualStart: null,
+    actualEnd: null,
+    deliveryMode: 'online_live',
+  };
+  let denyNextPage = false;
+  const options = {
+    baseUrl: 'https://example.org',
+    accessToken: () => 'synthetic',
+    fetch: (input: RequestInfo | URL) => {
+      const request = input instanceof Request ? input : new Request(input);
+      const url = new URL(request.url);
+      assert.equal(url.pathname, '/api/v1/classes/' + id + '/schedule');
+      assert.equal(request.headers.get('authorization'), 'Bearer synthetic');
+      assert.equal(request.headers.get('x-becomuna-organization'), other);
+      if (url.searchParams.has('cursor')) {
+        return Promise.resolve(
+          denyNextPage
+            ? Response.json({}, { status: 403 })
+            : Response.json({ items: [], nextCursor: null }),
+        );
+      }
+      return Promise.resolve(
+        Response.json({ items: [row], nextCursor: 'next' }),
+      );
+    },
+  };
+  const query = { classId: id, organizationId: other };
+  const result = await exportClassCalendar(options, query);
+  assert.equal(result.contentType, 'text/calendar');
+  assert.equal(result.occurrenceCount, 1);
+  assert.ok(result.content.includes('SUMMARY:Class session'));
+  assert.ok(result.content.includes('UID:' + id + '@becomuna'));
+  denyNextPage = true;
+  await assert.rejects(exportClassCalendar(options, query), {
+    message: 'Calendar export unavailable',
+  });
 });

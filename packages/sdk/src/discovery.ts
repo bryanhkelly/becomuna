@@ -200,10 +200,7 @@ export async function discoverWorkspace(
         break;
       }
       for (const hit of page.items) {
-        if (
-          kind === 'person' ||
-          relevance(hit.title, normalizedQuery) > 0
-        ) {
+        if (kind === 'person' || relevance(hit.title, normalizedQuery) > 0) {
           candidates.set(hit.id, hit);
         }
       }
