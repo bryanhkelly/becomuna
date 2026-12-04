@@ -887,11 +887,7 @@
         "listLearnerAssignmentFiles",
         "createLearnerAssignmentFileDownload"
       ],
-      "dependency_ids": [
-        "AUTH-01",
-        "AUTH-05",
-        "REL-01"
-      ],
+      "dependency_ids": ["AUTH-01", "AUTH-05", "REL-01"],
       "consumers": [
         "apps/api/src/modules/learning/repository.ts",
         "apps/api/src/app.ts"
