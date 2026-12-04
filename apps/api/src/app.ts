@@ -29,7 +29,7 @@ import { registerLearningRoutes } from './modules/learning/routes.js';
 import { registerFileUploadRoutes } from './modules/files/routes.js';
 import { loadFileStorage } from './modules/files/configuration.js';
 import type { FileScanner } from './modules/files/quarantine.js';
-import type { createR2Storage } from './modules/files/storage.js';
+import type { FileStorage } from './modules/files/storage.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
@@ -79,7 +79,7 @@ const errorSchema = {
 export interface AppOverrides {
   database?: Database;
   verifier?: IdentityVerifier;
-  fileStorage?: ReturnType<typeof createR2Storage>;
+  fileStorage?: FileStorage;
   fileScanner?: FileScanner;
 }
 
