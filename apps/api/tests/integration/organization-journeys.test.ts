@@ -1290,6 +1290,90 @@ void test(
           (named.data?.items ?? []).map((row) => text(row, 'personId')),
           [northTeacher],
         );
+        // DATA-02: deterministic filtered pages preserve registrar scope.
+        const query = { roleCode: 'registrar', limit: 1 };
+        const westRegistrars = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: { path: { organizationId: IDS.org }, query },
+          },
+        );
+        assert.equal(westRegistrars.response.status, 200);
+        const expected = (westPeople.data?.items ?? [])
+          .filter((row) => row.roleCode === 'registrar')
+          .map((row) => row.assignmentId);
+        assert.ok(expected.length > 0);
+        const seen: string[] = [];
+        let page = westRegistrars;
+        for (let index = 0; index <= expected.length; index++) {
+          assert.equal(page.response.status, 200);
+          const data = page.data;
+          assert.ok(data);
+          assert.ok(data.items.length <= 1);
+          for (const row of data.items) {
+            assert.equal(row.roleCode, 'registrar');
+            assert.notEqual(row.personId, IDS.eastRegistrar);
+            assert.equal(seen.includes(row.assignmentId), false);
+            seen.push(row.assignmentId);
+          }
+          if (!data.nextCursor) break;
+          page = await client.GET(
+            '/api/v1/organizations/{organizationId}/people',
+            {
+              params: {
+                path: { organizationId: IDS.org },
+                query: { ...query, cursor: data.nextCursor },
+              },
+            },
+          );
+        }
+        assert.equal(page.data?.nextCursor, null);
+        assert.deepEqual(seen, expected);
+        assert.deepEqual(seen, [...seen].sort());
+        const lowerCaseName = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { name: 'tess', roleCode: 'teacher', limit: 1 },
+            },
+          },
+        );
+        assert.equal(lowerCaseName.response.status, 200);
+        assert.deepEqual(lowerCaseName.data, named.data);
+        const mismatchedRole = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { name: 'Tess', roleCode: 'registrar' },
+            },
+          },
+        );
+        assert.equal(mismatchedRole.response.status, 200);
+        assert.deepEqual(mismatchedRole.data, { items: [], nextCursor: null });
+        const foreignName = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { name: 'Eden', roleCode: 'registrar' },
+            },
+          },
+        );
+        assert.equal(foreignName.response.status, 200);
+        assert.deepEqual(foreignName.data, { items: [], nextCursor: null });
+        const invalidCursor = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { cursor: 'invalid', roleCode: 'registrar' },
+            },
+          },
+        );
+        assert.equal(invalidCursor.response.status, 400);
+
 
         await signIn('staff-a');
         assert.equal(
