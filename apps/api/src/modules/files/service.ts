@@ -92,11 +92,7 @@ export function createFileUploadService(
           requireOperationWorkspace(principal, operationId);
           const organizationId = principal.workspace.organizationId;
           if (!organizationId) {
-            throw new ApiError(
-              404,
-              'not_found',
-              'The resource was not found.',
-            );
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
           const uploadId = deterministicId([
             'file-upload',
