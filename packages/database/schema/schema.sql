@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: d37c06d4a19640e54ea7e0a29e61c59e8e8b9368866d8d50765d513efc9e9843
+-- SHA256: f34067159621ee612d6690f5e2e55b67d6fe54fd0b5e0d45ba29c67e2df31575
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -2963,6 +2963,7 @@ CREATE TABLE "external_resource_versions" (
   "scheduled_end" timestamptz,
   "resolved_by" uuid NOT NULL,
   "resolved_at" timestamptz NOT NULL,
+  "access_fingerprint" text,
   CONSTRAINT "external_resource_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "external_resource_versions_resource_id_revision_key" UNIQUE ("resource_id", "revision"),
   CONSTRAINT "external_resource_versions_resource_id_id_key" UNIQUE ("resource_id", "id"),
@@ -2975,6 +2976,7 @@ CREATE TABLE "external_resource_versions" (
   CONSTRAINT "external_resource_versions_schedule_check" CHECK (scheduled_end IS NULL OR (scheduled_start IS NOT NULL AND scheduled_end > scheduled_start)),
   CONSTRAINT "external_resource_versions_title_check" CHECK (title IS NULL OR length(title) <= 300),
   CONSTRAINT "external_resource_versions_description_check" CHECK (description IS NULL OR length(description) <= 4000),
+  CONSTRAINT "external_resource_versions_fingerprint_check" CHECK ((access_envelope IS NULL AND access_fingerprint IS NULL) OR (access_envelope IS NOT NULL AND access_fingerprint IS NOT NULL AND access_fingerprint ~ '^[0-9a-f]{64}$')),
   CONSTRAINT "external_resource_versions_resource_id_fkey" FOREIGN KEY ("resource_id") REFERENCES "external_resources" ("id"),
   CONSTRAINT "external_resource_versions_resolved_by_fkey" FOREIGN KEY ("resolved_by") REFERENCES "persons" ("id")
 );
@@ -30617,10 +30619,77 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.register_external_resource(uuid,text,uui
   becomuna_auth.attach_event_virtual_meeting(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid)
   TO becomuna_app;
 
--- forward/0033-operational-closure.sql
--- UNALLOCATED V1 closure forward candidate, generated from model-delta.json.
+-- forward/0033-protected-resource-access.sql
+-- Protected access is version-bound. Reject preexisting envelopes without
+-- verified fingerprints; never fabricate replay evidence or discard secrets.
+ALTER TABLE public.external_resource_versions ADD COLUMN IF NOT EXISTS access_fingerprint text;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.external_resource_versions'::regclass
+      AND conname='external_resource_versions_fingerprint_check'
+  ) THEN
+    ALTER TABLE public.external_resource_versions
+      ADD CONSTRAINT external_resource_versions_fingerprint_check CHECK ((access_envelope IS NULL AND access_fingerprint IS NULL) OR (access_envelope IS NOT NULL AND access_fingerprint IS NOT NULL AND access_fingerprint ~ '^[0-9a-f]{64}$'));
+  END IF;
+END $$;
 
--- Do not place in forward/ until serial owner assigns migration version.
+DROP FUNCTION becomuna_auth.register_external_resource(uuid,text,uuid,uuid,uuid,text,text,text,text,text,text);
+CREATE FUNCTION becomuna_auth.register_external_resource(
+  p_session uuid,p_digest text,p_owner uuid,p_resource uuid,p_version uuid,p_provider text,p_kind text,
+  p_key text,p_url text,p_access_envelope text,p_resolution text,p_fingerprint text
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_existing public.external_resources%ROWTYPE;
+  v_version public.external_resource_versions%ROWTYPE;
+BEGIN
+  IF v_actor IS NULL OR NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='42501';
+  END IF;
+  IF p_resolution NOT IN ('recognized','unclassified') THEN
+    RAISE EXCEPTION 'Initial resolution is recognition only' USING ERRCODE='23514';
+  END IF;
+  IF (p_access_envelope IS NULL) <> (p_fingerprint IS NULL)
+    OR (p_fingerprint IS NOT NULL AND p_fingerprint !~ '^[0-9a-f]{64}$') THEN
+    RAISE EXCEPTION 'Protected resource access is invalid' USING ERRCODE='23514';
+  END IF;
+  PERFORM 1 FROM public.organizations WHERE id=p_owner AND status='active' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='42501'; END IF;
+  SELECT * INTO v_existing FROM public.external_resources WHERE id=p_resource;
+  IF FOUND THEN
+    IF v_existing.owner_id IS DISTINCT FROM p_owner OR v_existing.provider IS DISTINCT FROM p_provider
+      OR v_existing.resource_kind IS DISTINCT FROM p_kind OR v_existing.external_key IS DISTINCT FROM p_key
+      OR v_existing.created_by IS DISTINCT FROM v_actor THEN
+      RAISE EXCEPTION 'Resource replay conflict' USING ERRCODE='23505';
+    END IF;
+    SELECT * INTO v_version FROM public.external_resource_versions WHERE id=p_version AND resource_id=p_resource AND revision=1;
+    IF NOT FOUND OR v_version.canonical_url IS DISTINCT FROM p_url
+      OR v_version.access_fingerprint IS DISTINCT FROM p_fingerprint
+      OR v_version.resolution_state IS DISTINCT FROM p_resolution THEN
+      RAISE EXCEPTION 'Resource replay conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN p_resource;
+  END IF;
+  INSERT INTO public.external_resources(id,owner_id,provider,resource_kind,external_key,created_by,state)
+    VALUES(p_resource,p_owner,p_provider,p_kind,p_key,v_actor,'active');
+  INSERT INTO public.external_resource_versions(id,resource_id,revision,canonical_url,access_envelope,resolution_state,access_kind,resolved_by,resolved_at,access_fingerprint)
+    VALUES(p_version,p_resource,1,p_url,p_access_envelope,p_resolution,'unknown',v_actor,clock_timestamp(),p_fingerprint);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'resource.registered','external_resource',p_resource,clock_timestamp(),
+      jsonb_build_object('ownerId',p_owner,'versionId',p_version,'provider',p_provider,'kind',p_kind));
+  RETURN p_resource;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.register_external_resource(uuid,text,uuid,uuid,uuid,text,text,text,text,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.register_external_resource(uuid,text,uuid,uuid,uuid,text,text,text,text,text,text,text) TO becomuna_app;
+
+-- forward/0034-operational-closure.sql
+-- 0034 operational closure: canonical structural definitions and behavioral integrity.
+
+-- Apply through the existing migration runner after integration acceptance.
 
 -- Exact structure names match compiler conventions. On fresh compiled schema, existing structural objects are skipped.
 
@@ -31798,7 +31867,7 @@ DECLARE v_current public.campaign_deliveries%ROWTYPE; v_started jsonb; v_prior j
   v_payload jsonb; v_retry_after timestamptz; v_first timestamptz;
 BEGIN
   IF p_state IS NULL OR p_state NOT IN ('accepted','rejected','unconfirmed')
-    OR p_retryable IS NULL OR (p_state='accepted' AND (p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}$'))
+    OR p_retryable IS NULL OR (p_state='accepted' AND (p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}))
     OR (p_state<>'accepted' AND p_reference IS NOT NULL) THEN
     RAISE EXCEPTION 'Invalid dispatch outcome' USING ERRCODE='22023';
   END IF;
@@ -31860,9 +31929,9 @@ DECLARE
   v_first timestamptz; v_owner uuid; v_address text;
   v_payload jsonb; v_next text;
 BEGIN
-  IF p_delivery IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}$'
-    OR p_event IS NULL OR p_event !~ '^[A-Za-z0-9_-]{1,128}$'
-    OR p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}$'
+  IF p_delivery IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}
+    OR p_event IS NULL OR p_event !~ '^[A-Za-z0-9_-]{1,128}
+    OR p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}
     OR p_occurred IS NULL OR NOT isfinite(p_occurred)
     OR p_occurred>clock_timestamp()+interval '5 minutes'
     OR p_state IS NULL OR p_state NOT IN ('accepted','sent','delivered','bounced','complained','failed','suppressed') THEN
@@ -32047,7 +32116,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.revoke_enrollment_consent(
 ) RETURNS TABLE (
   consent_id uuid, prior_consent_id uuid, subject_id uuid, decision text, is_current boolean
 )
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
 #variable_conflict use_column
 DECLARE
   actor_id uuid;
@@ -32112,7 +32181,7 @@ BEGIN
     now(), true, prior.id, NULL, prior.consent_scope_id
   );
   RETURN QUERY SELECT p_consent, prior.id, prior.subject_id, 'revoked'::text, true;
-END $$;
+END $;
 REVOKE ALL ON FUNCTION becomuna_auth.revoke_enrollment_consent(uuid,text,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.revoke_enrollment_consent(uuid,text,uuid,uuid) TO becomuna_app;
 

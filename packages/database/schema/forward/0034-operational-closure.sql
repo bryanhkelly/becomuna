@@ -1,6 +1,6 @@
--- UNALLOCATED V1 closure forward candidate, generated from model-delta.json.
+-- 0034 operational closure: canonical structural definitions and behavioral integrity.
 
--- Do not place in forward/ until serial owner assigns migration version.
+-- Apply through the existing migration runner after integration acceptance.
 
 -- Exact structure names match compiler conventions. On fresh compiled schema, existing structural objects are skipped.
 

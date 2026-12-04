@@ -320,14 +320,24 @@
       "skippedMessage": "skipped 0032-external-resources-meetings; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0033-operational-closure",
-      "sql": "0033-operational-closure.sql",
-      "modelSha256": "d37c06d4a19640e54ea7e0a29e61c59e8e8b9368866d8d50765d513efc9e9843",
-      "schemaSha256": "023298b8f74726d24efd0701e89a409eb0c6f3590ac2617bba55f6f416a067cd",
-      "artifact": "../forward/0033-operational-closure.sql",
+      "version": "0033-protected-resource-access",
+      "sql": "0033-protected-resource-access.sql",
+      "modelSha256": "75f3895c54e17b73d4185f65d0ac1c938f42dbcbddadedeaf1acdc7f0d4684b0",
+      "schemaSha256": "6c843763a33e52fcda56778aed71ca90005670ed2520a92485117c1b489e6074",
+      "artifact": "../forward/0033-protected-resource-access.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0033-operational-closure and recorded its artifact checksum",
-      "skippedMessage": "skipped 0033-operational-closure; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0033-protected-resource-access and recorded its artifact checksum",
+      "skippedMessage": "skipped 0033-protected-resource-access; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0034-operational-closure",
+      "sql": "0034-operational-closure.sql",
+      "modelSha256": "f34067159621ee612d6690f5e2e55b67d6fe54fd0b5e0d45ba29c67e2df31575",
+      "schemaSha256": "58e93c84a2840efa1f343366f6e19678b5f1a60273547e1f7b8dadfea9114ecd",
+      "artifact": "../forward/0034-operational-closure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0034-operational-closure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0034-operational-closure; recorded checksum matches the forward artifact"
     }
   ]
 }

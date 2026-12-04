@@ -70,6 +70,10 @@ Review shared draft/review/approve/publish/withdraw and immutable version pins a
 
 Keep one exact money, currency, allocation, balance, entitlement and correction/reconciliation mechanism. Align purchase and price pins, invoice/settlement/refunds, benefit reservations/consumption, sponsorship, licenses and professional earnings. Do not create a reporting ledger or infer paid settlement from request data. Verify immutable ledger lineage, cap races, replay, authorized finance scopes and free enrollment independence.
 
+### URL, navigation and distribution services
+
+Complete the retained [URL and distribution alignment](04-URL-NAVIGATION-DISTRIBUTION.md) gates before Phase 04 acceptance. Coordinate external resource persistence with the existing serial candidate; restore Go Links as a shared managed capability and retain canonical UUIDs behind human-facing URL representations. No screen wiring or reporting implementation.
+
 ### Search, filtering and relationships
 
 Verify DATA-02 across real list consumers, stable deterministic pages and documented supported filters/sorts. Activate DATA-05 search only for demonstrated directory/catalog/administration needs with bounded queries, tenant-aware authorization and actual consumers. Reuse DATA-06 tagging and DATA-07 formal affiliations/relationships. No generalized arbitrary graph query or search index before a demonstrated need. Defer PLAT-06 geography to WS-09.
