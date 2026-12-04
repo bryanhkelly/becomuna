@@ -81,6 +81,51 @@ export function campaignDetail(
   );
 }
 
+export interface CampaignMessageRow extends QueryResultRow {
+  id: string;
+  revision: number;
+  subject: string;
+  body_text: string;
+  published_at: Date | null;
+}
+
+export function appendCampaignMessage(
+  sql: Sql,
+  input: {
+    organizationId: string;
+    campaignId: string;
+    id: string;
+    revision: number;
+    subject: string;
+    bodyText: string;
+  },
+) {
+  return sql.query<CampaignMessageRow>(
+    `SELECT id, revision, subject, body_text, published_at
+       FROM becomuna_auth.append_campaign_message_version($1,$2,$3,$4,$5,$6)`,
+    [
+      input.organizationId,
+      input.campaignId,
+      input.id,
+      input.revision,
+      input.subject,
+      input.bodyText,
+    ],
+  );
+}
+
+export function readCampaignMessage(
+  sql: Sql,
+  organizationId: string,
+  campaignId: string,
+) {
+  return sql.query<CampaignMessageRow>(
+    `SELECT id, revision, subject, body_text, published_at
+       FROM becomuna_auth.read_campaign_message_version($1,$2)`,
+    [organizationId, campaignId],
+  );
+}
+
 export function scheduleCampaignFromList(
   sql: Sql,
   input: {

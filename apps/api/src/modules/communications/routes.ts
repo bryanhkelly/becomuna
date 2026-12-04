@@ -73,6 +73,21 @@ const campaignSchema = {
   },
 } as const;
 const campaignCollectionSchema = collectionSchemaOf(campaignSchema);
+const campaignMessageFields = {
+  id: uuidSchema,
+  revision: { type: 'integer', minimum: 1, maximum: 2147483647 },
+  subject: { type: 'string', minLength: 1, maxLength: 200 },
+  bodyText: { type: 'string', minLength: 1, maxLength: 20000 },
+} as const;
+const campaignMessageSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['id', 'revision', 'subject', 'bodyText', 'publishedAt'],
+  properties: {
+    ...campaignMessageFields,
+    publishedAt: { type: 'string', format: 'date-time', nullable: true },
+  },
+} as const;
 const campaignOutcomeSchema = {
   type: 'object',
   additionalProperties: false,
@@ -242,6 +257,66 @@ export function registerCommunicationsRoutes(
         body,
       );
       return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId/message',
+    {
+      schema: {
+        operationId: 'appendCampaignMessageVersion',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['id', 'revision', 'subject', 'bodyText'],
+          properties: campaignMessageFields,
+        },
+        response: { 200: campaignMessageSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.appendCampaignMessage(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+        request.body as {
+          id: string;
+          revision: number;
+          subject: string;
+          bodyText: string;
+        },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/organizations/:organizationId/campaigns/:campaignId/message',
+    {
+      schema: {
+        operationId: 'getCampaignMessageVersion',
+        tags: ['Communications'],
+        security: [{ bearerAuth: [] }],
+        params: campaignParams,
+        response: { 200: campaignMessageSchema, ...errors },
+      },
+    },
+    async (request) => {
+      const params = request.params as {
+        organizationId: string;
+        campaignId: string;
+      };
+      return service.readCampaignMessage(
+        bearerCredential(request.headers.authorization),
+        params.organizationId,
+        params.campaignId,
+      );
     },
   );
 
