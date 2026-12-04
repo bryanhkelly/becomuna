@@ -1403,6 +1403,107 @@ void test(
       assert.equal(selfPaced.response.status, 200);
       assert.equal(prop(selfPaced.data, 'sessionCount'), 0);
       const selfPacedId = text(selfPaced.data, 'classId');
+      const nativeDraft = await client.POST('/api/v1/curriculum/drafts', {
+        body: {
+          operationId: HARBOR,
+          title: 'Native curriculum',
+          code: 'AI-NATIVE',
+          revision: 1,
+          units: [
+            {
+              title: 'Native unit',
+              lessons: [
+                {
+                  title: 'Native lesson',
+                  activities: [{ title: 'Native reading', kind: 'reading' }],
+                },
+              ],
+            },
+          ],
+          idempotencyKey: 'ws02-native-draft',
+        },
+      });
+      assert.equal(nativeDraft.response.status, 200);
+      const nativeVersion = text(nativeDraft.data, 'courseVersionId');
+      const nativePublicationBody = {
+        operationId: HARBOR,
+        courseVersionId: nativeVersion,
+        idempotencyKey: 'ws02-native-publish',
+      };
+      const nativeAdoptionBody = {
+        courseVersionId: nativeVersion,
+        idempotencyKey: 'ws02-native-adopt',
+      };
+      const nativeAdoptionParams = { path: { classId: selfPacedId } };
+      const draftAdoption = await client.POST(
+        '/api/v1/classes/{classId}/curriculum-adoptions',
+        { params: nativeAdoptionParams, body: nativeAdoptionBody },
+      );
+      assert.equal(draftAdoption.response.status, 422);
+      const unapprovedNative = await client.POST(
+        '/api/v1/curriculum/publications',
+        { body: nativePublicationBody },
+      );
+      assert.equal(unapprovedNative.response.status, 422);
+      const nativeReview = await client.POST('/api/v1/curriculum/reviews', {
+        body: {
+          operationId: HARBOR,
+          courseVersionId: nativeVersion,
+          decision: 'approved',
+          idempotencyKey: 'ws02-native-review',
+        },
+      });
+      assert.equal(nativeReview.response.status, 200);
+      const nativePublication = await client.POST(
+        '/api/v1/curriculum/publications',
+        { body: nativePublicationBody },
+      );
+      assert.equal(nativePublication.response.status, 200);
+      const nativeManifestId = text(nativePublication.data, 'manifestId');
+      const nativeReplay = await client.POST('/api/v1/curriculum/publications', {
+        body: nativePublicationBody,
+      });
+      assert.equal(nativeReplay.response.status, 200);
+      assert.deepEqual(nativeReplay.data, nativePublication.data);
+      const nativeAdoption = await client.POST(
+        '/api/v1/classes/{classId}/curriculum-adoptions',
+        { params: nativeAdoptionParams, body: nativeAdoptionBody },
+      );
+      assert.equal(nativeAdoption.response.status, 200);
+      const nativeAdoptionReplay = await client.POST(
+        '/api/v1/classes/{classId}/curriculum-adoptions',
+        { params: nativeAdoptionParams, body: nativeAdoptionBody },
+      );
+      assert.equal(nativeAdoptionReplay.response.status, 200);
+      assert.deepEqual(nativeAdoptionReplay.data, nativeAdoption.data);
+      assert.equal(
+        read(`SELECT
+          (SELECT count(*) FROM content_manifests
+            WHERE course_version_id='${nativeVersion}') || '|' ||
+          (SELECT count(*) FROM content_manifest_items
+            WHERE manifest_id='${nativeManifestId}') || '|' ||
+          (SELECT count(*) FROM class_curriculum_adoptions ca
+            JOIN course_adoptions adoption ON adoption.id=ca.adoption_id
+            WHERE ca.class_id='${selfPacedId}'
+              AND adoption.course_version_id='${nativeVersion}')`),
+        '1|0|1',
+      );
+      const nativeWithdrawal = await client.POST('/api/v1/curriculum/withdrawals', {
+        body: {
+          courseVersionId: nativeVersion,
+          reason: 'Native curriculum retired.',
+          idempotencyKey: 'ws02-native-withdraw',
+        },
+      });
+      assert.equal(nativeWithdrawal.response.status, 200);
+      const withdrawnNative = await client.POST(
+        '/api/v1/classes/{classId}/curriculum-adoptions',
+        {
+          params: nativeAdoptionParams,
+          body: { ...nativeAdoptionBody, idempotencyKey: 'ws02-native-retired' },
+        },
+      );
+      assert.equal(withdrawnNative.response.status, 422);
       assert.equal(
         read(
           `SELECT count(*) FROM class_sessions WHERE class_id = '${selfPacedId}'`,
