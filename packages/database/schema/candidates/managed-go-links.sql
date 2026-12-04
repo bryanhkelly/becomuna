@@ -146,3 +146,18 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.list_managed_go_links(uuid,text,uuid,integer,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.list_managed_go_links(uuid,text,uuid,integer,uuid,text) TO becomuna_app;
+
+-- Keep the existing website-only response and its publication gate unchanged.
+-- A unified resolver projects exactly one typed destination from the same registry.
+CREATE FUNCTION becomuna_auth.resolve_go_link_destination(p_code text)
+RETURNS TABLE(id uuid,kind text,website_id uuid,destination text,site_id uuid,class_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  RETURN QUERY SELECT m.id,m.kind,NULL::uuid,NULL::text,m.site_id,m.class_id
+    FROM becomuna_auth.resolve_managed_go_link(p_code) m;
+  IF FOUND THEN RETURN; END IF;
+  RETURN QUERY SELECT w.id,'website'::text,w.website_id,w.destination,NULL::uuid,NULL::uuid
+    FROM becomuna_auth.ws06_resolve_go_link(p_code) w;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.resolve_go_link_destination(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.resolve_go_link_destination(text) TO becomuna_app;
