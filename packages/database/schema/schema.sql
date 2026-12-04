@@ -28667,12 +28667,32 @@ REVOKE ALL ON FUNCTION becomuna_auth.ws06_resolve_public_website_with_media(text
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_resolve_website_preview_with_media(text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_resolve_public_website_with_media(text) TO becomuna_app;
 
--- forward/0024-native-curriculum-manifest.sql
+-- forward/0024-file-maintenance-authority.sql
+-- Dedicated non-login capability; deployment provisions the worker login.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_file_maintenance') THEN
+    CREATE ROLE becomuna_file_maintenance NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE NOREPLICATION;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_file_maintenance'
+    AND (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolreplication OR rolinherit))
+    OR pg_has_role('becomuna_app','becomuna_file_maintenance','MEMBER')
+    OR pg_has_role('becomuna_file_maintenance','becomuna_app','MEMBER')
+    OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='becomuna_api_runtime'
+      AND pg_has_role(r.oid,'becomuna_file_maintenance','MEMBER')) THEN
+    RAISE EXCEPTION 'unsafe file maintenance role';
+  END IF;
+END $$;
+GRANT USAGE ON SCHEMA becomuna_auth TO becomuna_file_maintenance;
+GRANT EXECUTE ON FUNCTION becomuna_auth.claim_abandoned_file_uploads(uuid,integer) TO becomuna_file_maintenance;
+GRANT EXECUTE ON FUNCTION becomuna_auth.confirm_abandoned_file_cleanup(uuid,uuid) TO becomuna_file_maintenance;
+
+-- forward/0025-native-curriculum-manifest.sql
 -- Native curriculum publication retains the existing manifest and rights boundary.
 CREATE OR REPLACE FUNCTION becomuna_auth.publish_curriculum(
   p_session uuid, p_digest text, p_operation uuid, p_course_version uuid, p_manifest uuid
 ) RETURNS TABLE (course_version_id uuid, state text, manifest_id uuid, review_decision text)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
   actor_id uuid;
@@ -28787,6 +28807,6 @@ BEGIN
       );
   END IF;
   RETURN QUERY SELECT version_row.id, 'published'::text, p_manifest, 'approved'::text;
-END $;
+END $$;
 
 COMMIT;
