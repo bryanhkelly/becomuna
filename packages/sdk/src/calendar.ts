@@ -1,7 +1,4 @@
-import {
-  createBecomunaClient,
-  type BecomunaClientOptions,
-} from './index.js';
+import { createBecomunaClient, type BecomunaClientOptions } from './index.js';
 
 const uuidPattern =
   /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;

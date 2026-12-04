@@ -65,3 +65,21 @@ PLAT-06 deferred in the formal registry until actual server activation and
 acceptance satisfy the existing registry requirements. Do not claim these
 components have completed general data access, retention or provider sync
 based on pure component tests.
+
+## Follow-up integration candidate
+
+Discovery now orders authorized results by exact, prefix and substring
+relevance, with deterministic tie-breaking. This does not activate an index
+or make a truncated source exhaustive. Consent projection rejects invalid
+decision chronology. Calendar serialization rejects events whose endpoints
+collapse into the same iCalendar second.
+
+The portable calendar serializer now lives in the SDK, alongside
+`exportClassCalendar`, which retrieves the existing authenticated Class
+schedule, pins the credential and rejects denied, incomplete or excessive
+pagination. Unscheduled sessions do not manufacture calendar events. The
+result is a bounded `.ics` file payload, not an invitation or connected
+calendar synchronization. Reference workflow tests cover authorized learner
+export and denial of unrelated Class access; acceptance requires a green
+canonical verification run. The registry's deferred provider and server
+activation entries remain unchanged.

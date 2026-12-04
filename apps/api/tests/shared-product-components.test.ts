@@ -356,7 +356,7 @@ void test('Class calendar uses authorized schedule and fails on a denied page', 
   const options = {
     baseUrl: 'https://example.org',
     accessToken: () => 'synthetic',
-    fetch: (input: RequestInfo | URL) => {
+    fetch: (input: Parameters<typeof fetch>[0]) => {
       const request = input instanceof Request ? input : new Request(input);
       const url = new URL(request.url);
       assert.equal(url.pathname, '/api/v1/classes/' + id + '/schedule');

@@ -9,6 +9,7 @@ import {
   becomunaError,
   createBecomunaClient,
   credentialStore,
+  exportClassCalendar,
   iterateCollection,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
@@ -408,6 +409,28 @@ void test(
           },
         );
         assert.equal(otherClass.response.status, 404);
+
+        const calendarOptions = {
+          baseUrl: `http://127.0.0.1:${apiPort}`,
+          accessToken: credentials.accessToken,
+        };
+        const calendar = await exportClassCalendar(calendarOptions, {
+          classId: IDS.writing,
+          organizationId: IDS.harbor,
+        });
+        assert.equal(calendar.occurrenceCount, 2);
+        assert.ok(calendar.content.includes('SUMMARY:Writing session'));
+        assert.ok(
+          calendar.content.includes(
+            'UID:f1000000-0000-4000-8000-000000000047@becomuna',
+          ),
+        );
+        await assert.rejects(
+          exportClassCalendar(calendarOptions, {
+            classId: IDS.composition,
+            organizationId: IDS.fields,
+          }),
+        );
 
         const assignments = await client.GET(
           '/api/v1/classes/{classId}/assignments',
