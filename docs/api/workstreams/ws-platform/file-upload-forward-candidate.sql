@@ -6,6 +6,7 @@ CREATE TABLE public.file_upload_intents (
   organization_id uuid NOT NULL REFERENCES public.organizations(id),
   operation_id uuid NOT NULL REFERENCES public.operations(id),
   actor_id uuid NOT NULL REFERENCES public.persons(id),
+  recipient_id uuid REFERENCES public.assignment_recipients(id),
   content_type text NOT NULL CHECK (
     length(content_type) <= 127 AND
     content_type ~ '^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$'
@@ -31,21 +32,56 @@ CREATE TABLE public.file_upload_intents (
 
 REVOKE ALL ON public.file_upload_intents FROM PUBLIC, becomuna_app;
 
+-- The recipient binding is immutable. Recheck current enrollment and
+-- assignment availability at each upload command, not only initiation.
+CREATE FUNCTION becomuna_auth.require_file_upload_actor(
+  p_session uuid, p_digest text, p_operation uuid, p_recipient uuid
+) RETURNS uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid;
+BEGIN
+  IF p_recipient IS NULL THEN
+    RETURN becomuna_auth.require_operation_actor(
+      p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
+    );
+  END IF;
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT EXISTS (
+    SELECT 1 FROM assignment_recipients ar
+    JOIN class_enrollments ce ON ce.id=ar.class_enrollment_id
+    JOIN assignment_revisions av ON av.id=ar.assignment_revision_id
+    JOIN assignments a ON a.id=av.assignment_id
+    JOIN operations op ON op.id=ce.operation_id
+    WHERE ar.id=p_recipient AND ce.person_id=v_actor
+      AND ce.operation_id=p_operation AND op.status='active'
+      AND ce.state='active' AND ce.starts_at<=now()
+      AND (ce.ends_at IS NULL OR ce.ends_at>now())
+      AND a.class_id=ce.class_id AND a.state='published'
+      AND av.published_at<=now()
+      AND (av.due_at IS NULL OR av.due_at>=now())
+  ) THEN
+    RAISE EXCEPTION 'submission upload not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN v_actor;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.require_file_upload_actor(uuid,text,uuid,uuid) FROM PUBLIC, becomuna_app;
+
 CREATE FUNCTION becomuna_auth.begin_file_upload(
   p_session uuid, p_digest text, p_operation uuid, p_upload uuid,
-  p_type text, p_size integer, p_sha text
+  p_type text, p_size integer, p_sha text, p_recipient uuid DEFAULT NULL
 ) RETURNS SETOF public.file_upload_intents
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; v_org uuid; v_row public.file_upload_intents%ROWTYPE;
 BEGIN
-  v_actor := becomuna_auth.require_operation_actor(
-    p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
+  v_actor := becomuna_auth.require_file_upload_actor(
+    p_session,p_digest,p_operation,p_recipient
   );
   SELECT operator_id INTO STRICT v_org FROM public.operations
     WHERE id=p_operation AND status='active';
   INSERT INTO public.file_upload_intents
-    (id,organization_id,operation_id,actor_id,content_type,byte_size,sha256,expires_at)
-    VALUES (p_upload,v_org,p_operation,v_actor,p_type,p_size,p_sha,
+    (id,organization_id,operation_id,actor_id,recipient_id,content_type,byte_size,sha256,expires_at)
+    VALUES (p_upload,v_org,p_operation,v_actor,p_recipient,p_type,p_size,p_sha,
       now()+interval '15 minutes')
     ON CONFLICT (id) DO NOTHING;
   SELECT * INTO STRICT v_row FROM public.file_upload_intents
@@ -54,7 +90,8 @@ BEGIN
     OR v_row.operation_id<>p_operation THEN
     RAISE EXCEPTION 'upload not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
-  IF v_row.content_type IS DISTINCT FROM p_type
+  IF v_row.recipient_id IS DISTINCT FROM p_recipient
+    OR v_row.content_type IS DISTINCT FROM p_type
     OR v_row.byte_size IS DISTINCT FROM p_size
     OR v_row.sha256 IS DISTINCT FROM p_sha THEN
     RAISE EXCEPTION 'upload payload conflict' USING ERRCODE='unique_violation';
@@ -68,8 +105,12 @@ CREATE FUNCTION becomuna_auth.read_file_upload(
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; v_org uuid;
 BEGIN
-  v_actor := becomuna_auth.require_operation_actor(
-    p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_file_upload_actor(
+    p_session,p_digest,p_operation,(
+      SELECT recipient_id FROM file_upload_intents
+      WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
+    )
   );
   SELECT operator_id INTO STRICT v_org FROM public.operations
     WHERE id=p_operation AND status='active';
@@ -86,8 +127,12 @@ CREATE FUNCTION becomuna_auth.verify_file_upload(
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; v_org uuid; v_row public.file_upload_intents%ROWTYPE;
 BEGIN
-  v_actor := becomuna_auth.require_operation_actor(
-    p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_file_upload_actor(
+    p_session,p_digest,p_operation,(
+      SELECT recipient_id FROM file_upload_intents
+      WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
+    )
   );
   SELECT operator_id INTO STRICT v_org FROM public.operations
     WHERE id=p_operation AND status='active';
@@ -119,8 +164,12 @@ CREATE FUNCTION becomuna_auth.cancel_file_upload(
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; v_org uuid; v_row public.file_upload_intents%ROWTYPE;
 BEGIN
-  v_actor := becomuna_auth.require_operation_actor(
-    p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_file_upload_actor(
+    p_session,p_digest,p_operation,(
+      SELECT recipient_id FROM file_upload_intents
+      WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
+    )
   );
   SELECT operator_id INTO STRICT v_org FROM public.operations
     WHERE id=p_operation AND status='active';
@@ -144,10 +193,10 @@ END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.cancel_file_upload(uuid,text,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
 
-REVOKE ALL ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.read_file_upload(uuid,text,uuid,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.verify_file_upload(uuid,text,uuid,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.read_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.verify_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
 
@@ -161,8 +210,12 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; v_org uuid; v_row public.file_upload_intents%ROWTYPE;
 DECLARE v_key text;
 BEGIN
-  v_actor := becomuna_auth.require_operation_actor(
-    p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.require_file_upload_actor(
+    p_session,p_digest,p_operation,(
+      SELECT recipient_id FROM file_upload_intents
+      WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
+    )
   );
   SELECT operator_id INTO STRICT v_org FROM public.operations
     WHERE id=p_operation AND status='active';
@@ -218,7 +271,7 @@ BEGIN
   SELECT * INTO v_upload FROM file_upload_intents
     WHERE id=p_upload AND operation_id=p_operation
       AND organization_id=v_org AND actor_id=v_actor
-      AND activated_asset_id IS NOT NULL;
+      AND activated_asset_id IS NOT NULL AND recipient_id IS NULL;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'upload not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
