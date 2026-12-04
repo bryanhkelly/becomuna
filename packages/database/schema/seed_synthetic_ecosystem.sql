@@ -61,6 +61,45 @@ BEGIN
 END
 $$;
 
+-- Operation calendars are structural prerequisites for scheduled classes.
+-- Provision only the four explicitly fictional operations. Preserve existing
+-- calendars, including their timezone and historical event references.
+INSERT INTO calendars(id,operation_id,name,timezone)
+SELECT ('1000000a' || substr(o.id::text,9))::uuid,o.id,
+       o.name || ' calendar',s.timezone
+FROM operations o
+JOIN operation_sites os ON os.operation_id=o.id
+JOIN sites s ON s.id=os.site_id
+WHERE o.id IN (
+  '10000000-0000-4000-8000-000000003001',
+  '10000000-0000-4000-8000-000000003002',
+  '10000000-0000-4000-8000-000000003003',
+  '10000000-0000-4000-8000-000000003004'
+)
+AND (o.id,os.id) IN (
+  ('10000000-0000-4000-8000-000000003001'::uuid,'10000000-0000-4000-8000-000000004001'::uuid),
+  ('10000000-0000-4000-8000-000000003002'::uuid,'10000000-0000-4000-8000-000000004002'::uuid),
+  ('10000000-0000-4000-8000-000000003003'::uuid,'10000000-0000-4000-8000-000000004003'::uuid),
+  ('10000000-0000-4000-8000-000000003004'::uuid,'10000000-0000-4000-8000-000000004004'::uuid)
+)
+AND NOT EXISTS (SELECT 1 FROM calendars c WHERE c.operation_id=o.id)
+ON CONFLICT DO NOTHING;
+
+DO $
+BEGIN
+  IF (SELECT count(*) FROM operations o
+      WHERE o.id IN (
+        '10000000-0000-4000-8000-000000003001',
+        '10000000-0000-4000-8000-000000003002',
+        '10000000-0000-4000-8000-000000003003',
+        '10000000-0000-4000-8000-000000003004'
+      )
+      AND EXISTS (SELECT 1 FROM calendars c WHERE c.operation_id=o.id)) <> 4 THEN
+    RAISE EXCEPTION 'synthetic operation calendar bootstrap verification failed';
+  END IF;
+END
+$;
+
 -- Bootstrap directory references are prerequisites for role-scoped API access.
 -- Existing API-created references and ownership links are preserved.
 -- 10000001 and 10000002 are reserved for these deterministic seed links.
