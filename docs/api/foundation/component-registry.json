@@ -8,16 +8,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/config.ts",
-      "public_contracts": [
-        "typed startup configuration"
-      ],
+      "public_contracts": ["typed startup configuration"],
       "dependency_ids": [],
-      "consumers": [
-        "apps/api/src/app.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/foundation.test.ts"
-      ],
+      "consumers": ["apps/api/src/app.ts"],
+      "test_refs": ["apps/api/tests/foundation.test.ts"],
       "evidence_ref": "apps/api/tests/foundation.test.ts",
       "verification_mode": "local",
       "promoted_from_tier": null,
@@ -33,18 +27,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/foundation/database.ts",
-      "public_contracts": [
-        "restricted runtime login and bounded pool"
-      ],
-      "dependency_ids": [
-        "CORE-01"
-      ],
-      "consumers": [
-        "apps/api/src/app.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["restricted runtime login and bounded pool"],
+      "dependency_ids": ["CORE-01"],
+      "consumers": ["apps/api/src/app.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -60,18 +46,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/foundation/database.ts",
-      "public_contracts": [
-        "one connection, local role, actor GUC, release"
-      ],
-      "dependency_ids": [
-        "CORE-02"
-      ],
-      "consumers": [
-        "apps/api/src/foundation/context.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["one connection, local role, actor GUC, release"],
+      "dependency_ids": ["CORE-02"],
+      "consumers": ["apps/api/src/foundation/context.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -87,19 +65,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/app.ts",
-      "public_contracts": [
-        "one Fastify host and explicit module registration"
-      ],
-      "dependency_ids": [
-        "CORE-01",
-        "CORE-05"
-      ],
-      "consumers": [
-        "apps/api/src/modules/identity/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["one Fastify host and explicit module registration"],
+      "dependency_ids": ["CORE-01", "CORE-05"],
+      "consumers": ["apps/api/src/modules/identity/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local",
       "promoted_from_tier": null,
@@ -115,12 +84,8 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/foundation/errors.ts",
-      "public_contracts": [
-        "code, message, correlationId"
-      ],
-      "dependency_ids": [
-        "CORE-04"
-      ],
+      "public_contracts": ["code, message, correlationId"],
+      "dependency_ids": ["CORE-04"],
       "consumers": [
         "apps/api/src/modules/learning/service.ts",
         "apps/api/src/modules/conferences/service.ts",
@@ -148,12 +113,8 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/foundation/http.ts",
-      "public_contracts": [
-        "uuid, cursor, decimal text, instants"
-      ],
-      "dependency_ids": [
-        "CORE-05"
-      ],
+      "public_contracts": ["uuid, cursor, decimal text, instants"],
+      "dependency_ids": ["CORE-05"],
       "consumers": [
         "apps/api/src/modules/learning/routes.ts",
         "apps/api/src/modules/commerce/routes.ts",
@@ -186,18 +147,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "packages/contracts/openapi/openapi.json",
-      "public_contracts": [
-        "operationIds and bearer security"
-      ],
-      "dependency_ids": [
-        "CORE-04"
-      ],
-      "consumers": [
-        "packages/sdk/src/index.ts"
-      ],
-      "test_refs": [
-        "packages/contracts/scripts/generate-contract.mjs"
-      ],
+      "public_contracts": ["operationIds and bearer security"],
+      "dependency_ids": ["CORE-04"],
+      "consumers": ["packages/sdk/src/index.ts"],
+      "test_refs": ["packages/contracts/scripts/generate-contract.mjs"],
       "evidence_ref": "packages/contracts/scripts/generate-contract.mjs",
       "verification_mode": "local",
       "promoted_from_tier": null,
@@ -213,19 +166,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/app.ts",
-      "public_contracts": [
-        "correlation id and authorization redaction"
-      ],
-      "dependency_ids": [
-        "CORE-04",
-        "AUTH-01"
-      ],
-      "consumers": [
-        "packages/sdk/src/index.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["correlation id and authorization redaction"],
+      "dependency_ids": ["CORE-04", "AUTH-01"],
+      "consumers": ["packages/sdk/src/index.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local",
       "promoted_from_tier": null,
@@ -244,13 +188,8 @@
       "public_contracts": [
         "liveness independent of dependencies; readiness 503 or 200"
       ],
-      "dependency_ids": [
-        "CORE-02",
-        "AUTH-01"
-      ],
-      "consumers": [
-        "apps/api/src/app.ts"
-      ],
+      "dependency_ids": ["CORE-02", "AUTH-01"],
+      "consumers": ["apps/api/src/app.ts"],
       "test_refs": [
         "apps/api/tests/integration/reference-workflows.test.ts",
         "apps/api/tests/health.test.ts"
@@ -273,15 +212,9 @@
       "public_contracts": [
         "RS256 jwtVerify against configured issuer, audience and JWKS"
       ],
-      "dependency_ids": [
-        "CORE-01"
-      ],
-      "consumers": [
-        "apps/api/src/modules/identity/service.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "dependency_ids": ["CORE-01"],
+      "consumers": ["apps/api/src/modules/identity/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "test-issuer",
       "promoted_from_tier": null,
@@ -297,19 +230,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "packages/database/schema/api_foundation.sql",
-      "public_contracts": [
-        "issuer and subject bind an active account"
-      ],
-      "dependency_ids": [
-        "AUTH-01",
-        "DATA-01"
-      ],
-      "consumers": [
-        "apps/api/src/modules/identity/repository.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["issuer and subject bind an active account"],
+      "dependency_ids": ["AUTH-01", "DATA-01"],
+      "consumers": ["apps/api/src/modules/identity/repository.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -325,19 +249,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/modules/identity",
-      "public_contracts": [
-        "opaque bearer, digest storage, revocation"
-      ],
-      "dependency_ids": [
-        "AUTH-02",
-        "AUTH-04"
-      ],
-      "consumers": [
-        "apps/api/src/modules/learning/service.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["opaque bearer, digest storage, revocation"],
+      "dependency_ids": ["AUTH-02", "AUTH-04"],
+      "consumers": ["apps/api/src/modules/learning/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -357,18 +272,14 @@
         "self and delegated representation grants",
         "workspace on the shared principal"
       ],
-      "dependency_ids": [
-        "AUTH-02"
-      ],
+      "dependency_ids": ["AUTH-02"],
       "consumers": [
         "apps/api/src/modules/instruction/service.ts",
         "apps/api/src/modules/conferences/service.ts",
         "apps/api/src/modules/sis/service.ts",
         "apps/api/src/modules/workspaces/service.ts"
       ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -384,19 +295,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "packages/database/schema/security.sql",
-      "public_contracts": [
-        "effective grant and class access"
-      ],
-      "dependency_ids": [
-        "AUTH-04",
-        "DATA-04"
-      ],
-      "consumers": [
-        "apps/api/src/modules/learning/service.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["effective grant and class access"],
+      "dependency_ids": ["AUTH-04", "DATA-04"],
+      "consumers": ["apps/api/src/modules/learning/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -415,16 +317,9 @@
       "public_contracts": [
         "guardian conference scope and self context for writes"
       ],
-      "dependency_ids": [
-        "AUTH-03",
-        "AUTH-05"
-      ],
-      "consumers": [
-        "apps/api/src/modules/conferences/service.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "dependency_ids": ["AUTH-03", "AUTH-05"],
+      "consumers": ["apps/api/src/modules/conferences/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -443,16 +338,9 @@
       "public_contracts": [
         "transaction-local actor and post-commit leak check"
       ],
-      "dependency_ids": [
-        "CORE-03",
-        "AUTH-02"
-      ],
-      "consumers": [
-        "apps/api/src/modules/identity/service.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "dependency_ids": ["CORE-03", "AUTH-02"],
+      "consumers": ["apps/api/src/modules/identity/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -468,16 +356,9 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/foundation/errors.ts",
-      "public_contracts": [
-        "404 concealment, 403 known denial, no SQL text"
-      ],
-      "dependency_ids": [
-        "CORE-05",
-        "AUTH-05"
-      ],
-      "consumers": [
-        "apps/api/src/app.ts"
-      ],
+      "public_contracts": ["404 concealment, 403 known denial, no SQL text"],
+      "dependency_ids": ["CORE-05", "AUTH-05"],
+      "consumers": ["apps/api/src/app.ts"],
       "test_refs": [
         "apps/api/tests/foundation.test.ts",
         "apps/api/tests/integration/reference-workflows.test.ts"
@@ -497,12 +378,8 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/foundation/http.ts",
-      "public_contracts": [
-        "items and nextCursor on the ordering key"
-      ],
-      "dependency_ids": [
-        "CORE-03"
-      ],
+      "public_contracts": ["items and nextCursor on the ordering key"],
+      "dependency_ids": ["CORE-03"],
       "consumers": [
         "apps/api/src/modules/identity/repository.ts",
         "apps/api/src/modules/learning/routes.ts",
@@ -528,15 +405,9 @@
       "tier": "V",
       "status": "implemented",
       "owner_path": "apps/api/src/modules",
-      "public_contracts": [
-        "allowlisted query parameters only"
-      ],
-      "dependency_ids": [
-        "DATA-01"
-      ],
-      "consumers": [
-        "apps/api/src/modules/learning/routes.ts"
-      ],
+      "public_contracts": ["allowlisted query parameters only"],
+      "dependency_ids": ["DATA-01"],
+      "consumers": ["apps/api/src/modules/learning/routes.ts"],
       "test_refs": [],
       "evidence_ref": null,
       "verification_mode": "local",
@@ -550,18 +421,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/modules",
-      "public_contracts": [
-        "domain services resolve only visible resources"
-      ],
-      "dependency_ids": [
-        "CORE-06"
-      ],
-      "consumers": [
-        "packages/sdk/src/index.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["domain services resolve only visible resources"],
+      "dependency_ids": ["CORE-06"],
+      "consumers": ["packages/sdk/src/index.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -577,18 +440,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "packages/database/schema/api_foundation.sql",
-      "public_contracts": [
-        "database effective dates and UTC instants"
-      ],
-      "dependency_ids": [
-        "CORE-03"
-      ],
-      "consumers": [
-        "apps/api/src/modules/learning/repository.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["database effective dates and UTC instants"],
+      "dependency_ids": ["CORE-03"],
+      "consumers": ["apps/api/src/modules/learning/repository.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -604,13 +459,9 @@
       "tier": "D",
       "status": "deferred",
       "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": [
-        "deferred"
-      ],
+      "public_contracts": ["deferred"],
       "dependency_ids": [],
-      "consumers": [
-        "docs/api/foundation/COMPONENT-CATALOG.md"
-      ],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
       "test_refs": [],
       "evidence_ref": null,
       "verification_mode": null,
@@ -630,15 +481,9 @@
         "removeTagAssignment",
         "listOrganizationRecords"
       ],
-      "dependency_ids": [
-        "AUTH-05"
-      ],
-      "consumers": [
-        "apps/api/src/modules/organization/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/organization-journeys.test.ts"
-      ],
+      "dependency_ids": ["AUTH-05"],
+      "consumers": ["apps/api/src/modules/organization/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/organization-journeys.test.ts"],
       "evidence_ref": "apps/api/tests/integration/organization-journeys.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -670,15 +515,9 @@
         "revokeAffiliation",
         "listAffiliations"
       ],
-      "dependency_ids": [
-        "AUTH-05"
-      ],
-      "consumers": [
-        "apps/api/src/modules/organization/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/organization-journeys.test.ts"
-      ],
+      "dependency_ids": ["AUTH-05"],
+      "consumers": ["apps/api/src/modules/organization/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/organization-journeys.test.ts"],
       "evidence_ref": "apps/api/tests/integration/organization-journeys.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -704,19 +543,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/foundation/identity.ts",
-      "public_contracts": [
-        "deterministic command ids and database replay"
-      ],
-      "dependency_ids": [
-        "AUTH-04",
-        "DATA-04"
-      ],
-      "consumers": [
-        "apps/api/src/modules/learning/service.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["deterministic command ids and database replay"],
+      "dependency_ids": ["AUTH-04", "DATA-04"],
+      "consumers": ["apps/api/src/modules/learning/service.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -732,19 +562,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/src/modules/learning/service.ts",
-      "public_contracts": [
-        "expected head and capacity contention"
-      ],
-      "dependency_ids": [
-        "REL-01",
-        "CORE-03"
-      ],
-      "consumers": [
-        "apps/api/src/modules/learning/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["expected head and capacity contention"],
+      "dependency_ids": ["REL-01", "CORE-03"],
+      "consumers": ["apps/api/src/modules/learning/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -760,19 +581,10 @@
       "tier": "V",
       "status": "verified",
       "owner_path": "apps/api/src/modules/instruction/repository.ts",
-      "public_contracts": [
-        "upcoming class sessions and conference slots"
-      ],
-      "dependency_ids": [
-        "AUTH-05",
-        "DATA-03"
-      ],
-      "consumers": [
-        "apps/api/src/modules/instruction/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["upcoming class sessions and conference slots"],
+      "dependency_ids": ["AUTH-05", "DATA-03"],
+      "consumers": ["apps/api/src/modules/instruction/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -788,18 +600,10 @@
       "tier": "V",
       "status": "verified",
       "owner_path": "packages/database/schema/integrity.sql",
-      "public_contracts": [
-        "conference capacity trigger"
-      ],
-      "dependency_ids": [
-        "AUTH-05"
-      ],
-      "consumers": [
-        "apps/api/src/modules/instruction/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["conference capacity trigger"],
+      "dependency_ids": ["AUTH-05"],
+      "consumers": ["apps/api/src/modules/instruction/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -815,19 +619,10 @@
       "tier": "V",
       "status": "verified",
       "owner_path": "apps/api/src/modules/learning",
-      "public_contracts": [
-        "grade expected head and booking replacement"
-      ],
-      "dependency_ids": [
-        "REL-02",
-        "AUTH-06"
-      ],
-      "consumers": [
-        "apps/api/src/modules/learning/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["grade expected head and booking replacement"],
+      "dependency_ids": ["REL-02", "AUTH-06"],
+      "consumers": ["apps/api/src/modules/learning/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -846,16 +641,9 @@
       "public_contracts": [
         "submission, grade and booking rows remain the evidence"
       ],
-      "dependency_ids": [
-        "AUTH-06",
-        "REL-01"
-      ],
-      "consumers": [
-        "apps/api/src/modules/conferences/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "dependency_ids": ["AUTH-06", "REL-01"],
+      "consumers": ["apps/api/src/modules/conferences/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -874,16 +662,9 @@
       "public_contracts": [
         "decimal invoice balances from invoice_line_balance"
       ],
-      "dependency_ids": [
-        "AUTH-05",
-        "DATA-04"
-      ],
-      "consumers": [
-        "apps/api/src/modules/commerce/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "dependency_ids": ["AUTH-05", "DATA-04"],
+      "consumers": ["apps/api/src/modules/commerce/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -902,16 +683,12 @@
       "public_contracts": [
         "bounded launch tasks, dependencies, assignment, completion, readiness and history"
       ],
-      "dependency_ids": [
-        "AUTH-05"
-      ],
+      "dependency_ids": ["AUTH-05"],
       "consumers": [
         "apps/api/src/modules/launch/routes.ts",
         "docs/api/workstreams/ws-06/consumer-contract.md"
       ],
-      "test_refs": [
-        "apps/api/tests/integration/launch-workflows.test.ts"
-      ],
+      "test_refs": ["apps/api/tests/integration/launch-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/launch-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": "D",
@@ -945,17 +722,12 @@
       "public_contracts": [
         "published requirement versions and evidence-backed site evaluations"
       ],
-      "dependency_ids": [
-        "AUTH-05",
-        "BIZ-06"
-      ],
+      "dependency_ids": ["AUTH-05", "BIZ-06"],
       "consumers": [
         "apps/api/src/modules/launch/routes.ts",
         "docs/api/workstreams/ws-06/consumer-contract.md"
       ],
-      "test_refs": [
-        "apps/api/tests/integration/launch-workflows.test.ts"
-      ],
+      "test_refs": ["apps/api/tests/integration/launch-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/launch-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": "D",
@@ -980,13 +752,8 @@
       "tier": "V",
       "status": "verified",
       "owner_path": "apps/api/src/modules/programs/service.ts",
-      "public_contracts": [
-        "offering publication and curriculum version pins"
-      ],
-      "dependency_ids": [
-        "AUTH-05",
-        "BIZ-01"
-      ],
+      "public_contracts": ["offering publication and curriculum version pins"],
+      "dependency_ids": ["AUTH-05", "BIZ-01"],
       "consumers": [
         "apps/api/src/modules/programs/routes.ts",
         "apps/api/src/modules/launch/routes.ts"
@@ -1063,17 +830,9 @@
       "tier": "D",
       "status": "verified",
       "owner_path": "apps/api/src/modules/communications/service.ts",
-      "public_contracts": [
-        "listMyNotifications",
-        "markMyNotificationRead"
-      ],
-      "dependency_ids": [
-        "AUTH-05",
-        "PLAT-05"
-      ],
-      "consumers": [
-        "apps/api/src/modules/communications/routes.ts"
-      ],
+      "public_contracts": ["listMyNotifications", "markMyNotificationRead"],
+      "dependency_ids": ["AUTH-05", "PLAT-05"],
+      "consumers": ["apps/api/src/modules/communications/routes.ts"],
       "test_refs": [
         "apps/api/tests/communications-policy.test.ts",
         "apps/api/tests/integration/reference-workflows.test.ts"
@@ -1089,10 +848,7 @@
       "activation": {
         "workstream": "WS-07",
         "reason": "The communications module now owns the notification feed and idempotent read-state surface.",
-        "operation_ids": [
-          "listMyNotifications",
-          "markMyNotificationRead"
-        ]
+        "operation_ids": ["listMyNotifications", "markMyNotificationRead"]
       }
     },
     {
@@ -1101,13 +857,9 @@
       "tier": "D",
       "status": "deferred",
       "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": [
-        "deferred"
-      ],
+      "public_contracts": ["deferred"],
       "dependency_ids": [],
-      "consumers": [
-        "docs/api/foundation/COMPONENT-CATALOG.md"
-      ],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
       "test_refs": [],
       "evidence_ref": null,
       "verification_mode": null,
@@ -1136,11 +888,7 @@
         "createLearnerAssignmentFileDownload",
         "createLearnerCurriculumFileDownload"
       ],
-      "dependency_ids": [
-        "AUTH-01",
-        "AUTH-05",
-        "REL-01"
-      ],
+      "dependency_ids": ["AUTH-01", "AUTH-05", "REL-01"],
       "consumers": [
         "apps/api/src/modules/learning/repository.ts",
         "apps/api/src/app.ts",
@@ -1192,13 +940,9 @@
       "tier": "D",
       "status": "deferred",
       "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": [
-        "deferred"
-      ],
+      "public_contracts": ["deferred"],
       "dependency_ids": [],
-      "consumers": [
-        "docs/api/foundation/COMPONENT-CATALOG.md"
-      ],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
       "test_refs": [],
       "evidence_ref": null,
       "verification_mode": null,
@@ -1212,19 +956,10 @@
       "tier": "D",
       "status": "verified",
       "owner_path": "apps/api/src/modules/organization/service.ts",
-      "public_contracts": [
-        "setChannelChoice",
-        "listChannelChoices"
-      ],
-      "dependency_ids": [
-        "AUTH-05"
-      ],
-      "consumers": [
-        "apps/api/src/modules/organization/routes.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/organization-journeys.test.ts"
-      ],
+      "public_contracts": ["setChannelChoice", "listChannelChoices"],
+      "dependency_ids": ["AUTH-05"],
+      "consumers": ["apps/api/src/modules/organization/routes.ts"],
+      "test_refs": ["apps/api/tests/integration/organization-journeys.test.ts"],
       "evidence_ref": "apps/api/tests/integration/organization-journeys.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -1236,10 +971,7 @@
       "activation": {
         "workstream": "WS-01",
         "reason": "Personal channel choices are consumed by the communications domain.",
-        "operation_ids": [
-          "setChannelChoice",
-          "listChannelChoices"
-        ]
+        "operation_ids": ["setChannelChoice", "listChannelChoices"]
       }
     },
     {
@@ -1248,13 +980,9 @@
       "tier": "D",
       "status": "deferred",
       "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": [
-        "deferred"
-      ],
+      "public_contracts": ["deferred"],
       "dependency_ids": [],
-      "consumers": [
-        "docs/api/foundation/COMPONENT-CATALOG.md"
-      ],
+      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
       "test_refs": [],
       "evidence_ref": null,
       "verification_mode": null,
@@ -1268,18 +996,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "packages/database/schema/fixtures/api_foundation_seed.sql",
-      "public_contracts": [
-        "Harbor and Open Fields in one database"
-      ],
-      "dependency_ids": [
-        "DATA-01"
-      ],
-      "consumers": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["Harbor and Open Fields in one database"],
+      "dependency_ids": ["DATA-01"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -1298,16 +1018,9 @@
       "public_contracts": [
         "signed local issuer through the production verifier"
       ],
-      "dependency_ids": [
-        "TEST-01",
-        "BIZ-01"
-      ],
-      "consumers": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "dependency_ids": ["TEST-01", "BIZ-01"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "test-issuer",
       "promoted_from_tier": null,
@@ -1323,19 +1036,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "packages/sdk/src/index.ts",
-      "public_contracts": [
-        "generated client against a listening host"
-      ],
-      "dependency_ids": [
-        "CORE-07",
-        "TEST-02"
-      ],
-      "consumers": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["generated client against a listening host"],
+      "dependency_ids": ["CORE-07", "TEST-02"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local",
       "promoted_from_tier": null,
@@ -1351,18 +1055,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/tests/integration/reference-workflows.test.ts",
-      "public_contracts": [
-        "independent psql readback"
-      ],
-      "dependency_ids": [
-        "TEST-02"
-      ],
-      "consumers": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["independent psql readback"],
+      "dependency_ids": ["TEST-02"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -1378,19 +1074,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "apps/api/tests/integration/reference-workflows.test.ts",
-      "public_contracts": [
-        "cross-tenant and role denial"
-      ],
-      "dependency_ids": [
-        "CORE-03",
-        "TEST-02"
-      ],
-      "consumers": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "public_contracts": ["cross-tenant and role denial"],
+      "dependency_ids": ["CORE-03", "TEST-02"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
@@ -1409,16 +1096,9 @@
       "public_contracts": [
         "lint, format, typecheck, db:verify, build, test, smoke"
       ],
-      "dependency_ids": [
-        "TEST-02",
-        "TEST-07"
-      ],
-      "consumers": [
-        ".github/workflows/ci.yml"
-      ],
-      "test_refs": [
-        "package.json"
-      ],
+      "dependency_ids": ["TEST-02", "TEST-07"],
+      "consumers": [".github/workflows/ci.yml"],
+      "test_refs": ["package.json"],
       "evidence_ref": "package.json",
       "verification_mode": "local",
       "promoted_from_tier": null,
@@ -1434,18 +1114,10 @@
       "tier": "R",
       "status": "verified",
       "owner_path": "scripts/check-architecture.mjs",
-      "public_contracts": [
-        "compiler API import rules and fixtures"
-      ],
-      "dependency_ids": [
-        "CORE-04"
-      ],
-      "consumers": [
-        ".github/workflows/ci.yml"
-      ],
-      "test_refs": [
-        "scripts/check-architecture.mjs"
-      ],
+      "public_contracts": ["compiler API import rules and fixtures"],
+      "dependency_ids": ["CORE-04"],
+      "consumers": [".github/workflows/ci.yml"],
+      "test_refs": ["scripts/check-architecture.mjs"],
       "evidence_ref": "scripts/check-architecture.mjs",
       "verification_mode": "local",
       "promoted_from_tier": null,
@@ -1464,15 +1136,9 @@
       "public_contracts": [
         "one booking commits and the contending booking is rejected"
       ],
-      "dependency_ids": [
-        "TEST-01"
-      ],
-      "consumers": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
-      "test_refs": [
-        "apps/api/tests/integration/reference-workflows.test.ts"
-      ],
+      "dependency_ids": ["TEST-01"],
+      "consumers": ["apps/api/tests/integration/reference-workflows.test.ts"],
+      "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": null,
