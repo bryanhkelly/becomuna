@@ -2,13 +2,13 @@
 
 Evidence inspected on main at 5224ed6. Candidate operations are not deployed.
 
-| Consumer | Existing persistence | Existing authority | Integration boundary |
-| --- | --- | --- | --- |
-| Curriculum activity | activity_assets | require_operation_actor / write_catalog | Existing authorCurriculum already accepts assetId. Cut over registerContentAsset to activated uploads, preserve rights grant and publication checks. |
-| Assignment | assignments, assignment_revisions | require_learning_staff, class workspace | No assignment-specific asset relation exists in the logical model. Allocate a revision-pinned assignment asset relationship; do not encode authorization in instructions text. |
-| Learner submission | submission_assets, submission_revisions | submit_assignment checks authenticated recipient and active enrollment | Bind upload intent to recipient and actor; consume activated IDs in the existing submitAssignment transaction before committing immutable submission revision. |
-| Institutional evidence | documents, document_versions, requirement_evidence, qualification_review_evidence | ws06_evaluate_requirement and ws06_submit_qualification_evidence | Existing commands accept documentVersionId. Use newly created immutable version, then existing evidence commands. Broaden uploader authority only through the relevant domain. |
-| Brand/site media | brand_assets, website_revision_assets | launch/publication authority | Attach authorized activated asset to draft revision and preserve publication/version pin. |
+| Consumer               | Existing persistence                                                              | Existing authority                                                     | Integration boundary                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Curriculum activity    | activity_assets                                                                   | require_operation_actor / write_catalog                                | Existing authorCurriculum already accepts assetId. Cut over registerContentAsset to activated uploads, preserve rights grant and publication checks.                           |
+| Assignment             | assignments, assignment_revisions                                                 | require_learning_staff, class workspace                                | No assignment-specific asset relation exists in the logical model. Allocate a revision-pinned assignment asset relationship; do not encode authorization in instructions text. |
+| Learner submission     | submission_assets, submission_revisions                                           | submit_assignment checks authenticated recipient and active enrollment | Bind upload intent to recipient and actor; consume activated IDs in the existing submitAssignment transaction before committing immutable submission revision.                 |
+| Institutional evidence | documents, document_versions, requirement_evidence, qualification_review_evidence | ws06_evaluate_requirement and ws06_submit_qualification_evidence       | Existing commands accept documentVersionId. Use newly created immutable version, then existing evidence commands. Broaden uploader authority only through the relevant domain. |
+| Brand/site media       | brand_assets, website_revision_assets                                             | launch/publication authority                                           | Attach authorized activated asset to draft revision and preserve publication/version pin.                                                                                      |
 
 ## Blocking correctness constraints
 
