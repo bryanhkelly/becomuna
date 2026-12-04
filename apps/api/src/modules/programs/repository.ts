@@ -381,6 +381,17 @@ export function acceptEnrollmentConsent(
   );
 }
 
+export function revokeEnrollmentConsent(
+  sql: Sql,
+  input: Command & { priorConsentId: string; consentId: string },
+) {
+  return sql.query(
+    `SELECT consent_id, prior_consent_id, subject_id, decision, is_current
+     FROM becomuna_auth.revoke_enrollment_consent($1,$2,$3,$4)`,
+    [input.sessionId, input.digest, input.priorConsentId, input.consentId],
+  );
+}
+
 export function enrollClass(
   sql: Sql,
   input: Command & {

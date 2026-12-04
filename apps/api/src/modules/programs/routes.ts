@@ -528,6 +528,59 @@ export function registerProgramsRoutes(
   );
 
   app.post(
+    '/api/v1/enrollment-consents/:consentId/revocation',
+    {
+      schema: {
+        operationId: 'revokeEnrollmentConsent',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['consentId'],
+          properties: { consentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['idempotencyKey'],
+          properties: { idempotencyKey: key },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'consentId',
+              'priorConsentId',
+              'subjectId',
+              'decision',
+              'isCurrent',
+            ],
+            properties: {
+              consentId: uuidSchema,
+              priorConsentId: uuidSchema,
+              subjectId: uuidSchema,
+              decision: { type: 'string' },
+              isCurrent: { type: 'boolean' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.revokeEnrollmentConsent(
+        credential(request.headers.authorization),
+        (request.params as { consentId: string }).consentId,
+        request.body as { idempotencyKey: string },
+      ),
+  );
+
+  app.post(
     '/api/v1/applications',
     {
       schema: {

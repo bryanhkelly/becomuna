@@ -519,6 +519,19 @@ void test(
       const policyId = value(policy.data, 'policyId');
       assert.equal(value(policy.data, 'state'), 'published');
 
+      const adopted = await client.POST(
+        '/api/v1/classes/{classId}/completion-policy-adoptions',
+        {
+          params: { path: { classId: 'f1000000-0000-4000-8000-000000000030' } },
+          body: {
+            policyId,
+            idempotencyKey: 'phase02-completion-adoption',
+          },
+        },
+      );
+      assert.equal(adopted.response.status, 200);
+      assert.equal(value(adopted.data, 'policyId'), policyId);
+
       const completion = await client.POST(
         '/api/v1/class-enrollments/{classEnrollmentId}/completion',
         {

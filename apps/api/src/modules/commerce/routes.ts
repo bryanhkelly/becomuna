@@ -1560,6 +1560,65 @@ export function registerCommerceRoutes(
   );
 
   app.post(
+    '/api/v1/classes/:classId/completion-policy-adoptions',
+    {
+      schema: {
+        operationId: 'adoptClassCompletionPolicy',
+        tags: ['Commerce'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['policyId', 'idempotencyKey'],
+          properties: {
+            policyId: uuidSchema,
+            validFrom: { type: 'string', format: 'date-time' },
+            idempotencyKey: key,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['adoptionId', 'classId', 'policyId', 'validFrom'],
+            properties: {
+              adoptionId: uuidSchema,
+              classId: uuidSchema,
+              policyId: uuidSchema,
+              validFrom: { type: 'string', format: 'date-time' },
+            },
+          },
+          401: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      assertIdempotencyKey(
+        request,
+        (request.body as { idempotencyKey: string }).idempotencyKey,
+      );
+      return service.adoptClassCompletionPolicy(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.body as {
+          policyId: string;
+          validFrom?: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.post(
     '/api/v1/class-enrollments/:classEnrollmentId/completion',
     {
       schema: {

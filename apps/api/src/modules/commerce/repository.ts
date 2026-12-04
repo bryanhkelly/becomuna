@@ -795,6 +795,36 @@ export function publishCompletionPolicy(
   );
 }
 
+export type ClassCompletionAdoptionRow = {
+  adoption_id: string;
+  class_id: string;
+  policy_id: string;
+  valid_from: Date;
+};
+
+export function adoptClassCompletionPolicy(
+  sql: Sql,
+  input: Command & {
+    adoptionId: string;
+    classId: string;
+    policyId: string;
+    validFrom: Date;
+  },
+) {
+  return sql.query<ClassCompletionAdoptionRow>(
+    `SELECT adoption_id, class_id, policy_id, valid_from
+     FROM becomuna_auth.adopt_class_completion_policy($1,$2,$3,$4,$5,$6)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.adoptionId,
+      input.classId,
+      input.policyId,
+      input.validFrom,
+    ],
+  );
+}
+
 export function recordClassCompletion(
   sql: Sql,
   input: Command & {

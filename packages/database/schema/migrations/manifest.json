@@ -168,6 +168,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0017-claim-consent-bind and recorded its artifact checksum",
       "skippedMessage": "skipped 0017-claim-consent-bind; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0018-integrity-closure",
+      "sql": "0018-integrity-closure.sql",
+      "modelSha256": "e1fbf76c431f205ad42ebe4805f15076ce6ac8776cbb48c905890f9b21c97365",
+      "schemaSha256": "ce1017fcb80d245d05ddb2fc005b615568007dcfe17e4c754b811b89cd3d1ad4",
+      "artifact": "../forward/0018-integrity-closure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0018-integrity-closure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0018-integrity-closure; recorded checksum matches the forward artifact"
     }
   ]
 }

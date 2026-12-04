@@ -1155,6 +1155,48 @@ export function createCommerceService(database: Database) {
         },
       );
     },
+    adoptClassCompletionPolicy(
+      credential: string,
+      classId: string,
+      body: { policyId: string; idempotencyKey: string; validFrom?: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await repository.adoptClassCompletionPolicy(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            adoptionId: deterministicId([
+              'ws04-completion-adoption',
+              principal.actorPersonId,
+              body.idempotencyKey,
+            ]),
+            classId,
+            policyId: body.policyId,
+            validFrom: body.validFrom
+              ? new Date(body.validFrom)
+              : new Date(Date.now() - 60_000),
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            adoptionId: row.adoption_id,
+            classId: row.class_id,
+            policyId: row.policy_id,
+            validFrom: instant(row.valid_from),
+          };
+        },
+      );
+    },
     recordClassCompletion(
       credential: string,
       classEnrollmentId: string,

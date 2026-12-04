@@ -455,6 +455,33 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    revokeEnrollmentConsent(
+      credential: string,
+      priorConsentId: string,
+      body: { idempotencyKey: string },
+    ) {
+      return command(database, credential, async (sql, principal) => {
+        const revoked = row(
+          await repository.revokeEnrollmentConsent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            priorConsentId,
+            consentId: idFor(
+              'enrollment-consent-revoke',
+              body.idempotencyKey,
+              priorConsentId,
+            ),
+          }),
+        );
+        return {
+          consentId: revoked['consent_id'],
+          priorConsentId: revoked['prior_consent_id'],
+          subjectId: revoked['subject_id'],
+          decision: revoked['decision'],
+          isCurrent: revoked['is_current'],
+        };
+      });
+    },
     submitApplication(
       credential: string,
       body: { deploymentId: string; personId: string; idempotencyKey: string },
