@@ -39,3 +39,12 @@ Application composition and file consumers depend on the `FileStorage` contract.
 Changing providers requires an implemented adapter, verified object access and
 a migration or routing strategy for existing assets; changing configuration alone
 must not orphan stored objects.
+
+## AI provider (not activated)
+
+`AI_PROVIDER=gloo`, `GLOO_API_KEY` and `GLOO_MODEL` select the guarded Gloo
+transport. Missing configuration does not fall back to another service.
+The consuming domain must authorize and minimize input, validate generated
+output against its own contract, and record provenance before publishing or
+applying any result. Configuration alone does not activate a user-facing route,
+send tenant data, or certify live provider acceptance.
