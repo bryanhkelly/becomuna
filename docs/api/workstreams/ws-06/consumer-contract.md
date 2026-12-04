@@ -62,3 +62,20 @@ Go Link destinations must be relative paths. Absolute URLs, scheme-relative URLs
 ## Errors
 
 The module uses the foundation `{ code, message, correlationId, details? }` envelope. `401 unauthenticated` covers missing session or purpose token, concealed scope denials are `404 not_found`, stale assignment heads and payload reuse are `409 conflict`/`conflict_revision`, and unmet evidence/prerequisites are `422 invalid_precondition`.
+
+## WS-09 operational source-fact handoff
+
+The following is a schema-grounded inventory of authoritative operational facts, not a reporting API or a metric definition. Each row identity is the named table's primary key; the listed fields describe join keys, state, timestamps and correction lineage. Use the current canonical model, verified owner commands and authorized reporting contracts. Do not read protected tables directly from a browser or general-purpose reporting endpoint.
+
+Each fact has a database `created_at` record timestamp; use the explicit effective, occurrence, submitted, issued or decided timestamp for its business time. Preserve UTC instants and site timezone for local dates. Resolve organization/operation/site/Class through the stated owner lineage and temporal associations, not by duplicating fact rows across every affiliation. Reporting freshness, as-of history, denominator rules, permitted dimensions and disclosure decisions belong to WS-09. Raw person/contact identifiers and sensitive payloads are restricted; use aggregate/authorized projections with applicable consent and reporting grants. No real provider delivery, verified contact time, credit or cash movement may be inferred from intent or client telemetry.
+
+- `launch_workflows`: One establishment workflow; stage readiness is an operational projection, not proof of opening. Source fields: `id`, `operation_id`, `site_id`, `owner_id`, `state`, `created_at`.
+- `work_tasks`: Task identity with scope; dependency and evidence state should come from owner contract. Source fields: `id`, `scope_id`, `launch_id`, `assignee_id`, `state`, `due_at`, `created_at`.
+- `requirement_evaluations`: Evidence-backed requirement evaluation; select exact version and chronological correction as required. Source fields: `id`, `requirement_version_id`, `subject_id`, `actor_id`, `state`, `evaluated_at`.
+- `requirement_evidence`: Version-pinned evidence link; document access remains separately authorized. Source fields: `id`, `evaluation_id`, `document_version_id`.
+- `qualification_decisions`: Current or historical qualification determination; conditional is not approved operating authority. Source fields: `id`, `application_id`, `reviewer_id`, `decision`, `decided_at`, `valid_to`, `supersedes_id`, `is_current`.
+- `operating_authorizations`: Independent approval and effective interval; cannot be inferred from publication or qualification. Source fields: `id`, `operation_id`, `issuer_id`, `jurisdiction_id`, `deployment_id`, `qualification_decision_id`, `state`, `valid_from`, `valid_to`.
+- `website_publications`: Immutable public release with withdrawal history. Source fields: `id`, `website_revision_id`, `website_id`, `published_by`, `published_at`, `withdrawn_at`.
+- `website_form_submissions`: Consented interest capture, not enrolled learner. Response body and contacts are restricted. Source fields: `id`, `form_id`, `form_version_id`, `prospect_id`, `consent_id`, `submitted_at`.
+
+Resolve qualification application subject and site/operation ownership; publication, consented interest, qualification, operating authorization, enrollment availability and first actual delivery remain distinct. The formal-school-to-first-session composition still needs executable acceptance.

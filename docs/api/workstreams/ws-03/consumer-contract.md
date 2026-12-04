@@ -59,3 +59,21 @@ attendance and duty use stable state enums.
 Restricted names, presence details, eligibility and custody evidence must retain
 their owner authorization. No reporting aggregate may be derived from a
 connection or pairing event.
+
+## WS-09 operational source-fact handoff
+
+The following is a schema-grounded inventory of authoritative operational facts, not a reporting API or a metric definition. Each row identity is the named table's primary key; the listed fields describe join keys, state, timestamps and correction lineage. Use the current canonical model, verified owner commands and authorized reporting contracts. Do not read protected tables directly from a browser or general-purpose reporting endpoint.
+
+Each fact has a database `created_at` record timestamp; use the explicit effective, occurrence, submitted, issued or decided timestamp for its business time. Preserve UTC instants and site timezone for local dates. Resolve organization/operation/site/Class through the stated owner lineage and temporal associations, not by duplicating fact rows across every affiliation. Reporting freshness, as-of history, denominator rules, permitted dimensions and disclosure decisions belong to WS-09. Raw person/contact identifiers and sensitive payloads are restricted; use aggregate/authorized projections with applicable consent and reporting grants. No real provider delivery, verified contact time, credit or cash movement may be inferred from intent or client telemetry.
+
+- `class_sessions`: Scheduled occurrence via calendar event versus actual delivery. A sessionless self-paced Class does not manufacture a session. Source fields: `id`, `class_id`, `event_id`, `delivery_mode`, `state`, `actual_start`, `actual_end`.
+- `session_delivery_runs`: Actual execution attempt; repeated runs do not automatically count as separate scheduled sessions. Source fields: `id`, `session_id`, `facilitator_id`, `state`, `started_at`, `ended_at`.
+- `session_participants`: Expected participant; not proof of attendance or response. Source fields: `id`, `session_id`, `class_enrollment_id`.
+- `session_attendance`: Attested attendance revision. Current and historical as-of views must retain predecessor lineage. Source fields: `id`, `participant_id`, `recorded_by`, `state`, `observed_at`, `is_current`, `supersedes_id`.
+- `session_presence_evidence`: Presence evidence independent of official attendance and verified learning time. Source fields: `id`, `run_id`, `participant_id`, `asserted_by`, `kind`, `occurred_at`.
+- `session_activity_releases`: One actual activity release; not proof of individual participation. Source fields: `id`, `run_id`, `session_activity_id`, `released_by`, `released_at`, `closed_at`.
+- `session_activity_responses`: Learner response evidence; preserve assisted flag, not mastery. Source fields: `id`, `release_id`, `participant_id`, `recorded_by`, `client_submission_id`, `assisted`, `submitted_at`.
+- `physical_presence`: Operational arrival/departure interval; not school-day attendance. Source fields: `id`, `block_id`, `enrollment_id`, `person_id`, `recorded_by`, `arrived_at`, `departed_at`.
+- `pickup_events`: Restricted release decision; retain authorization lineage without broad disclosure. Source fields: `id`, `presence_id`, `dependent_person_id`, `collector_id`, `actor_id`, `decision`, `occurred_at`.
+
+Resolve site from the actual event, room or supervision scope where available, not an arbitrary site assigned to a deployment. Pairing secrets, response payloads and restricted pickup identities are excluded. Operational presence is evidence for SIS, not an official daily attendance decision.
