@@ -1,6 +1,11 @@
 import type { Database } from '../../foundation/database.js';
 import type { CampaignDispatchRepository } from './dispatch-worker.js';
 
+const claimSql =
+  'SELECT * FROM becomuna_auth.claim_campaign_delivery($1,$2)';
+const beginSql =
+  'SELECT * FROM becomuna_auth.begin_campaign_delivery($1,$2,$3)';
+
 /** A dedicated worker connection, never an ordinary application principal. */
 export function createCampaignDispatchRepository(
   database: Database,
@@ -12,10 +17,7 @@ export function createCampaignDispatchRepository(
           delivery_id: string;
           claim_id: string;
           expires_at: Date;
-        }>(
-          'SELECT * FROM becomuna_auth.claim_campaign_delivery($1,$2)',
-          [claimId, provider],
-        );
+        }>(claimSql, [claimId, provider]);
         const row = result.rows[0];
         return row
           ? {
@@ -36,10 +38,7 @@ export function createCampaignDispatchRepository(
           subject: string;
           body_text: string;
           idempotency_key: string;
-        }>(
-          'SELECT * FROM becomuna_auth.begin_campaign_delivery($1,$2,$3)',
-          [claim.deliveryId, claim.claimId, provider],
-        );
+        }>(beginSql, [claim.deliveryId, claim.claimId, provider]);
         const row = result.rows[0];
         return row
           ? {

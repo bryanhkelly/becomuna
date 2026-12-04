@@ -1584,9 +1584,39 @@ void test(
           ),
           '1',
         );
+        const repeatPass = await dispatchCampaignEmails(
+          repository,
+          controlledProvider,
+        );
+        assert.equal(repeatPass.claimed, 0);
+        assert.equal(providerCalls, 1);
+        const staleClaim = {
+          deliveryId: ws07(0x312),
+          claimId: ws07(0x313),
+          expiresAt: new Date(Date.now() + 120_000),
+        };
         assert.equal(
-          (await dispatchCampaignEmails(repository, controlledProvider)).claimed,
-          0,
+          await repository.beginAttempt(staleClaim, 'controlled'),
+          undefined,
+        );
+        assert.equal(
+          await repository.recordOutcome(
+            staleClaim,
+            ws07(0x314),
+            {
+              state: 'accepted',
+              provider: 'controlled',
+              reference: 'forged-receipt',
+            },
+          ),
+          false,
+        );
+        assert.equal(
+          scalar(
+            `SELECT provider_ref FROM campaign_deliveries
+               WHERE id='${ws07(0x312)}'`,
+          ),
+          'controlled-receipt-312',
         );
         await signIn('staff-a');
         const originalIntent = await client.POST(
