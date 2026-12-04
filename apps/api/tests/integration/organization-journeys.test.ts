@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +12,7 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws01';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -250,6 +252,28 @@ void test(
       response.end();
     });
     const jwksPort = await listen(jwks);
+    const curriculumBytes = Buffer.from('Synthetic evidence practice guide');
+    const curriculumDigest = createHash('sha256')
+      .update(curriculumBytes)
+      .digest('hex');
+    const fileStorage = createR2Storage(
+      {
+        accountId: 'a'.repeat(32),
+        bucket: 'test-private',
+        accessKeyId: 'test-key',
+        secretAccessKey: 'test-secret',
+        namespace: 'isolated-test',
+      },
+      () =>
+        Promise.resolve(
+          new Response(new Uint8Array(curriculumBytes), {
+            headers: {
+              'Content-Length': String(curriculumBytes.length),
+              'Content-Type': 'application/pdf',
+            },
+          }),
+        ),
+    );
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -263,6 +287,18 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
+      {
+        fileStorage,
+        fileScanner: {
+          scan: (object) =>
+            Promise.resolve({
+              provider: 'fixture-scanner',
+              reference: 'fixture-permanent-curriculum-receipt',
+              sha256: object.sha256,
+              verdict: 'clean',
+            }),
+        },
+      },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
@@ -1898,6 +1934,15 @@ void test(
         const pending = read(`SELECT count(*) FROM role_assignments
           WHERE id::text LIKE '10000007-%' AND valid_from='infinity'`);
         assert.equal(pending, '8');
+        const calendars = read(`SELECT count(*) FROM calendars
+          WHERE operation_id::text LIKE '10000000-%'`);
+        assert.equal(calendars, '4');
+        const calendarZones = read(`SELECT count(*) FROM calendars c
+          JOIN operation_sites os ON os.operation_id=c.operation_id
+          JOIN sites s ON s.id=os.site_id
+          WHERE c.operation_id::text LIKE '10000000-%'
+            AND c.timezone=s.timezone`);
+        assert.equal(calendarZones, '4');
         // Only the first identity is a disposable fixture prerequisite. All
         // other bindings and consequential transitions use the real API.
         const admin = '10000000-0000-4000-8000-000000001009';
@@ -1984,6 +2029,426 @@ void test(
         const programs = read(`SELECT count(*) FROM programs
           WHERE title='Synthetic AI digital skills'`);
         assert.equal(programs, '1');
+        // Exercise institutional authorization before any class can be placed.
+        const harbor = `${orgPrefix}13`;
+        const launchPath = {
+          organizationId: harbor,
+          operationId: body.operationId,
+          siteId: '10000000-0000-4000-8000-000000002001',
+        };
+        const headers = { 'X-Becomuna-Organization': harbor };
+        await signIn('permanent-admin', harbor);
+        const qualification = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualifications',
+          {
+            params: { path: launchPath },
+            headers,
+            body: {
+              code: 'synthetic_intro',
+              title: 'Synthetic introductory workshop qualification',
+              purpose: 'base',
+              surveyVersionId: null,
+              requirementVersionIds: [],
+              idempotencyKey: 'ecosystem-intro-qualification',
+            },
+          },
+        );
+        assert.equal(qualification.response.status, 200);
+        const qualificationVersionId = text(qualification.data, 'versionId');
+        const application = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications',
+          {
+            params: { path: launchPath },
+            headers,
+            body: {
+              versionId: qualificationVersionId,
+              responseId: null,
+              deploymentId: null,
+              previousApplicationId: null,
+              idempotencyKey: 'ecosystem-intro-qualification-application',
+            },
+          },
+        );
+        assert.equal(application.response.status, 200);
+        const qualificationPath = {
+          ...launchPath,
+          applicationId: text(application.data, 'id'),
+        };
+        const submission = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications/{applicationId}/submission',
+          { params: { path: qualificationPath }, headers },
+        );
+        assert.equal(submission.response.status, 200);
+        const approved = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/qualification-applications/{applicationId}/decision',
+          {
+            params: { path: qualificationPath },
+            headers,
+            body: {
+              decision: 'approved',
+              conditions: {},
+              conditionRequirementIds: [],
+              evidenceIds: [],
+              supersedesId: null,
+              validTo: null,
+              idempotencyKey: 'ecosystem-intro-qualification-approved',
+            },
+          },
+        );
+        assert.equal(approved.response.status, 200);
+        const authorization = await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/operating-authorizations',
+          {
+            params: { path: launchPath },
+            headers,
+            body: {
+              jurisdictionId: null,
+              kind: 'institutional',
+              deploymentId: null,
+              qualificationDecisionId: text(approved.data, 'id'),
+              validTo: null,
+              idempotencyKey: 'ecosystem-intro-authorization',
+            },
+          },
+        );
+        assert.equal(authorization.response.status, 200);
+        const authorizationId = text(authorization.data, 'id');
+        await signIn('permanent-registrar', harbor);
+        const startsAt = new Date(Date.now() - 3600000).toISOString();
+        const endsAt = new Date(Date.now() + 30 * 86400000).toISOString();
+        const deployed = await client.POST('/api/v1/deployments', {
+          body: {
+            operationId: body.operationId,
+            offeringVersionId: text(published.data, 'offeringVersionId'),
+            authorizationId,
+            name: 'Synthetic introductory workshop deployment',
+            startsAt,
+            endsAt,
+            idempotencyKey: 'ecosystem-intro-deployment',
+          },
+        });
+        assert.equal(deployed.response.status, 200);
+        const deploymentId = text(deployed.data, 'deploymentId');
+        const placed = await client.POST('/api/v1/classes', {
+          body: {
+            deploymentId,
+            title: 'Synthetic self-paced workshop',
+            deliveryMode: 'self_paced',
+            sessionCount: 0,
+            idempotencyKey: 'ecosystem-intro-class',
+          },
+        });
+        assert.equal(placed.response.status, 200);
+        const classId = text(placed.data, 'classId');
+        const registration = await client.POST(
+          '/api/v1/classes/{classId}/registration',
+          {
+            params: { path: { classId } },
+            body: {
+              open: true,
+              audience: 'open',
+              idempotencyKey: 'ecosystem-intro-registration',
+            },
+          },
+        );
+        assert.equal(registration.response.status, 200);
+        const learnerId = '10000000-0000-4000-8000-000000001001';
+        await signIn('permanent-learner', harbor);
+        const admission = await client.POST('/api/v1/applications', {
+          body: {
+            deploymentId,
+            personId: learnerId,
+            idempotencyKey: 'ecosystem-intro-admission',
+          },
+        });
+        assert.equal(admission.response.status, 200);
+        await signIn('permanent-registrar', harbor);
+        const decision = await client.POST(
+          '/api/v1/applications/{applicationId}/decisions',
+          {
+            params: {
+              path: { applicationId: text(admission.data, 'applicationId') },
+            },
+            body: {
+              decision: 'admit',
+              reason: 'Eligible synthetic community learner.',
+              idempotencyKey: 'ecosystem-intro-admit',
+            },
+          },
+        );
+        assert.equal(decision.response.status, 200);
+        await signIn('permanent-learner', harbor);
+        const enrollmentBody = {
+          personId: learnerId,
+          classId,
+          creditMode: 'noncredit' as const,
+          admissionOfferId: text(decision.data, 'offerId'),
+          idempotencyKey: 'ecosystem-intro-enroll',
+        };
+        const enrolled = await client.POST('/api/v1/class-enrollments', {
+          body: enrollmentBody,
+        });
+        assert.equal(enrolled.response.status, 200);
+        const enrollmentId = text(enrolled.data, 'classEnrollmentId');
+        // A separate scheduled class uses the provisioned operation calendar.
+        await signIn('permanent-registrar', harbor);
+        const scheduled = await client.POST('/api/v1/classes', {
+          body: {
+            deploymentId,
+            title: 'Synthetic facilitated workshop',
+            deliveryMode: 'facilitated',
+            capacity: 12,
+            startsAt,
+            endsAt,
+            sessionCount: 4,
+            idempotencyKey: 'ecosystem-intro-scheduled-class',
+          },
+        });
+        assert.equal(scheduled.response.status, 200);
+        const scheduledId = text(scheduled.data, 'classId');
+        const sessions = read(`SELECT count(*) FROM class_sessions cs
+          JOIN calendar_events e ON e.id=cs.event_id
+          JOIN calendars c ON c.id=e.calendar_id
+          WHERE cs.class_id='${scheduledId}'
+            AND c.operation_id='${body.operationId}'
+            AND c.timezone='America/Los_Angeles'`);
+        assert.equal(sessions, '4');
+        await signIn('permanent-learner', harbor);
+        const repeated = await client.POST('/api/v1/class-enrollments', {
+          body: enrollmentBody,
+        });
+        assert.equal(repeated.response.status, 200);
+        assert.deepEqual(repeated.data, enrolled.data);
+        assert.equal(
+          read(`SELECT credit_mode || ':' || state FROM class_enrollments
+            WHERE id='${enrollmentId}'`),
+          'noncredit:active',
+        );
+        assert.equal(
+          read(`SELECT count(*) FROM class_sessions
+            WHERE class_id='${classId}'`),
+          '0',
+        );
+        assert.equal(
+          read(`SELECT count(*) FROM operating_authorizations
+            WHERE id='${authorizationId}' AND deployment_id='${deploymentId}'`),
+          '1',
+        );
+        // File operations require an explicitly scoped operation workspace.
+        await signIn('permanent-admin', harbor);
+        const catalogAssignment = await client.POST(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: { path: { organizationId: harbor } },
+            body: {
+              assignmentId: '1000000b-0000-4000-8000-000000001006',
+              personId: '10000000-0000-4000-8000-000000001006',
+              roleCode: 'registrar',
+              scopeKind: 'operation',
+              scopeId: body.operationId,
+            },
+          },
+        );
+        assert.equal(
+          catalogAssignment.response.status,
+          201,
+          JSON.stringify(catalogAssignment.error),
+        );
+        assert.equal(catalogAssignment.data?.state, 'active');
+        // Use the same enrolled learner for curriculum and completion.
+        await signIn('permanent-registrar', harbor);
+        const upload = await client.POST('/api/v1/files/uploads', {
+          body: {
+            operationId: body.operationId,
+            contentType: 'application/pdf',
+            size: curriculumBytes.length,
+            sha256: curriculumDigest,
+            idempotencyKey: 'ecosystem-intro-upload',
+          },
+        });
+        assert.equal(upload.response.status, 200, JSON.stringify(upload.error));
+        const uploadId = text(upload.data, 'uploadId');
+        const uploadParams = {
+          path: { operationId: body.operationId, uploadId },
+        };
+        const uploaded = await client.POST(
+          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+          { params: uploadParams },
+        );
+        assert.equal(uploaded.response.status, 200);
+        const activated = await client.POST(
+          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+          { params: uploadParams },
+        );
+        assert.equal(activated.response.status, 200);
+        const assetId = text(activated.data, 'assetId');
+        const rights = await client.POST('/api/v1/curriculum/rights', {
+          body: {
+            operationId: body.operationId,
+            assetId,
+            idempotencyKey: 'ecosystem-intro-rights',
+          },
+        });
+        assert.equal(rights.response.status, 200);
+        const draft = await client.POST('/api/v1/curriculum/drafts', {
+          body: {
+            operationId: body.operationId,
+            title: 'Synthetic digital practice',
+            code: 'SYNTH-DIGITAL',
+            revision: 1,
+            units: [
+              {
+                title: 'Digital skills',
+                lessons: [
+                  {
+                    title: 'Evidence and claims',
+                    activities: [
+                      { title: 'Evidence practice', kind: 'reading', assetId },
+                    ],
+                  },
+                ],
+              },
+            ],
+            idempotencyKey: 'ecosystem-intro-curriculum',
+          },
+        });
+        assert.equal(draft.response.status, 200);
+        const courseVersionId = text(draft.data, 'courseVersionId');
+        const review = await client.POST('/api/v1/curriculum/reviews', {
+          body: {
+            operationId: body.operationId,
+            courseVersionId,
+            decision: 'approved',
+            idempotencyKey: 'ecosystem-intro-review',
+          },
+        });
+        assert.equal(review.response.status, 200);
+        const publishedCourse = await client.POST(
+          '/api/v1/curriculum/publications',
+          {
+            body: {
+              operationId: body.operationId,
+              courseVersionId,
+              idempotencyKey: 'ecosystem-intro-curriculum-publish',
+            },
+          },
+        );
+        assert.equal(publishedCourse.response.status, 200);
+        const adopted = await client.POST(
+          '/api/v1/classes/{classId}/curriculum-adoptions',
+          {
+            params: { path: { classId } },
+            body: {
+              courseVersionId,
+              idempotencyKey: 'ecosystem-intro-adopt',
+            },
+          },
+        );
+        assert.equal(adopted.response.status, 200);
+        const policy = await client.POST('/api/v1/completion-policies', {
+          body: {
+            ownerId: harbor,
+            code: 'synthetic-digital-completion',
+            revision: 1,
+            requiresCourseCompletion: true,
+            requiresVerifiedTime: false,
+            idempotencyKey: 'ecosystem-intro-policy',
+          },
+        });
+        assert.equal(policy.response.status, 200);
+        const policyId = text(policy.data, 'policyId');
+        const policyAdoption = await client.POST(
+          '/api/v1/classes/{classId}/completion-policy-adoptions',
+          {
+            params: { path: { classId } },
+            body: {
+              policyId,
+              idempotencyKey: 'ecosystem-intro-policy-adoption',
+            },
+          },
+        );
+        assert.equal(policyAdoption.response.status, 200);
+        const completionPath = {
+          path: { classEnrollmentId: enrollmentId },
+        };
+        const completionBody = {
+          policyId,
+          idempotencyKey: 'ecosystem-intro-outcome',
+        };
+        const premature = await client.POST(
+          '/api/v1/class-enrollments/{classEnrollmentId}/completion',
+          { params: completionPath, body: completionBody },
+        );
+        assert.equal(premature.response.status, 422);
+
+        await signIn('permanent-learner', harbor);
+        const activities = await client.GET(
+          '/api/v1/classes/{classId}/curriculum/activities',
+          { params: { path: { classId } } },
+        );
+        assert.equal(activities.response.status, 200);
+        assert.equal(activities.data?.items.length, 1);
+        const activityId = text(activities.data?.items[0], 'activityId');
+        const study = await client.POST(
+          '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
+          {
+            params: { path: { enrollmentId } },
+            body: {
+              clientId: '10000009-0000-4000-8000-000000000001',
+              idempotencyKey: 'ecosystem-intro-study',
+            },
+          },
+        );
+        assert.equal(study.response.status, 201);
+        const studyId = text(study.data, 'studyId');
+        const event = await client.POST(
+          '/api/v1/study-sessions/{studyId}/activities',
+          {
+            params: { path: { studyId } },
+            body: {
+              activityId,
+              eventKey: 'ecosystem-intro-study-event',
+              kind: 'completed',
+              occurredAt: new Date().toISOString(),
+              payload: { source: 'synthetic-learner' },
+            },
+          },
+        );
+        assert.equal(event.response.status, 201);
+        const completedActivity = await client.POST(
+          '/api/v1/study-sessions/{studyId}/activities/{activityId}/completion',
+          {
+            params: { path: { studyId, activityId } },
+            body: { idempotencyKey: 'ecosystem-intro-activity-complete' },
+          },
+        );
+        assert.equal(completedActivity.response.status, 201);
+        const end = await client.POST('/api/v1/study-sessions/{studyId}/end', {
+          params: { path: { studyId } },
+        });
+        assert.equal(end.response.status, 200);
+        const progress = await client.GET(
+          '/api/v1/classes/{classId}/learning-progress',
+          { params: { path: { classId } } },
+        );
+        assert.equal(progress.response.status, 200);
+        assert.equal(progress.data?.completedActivityCount, 1);
+
+        await signIn('permanent-registrar', harbor);
+        const outcome = await client.POST(
+          '/api/v1/class-enrollments/{classEnrollmentId}/completion',
+          { params: completionPath, body: completionBody },
+        );
+        assert.equal(outcome.response.status, 200);
+        const outcomeId = text(outcome.data, 'outcomeId');
+        const evidenceId = text(completedActivity.data, 'completionId');
+        const lineage = read(`SELECT count(*) FROM class_outcome_evidence
+          WHERE outcome_id='${outcomeId}'
+            AND activity_completion_id='${evidenceId}'`);
+        assert.equal(lineage, '1');
+        const finalState = read(`SELECT credit_mode || ':' || state
+          FROM class_enrollments WHERE id='${enrollmentId}'`);
+        assert.equal(finalState, 'noncredit:completed');
         const active = read(`SELECT count(*) FROM role_assignments
           WHERE id::text LIKE '10000007-%'
             AND valid_from<=now() AND revoked_at IS NULL`);
