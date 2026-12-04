@@ -1,19 +1,19 @@
 # Becomuna
 
-Greenfield engineering foundation for the Becomuna rebuild. This repository provides the canonical PostgreSQL model and immutable forward migrations, a Fastify HTTP API, one generated OpenAPI contract, a generated TypeScript SDK, and an isolated Brentwood package consumer. It implements the accepted API foundation through programs/enrollment and the integrated WS-03–08 business surfaces (instruction, learning, conferences, communications, commerce, launch) verified through Phase 02. Product screens and reporting remain outside Phases 02–04.
+Greenfield engineering foundation for the Becomuna rebuild. This repository provides the canonical PostgreSQL model and immutable forward migrations, a Fastify HTTP API, one generated OpenAPI contract, a generated TypeScript SDK, and an isolated Brentwood package consumer. It implements the accepted API foundation through programs/enrollment and the integrated WS-03–08 business surfaces (instruction, learning, conferences, communications, commerce, launch) verified through Phase 02, with subsequent integrity and Phase 04 alignment work. Product screens and reporting remain outside Phases 02–04.
 
 ## Current status
 
-| Item                    | State                                                                                                                                                                                                                                                  |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Phase 02 consolidation  | Accepted at `909cc11` with exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087); see [02-EVIDENCE](docs/api/phases/02-EVIDENCE.md).                                                                       |
-| Phase 03 cleanup        | Accepted at `44751f9` with [verify 47302828254](https://github.com/bryanhkelly/becomuna/actions/runs/47302828254); see [03-EVIDENCE](docs/api/phases/03-EVIDENCE.md). Phase 04 is next and not started. Reporting (WS-09) and screens are not started. |
-| Migrations              | `0001` through `0019-funding-index-alignment`; the next unused id is `0020`. See [INTEGRITY-EVIDENCE](docs/api/phases/INTEGRITY-EVIDENCE.md).                                                                                                          |
-| Primary `becomuna_v1`   | Migrated through `0009` only. `0010`–`0019` are prepared in [PRIMARY-MIGRATION-SEQUENCE](docs/api/phases/PRIMARY-MIGRATION-SEQUENCE.md) and are not applied.                                                                                           |
-| Isolated Neon           | Branch `br-odd-paper-bezg6tnb` is migrated through `0019`.                                                                                                                                                                                             |
-| OpenAPI                 | 267 operations after consent revocation and completion-policy adoption.                                                                                                                                                                                |
-| Source baseline tag     | `api-consolidated-v1.0` stays at `32b8ba0` and is not moved.                                                                                                                                                                                           |
-| Functional baseline tag | `api-functional-baseline-v1.0` → `44751f9`.                                                                                                                                                                                                            |
+Verified checkpoint: `2b17dad9d64ff92e635da6726ba85f12754f867e`, [verify 47412468903](https://github.com/bryanhkelly/becomuna/actions/runs/47412468903), December 4, 2026. This is an intermediate checkpoint, not Phase 04 acceptance.
+
+- Phase 02 accepted at `909cc11`; see [02-EVIDENCE](docs/api/phases/02-EVIDENCE.md).
+- Phase 03 accepted at `44751f9`; see [03-EVIDENCE](docs/api/phases/03-EVIDENCE.md).
+- Phase 04 component alignment is active; see [directive](docs/api/phases/04-COMPONENT-ALIGNMENT.md) and [evidence](docs/api/phases/04-EVIDENCE.md). No aligned baseline tag has been issued.
+- Main manifest contains 31 migrations, through `0031-campaign-delivery-receipts`; the generated OpenAPI contains 287 operations.
+- Primary `becomuna_v1` (`br-quiet-surf-bedh51zp`) records 22 migrations, through `0022-versioned-site-media`. Isolated Phase 04 branch `br-cool-salad-begljlym` records all 31. Both ledgers were independently compared against the checkpoint manifest with zero model/schema checksum mismatches. Primary advancement requires explicit owner authorization.
+- URL management, Go Links and external-resource work is assigned to its separate implementation owner. Coordinate any overlapping contracts and migration IDs; do not infer an available migration ID from a historical note.
+- Preserve `api-consolidated-v1.0` at `32b8ba0` and `api-functional-baseline-v1.0` at `44751f9`.
+- Reporting implementation and screen wiring are not part of Phase 04. Separately authorized work must coordinate operational source-fact changes with the integration owner.
 
 Parallel WS-03 through WS-08 branch work has ended. Historical workstream directives keep business requirements and scenario IDs but are not start instructions.
 
@@ -24,7 +24,7 @@ Parallel WS-03 through WS-08 branch work has ended. Historical workstream direct
 - **One contract.** OpenAPI is generated from route source into `packages/contracts/openapi/openapi.json`; `packages/sdk` generates types from it and exposes the typed client. Do not hand-edit either artifact.
 - **Consumer separation.** Brentwood owns presentation. `apps/web` only proves the retained package consumption.
 
-## Module inventory
+## Historical Phase 02 module inventory
 
 Registered in `apps/api/src/app.ts`; operation counts are from the generated OpenAPI document at `909cc11`.
 
@@ -45,7 +45,7 @@ Registered in `apps/api/src/app.ts`; operation counts are from the generated Ope
 | `commerce`                      | 27         | `0010-commerce`, `0016`, `0017`                  | `commerce-lifecycle.test.ts` (API-E2E-10), `phase02-closure.test.ts`                  |
 | `launch`                        | 39         | `0015-ws06-launch`                               | `launch-workflows.test.ts` (API-E2E-08)                                               |
 
-Registered is not the same as executed: campaign, CRM and survey operations, a few reads and benefit operations have no direct HTTP assertion yet. The per-workstream matrices in `docs/api/workstreams/` and [docs/capabilities/registry.csv](docs/capabilities/registry.csv) record status per capability.
+At the historical Phase 02 checkpoint, registered did not mean executed. For subsequent campaign, CRM, survey and other verification, consult the Phase 04 and integrity evidence. The per-workstream matrices in `docs/api/workstreams/` and [docs/capabilities/registry.csv](docs/capabilities/registry.csv) record status per capability.
 
 ## Prerequisites
 
@@ -92,7 +92,7 @@ Database commands use libpq variables documented in [.env.example](.env.example)
 
 ## Canonical database
 
-- Forward migrations live in `packages/database/schema/forward` and are listed with model and schema hashes in `packages/database/schema/migrations/manifest.json`. Applied artifacts are immutable; add a new id (next is `0018`) rather than editing one.
+- Forward migrations live in `packages/database/schema/forward` and are listed with model and schema hashes in `packages/database/schema/migrations/manifest.json`. Applied artifacts are immutable; coordinate a new id against the current manifest and active migration owners rather than editing one.
 - Hashes, grants and environment history are in [PROVENANCE.md](packages/database/PROVENANCE.md) and [API-HANDOFF.md](packages/database/docs/API-HANDOFF.md).
 - The retained database scenarios (16 files and four concurrency races) and fresh/upgrade/compiled migration equivalence run on disposable PostgreSQL 18.
 - WS-00 owns migration allocation and application to primary. Verify on an approved isolated target first, then use `npm run db:migrate` with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`. Never reset primary or rotate shared credentials as routine work.
@@ -111,16 +111,16 @@ Database commands use libpq variables documented in [.env.example](.env.example)
 
 ## Environment limits
 
-- Primary `becomuna_v1` has not received `0010`–`0017`; functional acceptance rests on disposable PostgreSQL, CI and isolated Neon evidence, with the primary deferral approved by the owner for Phase 03.
+- Primary `becomuna_v1` is behind the checkpoint manifest by nine migrations (`0023`–`0031`); see the current status above. CI and isolated Neon verification do not substitute for primary HTTP/SDK acceptance.
 - No live Neon HTTP replay of the later journeys is recorded.
-- Live identity-provider credentials, provider message transport and receipts, real charges and payouts, Brentwood owner signoff and whole-system design lock remain open. The test issuer uses the production verifier and is not a production issuer.
+- Live identity-provider credentials, provider message transport and receipts, real charges and payouts, Brentwood package reconciliation and whole-system technical lock remain separate release gates. The test issuer uses the production verifier and is not a production issuer.
 - Canonical database checks are green in root CI; this is not a production-readiness claim. See [SETUP-READINESS.md](docs/setup/SETUP-READINESS.md).
 
 ## Active serial phases
 
 1. [Phase 02](docs/api/phases/02-CONSOLIDATION.md): accepted.
 2. [Phase 03](docs/api/phases/03-REPOSITORY-CLEANUP.md): accepted (`api-functional-baseline-v1.0` → `44751f9`).
-3. [Phase 04](docs/api/phases/04-COMPONENT-ALIGNMENT.md): next; not started.
+3. [Phase 04](docs/api/phases/04-COMPONENT-ALIGNMENT.md): active; acceptance pending.
 4. Reporting (WS-09), application consumption and Brentwood screens: later, separately authorized.
 
 Serial directives live in [docs/api/phases/](docs/api/phases/README.md).
