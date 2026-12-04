@@ -4519,7 +4519,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            authorityId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            scope: {
+                                [key: string]: unknown;
+                            };
+                            verifiedBy: string;
+                            validFrom: string | null;
+                            validTo: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -6028,7 +6037,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        assignmentId: string;
+                        state: string;
+                        /** Format: date-time */
+                        validFrom: string | null;
                     };
                 };
             };
@@ -6164,7 +6176,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        assignmentId: string;
+                        state: string;
+                        /** Format: date-time */
+                        revokedAt: string | null;
                     };
                 };
             };
@@ -6304,7 +6319,20 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            assignmentId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            roleCode: string;
+                            scopeKind: string;
+                            scopeId: string;
+                            state: string;
+                            /** Format: date-time */
+                            validFrom: string | null;
+                            /** Format: date-time */
+                            validTo: string | null;
+                            /** Format: date-time */
+                            revokedAt: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -6418,7 +6446,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        assignmentId: string;
+                        personId: string;
+                        roleCode: string;
+                        scopeKind: string;
+                        scopeId: string;
+                        state: string;
+                        /** Format: date-time */
+                        validFrom: string | null;
                     };
                 };
             };
@@ -6560,7 +6595,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            assignmentId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            roleCode: string;
+                            scopeKind: string;
+                            scopeId: string;
+                            /** Format: date-time */
+                            validFrom: string | null;
+                            /** Format: date-time */
+                            validTo: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -6669,7 +6714,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        organizationId: string;
+                        name: string;
+                        status: string;
+                        entityRefId: string;
                     };
                 };
             };
@@ -6815,7 +6864,18 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        typeCode: string;
+                        state: string;
+                        sourceKind: string;
+                        sourceId: string | null;
+                        targetKind: string;
+                        targetId: string | null;
+                        /** Format: date-time */
+                        validFrom: string | null;
+                        /** Format: date-time */
+                        validTo: string | null;
+                        acceptedBy: string | null;
                     };
                 };
             };
@@ -6951,7 +7011,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        state: string;
+                        acceptedBy: string | null;
+                        /** Format: date-time */
+                        validFrom: string | null;
                     };
                 };
             };
@@ -7087,7 +7151,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        state: string;
+                        /** Format: date-time */
+                        validTo: string | null;
                     };
                 };
             };
@@ -7227,7 +7294,18 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            typeCode: string;
+                            state: string;
+                            sourceKind: string;
+                            sourceId: string | null;
+                            targetKind: string;
+                            targetId: string | null;
+                            /** Format: date-time */
+                            validFrom: string | null;
+                            /** Format: date-time */
+                            validTo: string | null;
+                            acceptedBy: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -7336,7 +7414,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        organizationId: string;
+                        label: string;
                     };
                 };
             };
@@ -7482,7 +7562,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        tagId: string;
+                        entityRefId: string;
+                        entityKind: string;
+                        entityId: string;
                     };
                 };
             };
@@ -7619,7 +7703,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
                     };
                 };
             };
@@ -7760,7 +7844,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            entityRefId: string;
+                            kind: string;
+                            entityId: string;
+                            name: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -7864,7 +7951,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            channel: string;
+                            purpose: string;
+                            state: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -7975,7 +8065,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        channel: string;
+                        purpose: string;
+                        state: string;
                     };
                 };
             };
@@ -8112,7 +8205,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        personId: string;
+                        accountId: string;
+                        status: string;
                     };
                 };
             };
@@ -8213,7 +8308,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        personId: string;
+                        organizationId: string;
+                        access: string;
+                        accountStatus: string;
                     };
                 };
             };
@@ -8350,7 +8448,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        personId: string;
+                        organizationId: string;
+                        access: string;
                     };
                 };
             };
@@ -8493,7 +8593,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        personId: string;
+                        accountId: string;
+                        status: string;
                     };
                 };
             };
@@ -8640,7 +8742,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        authorityId: string;
+                        guardianId: string;
+                        dependentId: string;
+                        scope: {
+                            [key: string]: unknown;
+                        };
                     };
                 };
             };
@@ -8788,7 +8895,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        personId: string;
+                        operationId: string;
+                        displayName: string;
+                        localIdentifier: string | null;
                     };
                 };
             };
@@ -8929,7 +9040,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            personId: string;
+                            operationId: string;
+                            displayName: string;
+                            /** Format: date */
+                            birthDate: string | null;
+                            localIdentifier: string | null;
                         }[];
                         nextCursor: string | null;
                     };
