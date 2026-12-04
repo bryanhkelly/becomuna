@@ -19,6 +19,8 @@ import type {
   LaunchScope,
   RequirementInput,
   SiteMediaInput,
+  SiteMediaObject,
+  SiteMediaSigner,
 } from './contracts.js';
 import * as repository from './repository.js';
 
@@ -38,7 +40,32 @@ function requireScope(principal: Principal, scope: LaunchScope) {
   }
 }
 
-export function createLaunchService(database: Database) {
+export function createLaunchService(
+  database: Database,
+  signMedia?: SiteMediaSigner,
+) {
+  function deliverMedia(items: SiteMediaObject[], expiresAt?: Date) {
+    if (items.length === 0) return [];
+    const expiresInSeconds = expiresAt
+      ? Math.min(60, Math.floor((expiresAt.getTime() - Date.now()) / 1000) - 1)
+      : 60;
+    if (expiresInSeconds < 1) {
+      throw new ApiError(404, 'not_found', 'The resource was not found.');
+    }
+    if (!signMedia) {
+      throw new ApiError(503, 'unavailable', 'Private storage is unavailable.');
+    }
+    return items.map((item) => ({
+      source: item.source,
+      purpose: item.purpose,
+      assetId: item.assetId,
+      contentType: item.contentType,
+      size: item.size,
+      url: signMedia(item, expiresInSeconds),
+      expiresInSeconds,
+    }));
+  }
+
   return {
     createLaunch(
       credential: string,
@@ -915,40 +942,40 @@ export function createLaunchService(database: Database) {
         },
       );
     },
-    resolveWebsitePreview(token: string) {
-      return database.run({ readOnly: true }, async (sql) => {
-        const row = onePublic(
+    async resolveWebsitePreview(token: string) {
+      const row = await database.run({ readOnly: true }, async (sql) =>
+        onePublic(
           (await repository.resolveWebsitePreview(sql, digestCredential(token)))
             .rows,
-        );
-        return {
-          grantId: row.grant_id,
-          websiteId: row.website_id,
-          revisionId: row.revision_id,
-          revision: row.revision,
-          content: row.content,
-          templateContract: row.template_contract,
-          brandTokens: row.brand_tokens,
-          expiresAt: row.expires_at.toISOString(),
-        };
-      });
+        ),
+      );
+      return {
+        grantId: row.grant_id,
+        websiteId: row.website_id,
+        revisionId: row.revision_id,
+        revision: row.revision,
+        content: row.content,
+        templateContract: row.template_contract,
+        brandTokens: row.brand_tokens,
+        expiresAt: row.expires_at.toISOString(),
+        media: deliverMedia(row.media, row.expires_at),
+      };
     },
-    resolvePublicWebsite(hostname: string) {
-      return database.run({ readOnly: true }, async (sql) => {
-        const row = onePublic(
-          (await repository.resolvePublicWebsite(sql, hostname)).rows,
-        );
-        return {
-          websiteId: row.website_id,
-          publicationId: row.publication_id,
-          revisionId: row.revision_id,
-          revision: row.revision,
-          content: row.content,
-          templateContract: row.template_contract,
-          brandTokens: row.brand_tokens,
-          publishedAt: row.published_at.toISOString(),
-        };
-      });
+    async resolvePublicWebsite(hostname: string) {
+      const row = await database.run({ readOnly: true }, async (sql) =>
+        onePublic((await repository.resolvePublicWebsite(sql, hostname)).rows),
+      );
+      return {
+        websiteId: row.website_id,
+        publicationId: row.publication_id,
+        revisionId: row.revision_id,
+        revision: row.revision,
+        content: row.content,
+        templateContract: row.template_contract,
+        brandTokens: row.brand_tokens,
+        publishedAt: row.published_at.toISOString(),
+        media: deliverMedia(row.media),
+      };
     },
     createGoLink(
       credential: string,

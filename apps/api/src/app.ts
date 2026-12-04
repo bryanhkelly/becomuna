@@ -118,6 +118,8 @@ export async function createApp(
         'req.headers.cookie',
         'request.headers.authorization',
         'request.headers.cookie',
+        'req.headers["x-becomuna-preview-token"]',
+        'request.headers["x-becomuna-preview-token"]',
         'req.body.idToken',
         'request.body.idToken',
       ],
@@ -335,12 +337,8 @@ export async function createApp(
   registerOrganizationRoutes(app, database, verifier);
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
-  registerFileUploadRoutes(
-    app,
-    database,
-    overrides.fileStorage ?? loadFileStorage(),
-    overrides.fileScanner,
-  );
+  const fileStorage = overrides.fileStorage ?? loadFileStorage();
+  registerFileUploadRoutes(app, database, fileStorage, overrides.fileScanner);
   registerConferenceRoutes(app, database);
   registerSisRoutes(app, database);
   registerWorkspaceRoutes(app, database);
@@ -349,7 +347,14 @@ export async function createApp(
   registerCrmRoutes(app, database);
   registerProgramsRoutes(app, database);
   registerSurveyRoutes(app, database);
-  registerLaunchRoutes(app, database);
+  registerLaunchRoutes(
+    app,
+    database,
+    fileStorage
+      ? (object, expiresInSeconds) =>
+          fileStorage.createDownload(object, expiresInSeconds)
+      : undefined,
+  );
 
   return app;
 }

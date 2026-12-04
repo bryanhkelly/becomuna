@@ -38107,6 +38107,16 @@ export interface operations {
                         };
                         /** Format: date-time */
                         expiresAt: string;
+                        media: {
+                            /** @enum {string} */
+                            source: "brand" | "website";
+                            purpose: string;
+                            assetId: string;
+                            contentType: string;
+                            size: number;
+                            url: string;
+                            expiresInSeconds: number;
+                        }[];
                     };
                 };
             };
@@ -38202,6 +38212,24 @@ export interface operations {
             };
             /** @description Default Response */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -38257,6 +38285,16 @@ export interface operations {
                         };
                         /** Format: date-time */
                         publishedAt: string;
+                        media: {
+                            /** @enum {string} */
+                            source: "brand" | "website";
+                            purpose: string;
+                            assetId: string;
+                            contentType: string;
+                            size: number;
+                            url: string;
+                            expiresInSeconds: number;
+                        }[];
                     };
                 };
             };
@@ -38352,6 +38390,24 @@ export interface operations {
             };
             /** @description Default Response */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
