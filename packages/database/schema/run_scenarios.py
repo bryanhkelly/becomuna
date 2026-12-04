@@ -31,6 +31,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "benefit_ledger.sql",
     ROOT / "schema" / "scenarios" / "commercial_lifecycle.sql",
     ROOT / "schema" / "scenarios" / "file_platform.sql",
+    ROOT / "schema" / "scenarios" / "resource_meetings.sql",
 ]
 
 
