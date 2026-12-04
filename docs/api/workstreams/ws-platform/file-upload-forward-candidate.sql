@@ -603,7 +603,7 @@ CREATE FUNCTION becomuna_auth.set_assignment_files(
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE v_actor uuid; v_operation uuid; v_org uuid;
-DECLARE v_assignment assignments%ROWTYPE; v_revision assignment_revisions%ROWTYPE;
+  v_assignment assignments%ROWTYPE; v_revision assignment_revisions%ROWTYPE;
   v_prior uuid[]; v_asset uuid;
 BEGIN
   v_actor := becomuna_auth.require_learning_staff(p_session,p_digest,p_class);
