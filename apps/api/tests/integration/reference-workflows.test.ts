@@ -991,6 +991,33 @@ void test(
           },
         );
         assert.equal(completed.response.status, 200);
+        const exactCompletionReplay = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/completion',
+          {
+            params: { path: { bookingId } },
+            body: {
+              idempotencyKey: 'complete-created-series',
+              outcome: 'held',
+              note: 'Send the next-step learning plan to the guardian.',
+              visibility: 'authorized_participants',
+              followUp: { title: 'Review next writing steps' },
+            },
+          },
+        );
+        assert.equal(exactCompletionReplay.response.status, 200);
+        const changedCompletionReplay = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/completion',
+          {
+            params: { path: { bookingId } },
+            body: {
+              idempotencyKey: 'complete-created-series',
+              outcome: 'held',
+              note: 'Send the next-step learning plan to the guardian.',
+              visibility: 'authorized_participants',
+            },
+          },
+        );
+        assert.equal(changedCompletionReplay.response.status, 409);
 
         await signIn('guardian-a');
         const notes = await client.GET(
@@ -1003,6 +1030,24 @@ void test(
           field(notes.data?.items[0] ?? {}, 'visibility'),
           'authorized_participants',
         );
+        const feed = await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 10 } },
+        });
+        assert.equal(feed.response.status, 200);
+        const notification = feed.data?.items.find(
+          (item) => item.payload['bookingId'] === bookingId,
+        );
+        assert.ok(notification);
+        const read = await client.POST(
+          '/api/v1/me/notifications/{notificationId}/read',
+          {
+            params: {
+              path: { notificationId: field(notification, 'id') },
+            },
+          },
+        );
+        assert.equal(read.response.status, 200);
+        assert.equal(field(read.data ?? {}, 'state'), 'read');
         const persisted = psql(
           DATABASE,
           `SELECT b.state, count(DISTINCT n.id), max(de.event_kind),
@@ -1014,7 +1059,10 @@ void test(
              WHERE b.id='${bookingId}'
              GROUP BY b.state`,
         ).trim();
-        assert.match(persisted, /^completed\|2\|conference\.booked\|1$/);
+        assert.match(
+          persisted,
+          /^completed\|2\|conference\.booking\.completed\|1$/,
+        );
         assert.equal(
           psql(
             DATABASE,

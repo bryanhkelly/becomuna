@@ -799,17 +799,23 @@
       "id": "PLAT-01",
       "name": "Notifications",
       "tier": "D",
-      "status": "implemented",
+      "status": "verified",
       "owner_path": "apps/api/src/modules/communications/service.ts",
       "public_contracts": ["listMyNotifications", "markMyNotificationRead"],
       "dependency_ids": ["AUTH-05", "PLAT-05"],
       "consumers": ["apps/api/src/modules/communications/routes.ts"],
-      "test_refs": ["apps/api/tests/communications-policy.test.ts"],
-      "evidence_ref": null,
-      "verification_mode": null,
+      "test_refs": [
+        "apps/api/tests/communications-policy.test.ts",
+        "apps/api/tests/integration/reference-workflows.test.ts"
+      ],
+      "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+      "verification_mode": "disposable-http-sdk-sql-readback",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Routes and restricted contracts are implemented. Disposable PostgreSQL HTTP/SDK execution remains pending coordinator integration evidence.",
+      "limitations": "External provider delivery remains deferred; verification covers durable intent, authorized feed reads, read-state mutation, and independent persisted readback only.",
+      "evidence": {
+        "contains": "assert.equal(read.response.status, 200)"
+      },
       "activation": {
         "workstream": "WS-07",
         "reason": "The communications module now owns the notification feed and idempotent read-state surface.",
