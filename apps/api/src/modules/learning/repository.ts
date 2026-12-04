@@ -919,3 +919,66 @@ export function endStudy(
     [input.sessionId, input.digest, input.studyId],
   );
 }
+
+
+export interface LearnerGradebookGrantInput {
+  classEnrollmentId: string;
+  granteeId: string;
+  roleAssignmentId: string;
+  permission: 'read_gradebook' | 'write_gradebook';
+  evidenceVersionId: string;
+  validTo: string;
+  attestation: string;
+  idempotencyKey: string;
+}
+
+interface GrantScope {
+  sessionId: string;
+  digest: string;
+  organizationId: string;
+  operationId: string;
+}
+
+export function grantLearnerGradebookAccess(
+  sql: Sql,
+  scope: GrantScope,
+  grantId: string,
+  body: LearnerGradebookGrantInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.grant_learner_gradebook_access($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS id',
+    [
+      scope.sessionId,
+      scope.digest,
+      scope.organizationId,
+      scope.operationId,
+      grantId,
+      body.classEnrollmentId,
+      body.granteeId,
+      body.roleAssignmentId,
+      body.permission,
+      body.evidenceVersionId,
+      body.validTo,
+      body.attestation,
+    ],
+  );
+}
+
+export function revokeLearnerGradebookAccess(
+  sql: Sql,
+  scope: GrantScope,
+  grantId: string,
+  reason: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.revoke_learner_gradebook_access($1,$2,$3,$4,$5,$6) AS id',
+    [
+      scope.sessionId,
+      scope.digest,
+      scope.organizationId,
+      scope.operationId,
+      grantId,
+      reason,
+    ],
+  );
+}
