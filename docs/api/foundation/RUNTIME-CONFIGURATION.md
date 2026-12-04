@@ -90,7 +90,10 @@ actual PDF page size, count and extracted text. The renderer accepts generated
 content only, disables page JavaScript, blocks service workers and network
 requests, and bounds rendering time, output size and concurrency per instance.
 Production process isolation and deployment-specific browser provisioning,
-brand font assets and domain-specific templates remain consumer work. Generated
+brand font assets and domain-specific templates remain consumer work. Print v1
+uses the Brentwood neutral ink, muted, surface and border palette from
+`61f3d0c`, with rectangular table geometry and print-specific type sizes.
+The API does not import Brentwood or depend on its web package. Generated
 documents must be persisted through the existing Files and document-version
 lifecycle. No PDF route or background worker is activated.
 

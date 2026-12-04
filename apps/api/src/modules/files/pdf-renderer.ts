@@ -24,7 +24,7 @@ const renderTimeoutMs = 30_000;
 
 function marginTemplate(text: string, pageNumbers = false): string {
   return (
-    '<div style="width:100%;margin:0 0.6in;font:9px Arial,sans-serif;color:#4b5563;display:flex;justify-content:space-between">' +
+    '<div style="width:100%;margin:0 0.6in;font:9px Arial,sans-serif;color:#52627c;display:flex;justify-content:space-between">' +
     '<span>' +
     escapeDocumentText(text) +
     '</span>' +
