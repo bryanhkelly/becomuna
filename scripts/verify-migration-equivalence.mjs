@@ -126,7 +126,8 @@ if (
   !first.includes('applied 0020-file-platform') ||
   !first.includes('applied 0021-curriculum-file-delivery') ||
   !first.includes('applied 0022-versioned-site-media') ||
-  !first.includes('applied 0023-site-media-delivery')
+  !first.includes('applied 0023-site-media-delivery') ||
+  !first.includes('applied 0024-file-maintenance-authority')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -154,7 +155,8 @@ if (
   !second.includes('skipped 0020-file-platform') ||
   !second.includes('skipped 0021-curriculum-file-delivery') ||
   !second.includes('skipped 0022-versioned-site-media') ||
-  !second.includes('skipped 0023-site-media-delivery')
+  !second.includes('skipped 0023-site-media-delivery') ||
+  !second.includes('skipped 0024-file-maintenance-authority')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -216,7 +218,8 @@ if (
   !upgrade.includes('applied 0020-file-platform') ||
   !upgrade.includes('applied 0021-curriculum-file-delivery') ||
   !upgrade.includes('applied 0022-versioned-site-media') ||
-  !upgrade.includes('applied 0023-site-media-delivery')
+  !upgrade.includes('applied 0023-site-media-delivery') ||
+  !upgrade.includes('applied 0024-file-maintenance-authority')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
