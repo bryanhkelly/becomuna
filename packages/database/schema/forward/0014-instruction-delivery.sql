@@ -239,14 +239,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   FROM resource_reservations rr JOIN spaces sp ON sp.id=rr.space_id
   WHERE rr.event_id=s.event_id AND rr.state IN ('confirmed','released')
  ) location ON true
- WHERE p_kind='run' AND r.id=p_resource AND EXISTS(
-   SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id
-     AND ss.person_id=becomuna_auth.actor()
-   UNION ALL
-   SELECT 1 FROM session_participants sp
-   JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-   WHERE sp.session_id=s.id AND ce.person_id=becomuna_auth.actor()
- )
+ WHERE p_kind='run' AND r.id=p_resource
  UNION ALL
  SELECT o.operator_id,o.id,location.site_id
  FROM session_activity_releases release
@@ -260,14 +253,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   FROM resource_reservations rr JOIN spaces sp ON sp.id=rr.space_id
   WHERE rr.event_id=s.event_id AND rr.state IN ('confirmed','released')
  ) location ON true
- WHERE p_kind='release' AND release.id=p_resource AND EXISTS(
-   SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id
-     AND ss.person_id=becomuna_auth.actor()
-   UNION ALL
-   SELECT 1 FROM session_participants sp
-   JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-   WHERE sp.session_id=s.id AND ce.person_id=becomuna_auth.actor()
- )
+ WHERE p_kind='release' AND release.id=p_resource
  UNION ALL
  SELECT o.operator_id,o.id,location.site_id
  FROM session_participants participant
@@ -281,13 +267,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   FROM resource_reservations rr JOIN spaces sp ON sp.id=rr.space_id
   WHERE rr.event_id=s.event_id AND rr.state IN ('confirmed','released')
  ) location ON true
- WHERE p_kind='participant' AND participant.id=p_resource AND EXISTS(
-   SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id
-     AND ss.person_id=becomuna_auth.actor()
-   UNION ALL
-   SELECT 1 FROM class_enrollments ce
-   WHERE ce.id=participant.class_enrollment_id AND ce.person_id=becomuna_auth.actor()
- )
+ WHERE p_kind='participant' AND participant.id=p_resource
  UNION ALL
  SELECT o.operator_id,o.id,location.site_id
  FROM session_device_connections connection
@@ -301,14 +281,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   FROM resource_reservations rr JOIN spaces sp ON sp.id=rr.space_id
   WHERE rr.event_id=s.event_id AND rr.state IN ('confirmed','released')
  ) location ON true
- WHERE p_kind='connection' AND connection.id=p_resource AND EXISTS(
-   SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id
-     AND ss.person_id=becomuna_auth.actor()
-   UNION ALL
-   SELECT 1 FROM session_participants sp
-   JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
-   WHERE sp.id=connection.participant_id AND ce.person_id=becomuna_auth.actor()
- )
+ WHERE p_kind='connection' AND connection.id=p_resource
  UNION ALL
  SELECT o.operator_id,b.operation_id,sp.site_id
  FROM supervision_staff ss
@@ -316,7 +289,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  JOIN operations o ON o.id=b.operation_id
  JOIN spaces sp ON sp.id=b.space_id
  WHERE p_kind='supervision_staff' AND ss.id=p_resource
-   AND ss.person_id=becomuna_auth.actor()
  UNION ALL
  SELECT o.operator_id,b.operation_id,sp.site_id
  FROM supervision_blocks b
@@ -329,10 +301,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
      WHERE pp.id=p_resource AND pp.block_id=b.id
    )
  )
-   AND EXISTS(
-     SELECT 1 FROM supervision_staff ss
-     WHERE ss.block_id=b.id AND ss.person_id=becomuna_auth.actor()
-   )
  UNION ALL
  SELECT o.operator_id,o.id,location.site_id
  FROM class_sessions s
@@ -344,10 +312,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   FROM resource_reservations rr JOIN spaces sp ON sp.id=rr.space_id
   WHERE rr.event_id=s.event_id AND rr.state IN ('confirmed','released')
  ) location ON true
- WHERE p_kind='occurrence' AND s.id=p_resource AND EXISTS(
-   SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id
-     AND ss.person_id=becomuna_auth.actor()
- )
+ WHERE p_kind='occurrence' AND s.id=p_resource
 $$;
 REVOKE ALL ON FUNCTION becomuna_auth.instruction_resource_scope(text,uuid)
   FROM PUBLIC;

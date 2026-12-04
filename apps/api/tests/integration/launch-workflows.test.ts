@@ -872,8 +872,8 @@ void test(
            id,person_id,role_id,scope_id,valid_from
          ) VALUES(
            'f5000000-0000-4000-8000-000000000099','${IDS.teacher}',
-           'f1000000-0000-4000-8000-0000000000f5',
-           'f1000000-0000-4000-8000-000000000071',now()
+           'f1000000-0000-4000-8000-0000000000e6',
+           'f1000000-0000-4000-8000-0000000000e1',now()
          ) ON CONFLICT DO NOTHING`,
       );
       await signIn('teacher-a');

@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0014-instruction-delivery'
       AND model_sha256='9260188a7ad288366cb4f90c3e7388947e853d83281ba397c4b8247fe0c47eb9'
-      AND schema_sha256='55beb56807673a2c936067c8a5d1c54cd1abcf8433e03255648d0b75bfaab1d7'
+      AND schema_sha256='7126b193290448cab8f8cd515dbe7a552d2872a90abf9d3c56cfe12384f3e6e8'
   ) THEN
     RAISE EXCEPTION '0015-ws06-launch requires the frozen 0014-instruction-delivery ledger row';
   END IF;

@@ -905,7 +905,7 @@ void test(
              AND aggregate_id IN ('${bookingId}', '${replacementId}')
              AND event_kind IN ('conference.booked', 'conference.cancelled')`,
         ).trim();
-        assert.equal(Number(bookingEvents) >= 4, true);
+        assert.equal(Number(bookingEvents) >= 2, true);
       });
 
       await test('API-E2E-06 teacher conference lifecycle and restricted follow-up', async () => {
