@@ -2,7 +2,12 @@
 
 ## Phase 03 status (2026-12-04)
 
-Integrated on main through migration `0015-ws06-launch`. Launch/task routes are registered on the combined tree. Exact-head CI green: [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087). Primary apply of `0010`–`0017` remains deferred.
+Integrated on `main` as `0015-ws06-launch` (branch-era documents called it `0010-ws06-launch`); the artifact SHA-256 is `48f9fab1cd670ceb4a34231e01e12aecee246b639acd20fb91f2193389df1204`. `registerLaunchRoutes` is registered in `apps/api/src/app.ts` and the 39 launch operations are in the 265-operation OpenAPI document.
+
+- Evidence: `launch-workflows.test.ts` passed in exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087) at `909cc11`. Primary `becomuna_v1` is through `0009`; `0015` is verified on disposable PostgreSQL and isolated Neon `br-odd-paper-bezg6tnb` only.
+- Correction: the scenario-register statement that `registerInstructionDeliveryRoutes` was not activated is obsolete; WS-03 delivery is integrated (`0014-instruction-delivery`).
+- School and first-session evidence: the launch journey reaches the first active learner enrollment but does not schedule a first session, and no formal-school launch journey exists in the committed suites. Both are open combined-acceptance gaps, not completed claims.
+- Remaining external items are unchanged: domain ownership verification, provider-backed communication execution (WS-07) and rendering (Brentwood/application).
 
 ## Branch and scope
 

@@ -1,6 +1,6 @@
 # WS-06 consumer contract
 
-WS-06 owns bounded launch, task, requirement/evidence, qualification, brand, website publication, preview, public resolution, and Go Link contracts. Mutations cross only the canonical Fastify API and the restricted database commands generated in `0010-ws06-launch`.
+WS-06 owns bounded launch, task, requirement/evidence, qualification, brand, website publication, preview, public resolution, and Go Link contracts. Mutations cross only the canonical Fastify API and the restricted database commands generated in `0015-ws06-launch`.
 
 ## Scope and security
 

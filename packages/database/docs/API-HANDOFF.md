@@ -59,7 +59,7 @@ receive table grants or `BYPASSRLS`.
 | Record restricted student evidence | custody, health, support and safeguarding commands | purpose-specific permissions and active operation relationship | resource ID + exact payload |
 | Record pickup | `becomuna_auth.record_pickup_decision` | facilitator `write_presence` | pickup ID; active custody always denies |
 
-WS-03 `0010-instruction-delivery` restricted commands:
+WS-03 `0014-instruction-delivery` restricted commands:
 
 | Stable verb | Function | Required context | Idempotency |
 | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ Use `becomuna_v1` in the `becomuna-v2-db` Neon project, not either older databas
 
 ## WS-06 launch, qualification and publication contracts
 
-Forward migration `0010-ws06-launch` activates bounded `becomuna_auth.ws06_*` commands only for `becomuna_app`. PUBLIC retains no execution on any function. The application role receives no table privileges.
+Forward migration `0015-ws06-launch` activates bounded `becomuna_auth.ws06_*` commands only for `becomuna_app`. PUBLIC retains no execution on any function. The application role receives no table privileges.
 
 | Business area | Canonical functions |
 | ------------- | ------------------- |
