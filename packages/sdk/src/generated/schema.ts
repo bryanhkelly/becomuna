@@ -35857,6 +35857,10 @@ export interface operations {
                     };
                     parentVersionId: string | null;
                     idempotencyKey: string;
+                    media?: {
+                        uploadId: string;
+                        purpose: string;
+                    }[];
                 };
             };
         };
@@ -36761,6 +36765,10 @@ export interface operations {
                         [key: string]: unknown;
                     };
                     idempotencyKey: string;
+                    media?: {
+                        uploadId: string;
+                        purpose: string;
+                    }[];
                 };
             };
         };
