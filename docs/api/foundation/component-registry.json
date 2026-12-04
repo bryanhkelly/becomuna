@@ -797,7 +797,7 @@
           "workstream": "WS-06",
           "policy": "Public resolution returns only the active published snapshot for an active verified website domain; draft and withdrawn revisions are concealed.",
           "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
-          "positive": "assert.equal(publicWebsite.error?.code, 'not_found')",
+          "positive": "assert.equal(publishedMedia.response.status, 200)",
           "negative": "assert.equal(draftHidden.response.status, 404)"
         },
         {
@@ -891,7 +891,9 @@
       "dependency_ids": ["AUTH-01", "AUTH-05", "REL-01"],
       "consumers": [
         "apps/api/src/modules/learning/repository.ts",
-        "apps/api/src/app.ts"
+        "apps/api/src/app.ts",
+        "apps/api/src/modules/launch/service.ts",
+        "apps/api/src/file-maintenance.ts"
       ],
       "test_refs": [
         "apps/api/tests/file-upload-routes.test.ts",
@@ -901,13 +903,14 @@
         "apps/api/tests/file-configuration.test.ts",
         "packages/database/schema/scenarios/file_platform.sql",
         "apps/api/tests/integration/learning-journeys.test.ts",
-        "apps/api/tests/integration/programs-enrollment.test.ts"
+        "apps/api/tests/integration/programs-enrollment.test.ts",
+        "apps/api/tests/integration/launch-workflows.test.ts"
       ],
       "evidence_ref": "apps/api/tests/integration/learning-journeys.test.ts",
       "verification_mode": "disposable-postgres-and-controlled-provider",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Verified for assignment and learner submission consumers through authenticated HTTP/SDK, PostgreSQL and controlled storage/scanner; isolated Neon migration passed. Live R2, approved production scanner, cleanup worker authority and further consumer cutovers remain external or unverified.",
+      "limitations": "Verified assignment, submission, institutional evidence, curriculum, brand, website and public/preview consumers through authenticated HTTP/SDK, plus bounded maintenance using dedicated authority and controlled storage responses. Primary migrations 0023–0024, live R2/scanner, worker runtime provisioning, retention/legal-hold policy and further consumer cutovers remain outstanding.",
       "evidence": {
         "contains": "PLAT-03 authenticated SDK attachment journey with persisted readback."
       },

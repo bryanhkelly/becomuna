@@ -1,7 +1,7 @@
 # WS-PLATFORM integration handoff
 
-Status: integrated and database-migrated. Live provider acceptance is not
-claimed.
+Status: internal file consumers and bounded maintenance merged; primary
+migrations through 0022 only. Live provider acceptance is not claimed.
 
 ## Integration evidence
 
@@ -25,7 +25,18 @@ claimed.
 - The authenticated institutional evidence and curriculum upload, publication,
   adoption and download journeys passed. The 13th file operation authorizes
   enrolled learners against the exact activity, manifest, rights and withdrawal.
-- The next unused migration number is 0022. Preserve all applied artifacts.
+- PR #27 merged at `d3ad1f5` after verify 47352130831 passed; migration
+  `0022-versioned-site-media` applied to primary at 14:21:13 UTC.
+- PR #29 merged at `d7fe341` after verify 47354519763 passed; post-merge
+  verify 47355107786 passed. The existing public and preview resolvers deliver
+  exact version-pinned images through the shared private storage signer.
+- PR #31 merged at `371783b` after verify 47356417725 passed, including the
+  composed SDK upload, dedicated worker connection, controlled DELETE/HEAD,
+  persisted confirmation and repeat-pass checks. Post-merge verify 47392630434
+  was running when recorded.
+- Isolated ledger 24/24 and primary ledger 22/22 match the manifest. Primary
+  0023 and 0024 require separate owner authorization. Next unused ID: 0025.
+  Preserve all applied artifacts.
 
 ## Runtime composition
 
@@ -42,13 +53,18 @@ before production activation. Do not substitute synthetic clearance.
 
 ## Remaining external and consumer dependencies
 
-No live R2 write, live scanner clearance or maintenance worker execution
-was verified. Retention and legal hold policy, activated asset deletion,
-late-in-flight upload reconciliation, dedicated maintenance authority and
-approved worker composition remain unresolved. Brand and website media
-require independent canonical consumer acceptance. Legacy catalog asset
-registrations are not verified private uploads. Keep maintenance functions unavailable to ordinary
-application sessions until dedicated authority is approved.
+No live R2 write, live scanner clearance or live maintenance worker execution
+was verified. The dedicated maintenance capability and bounded one-pass worker
+are implemented and verified with disposable PostgreSQL and controlled provider
+responses. The worker command is `npm run files:reconcile -w @becomuna/api`
+after API build, using a separately provisioned maintenance runtime identity,
+explicit database target, scoped storage credentials and enable flag. Keep it
+disabled until the owner approves retention, legal holds and deployment policy.
+The existing 24-hour threshold and 15-minute claim lease are preserved; verified
+and activated files are excluded. Activated asset deletion and late-in-flight
+upload reconciliation remain outside this verified scope. Legacy catalog asset
+registrations are not verified private uploads. Ordinary API sessions cannot
+claim or confirm cleanup.
 
 See CONSUMER-CONTRACTS.md and the component registry for the verified
 scope and remaining boundaries. Do not claim production provider

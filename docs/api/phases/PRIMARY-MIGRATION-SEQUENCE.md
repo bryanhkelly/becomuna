@@ -29,3 +29,13 @@ Prior documents called the `0010`–`0017` deferral owner-approved. This pass do
 - Independent primary/isolated catalog comparison: identical hashes for 401 tables/relations, 3,017 columns, 4,915 constraints, 1,736 indexes, 601 routines, 48 triggers, 38 policies, table ACLs and routine ACLs. PostgreSQL 18.7 on both branches. No catalog differences in those categories.
 - Runtime has no direct table privileges; application role reads 38 tables and writes none directly. Neither role bypasses RLS. Owner bypass remains unchanged.
 - Database migration alignment is complete; primary HTTP/SDK end-to-end acceptance and permanent synthetic ecosystem establishment are separate pending work. Next unused migration ID: `0020`.
+
+## Subsequent file-platform migration evidence
+
+Primary applied 0020 at 13:34:12 UTC, 0021 at 14:04:11 UTC and 0022 at
+14:21:13 UTC on December 4, 2026. On independent readback after the maintenance
+merge, primary recorded 22/22 matching manifest entries and isolated branch
+`br-cool-salad-begljlym` recorded 24/24. No checksum discrepancies were found.
+Migrations 0023 and 0024 are merged and isolated-verified but not applied to
+primary; apply in order only on explicit owner instruction. The next unused
+migration ID is 0025. The canonical manifest remains authoritative.
