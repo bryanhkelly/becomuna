@@ -61,4 +61,169 @@ BEGIN
 END
 $$;
 
+-- Bootstrap directory references are prerequisites for role-scoped API access.
+-- Existing API-created references and ownership links are preserved.
+-- 10000001 and 10000002 are reserved for these deterministic seed links.
+INSERT INTO entity_refs(id,organization_id,kind)
+SELECT ('10000001' || substr(o.id::text,9))::uuid,o.id,'organization'
+FROM organizations o
+WHERE o.id::text LIKE '10000000-%'
+  AND NOT EXISTS (SELECT 1 FROM entity_refs r WHERE r.organization_id=o.id)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO entity_refs(id,operation_id,kind)
+SELECT ('10000001' || substr(o.id::text,9))::uuid,o.id,'operation'
+FROM operations o
+WHERE o.id::text LIKE '10000000-%'
+  AND NOT EXISTS (SELECT 1 FROM entity_refs r WHERE r.operation_id=o.id)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO entity_refs(id,site_id,kind)
+SELECT ('10000001' || substr(s.id::text,9))::uuid,s.id,'site'
+FROM sites s
+WHERE s.id::text LIKE '10000000-%'
+  AND NOT EXISTS (SELECT 1 FROM entity_refs r WHERE r.site_id=s.id)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO site_organizations(id,site_id,organization_id,role,valid_from)
+SELECT ('10000002' || substr(s.id::text,9))::uuid,s.id,s.owner_id,'owner',s.created_at
+FROM sites s
+WHERE s.id::text LIKE '10000000-%'
+  AND NOT EXISTS (
+    SELECT 1 FROM site_organizations l
+    WHERE l.site_id=s.id AND l.organization_id=s.owner_id
+      AND l.role='owner' AND l.valid_to IS NULL
+  )
+ON CONFLICT DO NOTHING;
+
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM organizations o JOIN entity_refs r ON r.organization_id=o.id
+      WHERE o.id::text LIKE '10000000-%' AND r.kind='organization') <> 10
+     OR (SELECT count(*) FROM operations o JOIN entity_refs r ON r.operation_id=o.id
+         WHERE o.id::text LIKE '10000000-%' AND r.kind='operation') <> 4
+     OR (SELECT count(*) FROM sites s JOIN entity_refs r ON r.site_id=s.id
+         WHERE s.id::text LIKE '10000000-%' AND r.kind='site') <> 4
+     OR (SELECT count(*) FROM sites s WHERE s.id::text LIKE '10000000-%'
+         AND EXISTS (SELECT 1 FROM site_organizations l WHERE l.site_id=s.id
+                     AND l.organization_id=s.owner_id AND l.role='owner'
+                     AND l.valid_to IS NULL)) <> 4 THEN
+    RAISE EXCEPTION 'synthetic ecosystem directory bootstrap verification failed';
+  END IF;
+END
+$$;
+
+-- Pending accounts only: no verified identity, active role, or login session
+-- is manufactured. The reserved prefixes are separate from the directory IDs.
+INSERT INTO accounts(id,status)
+SELECT ('10000003' || substr(p.id::text,9))::uuid,'pending'
+FROM persons p
+WHERE p.id::text LIKE '10000000-%'
+  AND NOT EXISTS (
+    SELECT 1 FROM account_person_grants g
+    WHERE g.person_id=p.id AND g.grant_kind='self' AND g.revoked_at IS NULL
+  )
+ON CONFLICT DO NOTHING;
+
+INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+SELECT ('10000004' || substr(p.id::text,9))::uuid,a.id,p.id,'self',p.created_at
+FROM persons p
+JOIN accounts a ON a.id=('10000003' || substr(p.id::text,9))::uuid
+WHERE p.id::text LIKE '10000000-%'
+  AND a.status='pending'
+  AND NOT EXISTS (
+    SELECT 1 FROM account_person_grants g
+    WHERE g.person_id=p.id AND g.grant_kind='self' AND g.revoked_at IS NULL
+  )
+ON CONFLICT DO NOTHING;
+
+INSERT INTO person_contacts(id,person_id,kind,value)
+SELECT ('10000005' || substr(p.id::text,9))::uuid,p.id,'email',
+       'persona-' || right(p.id::text,12) || '@example.invalid'
+FROM persons p
+WHERE p.id::text LIKE '10000000-%'
+  AND NOT EXISTS (
+    SELECT 1 FROM person_contacts c WHERE c.person_id=p.id AND c.kind='email'
+  )
+ON CONFLICT DO NOTHING;
+
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM persons p WHERE p.id::text LIKE '10000000-%'
+      AND EXISTS (SELECT 1 FROM account_person_grants g
+                  JOIN accounts a ON a.id=g.account_id
+                  WHERE g.person_id=p.id AND g.grant_kind='self'
+                    AND g.revoked_at IS NULL)) <> 10
+     OR (SELECT count(*) FROM persons p WHERE p.id::text LIKE '10000000-%'
+         AND EXISTS (SELECT 1 FROM person_contacts c
+                     WHERE c.person_id=p.id AND c.kind='email')) <> 10 THEN
+    RAISE EXCEPTION 'synthetic ecosystem pending account bootstrap verification failed';
+  END IF;
+END
+$$;
+
+-- The permanent personas predate the invitation operation. Provision only
+-- pending assignments, equivalent to invite_staff's unaccepted state.
+-- No active authority is introduced by this seed.
+DO $$
+DECLARE
+  persona record;
+  role_key uuid;
+  scope_ref uuid;
+  teacher_role uuid;
+  permission_code text;
+BEGIN
+  -- staff_role expects an existing teacher definition. Match the retained
+  -- foundation fixture's teacher permissions, only when the role is absent.
+  SELECT id INTO teacher_role FROM roles WHERE code='teacher';
+  IF teacher_role IS NULL THEN
+    teacher_role := becomuna_auth.ensure_role('teacher','Teacher');
+    FOREACH permission_code IN ARRAY ARRAY[
+      'read_learner','read_gradebook','write_gradebook',
+      'read_submission','write_conference'
+    ] LOOP
+      PERFORM becomuna_auth.ensure_role_permission(teacher_role,permission_code);
+    END LOOP;
+  END IF;
+
+  FOR persona IN
+    SELECT * FROM (VALUES
+      ('10000000-0000-4000-8000-000000001001'::uuid,'learner','operation','10000000-0000-4000-8000-000000003001'::uuid),
+      ('10000000-0000-4000-8000-000000001002'::uuid,'learner','operation','10000000-0000-4000-8000-000000003002'::uuid),
+      ('10000000-0000-4000-8000-000000001003'::uuid,'teacher','operation','10000000-0000-4000-8000-000000003001'::uuid),
+      ('10000000-0000-4000-8000-000000001004'::uuid,'room_facilitator','site','10000000-0000-4000-8000-000000002001'::uuid),
+      ('10000000-0000-4000-8000-000000001005'::uuid,'guardian','organization','10000000-0000-4000-8000-000000000013'::uuid),
+      ('10000000-0000-4000-8000-000000001006'::uuid,'registrar','organization','10000000-0000-4000-8000-000000000013'::uuid),
+      ('10000000-0000-4000-8000-000000001007'::uuid,'site_leader','site','10000000-0000-4000-8000-000000002001'::uuid),
+      ('10000000-0000-4000-8000-000000001008'::uuid,'partner_administrator','organization','10000000-0000-4000-8000-000000000016'::uuid),
+      ('10000000-0000-4000-8000-000000001009'::uuid,'organization_administrator','organization','10000000-0000-4000-8000-000000000001'::uuid),
+      ('10000000-0000-4000-8000-000000001010'::uuid,'organization_administrator','organization','10000000-0000-4000-8000-000000000099'::uuid)
+    ) AS p(person_id,role_code,scope_kind,scope_id)
+  LOOP
+    -- Do not change an already established or revoked assignment.
+    IF EXISTS (
+      SELECT 1 FROM role_assignments
+      WHERE id=('10000006' || substr(persona.person_id::text,9))::uuid
+    ) THEN
+      CONTINUE;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM account_person_grants g JOIN accounts a ON a.id=g.account_id
+      WHERE g.person_id=persona.person_id AND g.grant_kind='self'
+        AND g.revoked_at IS NULL AND a.status='pending'
+        AND NOT EXISTS (SELECT 1 FROM auth_identities i WHERE i.account_id=a.id)
+    ) THEN
+      RAISE EXCEPTION 'synthetic pending persona required';
+    END IF;
+    role_key := becomuna_auth.staff_role(persona.role_code,persona.scope_kind);
+    SELECT id INTO STRICT scope_ref FROM entity_refs
+    WHERE kind=persona.scope_kind
+      AND COALESCE(organization_id,operation_id,site_id)=persona.scope_id;
+    INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+    VALUES (('10000006' || substr(persona.person_id::text,9))::uuid,
+            persona.person_id,role_key,scope_ref,'infinity');
+  END LOOP;
+END
+$$;
+
 COMMIT;

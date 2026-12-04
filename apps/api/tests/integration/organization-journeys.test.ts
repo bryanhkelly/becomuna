@@ -607,11 +607,96 @@ void test(
         );
 
         await signIn('staff-a');
+        // Historical directory rows must not hide a later active assignment.
+        psql(
+          DATABASE,
+          `INSERT INTO role_assignments
+             (id, person_id, role_id, scope_id, valid_from, revoked_at)
+           SELECT ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid,
+                  ra.person_id, ra.role_id, ra.scope_id,
+                  now() - interval '1 day', now()
+           FROM role_assignments ra CROSS JOIN generate_series(1, 100) i
+           WHERE ra.id = '${IDS.teacherAssignment}'`,
+        );
+        const firstPage = await client.GET(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { limit: 99 },
+            },
+          },
+        );
+        assert.equal(firstPage.response.status, 200);
+        assert.equal(firstPage.data?.items.length, 99);
+        assert.ok(firstPage.data?.nextCursor);
+        assert.equal(
+          firstPage.data?.items.some(
+            (row) => text(row, 'assignmentId') === IDS.teacherAssignment,
+          ),
+          false,
+        );
+        const secondPage = await client.GET(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { limit: 99, cursor: firstPage.data.nextCursor },
+            },
+          },
+        );
+        assert.equal(secondPage.response.status, 200);
+        const firstIds = new Set(
+          firstPage.data?.items.map((row) => text(row, 'assignmentId')),
+        );
+        assert.ok(
+          secondPage.data?.items.every(
+            (row) => !firstIds.has(text(row, 'assignmentId')),
+          ),
+        );
+        assert.ok(
+          secondPage.data?.items.some(
+            (row) => text(row, 'assignmentId') === IDS.teacherAssignment,
+          ),
+        );
+        const wrongOrganization = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          {
+            params: { path: { assignmentId: IDS.teacherAssignment } },
+            headers: { 'X-Becomuna-Organization': IDS.harbor },
+          },
+        );
+        assert.equal(wrongOrganization.response.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT revoked_at IS NULL FROM role_assignments WHERE id = '${IDS.teacherAssignment}'`,
+          ).trim(),
+          't',
+        );
         const revoked = await client.POST(
           '/api/v1/role-assignments/{assignmentId}/revocation',
-          { params: { path: { assignmentId: IDS.teacherAssignment } } },
+          {
+            params: { path: { assignmentId: IDS.teacherAssignment } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
         );
         assert.equal(revoked.response.status, 200);
+        const revocationReplay = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          {
+            params: { path: { assignmentId: IDS.teacherAssignment } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
+        );
+        assert.equal(revocationReplay.response.status, 200);
+        assert.deepEqual(revocationReplay.data, revoked.data);
+        psql(
+          DATABASE,
+          `DELETE FROM role_assignments
+           WHERE id BETWEEN '00000000-0000-4000-8000-000000000001'
+                        AND '00000000-0000-4000-8000-000000000100'`,
+        );
         assert.equal(text(revoked.data, 'state'), 'revoked');
         assert.equal(
           psql(
