@@ -330,6 +330,17 @@ export async function withPrincipal<T>(
        FROM becomuna_auth.actor_workspaces()`,
     );
     const projected = projectWorkspace(workspaces.rows, selected);
+    await sql.query(
+      `SELECT
+         set_config('becomuna.workspace_organization_id', $1, true),
+         set_config('becomuna.workspace_operation_ids', $2, true),
+         set_config('becomuna.workspace_organization_wide', $3, true)`,
+      [
+        projected.workspace.organizationId ?? '',
+        projected.workspace.operationIds.join(','),
+        String(projected.workspace.organizationWide),
+      ],
+    );
     return work(sql, { ...session, ...projected });
   });
 }

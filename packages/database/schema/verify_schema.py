@@ -116,6 +116,8 @@ EXPECTED_TRIGGERS = {
     ("submission_revisions", "submission_revisions_immutable"),
     ("conference_bookings", "ws07_materialize_conference_notification"),
     ("conference_bookings", "conference_bookings_capacity"),
+    ("conference_bookings", "ws05_conference_event"),
+    ("domain_events", "ws07_materialize_conference_intent"),
     ("evaluation_revisions", "evaluation_revisions_points"),
     ("class_enrollments", "class_enrollments_capacity"),
     ("payment_line_allocations", "payment_line_allocations_balance"),

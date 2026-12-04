@@ -1,0 +1,782 @@
+import type { FastifyInstance } from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import {
+  errorSchema,
+  pageQuerySchema,
+  uuidSchema,
+} from '../../foundation/http.js';
+import { createSisService } from './service.js';
+
+const collection = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['items', 'nextCursor'],
+  properties: {
+    items: {
+      type: 'array',
+      items: { type: 'object', additionalProperties: true },
+    },
+    nextCursor: { type: 'string', nullable: true },
+  },
+} as const;
+
+const idempotency = {
+  type: 'string',
+  pattern: '^[A-Za-z0-9._:-]{8,128}$',
+} as const;
+
+const decimal = {
+  type: 'string',
+  pattern: '^[0-9]+(?:\\.[0-9]{1,6})?$',
+} as const;
+
+const commandResponses = {
+  200: { type: 'object', additionalProperties: true },
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+  409: errorSchema,
+  422: errorSchema,
+} as const;
+
+export function registerSisRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createSisService(database);
+  app.post(
+    '/api/v1/academic-years',
+    {
+      schema: {
+        operationId: 'createAcademicYear',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'name',
+            'startsOn',
+            'endsOn',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            name: { type: 'string', minLength: 1, maxLength: 200 },
+            startsOn: { type: 'string', format: 'date' },
+            endsOn: { type: 'string', format: 'date' },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request, reply) =>
+      reply.status(200).send(
+        await service.createYear(
+          bearerCredential(request.headers.authorization),
+          request.body as {
+            operationId: string;
+            name: string;
+            startsOn: string;
+            endsOn: string;
+            idempotencyKey: string;
+          },
+        ),
+      ),
+  );
+
+  app.post(
+    '/api/v1/academic-terms',
+    {
+      schema: {
+        operationId: 'createAcademicTerm',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'academicYearId',
+            'name',
+            'startsOn',
+            'endsOn',
+            'idempotencyKey',
+          ],
+          properties: {
+            academicYearId: uuidSchema,
+            name: { type: 'string', minLength: 1, maxLength: 200 },
+            startsOn: { type: 'string', format: 'date' },
+            endsOn: { type: 'string', format: 'date' },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.createTerm(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          academicYearId: string;
+          name: string;
+          startsOn: string;
+          endsOn: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/academic-students',
+    {
+      schema: {
+        operationId: 'createAcademicStudent',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'personId',
+            'studentNumber',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            personId: uuidSchema,
+            studentNumber: { type: 'string', minLength: 1, maxLength: 100 },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.createStudent(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          personId: string;
+          studentNumber: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.get(
+    '/api/v1/academic-students',
+    {
+      schema: {
+        operationId: 'listAcademicStudents',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId'],
+          properties: {
+            operationId: uuidSchema,
+            limit: { type: 'integer', minimum: 1, maximum: 99 },
+            cursor: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: {
+          200: collection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const query = request.query as {
+        operationId: string;
+        limit?: number;
+        cursor?: string;
+      };
+      return service.students(
+        bearerCredential(request.headers.authorization),
+        query.operationId,
+        query,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/academic-placements',
+    {
+      schema: {
+        operationId: 'placeAcademicStudent',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'studentRecordId',
+            'enrollmentId',
+            'academicYearId',
+            'gradeLevel',
+            'validFrom',
+            'idempotencyKey',
+          ],
+          properties: {
+            studentRecordId: uuidSchema,
+            enrollmentId: uuidSchema,
+            academicYearId: uuidSchema,
+            gradeLevel: { type: 'string', minLength: 1, maxLength: 100 },
+            validFrom: { type: 'string', format: 'date-time' },
+            validTo: {
+              type: 'string',
+              format: 'date-time',
+              nullable: true,
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.placeStudent(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          studentRecordId: string;
+          enrollmentId: string;
+          academicYearId: string;
+          gradeLevel: string;
+          validFrom: string;
+          validTo?: string | null;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/daily-attendance',
+    {
+      schema: {
+        operationId: 'recordDailyAttendance',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'enrollmentId',
+            'attendanceDate',
+            'state',
+            'presenceIds',
+            'idempotencyKey',
+          ],
+          properties: {
+            enrollmentId: uuidSchema,
+            attendanceDate: { type: 'string', format: 'date' },
+            state: {
+              type: 'string',
+              enum: ['present', 'absent', 'late', 'excused', 'partial'],
+            },
+            priorAttendanceId: { ...uuidSchema, nullable: true },
+            presenceIds: {
+              type: 'array',
+              maxItems: 99,
+              uniqueItems: true,
+              items: uuidSchema,
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.recordAttendance(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          enrollmentId: string;
+          attendanceDate: string;
+          state: string;
+          priorAttendanceId?: string | null;
+          presenceIds: string[];
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.get(
+    '/api/v1/daily-attendance',
+    {
+      schema: {
+        operationId: 'listDailyAttendance',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          required: ['operationId'],
+          properties: {
+            ...pageQuerySchema.properties,
+            operationId: uuidSchema,
+          },
+        },
+        response: {
+          200: collection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const query = request.query as {
+        operationId: string;
+        limit?: number;
+        cursor?: string;
+      };
+      return service.attendance(
+        bearerCredential(request.headers.authorization),
+        query.operationId,
+        query,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/official-academic-grades',
+    {
+      schema: {
+        operationId: 'adoptOfficialAcademicGrade',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['studentRecordId', 'outcomeId', 'idempotencyKey'],
+          properties: {
+            studentRecordId: uuidSchema,
+            outcomeId: uuidSchema,
+            termId: { ...uuidSchema, nullable: true },
+            priorGradeId: { ...uuidSchema, nullable: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.adoptGrade(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          studentRecordId: string;
+          outcomeId: string;
+          termId?: string | null;
+          priorGradeId?: string | null;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/academic-credit-awards',
+    {
+      schema: {
+        operationId: 'awardAcademicCredit',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['officialGradeId', 'credits', 'subject', 'idempotencyKey'],
+          properties: {
+            officialGradeId: uuidSchema,
+            credits: decimal,
+            subject: { type: 'string', minLength: 1, maxLength: 200 },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.awardCredit(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          officialGradeId: string;
+          credits: string;
+          subject: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/academic-transcripts',
+    {
+      schema: {
+        operationId: 'issueAcademicTranscript',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['studentRecordId', 'operationId', 'idempotencyKey'],
+          properties: {
+            studentRecordId: uuidSchema,
+            operationId: uuidSchema,
+            priorIssuanceId: { ...uuidSchema, nullable: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.issueTranscript(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          studentRecordId: string;
+          operationId: string;
+          priorIssuanceId?: string | null;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.get(
+    '/api/v1/academic-transcripts',
+    {
+      schema: {
+        operationId: 'listAcademicTranscripts',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          required: ['operationId'],
+          properties: {
+            ...pageQuerySchema.properties,
+            operationId: uuidSchema,
+          },
+        },
+        response: {
+          200: collection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const query = request.query as {
+        operationId: string;
+        limit?: number;
+        cursor?: string;
+      };
+      return service.transcripts(
+        bearerCredential(request.headers.authorization),
+        query.operationId,
+        query,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/graduation-eligibility',
+    {
+      schema: {
+        operationId: 'getGraduationEligibility',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['studentRecordId', 'requirementId'],
+          properties: {
+            studentRecordId: uuidSchema,
+            requirementId: uuidSchema,
+          },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const query = request.query as {
+        studentRecordId: string;
+        requirementId: string;
+      };
+      return service.eligibility(
+        bearerCredential(request.headers.authorization),
+        query.studentRecordId,
+        query.requirementId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/graduation-decisions',
+    {
+      schema: {
+        operationId: 'recordGraduationDecision',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'studentRecordId',
+            'requirementId',
+            'decision',
+            'idempotencyKey',
+          ],
+          properties: {
+            studentRecordId: uuidSchema,
+            requirementId: uuidSchema,
+            decision: {
+              type: 'string',
+              enum: ['approved', 'denied', 'deferred'],
+            },
+            priorDecisionId: { ...uuidSchema, nullable: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.decideGraduation(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          studentRecordId: string;
+          requirementId: string;
+          decision: 'approved' | 'denied' | 'deferred';
+          priorDecisionId?: string | null;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/student-custody-holds',
+    {
+      schema: {
+        operationId: 'recordStudentCustodyHold',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'personId',
+            'reason',
+            'validFrom',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            personId: uuidSchema,
+            reason: { type: 'string', minLength: 1, maxLength: 4000 },
+            validFrom: { type: 'string', format: 'date-time' },
+            validTo: {
+              type: 'string',
+              format: 'date-time',
+              nullable: true,
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.recordCustody(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          personId: string;
+          reason: string;
+          validFrom: string;
+          validTo?: string | null;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/student-health-visits',
+    {
+      schema: {
+        operationId: 'recordStudentHealthVisit',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'personId',
+            'occurredAt',
+            'details',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            personId: uuidSchema,
+            occurredAt: { type: 'string', format: 'date-time' },
+            details: { type: 'object', additionalProperties: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.recordHealthVisit(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          personId: string;
+          occurredAt: string;
+          details: Record<string, unknown>;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/student-support-plans',
+    {
+      schema: {
+        operationId: 'createStudentSupportPlan',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'personId', 'goals', 'idempotencyKey'],
+          properties: {
+            operationId: uuidSchema,
+            personId: uuidSchema,
+            goals: { type: 'object', additionalProperties: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.createSupportPlan(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          personId: string;
+          goals: Record<string, unknown>;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/student-safeguarding-cases',
+    {
+      schema: {
+        operationId: 'openStudentSafeguardingCase',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'personId', 'details', 'idempotencyKey'],
+          properties: {
+            operationId: uuidSchema,
+            personId: uuidSchema,
+            details: { type: 'object', additionalProperties: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.openSafeguardingCase(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          personId: string;
+          details: Record<string, unknown>;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.post(
+    '/api/v1/pickup-decisions',
+    {
+      schema: {
+        operationId: 'recordPickupDecision',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['presenceId', 'collectorId', 'idempotencyKey'],
+          properties: {
+            presenceId: uuidSchema,
+            collectorId: uuidSchema,
+            idempotencyKey: idempotency,
+          },
+        },
+        response: commandResponses,
+      },
+    },
+    async (request) =>
+      service.recordPickup(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          presenceId: string;
+          collectorId: string;
+          idempotencyKey: string;
+        },
+      ),
+  );
+
+  app.get(
+    '/api/v1/restricted-student-records',
+    {
+      schema: {
+        operationId: 'listRestrictedStudentRecords',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'personId'],
+          properties: {
+            operationId: uuidSchema,
+            personId: uuidSchema,
+          },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const query = request.query as { operationId: string; personId: string };
+      return service.restrictedRecords(
+        bearerCredential(request.headers.authorization),
+        query.operationId,
+        query.personId,
+      );
+    },
+  );
+}

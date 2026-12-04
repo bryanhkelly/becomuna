@@ -473,6 +473,14 @@ BEGIN
    AND ga.valid_from<=now() AND (ga.valid_to IS NULL OR ga.valid_to>now()) AND ga.revoked_at IS NULL
    AND ga.scope @> '{"conference":true}'::jsonb
  )) THEN RAISE EXCEPTION 'conference learner not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ IF EXISTS(SELECT 1 FROM conference_bookings
+  WHERE id=p_booking AND slot_id=p_slot AND booker_id=actor_id
+   AND learner_id IS NOT DISTINCT FROM p_learner
+   AND previous_booking_id IS NOT DISTINCT FROM p_replace
+   AND state='booked') THEN RETURN p_booking; END IF;
+ IF EXISTS(SELECT 1 FROM conference_bookings WHERE id=p_booking) THEN
+  RAISE EXCEPTION 'conference command payload conflict' USING ERRCODE='unique_violation';
+ END IF;
  IF p_replace IS NOT NULL THEN
   SELECT * INTO old FROM conference_bookings WHERE id=p_replace FOR UPDATE;
   IF NOT FOUND OR old.booker_id<>actor_id OR old.learner_id IS DISTINCT FROM p_learner THEN
@@ -485,7 +493,6 @@ BEGIN
   WHERE e.person_id=p_learner AND d.operation_id=series.operation_id AND e.state='active'
    AND e.starts_at<=now() AND (e.ends_at IS NULL OR e.ends_at>now()))
  THEN RAISE EXCEPTION 'conference operation not authorized' USING ERRCODE='insufficient_privilege'; END IF;
- IF EXISTS(SELECT 1 FROM conference_bookings WHERE id=p_booking AND slot_id=p_slot AND booker_id=actor_id AND learner_id=p_learner AND state='booked') THEN RETURN p_booking; END IF;
  IF series.state<>'published' OR ev.state<>'scheduled' OR ev.starts_at<=now() THEN
   RAISE EXCEPTION 'conference is unavailable' USING ERRCODE='check_violation'; END IF;
  IF p_replace IS NOT NULL AND (old.state<>'booked' OR NOT EXISTS(SELECT 1 FROM conference_slots os WHERE os.id=old.slot_id AND os.series_id=series.id)) THEN
@@ -493,7 +500,8 @@ BEGIN
  IF p_replace IS NOT NULL THEN UPDATE conference_bookings SET state='cancelled' WHERE id=old.id; END IF;
  IF EXISTS(SELECT 1 FROM conference_bookings WHERE slot_id=sl.id AND learner_id=p_learner AND state='booked') THEN
   RAISE EXCEPTION 'learner already booked' USING ERRCODE='check_violation'; END IF;
- INSERT INTO conference_bookings(id,slot_id,booker_id,learner_id,state) VALUES(p_booking,sl.id,actor_id,p_learner,'booked');
+ INSERT INTO conference_bookings(id,slot_id,booker_id,learner_id,previous_booking_id,state)
+ VALUES(p_booking,sl.id,actor_id,p_learner,p_replace,'booked');
  RETURN p_booking;
 END $$;
 CREATE FUNCTION becomuna_auth.cancel_conference(p_session uuid,p_digest text,p_booking uuid)

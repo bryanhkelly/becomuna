@@ -118,6 +118,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0012-communications and recorded its artifact checksum",
       "skippedMessage": "skipped 0012-communications; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0013-ws05-conference-lifecycle",
+      "sql": "0013-ws05-conference-lifecycle.sql",
+      "modelSha256": "9260188a7ad288366cb4f90c3e7388947e853d83281ba397c4b8247fe0c47eb9",
+      "schemaSha256": "9fff63546a509a308d45d3faba92b7a501cbd6ee001da7d76023abd07da5640e",
+      "artifact": "../forward/0013-ws05-conference-lifecycle.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0013-ws05-conference-lifecycle and recorded its artifact checksum",
+      "skippedMessage": "skipped 0013-ws05-conference-lifecycle; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -1,0 +1,727 @@
+import type { Principal } from '../../foundation/context.js';
+import {
+  requireCommandAttribution,
+  requireWorkspaceSelection,
+  withPrincipal,
+} from '../../foundation/context.js';
+import type { Database } from '../../foundation/database.js';
+import { ApiError } from '../../foundation/errors.js';
+import { deterministicId } from '../../foundation/identity.js';
+import {
+  decodeCursor,
+  instant,
+  limitOf,
+  pageOf,
+} from '../../foundation/http.js';
+import * as repository from './repository.js';
+
+function requireOperation(principal: Principal, operationId: string): void {
+  requireWorkspaceSelection(principal);
+  if (!principal.workspace.operationIds.includes(operationId)) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+}
+
+function receipt(actual: string | undefined, expected: string): void {
+  if (actual?.toLowerCase() !== expected.toLowerCase()) {
+    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+  }
+}
+
+function commandId(actorId: string, kind: string, key: string): string {
+  return deterministicId(['ws05-sis', kind, actorId, key]);
+}
+
+export function createSisService(database: Database) {
+  return {
+    createYear(
+      credential: string,
+      body: {
+        operationId: string;
+        name: string;
+        startsOn: string;
+        endsOn: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          const yearId = commandId(
+            principal.actorPersonId,
+            'academic-year',
+            body.idempotencyKey,
+          );
+          const result = await repository.createYear(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            yearId,
+            operationId: body.operationId,
+            name: body.name,
+            startsOn: body.startsOn,
+            endsOn: body.endsOn,
+          });
+          receipt(result.rows[0]?.id, yearId);
+          return { academicYearId: yearId };
+        },
+      );
+    },
+    createTerm(
+      credential: string,
+      body: {
+        academicYearId: string;
+        name: string;
+        startsOn: string;
+        endsOn: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const termId = commandId(
+            principal.actorPersonId,
+            'academic-term',
+            body.idempotencyKey,
+          );
+          const result = await repository.createTerm(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            termId,
+            yearId: body.academicYearId,
+            name: body.name,
+            startsOn: body.startsOn,
+            endsOn: body.endsOn,
+          });
+          receipt(result.rows[0]?.id, termId);
+          return {
+            academicTermId: termId,
+            academicYearId: body.academicYearId,
+          };
+        },
+      );
+    },
+    createStudent(
+      credential: string,
+      body: {
+        operationId: string;
+        personId: string;
+        studentNumber: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          const studentRecordId = commandId(
+            principal.actorPersonId,
+            'academic-student',
+            body.idempotencyKey,
+          );
+          const result = await repository.createStudent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            studentRecordId,
+            operationId: body.operationId,
+            personId: body.personId,
+            studentNumber: body.studentNumber,
+          });
+          receipt(result.rows[0]?.id, studentRecordId);
+          return { studentRecordId, status: 'active' as const };
+        },
+      );
+    },
+    placeStudent(
+      credential: string,
+      body: {
+        studentRecordId: string;
+        enrollmentId: string;
+        academicYearId: string;
+        gradeLevel: string;
+        validFrom: string;
+        validTo?: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const placementId = commandId(
+            principal.actorPersonId,
+            'academic-placement',
+            body.idempotencyKey,
+          );
+          const result = await repository.placeStudent(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            placementId,
+            studentRecordId: body.studentRecordId,
+            enrollmentId: body.enrollmentId,
+            yearId: body.academicYearId,
+            gradeLevel: body.gradeLevel,
+            validFrom: body.validFrom,
+            validTo: body.validTo ?? null,
+          });
+          receipt(result.rows[0]?.id, placementId);
+          return {
+            academicPlacementId: placementId,
+            studentRecordId: body.studentRecordId,
+          };
+        },
+      );
+    },
+    recordAttendance(
+      credential: string,
+      body: {
+        enrollmentId: string;
+        attendanceDate: string;
+        state: string;
+        priorAttendanceId?: string | null;
+        presenceIds: string[];
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const attendanceId = commandId(
+            principal.actorPersonId,
+            'daily-attendance',
+            body.idempotencyKey,
+          );
+          const result = await repository.recordAttendance(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            attendanceId,
+            enrollmentId: body.enrollmentId,
+            attendanceDate: body.attendanceDate,
+            state: body.state,
+            priorAttendanceId: body.priorAttendanceId ?? null,
+            presenceIds: body.presenceIds,
+          });
+          receipt(result.rows[0]?.id, attendanceId);
+          return {
+            attendanceId,
+            state: body.state,
+            isCurrent: true as const,
+          };
+        },
+      );
+    },
+    adoptGrade(
+      credential: string,
+      body: {
+        studentRecordId: string;
+        outcomeId: string;
+        termId?: string | null;
+        priorGradeId?: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const gradeId = commandId(
+            principal.actorPersonId,
+            'official-grade',
+            body.idempotencyKey,
+          );
+          const result = await repository.adoptGrade(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            gradeId,
+            studentRecordId: body.studentRecordId,
+            outcomeId: body.outcomeId,
+            termId: body.termId ?? null,
+            priorGradeId: body.priorGradeId ?? null,
+          });
+          receipt(result.rows[0]?.id, gradeId);
+          return { officialGradeId: gradeId, isCurrent: true as const };
+        },
+      );
+    },
+    awardCredit(
+      credential: string,
+      body: {
+        officialGradeId: string;
+        credits: string;
+        subject: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const awardId = commandId(
+            principal.actorPersonId,
+            'credit-award',
+            body.idempotencyKey,
+          );
+          const result = await repository.awardCredit(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            awardId,
+            gradeId: body.officialGradeId,
+            credits: body.credits,
+            subject: body.subject,
+          });
+          receipt(result.rows[0]?.id, awardId);
+          return {
+            creditAwardId: awardId,
+            credits: body.credits,
+            officialGradeId: body.officialGradeId,
+          };
+        },
+      );
+    },
+    issueTranscript(
+      credential: string,
+      body: {
+        studentRecordId: string;
+        operationId: string;
+        priorIssuanceId?: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          const issuanceId = commandId(
+            principal.actorPersonId,
+            'transcript-issuance',
+            body.idempotencyKey,
+          );
+          const result = await repository.issueTranscript(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            studentRecordId: body.studentRecordId,
+            operationId: body.operationId,
+            issuanceId,
+            priorIssuanceId: body.priorIssuanceId ?? null,
+          });
+          receipt(result.rows[0]?.id, issuanceId);
+          return {
+            issuanceId,
+            studentRecordId: body.studentRecordId,
+            kind: 'transcript' as const,
+            supersedesId: body.priorIssuanceId ?? null,
+          };
+        },
+      );
+    },
+    decideGraduation(
+      credential: string,
+      body: {
+        studentRecordId: string;
+        requirementId: string;
+        decision: 'approved' | 'denied' | 'deferred';
+        priorDecisionId?: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const decisionId = commandId(
+            principal.actorPersonId,
+            'graduation-decision',
+            body.idempotencyKey,
+          );
+          const result = await repository.decideGraduation(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            decisionId,
+            studentRecordId: body.studentRecordId,
+            requirementId: body.requirementId,
+            decision: body.decision,
+            priorDecisionId: body.priorDecisionId ?? null,
+          });
+          receipt(result.rows[0]?.id, decisionId);
+          return {
+            graduationDecisionId: decisionId,
+            decision: body.decision,
+            isCurrent: true as const,
+          };
+        },
+      );
+    },
+    students(
+      credential: string,
+      operationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperation(principal, operationId);
+          const result = await repository.students(
+            sql,
+            operationId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              personId: row.person_id,
+              institutionId: row.institution_id,
+              studentNumber: row.student_number,
+              status: row.status,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    attendance(
+      credential: string,
+      operationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperation(principal, operationId);
+          const result = await repository.attendance(
+            sql,
+            operationId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              attendanceDate: row.attendance_date,
+              state: row.state,
+              recordedBy: row.recorded_by,
+              isCurrent: row.is_current,
+              supersedesId: row.supersedes_id,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    transcripts(
+      credential: string,
+      operationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperation(principal, operationId);
+          const result = await repository.transcripts(
+            sql,
+            operationId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              studentRecordId: row.student_record_id,
+              learnerId: row.learner_id,
+              snapshot: row.snapshot,
+              issuedAt: instant(row.issued_at),
+              supersedesId: row.supersedes_id,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    eligibility(
+      credential: string,
+      studentRecordId: string,
+      requirementId: string,
+    ) {
+      return withPrincipal(database, credential, true, async (sql) => {
+        const result = await repository.eligibility(
+          sql,
+          studentRecordId,
+          requirementId,
+        );
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return {
+          studentRecordId: row.student_record_id,
+          requirementId: row.requirement_id,
+          requiredCount: Number(row.required_count),
+          fulfilledCount: Number(row.fulfilled_count),
+          eligible: row.eligible,
+        };
+      });
+    },
+    recordCustody(
+      credential: string,
+      body: {
+        operationId: string;
+        personId: string;
+        reason: string;
+        validFrom: string;
+        validTo?: string | null;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          const holdId = commandId(
+            principal.actorPersonId,
+            'custody-hold',
+            body.idempotencyKey,
+          );
+          const result = await repository.recordCustody(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            holdId,
+            operationId: body.operationId,
+            personId: body.personId,
+            reason: body.reason,
+            validFrom: body.validFrom,
+            validTo: body.validTo ?? null,
+          });
+          receipt(result.rows[0]?.id, holdId);
+          return { custodyHoldId: holdId, state: 'active' as const };
+        },
+      );
+    },
+    recordHealthVisit(
+      credential: string,
+      body: {
+        operationId: string;
+        personId: string;
+        occurredAt: string;
+        details: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          const visitId = commandId(
+            principal.actorPersonId,
+            'health-visit',
+            body.idempotencyKey,
+          );
+          const result = await repository.recordHealthVisit(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            visitId,
+            operationId: body.operationId,
+            personId: body.personId,
+            occurredAt: body.occurredAt,
+            details: body.details,
+          });
+          receipt(result.rows[0]?.id, visitId);
+          return { healthVisitId: visitId, state: 'recorded' as const };
+        },
+      );
+    },
+    createSupportPlan(
+      credential: string,
+      body: {
+        operationId: string;
+        personId: string;
+        goals: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          const planId = commandId(
+            principal.actorPersonId,
+            'support-plan',
+            body.idempotencyKey,
+          );
+          const result = await repository.createSupportPlan(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            planId,
+            operationId: body.operationId,
+            personId: body.personId,
+            goals: body.goals,
+          });
+          receipt(result.rows[0]?.id, planId);
+          return { supportPlanId: planId, state: 'active' as const };
+        },
+      );
+    },
+    openSafeguardingCase(
+      credential: string,
+      body: {
+        operationId: string;
+        personId: string;
+        details: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          const caseId = commandId(
+            principal.actorPersonId,
+            'safeguarding-case',
+            body.idempotencyKey,
+          );
+          const accessId = deterministicId([
+            'safeguarding-case-owner-access',
+            caseId,
+            principal.actorPersonId,
+          ]);
+          const result = await repository.openSafeguardingCase(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            caseId,
+            accessId,
+            operationId: body.operationId,
+            personId: body.personId,
+            details: body.details,
+          });
+          receipt(result.rows[0]?.id, caseId);
+          return { safeguardingCaseId: caseId, state: 'open' as const };
+        },
+      );
+    },
+    recordPickup(
+      credential: string,
+      body: {
+        presenceId: string;
+        collectorId: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const pickupId = commandId(
+            principal.actorPersonId,
+            'pickup-decision',
+            body.idempotencyKey,
+          );
+          const result = await repository.recordPickup(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            pickupId,
+            presenceId: body.presenceId,
+            collectorId: body.collectorId,
+          });
+          const row = result.rows[0];
+          if (!row || row.pickup_id.toLowerCase() !== pickupId.toLowerCase()) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { pickupId: row.pickup_id, decision: row.decision };
+        },
+      );
+    },
+    restrictedRecords(
+      credential: string,
+      operationId: string,
+      personId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperation(principal, operationId);
+          const result = await repository.restrictedRecords(
+            sql,
+            operationId,
+            personId,
+          );
+          return {
+            personId,
+            records: result.rows.map((row) => ({
+              recordType: row.record_type,
+              recordId: row.record_id,
+              state: row.state,
+              details: row.details,
+            })),
+          };
+        },
+      );
+    },
+  };
+}

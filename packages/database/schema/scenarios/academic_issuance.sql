@@ -1,6 +1,6 @@
 -- Authorized transcript issuance and correction from immutable, adopted grade evidence.
 BEGIN;
-INSERT INTO permissions(id,code) VALUES ('00000000-0000-4000-8000-000000001c00','issue_academic_record');
+INSERT INTO permissions(id,code) VALUES ('00000000-0000-4000-8000-000000001c00','issue_academic_record') ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions(id,role_id,permission_id) VALUES ('00000000-0000-4000-8000-000000001c01','00000000-0000-4000-8000-000000001805','00000000-0000-4000-8000-000000001c00');
 INSERT INTO individual_access_grants(id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,purpose,basis,consent_id,valid_from,valid_to)
 VALUES ('00000000-0000-4000-8000-000000001c02','00000000-0000-4000-8000-00000000000b','00000000-0000-4000-8000-000000001800','00000000-0000-4000-8000-0000000000a4','00000000-0000-4000-8000-00000000180b','00000000-0000-4000-8000-000000001c00','00000000-0000-4000-8000-00000000000b','instruction','consent','00000000-0000-4000-8000-0000000000a9',now()-interval '1 hour',now()+interval '1 day');

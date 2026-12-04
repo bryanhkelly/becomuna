@@ -30,6 +30,13 @@ Academic records, custody, safeguarding, private notes, disclosure evidence, rep
 observations and issued reports require purpose, role, scope and effective-date checks. Aggregate
 reporting additionally requires grant validation and minimum-cell suppression.
 
+WS-05 does not grant raw-table access for custody, safeguarding, health, support,
+daily attendance, official grades, or conference notes. The restricted
+functions validate active operation/subject relationships and explicit
+permissions or case/guardian grants before returning data. Custody projection
+returns status and effective dates, not unrestricted reasons. Conference
+`staff_private` notes are visible only to the organizer.
+
 ## Write boundary
 
 Normal application role: no direct writable public tables. `becomuna_app` executes narrowly

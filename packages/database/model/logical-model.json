@@ -10979,6 +10979,12 @@
           "references": "persons.id"
         },
         {
+          "name": "previous_booking_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "conference_bookings.id"
+        },
+        {
           "name": "state",
           "type": "text",
           "nullable": false,
@@ -10994,7 +11000,8 @@
       "index_candidates": [
         "slot_id",
         "booker_id",
-        "learner_id"
+        "learner_id",
+        "previous_booking_id"
       ],
       "verbs": "book, reschedule, cancel, complete",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",

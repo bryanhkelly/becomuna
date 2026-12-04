@@ -28,6 +28,8 @@ import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
+import { registerSisRoutes } from './modules/sis/routes.js';
+import { registerWorkspaceRoutes } from './modules/workspaces/routes.js';
 
 const healthResponseSchema = {
   type: 'object',
@@ -188,6 +190,15 @@ export async function createApp(
         },
         { name: 'Surveys', description: 'Versioned survey collection' },
         {
+          name: 'SIS',
+          description: 'Institutional student, attendance and academic records',
+        },
+        {
+          name: 'Workspaces',
+          description:
+            'Composed persona workspaces and audience-scoped dashboard content',
+        },
+        {
           name: 'Programs',
           description:
             'Programs, offerings, curriculum, deployment, and enrollment',
@@ -304,6 +315,8 @@ export async function createApp(
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerConferenceRoutes(app, database);
+  registerSisRoutes(app, database);
+  registerWorkspaceRoutes(app, database);
   registerCommerceRoutes(app, database);
   registerCommunicationsRoutes(app, database);
   registerCrmRoutes(app, database);
