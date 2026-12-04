@@ -10,7 +10,7 @@ import type { EmailDeliveryEvent } from './email-provider.js';
 
 const maxBytes = 64 * 1024;
 const stateByType = new Map<string, EmailDeliveryEvent['state']>([
-  ['email.sent', 'accepted'],
+  ['email.sent', 'sent'],
   ['email.delivered', 'delivered'],
   ['email.bounced', 'bounced'],
   ['email.complained', 'complained'],

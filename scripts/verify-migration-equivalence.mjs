@@ -133,7 +133,8 @@ if (
   !first.includes('applied 0027-operation-staff-placement') ||
   !first.includes('applied 0028-campaign-message-versions') ||
   !first.includes('applied 0029-learner-gradebook-access') ||
-  !first.includes('applied 0030-campaign-dispatch')
+  !first.includes('applied 0030-campaign-dispatch') ||
+  !first.includes('applied 0031-campaign-delivery-receipts')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -168,7 +169,8 @@ if (
   !second.includes('skipped 0027-operation-staff-placement') ||
   !second.includes('skipped 0028-campaign-message-versions') ||
   !second.includes('skipped 0029-learner-gradebook-access') ||
-  !second.includes('skipped 0030-campaign-dispatch')
+  !second.includes('skipped 0030-campaign-dispatch') ||
+  !second.includes('skipped 0031-campaign-delivery-receipts')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -237,7 +239,8 @@ if (
   !upgrade.includes('applied 0027-operation-staff-placement') ||
   !upgrade.includes('applied 0028-campaign-message-versions') ||
   !upgrade.includes('applied 0029-learner-gradebook-access') ||
-  !upgrade.includes('applied 0030-campaign-dispatch')
+  !upgrade.includes('applied 0030-campaign-dispatch') ||
+  !upgrade.includes('applied 0031-campaign-delivery-receipts')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

@@ -1618,6 +1618,71 @@ void test(
           ),
           'controlled-receipt-312',
         );
+        const receipt = {
+          provider: 'controlled',
+          eventId: 'controlled-delivered-312',
+          reference: 'controlled-receipt-312',
+          deliveryId: ws07(0x312),
+          occurredAt: new Date().toISOString(),
+          state: 'delivered' as const,
+        };
+        assert.equal(await repository.recordReceipt(receipt), true);
+        assert.equal(await repository.recordReceipt(receipt), true);
+        assert.equal(
+          await repository.recordReceipt({ ...receipt, state: 'failed' }),
+          false,
+        );
+        assert.equal(
+          await repository.recordReceipt({
+            ...receipt,
+            eventId: 'wrong-reference',
+            reference: 'other-reference',
+          }),
+          false,
+        );
+        assert.equal(
+          await repository.recordReceipt({
+            ...receipt,
+            eventId: 'late-accepted',
+            state: 'accepted',
+          }),
+          true,
+        );
+        assert.equal(
+          scalar(
+            `SELECT state FROM campaign_deliveries WHERE id='${ws07(0x312)}'`,
+          ),
+          'delivered',
+        );
+        assert.equal(
+          scalar(
+            `SELECT count(*) FROM domain_events
+              WHERE aggregate_id='${ws07(0x312)}'
+              AND event_kind='campaign.delivery.receipt_recorded'`,
+          ),
+          '2',
+        );
+        assert.equal(
+          await repository.recordReceipt({
+            ...receipt,
+            eventId: 'controlled-complaint-312',
+            state: 'complained',
+          }),
+          true,
+        );
+        assert.equal(
+          scalar(
+            `SELECT state FROM campaign_deliveries WHERE id='${ws07(0x312)}'`,
+          ),
+          'complained',
+        );
+        assert.equal(
+          scalar(
+            `SELECT count(*) FROM contact_suppressions
+              WHERE address='${LEARNER_EMAIL}' AND reason='provider_complained'`,
+          ),
+          '1',
+        );
         await signIn('staff-a');
         const originalIntent = await client.POST(
           '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/delivery-intents',

@@ -1,4 +1,5 @@
 import type { Database } from '../../foundation/database.js';
+import type { CampaignReceiptRepository } from './dispatch-receipts.js';
 import type { CampaignDispatchRepository } from './dispatch-worker.js';
 
 const claimSql =
@@ -9,7 +10,7 @@ const beginSql =
 /** A dedicated worker connection, never an ordinary application principal. */
 export function createCampaignDispatchRepository(
   database: Database,
-): CampaignDispatchRepository {
+): CampaignDispatchRepository & CampaignReceiptRepository {
   return {
     claimNext(claimId, provider) {
       return database.run({ readOnly: false }, async (sql) => {
@@ -54,6 +55,22 @@ export function createCampaignDispatchRepository(
               },
             }
           : undefined;
+      });
+    },
+    recordReceipt(event) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const result = await sql.query<{ recorded: boolean }>(
+          'SELECT becomuna_auth.record_campaign_delivery_receipt($1,$2,$3,$4,$5,$6) AS recorded',
+          [
+            event.deliveryId,
+            event.provider,
+            event.eventId,
+            event.reference,
+            event.occurredAt,
+            event.state,
+          ],
+        );
+        return result.rows[0]?.recorded === true;
       });
     },
     recordOutcome(claim, attemptId, outcome) {
