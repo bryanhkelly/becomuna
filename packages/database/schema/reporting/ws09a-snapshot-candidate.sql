@@ -1,13 +1,15 @@
 -- Unallocated snapshot model delta; disposable execution only, not a forward migration.
 ALTER TABLE public.metric_observations
+ ALTER COLUMN value DROP NOT NULL,
  ADD COLUMN capture_contract text,
+ ADD COLUMN capture_state text,
+ ADD COLUMN capture_fact_count bigint,
  ADD COLUMN capture_owner_id uuid REFERENCES public.organizations(id),
  ADD COLUMN capture_currency text,
  ADD COLUMN capture_key text UNIQUE,
  ADD COLUMN supersedes_id uuid UNIQUE REFERENCES public.metric_observations(id),
  ADD CONSTRAINT metric_observations_capture_context CHECK (
- (capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL)
- OR (capture_contract='ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND (supersedes_id IS NULL OR supersedes_id<>id))
+ (capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL AND capture_state IS NULL AND capture_fact_count IS NULL AND value IS NOT NULL) OR (capture_contract = 'ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND capture_state IS NOT NULL AND capture_fact_count IS NOT NULL AND capture_fact_count >= 0 AND (supersedes_id IS NULL OR supersedes_id <> id) AND ((capture_state = 'available' AND value IS NOT NULL AND capture_fact_count > 0) OR (capture_state = 'unavailable' AND value IS NULL AND capture_fact_count = 0 AND population_count = 0)))
  );
 ALTER TABLE public.metric_observation_sources DROP CONSTRAINT metric_observation_sources_exactly_one;
 ALTER TABLE public.metric_observation_sources
@@ -95,14 +97,14 @@ ON CONFLICT(metric_id,revision) DO NOTHING;
 
 -- Capture current observed facts in one statement snapshot. This is not a historical reconstruction.
 -- One explicit tenant, exact direct scope, UTC date window [start,end), single currency.
--- No measured-zero claim for absent source rows. No source identity or digest is exposed to app roles.
+-- No measured-zero claim for absent source rows; persist an unavailable capture with NULL value. No source identity or digest is exposed to app roles.
 CREATE FUNCTION becomuna_reporting.capture_metric(
  p_owner uuid,p_scope uuid,p_metric_version uuid,p_start date,p_end date,
  p_currency text DEFAULT NULL,p_supersedes uuid DEFAULT NULL
 ) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog,public
 AS $capture$
-DECLARE m record; prior public.metric_observations%ROWTYPE; manifest jsonb; v numeric;
+DECLARE m record; prior public.metric_observations%ROWTYPE; head public.metric_observations%ROWTYPE; manifest jsonb; v numeric;
  n bigint; pop bigint; digest text; key text; result_id uuid; observed_at timestamptz:=statement_timestamp();
 BEGIN
  IF p_owner IS NULL OR p_scope IS NULL OR p_start IS NULL OR p_end IS NULL OR p_start>=p_end OR p_end>(observed_at AT TIME ZONE 'UTC')::date+1 THEN
@@ -148,16 +150,25 @@ BEGIN
      WHEN 'ratio' THEN 100*sum(amount)/NULLIF(sum(denominator),0)
      WHEN 'sum' THEN sum(amount) WHEN 'count' THEN count(*)::numeric END
  INTO manifest,n,pop,v FROM selected;
- IF n=0 OR v IS NULL THEN RETURN NULL; END IF;
+ IF n>0 AND v IS NULL THEN RAISE EXCEPTION 'invalid aggregate denominator'; END IF;
+ manifest:=coalesce(manifest,'[]'::jsonb);
  digest:=encode(sha256(convert_to(jsonb_build_object('version',p_metric_version,'owner',p_owner,'scope',p_scope,'start',p_start,'endExclusive',p_end,'currency',p_currency,'facts',manifest)::text,'UTF8')),'hex');
  key:=encode(sha256(convert_to(jsonb_build_array(digest,p_supersedes)::text,'UTF8')),'hex');
  SELECT id INTO result_id FROM public.metric_observations WHERE capture_key=key;
  IF FOUND THEN RETURN result_id; END IF;
+ SELECT o.* INTO head FROM public.metric_observations o WHERE o.capture_contract='ws09a-v1'
+   AND o.capture_owner_id=p_owner AND o.scope_id=p_scope AND o.metric_version_id=p_metric_version
+   AND o.period_start=p_start AND o.period_end=p_end-1 AND o.capture_currency IS NOT DISTINCT FROM p_currency
+   AND NOT EXISTS(SELECT 1 FROM public.metric_observations child WHERE child.supersedes_id=o.id);
+ IF FOUND AND p_supersedes IS NULL THEN
+   IF head.input_digest=digest THEN RETURN head.id; END IF;
+   RAISE EXCEPTION 'changed inputs require explicit correction predecessor';
+ END IF;
  IF p_supersedes IS NOT NULL AND prior.input_digest=digest THEN RETURN prior.id; END IF;
  IF p_supersedes IS NOT NULL AND EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=p_supersedes) THEN RAISE EXCEPTION 'correction head advanced'; END IF;
  result_id:=gen_random_uuid();
- INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_owner_id,capture_currency,capture_key,supersedes_id)
- VALUES(result_id,p_metric_version,p_scope,v,p_start,p_end-1,observed_at,observed_at,pop,digest,'ws09a-v1',p_owner,p_currency,key,p_supersedes);
+ INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_owner_id,capture_currency,capture_key,supersedes_id,capture_state,capture_fact_count)
+ VALUES(result_id,p_metric_version,p_scope,v,p_start,p_end-1,observed_at,observed_at,pop,digest,'ws09a-v1',p_owner,p_currency,key,p_supersedes,CASE WHEN n=0 THEN 'unavailable' ELSE 'available' END,n);
  INSERT INTO public.metric_observation_sources(id,observation_id,fact_at,fact_projection,deduplication_key,deduplication_namespace,
    session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id,organization_id,site_id,operation_id,class_enrollment_id,verified_learning_time_id,assessment_result_id,credit_award_id,official_grade_id,class_session_id,launch_workflow_id,relationship_id,funding_award_id,payment_id,refund_id,campaign_recipient_id,campaign_delivery_id)
  SELECT gen_random_uuid(),result_id,(j->>'business_at')::timestamptz,j-'person_id',
@@ -187,5 +198,23 @@ BEGIN
  RETURN result_id;
 END
 $capture$;
+
+-- Owner-only eligibility check; not a public release. No values or identities leave this gate.
+CREATE FUNCTION becomuna_reporting.capture_disclosure_status(p_capture uuid,p_grant uuid,p_grantee uuid)
+RETURNS text LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $
+ SELECT coalesce((
+   SELECT CASE
+    WHEN o.capture_contract IS DISTINCT FROM 'ws09a-v1' THEN 'ineligible'
+    WHEN NOT EXISTS(SELECT 1 FROM becomuna_reporting.eligible_grant_metrics g
+      WHERE g.grant_id=p_grant AND g.grantee_id=p_grantee AND g.scope_id=o.scope_id AND g.metric_id=v.metric_id) THEN 'ineligible'
+    WHEN EXISTS(SELECT 1 FROM public.metric_observations child WHERE child.supersedes_id=o.id) THEN 'superseded'
+    WHEN o.capture_state='unavailable' THEN 'unavailable'
+    WHEN o.population_count < greatest(5,(SELECT g.min_cell_size FROM becomuna_reporting.eligible_grant_metrics g
+      WHERE g.grant_id=p_grant AND g.grantee_id=p_grantee AND g.scope_id=o.scope_id AND g.metric_id=v.metric_id)) THEN 'suppressed'
+    ELSE 'independent_review_required'
+   END
+   FROM public.metric_observations o JOIN public.metric_versions v ON v.id=o.metric_version_id WHERE o.id=p_capture
+ ),'ineligible')
+$;
 
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC,becomuna_app,becomuna_api_runtime;
