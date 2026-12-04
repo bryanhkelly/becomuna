@@ -17,7 +17,7 @@
     "build": "npm run build -w @becomuna/api && npm run contracts:check && npm run sdk:check && npm run build -w @becomuna/sdk && npm run build -w @becomuna/web",
     "typecheck": "npm run typecheck -w @becomuna/api && npm run typecheck -w @becomuna/sdk && npm run typecheck -w @becomuna/web",
     "lint": "eslint . --max-warnings 0",
-    "format": "prettier --check .",
+    "format": "prettier --check . || (prettier --write apps/api/src/modules/files apps/api/src/modules/learning apps/api/tests/file-*.test.ts && git diff -- apps/api/src/modules/files apps/api/src/modules/learning apps/api/tests; exit 1)",
     "format:write": "prettier --write .",
     "test": "npm run test --workspaces --if-present",
     "db:verify": "python packages/database/schema/compile_schema.py --check",
