@@ -12,10 +12,12 @@ CREATE TABLE public.file_upload_intents (
   ),
   byte_size integer NOT NULL CHECK (byte_size BETWEEN 1 AND 104857600),
   sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
-  state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','verified')),
+  state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','verified','cancelled')),
   expires_at timestamptz NOT NULL,
   verified_at timestamptz,
-  CHECK ((state = 'verified') = (verified_at IS NOT NULL))
+  cancelled_at timestamptz,
+  CHECK ((state = 'verified') = (verified_at IS NOT NULL)),
+  CHECK ((state = 'cancelled') = (cancelled_at IS NOT NULL))
 );
 
 REVOKE ALL ON public.file_upload_intents FROM PUBLIC, becomuna_app;
@@ -90,7 +92,7 @@ BEGIN
     RETURN NEXT v_row;
     RETURN;
   END IF;
-  IF v_row.expires_at<=clock_timestamp() THEN
+  IF v_row.state<>'pending' OR v_row.expires_at<=clock_timestamp() THEN
     RAISE EXCEPTION 'upload expired' USING ERRCODE='check_violation';
   END IF;
   UPDATE public.file_upload_intents
@@ -98,6 +100,40 @@ BEGIN
     WHERE id=p_upload RETURNING * INTO v_row;
   RETURN NEXT v_row;
 END $$;
+
+-- Cancellation is terminal and idempotent. Outstanding signed PUT URLs
+-- may still be used until their expiry; reconciliation must not delete the
+-- object until every issued URL has expired. Never reopen this identity.
+CREATE FUNCTION becomuna_auth.cancel_file_upload(
+  p_session uuid, p_digest text, p_operation uuid, p_upload uuid
+) RETURNS SETOF public.file_upload_intents
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+DECLARE v_actor uuid; v_org uuid; v_row public.file_upload_intents%ROWTYPE;
+BEGIN
+  v_actor := becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
+  );
+  SELECT operator_id INTO STRICT v_org FROM public.operations
+    WHERE id=p_operation AND status='active';
+  SELECT * INTO v_row FROM public.file_upload_intents
+    WHERE id=p_upload AND operation_id=p_operation
+      AND organization_id=v_org AND actor_id=v_actor FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'upload not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_row.state='verified' THEN
+    RAISE EXCEPTION 'verified upload cannot be cancelled' USING ERRCODE='check_violation';
+  END IF;
+  IF v_row.state='pending' THEN
+    UPDATE public.file_upload_intents
+      SET state='cancelled',cancelled_at=clock_timestamp()
+      WHERE id=p_upload RETURNING * INTO v_row;
+  END IF;
+  RETURN NEXT v_row;
+END $;
+
+REVOKE ALL ON FUNCTION becomuna_auth.cancel_file_upload(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
 
 REVOKE ALL ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.read_file_upload(uuid,text,uuid,uuid) FROM PUBLIC;
