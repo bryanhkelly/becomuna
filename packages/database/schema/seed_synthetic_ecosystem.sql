@@ -162,4 +162,68 @@ BEGIN
 END
 $$;
 
+-- The permanent personas predate the invitation operation. Provision only
+-- pending assignments, equivalent to invite_staff's unaccepted state.
+-- No active authority is introduced by this seed.
+DO $$
+DECLARE
+  persona record;
+  role_key uuid;
+  scope_ref uuid;
+  teacher_role uuid;
+  permission_code text;
+BEGIN
+  -- staff_role expects an existing teacher definition. Match the retained
+  -- foundation fixture's teacher permissions, only when the role is absent.
+  SELECT id INTO teacher_role FROM roles WHERE code='teacher';
+  IF teacher_role IS NULL THEN
+    teacher_role := becomuna_auth.ensure_role('teacher','Teacher');
+    FOREACH permission_code IN ARRAY ARRAY[
+      'read_learner','read_gradebook','write_gradebook',
+      'read_submission','write_conference'
+    ] LOOP
+      PERFORM becomuna_auth.ensure_role_permission(teacher_role,permission_code);
+    END LOOP;
+  END IF;
+
+  FOR persona IN
+    SELECT * FROM (VALUES
+      ('10000000-0000-4000-8000-000000001001'::uuid,'learner','operation','10000000-0000-4000-8000-000000003001'::uuid),
+      ('10000000-0000-4000-8000-000000001002'::uuid,'learner','operation','10000000-0000-4000-8000-000000003002'::uuid),
+      ('10000000-0000-4000-8000-000000001003'::uuid,'teacher','operation','10000000-0000-4000-8000-000000003001'::uuid),
+      ('10000000-0000-4000-8000-000000001004'::uuid,'room_facilitator','site','10000000-0000-4000-8000-000000002001'::uuid),
+      ('10000000-0000-4000-8000-000000001005'::uuid,'guardian','organization','10000000-0000-4000-8000-000000000013'::uuid),
+      ('10000000-0000-4000-8000-000000001006'::uuid,'registrar','organization','10000000-0000-4000-8000-000000000013'::uuid),
+      ('10000000-0000-4000-8000-000000001007'::uuid,'site_leader','site','10000000-0000-4000-8000-000000002001'::uuid),
+      ('10000000-0000-4000-8000-000000001008'::uuid,'partner_administrator','organization','10000000-0000-4000-8000-000000000016'::uuid),
+      ('10000000-0000-4000-8000-000000001009'::uuid,'organization_administrator','organization','10000000-0000-4000-8000-000000000001'::uuid),
+      ('10000000-0000-4000-8000-000000001010'::uuid,'organization_administrator','organization','10000000-0000-4000-8000-000000000099'::uuid)
+    ) AS p(person_id,role_code,scope_kind,scope_id)
+  LOOP
+    -- Do not change an already established or revoked assignment.
+    IF EXISTS (
+      SELECT 1 FROM role_assignments
+      WHERE id=('10000006' || substr(persona.person_id::text,9))::uuid
+    ) THEN
+      CONTINUE;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM account_person_grants g JOIN accounts a ON a.id=g.account_id
+      WHERE g.person_id=persona.person_id AND g.grant_kind='self'
+        AND g.revoked_at IS NULL AND a.status='pending'
+        AND NOT EXISTS (SELECT 1 FROM auth_identities i WHERE i.account_id=a.id)
+    ) THEN
+      RAISE EXCEPTION 'synthetic pending persona required';
+    END IF;
+    role_key := becomuna_auth.staff_role(persona.role_code,persona.scope_kind);
+    SELECT id INTO STRICT scope_ref FROM entity_refs
+    WHERE kind=persona.scope_kind
+      AND COALESCE(organization_id,operation_id,site_id)=persona.scope_id;
+    INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+    VALUES (('10000006' || substr(persona.person_id::text,9))::uuid,
+            persona.person_id,role_key,scope_ref,'infinity');
+  END LOOP;
+END
+$$;
+
 COMMIT;
