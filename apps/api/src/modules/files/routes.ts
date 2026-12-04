@@ -7,6 +7,7 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { createFileUploadService } from './service.js';
+import type { FileScanner } from './quarantine.js';
 import type { createR2Storage } from './storage.js';
 
 const security = [{ bearerAuth: [] }] as const;
@@ -23,7 +24,7 @@ const errors = {
 const receipt = {
   type: 'object',
   additionalProperties: false,
-  required: ['uploadId', 'operationId', 'state', 'expiresAt'],
+  required: ['uploadId', 'operationId', 'state', 'expiresAt', 'assetId'],
   properties: {
     uploadId: uuidSchema,
     operationId: uuidSchema,
@@ -32,6 +33,7 @@ const receipt = {
       enum: ['pending', 'verified', 'cancelled', 'expired'],
     },
     expiresAt: { type: 'string', format: 'date-time' },
+    assetId: { ...uuidSchema, nullable: true },
   },
 } as const;
 
@@ -61,8 +63,9 @@ export function registerFileUploadRoutes(
   app: FastifyInstance,
   database: Database,
   storage: ReturnType<typeof createR2Storage>,
+  scanner?: FileScanner,
 ): void {
-  const service = createFileUploadService(database, storage);
+  const service = createFileUploadService(database, storage, scanner);
 
   app.post<{
     Body: {
@@ -230,5 +233,64 @@ export function registerFileUploadRoutes(
         request.params.operationId,
         request.body,
       ),
+  );
+  app.post<{ Params: { operationId: string; uploadId: string } }>(
+    '/api/v1/operations/:operationId/files/uploads/:uploadId/activate',
+    {
+      schema: {
+        operationId: 'activateFileUpload',
+        tags: ['Files'],
+        security,
+        params,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId'],
+            properties: { assetId: uuidSchema },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.activate(
+        bearerCredential(request.headers.authorization),
+        request.params.operationId,
+        request.params.uploadId,
+      ),
+  );
+
+  app.post<{ Params: { operationId: string; uploadId: string } }>(
+    '/api/v1/operations/:operationId/files/uploads/:uploadId/download',
+    {
+      schema: {
+        operationId: 'createOwnedUploadDownload',
+        tags: ['Files'],
+        security,
+        params,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.download(
+        bearerCredential(request.headers.authorization),
+        request.params.operationId,
+        request.params.uploadId,
+      );
+    },
   );
 }
