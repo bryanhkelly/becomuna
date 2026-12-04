@@ -246,3 +246,40 @@ export function registerResourceGrantRoutes(
       ),
   );
 }
+
+/** Enable only with the allocated launch command and regenerated SDK. */
+export function registerClassSessionMeetingLaunchRoute(
+  app: FastifyInstance,
+  database: Database,
+  accessKeys?: ResourceAccessKeys,
+): void {
+  const service = createResourceService(database, accessKeys);
+  app.post<{ Params: { occurrenceId: string } }>(
+    '/api/v1/class-sessions/:occurrenceId/meeting-launch',
+    {
+      schema: {
+        operationId: 'launchClassSessionMeeting',
+        tags,
+        security,
+        params: record({ occurrenceId: uuidSchema }),
+        response: {
+          200: record({
+            occurrenceId: uuidSchema,
+            meetingId: uuidSchema,
+            provider: { type: 'string' },
+            url: { type: 'string' },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      reply.header('Referrer-Policy', 'no-referrer');
+      return service.launchMeeting(
+        bearerCredential(request.headers.authorization),
+        request.params.occurrenceId,
+      );
+    },
+  );
+}
