@@ -105,6 +105,12 @@ BEGIN
   END;
 END $$;
 
+-- Publication uses clock_timestamp(); a new request observes it in a new
+-- transaction. Commit the actual writes before independent learner readback.
+RESET ROLE;
+COMMIT;
+BEGIN;
+SET LOCAL ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',true);
 DO $$
 BEGIN
@@ -134,5 +140,5 @@ BEGIN
     RAISE EXCEPTION 'assignment attachment chain mismatch';
   END IF;
 END $$;
-ROLLBACK;
+COMMIT;
 SELECT 'platform candidate learner and teacher attachment SQL scenarios passed' AS evidence;
