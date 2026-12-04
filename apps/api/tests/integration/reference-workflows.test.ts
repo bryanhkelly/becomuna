@@ -224,23 +224,6 @@ void test(
       response.end();
     });
     const jwksPort = await listen(jwks);
-    // Candidate commands use the existing disposable integration database and
-    // real HTTP application. Remove this temporary setup when 0036 is allocated.
-    for (const name of [
-      'resource-grant-lifecycle.sql',
-      'class-session-meeting-launch.sql',
-    ]) {
-      psql(
-        DATABASE,
-        '',
-        fileURLToPath(
-          new URL(
-            '../../../../packages/database/schema/candidates/' + name,
-            import.meta.url,
-          ),
-        ),
-      );
-    }
     const resourceAccessKeys = {
       keyId: 'fixture-key',
       encryptionKey: Buffer.alloc(32, 1),
@@ -1917,7 +1900,7 @@ void test(
         assert.equal(learner.response.status, 404);
 
         // National owner distributes one meeting to another operation.
-        // Use real HTTP for these draft routes until OpenAPI/SDK generation.
+        // Use real HTTP for these routes until OpenAPI/SDK generation.
         const owner = await signIn('staff-a');
         assert.ok(owner?.credential);
         const ownerBase = '/api/v1/organizations/' + IDS.harbor;
