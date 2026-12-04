@@ -133,10 +133,10 @@ function resetDatabase(): void {
   );
   psql(
     DATABASE,
-    `UPDATE guardian_authorities
-     SET scope = scope || '{"purchase":true}'::jsonb
-     WHERE guardian_id='f1000000-0000-4000-8000-000000000022'
-       AND dependent_id='${IDS.ada}'`,
+    `INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+     SELECT gen_random_uuid(),guardian_id,dependent_id,'{"purchase":true}'::jsonb,verified_by,now()
+     FROM guardian_authorities
+     WHERE id='f1000000-0000-4000-8000-000000000054'`,
   );
 }
 

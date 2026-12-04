@@ -2081,7 +2081,7 @@ BEGIN
   RETURN QUERY SELECT p_order,p_line,v_version,v_price.id,v_price.currency,v_price.amount,1,'submitted'::text;
 END $command$;
 
--- Behavioral source: guardian-grant-purpose-candidate.sql (fa9b9faed7d3d3f2f1cb860443d224f105ad3344)
+-- Behavioral source: guardian-grant-purpose-candidate.sql (edde2231aefaf61c94782294b74bd1940b7b84fd)
 
 -- V1 guardian authority must be purpose-bound; unsupported guardian-grant permissions fail closed.
 -- Preserve existing dedicated read/registration/purchase/conference policies; guardian authority alone
@@ -2114,6 +2114,7 @@ AS $command$
            AND ga.valid_from<=now() AND (ga.valid_to IS NULL OR ga.valid_to>now()) AND ga.revoked_at IS NULL
            AND CASE perm.code
              WHEN 'read_learner' THEN g.purpose='instruction' AND ga.scope @> '{"instruction":true}'::jsonb
+             WHEN 'read_gradebook' THEN g.purpose='learning' AND ga.scope @> '{"gradebook":true}'::jsonb
              WHEN 'read_attendance' THEN ga.scope @> '{"attendance":true}'::jsonb
              WHEN 'read_enrollment' THEN ga.scope @> '{"enrollment":true}'::jsonb
              WHEN 'write_enrollment' THEN ga.scope @> '{"enrollment":true}'::jsonb

@@ -343,7 +343,7 @@
       "version": "0035-operational-closure",
       "sql": "0035-operational-closure.sql",
       "modelSha256": "d34038a5bb98e328addc69a238b0f8c5f0bba5607a5f99041846993127d06064",
-      "schemaSha256": "8cc3b8ffbe044a4a11fdfb9b73050083b397b8c3a1874a4f2f30de9296013474",
+      "schemaSha256": "79bc5b6b28d9947db5d2b02374d6af25ea0e687b0ae434d8a9b75716ef6b6648",
       "artifact": "../forward/0035-operational-closure.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0035-operational-closure and recorded its artifact checksum",

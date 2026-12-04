@@ -29,6 +29,7 @@ AS $command$
            AND ga.valid_from<=now() AND (ga.valid_to IS NULL OR ga.valid_to>now()) AND ga.revoked_at IS NULL
            AND CASE perm.code
              WHEN 'read_learner' THEN g.purpose='instruction' AND ga.scope @> '{"instruction":true}'::jsonb
+             WHEN 'read_gradebook' THEN g.purpose='learning' AND ga.scope @> '{"gradebook":true}'::jsonb
              WHEN 'read_attendance' THEN ga.scope @> '{"attendance":true}'::jsonb
              WHEN 'read_enrollment' THEN ga.scope @> '{"enrollment":true}'::jsonb
              WHEN 'write_enrollment' THEN ga.scope @> '{"enrollment":true}'::jsonb

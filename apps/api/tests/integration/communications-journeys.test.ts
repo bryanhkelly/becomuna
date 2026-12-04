@@ -901,11 +901,18 @@ void test(
       psql(
         DATABASE,
         `BEGIN;
-         UPDATE consents c SET recorded_at=now()+interval '1 day'
-           FROM prospects p JOIN campaign_recipients r ON r.prospect_id=p.id
-           WHERE r.id='${learnerRecipient}' AND c.subject_id=p.person_id
-             AND c.purpose='marketing' AND c.is_current;
-         DO $$ BEGIN
+         DO $ DECLARE prior consents%ROWTYPE; BEGIN
+           FOR prior IN SELECT c.* FROM consents c
+             JOIN prospects p ON p.person_id=c.subject_id
+             JOIN campaign_recipients r ON r.prospect_id=p.id
+             WHERE r.id='${learnerRecipient}' AND c.purpose='marketing' AND c.is_current
+           LOOP
+             UPDATE consents SET is_current=false WHERE id=prior.id;
+             INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,decision,
+               recorded_at,is_current,supersedes_id,consent_scope_id)
+             VALUES(gen_random_uuid(),prior.subject_id,prior.actor_id,prior.purpose,
+               prior.policy_revision,prior.decision,now()+interval '1 day',true,prior.id,prior.consent_scope_id);
+           END LOOP;
            IF becomuna_auth.campaign_recipient_is_eligible(
              '${IDS.organization}','${dueCampaignId}','${learnerRecipient}') THEN
              RAISE EXCEPTION 'future consent authorized a delivery';
