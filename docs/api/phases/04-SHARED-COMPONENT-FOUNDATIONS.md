@@ -354,3 +354,11 @@ The tract kind is a candidate identity only pending canonical model review.
 
 Independent tests accompany both contracts; results depend on the current
 verification run. No external provider calls are used in these tests.
+
+## Media and calendar profiles
+
+See [Shared media and calendar foundation profiles](04-SHARED-MEDIA-CALENDAR-PROFILES.md)
+for proposed bounded media profiles, artifact completeness, recurrence and
+DST conventions, all-day representation and provider-neutral binding models.
+The acceptance scenarios are specified, not claimed executed. No provider
+adapter or production worker was implemented in this slice.
