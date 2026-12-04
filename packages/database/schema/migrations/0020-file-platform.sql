@@ -1,0 +1,29 @@
+\echo 'Becomuna forward migration 0020-file-platform'
+\set ON_ERROR_STOP on
+
+BEGIN;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.becomuna_migration_history
+    WHERE version='0019-funding-index-alignment'
+      AND model_sha256='e1fbf76c431f205ad42ebe4805f15076ce6ac8776cbb48c905890f9b21c97365'
+      AND schema_sha256='6d4df041957f0b81425b7eed0520ea98a9489b9c406ffc96ffb523e5296cf10a'
+  ) THEN
+    RAISE EXCEPTION '0020-file-platform requires the frozen 0019-funding-index-alignment ledger row';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM public.becomuna_migration_history WHERE version='0020-file-platform'
+  ) THEN
+    RAISE EXCEPTION '0020-file-platform is already recorded; refusing to execute it again';
+  END IF;
+END
+$$;
+
+\ir ../forward/0020-file-platform.sql
+
+INSERT INTO public.becomuna_migration_history(version,model_sha256,schema_sha256)
+VALUES ('0020-file-platform',:'model_sha256',:'schema_sha256');
+
+COMMIT;

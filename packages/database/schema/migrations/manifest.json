@@ -188,6 +188,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0019-funding-index-alignment and recorded its artifact checksum",
       "skippedMessage": "skipped 0019-funding-index-alignment; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0020-file-platform",
+      "sql": "0020-file-platform.sql",
+      "modelSha256": "d6f895e3f2922fd34d08323e4fd9967ca35105c69cb8a382b74aff658ed385e0",
+      "schemaSha256": "7f407da1b8311e2197bc7468cbdec6099c75bf123fe18ae7723b6d2e59c717fd",
+      "artifact": "../forward/0020-file-platform.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0020-file-platform and recorded its artifact checksum",
+      "skippedMessage": "skipped 0020-file-platform; recorded checksum matches the forward artifact"
     }
   ]
 }
