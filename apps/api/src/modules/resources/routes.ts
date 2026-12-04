@@ -176,3 +176,73 @@ export function registerResourceRoutes(
       ),
   );
 }
+
+/** Register together with the allocated grant migration and regenerated SDK. */
+export function registerResourceGrantRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createResourceService(database);
+  const grant = { ...resource, grantId: uuidSchema };
+  const receipt = record({ grantId: uuidSchema, resourceId: uuidSchema });
+  const instant = { type: 'string', format: 'date-time' };
+
+  app.post<{
+    Params: ResourceParams;
+    Body: {
+      granteeId: string;
+      purpose: 'instruction' | 'meeting' | 'website' | 'distribution';
+      validFrom: string;
+      validTo: string | null;
+      idempotencyKey: string;
+    };
+  }>(
+    base + '/external-resources/:resourceId/grants',
+    {
+      schema: {
+        operationId: 'issueExternalResourceGrant',
+        tags,
+        security,
+        params: record(resource),
+        body: record({
+          granteeId: uuidSchema,
+          purpose: {
+            type: 'string',
+            enum: ['instruction', 'meeting', 'website', 'distribution'],
+          },
+          validFrom: instant,
+          validTo: { ...instant, nullable: true },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: receipt, ...errors },
+      },
+    },
+    (request) =>
+      service.issueGrant(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.params.resourceId,
+        request.body,
+      ),
+  );
+
+  app.post<{ Params: ResourceParams & { grantId: string } }>(
+    base + '/external-resources/:resourceId/grants/:grantId/revoke',
+    {
+      schema: {
+        operationId: 'revokeExternalResourceGrant',
+        tags,
+        security,
+        params: record(grant),
+        response: { 200: receipt, ...errors },
+      },
+    },
+    (request) =>
+      service.revokeGrant(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.params.resourceId,
+        request.params.grantId,
+      ),
+  );
+}
