@@ -308,6 +308,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0031-campaign-delivery-receipts and recorded its artifact checksum",
       "skippedMessage": "skipped 0031-campaign-delivery-receipts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0032-external-resources-meetings",
+      "sql": "0032-external-resources-meetings.sql",
+      "modelSha256": "1f6ad957c336b703f221f4be9f4beb2e10ddf93ed1ffcd846f6949fe45db7a04",
+      "schemaSha256": "fd80a6a92285c23d0436a2a474266f44d6a0658f816b81b279e59bc1ad2ee149",
+      "artifact": "../forward/0032-external-resources-meetings.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0032-external-resources-meetings and recorded its artifact checksum",
+      "skippedMessage": "skipped 0032-external-resources-meetings; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0033-operational-closure",
+      "sql": "0033-operational-closure.sql",
+      "modelSha256": "d37c06d4a19640e54ea7e0a29e61c59e8e8b9368866d8d50765d513efc9e9843",
+      "schemaSha256": "023298b8f74726d24efd0701e89a409eb0c6f3590ac2617bba55f6f416a067cd",
+      "artifact": "../forward/0033-operational-closure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0033-operational-closure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0033-operational-closure; recorded checksum matches the forward artifact"
     }
   ]
 }
