@@ -45,7 +45,13 @@ jobs:
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
       - run: npm run lint
-      - run: npm run format
+      - name: Formatting verification with failure diagnostics
+        run: |
+          npm run format || {
+            npx prettier --write apps/api/tests/integration/programs-enrollment.test.ts apps/api/tests/integration/organization-journeys.test.ts
+            git diff -- apps/api/tests/integration/programs-enrollment.test.ts apps/api/tests/integration/organization-journeys.test.ts
+            exit 1
+          }
       - run: npm run typecheck
       - run: npm run db:verify
       - run: npm run db:apply
