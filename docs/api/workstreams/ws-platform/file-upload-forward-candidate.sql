@@ -17,6 +17,12 @@ CREATE TABLE public.file_upload_intents (
   expires_at timestamptz NOT NULL,
   verified_at timestamptz,
   cancelled_at timestamptz,
+  cleanup_claim_id uuid,
+  cleanup_claim_expires_at timestamptz,
+  cleanup_confirmed_at timestamptz,
+  CHECK ((cleanup_claim_id IS NULL) = (cleanup_claim_expires_at IS NULL)),
+  CHECK (cleanup_claim_id IS NULL OR state='cancelled'),
+  CHECK (cleanup_confirmed_at IS NULL OR state='cancelled'),
   activated_asset_id uuid UNIQUE REFERENCES public.assets(id),
   scan_provider text,
   scan_reference text,
@@ -634,3 +640,53 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.read_learner_assignment_files(uuid,text,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.read_learner_assignment_files(uuid,text,uuid,uuid) TO becomuna_app;
+
+-- Conservative reconciliation: only unverified, unactivated intents may be
+-- retired. Never delete evidence, published assets or verified quarantine
+-- objects. The integration owner must approve retention and provide a
+-- dedicated maintenance role; ordinary API sessions cannot call these.
+CREATE FUNCTION becomuna_auth.claim_abandoned_file_uploads(
+  p_claim uuid, p_limit integer
+) RETURNS SETOF public.file_upload_intents
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF p_claim IS NULL OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 100 THEN
+    RAISE EXCEPTION 'invalid cleanup claim' USING ERRCODE='check_violation';
+  END IF;
+  RETURN QUERY
+  WITH candidates AS (
+    SELECT f.id FROM file_upload_intents f
+    WHERE f.state IN ('pending','cancelled')
+      AND f.activated_asset_id IS NULL AND f.verified_at IS NULL
+      AND f.expires_at < clock_timestamp()-interval '24 hours'
+      AND f.cleanup_confirmed_at IS NULL
+      AND (f.cleanup_claim_id IS NULL OR f.cleanup_claim_expires_at<=clock_timestamp())
+    ORDER BY f.expires_at,f.id
+    LIMIT p_limit FOR UPDATE SKIP LOCKED
+  )
+  UPDATE file_upload_intents f
+    SET state='cancelled',cancelled_at=coalesce(f.cancelled_at,clock_timestamp()),
+      cleanup_claim_id=p_claim,cleanup_claim_expires_at=clock_timestamp()+interval '15 minutes'
+  FROM candidates c WHERE f.id=c.id
+  RETURNING f.*;
+END $$;
+
+CREATE FUNCTION becomuna_auth.confirm_abandoned_file_cleanup(
+  p_upload uuid,p_claim uuid
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_updated uuid;
+BEGIN
+  UPDATE file_upload_intents f
+    SET cleanup_confirmed_at=coalesce(f.cleanup_confirmed_at,clock_timestamp()),
+      cleanup_claim_id=NULL,cleanup_claim_expires_at=NULL
+  WHERE f.id=p_upload AND f.cleanup_claim_id=p_claim
+    AND f.cleanup_claim_expires_at>clock_timestamp()
+    AND f.state='cancelled' AND f.activated_asset_id IS NULL
+  RETURNING f.id INTO v_updated;
+  RETURN v_updated IS NOT NULL;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.claim_abandoned_file_uploads(uuid,integer) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.confirm_abandoned_file_cleanup(uuid,uuid) FROM PUBLIC,becomuna_app;
+-- Deliberately no runtime grant until dedicated worker authority is approved.
