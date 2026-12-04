@@ -7,6 +7,7 @@ import {
 import type { Database } from '../../foundation/database.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
+import { requireCleanObject, type FileScanner } from './quarantine.js';
 import type { createR2Storage, StoredObject } from './storage.js';
 
 interface IntentRow extends QueryResultRow {
@@ -57,7 +58,11 @@ function receipt(row: IntentRow) {
  * until a separate authorized quarantine decision activates the verified bytes.
  * Storage calls deliberately run outside database transactions.
  */
-export function createFileUploadService(database: Database, storage: Storage) {
+export function createFileUploadService(
+  database: Database,
+  storage: Storage,
+  scanner?: FileScanner,
+) {
   function inspect(credential: string, operationId: string, uploadId: string) {
     return withPrincipal(database, credential, true, async (sql, principal) => {
       requireCommandAttribution(principal);
@@ -199,6 +204,52 @@ export function createFileUploadService(database: Database, storage: Storage) {
             [principal.sessionId, principal.digest, operationId, uploadId],
           );
           return receipt(requireVisibleResult(result.rows));
+        },
+      );
+    },
+
+    // Not exposed as a route until the scanner and immutable storage policy
+    // are configured. The client never supplies a scan receipt.
+    async activate(credential: string, operationId: string, uploadId: string) {
+      const row = await inspect(credential, operationId, uploadId);
+      if (row.state !== 'verified') {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'The upload has not been verified.',
+        );
+      }
+      if (!scanner) {
+        throw new ApiError(503, 'unavailable', 'File scanning is unavailable.');
+      }
+      const declared = object(row);
+      const decision = await requireCleanObject(scanner, declared).catch(() => {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'File quarantine clearance is unavailable.',
+        );
+      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperationWorkspace(principal, operationId.toLowerCase());
+          const result = await sql.query<{ asset_id: string }>(
+            'SELECT * FROM becomuna_auth.activate_file_upload($1,$2,$3,$4,$5,$6,$7)',
+            [
+              principal.sessionId,
+              principal.digest,
+              operationId,
+              uploadId,
+              decision.provider,
+              decision.reference,
+              decision.sha256,
+            ],
+          );
+          return { assetId: requireVisibleResult(result.rows).asset_id };
         },
       );
     },
