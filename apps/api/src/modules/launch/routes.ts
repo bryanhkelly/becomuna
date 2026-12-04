@@ -8,7 +8,11 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
-import type { LaunchScope, RequirementInput, SiteMediaInput } from './contracts.js';
+import type {
+  LaunchScope,
+  RequirementInput,
+  SiteMediaInput,
+} from './contracts.js';
 import { createLaunchService } from './service.js';
 
 const scope = {
