@@ -5,7 +5,7 @@ Corrective pass after Phase 03. Existing tags are unchanged:
 - `api-consolidated-v1.0` remains `32b8ba0`
 - `api-functional-baseline-v1.0` remains `44751f9`
 
-This pass adds forward migration `0018-integrity-closure` only. Migrations `0001`–`0017` were not edited.
+This pass adds forward migrations `0018-integrity-closure` and `0019-funding-index-alignment`. Migrations `0001`–`0017` were not edited. `0019` drops the partial funding index from `0018` so the compiled catalog matches the logical model. Duplicate settlement is still rejected inside `reconcile_funding_disbursement`.
 
 ## Corrections
 

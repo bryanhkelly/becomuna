@@ -178,6 +178,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0018-integrity-closure and recorded its artifact checksum",
       "skippedMessage": "skipped 0018-integrity-closure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0019-funding-index-alignment",
+      "sql": "0019-funding-index-alignment.sql",
+      "modelSha256": "e1fbf76c431f205ad42ebe4805f15076ce6ac8776cbb48c905890f9b21c97365",
+      "schemaSha256": "6d4df041957f0b81425b7eed0520ea98a9489b9c406ffc96ffb523e5296cf10a",
+      "artifact": "../forward/0019-funding-index-alignment.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0019-funding-index-alignment and recorded its artifact checksum",
+      "skippedMessage": "skipped 0019-funding-index-alignment; recorded checksum matches the forward artifact"
     }
   ]
 }
