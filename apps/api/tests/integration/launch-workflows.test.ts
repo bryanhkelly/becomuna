@@ -13,6 +13,9 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { createDatabase } from '../../src/foundation/database.js';
+import { createAbandonedUploadRepository } from '../../src/modules/files/maintenance-repository.js';
+import { reconcileAbandonedUploads } from '../../src/modules/files/reconciliation.js';
 import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws06';
@@ -1547,6 +1550,122 @@ void test(
         )?.code,
         'not_found',
       );
+      // Only provision a disposable worker login on local test clusters.
+      if (
+        !suppliedRuntimeUrl &&
+        (!adminUrl ||
+          ['localhost', '127.0.0.1', '[::1]'].includes(
+            new URL(adminUrl).hostname,
+          ))
+      ) {
+        await signIn('staff-a');
+        const abandoned = await client.POST('/api/v1/files/uploads', {
+          headers: harborHeaders,
+          body: {
+            operationId: IDS.operation,
+            contentType: 'image/png',
+            size: mediaBytes.length,
+            sha256: mediaDigest,
+            idempotencyKey: 'ws06-abandoned-cleanup',
+          },
+        });
+        assert.equal(abandoned.response.status, 200);
+        const abandonedId = text(abandoned.data, 'uploadId');
+        psql(
+          DATABASE,
+          `UPDATE file_upload_intents
+             SET expires_at=now()-interval '25 hours'
+             WHERE id='${abandonedId}' AND state='pending';
+           DO $$ BEGIN
+             CREATE ROLE becomuna_file_maintenance_runtime LOGIN PASSWORD '${PASSWORD}'
+               NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+           EXCEPTION WHEN duplicate_object THEN
+             ALTER ROLE becomuna_file_maintenance_runtime PASSWORD '${PASSWORD}';
+           END $$;
+           GRANT becomuna_file_maintenance TO becomuna_file_maintenance_runtime;
+           GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_file_maintenance_runtime;`,
+        );
+        const workerUrl = new URL(
+          adminUrl ?? `postgresql://postgres@127.0.0.1:5432/${DATABASE}`,
+        );
+        workerUrl.username = 'becomuna_file_maintenance_runtime';
+        workerUrl.password = PASSWORD;
+        workerUrl.pathname = `/${DATABASE}`;
+        const workerDatabase = createDatabase({
+          connectionString: workerUrl.toString(),
+          databaseName: DATABASE,
+          runtimeRole: 'becomuna_file_maintenance_runtime',
+          appRole: 'becomuna_file_maintenance',
+          poolMax: 1,
+        });
+        const providerCalls: string[] = [];
+        const cleanupStorage = createR2Storage(
+          {
+            accountId: 'a'.repeat(32),
+            bucket: 'test-private',
+            accessKeyId: 'test-key',
+            secretAccessKey: 'test-secret',
+            namespace: 'isolated-test',
+          },
+          (input, init) => {
+            assert.equal(typeof input, 'string');
+            if (typeof input !== 'string') {
+              throw new Error('Expected a signed storage URL');
+            }
+            const url = new URL(input);
+            assert.ok(
+              url.pathname.endsWith(
+                '/assets/' + IDS.organization + '/' + abandonedId,
+              ),
+            );
+            const method = init?.method;
+            assert.ok(method === 'DELETE' || method === 'HEAD');
+            providerCalls.push(method);
+            return Promise.resolve(
+              new Response(null, { status: method === 'DELETE' ? 204 : 404 }),
+            );
+          },
+        );
+        try {
+          const repository = createAbandonedUploadRepository(workerDatabase);
+          const cleanup = await reconcileAbandonedUploads(
+            repository,
+            cleanupStorage,
+            10,
+          );
+          assert.deepEqual(cleanup, {
+            claimed: 1,
+            confirmed: 1,
+            deferred: 0,
+          });
+          assert.deepEqual(providerCalls, ['DELETE', 'HEAD']);
+          assert.equal(
+            scalar(
+              `SELECT count(*) FROM file_upload_intents
+               WHERE id='${abandonedId}' AND state='cancelled'
+                 AND cleanup_confirmed_at IS NOT NULL
+                 AND cleanup_claim_id IS NULL`,
+            ),
+            '1',
+          );
+          assert.equal(
+            scalar(
+              `SELECT count(*) FROM file_upload_intents
+               WHERE id IN ('${mediaId}','${uploadId}')
+                 AND state='verified' AND activated_asset_id=id
+                 AND cleanup_confirmed_at IS NULL`,
+            ),
+            '2',
+          );
+          assert.deepEqual(
+            await reconcileAbandonedUploads(repository, cleanupStorage, 10),
+            { claimed: 0, confirmed: 0, deferred: 0 },
+          );
+          assert.deepEqual(providerCalls, ['DELETE', 'HEAD']);
+        } finally {
+          await workerDatabase.close();
+        }
+      }
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {
