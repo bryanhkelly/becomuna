@@ -452,15 +452,33 @@ export function createOrganizationService(
         async (sql, principal) => {
           requireCommandAttribution(principal);
           if (header) {
-            const visible = await repository.listRoleAssignments(
-              sql,
-              header,
-              100,
-              null,
-            );
-            if (
-              !visible.rows.some((row) => row.assignment_id === assignmentId)
-            ) {
+            // The directory is keyset-paginated by assignment UUID. Check
+            // subsequent pages rather than treating the first page as complete.
+            const target = assignmentId.toLowerCase();
+            let after: string | null = null;
+            let found = false;
+            for (;;) {
+              const visible = await repository.listRoleAssignments(
+                sql,
+                header,
+                100,
+                after,
+              );
+              if (visible.rows.some((row) => row.assignment_id === target)) {
+                found = true;
+                break;
+              }
+              const last = visible.rows[visible.rows.length - 1];
+              if (
+                visible.rows.length < 100 ||
+                !last ||
+                last.assignment_id >= target
+              ) {
+                break;
+              }
+              after = last.assignment_id;
+            }
+            if (!found) {
               throw new ApiError(
                 404,
                 'not_found',
