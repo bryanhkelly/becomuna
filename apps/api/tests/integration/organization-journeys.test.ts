@@ -641,7 +641,7 @@ void test(
           {
             params: {
               path: { organizationId: IDS.org },
-              query: { limit: 99, cursor: firstPage.data!.nextCursor! },
+              query: { limit: 99, cursor: firstPage.data.nextCursor },
             },
           },
         );
