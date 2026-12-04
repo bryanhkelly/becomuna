@@ -443,9 +443,10 @@ export function resolveWebsitePreview(sql: Sql, tokenDigest: string) {
     brand_tokens: Record<string, unknown>;
     expires_at: Date;
     media: SiteMediaObject[];
-  }>('SELECT * FROM becomuna_auth.ws06_resolve_website_preview_with_media($1)', [
-    tokenDigest,
-  ]);
+  }>(
+    'SELECT * FROM becomuna_auth.ws06_resolve_website_preview_with_media($1)',
+    [tokenDigest],
+  );
 }
 
 export function publishWebsiteForm(

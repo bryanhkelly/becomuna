@@ -44,14 +44,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
-      - name: Generate canonical candidate artifacts and formatting diff
-        run: |
-          npm run build -w @becomuna/api
-          npm run contracts:generate
-          npm run sdk:generate
-          npx prettier --write apps/api/src/app.ts apps/api/src/modules/launch/{contracts,repository,routes,service}.ts apps/api/tests/integration/launch-workflows.test.ts scripts/verify-migration-equivalence.mjs
-          git diff -- apps/api packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts scripts/verify-migration-equivalence.mjs
-          git diff --exit-code -- apps/api packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts scripts/verify-migration-equivalence.mjs
       - run: npm run lint
       - run: npm run format
       - run: npm run typecheck

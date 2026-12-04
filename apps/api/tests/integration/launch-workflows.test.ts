@@ -994,7 +994,10 @@ void test(
       });
       assert.equal(previewRead.response.status, 200);
       assert.equal(text(previewRead.data, 'revisionId'), revisionId);
-      assert.equal(previewRead.response.headers.get('cache-control'), 'no-store');
+      assert.equal(
+        previewRead.response.headers.get('cache-control'),
+        'no-store',
+      );
       assert.deepEqual(
         previewRead.data?.media.map(({ source, purpose, assetId }) => ({
           source,
@@ -1009,7 +1012,10 @@ void test(
       for (const item of previewRead.data?.media ?? []) {
         const url = new URL(item.url);
         assert.ok(url.pathname.endsWith('/' + mediaId));
-        assert.equal(url.searchParams.get('X-Amz-Expires'), String(item.expiresInSeconds));
+        assert.equal(
+          url.searchParams.get('X-Amz-Expires'),
+          String(item.expiresInSeconds),
+        );
         assert.ok(item.expiresInSeconds <= 60);
         assert.equal(item.contentType, 'image/png');
         assert.equal(item.size, mediaBytes.length);
@@ -1208,7 +1214,10 @@ void test(
         { params: { path: { hostname: 'harbor-launch.example.test' } } },
       );
       assert.equal(publishedMedia.response.status, 200);
-      assert.equal(publishedMedia.response.headers.get('cache-control'), 'no-store');
+      assert.equal(
+        publishedMedia.response.headers.get('cache-control'),
+        'no-store',
+      );
       assert.equal(publishedMedia.data?.revisionId, revisionId);
       assert.deepEqual(
         publishedMedia.data?.media.map(({ source, purpose, assetId }) => ({
