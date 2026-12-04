@@ -126,10 +126,9 @@ export function createR2Storage(
       hmac(hmac(hmac('AWS4' + config.secretAccessKey, day), 'auto'), 's3'),
       'aws4_request',
     );
-    const signature = hmac(
-      signingKey,
-      ['AWS4-HMAC-SHA256', stamp, scope, sha256(canonical.join('\n'))].join('\n'),
-    ).toString('hex');
+    const requestDigest = sha256(canonical.join('\n'));
+    const message = ['AWS4-HMAC-SHA256', stamp, scope, requestDigest];
+    const signature = hmac(signingKey, message.join('\n')).toString('hex');
     return `https://${host}/${path}?${query}&X-Amz-Signature=${signature}`;
   }
 
