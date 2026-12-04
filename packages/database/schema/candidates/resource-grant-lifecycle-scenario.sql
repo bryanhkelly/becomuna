@@ -138,14 +138,40 @@ END $$;
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000003',true);
 SELECT becomuna_auth.issue_external_resource_grant('f3200000-0000-4000-8000-000000000032','fixture-resource-3','f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000020','f3200000-0000-4000-8000-000000000025','f3200000-0000-4000-8000-000000000002','meeting',now(),NULL);
 SELECT becomuna_auth.issue_external_resource_grant('f3200000-0000-4000-8000-000000000032','fixture-resource-3','f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000020','f3200000-0000-4000-8000-000000000025','f3200000-0000-4000-8000-000000000002','meeting',now(),NULL);
+DO $
+BEGIN
+  IF (SELECT count(*) FROM becomuna_auth.list_external_resource_grants('f3200000-0000-4000-8000-000000000032','fixture-resource-3','f3200000-0000-4000-8000-000000000001','issued',50,NULL) g
+    WHERE g.state='active' AND g.meeting_id='f3200000-0000-4000-8000-000000000022')<>1 THEN
+    RAISE EXCEPTION 'owner grant discovery missing';
+  END IF;
+END $;
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
+DO $
+BEGIN
+  IF (SELECT count(*) FROM becomuna_auth.list_external_resource_grants('f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000002','received',50,NULL) g
+    WHERE g.state='active' AND g.meeting_id='f3200000-0000-4000-8000-000000000022'
+      AND g.version_id='f3200000-0000-4000-8000-000000000021'
+      AND NOT (to_jsonb(g) ? 'access_envelope') AND NOT (to_jsonb(g) ? 'access_fingerprint'))<>1 THEN
+    RAISE EXCEPTION 'recipient grant discovery missing or exposes restricted material';
+  END IF;
+END $;
 SELECT becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000018','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021','f3200000-0000-4000-8000-000000000024','f3200000-0000-4000-8000-000000000025');
 SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000003',true);
 SELECT becomuna_auth.revoke_external_resource_grant('f3200000-0000-4000-8000-000000000032','fixture-resource-3','f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000020','f3200000-0000-4000-8000-000000000025');
 SELECT becomuna_auth.revoke_external_resource_grant('f3200000-0000-4000-8000-000000000032','fixture-resource-3','f3200000-0000-4000-8000-000000000001','f3200000-0000-4000-8000-000000000020','f3200000-0000-4000-8000-000000000025');
-SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
-DO $$
+DO $
 BEGIN
+  IF (SELECT count(*) FROM becomuna_auth.list_external_resource_grants('f3200000-0000-4000-8000-000000000032','fixture-resource-3','f3200000-0000-4000-8000-000000000001','issued',50,NULL) g
+    WHERE g.state='revoked' AND g.revoked_at IS NOT NULL)<>1 THEN
+    RAISE EXCEPTION 'owner revocation history missing';
+  END IF;
+END $;
+SELECT set_config('becomuna.actor_person_id','f3200000-0000-4000-8000-000000000004',true);
+DO $
+BEGIN
+  IF EXISTS(SELECT 1 FROM becomuna_auth.list_external_resource_grants('f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000002','received',50,NULL)) THEN
+    RAISE EXCEPTION 'revoked grant visible to recipient';
+  END IF;
   BEGIN
     PERFORM becomuna_auth.attach_event_virtual_meeting('f3200000-0000-4000-8000-000000000036','fixture-resource-4','f3200000-0000-4000-8000-000000000002','f3200000-0000-4000-8000-000000000019','f3200000-0000-4000-8000-000000000022','f3200000-0000-4000-8000-000000000021','f3200000-0000-4000-8000-000000000026','f3200000-0000-4000-8000-000000000025');
     RAISE EXCEPTION 'revoked grant accepted';
