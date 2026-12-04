@@ -1568,7 +1568,10 @@ void test(
           dispatchCampaignEmails(repository, controlledProvider),
         ]);
         assert.equal(providerCalls, 1);
-        assert.equal(passes.reduce((n, pass) => n + pass.accepted, 0), 1);
+        assert.equal(
+          passes.reduce((n, pass) => n + pass.accepted, 0),
+          1,
+        );
         assert.equal(
           scalar(
             `SELECT state || '|' || provider_ref FROM campaign_deliveries
