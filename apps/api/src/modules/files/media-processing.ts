@@ -1,6 +1,11 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import type { ScanDecision } from './quarantine.js';
+import {
+  requireCleanObject,
+  type FileScanner,
+  type ScanDecision,
+} from './quarantine.js';
+import type { FileStorage, StoredObject } from './storage.js';
 
 export interface ClearedMedia {
   bytes: Uint8Array;
@@ -162,4 +167,86 @@ export function createImageProcessor(): MediaProcessor {
       }
     },
   };
+}
+
+/** Internal processing of an already-authorized private storage declaration.
+ * The scanner and storage are trusted composition dependencies. Never expose
+ * the signed read URL or accept an arbitrary URL from a business caller.
+ * Returns bytes and lineage only, not an activated or published asset.
+ */
+export async function thumbnailStoredImage(
+  storage: FileStorage,
+  scanner: FileScanner,
+  processor: MediaProcessor,
+  object: Readonly<StoredObject>,
+  maximumDimension: number,
+  request: typeof fetch = fetch,
+): Promise<MediaDerivative> {
+  const source = Object.freeze({ ...object });
+  const contentType = source.contentType;
+  if (
+    (contentType !== 'image/png' &&
+      contentType !== 'image/jpeg' &&
+      contentType !== 'image/webp') ||
+    !Number.isSafeInteger(source.size) ||
+    source.size < 1 ||
+    source.size > 10 * 1024 * 1024 ||
+    !/^[0-9a-f]{64}$/.test(source.sha256) ||
+    !Number.isInteger(maximumDimension) ||
+    maximumDimension < 32 ||
+    maximumDimension > 1024
+  ) {
+    throw new Error('Media source unavailable');
+  }
+  storage.key(source);
+  const clearance = await requireCleanObject(scanner, source);
+  const response = await request(storage.createDownload(source), {
+    method: 'GET',
+    redirect: 'error',
+    signal: AbortSignal.timeout(30_000),
+  }).catch(() => {
+    throw new Error('Media source unavailable');
+  });
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('Media source unavailable');
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const hash = createHash('sha256');
+  try {
+    if (
+      response.status !== 200 ||
+      response.headers.get('content-length') !== String(source.size) ||
+      response.headers.get('content-type') !== contentType ||
+      response.headers.has('content-encoding')
+    ) {
+      throw new Error('Media source unavailable');
+    }
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      const value: unknown = chunk.value;
+      if (!(value instanceof Uint8Array)) {
+        throw new Error('Media source unavailable');
+      }
+      size += value.byteLength;
+      if (size > source.size) throw new Error('Media source unavailable');
+      hash.update(value);
+      chunks.push(value);
+    }
+    if (size !== source.size || hash.digest('hex') !== source.sha256) {
+      throw new Error('Media source unavailable');
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+  return processor.thumbnail(
+    {
+      bytes: Buffer.concat(chunks, size),
+      sha256: source.sha256,
+      contentType,
+      clearance,
+    },
+    maximumDimension,
+  );
 }

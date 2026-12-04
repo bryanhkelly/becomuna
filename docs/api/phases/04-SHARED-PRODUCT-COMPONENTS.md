@@ -91,3 +91,11 @@ requires a confidential consent selection only for confidential surveys.
 The existing WS-07 integration journey submits this prepared request and
 independently checks response/answer persistence and replay. No alternate
 response store or client-side authority is introduced.
+
+The private image processor now has a storage-backed entry point using the
+existing R2 transport and mandatory object-specific scanner. It bounds the
+read, verifies actual byte count, MIME type and digest, and rejects redirects,
+encoding changes or scan failure. The controlled storage test runs real
+FFmpeg and checks that infected or altered bytes cannot produce a derivative.
+This remains an internal processor: persistent derivative activation,
+publication authority, isolated worker and video/streaming are still open.

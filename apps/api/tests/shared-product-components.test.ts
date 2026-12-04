@@ -14,7 +14,11 @@ import {
   createCensusGeocoder,
   normalizeSiteAddress,
 } from '../src/foundation/geography.js';
-import { createImageProcessor } from '../src/modules/files/media-processing.js';
+import {
+  createImageProcessor,
+  thumbnailStoredImage,
+} from '../src/modules/files/media-processing.js';
+import { createR2Storage } from '../src/modules/files/storage.js';
 
 const id = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';
@@ -336,6 +340,72 @@ void test('FFmpeg produces a bounded digest-pinned image derivative', async () =
   assert.equal(result.sourceSha256, sha256);
   assert.equal(result.width, 32);
   assert.equal(result.height, 16);
+
+  const storage = createR2Storage({
+    accountId: 'a'.repeat(32),
+    bucket: 'controlled-private',
+    accessKeyId: 'synthetic-key',
+    secretAccessKey: 'synthetic-secret',
+    namespace: 'test',
+  });
+  const source = {
+    organizationId: other,
+    assetId: id,
+    contentType: media.contentType,
+    size: bytes.byteLength,
+    sha256,
+  };
+  let reads = 0;
+  let served = Buffer.from(bytes);
+  const request: typeof fetch = (input, init) => {
+    assert.ok(typeof input === 'string');
+    assert.equal(
+      new URL(input).hostname,
+      'a'.repeat(32) + '.r2.cloudflarestorage.com',
+    );
+    assert.equal(init?.redirect, 'error');
+    reads += 1;
+    return Promise.resolve(
+      new Response(new Uint8Array(served), {
+        headers: {
+          'content-type': source.contentType,
+          'content-length': String(served.byteLength),
+        },
+      }),
+    );
+  };
+  const scanner = {
+    scan: () => Promise.resolve(media.clearance),
+  };
+  const stored = await thumbnailStoredImage(
+    storage,
+    scanner,
+    processor,
+    source,
+    32,
+    request,
+  );
+  assert.equal(stored.sourceSha256, source.sha256);
+  assert.equal(stored.sha256, result.sha256);
+  await assert.rejects(
+    thumbnailStoredImage(
+      storage,
+      {
+        scan: () =>
+          Promise.resolve({ ...media.clearance, verdict: 'infected' as const }),
+      },
+      processor,
+      source,
+      32,
+      request,
+    ),
+  );
+  assert.equal(reads, 1);
+  served = Buffer.alloc(bytes.byteLength);
+  await assert.rejects(
+    thumbnailStoredImage(storage, scanner, processor, source, 32, request),
+  );
+  assert.equal(reads, 2);
   assert.equal(
     result.sha256,
     createHash('sha256').update(result.bytes).digest('hex'),
