@@ -53,6 +53,15 @@ def main() -> None:
     for scenario in SCENARIOS:
         psql_file(scenario, database)
     run_concurrency(database)
+    # Draft resource candidate acceptance on the existing disposable database.
+    # Move these into the canonical forward artifact and SCENARIOS once the
+    # serial migration number is allocated. Never apply candidates to primary.
+    for candidate in (
+        "resource-grant-lifecycle.sql",
+        "class-session-meeting-launch.sql",
+        "resource-grant-lifecycle-scenario.sql",
+    ):
+        psql_file(ROOT / "schema" / "candidates" / candidate, database)
     print(
         "scenarios passed database="
         + database
