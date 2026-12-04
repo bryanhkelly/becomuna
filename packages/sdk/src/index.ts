@@ -2,6 +2,11 @@ import createClient, { type Middleware } from 'openapi-fetch';
 import type { paths } from './generated/schema.js';
 
 export type { paths } from './generated/schema.js';
+export {
+  compactResourceId,
+  decodeUuidPathParam,
+  encodeUuidForPath,
+} from './url-identity.js';
 
 export interface BecomunaClientOptions {
   baseUrl: string;
