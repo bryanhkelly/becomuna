@@ -871,7 +871,7 @@
       "id": "PLAT-03",
       "name": "Files",
       "tier": "D",
-      "status": "implemented",
+      "status": "verified",
       "owner_path": "apps/api/src/modules/files",
       "public_contracts": [
         "beginFileUpload",
@@ -898,13 +898,17 @@
         "apps/api/tests/file-quarantine.test.ts",
         "apps/api/tests/file-reconciliation.test.ts",
         "apps/api/tests/file-configuration.test.ts",
-        "packages/database/schema/scenarios/file_platform.sql"
+        "packages/database/schema/scenarios/file_platform.sql",
+        "apps/api/tests/integration/learning-journeys.test.ts"
       ],
-      "evidence_ref": "packages/database/schema/scenarios/file_platform.sql",
+      "evidence_ref": "apps/api/tests/integration/learning-journeys.test.ts",
       "verification_mode": "disposable-postgres-and-controlled-provider",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Canonical SQL and controlled storage/scanner scenarios only. Full HTTP/SDK acceptance, live provider and isolated Neon remain open; do not claim verified activation.",
+      "limitations": "Verified for assignment and learner submission consumers through authenticated HTTP/SDK, PostgreSQL and controlled storage/scanner; isolated Neon migration passed. Live R2, approved production scanner, cleanup worker authority and further consumer cutovers remain external or unverified.",
+      "evidence": {
+        "contains": "PLAT-03 authenticated SDK attachment journey with persisted readback."
+      },
       "activation": {
         "workstream": "WS-04",
         "reason": "Assignment authoring and learner submission consumers require verified, scoped file attachments; WS-PLATFORM owns the shared implementation.",
