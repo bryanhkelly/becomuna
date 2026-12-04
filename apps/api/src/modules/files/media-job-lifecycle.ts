@@ -20,7 +20,7 @@ export interface MediaJobSnapshot {
   leaseExpiresAt: number | null;
 }
 
-const mediaJobSteps = [
+export const mediaJobSteps = [
   'start',
   'verify',
   'finish_verified',
