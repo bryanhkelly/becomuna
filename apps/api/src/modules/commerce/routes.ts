@@ -5,6 +5,7 @@ import {
   assertIdempotencyKey,
   collectionSchemaOf as collectionOf,
   errorSchema,
+  idempotencyKeySchema,
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
@@ -182,7 +183,7 @@ export function registerCommerceRoutes(
           properties: {
             deploymentId: uuidSchema,
             priceId: uuidSchema,
-            idempotencyKey: uuidSchema,
+            idempotencyKey: idempotencyKeySchema,
           },
         },
         response: {
@@ -230,7 +231,7 @@ export function registerCommerceRoutes(
             deploymentId: uuidSchema,
             priceId: uuidSchema,
             beneficiaryId: uuidSchema,
-            idempotencyKey: uuidSchema,
+            idempotencyKey: idempotencyKeySchema,
           },
         },
         response: {
@@ -281,7 +282,7 @@ export function registerCommerceRoutes(
             deploymentId: uuidSchema,
             priceId: uuidSchema,
             quantity: { type: 'integer', minimum: 1, maximum: 10000 },
-            idempotencyKey: uuidSchema,
+            idempotencyKey: idempotencyKeySchema,
           },
         },
         response: {
@@ -328,7 +329,7 @@ export function registerCommerceRoutes(
           type: 'object',
           additionalProperties: false,
           required: ['idempotencyKey'],
-          properties: { idempotencyKey: uuidSchema },
+          properties: { idempotencyKey: idempotencyKeySchema },
         },
         response: {
           200: fulfillmentSchema,
@@ -370,7 +371,7 @@ export function registerCommerceRoutes(
           type: 'object',
           additionalProperties: false,
           required: ['idempotencyKey'],
-          properties: { idempotencyKey: uuidSchema },
+          properties: { idempotencyKey: idempotencyKeySchema },
         },
         response: {
           200: fulfillmentSchema,
@@ -469,7 +470,7 @@ export function registerCommerceRoutes(
           required: ['paymentId', 'idempotencyKey'],
           properties: {
             paymentId: uuidSchema,
-            idempotencyKey: uuidSchema,
+            idempotencyKey: idempotencyKeySchema,
           },
         },
         response: {
@@ -517,7 +518,7 @@ export function registerCommerceRoutes(
           required: ['refundId', 'idempotencyKey'],
           properties: {
             refundId: uuidSchema,
-            idempotencyKey: uuidSchema,
+            idempotencyKey: idempotencyKeySchema,
           },
         },
         response: {
@@ -571,7 +572,7 @@ export function registerCommerceRoutes(
               pattern: '^[0-9]{1,12}(\\.[0-9]{1,6})?$',
             },
             predecessorId: uuidSchema,
-            idempotencyKey: uuidSchema,
+            idempotencyKey: idempotencyKeySchema,
           },
         },
         response: {
