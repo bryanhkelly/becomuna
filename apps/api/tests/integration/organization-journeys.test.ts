@@ -607,11 +607,57 @@ void test(
         );
 
         await signIn('staff-a');
+        // Historical directory rows must not hide a later active assignment.
+        psql(
+          DATABASE,
+          `INSERT INTO role_assignments
+             (id, person_id, role_id, scope_id, valid_from, revoked_at)
+           SELECT ('00000000-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid,
+                  ra.person_id, ra.role_id, ra.scope_id,
+                  now() - interval '1 day', now()
+           FROM role_assignments ra CROSS JOIN generate_series(1, 100) i
+           WHERE ra.id = '${IDS.teacherAssignment}'`,
+        );
+        const firstPage = await client.GET(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: {
+              path: { organizationId: IDS.org },
+              query: { limit: 99 },
+            },
+          },
+        );
+        assert.equal(firstPage.response.status, 200);
+        assert.equal(firstPage.data?.items.length, 99);
+        assert.ok(firstPage.data?.nextCursor);
+        assert.equal(
+          firstPage.data?.items.some(
+            (row) => text(row, 'assignmentId') === IDS.teacherAssignment,
+          ),
+          false,
+        );
+        const wrongOrganization = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/revocation',
+          {
+            params: { path: { assignmentId: IDS.teacherAssignment } },
+            headers: { 'X-Becomuna-Organization': IDS.harbor },
+          },
+        );
+        assert.equal(wrongOrganization.response.status, 404);
         const revoked = await client.POST(
           '/api/v1/role-assignments/{assignmentId}/revocation',
-          { params: { path: { assignmentId: IDS.teacherAssignment } } },
+          {
+            params: { path: { assignmentId: IDS.teacherAssignment } },
+            headers: { 'X-Becomuna-Organization': IDS.org },
+          },
         );
         assert.equal(revoked.response.status, 200);
+        psql(
+          DATABASE,
+          `DELETE FROM role_assignments
+           WHERE id BETWEEN '00000000-0000-4000-8000-000000000001'
+                        AND '00000000-0000-4000-8000-000000000100'`,
+        );
         assert.equal(text(revoked.data, 'state'), 'revoked');
         assert.equal(
           psql(
