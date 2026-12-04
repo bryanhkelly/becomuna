@@ -331,3 +331,26 @@ permission. Database/worker atomicity and approved policy durations
 remain separate. Independent test cases are included in the existing
 unit suite; record actual execution evidence before declaring them
 accepted.
+
+## Portable forms and geographic evidence
+
+The questionnaire projection now accepts a renderer-neutral
+`QuestionnaireDefinition` rather than requiring a generated survey
+invitation type. It preserves existing survey compatibility and rejects
+duplicate stable keys, duplicate branch identities, missing identifiers
+and invalid positions. It does not implement any new consumer adapter
+or screen. The Brentwood renderer and broader definition validation
+remain separate foundational work.
+
+The Census classification reference maps the three requested layers to
+source-qualified state, county and tract identities, preserves leading
+zeros and rejects conflicting layer identities and inconsistent hierarchy
+prefixes. Missing layers yield incomplete candidate evidence, not
+authoritative classification. Unknown provider layers are not promoted
+to canonical geographic areas. The rolling vintage is retained as
+observation provenance, not converted into a boundary version. No
+persistent address changes or geographic assignment commands are added.
+The tract kind is a candidate identity only pending canonical model review.
+
+Independent tests accompany both contracts; results depend on the current
+verification run. No external provider calls are used in these tests.
