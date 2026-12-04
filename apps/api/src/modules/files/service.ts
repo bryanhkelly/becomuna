@@ -4,6 +4,7 @@ import {
   type Principal,
   requireCommandAttribution,
   requireOperationWorkspace,
+  requireTeacherWorkspace,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
@@ -322,6 +323,44 @@ export function createFileUploadService(
       }
       return {
         assetId: row.activated_asset_id,
+        url: storage.createDownload(object(row), 60),
+        expiresInSeconds: 60,
+      };
+    },
+
+    async downloadSubmissionFile(
+      credential: string,
+      classId: string,
+      revisionId: string,
+      assetId: string,
+    ) {
+      const row = await withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireTeacherWorkspace(sql, principal, classId);
+          const result = await sql.query<IntentRow>(
+            `SELECT * FROM becomuna_auth.read_teacher_submission_file(
+              $1,$2,$3,$4,$5
+            )`,
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              revisionId,
+              assetId,
+            ],
+          );
+          return requireVisibleResult(result.rows);
+        },
+      );
+      if (row.state !== 'verified' || row.activated_asset_id !== row.id) {
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      }
+      return {
+        assetId: row.id,
         url: storage.createDownload(object(row), 60),
         expiresInSeconds: 60,
       };
