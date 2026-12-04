@@ -7,7 +7,7 @@ import {
   encodeUuidForPath,
 } from '../src/url-identity.js';
 
-test('known UUID, canonical compact form, and uppercase input', () => {
+void test('known UUID, canonical compact form, and uppercase input', () => {
   const uuid = '550e8400-e29b-41d4-a716-446655440000';
   const compact = 'VQ6EAOKbQdSnFkRmVUQAAA';
   assert.equal(encodeUuidForPath(uuid), compact);
@@ -16,7 +16,7 @@ test('known UUID, canonical compact form, and uppercase input', () => {
   assert.equal(compactResourceId(compact), compact);
 });
 
-test('preserves all 128 bits and agrees with standard base64url', () => {
+void test('preserves all 128 bits and agrees with standard base64url', () => {
   const ids = [
     '00000000-0000-0000-0000-000000000000',
     'ffffffff-ffff-ffff-ffff-ffffffffffff',
@@ -33,7 +33,7 @@ test('preserves all 128 bits and agrees with standard base64url', () => {
   }
 });
 
-test('rejects malformed and noncanonical aliases rather than passing them through', () => {
+void test('rejects malformed and noncanonical aliases rather than passing them through', () => {
   for (const value of [
     '',
     'not-a-uuid',
