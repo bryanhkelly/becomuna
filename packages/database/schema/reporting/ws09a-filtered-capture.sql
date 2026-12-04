@@ -16,22 +16,41 @@ CREATE UNIQUE INDEX ws09a_one_filtered_capture_root ON public.metric_observation
 
 DROP INDEX public.ws09a_one_capture_root;
 
-CREATE FUNCTION becomuna_reporting.fact_filter_evidence(p_metric text,p_source uuid,p_owner uuid,p_filters jsonb) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
-SELECT jsonb_build_object(
- 'geography',COALESCE((SELECT jsonb_agg(jsonb_build_object('assignment',g.id,'area',g.area_id,'boundary_version',g.area_version_id,'valid_from',g.valid_from,'valid_to',g.valid_to,'boundary_valid_from',v.valid_from,'boundary_valid_to',v.valid_to) ORDER BY g.id)
- FROM becomuna_reporting.current_facts f JOIN public.site_geographic_assignments g ON g.site_id=f.site_id
- JOIN public.geographic_area_versions v ON v.id=g.area_version_id AND v.area_id=g.area_id
- WHERE f.metric_code=p_metric AND f.source_id=p_source AND f.owner_id=p_owner AND g.area_id=(p_filters->>'area')::uuid
- AND g.valid_from<=f.business_at AND (g.valid_to IS NULL OR g.valid_to>f.business_at)
- AND v.valid_from<=(f.business_at AT TIME ZONE 'UTC')::date AND (v.valid_to IS NULL OR v.valid_to>(f.business_at AT TIME ZONE 'UTC')::date)),'[]'::jsonb),
- 'tags_at_capture',COALESCE((SELECT jsonb_agg(jsonb_build_object('assignment',t.id,'tag',t.tag_id,'entity',t.entity_id,'created_at',t.created_at) ORDER BY t.id)
- FROM becomuna_reporting.fact_entity_scopes s JOIN public.entity_tags t ON t.entity_id=s.scope_id JOIN public.tags tag ON tag.id=t.tag_id AND tag.owner_id=s.owner_id
- WHERE s.metric_code=p_metric AND s.source_id=p_source AND s.owner_id=p_owner AND t.tag_id=(p_filters->>'tag')::uuid),'[]'::jsonb),
- 'relationships_at_capture',COALESCE((SELECT jsonb_agg(jsonb_build_object('relationship',r.id,'source',r.source_id,'target',r.target_id,'type',r.type_id,'state',r.state,'valid_from',r.valid_from,'valid_to',r.valid_to,'network',fr.network_id) ORDER BY r.id)
- FROM becomuna_reporting.fact_formal_relationships fr JOIN public.relationships r ON r.id=fr.relationship_id
- WHERE fr.metric_code=p_metric AND fr.source_id=p_source AND fr.owner_id=p_owner AND (p_filters?'network' OR p_filters?'relationship')
- AND (NOT (p_filters?'network') OR fr.network_id=(p_filters->>'network')::uuid) AND (NOT (p_filters?'relationship') OR fr.relationship_id=(p_filters->>'relationship')::uuid)),'[]'::jsonb))
-$$;
+CREATE FUNCTION becomuna_reporting.capture_dimension_evidence(f becomuna_reporting.current_facts,p_filters jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $
+DECLARE refs uuid[]; g jsonb:='[]'; t jsonb:='[]'; r jsonb:='[]';
+BEGIN
+ IF (p_filters?'operation' AND f.operation_id IS DISTINCT FROM (p_filters->>'operation')::uuid)
+ OR (p_filters?'class' AND f.class_id IS DISTINCT FROM (p_filters->>'class')::uuid)
+ OR (p_filters?'program' AND f.program_id IS DISTINCT FROM (p_filters->>'program')::uuid)
+ OR (p_filters?'site' AND f.site_id IS DISTINCT FROM (p_filters->>'site')::uuid) THEN RETURN NULL; END IF;
+ IF p_filters?'area' THEN
+ SELECT coalesce(jsonb_agg(jsonb_build_object('assignment',a.id,'area',a.area_id,'boundary_version',a.area_version_id,'valid_from',a.valid_from,'valid_to',a.valid_to,'boundary_valid_from',v.valid_from,'boundary_valid_to',v.valid_to) ORDER BY a.id),'[]') INTO g
+ FROM public.site_geographic_assignments a JOIN public.geographic_area_versions v ON v.id=a.area_version_id AND v.area_id=a.area_id
+ WHERE a.site_id=f.site_id AND a.area_id=(p_filters->>'area')::uuid AND a.valid_from<=f.business_at AND (a.valid_to IS NULL OR a.valid_to>f.business_at)
+ AND v.valid_from<=(f.business_at AT TIME ZONE 'UTC')::date AND (v.valid_to IS NULL OR v.valid_to>(f.business_at AT TIME ZONE 'UTC')::date);
+ IF g='[]' THEN RETURN NULL; END IF;
+ END IF;
+ IF p_filters?'tag' OR p_filters?'network' OR p_filters?'relationship' THEN
+ SELECT array_agg(e.id) INTO refs FROM public.entity_refs e WHERE
+ (e.kind='organization' AND e.organization_id=f.owner_id) OR (e.kind='operation' AND e.operation_id=f.operation_id) OR (e.kind='site' AND e.site_id=f.site_id)
+ OR (e.kind='program' AND e.program_id=f.program_id) OR (e.kind='class' AND e.class_id=f.class_id)
+ OR (e.kind='deployment' AND EXISTS(SELECT 1 FROM public.classes c WHERE c.id=f.class_id AND c.deployment_id=e.deployment_id));
+ END IF;
+ IF p_filters?'tag' THEN
+ SELECT coalesce(jsonb_agg(jsonb_build_object('assignment',et.id,'tag',et.tag_id,'entity',et.entity_id,'created_at',et.created_at) ORDER BY et.id),'[]') INTO t
+ FROM public.entity_tags et JOIN public.tags tag ON tag.id=et.tag_id AND tag.owner_id=f.owner_id WHERE et.entity_id=ANY(refs) AND et.tag_id=(p_filters->>'tag')::uuid;
+ IF t='[]' THEN RETURN NULL; END IF;
+ END IF;
+ IF p_filters?'network' OR p_filters?'relationship' THEN
+ SELECT coalesce(jsonb_agg(jsonb_build_object('relationship',rel.id,'source',rel.source_id,'target',rel.target_id,'type',rel.type_id,'state',rel.state,'valid_from',rel.valid_from,'valid_to',rel.valid_to,'network',target.network_id) ORDER BY rel.id),'[]') INTO r
+ FROM public.relationships rel JOIN public.entity_refs target ON target.id=rel.target_id
+ WHERE rel.source_id=ANY(refs) AND rel.state='accepted' AND target.kind IN ('organization','network')
+ AND rel.valid_from<=f.business_at AND (rel.valid_to IS NULL OR rel.valid_to>f.business_at) AND rel.valid_from<=now() AND (rel.valid_to IS NULL OR rel.valid_to>now())
+ AND (NOT (p_filters?'network') OR target.network_id=(p_filters->>'network')::uuid) AND (NOT (p_filters?'relationship') OR rel.id=(p_filters->>'relationship')::uuid);
+ IF r='[]' THEN RETURN NULL; END IF;
+ END IF;
+ RETURN jsonb_build_object('geography',g,'tags_at_capture',t,'relationships_at_capture',r);
+END $;
 
 CREATE OR REPLACE FUNCTION becomuna_reporting.check_capture_predecessor() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
 DECLARE p public.metric_observations%ROWTYPE;
@@ -90,25 +109,15 @@ BEGIN
      RAISE EXCEPTION 'incompatible correction predecessor';
    END IF;
  END IF;
- WITH selected AS MATERIALIZED (
- SELECT f.*, CASE WHEN p_filters='{}'::jsonb THEN NULL ELSE becomuna_reporting.fact_filter_evidence(f.metric_code,f.source_id,f.owner_id,p_filters) END AS dimension_evidence
- FROM becomuna_reporting.current_facts f
+ WITH base AS MATERIALIZED (
+ SELECT f FROM becomuna_reporting.current_facts f JOIN public.entity_refs e ON e.id=p_scope
  WHERE f.metric_code=m.metric_code AND f.owner_id=p_owner AND f.currency IS NOT DISTINCT FROM p_currency
-   AND f.business_at>= (p_start::timestamp AT TIME ZONE 'UTC') AND f.business_at < (p_end::timestamp AT TIME ZONE 'UTC')
-   AND f.recorded_at<=observed_at
-   AND (NOT (p_filters?'operation') OR f.operation_id=(p_filters->>'operation')::uuid)
-   AND (NOT (p_filters?'class') OR f.class_id=(p_filters->>'class')::uuid)
-   AND (NOT (p_filters?'program') OR f.program_id=(p_filters->>'program')::uuid)
-   AND (NOT (p_filters?'site') OR f.site_id=(p_filters->>'site')::uuid)
-   AND (NOT (p_filters?'area') OR EXISTS (SELECT 1 FROM becomuna_reporting.fact_geography g WHERE g.metric_code=f.metric_code AND g.source_id=f.source_id AND g.owner_id=f.owner_id AND g.area_id=(p_filters->>'area')::uuid))
-   AND (NOT (p_filters?'tag') OR EXISTS (SELECT 1 FROM becomuna_reporting.fact_current_tags t WHERE t.metric_code=f.metric_code AND t.source_id=f.source_id AND t.owner_id=f.owner_id AND t.tag_id=(p_filters->>'tag')::uuid))
-   AND (NOT (p_filters?'network' OR p_filters?'relationship') OR EXISTS (
-      SELECT 1 FROM becomuna_reporting.fact_formal_relationships r WHERE r.metric_code=f.metric_code AND r.source_id=f.source_id AND r.owner_id=f.owner_id
-      AND (NOT (p_filters?'network') OR r.network_id=(p_filters->>'network')::uuid)
-      AND (NOT (p_filters?'relationship') OR r.relationship_id=(p_filters->>'relationship')::uuid)))
-   AND EXISTS(SELECT 1 FROM becomuna_reporting.fact_entity_scopes s
-     WHERE s.metric_code=f.metric_code AND s.source_id=f.source_id AND s.owner_id=f.owner_id AND s.scope_id=p_scope)
- )
+ AND f.business_at>= (p_start::timestamp AT TIME ZONE 'UTC') AND f.business_at < (p_end::timestamp AT TIME ZONE 'UTC') AND f.recorded_at<=observed_at
+ AND ((e.kind='organization' AND e.organization_id=f.owner_id) OR (e.kind='operation' AND e.operation_id=f.operation_id) OR (e.kind='site' AND e.site_id=f.site_id)
+ OR (e.kind='class' AND e.class_id=f.class_id) OR (e.kind='deployment' AND EXISTS(SELECT 1 FROM public.classes c WHERE c.id=f.class_id AND c.deployment_id=e.deployment_id)))
+ ), classified AS MATERIALIZED (
+ SELECT (b.f).*, CASE WHEN p_filters='{}' THEN '{}'::jsonb ELSE becomuna_reporting.capture_dimension_evidence(b.f,p_filters) END AS dimension_evidence FROM base b
+ ), selected AS MATERIALIZED (SELECT * FROM classified WHERE dimension_evidence IS NOT NULL)
  SELECT jsonb_agg(CASE WHEN p_filters='{}'::jsonb THEN to_jsonb(selected)-'dimension_evidence' ELSE to_jsonb(selected) END ORDER BY source_table,source_id),count(*),
    CASE WHEN count(person_id)=count(*) THEN count(DISTINCT person_id) ELSE count(*) END,
    CASE m.aggregation WHEN 'distinct_person' THEN count(DISTINCT person_id)::numeric
