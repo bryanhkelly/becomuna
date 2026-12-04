@@ -1608,7 +1608,11 @@ void test(
             namespace: 'isolated-test',
           },
           (input, init) => {
-            const url = new URL(String(input));
+            assert.equal(typeof input, 'string');
+            if (typeof input !== 'string') {
+              throw new Error('Expected a signed storage URL');
+            }
+            const url = new URL(input);
             assert.ok(
               url.pathname.endsWith(
                 '/assets/' + IDS.organization + '/' + abandonedId,
