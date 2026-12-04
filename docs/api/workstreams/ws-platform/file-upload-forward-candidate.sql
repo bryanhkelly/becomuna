@@ -346,13 +346,15 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'submission not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
-  PERFORM becomuna_auth.require_file_upload_actor(
-    p_session,p_digest,v_operation,p_recipient
-  );
   IF p_uploads IS NULL OR cardinality(p_uploads)>20
     OR EXISTS (SELECT 1 FROM unnest(p_uploads) u WHERE u IS NULL)
     OR cardinality(p_uploads)<>(SELECT count(DISTINCT u) FROM unnest(p_uploads) u) THEN
     RAISE EXCEPTION 'invalid submission files' USING ERRCODE='check_violation';
+  END IF;
+  IF cardinality(p_uploads)>0 THEN
+    PERFORM becomuna_auth.require_file_upload_actor(
+      p_session,p_digest,v_operation,p_recipient
+    );
   END IF;
   -- Match the existing command's recipient lock before checking replay.
   PERFORM id FROM assignment_recipients WHERE id=p_recipient FOR UPDATE;
@@ -422,3 +424,61 @@ FOR EACH ROW EXECUTE FUNCTION becomuna_auth.reject_learner_asset_reuse();
 CREATE TRIGGER file_private_document_asset
 BEFORE INSERT OR UPDATE OF asset_id ON public.document_versions
 FOR EACH ROW EXECUTE FUNCTION becomuna_auth.reject_learner_asset_reuse();
+
+-- Existing legacy registration is retained for old integrations, but the
+-- private upload namespace cannot be claimed by an unverified declaration.
+CREATE FUNCTION becomuna_auth.protect_private_upload_key()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF NEW.storage_key LIKE 'assets/%' AND NOT EXISTS (
+    SELECT 1 FROM file_upload_intents f
+    WHERE f.id=NEW.id AND f.organization_id=NEW.owner_id
+      AND f.state='verified' AND f.sha256=NEW.digest
+      AND f.content_type=NEW.mime_type
+      AND NEW.storage_key='assets/'||f.organization_id::text||'/'||f.id::text
+  ) THEN
+    RAISE EXCEPTION 'private upload key is not verified'
+      USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.protect_private_upload_key() FROM PUBLIC, becomuna_app;
+
+-- Activation and legacy registration both insert into assets. The trusted
+-- activation command is the only path allowed to create new private keys.
+-- Integrator must replace the legacy command's private-key branch before
+-- deploying this trigger, as byte verification alone is not scan clearance.
+CREATE TRIGGER file_private_key_guard
+BEFORE INSERT OR UPDATE OF storage_key,owner_id,digest,mime_type ON public.assets
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_private_upload_key();
+
+CREATE OR REPLACE FUNCTION becomuna_auth.register_content_asset(
+  p_session uuid, p_digest text, p_operation uuid, p_asset uuid, p_storage_key text, p_mime text, p_digest_value text
+) RETURNS TABLE (asset_id uuid, storage_key text, digest text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE actor_id uuid; operator uuid; existing assets%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, p_operation, NULL, NULL, 'write_catalog');
+  SELECT operator_id INTO operator FROM operations WHERE id = p_operation AND status = 'active';
+  IF operator IS NULL OR btrim(p_storage_key) = '' OR btrim(p_mime) = ''
+     OR p_storage_key LIKE 'synthetic/%' OR p_digest_value !~ '^[0-9a-f]{64}$' THEN
+    RAISE EXCEPTION 'content asset is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_storage_key LIKE 'assets/%' THEN
+    RAISE EXCEPTION 'private storage registration requires verified upload activation'
+      USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM assets WHERE id = p_asset;
+  IF FOUND THEN
+    IF existing.owner_id <> operator OR existing.storage_key <> p_storage_key
+       OR existing.mime_type <> p_mime OR existing.digest <> p_digest_value THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO assets (id, owner_id, storage_key, mime_type, digest, rights_state)
+    VALUES (p_asset, operator, p_storage_key, p_mime, p_digest_value, 'restricted');
+  END IF;
+  RETURN QUERY SELECT p_asset, p_storage_key, p_digest_value;
+END $$;
