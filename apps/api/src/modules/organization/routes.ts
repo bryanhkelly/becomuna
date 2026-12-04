@@ -9,6 +9,7 @@ import {
   collectionSchemaOf,
   errorSchema,
   pageQuerySchema,
+  recordSchemaOf,
   selectedOrganization,
   uuidSchema,
 } from '../../foundation/http.js';
@@ -18,6 +19,76 @@ const collection = collectionSchemaOf({
   type: 'object',
   additionalProperties: true,
 } as const);
+
+const text = { type: 'string' } as const;
+const nullableText = { ...text, nullable: true } as const;
+const organizationFields = {
+  id: uuidSchema,
+  name: text,
+  status: text,
+  entityRefId: uuidSchema,
+} as const;
+const organizationSummary = recordSchemaOf(organizationFields);
+const organizationDetail = recordSchemaOf({
+  id: uuidSchema,
+  name: text,
+  legalName: nullableText,
+  status: text,
+  entityRefId: uuidSchema,
+});
+const operationRecord = recordSchemaOf({
+  id: uuidSchema,
+  organizationId: uuidSchema,
+  name: text,
+  kind: text,
+  status: text,
+  entityRefId: uuidSchema,
+});
+const siteFields = {
+  id: uuidSchema,
+  organizationId: uuidSchema,
+  name: text,
+  kind: text,
+  timezone: text,
+  status: text,
+  entityRefId: uuidSchema,
+} as const;
+const siteSummary = recordSchemaOf(siteFields);
+const siteDetail = recordSchemaOf({
+  id: uuidSchema,
+  organizationId: uuidSchema,
+  operationId: uuidSchema,
+  name: text,
+  kind: text,
+  timezone: text,
+  status: text,
+  entityRefId: uuidSchema,
+});
+const spaceRecord = recordSchemaOf({
+  id: uuidSchema,
+  siteId: uuidSchema,
+  name: text,
+  kind: text,
+  status: text,
+  capacity: { type: 'integer', nullable: true },
+});
+const invitationRecord = recordSchemaOf({
+  assignmentId: uuidSchema,
+  personId: uuidSchema,
+  accountId: uuidSchema,
+  organizationId: uuidSchema,
+  roleCode: text,
+  scopeKind: text,
+  scopeId: uuidSchema,
+  email: text,
+  state: text,
+});
+const identityBindingRecord = recordSchemaOf({
+  id: uuidSchema,
+  personId: uuidSchema,
+  issuer: text,
+  accountStatus: text,
+});
 
 const readErrors = {
   400: errorSchema,
@@ -85,7 +156,7 @@ export function registerOrganizationRoutes(
         tags: ['Organization'],
         security: [{ bearerAuth: [] }],
         querystring: pageQuerySchema,
-        response: { 200: collection, ...readErrors },
+        response: { 200: collectionSchemaOf(organizationSummary), ...readErrors },
       },
     },
     async (request) =>
@@ -113,7 +184,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: organizationDetail,
           ...writeErrors,
         },
       },
@@ -146,7 +217,7 @@ export function registerOrganizationRoutes(
         security: [{ bearerAuth: [] }],
         params: organizationParams,
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: organizationDetail,
           ...readErrors,
         },
       },
@@ -178,7 +249,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: operationRecord,
           ...writeErrors,
         },
       },
@@ -208,7 +279,7 @@ export function registerOrganizationRoutes(
         security: [{ bearerAuth: [] }],
         params: organizationParams,
         querystring: pageQuerySchema,
-        response: { 200: collection, ...readErrors },
+        response: { 200: collectionSchemaOf(operationRecord), ...readErrors },
       },
     },
     async (request) =>
@@ -241,7 +312,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: siteDetail,
           ...writeErrors,
         },
       },
@@ -277,7 +348,7 @@ export function registerOrganizationRoutes(
         security: [{ bearerAuth: [] }],
         params: organizationParams,
         querystring: pageQuerySchema,
-        response: { 200: collection, ...readErrors },
+        response: { 200: collectionSchemaOf(siteSummary), ...readErrors },
       },
     },
     async (request) =>
@@ -310,7 +381,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: spaceRecord,
           ...writeErrors,
         },
       },
@@ -379,7 +450,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: invitationRecord,
           ...writeErrors,
         },
       },
@@ -431,7 +502,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: identityBindingRecord,
           ...writeErrors,
         },
       },
