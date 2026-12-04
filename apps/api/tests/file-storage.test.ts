@@ -31,10 +31,8 @@ void test('private upload signs only a canonical scoped key and conditional PUT'
     url.pathname,
     `/private-fixtures/isolated-test/assets/${object.organizationId}/${object.assetId}`,
   );
-  assert.equal(
-    url.hostname,
-    `${credentials.accountId}.r2.cloudflarestorage.com`,
-  );
+  const host = `${credentials.accountId}.r2.cloudflarestorage.com`;
+  assert.equal(url.hostname, host);
   assert.equal(
     url.searchParams.get('X-Amz-SignedHeaders'),
     'content-type;host;if-none-match',
@@ -45,10 +43,7 @@ void test('private upload signs only a canonical scoped key and conditional PUT'
   assert.equal(upload.headers['If-None-Match'], '*');
   assert.equal(upload.headers['Content-Type'], object.contentType);
   assert.ok(!upload.url.includes(credentials.secretAccessKey));
-  assert.notEqual(
-    storage.createUpload(object).url,
-    storage.createDownload(object),
-  );
+  assert.notEqual(upload.url, storage.createDownload(object));
 });
 
 void test('rejects arbitrary paths, invalid metadata and excessive expiry', () => {
@@ -61,12 +56,14 @@ void test('rejects arbitrary paths, invalid metadata and excessive expiry', () =
     { ...object, size: 101 * 1024 * 1024 },
     { ...object, sha256: 'invalid' },
   ]) {
-    assert.throws(() => storage.createUpload(invalid), /Invalid file declaration/);
+    assert.throws(
+      () => storage.createUpload(invalid),
+      /Invalid file declaration/,
+    );
   }
   assert.throws(() => storage.createDownload(object, 901), /lifetime/);
-  assert.throws(() =>
-    createR2Storage({ ...credentials, namespace: '../production' }),
-  );
+  const invalidConfig = { ...credentials, namespace: '../production' };
+  assert.throws(() => createR2Storage(invalidConfig));
 });
 
 function objectResponse(
@@ -92,10 +89,8 @@ void test('verification streams the actual object and checks size and SHA-256', 
       assert.equal(options?.redirect, 'error');
       assert.equal(typeof input, 'string');
       if (typeof input !== 'string') throw new Error('Expected URL string');
-      assert.equal(
-        new URL(input).searchParams.get('X-Amz-SignedHeaders'),
-        'host',
-      );
+      const url = new URL(input);
+      assert.equal(url.searchParams.get('X-Amz-SignedHeaders'), 'host');
       return Promise.resolve(objectResponse(bytes));
     },
     clock,
@@ -115,11 +110,8 @@ void test('missing, truncated, oversized and modified objects never verify', asy
     objectResponse(Buffer.concat([bytes, bytes])),
     objectResponse(changed),
   ]) {
-    const storage = createR2Storage(
-      credentials,
-      () => Promise.resolve(response),
-      clock,
-    );
+    const request = () => Promise.resolve(response);
+    const storage = createR2Storage(credentials, request, clock);
     await assert.rejects(storage.verifyUpload(object), /Storage object/);
   }
 });
