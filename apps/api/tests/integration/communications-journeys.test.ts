@@ -901,7 +901,7 @@ void test(
       psql(
         DATABASE,
         `BEGIN;
-         DO $ DECLARE prior consents%ROWTYPE; BEGIN
+         DO $$ DECLARE prior consents%ROWTYPE; BEGIN
            FOR prior IN SELECT c.* FROM consents c
              JOIN prospects p ON p.person_id=c.subject_id
              JOIN campaign_recipients r ON r.prospect_id=p.id
