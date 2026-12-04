@@ -44,106 +44,131 @@ function campaignId(request: FastifyRequest) {
   return (request.params as { campaignId: string }).campaignId;
 }
 
-export function registerCampaignRoutes(app: FastifyInstance, database: Database): void {
+export function registerCampaignRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
   const service = createCampaignService(database);
-  app.post(base, {
-    schema: {
-      operationId: 'createCampaign',
-      tags: ['Campaigns'],
-      security,
-      params: organizationParams,
-      body: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['id', 'senderId', 'title'],
-        properties: {
-          id: uuidSchema,
-          senderId: uuidSchema,
-          title: { type: 'string', minLength: 1, maxLength: 200 },
-        },
-      },
-      response: {
-        201: {
+  app.post(
+    base,
+    {
+      schema: {
+        operationId: 'createCampaign',
+        tags: ['Campaigns'],
+        security,
+        params: organizationParams,
+        body: {
           type: 'object',
           additionalProperties: false,
-          required: ['id'],
-          properties: { id: uuidSchema },
-        },
-        ...errors,
-      },
-    },
-  }, async (request, reply) => {
-    const body = request.body as { id: string; senderId: string; title: string };
-    assertIdempotencyKey(request, body.id);
-    return reply.status(201).send(await service.create(
-      bearerCredential(request.headers.authorization),
-      organizationId(request),
-      selectedOrganization(request),
-      body,
-    ));
-  });
-
-  app.post(base + '/:campaignId/schedule', {
-    schema: {
-      operationId: 'scheduleCampaign',
-      tags: ['Campaigns'],
-      security,
-      params: campaignParams,
-      body: {
-        type: 'object',
-        additionalProperties: false,
-        required: ['listId', 'scheduledAt'],
-        properties: {
-          listId: uuidSchema,
-          scheduledAt: { type: 'string', format: 'date-time' },
-        },
-      },
-      response: {
-        200: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['id', 'state', 'scheduledAt', 'recipientCount'],
+          required: ['id', 'senderId', 'title'],
           properties: {
             id: uuidSchema,
-            state: { type: 'string', enum: ['scheduled'] },
+            senderId: uuidSchema,
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: {
+          201: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id'],
+            properties: { id: uuidSchema },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        id: string;
+        senderId: string;
+        title: string;
+      };
+      assertIdempotencyKey(request, body.id);
+      return reply
+        .status(201)
+        .send(
+          await service.create(
+            bearerCredential(request.headers.authorization),
+            organizationId(request),
+            selectedOrganization(request),
+            body,
+          ),
+        );
+    },
+  );
+
+  app.post(
+    base + '/:campaignId/schedule',
+    {
+      schema: {
+        operationId: 'scheduleCampaign',
+        tags: ['Campaigns'],
+        security,
+        params: campaignParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['listId', 'scheduledAt'],
+          properties: {
+            listId: uuidSchema,
             scheduledAt: { type: 'string', format: 'date-time' },
-            recipientCount: { type: 'integer', minimum: 1 },
           },
         },
-        ...errors,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'state', 'scheduledAt', 'recipientCount'],
+            properties: {
+              id: uuidSchema,
+              state: { type: 'string', enum: ['scheduled'] },
+              scheduledAt: { type: 'string', format: 'date-time' },
+              recipientCount: { type: 'integer', minimum: 1 },
+            },
+          },
+          ...errors,
+        },
       },
     },
-  }, async (request) => service.schedule(
-    bearerCredential(request.headers.authorization),
-    organizationId(request),
-    selectedOrganization(request),
-    campaignId(request),
-    request.body as { listId: string; scheduledAt: string },
-  ));
+    async (request) =>
+      service.schedule(
+        bearerCredential(request.headers.authorization),
+        organizationId(request),
+        selectedOrganization(request),
+        campaignId(request),
+        request.body as { listId: string; scheduledAt: string },
+      ),
+  );
 
-  app.post(base + '/:campaignId/cancellation', {
-    schema: {
-      operationId: 'cancelCampaign',
-      tags: ['Campaigns'],
-      security,
-      params: campaignParams,
-      response: {
-        200: {
-          type: 'object',
-          additionalProperties: false,
-          required: ['id', 'state'],
-          properties: {
-            id: uuidSchema,
-            state: { type: 'string', enum: ['cancelled'] },
+  app.post(
+    base + '/:campaignId/cancellation',
+    {
+      schema: {
+        operationId: 'cancelCampaign',
+        tags: ['Campaigns'],
+        security,
+        params: campaignParams,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'state'],
+            properties: {
+              id: uuidSchema,
+              state: { type: 'string', enum: ['cancelled'] },
+            },
           },
+          ...errors,
         },
-        ...errors,
       },
     },
-  }, async (request) => service.cancel(
-    bearerCredential(request.headers.authorization),
-    organizationId(request),
-    selectedOrganization(request),
-    campaignId(request),
-  ));
+    async (request) =>
+      service.cancel(
+        bearerCredential(request.headers.authorization),
+        organizationId(request),
+        selectedOrganization(request),
+        campaignId(request),
+      ),
+  );
 }

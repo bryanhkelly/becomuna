@@ -144,7 +144,10 @@ export function createCrmService(database: Database) {
               'The CRM list membership could not be verified.',
             );
           }
-          return { membershipId: row.membership_id, state: row.membership_state };
+          return {
+            membershipId: row.membership_id,
+            state: row.membership_state,
+          };
         },
         organizationId,
       );

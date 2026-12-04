@@ -251,13 +251,7 @@ export function assessmentItems(
     `SELECT item_id, position, max_points::text, prompt,
             response_revision, response
      FROM becomuna_auth.my_fixed_assessment_items($1, $2, $3, $4, $5)`,
-    [
-      input.sessionId,
-      input.digest,
-      input.attemptId,
-      input.limit,
-      input.after,
-    ],
+    [input.sessionId, input.digest, input.attemptId, input.limit, input.after],
   );
 }
 
