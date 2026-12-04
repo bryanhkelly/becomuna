@@ -73,11 +73,6 @@ export function addRecruitmentListMember(
   return sql.query<{ membership_id: string; membership_state: string }>(
     `SELECT membership_id, membership_state
        FROM becomuna_auth.add_recruitment_list_member($1,$2,$3,$4)`,
-    [
-      input.organizationId,
-      input.listId,
-      input.prospectId,
-      input.membershipId,
-    ],
+    [input.organizationId, input.listId, input.prospectId, input.membershipId],
   );
 }

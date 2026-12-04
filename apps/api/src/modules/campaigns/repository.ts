@@ -13,7 +13,14 @@ export function createCampaign(
 ) {
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.ws07_create_campaign($1, $2, $3, $4, $5, $6) AS id',
-    [command.sessionId, command.digest, command.organizationId, body.id, body.senderId, body.title],
+    [
+      command.sessionId,
+      command.digest,
+      command.organizationId,
+      body.id,
+      body.senderId,
+      body.title,
+    ],
   );
 }
 
@@ -25,15 +32,18 @@ export function scheduleCampaign(
 ) {
   return sql.query<{ recipient_count: number }>(
     'SELECT becomuna_auth.ws07_schedule_campaign($1, $2, $3, $4, $5, $6) AS recipient_count',
-    [command.sessionId, command.digest, command.organizationId, campaignId, body.listId, body.scheduledAt],
+    [
+      command.sessionId,
+      command.digest,
+      command.organizationId,
+      campaignId,
+      body.listId,
+      body.scheduledAt,
+    ],
   );
 }
 
-export function cancelCampaign(
-  sql: Sql,
-  command: Command,
-  campaignId: string,
-) {
+export function cancelCampaign(sql: Sql, command: Command, campaignId: string) {
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.ws07_cancel_campaign($1, $2, $3, $4) AS id',
     [command.sessionId, command.digest, command.organizationId, campaignId],
