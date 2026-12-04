@@ -1895,12 +1895,9 @@ void test(
         psql(DATABASE, '', seed);
         psql(DATABASE, '', seed);
         const read = (sql: string) => psql(DATABASE, sql).trim();
-        assert.equal(
-          read(
-            "SELECT count(*) FROM role_assignments WHERE id::text LIKE '10000007-%' AND valid_from='infinity'",
-          ),
-          '8',
-        );
+        const pending = read(`SELECT count(*) FROM role_assignments
+          WHERE id::text LIKE '10000007-%' AND valid_from='infinity'`);
+        assert.equal(pending, '8');
         // Only the first identity is a disposable fixture prerequisite. All
         // other bindings and consequential transitions use the real API.
         const admin = '10000000-0000-4000-8000-000000001009';
@@ -1943,9 +1940,9 @@ void test(
           ['1007', '13', 'site-leader'],
           ['1008', '16', 'partner'],
         ] as const;
+        const orgPrefix = '10000000-0000-4000-8000-0000000000';
         for (const [suffix, organization, name] of people) {
-          const organizationId =
-            `10000000-0000-4000-8000-0000000000${organization}`;
+          const organizationId = `${orgPrefix}${organization}`;
           const personId = `10000000-0000-4000-8000-00000000${suffix}`;
           const subject = `permanent-${name}`;
           await signIn('permanent-admin', organizationId);
@@ -1980,30 +1977,19 @@ void test(
           body,
         });
         assert.deepEqual(replay.data, published.data);
-        assert.equal(
-          read(
-            "SELECT count(*) FROM programs WHERE title='Synthetic AI digital skills'",
-          ),
-          '1',
-        );
-        assert.equal(
-          read(
-            "SELECT count(*) FROM role_assignments WHERE id::text LIKE '10000007-%' AND valid_from<=now() AND revoked_at IS NULL",
-          ),
-          '8',
-        );
-        assert.equal(
-          read(
-            "SELECT count(*) FROM auth_identities WHERE id::text LIKE '10000008-%'",
-          ),
-          '9',
-        );
-        assert.equal(
-          read(
-            "SELECT status FROM accounts WHERE id='10000003-0000-4000-8000-000000001010'",
-          ),
-          'pending',
-        );
+        const programs = read(`SELECT count(*) FROM programs
+          WHERE title='Synthetic AI digital skills'`);
+        assert.equal(programs, '1');
+        const active = read(`SELECT count(*) FROM role_assignments
+          WHERE id::text LIKE '10000007-%'
+            AND valid_from<=now() AND revoked_at IS NULL`);
+        assert.equal(active, '8');
+        const identities = read(`SELECT count(*) FROM auth_identities
+          WHERE id::text LIKE '10000008-%'`);
+        assert.equal(identities, '9');
+        const outsider = read(`SELECT status FROM accounts
+          WHERE id='10000003-0000-4000-8000-000000001010'`);
+        assert.equal(outsider, 'pending');
       });
     } finally {
       await app.close();
