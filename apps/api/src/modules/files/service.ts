@@ -209,8 +209,7 @@ export function createFileUploadService(
       );
     },
 
-    // Not exposed as a route until the scanner and immutable storage policy
-    // are configured. The client never supplies a scan receipt.
+    // The scanner must be configured; the client never supplies a scan receipt.
     async activate(credential: string, operationId: string, uploadId: string) {
       const row = await inspect(credential, operationId, uploadId);
       if (row.activated_asset_id) {
@@ -227,15 +226,13 @@ export function createFileUploadService(
         throw new ApiError(503, 'unavailable', 'File scanning is unavailable.');
       }
       const declared = object(row);
-      const decision = await requireCleanObject(scanner, declared).catch(
-        () => {
-          throw new ApiError(
-            422,
-            'invalid_precondition',
-            'File quarantine clearance is unavailable.',
-          );
-        },
-      );
+      const decision = await requireCleanObject(scanner, declared).catch(() => {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'File quarantine clearance is unavailable.',
+        );
+      });
       return withPrincipal(
         database,
         credential,
