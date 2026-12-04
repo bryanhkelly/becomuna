@@ -24,14 +24,10 @@ export interface SignatureProvider {
   getSigningUrl(signerReference: string): Promise<SigningUrl>;
 }
 
-type SignatureErrorCode =
-  | 'invalid_request'
-  | 'rejected'
-  | 'unconfirmed'
-  | 'unavailable';
+type ErrorCode = 'invalid_request' | 'rejected' | 'unconfirmed' | 'unavailable';
 
 export class SignatureProviderError extends Error {
-  constructor(readonly code: SignatureErrorCode) {
+  constructor(readonly code: ErrorCode) {
     super('Signature provider: ' + code);
     this.name = 'SignatureProviderError';
   }
