@@ -128,7 +128,8 @@ if (
   !first.includes('applied 0022-versioned-site-media') ||
   !first.includes('applied 0023-site-media-delivery') ||
   !first.includes('applied 0024-file-maintenance-authority') ||
-  !first.includes('applied 0025-native-curriculum-manifest')
+  !first.includes('applied 0025-native-curriculum-manifest') ||
+  !first.includes('applied 0026-campaign-eligibility-alignment')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -158,7 +159,8 @@ if (
   !second.includes('skipped 0022-versioned-site-media') ||
   !second.includes('skipped 0023-site-media-delivery') ||
   !second.includes('skipped 0024-file-maintenance-authority') ||
-  !second.includes('skipped 0025-native-curriculum-manifest')
+  !second.includes('skipped 0025-native-curriculum-manifest') ||
+  !second.includes('skipped 0026-campaign-eligibility-alignment')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -222,7 +224,8 @@ if (
   !upgrade.includes('applied 0022-versioned-site-media') ||
   !upgrade.includes('applied 0023-site-media-delivery') ||
   !upgrade.includes('applied 0024-file-maintenance-authority') ||
-  !upgrade.includes('applied 0025-native-curriculum-manifest')
+  !upgrade.includes('applied 0025-native-curriculum-manifest') ||
+  !upgrade.includes('applied 0026-campaign-eligibility-alignment')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

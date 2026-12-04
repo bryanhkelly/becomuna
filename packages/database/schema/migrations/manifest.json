@@ -248,6 +248,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0025-native-curriculum-manifest and recorded its artifact checksum",
       "skippedMessage": "skipped 0025-native-curriculum-manifest; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0026-campaign-eligibility-alignment",
+      "sql": "0026-campaign-eligibility-alignment.sql",
+      "modelSha256": "d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7",
+      "schemaSha256": "d1932a358540b6169a65771fbe4d82904cac4e9cd1b9e86aa456f6973f8e2a88",
+      "artifact": "../forward/0026-campaign-eligibility-alignment.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0026-campaign-eligibility-alignment and recorded its artifact checksum",
+      "skippedMessage": "skipped 0026-campaign-eligibility-alignment; recorded checksum matches the forward artifact"
     }
   ]
 }

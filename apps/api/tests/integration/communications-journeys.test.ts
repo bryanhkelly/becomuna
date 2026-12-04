@@ -769,6 +769,54 @@ void test(
          )`,
       );
 
+      // Shared worker/preparation checks use the current frozen recipient.
+      assert.equal(
+        scalar(
+          `SELECT becomuna_auth.campaign_sender_is_eligible(
+             '${IDS.organization}','${dueCampaignId}')`,
+        ),
+        't',
+      );
+      assert.equal(
+        scalar(
+          `SELECT becomuna_auth.campaign_recipient_is_eligible(
+             '${IDS.organization}','${dueCampaignId}','${learnerRecipient}')`,
+        ),
+        't',
+      );
+      assert.equal(
+        scalar(
+          `SELECT becomuna_auth.campaign_recipient_is_eligible(
+             '${IDS.organization}','${dueCampaignId}','${secondRecipient}')`,
+        ),
+        'f',
+      );
+      assert.equal(
+        scalar(
+          `SELECT has_function_privilege('becomuna_app',
+             'becomuna_auth.campaign_recipient_is_eligible(uuid,uuid,uuid)',
+             'EXECUTE')`,
+        ),
+        'f',
+      );
+      // A future-dated consent cannot authorize a current send. Roll back the
+      // controlled fixture change before exercising the ordinary intent path.
+      psql(
+        DATABASE,
+        `BEGIN;
+         UPDATE consents c SET recorded_at=now()+interval '1 day'
+           FROM prospects p JOIN campaign_recipients r ON r.prospect_id=p.id
+           WHERE r.id='${learnerRecipient}' AND c.subject_id=p.person_id
+             AND c.purpose='marketing' AND c.is_current;
+         DO $$ BEGIN
+           IF becomuna_auth.campaign_recipient_is_eligible(
+             '${IDS.organization}','${dueCampaignId}','${learnerRecipient}') THEN
+             RAISE EXCEPTION 'future consent authorized a delivery';
+           END IF;
+         END $$;
+         ROLLBACK;`,
+      );
+
       const queued = await client.POST(
         '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/delivery-intents',
         {
