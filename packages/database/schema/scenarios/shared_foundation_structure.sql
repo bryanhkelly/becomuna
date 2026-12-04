@@ -94,7 +94,7 @@ DO $test$ BEGIN
  BEGIN INSERT INTO asset_derivatives VALUES('44000000-0000-4000-8000-000000000213',now(),'44000000-0000-4000-8000-000000000201','44000000-0000-4000-8000-000000000202',repeat('e',64),encode(sha256(convert_to('shared-foundation-fixture:actor-b','UTF8')),'hex'),'ffmpeg-thumbnail-v1',256,256,128); RAISE EXCEPTION 'wrong digest accepted'; EXCEPTION WHEN check_violation THEN NULL; END;
  BEGIN UPDATE asset_derivatives SET width=32 WHERE id='44000000-0000-4000-8000-000000000210'; RAISE EXCEPTION 'lineage mutable'; EXCEPTION WHEN check_violation THEN NULL; END;
  IF (SELECT count(*) FROM asset_derivatives)<>1 THEN RAISE EXCEPTION 'unexpected derivative count'; END IF;
- IF has_table_privilege('becomuna_app','public.asset_derivatives','SELECT,INSERT,UPDATE,DELETE') OR has_table_privilege('becomuna_api_runtime','public.asset_derivatives','SELECT,INSERT,UPDATE,DELETE') THEN RAISE EXCEPTION 'raw derivative access exposed'; END IF;
+ IF has_table_privilege('becomuna_app','public.asset_derivatives','SELECT,INSERT,UPDATE,DELETE') OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='becomuna_api_runtime' AND has_table_privilege(r.oid,'public.asset_derivatives','SELECT,INSERT,UPDATE,DELETE')) THEN RAISE EXCEPTION 'raw derivative access exposed'; END IF;
 END $test$;
 SELECT id,source_asset_id,derivative_asset_id,processor,width,height FROM asset_derivatives;
 ROLLBACK;

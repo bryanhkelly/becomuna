@@ -39,7 +39,13 @@ COMMENT ON TABLE "asset_derivatives" IS 'Immutable private thumbnail derivative 
 
 ALTER TABLE public.asset_derivatives ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.asset_derivatives FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON public.asset_derivatives FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.asset_derivatives FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE FUNCTION becomuna_auth.guard_asset_derivative() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -66,7 +72,13 @@ BEGIN
  RETURN NEW;
 END $$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.guard_asset_derivative() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_asset_derivative() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_asset_derivative() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER asset_derivatives_guard BEFORE INSERT OR UPDATE OR DELETE ON public.asset_derivatives
  FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_asset_derivative();

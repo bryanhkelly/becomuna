@@ -301,7 +301,8 @@ const sharedCatalog = (name) =>
      UNION ALL
      SELECT 'privacy|' || relrowsecurity || '|' || relforcerowsecurity || '|' ||
           has_table_privilege('becomuna_app',oid,'SELECT,INSERT,UPDATE,DELETE') || '|' ||
-          has_table_privilege('becomuna_api_runtime',oid,'SELECT,INSERT,UPDATE,DELETE')
+          EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='becomuna_api_runtime'
+            AND has_table_privilege(r.oid,pg_class.oid,'SELECT,INSERT,UPDATE,DELETE'))
        FROM pg_class WHERE oid='public.asset_derivatives'::regclass
      ORDER BY 1`,
   ]).trim();
