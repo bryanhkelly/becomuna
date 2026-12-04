@@ -16,7 +16,7 @@ interface IntentRow extends QueryResultRow {
   content_type: string;
   byte_size: number;
   sha256: string;
-  state: 'pending' | 'verified';
+  state: 'pending' | 'verified' | 'cancelled';
   expires_at: Date;
 }
 
@@ -44,7 +44,10 @@ function receipt(row: IntentRow) {
   return {
     uploadId: row.id,
     operationId: row.operation_id,
-    state: row.state,
+    state:
+      row.state === 'pending' && row.expires_at.getTime() <= Date.now()
+        ? 'expired'
+        : row.state,
     expiresAt: row.expires_at.toISOString(),
   };
 }
@@ -58,7 +61,7 @@ export function createFileUploadService(database: Database, storage: Storage) {
   function inspect(credential: string, operationId: string, uploadId: string) {
     return withPrincipal(database, credential, true, async (sql, principal) => {
       requireCommandAttribution(principal);
-      requireOperationWorkspace(principal, operationId);
+      requireOperationWorkspace(principal, operationId.toLowerCase());
       const result = await sql.query<IntentRow>(
         'SELECT * FROM becomuna_auth.read_file_upload($1,$2,$3,$4)',
         [principal.sessionId, principal.digest, operationId, uploadId],
@@ -69,6 +72,7 @@ export function createFileUploadService(database: Database, storage: Storage) {
 
   return {
     async begin(credential: string, input: BeginUpload) {
+      const operationId = input.operationId.toLowerCase();
       if (!/^[A-Za-z0-9._:-]{8,128}$/.test(input.idempotencyKey)) {
         throw new ApiError(400, 'invalid_request', 'Invalid upload key.');
       }
@@ -78,15 +82,19 @@ export function createFileUploadService(database: Database, storage: Storage) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperationWorkspace(principal, input.operationId);
+          requireOperationWorkspace(principal, operationId);
           const organizationId = principal.workspace.organizationId;
           if (!organizationId) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
+            throw new ApiError(
+              404,
+              'not_found',
+              'The resource was not found.',
+            );
           }
           const uploadId = deterministicId([
             'file-upload',
             principal.actorPersonId,
-            input.operationId,
+            operationId,
             input.idempotencyKey,
           ]);
           try {
@@ -98,14 +106,18 @@ export function createFileUploadService(database: Database, storage: Storage) {
               sha256: input.sha256,
             });
           } catch {
-            throw new ApiError(400, 'invalid_request', 'Invalid file declaration.');
+            throw new ApiError(
+              400,
+              'invalid_request',
+              'Invalid file declaration.',
+            );
           }
           const result = await sql.query<IntentRow>(
             'SELECT * FROM becomuna_auth.begin_file_upload($1,$2,$3,$4,$5,$6,$7)',
             [
               principal.sessionId,
               principal.digest,
-              input.operationId,
+              operationId,
               uploadId,
               input.contentType,
               input.size,
@@ -115,7 +127,7 @@ export function createFileUploadService(database: Database, storage: Storage) {
           return requireVisibleResult(result.rows);
         },
       );
-      if (row.state === 'verified') {
+      if (row.state !== 'pending') {
         return { ...receipt(row), upload: null };
       }
       const remaining = Math.floor(
@@ -137,6 +149,13 @@ export function createFileUploadService(database: Database, storage: Storage) {
     async complete(credential: string, operationId: string, uploadId: string) {
       const row = await inspect(credential, operationId, uploadId);
       if (row.state === 'verified') return receipt(row);
+      if (row.state === 'cancelled') {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'The upload has been cancelled.',
+        );
+      }
       if (row.expires_at.getTime() <= Date.now()) {
         throw new ApiError(
           422,
@@ -160,6 +179,18 @@ export function createFileUploadService(database: Database, storage: Storage) {
         requireOperationWorkspace(principal, operationId);
         const result = await sql.query<IntentRow>(
           'SELECT * FROM becomuna_auth.verify_file_upload($1,$2,$3,$4)',
+          [principal.sessionId, principal.digest, operationId, uploadId],
+        );
+        return receipt(requireVisibleResult(result.rows));
+      });
+    },
+
+    async cancel(credential: string, operationId: string, uploadId: string) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperationWorkspace(principal, operationId);
+        const result = await sql.query<IntentRow>(
+          'SELECT * FROM becomuna_auth.cancel_file_upload($1,$2,$3,$4)',
           [principal.sessionId, principal.digest, operationId, uploadId],
         );
         return receipt(requireVisibleResult(result.rows));
