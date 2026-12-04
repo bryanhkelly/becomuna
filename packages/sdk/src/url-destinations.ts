@@ -5,11 +5,8 @@ export interface FriendlySiteIdentity {
   siteSlug: string;
 }
 
-export type SiteDestination =
-  | 'site'
-  | 'site-profile'
-  | 'site-launch'
-  | 'site-website';
+type SitePage = 'site-profile' | 'site-launch' | 'site-website';
+export type SiteDestination = 'site' | SitePage;
 
 export type NavigationDestination =
   | {

@@ -16,6 +16,7 @@ export {
   type NavigationLink,
   type SiteDestination,
 } from './url-destinations.js';
+export { buildShareLink, type ShareLink } from './url-sharing.js';
 
 export interface BecomunaClientOptions {
   baseUrl: string;
