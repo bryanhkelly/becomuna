@@ -318,6 +318,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0032-external-resources-meetings and recorded its artifact checksum",
       "skippedMessage": "skipped 0032-external-resources-meetings; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0033-shared-foundation-structure",
+      "sql": "0033-shared-foundation-structure.sql",
+      "modelSha256": "2fb13b3563158c60acf01e8c7ac1063bc5529612c09d94d47b1d48734ff9a4a6",
+      "schemaSha256": "37ad9bb7f886c75cb7c0f76d3bd1980b17ab693ca97312fa2da83f4ccbc26ef9",
+      "artifact": "../forward/0033-shared-foundation-structure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0033-shared-foundation-structure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0033-shared-foundation-structure; recorded checksum matches the forward artifact"
     }
   ]
 }
