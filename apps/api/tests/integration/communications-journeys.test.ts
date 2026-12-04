@@ -12,6 +12,10 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { createDatabase } from '../../src/foundation/database.js';
+import { createCampaignDispatchRepository } from '../../src/modules/communications/dispatch-repository.js';
+import { dispatchCampaignEmails } from '../../src/modules/communications/dispatch-worker.js';
+import type { EmailProvider } from '../../src/modules/communications/email-provider.js';
 
 const DATABASE = 'becomuna_test_ws07_http';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -1496,6 +1500,204 @@ void test(
         ),
         '0',
       );
+
+      // The same SDK-created intent is consumed by a restricted worker, not
+      // by an owner connection or an external email service.
+      psql(
+        DATABASE,
+        `DO $$ BEGIN
+           CREATE ROLE becomuna_communications_worker_runtime LOGIN
+             PASSWORD '${PASSWORD}' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+         EXCEPTION WHEN duplicate_object THEN
+           ALTER ROLE becomuna_communications_worker_runtime PASSWORD '${PASSWORD}';
+         END $$;
+         GRANT becomuna_communications_worker TO becomuna_communications_worker_runtime;
+         GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_communications_worker_runtime;`,
+      );
+      assert.equal(
+        scalar(
+          `SELECT has_function_privilege('becomuna_app',
+             'becomuna_auth.claim_campaign_delivery(uuid,text)','EXECUTE')`,
+        ),
+        'f',
+      );
+      assert.equal(
+        scalar(
+          `SELECT has_table_privilege('becomuna_communications_worker',
+             'public.campaign_deliveries','UPDATE')`,
+        ),
+        'f',
+      );
+      const workerUrl = new URL(runtimeUrl);
+      workerUrl.username = 'becomuna_communications_worker_runtime';
+      workerUrl.password = PASSWORD;
+      const workerDatabase = createDatabase({
+        connectionString: workerUrl.toString(),
+        databaseName: DATABASE,
+        runtimeRole: 'becomuna_communications_worker_runtime',
+        appRole: 'becomuna_communications_worker',
+        poolMax: 2,
+      });
+      try {
+        const repository = createCampaignDispatchRepository(workerDatabase);
+        let providerCalls = 0;
+        const controlledProvider: EmailProvider = {
+          name: 'controlled',
+          send(input) {
+            providerCalls += 1;
+            assert.equal(input.deliveryId, ws07(0x312));
+            assert.equal(input.subject, message.subject);
+            assert.equal(input.text, message.bodyText);
+            assert.equal(input.to, LEARNER_EMAIL);
+            assert.equal(input.idempotencyKey, 'campaign/' + ws07(0x312));
+            assert.equal(
+              scalar(
+                `SELECT state FROM campaign_deliveries WHERE id='${ws07(0x312)}'`,
+              ),
+              'unconfirmed',
+            );
+            return Promise.resolve({
+              state: 'accepted',
+              provider: 'controlled',
+              reference: 'controlled-receipt-312',
+            });
+          },
+        };
+        const passes = await Promise.all([
+          dispatchCampaignEmails(repository, controlledProvider),
+          dispatchCampaignEmails(repository, controlledProvider),
+        ]);
+        assert.equal(providerCalls, 1);
+        assert.equal(
+          passes.reduce((n, pass) => n + pass.accepted, 0),
+          1,
+        );
+        assert.equal(
+          scalar(
+            `SELECT state || '|' || provider_ref FROM campaign_deliveries
+               WHERE id='${ws07(0x312)}'`,
+          ),
+          'accepted|controlled-receipt-312',
+        );
+        assert.equal(
+          scalar(
+            `SELECT count(*) FROM domain_events WHERE aggregate_type='campaign_delivery'
+               AND aggregate_id='${ws07(0x312)}'
+               AND event_kind='campaign.delivery.attempt_started'`,
+          ),
+          '1',
+        );
+        const repeatPass = await dispatchCampaignEmails(
+          repository,
+          controlledProvider,
+          20,
+        );
+        assert.equal(repeatPass.claimed, 0);
+        assert.equal(providerCalls, 1);
+        const staleClaim = {
+          deliveryId: ws07(0x312),
+          claimId: ws07(0x313),
+          expiresAt: new Date(Date.now() + 120_000),
+        };
+        assert.equal(
+          await repository.beginAttempt(staleClaim, 'controlled'),
+          undefined,
+        );
+        assert.equal(
+          await repository.recordOutcome(staleClaim, ws07(0x314), {
+            state: 'accepted',
+            provider: 'controlled',
+            reference: 'forged-receipt',
+          }),
+          false,
+        );
+        assert.equal(
+          scalar(
+            `SELECT provider_ref FROM campaign_deliveries
+               WHERE id='${ws07(0x312)}'`,
+          ),
+          'controlled-receipt-312',
+        );
+        const receipt = {
+          provider: 'controlled',
+          eventId: 'controlled-delivered-312',
+          reference: 'controlled-receipt-312',
+          deliveryId: ws07(0x312),
+          occurredAt: new Date().toISOString(),
+          state: 'delivered' as const,
+        };
+        assert.equal(await repository.recordReceipt(receipt), true);
+        assert.equal(await repository.recordReceipt(receipt), true);
+        const conflictingReceipt = { ...receipt, state: 'failed' as const };
+        assert.equal(await repository.recordReceipt(conflictingReceipt), false);
+        assert.equal(
+          await repository.recordReceipt({
+            ...receipt,
+            eventId: 'wrong-reference',
+            reference: 'other-reference',
+          }),
+          false,
+        );
+        assert.equal(
+          await repository.recordReceipt({
+            ...receipt,
+            eventId: 'late-accepted',
+            state: 'accepted',
+          }),
+          true,
+        );
+        assert.equal(
+          scalar(
+            `SELECT state FROM campaign_deliveries WHERE id='${ws07(0x312)}'`,
+          ),
+          'delivered',
+        );
+        assert.equal(
+          scalar(
+            `SELECT count(*) FROM domain_events
+              WHERE aggregate_id='${ws07(0x312)}'
+              AND event_kind='campaign.delivery.receipt_recorded'`,
+          ),
+          '2',
+        );
+        assert.equal(
+          await repository.recordReceipt({
+            ...receipt,
+            eventId: 'controlled-complaint-312',
+            state: 'complained',
+          }),
+          true,
+        );
+        assert.equal(
+          scalar(
+            `SELECT state FROM campaign_deliveries WHERE id='${ws07(0x312)}'`,
+          ),
+          'complained',
+        );
+        assert.equal(
+          scalar(
+            `SELECT count(*) FROM contact_suppressions
+              WHERE address='${LEARNER_EMAIL}' AND reason='provider_complained'`,
+          ),
+          '1',
+        );
+        await signIn('staff-a');
+        const originalIntent = await client.POST(
+          '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/delivery-intents',
+          {
+            params: {
+              path: { ...organizationPath, campaignId: dueCampaignId },
+            },
+            headers: harbor,
+            body: { recipientId: learnerRecipient, deliveryId: ws07(0x312) },
+          },
+        );
+        assert.equal(originalIntent.response.status, 200);
+        assert.equal(originalIntent.data?.state, 'queued');
+        assert.equal(originalIntent.data?.providerAccepted, false);
+      } finally {
+        await workerDatabase.close();
+      }
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {

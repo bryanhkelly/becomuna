@@ -288,6 +288,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0029-learner-gradebook-access and recorded its artifact checksum",
       "skippedMessage": "skipped 0029-learner-gradebook-access; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0030-campaign-dispatch",
+      "sql": "0030-campaign-dispatch.sql",
+      "modelSha256": "61c52e9f7a543f3fd7c5f4eb0ee2df4c30df1da22a56ffb0b656a064ea3fa894",
+      "schemaSha256": "a57289a88291d7d727e7eafb42a685595b1942aaeff05427fafedd2953f1c49e",
+      "artifact": "../forward/0030-campaign-dispatch.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0030-campaign-dispatch and recorded its artifact checksum",
+      "skippedMessage": "skipped 0030-campaign-dispatch; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0031-campaign-delivery-receipts",
+      "sql": "0031-campaign-delivery-receipts.sql",
+      "modelSha256": "61c52e9f7a543f3fd7c5f4eb0ee2df4c30df1da22a56ffb0b656a064ea3fa894",
+      "schemaSha256": "db62c79ec9d51bc7b57d06cebb6e2cea70e8738e4507446b0a7eeda1d45ab9b7",
+      "artifact": "../forward/0031-campaign-delivery-receipts.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0031-campaign-delivery-receipts and recorded its artifact checksum",
+      "skippedMessage": "skipped 0031-campaign-delivery-receipts; recorded checksum matches the forward artifact"
     }
   ]
 }

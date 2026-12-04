@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import test from 'node:test';
+import { reconcileResendReceipt } from '../src/modules/communications/dispatch-receipts.js';
 import { readResendWebhook } from '../src/modules/communications/resend-webhook.js';
 
 const now = Date.parse('2026-12-04T18:00:00Z');
@@ -81,4 +82,31 @@ void test('unrelated events cannot assert delivery', () => {
       undefined,
     );
   }
+});
+
+void test('authenticated sent events reconcile without treating send as delivery', async () => {
+  const { body, headers } = signed({ ...payload, type: 'email.sent' });
+  let calls = 0;
+  const repository = {
+    recordReceipt(event: NonNullable<ReturnType<typeof readResendWebhook>>) {
+      calls += 1;
+      assert.equal(event.state, 'sent');
+      return Promise.resolve(true);
+    },
+  };
+  assert.equal(
+    await reconcileResendReceipt(repository, body, headers, signingSecret, now),
+    'recorded',
+  );
+  await assert.rejects(
+    reconcileResendReceipt(
+      repository,
+      Buffer.concat([body, Buffer.from(' ')]),
+      headers,
+      signingSecret,
+      now,
+    ),
+    /authentication failed/,
+  );
+  assert.equal(calls, 1);
 });

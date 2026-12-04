@@ -861,17 +861,51 @@
       "id": "PLAT-02",
       "name": "Email and SMS",
       "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": null,
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/communications",
+      "public_contracts": [
+        "EmailProvider",
+        "CampaignDispatchRepository",
+        "CampaignReceiptRepository",
+        "receiveResendDeliveryReceipt"
+      ],
+      "dependency_ids": ["CORE-02", "AUTH-05", "PLAT-04"],
+      "consumers": [
+        "apps/api/src/communications-dispatch.ts",
+        "apps/api/src/modules/communications/receipt-route.ts"
+      ],
+      "test_refs": [
+        "apps/api/tests/integration/communications-journeys.test.ts",
+        "apps/api/tests/integration/resend-receipt-http.test.ts",
+        "apps/api/tests/resend-webhook.test.ts"
+      ],
+      "evidence_ref": "apps/api/tests/integration/resend-receipt-http.test.ts",
+      "verification_mode": "controlled-provider-local-postgres",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "Resend transport adapter and typed contract exist; authorized dispatch, durable receipt reconciliation and live provider acceptance remain deferred."
+      "limitations": "Controlled provider and signed receipt acceptance only; live provider account, sender verification, deployment, SMS and unattended dispatch are not certified.",
+      "activation": {
+        "workstream": "WS-07",
+        "reason": "Scheduled campaign delivery requires durable email attempts and signed receipt reconciliation.",
+        "operation_ids": ["receiveResendDeliveryReceipt"]
+      },
+      "operation_access": [
+        {
+          "operation_id": "receiveResendDeliveryReceipt",
+          "mode": "purpose-token",
+          "workstream": "WS-07",
+          "path": "/api/v1/providers/resend/webhook",
+          "method": "post",
+          "security_scheme": "resendWebhookSignature",
+          "policy": "Verify the exact raw body with the configured Resend account secret and all three Svix headers before restricted receipt reconciliation.",
+          "test_ref": "apps/api/tests/integration/resend-receipt-http.test.ts",
+          "positive": "assert.equal(accepted.statusCode, 204)",
+          "negative": "assert.equal(tampered.statusCode, 401)"
+        }
+      ],
+      "evidence": {
+        "contains": "Resend signed HTTP receipt uses raw bytes and rejects tampering"
+      }
     },
     {
       "id": "PLAT-03",
@@ -944,17 +978,36 @@
       "id": "PLAT-04",
       "name": "Background work",
       "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": null,
+      "status": "verified",
+      "owner_path": "apps/api/src/modules/communications/dispatch-worker.ts",
+      "public_contracts": [
+        "dispatchCampaignEmails",
+        "campaignWorkerTarget",
+        "bounded worker claim and outcome persistence"
+      ],
+      "dependency_ids": ["CORE-02"],
+      "consumers": [
+        "apps/api/src/communications-dispatch.ts",
+        "apps/api/src/modules/communications/dispatch-repository.ts"
+      ],
+      "test_refs": [
+        "apps/api/tests/integration/communications-journeys.test.ts",
+        "apps/api/tests/communications-dispatch-worker.test.ts",
+        "apps/api/tests/communications-worker-configuration.test.ts"
+      ],
+      "evidence_ref": "apps/api/tests/integration/communications-journeys.test.ts",
+      "verification_mode": "controlled-provider-local-postgres",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "limitations": "Explicit bounded execution only; no scheduler activation. File maintenance retains its existing bounded owner.",
+      "activation": {
+        "workstream": "WS-07",
+        "reason": "Campaign delivery intents require bounded background execution with durable claims and replay protection.",
+        "operation_ids": []
+      },
+      "evidence": {
+        "contains": "const passes = await Promise.all(["
+      }
     },
     {
       "id": "PLAT-05",
