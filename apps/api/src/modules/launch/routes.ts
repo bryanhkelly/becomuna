@@ -8,7 +8,11 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
-import type { LaunchScope, RequirementInput } from './contracts.js';
+import type {
+  LaunchScope,
+  RequirementInput,
+  SiteMediaInput,
+} from './contracts.js';
 import { createLaunchService } from './service.js';
 
 const scope = {
@@ -31,6 +35,14 @@ const uuidArray = {
   items: uuidSchema,
 } as const;
 const objectValue = { type: 'object', additionalProperties: true } as const;
+const mediaSchema = {
+  type: 'array',
+  maxItems: 20,
+  items: record({
+    uploadId: uuidSchema,
+    purpose: { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,63}$' },
+  }),
+};
 const launch = record({ id: uuidSchema, state: { type: 'string' } });
 const task = record({
   id: uuidSchema,
@@ -446,6 +458,7 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
       name: string;
       tokens: Record<string, unknown>;
       parentVersionId: string | null;
+      media?: SiteMediaInput[];
       idempotencyKey: string;
     };
   }>(
@@ -456,12 +469,16 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
         tags,
         security,
         params: record(scope),
-        body: record({
-          name: title,
-          tokens: objectValue,
-          parentVersionId: nullableUuid,
-          idempotencyKey: key,
-        }),
+        body: {
+          ...record({
+            name: title,
+            tokens: objectValue,
+            parentVersionId: nullableUuid,
+            idempotencyKey: key,
+            media: mediaSchema,
+          }),
+          required: ['name', 'tokens', 'parentVersionId', 'idempotencyKey'],
+        },
         response: {
           200: record({
             id: uuidSchema,
@@ -682,6 +699,7 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
       templateVersionId: string;
       brandVersionId: string;
       content: Record<string, unknown>;
+      media?: SiteMediaInput[];
       idempotencyKey: string;
     };
   }>(
@@ -692,12 +710,21 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
         tags,
         security,
         params: record({ ...scope, websiteId: uuidSchema }),
-        body: record({
-          templateVersionId: uuidSchema,
-          brandVersionId: uuidSchema,
-          content: objectValue,
-          idempotencyKey: key,
-        }),
+        body: {
+          ...record({
+            templateVersionId: uuidSchema,
+            brandVersionId: uuidSchema,
+            content: objectValue,
+            idempotencyKey: key,
+            media: mediaSchema,
+          }),
+          required: [
+            'templateVersionId',
+            'brandVersionId',
+            'content',
+            'idempotencyKey',
+          ],
+        },
         response: {
           200: record({
             id: uuidSchema,

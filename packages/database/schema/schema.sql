@@ -28422,4 +28422,193 @@ REVOKE ALL ON FUNCTION becomuna_auth.claim_abandoned_file_uploads(uuid,integer) 
 REVOKE ALL ON FUNCTION becomuna_auth.confirm_abandoned_file_cleanup(uuid,uuid) FROM PUBLIC,becomuna_app;
 -- Deliberately no runtime grant until dedicated worker authority is approved.
 
+-- forward/0021-curriculum-file-delivery.sql
+-- Authorize private curriculum delivery against the exact adopted activity.
+-- Historical pins remain readable as metadata; effective withdrawal denies new URLs.
+CREATE FUNCTION becomuna_auth.read_learner_curriculum_file(
+  p_session uuid, p_digest text, p_class uuid, p_activity uuid, p_asset uuid
+) RETURNS TABLE(asset_id uuid, content_type text, byte_size integer,
+  organization_id uuid, class_organization_id uuid, operation_id uuid, sha256 text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid;
+BEGIN
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  RETURN QUERY
+  SELECT DISTINCT f.id,f.content_type,f.byte_size,f.organization_id,
+    op.operator_id,op.id,f.sha256
+  FROM classes c
+  JOIN deployments d ON d.id=c.deployment_id
+  JOIN operations op ON op.id=d.operation_id AND op.status='active'
+  JOIN class_enrollments ce ON ce.class_id=c.id AND ce.operation_id=op.id
+  JOIN class_curriculum_adoptions cca ON cca.class_id=c.id
+    AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now())
+  JOIN course_adoptions ca ON ca.id=cca.adoption_id AND ca.operation_id=op.id
+    AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+  JOIN course_versions cv ON cv.id=ca.course_version_id AND cv.state='published'
+  JOIN course_units u ON u.course_version_id=cv.id
+  JOIN lessons l ON l.unit_id=u.id
+  JOIN activities a ON a.lesson_id=l.id
+  JOIN activity_assets aa ON aa.activity_id=a.id
+  JOIN assets asset ON asset.id=aa.asset_id
+  JOIN file_upload_intents f ON f.activated_asset_id=asset.id
+    AND f.organization_id=asset.owner_id AND f.sha256=asset.digest
+    AND f.content_type=asset.mime_type AND f.state='verified'
+    AND f.recipient_id IS NULL AND f.assignment_revision_id IS NULL
+  JOIN LATERAL (
+    SELECT m.id FROM content_manifests m WHERE m.course_version_id=cv.id
+      AND m.published_at<=now() ORDER BY m.published_at DESC,m.id DESC LIMIT 1
+  ) manifest ON true
+  JOIN content_manifest_items item ON item.manifest_id=manifest.id
+    AND item.asset_id=asset.id AND item.digest=asset.digest AND item.usage_kind='instruction'
+  JOIN asset_rights_grants pinned ON pinned.id=item.rights_grant_id
+    AND pinned.asset_id=asset.id AND pinned.purpose=item.usage_kind
+    AND pinned.revoked_at IS NULL AND pinned.valid_from<=now()
+    AND (pinned.valid_to IS NULL OR pinned.valid_to>now())
+  WHERE c.id=p_class AND a.id=p_activity AND asset.id=p_asset
+    AND ce.person_id=v_actor AND ce.state='active' AND ce.starts_at<=now()
+    AND (ce.ends_at IS NULL OR ce.ends_at>now())
+    AND (SELECT review.decision FROM publication_review_decisions review
+      WHERE review.course_version_id=cv.id
+      ORDER BY review.decided_at DESC,review.id DESC LIMIT 1)='approved'
+    AND EXISTS (
+      SELECT 1 FROM asset_rights_grants applicable
+      WHERE applicable.asset_id=asset.id AND applicable.grantee_id=op.operator_id
+        AND applicable.purpose=item.usage_kind AND applicable.revoked_at IS NULL
+        AND applicable.valid_from<=now()
+        AND (applicable.valid_to IS NULL OR applicable.valid_to>now())
+    )
+    AND (ca.license_id IS NULL OR EXISTS (
+      SELECT 1 FROM content_licenses license
+      WHERE license.id=ca.license_id AND license.course_version_id=cv.id
+        AND license.licensee_id=op.operator_id AND license.status='active'
+        AND license.valid_from<=now()
+        AND (license.valid_to IS NULL OR license.valid_to>now())
+    ))
+    AND NOT EXISTS (
+      SELECT 1 FROM content_withdrawals w
+      JOIN content_manifests wm ON wm.id=w.manifest_id
+      WHERE wm.course_version_id=cv.id AND w.effective_at<=now()
+        AND (w.item_id IS NULL OR EXISTS (
+          SELECT 1 FROM content_manifest_items wi
+          WHERE wi.id=w.item_id AND wi.asset_id=asset.id
+        ))
+    );
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.read_learner_curriculum_file(uuid,text,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.read_learner_curriculum_file(uuid,text,uuid,uuid,uuid) TO becomuna_app;
+
+-- forward/0022-versioned-site-media.sql
+-- Media associations are created atomically with immutable brand/site versions.
+-- The file platform owns storage identity and scan evidence; Launch owns use.
+CREATE FUNCTION becomuna_auth.require_site_media(
+  p_actor uuid, p_organization uuid, p_operation uuid, p_media jsonb
+) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF p_media IS NULL OR jsonb_typeof(p_media)<>'array' THEN
+    RAISE EXCEPTION 'invalid media declaration' USING ERRCODE='23514';
+  END IF;
+  IF jsonb_array_length(p_media)>20 OR EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_media) m
+    WHERE jsonb_typeof(m)<>'object' OR NOT (m ? 'uploadId' AND m ? 'purpose')
+      OR m->>'uploadId' IS NULL OR (m->>'uploadId') !~
+        '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      OR m->>'purpose' IS NULL OR (m->>'purpose') !~ '^[a-z][a-z0-9_-]{0,63}$'
+  ) OR EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_media) m
+    GROUP BY m->>'purpose' HAVING count(*)>1
+  ) THEN
+    RAISE EXCEPTION 'invalid media declaration' USING ERRCODE='23514';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_media) m
+    WHERE NOT EXISTS (
+      SELECT 1 FROM file_upload_intents f JOIN assets a ON a.id=f.activated_asset_id
+      WHERE f.id=(m->>'uploadId')::uuid AND f.actor_id=p_actor
+        AND f.organization_id=p_organization AND f.operation_id=p_operation
+        AND f.state='verified' AND f.recipient_id IS NULL
+        AND f.assignment_revision_id IS NULL
+        AND f.content_type IN ('image/png','image/jpeg','image/webp','image/gif','image/avif')
+        AND a.owner_id=p_organization AND a.digest=f.sha256 AND a.mime_type=f.content_type
+    )
+  ) THEN
+    RAISE EXCEPTION 'media upload is not authorized' USING ERRCODE='42501';
+  END IF;
+END $$;
+
+CREATE FUNCTION becomuna_auth.ws06_publish_brand_with_media(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_brand uuid, p_version uuid, p_name text, p_tokens jsonb,
+  p_parent uuid, p_media jsonb
+) RETURNS TABLE(id uuid, version_id uuid, revision integer, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor uuid; existed boolean; result record;
+BEGIN
+  actor:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  PERFORM becomuna_auth.require_site_media(actor,p_organization,p_operation,p_media);
+  PERFORM pg_advisory_xact_lock(hashtextextended('site-media:brand:'||p_version::text,0));
+  -- Serialize with the legacy authoring command, including no-media callers.
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws06:brand:' || p_organization::text || ':' || p_name,0));
+  SELECT EXISTS(SELECT 1 FROM brand_versions bv WHERE bv.id=p_version) INTO existed;
+  SELECT * INTO STRICT result FROM becomuna_auth.ws06_publish_brand(
+    p_session,p_digest,p_organization,p_brand,p_version,p_name,p_tokens,p_parent
+  );
+  IF existed THEN
+    IF (SELECT coalesce(jsonb_agg(jsonb_build_array(a.purpose,a.asset_id) ORDER BY a.purpose),'[]'::jsonb)
+        FROM brand_assets a WHERE a.brand_version_id=p_version)
+       IS DISTINCT FROM
+       (SELECT coalesce(jsonb_agg(jsonb_build_array(m->>'purpose',(m->>'uploadId')::uuid)
+         ORDER BY m->>'purpose'),'[]'::jsonb) FROM jsonb_array_elements(p_media) m)
+    THEN RAISE EXCEPTION 'media payload conflict' USING ERRCODE='23505'; END IF;
+  ELSE
+    INSERT INTO brand_assets(id,brand_version_id,asset_id,purpose)
+      SELECT gen_random_uuid(),p_version,(m->>'uploadId')::uuid,m->>'purpose'
+      FROM jsonb_array_elements(p_media) m;
+  END IF;
+  RETURN QUERY SELECT result.id,result.version_id,result.revision,result.state;
+END $$;
+
+CREATE FUNCTION becomuna_auth.ws06_create_website_revision_with_media(
+  p_session uuid, p_digest text, p_organization uuid, p_operation uuid,
+  p_site uuid, p_website uuid, p_revision_id uuid, p_template_version uuid,
+  p_brand_version uuid, p_content jsonb, p_media jsonb
+) RETURNS TABLE(id uuid, revision integer, state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor uuid; existed boolean; result record;
+BEGIN
+  actor:=becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
+  PERFORM becomuna_auth.require_site_media(actor,p_organization,p_operation,p_media);
+  PERFORM pg_advisory_xact_lock(hashtextextended('site-media:revision:'||p_revision_id::text,0));
+  -- The existing revision command serializes on its website row.
+  PERFORM 1 FROM websites w WHERE w.id=p_website FOR UPDATE;
+  SELECT EXISTS(SELECT 1 FROM website_revisions r WHERE r.id=p_revision_id) INTO existed;
+  SELECT * INTO STRICT result FROM becomuna_auth.ws06_create_website_revision(
+    p_session,p_digest,p_organization,p_operation,p_site,p_website,
+    p_revision_id,p_template_version,p_brand_version,p_content
+  );
+  IF existed THEN
+    IF (SELECT coalesce(jsonb_agg(jsonb_build_array(a.purpose,a.asset_id) ORDER BY a.purpose),'[]'::jsonb)
+        FROM website_revision_assets a WHERE a.website_revision_id=p_revision_id)
+       IS DISTINCT FROM
+       (SELECT coalesce(jsonb_agg(jsonb_build_array(m->>'purpose',(m->>'uploadId')::uuid)
+         ORDER BY m->>'purpose'),'[]'::jsonb) FROM jsonb_array_elements(p_media) m)
+    THEN RAISE EXCEPTION 'media payload conflict' USING ERRCODE='23505'; END IF;
+  ELSE
+    INSERT INTO website_revision_assets(id,website_revision_id,asset_id,purpose)
+      SELECT gen_random_uuid(),p_revision_id,(m->>'uploadId')::uuid,m->>'purpose'
+      FROM jsonb_array_elements(p_media) m;
+  END IF;
+  RETURN QUERY SELECT result.id,result.revision,result.state;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.require_site_media(uuid,uuid,uuid,jsonb) FROM PUBLIC,becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_publish_brand_with_media(uuid,text,uuid,uuid,uuid,uuid,uuid,text,jsonb,uuid,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_create_website_revision_with_media(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,jsonb,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_publish_brand_with_media(uuid,text,uuid,uuid,uuid,uuid,uuid,text,jsonb,uuid,jsonb) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_create_website_revision_with_media(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,jsonb,jsonb) TO becomuna_app;
+-- Keep existing callable commands for legacy clients and scenario compatibility.
+-- Neither legacy command can write or mutate media associations.
+
 COMMIT;

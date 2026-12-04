@@ -10,3 +10,8 @@ export interface RequirementInput {
   criterion: string;
   idempotencyKey: string;
 }
+
+export interface SiteMediaInput {
+  uploadId: string;
+  purpose: string;
+}

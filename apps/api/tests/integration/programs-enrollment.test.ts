@@ -1136,6 +1136,85 @@ void test(
         ),
         '1|1|1|1',
       );
+      const activityId = read(
+        `SELECT a.id FROM activities a
+           JOIN activity_assets aa ON aa.activity_id=a.id
+           WHERE aa.asset_id='${assetId}' AND a.title='Read the workshop guide'`,
+      );
+      const curriculumFilePath =
+        '/api/v1/classes/{classId}/curriculum/activities/{activityId}/files/{assetId}/download';
+      const curriculumFileParams = { path: { classId, activityId, assetId } };
+      await signIn('outsider');
+      const downloaded = await client.POST(curriculumFilePath, {
+        params: curriculumFileParams,
+      });
+      assert.equal(
+        downloaded.response.status,
+        200,
+        downloaded.response.status === 200
+          ? undefined
+          : JSON.stringify({
+              error: downloaded.error,
+              facts: read(
+                `SELECT json_build_object(
+                  'enrollment', (SELECT json_build_array(state,operation_id,
+                    starts_at<=now(),ends_at IS NULL OR ends_at>now())
+                    FROM class_enrollments WHERE id='${umaEnrollment}'),
+                  'adoption', (SELECT json_build_array(ca.operation_id,
+                    ca.course_version_id,ca.valid_from<=now(),
+                    cca.valid_from<=now(),ca.license_id)
+                    FROM course_adoptions ca JOIN class_curriculum_adoptions cca
+                    ON cca.adoption_id=ca.id WHERE cca.class_id='${classId}' LIMIT 1),
+                  'version', (SELECT state FROM course_versions
+                    WHERE id='${courseVersionId}'),
+                  'manifest', (SELECT json_agg(json_build_array(m.id,m.published_at<=now()))
+                    FROM content_manifests m WHERE m.course_version_id='${courseVersionId}'),
+                  'items', (SELECT json_agg(json_build_array(i.manifest_id,
+                    i.rights_grant_id,i.usage_kind,i.digest))
+                    FROM content_manifest_items i WHERE i.asset_id='${assetId}'),
+                  'grants', (SELECT json_agg(json_build_array(g.id,g.grantee_id,
+                    g.purpose,g.revoked_at IS NULL,g.valid_from<=now()))
+                    FROM asset_rights_grants g WHERE g.asset_id='${assetId}'),
+                  'upload', (SELECT json_build_array(state,organization_id,
+                    recipient_id,assignment_revision_id,sha256)
+                    FROM file_upload_intents WHERE id='${uploadId}'),
+                  'review', (SELECT decision FROM publication_review_decisions
+                    WHERE course_version_id='${courseVersionId}'
+                    ORDER BY decided_at DESC,id DESC LIMIT 1)
+                )`,
+              ),
+            }),
+      );
+      assert.equal(downloaded.data?.assetId, assetId);
+      assert.equal(downloaded.data?.expiresInSeconds, 60);
+      const wrongWorkspace = await client.POST(curriculumFilePath, {
+        params: curriculumFileParams,
+        headers: { 'X-Becomuna-Organization': FIELDS_ORG },
+      });
+      assert.equal(wrongWorkspace.response.status, 404);
+      const unrelatedAsset = await client.POST(curriculumFilePath, {
+        params: { path: { classId, activityId, assetId: legacyAssetId } },
+      });
+      assert.equal(unrelatedAsset.response.status, 404);
+      await signIn('finance-a');
+      const nonmember = await client.POST(curriculumFilePath, {
+        params: curriculumFileParams,
+      });
+      assert.equal(nonmember.response.status, 404);
+      await signIn('outsider');
+      read(
+        `UPDATE asset_rights_grants SET revoked_at=now(),revoked_by='${ADA}'
+         WHERE asset_id='${assetId}'`,
+      );
+      const revoked = await client.POST(curriculumFilePath, {
+        params: curriculumFileParams,
+      });
+      assert.equal(revoked.response.status, 404);
+      read(
+        `UPDATE asset_rights_grants SET revoked_at=NULL,revoked_by=NULL
+         WHERE asset_id='${assetId}'`,
+      );
+      await signIn('staff-a');
       const supplement = await client.POST('/api/v1/curriculum/supplements', {
         body: {
           classId,
@@ -1248,6 +1327,10 @@ void test(
       assert.equal(prop(pinned.data, 'courseVersionId'), courseVersionId);
       assert.equal(prop(pinned.data, 'pinned'), true);
       assert.equal(prop(pinned.data, 'withdrawn'), true);
+      const withdrawnDownload = await client.POST(curriculumFilePath, {
+        params: curriculumFileParams,
+      });
+      assert.equal(withdrawnDownload.response.status, 404);
       await signIn('staff-a');
       const otherDraft = await client.POST('/api/v1/curriculum/drafts', {
         body: {
