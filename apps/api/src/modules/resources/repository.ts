@@ -1,0 +1,92 @@
+import type { Sql } from '../../foundation/database.js';
+import type { ResourceDescriptor } from '../../foundation/resource-resolution.js';
+
+export interface ResourceCommand {
+  sessionId: string;
+  digest: string;
+  organizationId: string;
+}
+
+interface ResourceRow {
+  id: string;
+  provider: string;
+  resource_kind: string;
+  external_key: string;
+  version_id: string;
+  revision: number;
+  canonical_url: string;
+  resolution_state: string;
+  access_kind: string;
+}
+
+function commandArgs(command: ResourceCommand): string[] {
+  return [command.sessionId, command.digest, command.organizationId];
+}
+
+export function registerResource(
+  sql: Sql,
+  command: ResourceCommand,
+  resourceId: string,
+  versionId: string,
+  descriptor: ResourceDescriptor,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.register_external_resource($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id',
+    [
+      ...commandArgs(command),
+      resourceId,
+      versionId,
+      descriptor.provider,
+      descriptor.kind,
+      descriptor.externalKey,
+      descriptor.canonicalUrl,
+      null,
+      descriptor.resolution,
+    ],
+  );
+}
+
+export function readResource(
+  sql: Sql,
+  command: ResourceCommand,
+  resourceId: string,
+) {
+  return sql.query<ResourceRow>(
+    'SELECT * FROM becomuna_auth.read_external_resource($1,$2,$3,$4)',
+    [...commandArgs(command), resourceId],
+  );
+}
+
+export function registerMeeting(
+  sql: Sql,
+  command: ResourceCommand,
+  resourceId: string,
+  meetingId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.register_virtual_meeting($1,$2,$3,$4,$5) AS id',
+    [...commandArgs(command), resourceId, meetingId],
+  );
+}
+
+export function attachMeeting(
+  sql: Sql,
+  command: ResourceCommand,
+  eventId: string,
+  meetingId: string,
+  versionId: string,
+  associationId: string,
+  grantId: string | null,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.attach_event_virtual_meeting($1,$2,$3,$4,$5,$6,$7,$8) AS id',
+    [
+      ...commandArgs(command),
+      eventId,
+      meetingId,
+      versionId,
+      associationId,
+      grantId,
+    ],
+  );
+}
