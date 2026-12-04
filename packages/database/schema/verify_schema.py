@@ -445,8 +445,8 @@ WHERE extname = 'btree_gist';
         "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
         f"AND relname IN ({private_names}) AND "
         "(has_table_privilege('becomuna_app',oid,'SELECT,INSERT,UPDATE,DELETE') "
-        "OR has_table_privilege('becomuna_api_runtime',oid,'SELECT,INSERT,UPDATE,DELETE') "
-        "OR has_table_privilege('public',oid,'SELECT,INSERT,UPDATE,DELETE'))", database
+        "OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='becomuna_api_runtime' AND has_table_privilege(r.oid,pg_class.oid,'SELECT,INSERT,UPDATE,DELETE')) "
+        "OR EXISTS (SELECT 1 FROM aclexplode(coalesce(relacl,acldefault('r',relowner))) a WHERE a.grantee=0 AND a.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')))", database
     )
     if exposed:
         raise SystemExit(f"private operational evidence exposed: {exposed}")

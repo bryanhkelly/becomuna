@@ -31030,7 +31030,13 @@ LOCK TABLE public.organizations, public.operations, public.sites IN SHARE ROW EX
 
 ALTER TABLE public.institution_lifecycle_events ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.institution_lifecycle_events FROM PUBLIC, becomuna_app, becomuna_api_runtime;
+REVOKE ALL ON public.institution_lifecycle_events FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.institution_lifecycle_events FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 INSERT INTO public.institution_lifecycle_events(organization_id,owner_id,revision,event_kind,status)
  SELECT id,id,1,'baseline',status FROM public.organizations;
@@ -31069,13 +31075,25 @@ BEGIN
   RETURN NEW;
 END $capture$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.capture_institution_lifecycle() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.capture_institution_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_institution_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE FUNCTION becomuna_auth.protect_institution_lifecycle() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog AS $protect$
 BEGIN RAISE EXCEPTION 'institution lifecycle evidence is append only' USING ERRCODE='check_violation'; END $protect$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.protect_institution_lifecycle() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.protect_institution_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_institution_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER institution_lifecycle_immutable BEFORE UPDATE OR DELETE ON public.institution_lifecycle_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_institution_lifecycle();
 
@@ -31092,7 +31110,13 @@ LOCK TABLE public.enrollments, public.class_enrollments IN SHARE ROW EXCLUSIVE M
 
 ALTER TABLE public.enrollment_lifecycle_events ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.enrollment_lifecycle_events FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON public.enrollment_lifecycle_events FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.enrollment_lifecycle_events FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 INSERT INTO public.enrollment_lifecycle_events(enrollment_id,person_id,deployment_id,operation_id,owner_id,previous_enrollment_id,admission_offer_id,revision,event_kind,state,starts_at,ends_at)
  SELECT e.id,e.person_id,e.deployment_id,d.operation_id,o.operator_id,e.previous_enrollment_id,e.admission_offer_id,1,'baseline',e.state,e.starts_at,e.ends_at
@@ -31131,13 +31155,25 @@ BEGIN
   RETURN NEW;
 END $capture$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.capture_enrollment_lifecycle() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.capture_enrollment_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_enrollment_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE FUNCTION becomuna_auth.protect_enrollment_lifecycle() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog AS $protect$
 BEGIN RAISE EXCEPTION 'enrollment lifecycle evidence is append only' USING ERRCODE='check_violation'; END $protect$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.protect_enrollment_lifecycle() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.protect_enrollment_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_enrollment_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER enrollment_lifecycle_immutable BEFORE UPDATE OR DELETE ON public.enrollment_lifecycle_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_enrollment_lifecycle();
 
@@ -31153,7 +31189,13 @@ LOCK TABLE public.relationships, public.entity_tags IN SHARE ROW EXCLUSIVE MODE;
 
 ALTER TABLE public.relationship_lifecycle_events ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.relationship_lifecycle_events FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON public.relationship_lifecycle_events FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.relationship_lifecycle_events FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 INSERT INTO public.relationship_lifecycle_events(relationship_id,source_id,target_id,type_id,proposed_by,accepted_by,state,valid_from,valid_to,revision,event_kind)
  SELECT id,source_id,target_id,type_id,proposed_by,accepted_by,state,valid_from,valid_to,1,'baseline' FROM public.relationships;
@@ -31171,13 +31213,25 @@ BEGIN
  RETURN NEW;
 END $rel$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.capture_relationship_lifecycle() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.capture_relationship_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_relationship_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER relationships_capture_lifecycle AFTER INSERT OR UPDATE ON public.relationships FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_relationship_lifecycle();
 
 ALTER TABLE public.tag_assignment_events ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.tag_assignment_events FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON public.tag_assignment_events FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.tag_assignment_events FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 INSERT INTO public.tag_assignment_events(assignment_id,entity_id,tag_id,owner_id,revision,event_kind)
  SELECT a.id,a.entity_id,a.tag_id,t.owner_id,1,'baseline' FROM public.entity_tags a JOIN public.tags t ON t.id=a.tag_id;
@@ -31206,7 +31260,13 @@ BEGIN
  RETURN NEW;
 END $tag$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.capture_tag_assignment() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.capture_tag_assignment() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_tag_assignment() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER entity_tags_capture_assignment AFTER INSERT OR UPDATE OR DELETE ON public.entity_tags FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_tag_assignment();
 
@@ -31214,7 +31274,13 @@ CREATE FUNCTION becomuna_auth.protect_classification_evidence() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog AS $protect$
 BEGIN RAISE EXCEPTION 'classification evidence is append only' USING ERRCODE='check_violation'; END $protect$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.protect_classification_evidence() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.protect_classification_evidence() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_classification_evidence() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER relationship_lifecycle_immutable BEFORE UPDATE OR DELETE ON public.relationship_lifecycle_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_classification_evidence();
 
@@ -31228,7 +31294,13 @@ LOCK TABLE public.physical_presence, public.session_device_connections, public.s
 
 ALTER TABLE public.instruction_location_evidence ENABLE ROW LEVEL SECURITY;
 
-REVOKE ALL ON public.instruction_location_evidence FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON public.instruction_location_evidence FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.instruction_location_evidence FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE FUNCTION becomuna_auth.capture_room_location() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $room$
@@ -31297,7 +31369,13 @@ CREATE FUNCTION becomuna_auth.protect_instruction_location() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog AS $protect$
 BEGIN RAISE EXCEPTION 'instruction location evidence is append only' USING ERRCODE='check_violation'; END $protect$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.capture_room_location(),becomuna_auth.capture_registered_device_location(),becomuna_auth.capture_run_facilitator_location(),becomuna_auth.protect_instruction_location() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.capture_room_location(),becomuna_auth.capture_registered_device_location(),becomuna_auth.capture_run_facilitator_location(),becomuna_auth.protect_instruction_location() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_room_location(),becomuna_auth.capture_registered_device_location(),becomuna_auth.capture_run_facilitator_location(),becomuna_auth.protect_instruction_location() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER physical_presence_capture_location AFTER INSERT OR UPDATE OF departed_at ON public.physical_presence FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_room_location();
 
@@ -31325,7 +31403,13 @@ BEGIN
  RETURN NEW;
 END $guard$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.protect_published_completion_policy() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.protect_published_completion_policy() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_published_completion_policy() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER completion_policy_published_immutable BEFORE UPDATE ON public.completion_policy_versions FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_published_completion_policy();
 
@@ -31568,7 +31652,13 @@ BEGIN
  RETURN NEW;
 END $credential$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.guard_class_outcome_evidence_lineage(),becomuna_auth.guard_credential_evidence_lineage() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_class_outcome_evidence_lineage(),becomuna_auth.guard_credential_evidence_lineage() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_class_outcome_evidence_lineage(),becomuna_auth.guard_credential_evidence_lineage() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER class_outcome_evidence_lineage BEFORE INSERT OR UPDATE ON public.class_outcome_evidence FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_class_outcome_evidence_lineage();
 
@@ -31646,7 +31736,13 @@ BEGIN
  RETURN NEW;
 END $floor$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.guard_funding_claim_cap(),becomuna_auth.guard_funding_award_cap(),becomuna_auth.guard_funding_disbursement_cap(),becomuna_auth.guard_funding_allocation_floor() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_funding_claim_cap(),becomuna_auth.guard_funding_award_cap(),becomuna_auth.guard_funding_disbursement_cap(),becomuna_auth.guard_funding_allocation_floor() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_funding_claim_cap(),becomuna_auth.guard_funding_award_cap(),becomuna_auth.guard_funding_disbursement_cap(),becomuna_auth.guard_funding_allocation_floor() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER funding_claims_cap BEFORE INSERT OR UPDATE OF allocation_id,amount,state ON public.funding_claims FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_funding_claim_cap();
 
@@ -31793,7 +31889,13 @@ BEGIN
  RETURN NEW;
 END $provider$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.guard_settled_financial_fact(),becomuna_auth.guard_provider_event_lineage() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_settled_financial_fact(),becomuna_auth.guard_provider_event_lineage() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_settled_financial_fact(),becomuna_auth.guard_provider_event_lineage() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER payments_settled_immutable BEFORE UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_settled_financial_fact();
 
@@ -31823,7 +31925,13 @@ BEGIN
  RETURN NEW;
 END $guard$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.protect_campaign_evidence() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.protect_campaign_evidence() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_campaign_evidence() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER campaign_event_evidence_immutable BEFORE UPDATE OR DELETE ON public.domain_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_campaign_evidence();
 
@@ -31855,7 +31963,13 @@ CREATE VIEW becomuna_auth.campaign_delivery_evidence AS
   FROM public.domain_events e WHERE e.aggregate_type='campaign_delivery' AND e.aggregate_id=d.id
  ) evidence ON true;
 
-REVOKE ALL ON becomuna_auth.campaign_delivery_evidence FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON becomuna_auth.campaign_delivery_evidence FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON becomuna_auth.campaign_delivery_evidence FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.record_campaign_delivery_outcome(p_delivery uuid, p_claim uuid, p_attempt uuid, p_provider text, p_state text, p_reference text, p_retryable boolean)
  RETURNS boolean
@@ -32017,7 +32131,13 @@ BEGIN
  RETURN NEW;
 END $consent$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.guard_consent_lineage() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_consent_lineage() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_consent_lineage() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER consent_decision_lineage BEFORE INSERT OR UPDATE ON public.consents FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_consent_lineage();
 
@@ -32306,7 +32426,13 @@ BEGIN
  RETURN NEW;
 END $disclosure$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.guard_guardian_authority_history(),becomuna_auth.guard_individual_grant_lineage(),becomuna_auth.guard_individual_disclosure_lineage() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_guardian_authority_history(),becomuna_auth.guard_individual_grant_lineage(),becomuna_auth.guard_individual_disclosure_lineage() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_guardian_authority_history(),becomuna_auth.guard_individual_grant_lineage(),becomuna_auth.guard_individual_disclosure_lineage() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER guardian_authority_history BEFORE UPDATE ON public.guardian_authorities FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_guardian_authority_history();
 
@@ -32407,7 +32533,13 @@ BEGIN
  RETURN NEW;
 END $guard$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.guard_purchase_deployment_pin() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_auth.guard_purchase_deployment_pin() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_purchase_deployment_pin() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
 
 CREATE TRIGGER purchase_deployment_pin BEFORE INSERT OR UPDATE OF requested_deployment_id,offering_version_id ON public.purchase_order_lines FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_purchase_deployment_pin();
 
