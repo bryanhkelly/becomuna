@@ -15,6 +15,10 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
+import {
+  registerClassSessionMeetingLaunchRoute,
+  registerResourceGrantRoutes,
+} from '../../src/modules/resources/routes.js';
 
 const DATABASE = 'becomuna_test_api';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -220,6 +224,35 @@ void test(
       response.end();
     });
     const jwksPort = await listen(jwks);
+    // Candidate commands use the existing disposable integration database and
+    // real HTTP application. Remove this temporary setup when 0036 is allocated.
+    for (const name of [
+      'resource-grant-lifecycle.sql',
+      'class-session-meeting-launch.sql',
+    ]) {
+      psql(
+        DATABASE,
+        '',
+        fileURLToPath(
+          new URL(
+            '../../../../packages/database/schema/candidates/' + name,
+            import.meta.url,
+          ),
+        ),
+      );
+    }
+    const resourceAccessKeys = {
+      keyId: 'fixture-key',
+      encryptionKey: Buffer.alloc(32, 1),
+      fingerprintKey: Buffer.alloc(32, 2),
+    };
+    const database = createDatabase({
+      connectionString: runtimeUrl,
+      runtimeRole: 'becomuna_api_runtime',
+      appRole: 'becomuna_app',
+      databaseName: DATABASE,
+      poolMax: 2,
+    });
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -233,14 +266,10 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
-      {
-        resourceAccessKeys: {
-          keyId: 'fixture-key',
-          encryptionKey: Buffer.alloc(32, 1),
-          fingerprintKey: Buffer.alloc(32, 2),
-        },
-      },
+      { database, resourceAccessKeys },
     );
+    registerResourceGrantRoutes(app, database);
+    registerClassSessionMeetingLaunchRoute(app, database, resourceAccessKeys);
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
     if (!bound || typeof bound === 'string') {
@@ -1886,6 +1915,169 @@ void test(
           { params: { path: resourcePath } },
         );
         assert.equal(learner.response.status, 404);
+
+        // National owner distributes one meeting to another operation.
+        // Use real HTTP for these draft routes until OpenAPI/SDK generation.
+        const owner = await signIn('staff-a');
+        assert.ok(owner?.credential);
+        const ownerBase = '/api/v1/organizations/' + IDS.harbor;
+        const localBase = '/api/v1/organizations/' + IDS.fields;
+        const resourceBase = ownerBase + '/external-resources/' + resourceId;
+        async function request(
+          method: string,
+          url: string,
+          credential: string,
+          organizationId?: string,
+          payload?: object,
+        ) {
+          return fetch('http://127.0.0.1:' + apiPort + url, {
+            method,
+            headers: {
+              authorization: 'Bearer ' + credential,
+              ...(organizationId
+                ? { 'x-becomuna-organization': organizationId }
+                : {}),
+              ...(payload ? { 'content-type': 'application/json' } : {}),
+            },
+            ...(payload ? { body: JSON.stringify(payload) } : {}),
+          });
+        }
+        const grantBody = {
+          granteeId: IDS.fields,
+          purpose: 'meeting',
+          validFrom: new Date(Date.now() - 60_000).toISOString(),
+          validTo: null,
+          idempotencyKey: 'resource-grant-reference-01',
+        };
+        const issued = await request(
+          'POST',
+          resourceBase + '/grants',
+          owner.credential,
+          IDS.harbor,
+          grantBody,
+        );
+        assert.equal(issued.status, 200);
+        const grant = (await issued.json()) as { grantId: string };
+        assert.ok(grant.grantId);
+        const issuedAgain = await request(
+          'POST',
+          resourceBase + '/grants',
+          owner.credential,
+          IDS.harbor,
+          grantBody,
+        );
+        assert.equal(issuedAgain.status, 200);
+        assert.deepEqual(await issuedAgain.json(), grant);
+        const local = await signIn('outsider');
+        assert.ok(local?.credential);
+        workspaceOrganization = IDS.fields;
+        const received = await request(
+          'GET',
+          localBase + '/external-resource-grants?direction=received',
+          local.credential,
+          IDS.fields,
+        );
+        assert.equal(received.status, 200);
+        const discovery = (await received.json()) as {
+          items: { grantId: string; meetingId: string; versionId: string }[];
+        };
+        assert.equal(discovery.items.length, 1);
+        assert.equal(discovery.items[0]?.grantId, grant.grantId);
+        assert.equal(discovery.items[0]?.meetingId, meetingId);
+        assert.equal(discovery.items[0]?.versionId, versionId);
+        assert.equal(
+          JSON.stringify(discovery).includes('synthetic-secret'),
+          false,
+        );
+
+        // Arrange a live local occurrence using existing Class enrollment.
+        const localEvent = 'f3200000-0000-4000-8000-000000000101';
+        const occurrenceId = 'f3200000-0000-4000-8000-000000000102';
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             VALUES ('${localEvent}','f1000000-0000-4000-8000-000000000041',
+               'Shared meeting','instruction',now()-interval '1 minute',
+               now()+interval '1 hour','scheduled');
+           INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+             VALUES ('${occurrenceId}','${IDS.fieldsClass}','online_live',
+               '${localEvent}','scheduled');`,
+        );
+        const localAssociation = await client.POST(
+          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
+          {
+            params: {
+              path: { organizationId: IDS.fields, eventId: localEvent },
+            },
+            body: {
+              meetingId,
+              versionId,
+              grantId: grant.grantId,
+              idempotencyKey: 'resource-association-local-01',
+            },
+          },
+        );
+        assert.equal(localAssociation.response.status, 200);
+        const launchPath =
+          '/api/v1/class-sessions/' + occurrenceId + '/meeting-launch';
+        const unauthorized = await request(
+          'POST',
+          launchPath,
+          local.credential,
+          IDS.fields,
+        );
+        assert.equal(unauthorized.status, 404);
+        const learnerB = await signIn('learner-b');
+        assert.ok(learnerB?.credential);
+        assert.equal(learnerB.workspace.state, 'none');
+        const launched = await request('POST', launchPath, learnerB.credential);
+        assert.equal(launched.status, 200);
+        assert.equal(
+          launched.headers.get('cache-control'),
+          'private, no-store',
+        );
+        assert.equal(launched.headers.get('referrer-policy'), 'no-referrer');
+        assert.deepEqual(await launched.json(), {
+          occurrenceId,
+          meetingId,
+          provider: 'zoom',
+          url: body.url,
+        });
+
+        const revoked = await request(
+          'POST',
+          resourceBase + '/grants/' + grant.grantId + '/revoke',
+          owner.credential,
+          IDS.harbor,
+        );
+        assert.equal(revoked.status, 200);
+        const denied = await request('POST', launchPath, learnerB.credential);
+        assert.equal(denied.status, 404);
+        const hidden = await request(
+          'GET',
+          localBase + '/external-resource-grants?direction=received',
+          local.credential,
+          IDS.fields,
+        );
+        assert.equal(hidden.status, 200);
+        assert.deepEqual(await hidden.json(), { items: [], nextCursor: null });
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE action='meeting.launch.authorized'
+                 AND object_id='${occurrenceId}' AND actor_id='${IDS.milo}'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM external_resource_grants
+               WHERE id='${grant.grantId}' AND revoked_at IS NOT NULL`,
+          ).trim(),
+          '1',
+        );
       });
     } finally {
       await app.close();
