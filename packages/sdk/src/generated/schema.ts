@@ -13189,7 +13189,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            assignmentId: string;
+                            title: string;
+                            revisionId: string;
+                            instructions: string;
+                            /** Format: date-time */
+                            dueAt: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -13726,7 +13732,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        classEnrollmentId: string;
+                        completedActivityCount: number;
+                        activityCount: number;
+                        activeStudySeconds: number;
+                        verifiedLearningMinutes: string;
                     };
                 };
             };
@@ -13795,7 +13805,12 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            lessonId: string;
+                            body: string;
+                            revision: number;
+                            /** Format: date-time */
+                            updatedAt: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -14101,7 +14116,21 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            revisionId: string;
+                            recipientId: string;
+                            assignmentId: string;
+                            evaluationId: string | null;
+                            learnerPersonId: string;
+                            givenName: string;
+                            familyName: string;
+                            state: string;
+                            revision: number;
+                            expectedHead: number;
+                            points: string | null;
+                            feedback: string | null;
+                            /** Format: date-time */
+                            releasedAt: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -14399,7 +14428,15 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            itemId: string;
+                            title: string;
+                            maxPoints: string | null;
+                            revisionId: string;
+                            points: string | null;
+                            feedback: string | null;
+                            /** Format: date-time */
+                            releasedAt: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -14488,7 +14525,15 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            itemId: string;
+                            title: string;
+                            maxPoints: string | null;
+                            revisionId: string;
+                            points: string | null;
+                            feedback: string | null;
+                            /** Format: date-time */
+                            releasedAt: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -18635,7 +18680,11 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            personId: string;
+                            institutionId: string;
+                            studentNumber: string;
+                            status: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -18977,7 +19026,15 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            enrollmentId: string;
+                            learnerId: string;
+                            /** Format: date */
+                            attendanceDate: string;
+                            state: string;
+                            recordedBy: string;
+                            isCurrent: boolean;
+                            supersedesId: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -19444,7 +19501,15 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            studentRecordId: string;
+                            learnerId: string;
+                            snapshot: {
+                                [key: string]: unknown;
+                            };
+                            /** Format: date-time */
+                            issuedAt: string | null;
+                            supersedesId: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -19654,7 +19719,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        studentRecordId: string;
+                        requirementId: string;
+                        requiredCount: number;
+                        fulfilledCount: number;
+                        eligible: boolean;
                     };
                 };
             };
@@ -20564,7 +20633,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        actorPersonId: string;
+                        organizationId: string | null;
+                        roles: string[];
+                        capabilities: string[];
+                        sections: {
+                            teaching_classes?: {
+                                id: string;
+                                title: string;
+                                state: string;
+                                /** Format: date-time */
+                                effectiveAt: string | null;
+                                details: {
+                                    classId: string;
+                                    deliveryMode: string;
+                                };
+                            }[];
+                            learning_classes?: {
+                                id: string;
+                                title: string;
+                                state: string;
+                                /** Format: date-time */
+                                effectiveAt: string | null;
+                                details: {
+                                    classId: string;
+                                    creditMode: string;
+                                    deploymentId: string;
+                                };
+                            }[];
+                            conferences?: {
+                                id: string;
+                                title: string;
+                                state: string;
+                                /** Format: date-time */
+                                effectiveAt: string | null;
+                                details: {
+                                    seriesId: string;
+                                    learnerId: string;
+                                    slotId: string;
+                                };
+                            }[];
+                            dependents?: {
+                                id: string;
+                                title: string;
+                                state: string;
+                                /** Format: date-time */
+                                effectiveAt: string | null;
+                                details: {
+                                    personId: string;
+                                    scope: {
+                                        [key: string]: unknown;
+                                    };
+                                };
+                            }[];
+                            admissions?: {
+                                id: string;
+                                title: string;
+                                state: string;
+                                /** Format: date-time */
+                                effectiveAt: string | null;
+                                details: {
+                                    personId: string;
+                                    deploymentId: string;
+                                };
+                            }[];
+                            academic_records?: {
+                                id: string;
+                                title: string;
+                                state: string;
+                                /** Format: date-time */
+                                effectiveAt: string | null;
+                                details: {
+                                    personId: string;
+                                    institutionId: string;
+                                };
+                            }[];
+                            facilitation?: {
+                                id: string;
+                                title: string;
+                                state: string;
+                                /** Format: date-time */
+                                effectiveAt: string | null;
+                                details: {
+                                    blockId: string;
+                                    operationId: string;
+                                    role: string;
+                                };
+                            }[];
+                        };
+                        operationId?: string;
                     };
                 };
             };
@@ -20645,7 +20802,15 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            title: string;
+                            link: string | null;
+                            mediaRef: string | null;
+                            position: number;
+                            /** Format: date-time */
+                            effectiveFrom: string | null;
+                            /** Format: date-time */
+                            effectiveTo: string | null;
                         }[];
                     };
                 };
@@ -32939,7 +33104,24 @@ export interface operations {
                         id: string;
                         state: string;
                         stages: {
-                            [key: string]: unknown;
+                            overview: {
+                                state: string;
+                            };
+                            establish: {
+                                ready: boolean;
+                                qualified: boolean;
+                            };
+                            introduce: {
+                                ready: boolean;
+                                published: boolean;
+                            };
+                            prepare: {
+                                ready: boolean;
+                            };
+                            open: {
+                                ready: boolean;
+                                enrollmentAvailable: boolean;
+                            };
                         };
                         blockers: string[];
                         nextTaskId: string | null;

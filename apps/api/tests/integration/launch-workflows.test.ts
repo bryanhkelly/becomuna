@@ -508,7 +508,8 @@ void test(
         },
       );
       assert.equal(overview.response.status, 200);
-      assert.equal(text(overview.data, 'id'), launchId);
+      assert.equal(overview.data?.id, launchId);
+      assert.equal(typeof overview.data?.stages.open.ready, 'boolean');
 
       const requirement = await client.POST(
         '/api/v1/organizations/{organizationId}/requirements',

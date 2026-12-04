@@ -1369,7 +1369,7 @@ void test(
         await signIn('learner-b');
         const learnerWorkspace = await client.GET('/api/v1/workspaces/me');
         assert.equal(learnerWorkspace.response.status, 200);
-        assert.equal(Boolean(learnerWorkspace.data?.['sections']), true);
+        assert.equal(Boolean(learnerWorkspace.data?.sections), true);
         await signIn('teacher-a');
         workspaceOrganization = IDS.harbor;
         const teacherWorkspace = await client.GET('/api/v1/workspaces/me');
@@ -1431,7 +1431,7 @@ void test(
         const highlights = await client.GET('/api/v1/dashboard-highlights');
         assert.equal(highlights.response.status, 200);
         assert.deepEqual(
-          highlights.data?.items.map((item) => field(item, 'title')),
+          highlights.data?.items.map((item) => item.title),
           ['First', 'Second'],
         );
       });

@@ -402,7 +402,7 @@ void test(
         { params: { path: { classId: IDS.classId } } },
       );
       assert.equal(progress.response.status, 200);
-      assert.equal(progress.data?.['completedActivityCount'], 1);
+      assert.equal(progress.data?.completedActivityCount, 1);
       const ended = await client.POST('/api/v1/study-sessions/{studyId}/end', {
         params: { path: { studyId } },
       });
@@ -510,7 +510,7 @@ void test(
       );
       assert.equal(gradebook.response.status, 200);
       assert.equal(gradebook.data?.items.length, 1);
-      assert.equal(text(gradebook.data?.items[0] ?? {}, 'points'), '85.000000');
+      assert.equal(gradebook.data?.items[0]?.points, '85.000000');
 
       await signIn('guardian-a');
       const guardianView = await client.GET(
