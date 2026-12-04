@@ -133,3 +133,34 @@ Calendar verification exposed a personal-context mismatch: the learner
 schedule route accepts an authenticated personal actor without a workspace
 selection. The SDK now permits this context while requiring an organization
 when an operation or site is supplied. No server authority was widened.
+
+## Indexed directory and derivative lineage candidates
+
+On December 4, 2026, the dedicated PostgreSQL 18 database
+`becomuna_test_shared_components` accepted the unallocated directory search
+and derivative lineage candidates. The search uses PostgreSQL simple
+full-text vectors with three GIN expression indexes, deterministic ranking and
+the existing directory and resource-scope predicates. Restricted application
+sessions returned exactly one operation, one site and one owned tag; excluded
+a restricted site even when tagged, denied a foreign organization and an
+unrelated actor, rejected excessive limits and returned no unmatched records.
+This is bounded token search, not substring autocomplete, and is not yet a
+generated HTTP/SDK operation. People, programs, Classes, tag-based resource
+filtering, pagination and production-scale query plans remain outstanding.
+
+Derivative lineage reuses the canonical assets and file upload clearance
+records. A private RLS-enabled table pins source/derivative digests, processor,
+dimensions and transformation profile. A trigger rejects mismatched owner,
+operation, upload purpose, MIME type or clearance evidence and blocks mutation
+of recorded lineage. The disposable scenario persisted one 128-by-64
+thumbnail lineage, rejected cross-owner, uncleared and wrong-digest
+candidates, denied mutation, and confirmed raw application/runtime privileges
+are absent. Clearance rows are synthetic fixtures, not real scanner/provider
+evidence. This records derivation only, never publication or inherited rights.
+No worker, storage write, processing queue, retirement/retention policy or
+delivery authorization is established by the candidate. Source mutation
+policy and concurrent processing claims need further acceptance.
+
+Both SQL candidates remain outside numbered migrations and the compiled
+model until the serial integration owner reconciles PR #47 and #45.
+No primary database or main branch write was made.
