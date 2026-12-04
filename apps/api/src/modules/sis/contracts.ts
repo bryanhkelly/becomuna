@@ -15,6 +15,91 @@ const nullableInstant = {
 const boolean = { type: 'boolean' } as const;
 
 export const sisProjections = {
+  createAcademicYear: recordSchemaOf({
+    academicYearId: uuidSchema,
+  }),
+  createAcademicTerm: recordSchemaOf({
+    academicTermId: uuidSchema,
+    academicYearId: uuidSchema,
+  }),
+  createAcademicStudent: recordSchemaOf({
+    studentRecordId: uuidSchema,
+    status: { type: 'string', enum: ['active'] },
+  }),
+  placeAcademicStudent: recordSchemaOf({
+    academicPlacementId: uuidSchema,
+    studentRecordId: uuidSchema,
+  }),
+  recordDailyAttendance: recordSchemaOf({
+    attendanceId: uuidSchema,
+    state: {
+      type: 'string',
+      enum: ['present', 'absent', 'late', 'excused', 'partial'],
+    },
+    isCurrent: boolean,
+  }),
+  adoptOfficialAcademicGrade: recordSchemaOf({
+    officialGradeId: uuidSchema,
+    isCurrent: boolean,
+  }),
+  awardAcademicCredit: recordSchemaOf({
+    creditAwardId: uuidSchema,
+    credits: text,
+    officialGradeId: uuidSchema,
+  }),
+  issueAcademicTranscript: recordSchemaOf({
+    issuanceId: uuidSchema,
+    studentRecordId: uuidSchema,
+    kind: { type: 'string', enum: ['transcript'] },
+    supersedesId: nullableUuid,
+  }),
+  recordGraduationDecision: recordSchemaOf({
+    graduationDecisionId: uuidSchema,
+    decision: { type: 'string', enum: ['approved', 'denied', 'deferred'] },
+    isCurrent: boolean,
+  }),
+  recordStudentCustodyHold: recordSchemaOf({
+    custodyHoldId: uuidSchema,
+    state: { type: 'string', enum: ['active'] },
+  }),
+  recordStudentHealthVisit: recordSchemaOf({
+    healthVisitId: uuidSchema,
+    state: { type: 'string', enum: ['recorded'] },
+  }),
+  createStudentSupportPlan: recordSchemaOf({
+    supportPlanId: uuidSchema,
+    state: { type: 'string', enum: ['active'] },
+  }),
+  openStudentSafeguardingCase: recordSchemaOf({
+    safeguardingCaseId: uuidSchema,
+    state: { type: 'string', enum: ['open'] },
+  }),
+  recordPickupDecision: recordSchemaOf({
+    pickupId: uuidSchema,
+    decision: { type: 'string', enum: ['denied', 'released'] },
+  }),
+  listRestrictedStudentRecords: recordSchemaOf({
+    personId: uuidSchema,
+    records: {
+      type: 'array',
+      items: recordSchemaOf({
+        recordType: {
+          type: 'string',
+          enum: [
+            'health_visit',
+            'support_plan',
+            'safeguarding_case',
+            'custody_hold',
+          ],
+        },
+        recordId: uuidSchema,
+        state: text,
+        // The restricted owner query authorizes each record and its payload.
+        // Health, support and safeguarding details remain domain-specific JSON.
+        details: { type: 'object', additionalProperties: true },
+      }),
+    },
+  }),
   students: collectionSchemaOf(
     recordSchemaOf({
       id: uuidSchema,
