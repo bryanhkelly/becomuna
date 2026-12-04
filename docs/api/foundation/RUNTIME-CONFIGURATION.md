@@ -59,3 +59,34 @@ submission, reconcile uncertain creation and independently verify completed
 documents before recording legal evidence. Never log signing URLs or document
 content. No signing route, callback handler or live account acceptance is
 activated by configuration alone.
+
+## Payments (not activated)
+
+`PAYMENT_PROVIDER=stripe`, `STRIPE_API_KEY`, `STRIPE_SUCCESS_URL` and
+`STRIPE_CANCEL_URL` configure hosted checkout, payment readback and refund
+transport. Amounts are integer minor units; Commerce owns exact currency
+conversion, authorization, ledger allocation and refund limits. Signed Stripe
+events are signals for reconciliation, not authority to change a ledger.
+No payment endpoint or callback route is activated by configuration alone.
+
+## Domains (not activated)
+
+`DOMAIN_PROVIDER=cloudflare`, `CLOUDFLARE_DOMAIN_API_TOKEN` and
+`CLOUDFLARE_DOMAIN_ZONE_ID` select Cloudflare for SaaS custom hostname
+provisioning and inspection. The owner must establish hostname ownership,
+routing and certificate status before publishing; provider status alone
+does not authorize a website. No live provisioning occurs at startup.
+
+## Documents
+
+The common document renderer produces bounded, escaped, print-ready HTML with
+a content digest. PDF rendering and domain-specific templates remain future
+consumer work. Generated documents must be persisted through the existing
+Files and document-version lifecycle.
+
+## Webhook verification
+
+The foundation provides shared timestamp, HMAC, constant-time comparison
+and authenticated JSON parsing primitives used by Resend and Stripe adapters.
+HTTP ingestion, provider-account binding, persistent event deduplication and
+business transitions remain the consuming domain's responsibility.
