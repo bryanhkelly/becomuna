@@ -4688,7 +4688,10 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            name: string;
+                            status: string;
+                            entityRefId: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -4796,7 +4799,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        name: string;
+                        legalName: string | null;
+                        status: string;
+                        entityRefId: string;
                     };
                 };
             };
@@ -4932,7 +4939,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        name: string;
+                        legalName: string | null;
+                        status: string;
+                        entityRefId: string;
                     };
                 };
             };
@@ -5036,7 +5047,12 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            organizationId: string;
+                            name: string;
+                            kind: string;
+                            status: string;
+                            entityRefId: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -5146,7 +5162,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        organizationId: string;
+                        name: string;
+                        kind: string;
+                        status: string;
+                        entityRefId: string;
                     };
                 };
             };
@@ -5286,7 +5307,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            organizationId: string;
+                            name: string;
+                            kind: string;
+                            timezone: string;
+                            status: string;
+                            entityRefId: string;
                         }[];
                         nextCursor: string | null;
                     };
@@ -5398,7 +5425,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        organizationId: string;
+                        operationId: string;
+                        name: string;
+                        kind: string;
+                        timezone: string;
+                        status: string;
+                        entityRefId: string;
                     };
                 };
             };
@@ -5544,7 +5578,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        siteId: string;
+                        name: string;
+                        kind: string;
+                        status: string;
+                        capacity: number | null;
                     };
                 };
             };
@@ -5698,7 +5737,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        assignmentId: string;
+                        personId: string;
+                        accountId: string;
+                        organizationId: string;
+                        roleCode: string;
+                        scopeKind: string;
+                        scopeId: string;
+                        email: string;
+                        state: string;
                     };
                 };
             };
@@ -5842,7 +5889,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        id: string;
+                        personId: string;
+                        issuer: string;
+                        accountStatus: string;
                     };
                 };
             };
