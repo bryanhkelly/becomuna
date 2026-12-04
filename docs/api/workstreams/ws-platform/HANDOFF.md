@@ -18,9 +18,9 @@ migration acceptance is claimed.
   Integrate the schema and API together.
 - The original register_content_asset path must not claim the new controlled
   storage keys; coordinate with the Programs owner.
-- The catalog-author upload policy is not sufficient for teachers who lack
-  write_catalog. Bind those uploads to a draft assignment and its authorized
-  class staff before claiming general teacher workflow acceptance.
+- Teacher uploads now accept assignmentRevisionId, exclusive of recipientId,
+  and bind to the authorized current draft assignment. The SQL and fixture
+  changes still require real staff-only PostgreSQL/HTTP/SDK acceptance.
 
 ## Runtime composition
 
