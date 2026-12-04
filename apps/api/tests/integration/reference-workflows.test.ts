@@ -923,6 +923,7 @@ void test(
         });
         assert.equal(created.response.status, 201);
         const seriesId = field(created.data ?? {}, 'seriesId');
+        assert.deepEqual(created.data, { seriesId, state: 'draft' });
         const startsAt = new Date(Date.now() + 86_400_000).toISOString();
         const endsAt = new Date(Date.now() + 87_600_000).toISOString();
         const slot = await client.POST(
@@ -941,11 +942,30 @@ void test(
         );
         assert.equal(slot.response.status, 201);
         const slotId = field(slot.data ?? {}, 'slotId');
+        assert.deepEqual(slot.data, {
+          slotId,
+          eventId: field(slot.data ?? {}, 'eventId'),
+          seriesId,
+          startsAt,
+          endsAt,
+          capacity: 1,
+        });
         const published = await client.POST(
           '/api/v1/conference-series/{seriesId}/publication',
           { params: { path: { seriesId } } },
         );
         assert.equal(published.response.status, 200);
+        assert.deepEqual(published.data, { seriesId, state: 'published' });
+        const series = await client.GET('/api/v1/conference-series', {
+          params: { query: { operationId: IDS.harborOperation } },
+        });
+        assert.equal(series.response.status, 200);
+        const publishedSeries = series.data?.items.find(
+          (item) => field(item, 'id') === seriesId,
+        );
+        assert.ok(publishedSeries);
+        assert.equal(field(publishedSeries, 'state'), 'published');
+        assert.equal(field(publishedSeries, 'operationId'), IDS.harborOperation);
 
         await signIn('guardian-a');
         const discovered = await client.GET('/api/v1/conference-slots', {
@@ -965,6 +985,20 @@ void test(
         });
         assert.equal(booked.response.status, 201);
         const bookingId = field(booked.data ?? {}, 'bookingId');
+        assert.deepEqual(booked.data, {
+          bookingId,
+          slotId,
+          learnerId: IDS.ada,
+          state: 'booked',
+        });
+        const bookings = await client.GET('/api/v1/conference-bookings');
+        assert.equal(bookings.response.status, 200);
+        const currentBooking = bookings.data?.items.find(
+          (item) => field(item, 'id') === bookingId,
+        );
+        assert.ok(currentBooking);
+        assert.equal(field(currentBooking, 'learnerId'), IDS.ada);
+        assert.equal(field(currentBooking, 'state'), 'booked');
 
         await signIn('teacher-a');
         workspaceOrganization = IDS.harbor;
@@ -980,6 +1014,12 @@ void test(
           },
         );
         assert.equal(prepared.response.status, 200);
+        assert.deepEqual(prepared.data, {
+          bookingId,
+          noteId: field(prepared.data ?? {}, 'noteId'),
+          visibility: 'staff_private',
+          state: 'prepared',
+        });
         const completed = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/completion',
           {
@@ -994,6 +1034,13 @@ void test(
           },
         );
         assert.equal(completed.response.status, 200);
+        assert.deepEqual(completed.data, {
+          bookingId,
+          noteId: field(completed.data ?? {}, 'noteId'),
+          outcome: 'held',
+          state: 'completed',
+          visibility: 'authorized_participants',
+        });
         const exactCompletionReplay = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/completion',
           {
@@ -1008,6 +1055,7 @@ void test(
           },
         );
         assert.equal(exactCompletionReplay.response.status, 200);
+        assert.deepEqual(exactCompletionReplay.data, completed.data);
         const changedCompletionReplay = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/completion',
           {
@@ -1029,6 +1077,11 @@ void test(
         );
         assert.equal(notes.response.status, 200);
         assert.equal(notes.data?.items.length, 1);
+        assert.equal(
+          field(notes.data?.items[0] ?? {}, 'body'),
+          'Send the next-step learning plan to the guardian.',
+        );
+        assert.equal(field(notes.data?.items[0] ?? {}, 'bookingId'), bookingId);
         assert.equal(
           field(notes.data?.items[0] ?? {}, 'visibility'),
           'authorized_participants',
