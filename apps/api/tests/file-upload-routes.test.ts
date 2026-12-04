@@ -339,7 +339,7 @@ void test('batch upload shares individual identities and preserves input order',
     const { uploadId } = first.json<{ uploadId: string }>();
     const { operationId, ...file } = f.body;
     const second = { ...file, idempotencyKey: 'synthetic-upload-02' };
-    const batch = (files: typeof file[]) =>
+    const batch = (files: (typeof file)[]) =>
       f.app.inject({
         method: 'POST',
         url: '/api/v1/files/uploads/batch',
