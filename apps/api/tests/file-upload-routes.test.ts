@@ -1,0 +1,260 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import test from 'node:test';
+import Fastify from 'fastify';
+import type { QueryResultRow } from 'pg';
+import type { Database, Sql } from '../src/foundation/database.js';
+import { ApiError } from '../src/foundation/errors.js';
+import { registerFileUploadRoutes } from '../src/modules/files/routes.js';
+import { createR2Storage } from '../src/modules/files/storage.js';
+
+const organization = '10000000-0000-4000-8000-000000000001';
+const operation = '10000000-0000-4000-8000-000000000002';
+const actor = '10000000-0000-4000-8000-000000000003';
+const other = '10000000-0000-4000-8000-000000000004';
+const credential = 'synthetic-credential-for-tests';
+const bytes = Buffer.from('synthetic upload');
+const sha256 = createHash('sha256').update(bytes).digest('hex');
+
+interface Intent {
+  id: string;
+  organization_id: string;
+  operation_id: string;
+  content_type: string;
+  byte_size: number;
+  sha256: string;
+  state: 'pending' | 'verified' | 'cancelled';
+  expires_at: Date;
+}
+
+// This is a route/orchestration fixture, not evidence of database enforcement.
+// Actual SQL authorization, contention and persistence require migration CI.
+function fixture() {
+  const intents = new Map<string, Intent>();
+  let providerReads = 0;
+  let providerAvailable = true;
+  let authenticated = true;
+  let representedPerson = actor;
+  let transactionActive = false;
+  const sql: Sql = {
+    query<T extends QueryResultRow>(
+      text: string,
+      values: readonly unknown[] = [],
+    ) {
+      let rows: QueryResultRow[] = [];
+      if (text.includes('resolve_session')) {
+        rows = authenticated
+          ? [
+              {
+                session_id: actor,
+                account_id: actor,
+                actor_person_id: actor,
+                represented_person_id: representedPerson,
+                grant_id: actor,
+                grant_kind: representedPerson === actor ? 'self' : 'guardian',
+                given_name: 'Test',
+                family_name: 'Actor',
+                expires_at: new Date(Date.now() + 60_000),
+                authentication_method: 'test',
+                allowed: true,
+              },
+            ]
+          : [];
+      } else if (text.includes('actor_workspaces')) {
+        rows = [
+          {
+            organization_id: organization,
+            organization_name: 'Test organization',
+            operation_id: operation,
+            operation_name: 'Test operation',
+            site_id: null,
+            site_name: null,
+            role_code: 'administrator',
+            permission_code: 'write_catalog',
+          },
+        ];
+      } else if (text.includes('begin_file_upload')) {
+        const id = values[3];
+        assert.equal(typeof id, 'string');
+        if (typeof id !== 'string') throw new Error('Missing upload ID');
+        const prior = intents.get(id);
+        if (prior) {
+          if (
+            prior.content_type !== values[4] ||
+            prior.byte_size !== values[5] ||
+            prior.sha256 !== values[6]
+          ) {
+            throw new ApiError(409, 'conflict', 'Payload conflict');
+          }
+          rows = [prior];
+        } else {
+          const row: Intent = {
+            id,
+            organization_id: organization,
+            operation_id: operation,
+            content_type: 'application/pdf',
+            byte_size: bytes.length,
+            sha256,
+            state: 'pending',
+            expires_at: new Date(Date.now() + 900_000),
+          };
+          intents.set(id, row);
+          rows = [row];
+        }
+      } else if (text.includes('file_upload')) {
+        const id = values[3];
+        const row = typeof id === 'string' ? intents.get(id) : undefined;
+        if (row) {
+          if (text.includes('verify_file_upload')) row.state = 'verified';
+          if (text.includes('cancel_file_upload')) row.state = 'cancelled';
+          rows = [row];
+        }
+      }
+      return Promise.resolve({
+        rows: rows as T[],
+        command: 'SELECT',
+        rowCount: rows.length,
+        oid: 0,
+        fields: [],
+      });
+    },
+  };
+  const database: Database = {
+    async run(_options, work) {
+      assert.equal(transactionActive, false);
+      transactionActive = true;
+      try {
+        return await work(sql);
+      } finally {
+        transactionActive = false;
+      }
+    },
+    readiness: () => Promise.resolve({ ok: true }),
+    close: () => Promise.resolve(),
+  };
+  const storage = createR2Storage(
+    {
+      accountId: 'a'.repeat(32),
+      bucket: 'test-private',
+      accessKeyId: 'test-key',
+      secretAccessKey: 'test-secret',
+      namespace: 'isolated-test',
+    },
+    () => {
+      assert.equal(transactionActive, false);
+      providerReads++;
+      return Promise.resolve(
+        new Response(new Uint8Array(bytes), {
+          status: providerAvailable ? 200 : 404,
+          headers: {
+            'Content-Length': String(bytes.length),
+            'Content-Type': 'application/pdf',
+          },
+        }),
+      );
+    },
+  );
+  const app = Fastify();
+  registerFileUploadRoutes(app, database, storage);
+  const headers = { authorization: `Bearer ${credential}` };
+  const body = {
+    operationId: operation,
+    contentType: 'application/pdf',
+    size: bytes.length,
+    sha256,
+    idempotencyKey: 'synthetic-upload-01',
+  };
+  return {
+    app,
+    intents,
+    headers,
+    body,
+    reads: () => providerReads,
+    unavailable: () => {
+      providerAvailable = false;
+    },
+    revoke: () => {
+      authenticated = false;
+    },
+    represent: () => {
+      representedPerson = other;
+    },
+    begin: () =>
+      app.inject({
+        method: 'POST',
+        url: '/api/v1/files/uploads',
+        headers,
+        payload: body,
+      }),
+  };
+}
+
+function uploadPath(id: string) {
+  return `/api/v1/operations/${operation}/files/uploads/${id}`;
+}
+
+void test('HTTP upload initiation replays, completion verifies bytes, and completed replay does not read storage', async () => {
+  const f = fixture();
+  try {
+    const first = await f.begin();
+    assert.equal(first.statusCode, 200);
+    assert.equal(first.headers['cache-control'], 'no-store');
+    const { uploadId } = first.json<{ uploadId: string }>();
+    const second = await f.begin();
+    assert.equal(second.json<{ uploadId: string }>().uploadId, uploadId);
+    assert.equal(f.intents.size, 1);
+    const complete = () =>
+      f.app.inject({
+        method: 'POST',
+        url: uploadPath(uploadId) + '/complete',
+        headers: f.headers,
+      });
+    assert.equal((await complete()).json<{ state: string }>().state, 'verified');
+    assert.equal((await complete()).statusCode, 200);
+    assert.equal(f.reads(), 1);
+    assert.equal((await f.begin()).json<{ upload: null }>().upload, null);
+  } finally {
+    await f.app.close();
+  }
+});
+
+void test('HTTP rejects failed verification, then cancellation prevents further provider reads', async () => {
+  const f = fixture();
+  try {
+    const { uploadId } = (await f.begin()).json<{ uploadId: string }>();
+    f.unavailable();
+    const command = (verb: string) =>
+      f.app.inject({
+        method: 'POST',
+        url: uploadPath(uploadId) + '/' + verb,
+        headers: f.headers,
+      });
+    assert.equal((await command('complete')).statusCode, 422);
+    assert.equal(f.intents.get(uploadId)?.state, 'pending');
+    assert.equal((await command('cancel')).json<{ state: string }>().state, 'cancelled');
+    assert.equal((await command('complete')).statusCode, 422);
+    assert.equal(f.reads(), 1);
+  } finally {
+    await f.app.close();
+  }
+});
+
+void test('HTTP rejects foreign operation, representation and revoked session before storage access', async () => {
+  const f = fixture();
+  try {
+    const { uploadId } = (await f.begin()).json<{ uploadId: string }>();
+    const denied = await f.app.inject({
+      method: 'POST',
+      url: uploadPath(uploadId).replace(operation, other) + '/complete',
+      headers: f.headers,
+    });
+    assert.equal(denied.statusCode, 404);
+    f.represent();
+    assert.equal((await f.begin()).statusCode, 403);
+    f.revoke();
+    assert.equal((await f.begin()).statusCode, 401);
+    assert.equal(f.reads(), 0);
+  } finally {
+    await f.app.close();
+  }
+});
