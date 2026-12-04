@@ -162,7 +162,11 @@ export function registerConferenceRoutes(
             cursor: { type: 'string', minLength: 1, maxLength: 200 },
           },
         },
-        response: { 200: projections.listConferenceSlots, 401: errorSchema, 404: errorSchema },
+        response: {
+          200: projections.listConferenceSlots,
+          401: errorSchema,
+          404: errorSchema,
+        },
       },
     },
     async (request) => {
