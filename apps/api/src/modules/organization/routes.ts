@@ -15,11 +15,6 @@ import {
 } from '../../foundation/http.js';
 import { createOrganizationService } from './service.js';
 
-const collection = collectionSchemaOf({
-  type: 'object',
-  additionalProperties: true,
-} as const);
-
 const text = { type: 'string' } as const;
 const nullableText = { ...text, nullable: true } as const;
 const organizationFields = {
@@ -88,6 +83,145 @@ const identityBindingRecord = recordSchemaOf({
   personId: uuidSchema,
   issuer: text,
   accountStatus: text,
+});
+
+const nullableUuid = { ...uuidSchema, nullable: true } as const;
+const nullableInstant = {
+  type: 'string',
+  format: 'date-time',
+  nullable: true,
+} as const;
+const scope = { type: 'object', additionalProperties: true } as const;
+const roleAcceptance = recordSchemaOf({
+  assignmentId: uuidSchema,
+  state: text,
+  validFrom: nullableInstant,
+});
+const roleRevocation = recordSchemaOf({
+  assignmentId: uuidSchema,
+  state: text,
+  revokedAt: nullableInstant,
+});
+const roleAssignment = recordSchemaOf({
+  assignmentId: uuidSchema,
+  personId: uuidSchema,
+  roleCode: text,
+  scopeKind: text,
+  scopeId: uuidSchema,
+  state: text,
+  validFrom: nullableInstant,
+});
+const personFields = {
+  assignmentId: uuidSchema,
+  personId: uuidSchema,
+  givenName: text,
+  familyName: text,
+  roleCode: text,
+  scopeKind: text,
+  scopeId: uuidSchema,
+} as const;
+const directoryPerson = recordSchemaOf({
+  ...personFields,
+  validFrom: nullableInstant,
+  validTo: nullableInstant,
+});
+const roleReview = recordSchemaOf({
+  ...personFields,
+  state: text,
+  validFrom: nullableInstant,
+  validTo: nullableInstant,
+  revokedAt: nullableInstant,
+});
+const networkRecord = recordSchemaOf({
+  id: uuidSchema,
+  organizationId: uuidSchema,
+  name: text,
+  status: text,
+  entityRefId: uuidSchema,
+});
+const affiliationRecord = recordSchemaOf({
+  id: uuidSchema,
+  typeCode: text,
+  state: text,
+  sourceKind: text,
+  sourceId: nullableUuid,
+  targetKind: text,
+  targetId: nullableUuid,
+  validFrom: nullableInstant,
+  validTo: nullableInstant,
+  acceptedBy: nullableUuid,
+});
+const affiliationAcceptance = recordSchemaOf({
+  id: uuidSchema,
+  state: text,
+  acceptedBy: nullableUuid,
+  validFrom: nullableInstant,
+});
+const affiliationRevocation = recordSchemaOf({
+  id: uuidSchema,
+  state: text,
+  validTo: nullableInstant,
+});
+const tagRecord = recordSchemaOf({
+  id: uuidSchema,
+  organizationId: uuidSchema,
+  label: text,
+});
+const tagAssignment = recordSchemaOf({
+  id: uuidSchema,
+  tagId: uuidSchema,
+  entityRefId: uuidSchema,
+  entityKind: text,
+  entityId: uuidSchema,
+});
+const removedTag = recordSchemaOf({ id: uuidSchema });
+const organizationRecord = recordSchemaOf({
+  entityRefId: uuidSchema,
+  kind: text,
+  entityId: uuidSchema,
+  name: text,
+});
+const channelChoice = recordSchemaOf({
+  id: uuidSchema,
+  channel: text,
+  purpose: text,
+  state: text,
+});
+const accountRecord = recordSchemaOf({
+  personId: uuidSchema,
+  accountId: uuidSchema,
+  status: text,
+});
+const accessFields = {
+  personId: uuidSchema,
+  organizationId: uuidSchema,
+  access: text,
+} as const;
+const suspendedAccount = recordSchemaOf({
+  ...accessFields,
+  accountStatus: text,
+});
+const restoredAccount = recordSchemaOf(accessFields);
+const guardianAuthority = recordSchemaOf({
+  authorityId: uuidSchema,
+  guardianId: uuidSchema,
+  dependentId: uuidSchema,
+  scope,
+});
+const profileFields = {
+  id: uuidSchema,
+  personId: uuidSchema,
+  operationId: uuidSchema,
+  displayName: text,
+} as const;
+const savedProfile = recordSchemaOf({
+  ...profileFields,
+  localIdentifier: nullableText,
+});
+const listedProfile = recordSchemaOf({
+  ...profileFields,
+  birthDate: { type: 'string', format: 'date', nullable: true },
+  localIdentifier: nullableText,
 });
 
 const readErrors = {
@@ -544,7 +678,7 @@ export function registerOrganizationRoutes(
           properties: { assignmentId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: roleAcceptance,
           ...writeErrors,
         },
       },
@@ -569,7 +703,7 @@ export function registerOrganizationRoutes(
           properties: { assignmentId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: roleRevocation,
           ...writeErrors,
         },
       },
@@ -614,7 +748,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: roleAssignment,
           ...writeErrors,
         },
       },
@@ -659,7 +793,7 @@ export function registerOrganizationRoutes(
             name: { type: 'string', maxLength: 80 },
           },
         },
-        response: { 200: collection, ...readErrors },
+        response: { 200: collectionSchemaOf(directoryPerson), ...readErrors },
       },
     },
     async (request) =>
@@ -685,7 +819,7 @@ export function registerOrganizationRoutes(
         security: [{ bearerAuth: [] }],
         params: organizationParams,
         querystring: pageQuerySchema,
-        response: { 200: collection, ...readErrors },
+        response: { 200: collectionSchemaOf(roleReview), ...readErrors },
       },
     },
     async (request) =>
@@ -715,7 +849,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: networkRecord,
           ...writeErrors,
         },
       },
@@ -765,7 +899,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: affiliationRecord,
           ...writeErrors,
         },
       },
@@ -805,7 +939,7 @@ export function registerOrganizationRoutes(
           properties: { relationshipId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: affiliationAcceptance,
           ...writeErrors,
         },
       },
@@ -833,7 +967,7 @@ export function registerOrganizationRoutes(
           properties: { relationshipId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: affiliationRevocation,
           ...writeErrors,
         },
       },
@@ -856,7 +990,7 @@ export function registerOrganizationRoutes(
         security: [{ bearerAuth: [] }],
         params: organizationParams,
         querystring: pageQuerySchema,
-        response: { 200: collection, ...readErrors },
+        response: { 200: collectionSchemaOf(affiliationRecord), ...readErrors },
       },
     },
     async (request) =>
@@ -886,7 +1020,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: tagRecord,
           ...writeErrors,
         },
       },
@@ -930,7 +1064,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: tagAssignment,
           ...writeErrors,
         },
       },
@@ -970,7 +1104,7 @@ export function registerOrganizationRoutes(
           properties: { organizationId: uuidSchema, entityTagId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: removedTag,
           ...writeErrors,
         },
       },
@@ -1006,7 +1140,10 @@ export function registerOrganizationRoutes(
             tagId: uuidSchema,
           },
         },
-        response: { 200: collection, ...readErrors },
+        response: {
+          200: collectionSchemaOf(organizationRecord),
+          ...readErrors,
+        },
       },
     },
     async (request) =>
@@ -1037,7 +1174,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: channelChoice,
           ...writeErrors,
         },
       },
@@ -1062,7 +1199,7 @@ export function registerOrganizationRoutes(
         tags: ['Organization'],
         security: [{ bearerAuth: [] }],
         querystring: pageQuerySchema,
-        response: { 200: collection, ...readErrors },
+        response: { 200: collectionSchemaOf(channelChoice), ...readErrors },
       },
     },
     async (request) =>
@@ -1086,7 +1223,7 @@ export function registerOrganizationRoutes(
           properties: { organizationId: uuidSchema, personId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: accountRecord,
           ...readErrors,
         },
       },
@@ -1119,7 +1256,7 @@ export function registerOrganizationRoutes(
           properties: { organizationId: uuidSchema, personId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: suspendedAccount,
           ...writeErrors,
         },
       },
@@ -1152,7 +1289,7 @@ export function registerOrganizationRoutes(
           properties: { organizationId: uuidSchema, personId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: restoredAccount,
           ...writeErrors,
         },
       },
@@ -1193,7 +1330,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: accountRecord,
           ...writeErrors,
         },
       },
@@ -1229,7 +1366,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: guardianAuthority,
           ...writeErrors,
         },
       },
@@ -1284,7 +1421,7 @@ export function registerOrganizationRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: savedProfile,
           ...writeErrors,
         },
       },
@@ -1330,7 +1467,7 @@ export function registerOrganizationRoutes(
           },
         },
         querystring: pageQuerySchema,
-        response: { 200: collection, ...readErrors },
+        response: { 200: collectionSchemaOf(listedProfile), ...readErrors },
       },
     },
     async (request) => {
