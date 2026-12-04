@@ -209,7 +209,10 @@ void test('HTTP upload initiation replays, completion verifies bytes, and comple
         url: uploadPath(uploadId) + '/complete',
         headers: f.headers,
       });
-    assert.equal((await complete()).json<{ state: string }>().state, 'verified');
+    assert.equal(
+      (await complete()).json<{ state: string }>().state,
+      'verified',
+    );
     assert.equal((await complete()).statusCode, 200);
     assert.equal(f.reads(), 1);
     assert.equal((await f.begin()).json<{ upload: null }>().upload, null);
@@ -231,7 +234,10 @@ void test('HTTP rejects failed verification, then cancellation prevents further 
       });
     assert.equal((await command('complete')).statusCode, 422);
     assert.equal(f.intents.get(uploadId)?.state, 'pending');
-    assert.equal((await command('cancel')).json<{ state: string }>().state, 'cancelled');
+    assert.equal(
+      (await command('cancel')).json<{ state: string }>().state,
+      'cancelled',
+    );
     assert.equal((await command('complete')).statusCode, 422);
     assert.equal(f.reads(), 1);
   } finally {
