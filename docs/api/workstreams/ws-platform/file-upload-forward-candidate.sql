@@ -577,7 +577,7 @@ REVOKE ALL ON public.assignment_revision_assets FROM PUBLIC, becomuna_app;
 
 CREATE FUNCTION becomuna_auth.check_assignment_asset_binding()
 RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM file_upload_intents f WHERE f.activated_asset_id=NEW.asset_id
@@ -587,7 +587,7 @@ BEGIN
     RAISE EXCEPTION 'assignment file scope mismatch' USING ERRCODE='insufficient_privilege';
   END IF;
   RETURN NEW;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.check_assignment_asset_binding() FROM PUBLIC,becomuna_app;
 
 CREATE TRIGGER file_private_assignment_asset
