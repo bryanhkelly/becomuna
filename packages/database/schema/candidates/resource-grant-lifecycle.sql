@@ -74,3 +74,47 @@ REVOKE ALL ON FUNCTION becomuna_auth.issue_external_resource_grant(uuid,text,uui
   becomuna_auth.revoke_external_resource_grant(uuid,text,uuid,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.issue_external_resource_grant(uuid,text,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz),
   becomuna_auth.revoke_external_resource_grant(uuid,text,uuid,uuid,uuid) TO becomuna_app;
+
+-- Owner sees grant history; consumer sees only currently usable grants.
+-- No access envelopes, fingerprints or provider credentials are projected.
+CREATE FUNCTION becomuna_auth.list_external_resource_grants(
+  p_session uuid,p_digest text,p_organization uuid,p_direction text,
+  p_limit integer,p_after uuid
+) RETURNS TABLE(grant_id uuid,resource_id uuid,owner_id uuid,grantee_id uuid,
+  purpose text,valid_from timestamptz,valid_to timestamptz,revoked_at timestamptz,
+  state text,provider text,resource_kind text,version_id uuid,meeting_id uuid,title text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_organization,'manage_organization')
+    OR p_direction IS NULL OR p_direction NOT IN ('issued','received') THEN
+    RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY
+    SELECT g.id,r.id,r.owner_id,g.grantee_id,g.purpose,g.valid_from,g.valid_to,g.revoked_at,
+      CASE WHEN g.revoked_at IS NOT NULL THEN 'revoked'
+           WHEN g.valid_to<=now() THEN 'expired'
+           WHEN g.valid_from>now() THEN 'scheduled'
+           WHEN r.state<>'active' OR own.status<>'active' OR recipient.status<>'active' THEN 'unavailable'
+           ELSE 'active' END,
+      r.provider,r.resource_kind,v.id,m.id,v.title
+    FROM public.external_resource_grants g
+    JOIN public.external_resources r ON r.id=g.resource_id
+    JOIN public.organizations own ON own.id=r.owner_id
+    JOIN public.organizations recipient ON recipient.id=g.grantee_id
+    JOIN LATERAL (
+      SELECT rv.id,rv.title FROM public.external_resource_versions rv
+      WHERE rv.resource_id=r.id ORDER BY rv.revision DESC LIMIT 1
+    ) v ON true
+    LEFT JOIN public.virtual_meetings m ON m.resource_id=r.id AND m.state='active'
+    WHERE (p_after IS NULL OR g.id>p_after)
+      AND ((p_direction='issued' AND r.owner_id=p_organization)
+        OR (p_direction='received' AND g.grantee_id=p_organization
+          AND r.state='active' AND own.status='active' AND recipient.status='active'
+          AND g.revoked_at IS NULL AND g.valid_from<=now()
+          AND (g.valid_to IS NULL OR g.valid_to>now())))
+    ORDER BY g.id LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.list_external_resource_grants(uuid,text,uuid,text,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_external_resource_grants(uuid,text,uuid,text,integer,uuid) TO becomuna_app;
