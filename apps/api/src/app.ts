@@ -18,6 +18,11 @@ import {
   type IdentityVerifier,
 } from './foundation/identity.js';
 import { registerCommerceRoutes } from './modules/commerce/routes.js';
+import {
+  registerResendReceiptRoute,
+  loadResendReceiptTarget,
+  type ResendReceiptTarget,
+} from './modules/communications/receipt-route.js';
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
@@ -81,6 +86,7 @@ export interface AppOverrides {
   verifier?: IdentityVerifier;
   fileStorage?: FileStorage;
   fileScanner?: FileScanner;
+  resendReceiptTarget?: ResendReceiptTarget;
 }
 
 export async function createApp(
@@ -225,6 +231,11 @@ export async function createApp(
       components: {
         securitySchemes: {
           bearerAuth: { type: 'http', scheme: 'bearer' },
+          resendWebhookSignature: {
+            type: 'apiKey',
+            in: 'header',
+            name: 'svix-signature',
+          },
           websitePreviewToken: {
             type: 'apiKey',
             in: 'header',
@@ -344,6 +355,9 @@ export async function createApp(
   registerWorkspaceRoutes(app, database);
   registerCommerceRoutes(app, database);
   registerCommunicationsRoutes(app, database);
+  const receiptTarget =
+    overrides.resendReceiptTarget ?? loadResendReceiptTarget(process.env);
+  await registerResendReceiptRoute(app, receiptTarget);
   registerCrmRoutes(app, database);
   registerProgramsRoutes(app, database);
   registerSurveyRoutes(app, database);

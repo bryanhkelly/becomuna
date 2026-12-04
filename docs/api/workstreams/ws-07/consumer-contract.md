@@ -15,11 +15,28 @@ The following is a schema-grounded inventory of authoritative operational facts,
 Each fact has a database `created_at` record timestamp; use the explicit effective, occurrence, submitted, issued or decided timestamp for its business time. Preserve UTC instants and site timezone for local dates. Resolve organization/operation/site/Class through the stated owner lineage and temporal associations, not by duplicating fact rows across every affiliation. Reporting freshness, as-of history, denominator rules, permitted dimensions and disclosure decisions belong to WS-09. Raw person/contact identifiers and sensitive payloads are restricted; use aggregate/authorized projections with applicable consent and reporting grants. No real provider delivery, verified contact time, credit or cash movement may be inferred from intent or client telemetry.
 
 - `campaign_recipients`: Frozen recipient grain. Destination and contact value are restricted; dedupe according to the campaign owner contract. Source fields: `id`, `campaign_id`, `prospect_id`, `created_at`.
-- `campaign_deliveries`: Delivery decision/attempt; queued or suppressed is not provider acceptance, delivery or engagement. Source fields: `id`, `recipient_id`, `state`, `provider_ref`, `attempted_at`.
+- `campaign_message_versions`: Immutable published message grain. Join through `campaign_id`; use `id`, `revision`, `published_at` and `created_at`. Subject and body are content, not general reporting inputs.
+- `campaign_deliveries`: One durable delivery identity per prepared recipient. Join via `recipient_id` to the frozen audience and campaign owner. State is the current transport projection, not a count of attempts. Source fields: `id`, `recipient_id`, `state`, `provider_ref`, `attempted_at`, `created_at`. Provider references are restricted correlation evidence.
+- `domain_events` for `aggregate_type=campaign_recipient`, `event_kind=campaign.delivery.intent_recorded`: Original policy decision and delivery identity. The event's `occurred_at` is decision time; `created_at` is record time. The API replay returns this original decision, never a subsequent transport outcome.
+- `domain_events` for `aggregate_type=campaign_delivery`: Claim, attempt, outcome, invalidation and authenticated receipt records. Join `aggregate_id` to delivery identity and then to recipient and campaign owner. Attempt starts have unique event IDs, claim IDs, provider and attempt number. Outcome events reference the attempt ID and record acceptance, rejection or uncertainty and optional retry time. Receipt events record provider event identity, provider reference, state and provider occurrence time. Deduplicate receipts by provider plus event ID, not timestamp. Distinguish provider event time from database record time; never count a replay or claim as another attempt.
+- `contact_suppressions`: Organization/channel/address-scoped restriction on future delivery; provider bounce, complaint or suppression can establish it. Address and reason details are restricted. It is not a survey response or a learner engagement fact.
 - `notifications`: Recipient intent and read state. Join to the authoritative producer event where present; do not assume every notification has a provider delivery. Source fields: `id`, `person_id`, `kind`, `state`, `created_at`.
 - `notification_deliveries`: Channel delivery attempt separate from the feed or read state. Source fields: `id`, `notification_id`, `channel`, `state`, `provider_ref`, `attempted_at`.
 - `survey_responses`: Response grain tied to the campaign's published version. No identity for anonymous response; confidential response identity must not be joined into general reporting. Source fields: `id`, `campaign_id`, `submitted_at`.
 - `survey_answers`: Answer tied to the versioned question; value requires authorized disclosure, not general export. Source fields: `id`, `response_id`, `question_id`.
 - `survey_confidential_links`: Restricted escrow linkage, explicitly excluded from general reporting inputs. Source fields: `id`, `response_id`, `consent_id`.
 
-Use domain_events (aggregate_type, aggregate_id, event_kind, occurred_at) for producer attribution where actually persisted. Campaign and survey HTTP acceptance passed in integrity CI, but live provider receipt, aggregate/export disclosure and remaining assurance composition are not established. No survey identity escrow is a general reporting source.
+Use domain_events (aggregate_type, aggregate_id, event_kind, occurred_at) for producer attribution where actually persisted. Campaign and survey HTTP acceptance passed in integrity CI. The Phase 04 candidate adds migrations `0030` and `0031`, durable attempt and receipt evidence, and signed HTTP ingestion. These additions require exact-candidate regression and isolated database verification before acceptance. Live provider receipt, aggregate/export disclosure and remaining assurance composition are not established. No survey identity escrow is a general reporting source.
+
+### Communications state interpretation
+
+A queued intent is not a send. A begun attempt is unconfirmed until durable
+outcome or authenticated receipt evidence resolves it. Accepted means the
+transport accepted the request; sent and delivered require separate provider
+events. Bounced, complained, failed and suppressed are distinct. Retain all
+authenticated receipt events even if they do not change the latest projection.
+Do not treat state as a chronological event log or infer a delivery timestamp
+from `attempted_at`. A complaint or bounce may supersede a prior delivery.
+Do not expose raw provider IDs, addresses, message bodies or consent evidence
+to unrestricted reporting. No open, click or participation fact is inferred
+from any of these transport events.

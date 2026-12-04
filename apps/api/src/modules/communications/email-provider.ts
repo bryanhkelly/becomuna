@@ -35,6 +35,7 @@ export interface EmailDeliveryEvent {
   occurredAt: string;
   state:
     | 'accepted'
+    | 'sent'
     | 'delivered'
     | 'bounced'
     | 'complained'
