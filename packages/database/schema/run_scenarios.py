@@ -53,6 +53,12 @@ def main() -> None:
     for scenario in SCENARIOS:
         psql_file(scenario, database)
     run_concurrency(database)
+    # Temporary draft acceptance; move into canonical forward/SCENARIOS on allocation.
+    for candidate in (
+        "friendly-site-identity.sql",
+        "friendly-site-identity-scenario.sql",
+    ):
+        psql_file(ROOT / "schema" / "candidates" / candidate, database)
     print(
         "scenarios passed database="
         + database
