@@ -226,4 +226,38 @@ BEGIN
 END
 $$;
 
+-- Alex can administer the explicitly named synthetic organizations after
+-- accepting these invitations. The unrelated tenant remains out of scope.
+-- Never restore an accepted or revoked assignment on seed replay.
+DO $$
+DECLARE
+  admin_role uuid;
+BEGIN
+  admin_role := becomuna_auth.staff_role('organization_administrator','organization');
+  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+  SELECT ('10000007' || substr(o.id::text,9))::uuid,
+         '10000000-0000-4000-8000-000000001009'::uuid,
+         admin_role,r.id,'infinity'
+  FROM organizations o
+  JOIN entity_refs r ON r.organization_id=o.id AND r.kind='organization'
+  WHERE o.id IN (
+    '10000000-0000-4000-8000-000000000011',
+    '10000000-0000-4000-8000-000000000012',
+    '10000000-0000-4000-8000-000000000013',
+    '10000000-0000-4000-8000-000000000014',
+    '10000000-0000-4000-8000-000000000015',
+    '10000000-0000-4000-8000-000000000016',
+    '10000000-0000-4000-8000-000000000017',
+    '10000000-0000-4000-8000-000000000018'
+  )
+  ON CONFLICT DO NOTHING;
+  IF (SELECT count(*) FROM role_assignments
+      WHERE id::text LIKE '10000007-%'
+        AND person_id='10000000-0000-4000-8000-000000001009'
+        AND role_id=admin_role) <> 8 THEN
+    RAISE EXCEPTION 'synthetic administrator scope bootstrap verification failed';
+  END IF;
+END
+$$;
+
 COMMIT;
