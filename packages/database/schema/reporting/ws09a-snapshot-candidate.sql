@@ -150,7 +150,7 @@ BEGIN
      WHEN 'ratio' THEN 100*sum(amount)/NULLIF(sum(denominator),0)
      WHEN 'sum' THEN sum(amount) WHEN 'count' THEN count(*)::numeric END
  INTO manifest,n,pop,v FROM selected;
- IF n>0 AND v IS NULL THEN RAISE EXCEPTION 'invalid aggregate denominator'; END IF;
+ IF n=0 THEN v:=NULL; ELSIF v IS NULL THEN RAISE EXCEPTION 'invalid aggregate denominator'; END IF;
  manifest:=coalesce(manifest,'[]'::jsonb);
  digest:=encode(sha256(convert_to(jsonb_build_object('version',p_metric_version,'owner',p_owner,'scope',p_scope,'start',p_start,'endExclusive',p_end,'currency',p_currency,'facts',manifest)::text,'UTF8')),'hex');
  key:=encode(sha256(convert_to(jsonb_build_array(digest,p_supersedes)::text,'UTF8')),'hex');
