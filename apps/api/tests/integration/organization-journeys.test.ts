@@ -1374,7 +1374,6 @@ void test(
         );
         assert.equal(invalidCursor.response.status, 400);
 
-
         await signIn('staff-a');
         assert.equal(
           (
