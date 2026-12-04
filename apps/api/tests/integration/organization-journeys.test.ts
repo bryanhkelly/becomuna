@@ -1898,6 +1898,15 @@ void test(
         const pending = read(`SELECT count(*) FROM role_assignments
           WHERE id::text LIKE '10000007-%' AND valid_from='infinity'`);
         assert.equal(pending, '8');
+        const calendars = read(`SELECT count(*) FROM calendars
+          WHERE operation_id::text LIKE '10000000-%'`);
+        assert.equal(calendars, '4');
+        const calendarZones = read(`SELECT count(*) FROM calendars c
+          JOIN operation_sites os ON os.operation_id=c.operation_id
+          JOIN sites s ON s.id=os.site_id
+          WHERE c.operation_id::text LIKE '10000000-%'
+            AND c.timezone=s.timezone`);
+        assert.equal(calendarZones, '4');
         // Only the first identity is a disposable fixture prerequisite. All
         // other bindings and consequential transitions use the real API.
         const admin = '10000000-0000-4000-8000-000000001009';
@@ -2145,6 +2154,30 @@ void test(
         });
         assert.equal(enrolled.response.status, 200);
         const enrollmentId = text(enrolled.data, 'classEnrollmentId');
+        // A separate scheduled class uses the provisioned operation calendar.
+        await signIn('permanent-registrar', harbor);
+        const scheduled = await client.POST('/api/v1/classes', {
+          body: {
+            deploymentId,
+            title: 'Synthetic facilitated workshop',
+            deliveryMode: 'facilitated',
+            capacity: 12,
+            startsAt,
+            endsAt,
+            sessionCount: 4,
+            idempotencyKey: 'ecosystem-intro-scheduled-class',
+          },
+        });
+        assert.equal(scheduled.response.status, 200);
+        const scheduledId = text(scheduled.data, 'classId');
+        const sessions = read(`SELECT count(*) FROM class_sessions cs
+          JOIN calendar_events e ON e.id=cs.event_id
+          JOIN calendars c ON c.id=e.calendar_id
+          WHERE cs.class_id='${scheduledId}'
+            AND c.operation_id='${body.operationId}'
+            AND c.timezone='America/Los_Angeles'`);
+        assert.equal(sessions, '4');
+        await signIn('permanent-learner', harbor);
         const repeated = await client.POST('/api/v1/class-enrollments', {
           body: enrollmentBody,
         });
