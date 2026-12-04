@@ -5,7 +5,11 @@ import {
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireMutationResult,
+  requireVisibleResult,
+} from '../../foundation/errors.js';
 import {
   deterministicId,
   digestCredential,
@@ -28,22 +32,6 @@ function requireScope(principal: Principal, scope: LaunchScope) {
   ) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
-}
-
-function one<T>(rows: T[]): T {
-  const item = rows[0];
-  if (!item) {
-    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
-  }
-  return item;
-}
-
-function onePublic<T>(rows: T[]): T {
-  const item = rows[0];
-  if (!item) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-  return item;
 }
 
 export function createLaunchService(database: Database) {
@@ -74,7 +62,7 @@ export function createLaunchService(database: Database) {
             },
             id,
           );
-          return one(result.rows);
+          return requireMutationResult(result.rows);
         },
       );
     },
@@ -107,7 +95,7 @@ export function createLaunchService(database: Database) {
             id,
             body.title,
           );
-          return one(result.rows);
+          return requireMutationResult(result.rows);
         },
       );
     },
@@ -142,7 +130,7 @@ export function createLaunchService(database: Database) {
             body.prerequisiteId,
             id,
           );
-          const row = one(result.rows);
+          const row = requireMutationResult(result.rows);
           return {
             id: row.id,
             taskId: row.task_id,
@@ -173,7 +161,7 @@ export function createLaunchService(database: Database) {
             launchId,
             taskId,
           );
-          return one(result.rows);
+          return requireMutationResult(result.rows);
         },
       );
     },
@@ -202,7 +190,7 @@ export function createLaunchService(database: Database) {
             body.assigneeId,
             body.expectedAssigneeId,
           );
-          const row = one(result.rows);
+          const row = requireMutationResult(result.rows);
           return {
             id: row.id,
             state: row.state,
@@ -247,7 +235,7 @@ export function createLaunchService(database: Database) {
             deterministicId(['ws06-requirement-version', ...parts]),
             body,
           );
-          const row = one(result.rows);
+          const row = requireMutationResult(result.rows);
           return {
             id: row.id,
             versionId: row.version_id,
@@ -291,7 +279,7 @@ export function createLaunchService(database: Database) {
             body.state,
             body.documentVersionIds,
           );
-          const row = one(result.rows);
+          const row = requireMutationResult(result.rows);
           return {
             id: row.id,
             requirementVersionId: row.requirement_version_id,
@@ -309,7 +297,7 @@ export function createLaunchService(database: Database) {
         true,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = onePublic(
+          const row = requireVisibleResult(
             (await repository.launchReadiness(sql, scope, launchId)).rows,
           );
           return {
@@ -427,7 +415,7 @@ export function createLaunchService(database: Database) {
         true,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = onePublic(
+          const row = requireVisibleResult(
             (await repository.launchOverview(sql, scope, launchId)).rows,
           );
           return {
@@ -456,7 +444,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.publishBrand(
                 sql,
@@ -516,7 +504,7 @@ export function createLaunchService(database: Database) {
             scope.siteId,
             body.idempotencyKey,
           ]);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.createWebsite(
                 sql,
@@ -552,7 +540,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.createWebsiteRevision(
                 sql,
@@ -595,7 +583,7 @@ export function createLaunchService(database: Database) {
             revisionId,
             body.idempotencyKey,
           ]);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.grantWebsitePreview(
                 sql,
@@ -638,7 +626,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.revokeWebsitePreview(
                 sql,
@@ -678,7 +666,7 @@ export function createLaunchService(database: Database) {
             websiteId,
             body.idempotencyKey,
           ];
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.publishWebsiteForm(
                 sql,
@@ -714,7 +702,7 @@ export function createLaunchService(database: Database) {
       },
     ) {
       return database.run({ readOnly: false }, async (sql) => {
-        const row = onePublic(
+        const row = requireVisibleResult(
           (
             await repository.captureWebsiteInterest(
               sql,
@@ -749,7 +737,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.approveWebsiteRevision(
                 sql,
@@ -791,7 +779,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.publishWebsite(
                 sql,
@@ -826,7 +814,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.withdrawWebsite(
                 sql,
@@ -855,7 +843,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.requestWebsiteDomain(
                 sql,
@@ -923,7 +911,7 @@ export function createLaunchService(database: Database) {
     },
     resolveWebsitePreview(token: string) {
       return database.run({ readOnly: true }, async (sql) => {
-        const row = onePublic(
+        const row = requireVisibleResult(
           (await repository.resolveWebsitePreview(sql, digestCredential(token)))
             .rows,
         );
@@ -941,7 +929,7 @@ export function createLaunchService(database: Database) {
     },
     resolvePublicWebsite(hostname: string) {
       return database.run({ readOnly: true }, async (sql) => {
-        const row = onePublic(
+        const row = requireVisibleResult(
           (await repository.resolvePublicWebsite(sql, hostname)).rows,
         );
         return {
@@ -973,7 +961,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.createGoLink(
                 sql,
@@ -1014,7 +1002,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.revokeGoLink(
                 sql,
@@ -1034,7 +1022,7 @@ export function createLaunchService(database: Database) {
     },
     resolveGoLink(code: string) {
       return database.run({ readOnly: false }, async (sql) => {
-        const row = onePublic((await repository.resolveGoLink(sql, code)).rows);
+        const row = requireVisibleResult((await repository.resolveGoLink(sql, code)).rows);
         return {
           id: row.id,
           websiteId: row.website_id,
@@ -1060,7 +1048,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.publishQualification(
                 sql,
@@ -1111,7 +1099,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.createQualificationApplication(
                 sql,
@@ -1145,7 +1133,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.submitQualificationApplication(
                 sql,
@@ -1182,7 +1170,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.requestQualificationEvidence(
                 sql,
@@ -1227,7 +1215,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.submitQualificationEvidence(
                 sql,
@@ -1272,7 +1260,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.decideQualification(
                 sql,
@@ -1318,7 +1306,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.grantOperatingAuthorization(
                 sql,
@@ -1366,7 +1354,7 @@ export function createLaunchService(database: Database) {
             scope.siteId,
             body.idempotencyKey,
           ];
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.publishLaunchPackage(
                 sql,
@@ -1406,7 +1394,7 @@ export function createLaunchService(database: Database) {
         false,
         async (sql, principal) => {
           requireScope(principal, scope);
-          const row = one(
+          const row = requireMutationResult(
             (
               await repository.createInterestEvent(
                 sql,

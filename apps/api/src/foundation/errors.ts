@@ -118,3 +118,28 @@ export function translateDatabaseError(error: unknown): ApiError {
 
   return new ApiError(500, 'internal_error', 'An unexpected error occurred.');
 }
+
+export function requireMutationReceipt(
+  actual: string | undefined,
+  expected: string,
+): void {
+  if (actual?.toLowerCase() !== expected.toLowerCase()) {
+    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+  }
+}
+
+export function requireVisibleResult<T>(rows: T[]): T {
+  const row = rows[0];
+  if (!row) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  return row;
+}
+
+export function requireMutationResult<T>(rows: T[]): T {
+  const row = rows[0];
+  if (!row) {
+    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+  }
+  return row;
+}

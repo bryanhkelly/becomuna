@@ -1,11 +1,10 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
-  requireWorkspaceSelection,
+  requireOperationWorkspace,
   withPrincipal,
 } from '../../foundation/context.js';
-import type { Principal } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
+import { requireMutationReceipt } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   decodeCursor,
@@ -15,27 +14,11 @@ import {
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
-export function requireReceipt(
-  actual: string | undefined,
-  expected: string,
-): void {
-  if (actual?.toLowerCase() !== expected.toLowerCase()) {
-    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
-  }
-}
-
 export function bookingCommandId(
   actorPersonId: string,
   idempotencyKey: string,
 ): string {
   return deterministicId(['conference-booking', actorPersonId, idempotencyKey]);
-}
-
-function requireOperation(principal: Principal, operationId: string): void {
-  requireWorkspaceSelection(principal);
-  if (!principal.workspace.operationIds.includes(operationId)) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
 }
 
 export function createConferenceService(database: Database) {
@@ -126,7 +109,7 @@ export function createConferenceService(database: Database) {
             bookingId,
             replaceId: null,
           });
-          requireReceipt(receipt.rows[0]?.id, bookingId);
+          requireMutationReceipt(receipt.rows[0]?.id, bookingId);
           return {
             bookingId,
             slotId: body.slotId,
@@ -159,7 +142,7 @@ export function createConferenceService(database: Database) {
             bookingId: nextId,
             replaceId: bookingId,
           });
-          requireReceipt(receipt.rows[0]?.id, nextId);
+          requireMutationReceipt(receipt.rows[0]?.id, nextId);
           return {
             bookingId: nextId,
             replacedBookingId: bookingId,
@@ -182,7 +165,7 @@ export function createConferenceService(database: Database) {
             digest: principal.digest,
             bookingId,
           });
-          requireReceipt(receipt.rows[0]?.id, bookingId);
+          requireMutationReceipt(receipt.rows[0]?.id, bookingId);
           return { bookingId, state: 'cancelled' };
         },
       );
@@ -197,7 +180,7 @@ export function createConferenceService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperation(principal, body.operationId);
+          requireOperationWorkspace(principal, body.operationId);
           const seriesId = deterministicId([
             'conference-series',
             principal.actorPersonId,
@@ -210,7 +193,7 @@ export function createConferenceService(database: Database) {
             operationId: body.operationId,
             title: body.title,
           });
-          requireReceipt(receipt.rows[0]?.id, seriesId);
+          requireMutationReceipt(receipt.rows[0]?.id, seriesId);
           return { seriesId, state: 'draft' as const };
         },
       );
@@ -228,7 +211,7 @@ export function createConferenceService(database: Database) {
             digest: principal.digest,
             seriesId,
           });
-          requireReceipt(receipt.rows[0]?.id, seriesId);
+          requireMutationReceipt(receipt.rows[0]?.id, seriesId);
           return { seriesId, state: 'published' as const };
         },
       );
@@ -274,7 +257,7 @@ export function createConferenceService(database: Database) {
             endsAt: body.endsAt,
             capacity: body.capacity,
           });
-          requireReceipt(receipt.rows[0]?.id, slotId);
+          requireMutationReceipt(receipt.rows[0]?.id, slotId);
           return {
             slotId,
             eventId,
@@ -298,7 +281,7 @@ export function createConferenceService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireOperation(principal, operationId);
+          requireOperationWorkspace(principal, operationId);
           const rows = await repository.series(
             sql,
             operationId,
@@ -350,7 +333,7 @@ export function createConferenceService(database: Database) {
             body: body.body,
             visibility: body.visibility,
           });
-          requireReceipt(receipt.rows[0]?.id, noteId);
+          requireMutationReceipt(receipt.rows[0]?.id, noteId);
           return {
             bookingId,
             noteId,
@@ -402,7 +385,7 @@ export function createConferenceService(database: Database) {
               : null,
             followUpTitle: body.followUp?.title ?? null,
           });
-          requireReceipt(receipt.rows[0]?.id, bookingId);
+          requireMutationReceipt(receipt.rows[0]?.id, bookingId);
           return {
             bookingId,
             noteId,

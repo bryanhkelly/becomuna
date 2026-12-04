@@ -144,7 +144,7 @@ export function decodeCursor(cursor: string): string {
   } catch {
     decoded = '';
   }
-  if (!uuidPattern.test(decoded)) {
+  if (!uuidPattern.test(decoded) || encodeCursor(decoded) !== cursor) {
     throw new ApiError(
       400,
       'invalid_request',

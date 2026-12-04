@@ -4,7 +4,7 @@ import {
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   decodeCursor,
@@ -33,11 +33,7 @@ function at(value: string, field: string): Date {
 }
 
 function row<T>(result: { rows: T[] }): T {
-  const item = result.rows[0];
-  if (!item) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-  return item;
+  return requireVisibleResult(result.rows);
 }
 
 function command(

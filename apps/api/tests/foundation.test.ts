@@ -4,7 +4,16 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.js';
-import { translateDatabaseError } from '../src/foundation/errors.js';
+import {
+  ApiError,
+  requireMutationResult,
+  requireVisibleResult,
+  translateDatabaseError,
+} from '../src/foundation/errors.js';
+import {
+  type Principal,
+  requireOperationWorkspace,
+} from '../src/foundation/context.js';
 import { decodeCursor, encodeCursor, pageOf } from '../src/foundation/http.js';
 import {
   baselineModelSha256,
@@ -68,6 +77,57 @@ void test('pages on the ordering key rather than a display identifier', () => {
 
 void test('rejects a cursor that is not an opaque identifier', () => {
   assert.throws(() => decodeCursor(encodeCursor('not-a-uuid')), /validated/);
+});
+
+void test('rejects noncanonical cursor encodings instead of ignoring suffixes', () => {
+  const id = 'f1000000-0000-4000-8000-000000000035';
+  const cursor = encodeCursor(id);
+  assert.equal(decodeCursor(cursor), id);
+  for (const malformed of [cursor + '!', cursor + '=', ' ' + cursor]) {
+    assert.throws(() => decodeCursor(malformed), /validated/);
+  }
+});
+
+void test('visible and mutation results preserve distinct absence errors', () => {
+  const row = { id: 'record' };
+  assert.equal(requireVisibleResult([row]), row);
+  assert.equal(requireMutationResult([row]), row);
+  assert.throws(
+    () => requireVisibleResult([]),
+    (error: unknown) =>
+      error instanceof ApiError &&
+      error.statusCode === 404 &&
+      error.code === 'not_found',
+  );
+  assert.throws(
+    () => requireMutationResult([]),
+    (error: unknown) =>
+      error instanceof ApiError &&
+      error.statusCode === 500 &&
+      error.code === 'internal_error',
+  );
+});
+
+void test('operation membership is checked after workspace selection', () => {
+  const operationId = 'f1000000-0000-4000-8000-000000000035';
+  const principal = {
+    workspace: {
+      state: 'resolved',
+      operationIds: [operationId],
+    },
+  } as Principal;
+  assert.doesNotThrow(() => requireOperationWorkspace(principal, operationId));
+  assert.throws(
+    () => requireOperationWorkspace(principal, 'other'),
+    (error: unknown) =>
+      error instanceof ApiError && error.code === 'not_found',
+  );
+  principal.workspace.state = 'selection_required';
+  assert.throws(
+    () => requireOperationWorkspace(principal, operationId),
+    (error: unknown) =>
+      error instanceof ApiError && error.code === 'context_required',
+  );
 });
 
 void test('frozen migration artifacts match the manifest independently of the current model', () => {

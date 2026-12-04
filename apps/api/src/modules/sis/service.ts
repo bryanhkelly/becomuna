@@ -1,11 +1,10 @@
-import type { Principal } from '../../foundation/context.js';
 import {
   requireCommandAttribution,
-  requireWorkspaceSelection,
+  requireOperationWorkspace,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   decodeCursor,
@@ -14,19 +13,6 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
-
-function requireOperation(principal: Principal, operationId: string): void {
-  requireWorkspaceSelection(principal);
-  if (!principal.workspace.operationIds.includes(operationId)) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-}
-
-function receipt(actual: string | undefined, expected: string): void {
-  if (actual?.toLowerCase() !== expected.toLowerCase()) {
-    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
-  }
-}
 
 function commandId(actorId: string, kind: string, key: string): string {
   return deterministicId(['ws05-sis', kind, actorId, key]);
@@ -50,7 +36,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperation(principal, body.operationId);
+          requireOperationWorkspace(principal, body.operationId);
           const yearId = commandId(
             principal.actorPersonId,
             'academic-year',
@@ -65,7 +51,7 @@ export function createSisService(database: Database) {
             startsOn: body.startsOn,
             endsOn: body.endsOn,
           });
-          receipt(result.rows[0]?.id, yearId);
+          requireMutationReceipt(result.rows[0]?.id, yearId);
           return { academicYearId: yearId };
         },
       );
@@ -101,7 +87,7 @@ export function createSisService(database: Database) {
             startsOn: body.startsOn,
             endsOn: body.endsOn,
           });
-          receipt(result.rows[0]?.id, termId);
+          requireMutationReceipt(result.rows[0]?.id, termId);
           return {
             academicTermId: termId,
             academicYearId: body.academicYearId,
@@ -124,7 +110,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperation(principal, body.operationId);
+          requireOperationWorkspace(principal, body.operationId);
           const studentRecordId = commandId(
             principal.actorPersonId,
             'academic-student',
@@ -138,7 +124,7 @@ export function createSisService(database: Database) {
             personId: body.personId,
             studentNumber: body.studentNumber,
           });
-          receipt(result.rows[0]?.id, studentRecordId);
+          requireMutationReceipt(result.rows[0]?.id, studentRecordId);
           return { studentRecordId, status: 'active' as const };
         },
       );
@@ -178,7 +164,7 @@ export function createSisService(database: Database) {
             validFrom: body.validFrom,
             validTo: body.validTo ?? null,
           });
-          receipt(result.rows[0]?.id, placementId);
+          requireMutationReceipt(result.rows[0]?.id, placementId);
           return {
             academicPlacementId: placementId,
             studentRecordId: body.studentRecordId,
@@ -219,7 +205,7 @@ export function createSisService(database: Database) {
             priorAttendanceId: body.priorAttendanceId ?? null,
             presenceIds: body.presenceIds,
           });
-          receipt(result.rows[0]?.id, attendanceId);
+          requireMutationReceipt(result.rows[0]?.id, attendanceId);
           return {
             attendanceId,
             state: body.state,
@@ -259,7 +245,7 @@ export function createSisService(database: Database) {
             termId: body.termId ?? null,
             priorGradeId: body.priorGradeId ?? null,
           });
-          receipt(result.rows[0]?.id, gradeId);
+          requireMutationReceipt(result.rows[0]?.id, gradeId);
           return { officialGradeId: gradeId, isCurrent: true as const };
         },
       );
@@ -293,7 +279,7 @@ export function createSisService(database: Database) {
             credits: body.credits,
             subject: body.subject,
           });
-          receipt(result.rows[0]?.id, awardId);
+          requireMutationReceipt(result.rows[0]?.id, awardId);
           return {
             creditAwardId: awardId,
             credits: body.credits,
@@ -317,7 +303,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperation(principal, body.operationId);
+          requireOperationWorkspace(principal, body.operationId);
           const issuanceId = commandId(
             principal.actorPersonId,
             'transcript-issuance',
@@ -331,7 +317,7 @@ export function createSisService(database: Database) {
             issuanceId,
             priorIssuanceId: body.priorIssuanceId ?? null,
           });
-          receipt(result.rows[0]?.id, issuanceId);
+          requireMutationReceipt(result.rows[0]?.id, issuanceId);
           return {
             issuanceId,
             studentRecordId: body.studentRecordId,
@@ -372,7 +358,7 @@ export function createSisService(database: Database) {
             decision: body.decision,
             priorDecisionId: body.priorDecisionId ?? null,
           });
-          receipt(result.rows[0]?.id, decisionId);
+          requireMutationReceipt(result.rows[0]?.id, decisionId);
           return {
             graduationDecisionId: decisionId,
             decision: body.decision,
@@ -393,7 +379,7 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireOperation(principal, operationId);
+          requireOperationWorkspace(principal, operationId);
           const result = await repository.students(
             sql,
             operationId,
@@ -426,7 +412,7 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireOperation(principal, operationId);
+          requireOperationWorkspace(principal, operationId);
           const result = await repository.attendance(
             sql,
             operationId,
@@ -462,7 +448,7 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireOperation(principal, operationId);
+          requireOperationWorkspace(principal, operationId);
           const result = await repository.transcripts(
             sql,
             operationId,
@@ -525,7 +511,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperation(principal, body.operationId);
+          requireOperationWorkspace(principal, body.operationId);
           const holdId = commandId(
             principal.actorPersonId,
             'custody-hold',
@@ -541,7 +527,7 @@ export function createSisService(database: Database) {
             validFrom: body.validFrom,
             validTo: body.validTo ?? null,
           });
-          receipt(result.rows[0]?.id, holdId);
+          requireMutationReceipt(result.rows[0]?.id, holdId);
           return { custodyHoldId: holdId, state: 'active' as const };
         },
       );
@@ -562,7 +548,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperation(principal, body.operationId);
+          requireOperationWorkspace(principal, body.operationId);
           const visitId = commandId(
             principal.actorPersonId,
             'health-visit',
@@ -577,7 +563,7 @@ export function createSisService(database: Database) {
             occurredAt: body.occurredAt,
             details: body.details,
           });
-          receipt(result.rows[0]?.id, visitId);
+          requireMutationReceipt(result.rows[0]?.id, visitId);
           return { healthVisitId: visitId, state: 'recorded' as const };
         },
       );
@@ -597,7 +583,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperation(principal, body.operationId);
+          requireOperationWorkspace(principal, body.operationId);
           const planId = commandId(
             principal.actorPersonId,
             'support-plan',
@@ -611,7 +597,7 @@ export function createSisService(database: Database) {
             personId: body.personId,
             goals: body.goals,
           });
-          receipt(result.rows[0]?.id, planId);
+          requireMutationReceipt(result.rows[0]?.id, planId);
           return { supportPlanId: planId, state: 'active' as const };
         },
       );
@@ -631,7 +617,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperation(principal, body.operationId);
+          requireOperationWorkspace(principal, body.operationId);
           const caseId = commandId(
             principal.actorPersonId,
             'safeguarding-case',
@@ -651,7 +637,7 @@ export function createSisService(database: Database) {
             personId: body.personId,
             details: body.details,
           });
-          receipt(result.rows[0]?.id, caseId);
+          requireMutationReceipt(result.rows[0]?.id, caseId);
           return { safeguardingCaseId: caseId, state: 'open' as const };
         },
       );
@@ -705,7 +691,7 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireOperation(principal, operationId);
+          requireOperationWorkspace(principal, operationId);
           const result = await repository.restrictedRecords(
             sql,
             operationId,

@@ -356,6 +356,13 @@ export function requireWorkspaceSelection(principal: Principal): void {
   }
 }
 
+export function requireOperationWorkspace(principal: Principal, operationId: string): void {
+  requireWorkspaceSelection(principal);
+  if (!principal.workspace.operationIds.includes(operationId)) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+}
+
 interface ClassScopeRow extends QueryResultRow {
   organization_id: string;
   operation_id: string;
