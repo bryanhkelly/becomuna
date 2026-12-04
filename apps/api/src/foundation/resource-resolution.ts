@@ -55,11 +55,19 @@ function externalUrl(input: string): URL {
   if (
     input.length > 4096 ||
     input !== input.trim() ||
-    /[\u0000-\u0020\u007f\\]/.test(input)
+    [...input].some((character) => {
+      const code = character.charCodeAt(0);
+      return code <= 32 || code === 127 || character === '\\';
+    })
   ) {
     throw new Error('Resource URL is invalid');
   }
-  const url = new URL(input);
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    throw new Error('Resource URL is invalid');
+  }
   const host = url.hostname;
   if (
     url.protocol !== 'https:' ||
