@@ -112,7 +112,11 @@ void test('missing, truncated, oversized and modified objects never verify', asy
     objectResponse(Buffer.concat([bytes, bytes])),
     objectResponse(changed),
   ]) {
-    const storage = createR2Storage(credentials, () => Promise.resolve(response), clock);
+    const storage = createR2Storage(
+      credentials,
+      () => Promise.resolve(response),
+      clock,
+    );
     await assert.rejects(storage.verifyUpload(object), /Storage object/);
   }
 });
