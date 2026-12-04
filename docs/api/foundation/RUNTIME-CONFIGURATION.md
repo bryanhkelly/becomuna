@@ -48,3 +48,14 @@ The consuming domain must authorize and minimize input, validate generated
 output against its own contract, and record provenance before publishing or
 applying any result. Configuration alone does not activate a user-facing route,
 send tenant data, or certify live provider acceptance.
+
+## Electronic signatures (not activated)
+
+`SIGNATURE_PROVIDER=dropbox_sign`, `DROPBOX_SIGN_API_KEY`,
+`DROPBOX_SIGN_CLIENT_ID` and an explicit `DROPBOX_SIGN_TEST_MODE=true` or
+`false` configure the embedded signing adapter. The business owner must
+authorize the document version and signer, persist the envelope before
+submission, reconcile uncertain creation and independently verify completed
+documents before recording legal evidence. Never log signing URLs or document
+content. No signing route, callback handler or live account acceptance is
+activated by configuration alone.
