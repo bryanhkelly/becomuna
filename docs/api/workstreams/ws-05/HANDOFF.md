@@ -2,7 +2,8 @@
 
 Branch: `ws05-receipt-integration`  
 Pull request: #14  
-Directive: v1.2
+Directive: v1.2  
+Implementation source: `1d56fe1`
 
 ## Delivered
 
@@ -41,10 +42,14 @@ Disposable local PostgreSQL 18 (isolated port; `becomuna_test_*` databases):
   items were excluded and retained items were position ordered.
 - `npm run build -w @becomuna/api`, API/SDK typecheck, schema compilation,
   OpenAPI generation and conference unit receipt tests passed.
+- Full `npm run check` and `npm run foundation:accept` passed.
+- Complete API integration suite passed on the merged, formatted source.
+- All 16 SQL scenarios and four concurrency races passed.
+- Fresh migration, historical upgrade, and compiled catalogs matched.
 
-The branch's final source commit, combined-main CI run and any coordinator
-integration commit must be recorded after that integration. This handoff does
-not claim production, live Neon, or external provider acceptance.
+The combined-main CI run and any coordinator integration commit remain to be
+recorded after PR integration. This handoff does not claim production, live
+Neon, or external provider acceptance.
 
 ## Migration and grants
 
