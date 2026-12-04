@@ -1812,7 +1812,10 @@ void test(
         assert.equal(detail.data?.versionId, versionId);
         assert.equal(detail.data?.provider, 'zoom');
         assert.equal(detail.data?.access, 'unknown');
-        assert.equal(detail.data?.canonicalUrl, 'https://zoom.us/j/12345678901');
+        assert.equal(
+          detail.data?.canonicalUrl,
+          'https://zoom.us/j/12345678901',
+        );
         assert.equal(
           JSON.stringify(detail.data).includes('synthetic-secret'),
           false,
