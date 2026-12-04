@@ -147,7 +147,9 @@ export function createHtmlDocumentRenderer(
             escapeDocumentText(section.heading) +
             '</h2>' +
             section.paragraphs
-              .map((paragraph) => '<p>' + escapeDocumentText(paragraph) + '</p>')
+              .map(
+                (paragraph) => '<p>' + escapeDocumentText(paragraph) + '</p>',
+              )
               .join('') +
             (section.table ? renderTable(section.table) : '') +
             '</section>',
