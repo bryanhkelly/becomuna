@@ -4,9 +4,7 @@ import { ApiError } from '../src/foundation/errors.js';
 import { prepareResourceRegistration } from '../src/modules/resources/service.js';
 
 void test('resource registration uses the existing canonical recognizer', () => {
-  const resource = prepareResourceRegistration(
-    'https://zoom.us/j/12345678901',
-  );
+  const resource = prepareResourceRegistration('https://zoom.us/j/12345678901');
   assert.equal(resource.provider, 'zoom');
   assert.equal(resource.kind, 'meeting');
   assert.equal(resource.access, 'unknown');
