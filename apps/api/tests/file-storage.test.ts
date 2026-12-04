@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
-import {
-  createR2Storage,
-  type StoredObject,
-} from '../src/modules/files/storage.js';
+import { createR2Storage, type StoredObject } from '../src/modules/files/storage.js';
 
 const credentials = {
   accountId: 'a'.repeat(32),
@@ -58,7 +55,10 @@ test('rejects arbitrary paths, invalid metadata and excessive expiry', () => {
     { ...object, size: 101 * 1024 * 1024 },
     { ...object, sha256: 'invalid' },
   ]) {
-    assert.throws(() => storage.createUpload(invalid), /Invalid file declaration/);
+    assert.throws(
+      () => storage.createUpload(invalid),
+      /Invalid file declaration/,
+    );
   }
   assert.throws(() => storage.createDownload(object, 901), /lifetime/);
   assert.throws(() =>
@@ -86,8 +86,11 @@ test('verification streams the actual object and checks size and SHA-256', async
     credentials,
     async (input, options) => {
       assert.equal(options?.method, 'GET');
-      assert.equal(options.redirect, 'error');
-      assert.equal(new URL(String(input)).searchParams.get('X-Amz-SignedHeaders'), 'host');
+      assert.equal(options?.redirect, 'error');
+      assert.equal(
+        new URL(String(input)).searchParams.get('X-Amz-SignedHeaders'),
+        'host',
+      );
       return objectResponse(bytes);
     },
     clock,
