@@ -1885,7 +1885,7 @@ void test(
         const uma = await signIn('outsider');
         assert.equal(uma?.personId, IDS.uma);
       });
-      await test('Permanent ecosystem: scoped identity bootstrap and SDK publication', async () => {
+      await test('Permanent ecosystem: identity and SDK publication', async () => {
         const seed = fileURLToPath(
           new URL(
             '../../../../packages/database/schema/seed_synthetic_ecosystem.sql',
@@ -1896,7 +1896,9 @@ void test(
         psql(DATABASE, '', seed);
         const read = (sql: string) => psql(DATABASE, sql).trim();
         assert.equal(
-          read("SELECT count(*) FROM role_assignments WHERE id::text LIKE '10000007-%' AND valid_from='infinity'"),
+          read(
+            "SELECT count(*) FROM role_assignments WHERE id::text LIKE '10000007-%' AND valid_from='infinity'",
+          ),
           '8',
         );
         // Only the first identity is a disposable fixture prerequisite. All
@@ -1942,7 +1944,8 @@ void test(
           ['1008', '16', 'partner'],
         ] as const;
         for (const [suffix, organization, name] of people) {
-          const organizationId = `10000000-0000-4000-8000-0000000000${organization}`;
+          const organizationId =
+            `10000000-0000-4000-8000-0000000000${organization}`;
           const personId = `10000000-0000-4000-8000-00000000${suffix}`;
           const subject = `permanent-${name}`;
           await signIn('permanent-admin', organizationId);
@@ -1978,19 +1981,27 @@ void test(
         });
         assert.deepEqual(replay.data, published.data);
         assert.equal(
-          read("SELECT count(*) FROM programs WHERE title='Synthetic AI digital skills'"),
+          read(
+            "SELECT count(*) FROM programs WHERE title='Synthetic AI digital skills'",
+          ),
           '1',
         );
         assert.equal(
-          read("SELECT count(*) FROM role_assignments WHERE id::text LIKE '10000007-%' AND valid_from<=now() AND revoked_at IS NULL"),
+          read(
+            "SELECT count(*) FROM role_assignments WHERE id::text LIKE '10000007-%' AND valid_from<=now() AND revoked_at IS NULL",
+          ),
           '8',
         );
         assert.equal(
-          read("SELECT count(*) FROM auth_identities WHERE id::text LIKE '10000008-%'"),
+          read(
+            "SELECT count(*) FROM auth_identities WHERE id::text LIKE '10000008-%'",
+          ),
           '9',
         );
         assert.equal(
-          read("SELECT status FROM accounts WHERE id='10000003-0000-4000-8000-000000001010'"),
+          read(
+            "SELECT status FROM accounts WHERE id='10000003-0000-4000-8000-000000001010'",
+          ),
           'pending',
         );
       });
