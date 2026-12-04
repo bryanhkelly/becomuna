@@ -1,5 +1,5 @@
 import type { Sql } from '../../foundation/database.js';
-import type { LaunchScope, RequirementInput } from './contracts.js';
+import type { LaunchScope, RequirementInput, SiteMediaInput } from './contracts.js';
 
 export interface LaunchCommand extends LaunchScope {
   sessionId: string;
@@ -289,6 +289,7 @@ export function publishBrand(
     name: string;
     tokens: Record<string, unknown>;
     parentVersionId: string | null;
+    media?: SiteMediaInput[];
   },
   brandId: string,
   versionId: string,
@@ -299,16 +300,19 @@ export function publishBrand(
     revision: number;
     state: string;
   }>(
-    'SELECT * FROM becomuna_auth.ws06_publish_brand($1,$2,$3,$4,$5,$6,$7,$8)',
+    'SELECT * FROM becomuna_auth.ws06_publish_brand_with_media($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
     [
       input.sessionId,
       input.digest,
       input.organizationId,
+      input.operationId,
+      input.siteId,
       brandId,
       versionId,
       body.name,
       body.tokens,
       body.parentVersionId,
+      JSON.stringify(body.media ?? []),
     ],
   );
 }
@@ -354,10 +358,11 @@ export function createWebsiteRevision(
     templateVersionId: string;
     brandVersionId: string;
     content: Record<string, unknown>;
+    media?: SiteMediaInput[];
   },
 ) {
   return sql.query<{ id: string; revision: number; state: string }>(
-    'SELECT * FROM becomuna_auth.ws06_create_website_revision($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+    'SELECT * FROM becomuna_auth.ws06_create_website_revision_with_media($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
     [
       input.sessionId,
       input.digest,
@@ -369,6 +374,7 @@ export function createWebsiteRevision(
       body.templateVersionId,
       body.brandVersionId,
       body.content,
+      JSON.stringify(body.media ?? []),
     ],
   );
 }

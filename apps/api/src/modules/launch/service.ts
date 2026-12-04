@@ -15,7 +15,7 @@ import {
   digestCredential,
 } from '../../foundation/identity.js';
 import { decodeCursor, limitOf, pageOf } from '../../foundation/http.js';
-import type { LaunchScope, RequirementInput } from './contracts.js';
+import type { LaunchScope, RequirementInput, SiteMediaInput } from './contracts.js';
 import * as repository from './repository.js';
 
 function requireScope(principal: Principal, scope: LaunchScope) {
@@ -435,6 +435,7 @@ export function createLaunchService(database: Database) {
         name: string;
         tokens: Record<string, unknown>;
         parentVersionId: string | null;
+        media?: SiteMediaInput[];
         idempotencyKey: string;
       },
     ) {
@@ -531,6 +532,7 @@ export function createLaunchService(database: Database) {
         templateVersionId: string;
         brandVersionId: string;
         content: Record<string, unknown>;
+        media?: SiteMediaInput[];
         idempotencyKey: string;
       },
     ) {
