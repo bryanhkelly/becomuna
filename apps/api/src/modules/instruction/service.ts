@@ -99,8 +99,78 @@ function requireOperationScope(principal: Principal, permission: string) {
   };
 }
 
+function requirePlacementScope(
+  principal: Principal,
+  path: { organizationId: string; operationId: string },
+) {
+  requireCommandAttribution(principal);
+  requireWorkspaceSelection(principal);
+  if (
+    principal.workspace.state !== 'resolved' ||
+    !classInWorkspace(principal, {
+      organization_id: path.organizationId,
+      operation_id: path.operationId,
+    }) ||
+    !principal.workspace.capabilities.includes('manage_organization')
+  ) {
+    throw new ApiError(403, 'forbidden', 'Staff management is not authorized.');
+  }
+  return {
+    sessionId: principal.sessionId,
+    digest: principal.digest,
+    ...path,
+  };
+}
+
 export function createInstructionService(database: Database) {
   return {
+    placeOperationStaff(
+      credential: string,
+      path: { organizationId: string; operationId: string },
+      body: repository.ClassStaffInput,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requirePlacementScope(principal, path);
+          const result = await repository.placeOperationStaff(sql, scope, body);
+          return {
+            assignmentId: requireReceipt(result.rows[0]?.id, body.assignmentId),
+            operationId: path.operationId,
+          };
+        },
+      );
+    },
+    endOperationStaff(
+      credential: string,
+      path: {
+        organizationId: string;
+        operationId: string;
+        assignmentId: string;
+      },
+      body: { validTo: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requirePlacementScope(principal, path);
+          const result = await repository.endOperationStaff(
+            sql,
+            scope,
+            path.assignmentId,
+            body.validTo,
+          );
+          return {
+            assignmentId: requireReceipt(result.rows[0]?.id, path.assignmentId),
+            operationId: path.operationId,
+          };
+        },
+      );
+    },
     createSupervisionBlock(
       credential: string,
       body: { blockId: string; eventId: string; spaceId: string },

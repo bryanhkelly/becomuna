@@ -315,6 +315,46 @@ interface CommandScope {
   operationId: string;
 }
 
+export function placeOperationStaff(
+  sql: Sql,
+  scope: CommandScope,
+  input: ClassStaffInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.instruction_place_operation_staff($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id',
+    [
+      scope.sessionId,
+      scope.digest,
+      scope.organizationId,
+      scope.operationId,
+      input.assignmentId,
+      input.personId,
+      input.role,
+      input.validFrom,
+      input.validTo ?? null,
+    ],
+  );
+}
+
+export function endOperationStaff(
+  sql: Sql,
+  scope: CommandScope,
+  assignmentId: string,
+  validTo: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.instruction_end_operation_staff($1,$2,$3,$4,$5,$6) AS id',
+    [
+      scope.sessionId,
+      scope.digest,
+      scope.organizationId,
+      scope.operationId,
+      assignmentId,
+      validTo,
+    ],
+  );
+}
+
 export function assignClassStaff(
   sql: Sql,
   scope: CommandScope,

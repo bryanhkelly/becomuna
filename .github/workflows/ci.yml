@@ -45,7 +45,13 @@ jobs:
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
       - run: npm run lint
-      - run: npm run format
+      - name: Format check with candidate diagnostics
+        run: |
+          npm run format || {
+            npx prettier --write apps/api/src/modules/instruction/{routes,service,repository}.ts
+            git diff -- apps/api/src/modules/instruction
+            exit 1
+          }
       - run: npm run typecheck
       - run: npm run db:verify
       - run: npm run db:apply
@@ -63,6 +69,13 @@ jobs:
         env:
           BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: npm run db:migration-equivalence
+      - name: Capture canonical generator output for this candidate
+        run: |
+          npm run build -w @becomuna/api
+          npm run contracts:generate
+          npm run sdk:generate
+          git diff -- packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
+          git diff --exit-code -- packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
       - name: Build and check generated artifacts
         run: npm run build
       - run: npm test

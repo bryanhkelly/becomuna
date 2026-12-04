@@ -232,6 +232,131 @@ export function registerInstructionRoutes(
   database: Database,
 ): void {
   const service = createInstructionService(database);
+  app.post(
+    '/api/v1/organizations/:organizationId/operations/:operationId/staff-assignments',
+    {
+      schema: {
+        operationId: 'placeOperationStaff',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'operationId'],
+          properties: { organizationId: uuidSchema, operationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['assignmentId', 'personId', 'role', 'validFrom'],
+          properties: {
+            assignmentId: uuidSchema,
+            personId: uuidSchema,
+            role: {
+              type: 'string',
+              enum: [
+                'teacher',
+                'instructor',
+                'facilitator',
+                'tutor',
+                'assistant',
+                'grader',
+              ],
+            },
+            validFrom: { type: 'string', format: 'date-time' },
+            validTo: { type: 'string', format: 'date-time', nullable: true },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assignmentId', 'operationId'],
+            properties: { assignmentId: uuidSchema, operationId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const path = request.params as {
+        organizationId: string;
+        operationId: string;
+      };
+      return service.placeOperationStaff(
+        bearerCredential(request.headers.authorization),
+        path,
+        request.body as {
+          assignmentId: string;
+          personId: string;
+          role: string;
+          validFrom: string;
+          validTo?: string | null;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/organizations/:organizationId/operations/:operationId/staff-assignments/:assignmentId/end',
+    {
+      schema: {
+        operationId: 'endOperationStaffPlacement',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'operationId', 'assignmentId'],
+          properties: {
+            organizationId: uuidSchema,
+            operationId: uuidSchema,
+            assignmentId: uuidSchema,
+          },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['validTo'],
+          properties: { validTo: { type: 'string', format: 'date-time' } },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assignmentId', 'operationId'],
+            properties: { assignmentId: uuidSchema, operationId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const path = request.params as {
+        organizationId: string;
+        operationId: string;
+        assignmentId: string;
+      };
+      return service.endOperationStaff(
+        bearerCredential(request.headers.authorization),
+        path,
+        request.body as { validTo: string },
+      );
+    },
+  );
+
   app.get(
     '/api/v1/teaching-classes',
     {
