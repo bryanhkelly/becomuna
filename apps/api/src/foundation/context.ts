@@ -356,7 +356,10 @@ export function requireWorkspaceSelection(principal: Principal): void {
   }
 }
 
-export function requireOperationWorkspace(principal: Principal, operationId: string): void {
+export function requireOperationWorkspace(
+  principal: Principal,
+  operationId: string,
+): void {
   requireWorkspaceSelection(principal);
   if (!principal.workspace.operationIds.includes(operationId)) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
