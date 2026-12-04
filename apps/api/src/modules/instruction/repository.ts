@@ -91,32 +91,52 @@ export function schedule(
 }
 
 /** Restricted, session-attributed attendance revision; no direct table mutation. */
-export function recordAttendance(sql: Sql, input: {
-  sessionId: string;
-  digest: string;
-  participantId: string;
-  revisionId: string;
-  expectedHead: string | null;
-  state: string;
-}) {
+export function recordAttendance(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    participantId: string;
+    revisionId: string;
+    expectedHead: string | null;
+    state: string;
+  },
+) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.record_attendance($1,$2,$3,$4,$5,$6) AS id`,
-    [input.sessionId, input.digest, input.participantId, input.revisionId, input.expectedHead, input.state],
+    [
+      input.sessionId,
+      input.digest,
+      input.participantId,
+      input.revisionId,
+      input.expectedHead,
+      input.state,
+    ],
   );
 }
 
 /** Onsite evidence, not an official daily-attendance or custody decision. */
-export function recordPresence(sql: Sql, input: {
-  sessionId: string;
-  digest: string;
-  blockId: string;
-  enrollmentId: string;
-  presenceId: string;
-  depart: boolean;
-}) {
+export function recordPresence(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    blockId: string;
+    enrollmentId: string;
+    presenceId: string;
+    depart: boolean;
+  },
+) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.record_room_presence($1,$2,$3,$4,$5,$6) AS id`,
-    [input.sessionId, input.digest, input.blockId, input.enrollmentId, input.presenceId, input.depart],
+    [
+      input.sessionId,
+      input.digest,
+      input.blockId,
+      input.enrollmentId,
+      input.presenceId,
+      input.depart,
+    ],
   );
 }
 
@@ -143,14 +163,20 @@ export function supervision(sql: Sql, limit: number, after: string | null) {
 
 export function presenceState(sql: Sql, id: string) {
   return sql.query<{ id: string; departed_at: Date | null }>(
-    `SELECT id, departed_at FROM physical_presence WHERE id = $1`,
+    `SELECT id, departed_at
+     FROM becomuna_auth.instruction_presence_state($1)`,
     [id],
   );
 }
 
 export function openDelivery(
   sql: Sql,
-  input: { sessionId: string; digest: string; occurrenceId: string; runId: string },
+  input: {
+    sessionId: string;
+    digest: string;
+    occurrenceId: string;
+    runId: string;
+  },
 ) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.open_instructional_session($1, $2, $3, $4) AS id`,
@@ -160,28 +186,69 @@ export function openDelivery(
 
 export function finishDelivery(
   sql: Sql,
-  input: { sessionId: string; digest: string; runId: string; eventId: string; requestId: string },
+  input: {
+    sessionId: string;
+    digest: string;
+    runId: string;
+    eventId: string;
+    requestId: string;
+  },
 ) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.finish_instructional_session($1, $2, $3, $4, $5) AS id`,
-    [input.sessionId, input.digest, input.runId, input.eventId, input.requestId],
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.eventId,
+      input.requestId,
+    ],
   );
 }
 
 export function acceptHandoff(
   sql: Sql,
-  input: { sessionId: string; digest: string; blockId: string; outgoingId: string; incomingId: string; newPrimaryId: string; eventId: string; requestId: string; reason: string },
+  input: {
+    sessionId: string;
+    digest: string;
+    blockId: string;
+    outgoingId: string;
+    incomingId: string;
+    newPrimaryId: string;
+    eventId: string;
+    requestId: string;
+    reason: string;
+  },
 ) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.accept_room_handoff($1, $2, $3, $4, $5, $6, $7, $8, $9) AS id`,
-    [input.sessionId, input.digest, input.blockId, input.outgoingId, input.incomingId, input.newPrimaryId, input.eventId, input.requestId, input.reason],
+    [
+      input.sessionId,
+      input.digest,
+      input.blockId,
+      input.outgoingId,
+      input.incomingId,
+      input.newPrimaryId,
+      input.eventId,
+      input.requestId,
+      input.reason,
+    ],
   );
 }
 
 // These narrow projections are supplied by the WS-00 forward integration.
 // Do not fall back to an unrestricted table query when they are unavailable.
-export function deliveryScope(sql: Sql, occurrenceId: string, runId: string | null) {
-  return sql.query<{ class_id: string; organization_id: string; operation_id: string; site_id: string | null }>(
+export function deliveryScope(
+  sql: Sql,
+  occurrenceId: string,
+  runId: string | null,
+) {
+  return sql.query<{
+    class_id: string;
+    organization_id: string;
+    operation_id: string;
+    site_id: string | null;
+  }>(
     `SELECT class_id, organization_id, operation_id, site_id
        FROM becomuna_auth.instruction_delivery_scope($1, $2)`,
     [occurrenceId, runId],
@@ -189,7 +256,11 @@ export function deliveryScope(sql: Sql, occurrenceId: string, runId: string | nu
 }
 
 export function supervisionScope(sql: Sql, blockId: string) {
-  return sql.query<{ organization_id: string; operation_id: string; site_id: string }>(
+  return sql.query<{
+    organization_id: string;
+    operation_id: string;
+    site_id: string;
+  }>(
     `SELECT organization_id, operation_id, site_id
        FROM becomuna_auth.instruction_supervision_scope($1)`,
     [blockId],
@@ -231,9 +302,16 @@ export function assignClassStaff(
        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
      ) AS id`,
     [
-      scope.sessionId, scope.digest, classId, input.personId,
-      input.assignmentId, input.role, input.validFrom, input.validTo ?? null,
-      scope.organizationId, scope.operationId,
+      scope.sessionId,
+      scope.digest,
+      classId,
+      input.personId,
+      input.assignmentId,
+      input.role,
+      input.validFrom,
+      input.validTo ?? null,
+      scope.organizationId,
+      scope.operationId,
     ],
   );
 }
@@ -249,9 +327,17 @@ export function scheduleOccurrence(
        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11
      ) AS id`,
     [
-      scope.sessionId, scope.digest, classId, input.occurrenceId,
-      input.eventId, input.calendarId, input.title, input.startsAt,
-      input.endsAt, scope.organizationId, scope.operationId,
+      scope.sessionId,
+      scope.digest,
+      classId,
+      input.occurrenceId,
+      input.eventId,
+      input.calendarId,
+      input.title,
+      input.startsAt,
+      input.endsAt,
+      scope.organizationId,
+      scope.operationId,
     ],
   );
 }
@@ -268,8 +354,14 @@ export function reserveRoom(
        $1,$2,$3,$4,$5,$6,$7,$8
      ) AS id`,
     [
-      scope.sessionId, scope.digest, occurrenceId, input.spaceId,
-      input.reservationId, scope.organizationId, scope.operationId, siteId,
+      scope.sessionId,
+      scope.digest,
+      occurrenceId,
+      input.spaceId,
+      input.reservationId,
+      scope.organizationId,
+      scope.operationId,
+      siteId,
     ],
   );
 }
@@ -304,5 +396,335 @@ export function changeOccurrence(
       input.endsAt ?? null,
       cancel,
     ],
+  );
+}
+
+export function createSupervisionBlock(
+  sql: Sql,
+  scope: CommandScope,
+  input: {
+    blockId: string;
+    eventId: string;
+    spaceId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_create_supervision_block(
+       $1,$2,$3,$4,$5,$6,$7
+     ) AS id`,
+    [
+      scope.sessionId,
+      scope.digest,
+      input.blockId,
+      input.eventId,
+      input.spaceId,
+      scope.organizationId,
+      scope.operationId,
+    ],
+  );
+}
+
+export function assignSupervisionStaff(
+  sql: Sql,
+  scope: CommandScope,
+  blockId: string,
+  input: {
+    assignmentId: string;
+    personId: string;
+    supervisionStaffId: string;
+    role: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_assign_supervision_staff(
+       $1,$2,$3,$4,$5,$6,$7
+     ) AS id`,
+    [
+      scope.sessionId,
+      scope.digest,
+      blockId,
+      input.assignmentId,
+      input.personId,
+      input.supervisionStaffId,
+      input.role,
+    ],
+  );
+}
+
+export function recordSupervisionDuty(
+  sql: Sql,
+  supervisionStaffId: string,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    requestId: string;
+    action: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_record_supervision_duty(
+       $1,$2,$3,$4,$5,$6
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      supervisionStaffId,
+      input.eventId,
+      input.requestId,
+      input.action,
+    ],
+  );
+}
+
+export function releaseActivity(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    runId: string;
+    releaseId: string;
+    sessionActivityId?: string | null;
+    eventId: string;
+    requestId: string;
+    prompt: unknown;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_release_activity(
+       $1,$2,$3,$4,$5,$6,$7,$8::jsonb
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.releaseId,
+      input.sessionActivityId ?? null,
+      input.eventId,
+      input.requestId,
+      JSON.stringify(input.prompt),
+    ],
+  );
+}
+
+export function recordActivityResponse(
+  sql: Sql,
+  releaseId: string,
+  input: {
+    sessionId: string;
+    digest: string;
+    participantId: string;
+    responseId: string;
+    submissionId: string;
+    response: unknown;
+    assisted: boolean;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_record_activity_response(
+       $1,$2,$3,$4,$5,$6,$7::jsonb,$8
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      releaseId,
+      input.participantId,
+      input.responseId,
+      input.submissionId,
+      JSON.stringify(input.response),
+      input.assisted,
+    ],
+  );
+}
+
+export function recordParticipation(
+  sql: Sql,
+  runId: string,
+  participantId: string,
+  input: {
+    sessionId: string;
+    digest: string;
+    evidenceId: string;
+    kind: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_record_participation(
+       $1,$2,$3,$4,$5,$6
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      runId,
+      participantId,
+      input.evidenceId,
+      input.kind,
+    ],
+  );
+}
+
+export function registerDevice(
+  sql: Sql,
+  scope: CommandScope & { siteId: string },
+  input: {
+    deviceId: string;
+    deviceDigest: string;
+    label: string;
+    category: string;
+    managed: boolean;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_register_device(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+     ) AS id`,
+    [
+      scope.sessionId,
+      scope.digest,
+      input.deviceId,
+      scope.siteId,
+      scope.operationId,
+      scope.organizationId,
+      input.deviceDigest,
+      input.label,
+      input.category,
+      input.managed,
+    ],
+  );
+}
+
+export function setPairing(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    runId: string;
+    pairingDigest: string;
+    ttlSeconds: number;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_set_pairing($1,$2,$3,$4,$5) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.pairingDigest,
+      input.ttlSeconds,
+    ],
+  );
+}
+
+export function pairDevice(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    runId: string;
+    participantId: string;
+    connectionId: string;
+    clientId: string;
+    deviceId: string;
+    pairingDigest: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_pair_device(
+       $1,$2,$3,$4,$5,$6,$7,$8
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.participantId,
+      input.connectionId,
+      input.clientId,
+      input.deviceId,
+      input.pairingDigest,
+    ],
+  );
+}
+
+export function disconnectDevice(
+  sql: Sql,
+  input: { sessionId: string; digest: string; connectionId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_disconnect_device($1,$2,$3) AS id`,
+    [input.sessionId, input.digest, input.connectionId],
+  );
+}
+
+export function checkoutPresence(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    presenceId: string;
+    collectorId: string;
+    authorizationId: string;
+    eventId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_checkout_presence(
+       $1,$2,$3,$4,$5,$6
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.presenceId,
+      input.collectorId,
+      input.authorizationId,
+      input.eventId,
+    ],
+  );
+}
+
+export interface SessionParticipantRow extends QueryResultRow {
+  participant_id: string;
+  enrollment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+}
+
+export function sessionParticipants(
+  sql: Sql,
+  occurrenceId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SessionParticipantRow>(
+    `SELECT participant_id,enrollment_id,person_id,given_name,family_name
+     FROM becomuna_auth.instruction_session_participants($1,$2,$3)`,
+    [occurrenceId, limit, after],
+  );
+}
+
+export interface FacilitatedSessionRow extends QueryResultRow {
+  session_id: string;
+  class_id: string;
+  run_id: string | null;
+  state: string;
+  title: string;
+  starts_at: Date;
+  ends_at: Date;
+  actual_start: Date | null;
+  actual_end: Date | null;
+  operation_id: string;
+  site_id: string | null;
+}
+
+export function facilitatedSessions(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<FacilitatedSessionRow>(
+    `SELECT session_id,class_id,run_id,state,title,starts_at,ends_at,
+            actual_start,actual_end,operation_id,site_id
+    FROM becomuna_auth.my_facilitated_sessions($1,$2)`,
+    [limit, after],
   );
 }

@@ -13,6 +13,8 @@
 - Accepted WS-01 revision: main `559c0917da6f4d11f5f1c7c973b44dbadf4c13bd`
 - Primary ledger through `0009-programs-permissions` at WS-02 acceptance; see [provenance](../PROVENANCE.md).
 - Current migration numbering: [manifest](../schema/migrations/manifest.json) and [WS-00 integration record](../../../docs/api/workstreams/WS-00.md). At WS-02 acceptance the next id is `0010`.
+- WS-03 proposes `0010-instruction-delivery`; its isolated migration and HTTP
+  readback are complete, but primary advancement remains with WS-00.
 
 ## Runtime boundary
 
@@ -51,6 +53,19 @@ receive table grants or `BYPASSRLS`.
 | Submit fixed assessment | `becomuna_auth.submit_fixed_assessment` | learner attempt | attempt |
 | Issue transcript | `becomuna_auth.issue_transcript` | registrar academic-record authority | issuance/prior |
 
+WS-03 `0010-instruction-delivery` restricted commands:
+
+| Stable verb | Function | Required context | Idempotency |
+| --- | --- | --- | --- |
+| Assign/schedule/reschedule Class instruction | `instruction_assign_class_staff`, `instruction_schedule_occurrence`, `instruction_change_occurrence` | operation `write_catalog`, valid placement and expected timestamps | assignment/occurrence/event IDs |
+| Reserve room | `instruction_reserve_room` | operation/site `write_catalog`, active capacity and no overlap | reservation ID |
+| Create and staff supervision | `instruction_create_supervision_block`, `instruction_assign_supervision_staff` | operation `manage_supervision`, confirmed room, current eligible staffing decision | block/supervision-staff IDs |
+| Record supervision duty | `instruction_record_supervision_duty` | self-attributed active assignment and current eligibility | duty event/request IDs |
+| Release activity and record participation | `instruction_release_activity`, `instruction_record_activity_response`, `instruction_record_participation` | assigned session staff or the authenticated participant as applicable | release/response/evidence and request IDs |
+| Register/pair/cleanup device | `instruction_register_device`, `instruction_set_pairing`, `instruction_pair_device`, `instruction_disconnect_device` | scoped device administrator or participant, effective site policy and expiring digest token | device/connection/run IDs |
+| Authorize pickup | `instruction_checkout_presence` | checked-in primary, canonical pickup authorization, guardian authority and no custody hold | pickup event ID |
+| Project session/delivery scope | `instruction_delivery_scope`, `instruction_supervision_scope`, `instruction_session_participants`, `my_facilitated_sessions` | actor's current assignment/enrollment and selected workspace | read-only |
+
 Organization and access commands, added by `0004-identity-organizations`:
 
 | Stable verb | Function | Required context | Idempotency |
@@ -78,6 +93,7 @@ credentials, HTTP idempotency headers, notifications and external payment/provid
 Current projections:
 
 `my_classes`, `class_schedule`, `my_assignments`, `my_gradebook`, `my_participation`,
+`my_supervision`, `my_facilitated_sessions`, `instruction_session_participants`,
 `my_benefit_balance`, `my_teaching_classes`, `class_roster`, `my_conferences`,
 `my_dependents`, `my_supervision`, `my_invoices`, `my_entitlements`, and
 `becomuna_auth.invoice_balance`.

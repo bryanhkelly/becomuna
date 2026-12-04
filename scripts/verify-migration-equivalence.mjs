@@ -112,7 +112,8 @@ if (
   !first.includes('applied 0006-programs-enrollment') ||
   !first.includes('applied 0007-programs-integrity') ||
   !first.includes('applied 0008-programs-contracts') ||
-  !first.includes('applied 0009-programs-permissions')
+  !first.includes('applied 0009-programs-permissions') ||
+  !first.includes('applied 0010-instruction-delivery')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -126,7 +127,8 @@ if (
   !second.includes('skipped 0006-programs-enrollment') ||
   !second.includes('skipped 0007-programs-integrity') ||
   !second.includes('skipped 0008-programs-contracts') ||
-  !second.includes('skipped 0009-programs-permissions')
+  !second.includes('skipped 0009-programs-permissions') ||
+  !second.includes('skipped 0010-instruction-delivery')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -174,7 +176,8 @@ if (
   !upgrade.includes('applied 0006-programs-enrollment') ||
   !upgrade.includes('applied 0007-programs-integrity') ||
   !upgrade.includes('applied 0008-programs-contracts') ||
-  !upgrade.includes('applied 0009-programs-permissions')
+  !upgrade.includes('applied 0009-programs-permissions') ||
+  !upgrade.includes('applied 0010-instruction-delivery')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
