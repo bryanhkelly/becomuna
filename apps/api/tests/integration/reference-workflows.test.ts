@@ -965,7 +965,10 @@ void test(
         );
         assert.ok(publishedSeries);
         assert.equal(field(publishedSeries, 'state'), 'published');
-        assert.equal(field(publishedSeries, 'operationId'), IDS.harborOperation);
+        assert.equal(
+          field(publishedSeries, 'operationId'),
+          IDS.harborOperation,
+        );
 
         await signIn('guardian-a');
         const discovered = await client.GET('/api/v1/conference-slots', {
@@ -1229,7 +1232,10 @@ void test(
         });
         assert.equal(placement.response.status, 200);
         assert.deepEqual(placement.data, {
-          academicPlacementId: field(placement.data ?? {}, 'academicPlacementId'),
+          academicPlacementId: field(
+            placement.data ?? {},
+            'academicPlacementId',
+          ),
           studentRecordId,
         });
 
@@ -1402,7 +1408,10 @@ void test(
         });
         assert.equal(graduation.response.status, 200);
         assert.deepEqual(graduation.data, {
-          graduationDecisionId: field(graduation.data ?? {}, 'graduationDecisionId'),
+          graduationDecisionId: field(
+            graduation.data ?? {},
+            'graduationDecisionId',
+          ),
           decision: 'approved',
           isCurrent: true,
         });
