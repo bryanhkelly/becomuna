@@ -26,6 +26,10 @@ import { createIdentityService } from './modules/identity/service.js';
 import { registerOrganizationRoutes } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
+import { registerFileUploadRoutes } from './modules/files/routes.js';
+import { loadFileStorage } from './modules/files/configuration.js';
+import type { FileScanner } from './modules/files/quarantine.js';
+import type { createR2Storage } from './modules/files/storage.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
@@ -75,6 +79,8 @@ const errorSchema = {
 export interface AppOverrides {
   database?: Database;
   verifier?: IdentityVerifier;
+  fileStorage?: ReturnType<typeof createR2Storage>;
+  fileScanner?: FileScanner;
 }
 
 export async function createApp(
@@ -175,6 +181,10 @@ export async function createApp(
           description: 'Assignments, submissions and released grades',
         },
         { name: 'Conferences', description: 'Authorized conference booking' },
+        {
+          name: 'Files',
+          description: 'Private file lifecycle and scoped resources',
+        },
         {
           name: 'Commerce',
           description:
@@ -325,6 +335,12 @@ export async function createApp(
   registerOrganizationRoutes(app, database, verifier);
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
+  registerFileUploadRoutes(
+    app,
+    database,
+    overrides.fileStorage ?? loadFileStorage(),
+    overrides.fileScanner,
+  );
   registerConferenceRoutes(app, database);
   registerSisRoutes(app, database);
   registerWorkspaceRoutes(app, database);

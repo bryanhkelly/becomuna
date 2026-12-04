@@ -120,7 +120,10 @@ if (
   !first.includes('applied 0014-instruction-delivery') ||
   !first.includes('applied 0015-ws06-launch') ||
   !first.includes('applied 0016-phase02-closure') ||
-  !first.includes('applied 0017-claim-consent-bind')
+  !first.includes('applied 0017-claim-consent-bind') ||
+  !first.includes('applied 0018-integrity-closure') ||
+  !first.includes('applied 0019-funding-index-alignment') ||
+  !first.includes('applied 0020-file-platform')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -142,7 +145,10 @@ if (
   !second.includes('skipped 0014-instruction-delivery') ||
   !second.includes('skipped 0015-ws06-launch') ||
   !second.includes('skipped 0016-phase02-closure') ||
-  !second.includes('skipped 0017-claim-consent-bind')
+  !second.includes('skipped 0017-claim-consent-bind') ||
+  !second.includes('skipped 0018-integrity-closure') ||
+  !second.includes('skipped 0019-funding-index-alignment') ||
+  !second.includes('skipped 0020-file-platform')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -198,7 +204,10 @@ if (
   !upgrade.includes('applied 0014-instruction-delivery') ||
   !upgrade.includes('applied 0015-ws06-launch') ||
   !upgrade.includes('applied 0016-phase02-closure') ||
-  !upgrade.includes('applied 0017-claim-consent-bind')
+  !upgrade.includes('applied 0017-claim-consent-bind') ||
+  !upgrade.includes('applied 0018-integrity-closure') ||
+  !upgrade.includes('applied 0019-funding-index-alignment') ||
+  !upgrade.includes('applied 0020-file-platform')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
@@ -207,6 +216,26 @@ if (
 
 recreate(compiled);
 psql(compiled, ['-f', schema]);
+
+const fileCatalog = (name) =>
+  psql(name, [
+    '-At',
+    '-c',
+    `SELECT table_name || ':' || column_name || ':' || data_type || ':' || is_nullable
+     FROM information_schema.columns
+     WHERE table_schema='public'
+       AND table_name IN ('file_upload_intents','assignment_revision_assets')
+     ORDER BY table_name, ordinal_position`,
+  ]).trim();
+const fileBaseline = fileCatalog(fresh);
+if (
+  !fileBaseline.includes('file_upload_intents:id:uuid:NO') ||
+  !fileBaseline.includes('assignment_revision_assets:revision_id:uuid:NO') ||
+  fileBaseline !== fileCatalog(upgraded) ||
+  fileBaseline !== fileCatalog(compiled)
+) {
+  throw new Error('Fresh, upgraded and compiled file platform columns differ.');
+}
 
 const freshCatalog = catalog(fresh);
 const upgradeCatalog = catalog(upgraded);

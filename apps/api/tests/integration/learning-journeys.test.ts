@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -10,6 +11,7 @@ import {
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { createR2Storage } from '../../src/modules/files/storage.js';
 
 const DATABASE = 'becomuna_test_ws04_api';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -236,6 +238,26 @@ void test(
           return url.toString();
         })()
       : `postgresql://becomuna_api_runtime:${PASSWORD}@${new URL(adminUrl).hostname}:${new URL(adminUrl).port || '5432'}/${DATABASE}`;
+    const fileBytes = Buffer.from('PLAT-03 controlled provider fixture');
+    const fileDigest = createHash('sha256').update(fileBytes).digest('hex');
+    const fileStorage = createR2Storage(
+      {
+        accountId: 'a'.repeat(32),
+        bucket: 'test-private',
+        accessKeyId: 'test-key',
+        secretAccessKey: 'test-secret',
+        namespace: 'isolated-test',
+      },
+      () =>
+        Promise.resolve(
+          new Response(new Uint8Array(fileBytes), {
+            headers: {
+              'Content-Length': String(fileBytes.length),
+              'Content-Type': 'application/pdf',
+            },
+          }),
+        ),
+    );
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -249,6 +271,18 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
+      {
+        fileStorage,
+        fileScanner: {
+          scan: (object) =>
+            Promise.resolve({
+              provider: 'fixture-scanner',
+              reference: 'fixture-receipt',
+              sha256: object.sha256,
+              verdict: 'clean',
+            }),
+        },
+      },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const address = app.server.address();
@@ -287,6 +321,45 @@ void test(
       organization = organizationId;
     };
 
+    const uploadFile = async (
+      idempotencyKey: string,
+      purpose: { assignmentRevisionId: string } | { recipientId: string },
+    ) => {
+      const body = {
+        operationId: IDS.operation,
+        contentType: 'application/pdf',
+        size: fileBytes.length,
+        sha256: fileDigest,
+        idempotencyKey,
+        ...purpose,
+      };
+      const begun = await client.POST('/api/v1/files/uploads', { body });
+      assert.equal(begun.response.status, 200, JSON.stringify(begun.error));
+      const uploadId = text(begun.data ?? {}, 'uploadId');
+      assert.ok(begun.data?.upload);
+      const replay = await client.POST('/api/v1/files/uploads', { body });
+      assert.equal(replay.data?.uploadId, uploadId);
+      const params = { path: { operationId: IDS.operation, uploadId } };
+      const completed = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+        { params },
+      );
+      assert.equal(completed.response.status, 200);
+      assert.equal(completed.data?.state, 'verified');
+      assert.equal(completed.data?.assetId, null);
+      const activated = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+        { params },
+      );
+      assert.equal(
+        activated.response.status,
+        200,
+        JSON.stringify(activated.error),
+      );
+      assert.equal(activated.data?.assetId, uploadId);
+      return uploadId;
+    };
+
     try {
       await signIn('teacher-a', IDS.harbor);
       const created = await client.POST(
@@ -312,6 +385,28 @@ void test(
         },
       });
       assert.equal(edited.response.status, 200);
+      // PLAT-03 authenticated SDK attachment journey with persisted readback.
+      const teacherUploadId = await uploadFile('ws04-teacher-upload', {
+        assignmentRevisionId: revisionId,
+      });
+      const assignmentFileParams = {
+        path: { classId: IDS.classId, assignmentId },
+      };
+      const attached = await client.PUT(
+        '/api/v1/classes/{classId}/assignments/{assignmentId}/files',
+        {
+          params: assignmentFileParams,
+          body: {
+            revisionId,
+            expectedAssetIds: [],
+            uploadIds: [teacherUploadId],
+          },
+        },
+      );
+      assert.equal(attached.response.status, 200);
+      assert.deepEqual(attached.data?.items, [
+        { assetId: teacherUploadId, position: 1 },
+      ]);
       const published = await client.POST(
         '/api/v1/assignments/{assignmentId}/publish',
         {
@@ -327,6 +422,19 @@ void test(
       assert.equal(published.response.status, 200);
 
       await signIn('learner-a');
+      const resources = await client.GET(
+        '/api/v1/classes/{classId}/assignments/{assignmentId}/files',
+        { params: assignmentFileParams },
+      );
+      assert.equal(resources.response.status, 200);
+      assert.deepEqual(resources.data?.items, [
+        {
+          assetId: teacherUploadId,
+          position: 1,
+          contentType: 'application/pdf',
+          size: fileBytes.length,
+        },
+      ]);
       const curriculum = await client.GET(
         '/api/v1/classes/{classId}/curriculum/activities',
         { params: { path: { classId: IDS.classId } } },
@@ -421,12 +529,16 @@ void test(
       );
       assert.equal(submitted.response.status, 201);
       const firstSubmissionId = text(submitted.data ?? {}, 'submissionId');
+      const learnerUploadId = await uploadFile('ws04-learner-upload', {
+        recipientId: text(submitted.data ?? {}, 'recipientId'),
+      });
       const resubmitted = await client.POST(
         '/api/v1/assignments/{assignmentId}/submissions',
         {
           params: { path: { assignmentId } },
           body: {
             response: { text: 'A revised paragraph.' },
+            uploadIds: [learnerUploadId],
             idempotencyKey: 'ws04-submit-02',
           },
         },
@@ -445,6 +557,33 @@ void test(
         (row) => text(row, 'id') === submissionId,
       );
       assert.ok(visible);
+      const submissionRevisionId = text(resubmitted.data ?? {}, 'revisionId');
+      const download = await client.POST(
+        '/api/v1/classes/{classId}/submission-revisions/{revisionId}/files/{assetId}/download',
+        {
+          params: {
+            path: {
+              classId: IDS.classId,
+              revisionId: submissionRevisionId,
+              assetId: learnerUploadId,
+            },
+          },
+        },
+      );
+      assert.equal(download.response.status, 200);
+      assert.equal(download.data?.assetId, learnerUploadId);
+      const persistedFiles = psql(
+        DATABASE,
+        `SELECT
+          (SELECT count(*) FROM file_upload_intents
+            WHERE id IN ('${teacherUploadId}','${learnerUploadId}')
+              AND state='verified' AND activated_asset_id=id),
+          (SELECT count(*) FROM assignment_revision_assets
+            WHERE revision_id='${revisionId}' AND asset_id='${teacherUploadId}'),
+          (SELECT count(*) FROM submission_assets
+            WHERE revision_id='${submissionRevisionId}' AND asset_id='${learnerUploadId}')`,
+      ).trim();
+      assert.equal(persistedFiles, '2|1|1');
       const grade = await client.POST(
         '/api/v1/submissions/{submissionId}/grades',
         {

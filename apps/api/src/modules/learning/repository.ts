@@ -710,10 +710,13 @@ export function submit(
     submissionId: string;
     revisionId: string;
     response: unknown;
+    uploadIds: string[];
   },
 ) {
   return sql.query<{ id: string }>(
-    `SELECT becomuna_auth.submit_assignment($1, $2, $3, $4, $5, $6::jsonb) AS id`,
+    `SELECT becomuna_auth.submit_assignment_with_files(
+       $1, $2, $3, $4, $5, $6::jsonb, $7::uuid[]
+     ) AS id`,
     [
       input.sessionId,
       input.digest,
@@ -721,6 +724,7 @@ export function submit(
       input.submissionId,
       input.revisionId,
       JSON.stringify(input.response),
+      input.uploadIds,
     ],
   );
 }

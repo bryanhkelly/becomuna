@@ -80,6 +80,13 @@ PROTECTED = {
     "verified_learning_time",
 }
 EXPECTED_TRIGGERS = {
+    ("activity_assets", "file_private_activity_asset"),
+    ("asset_rights_grants", "file_private_rights_grant"),
+    ("assets", "file_private_key_guard"),
+    ("assignment_revision_assets", "file_private_assignment_asset"),
+    ("brand_assets", "file_private_brand_asset"),
+    ("document_versions", "file_private_document_asset"),
+    ("website_revision_assets", "file_private_website_asset"),
     ("purchase_fulfillments", "purchase_fulfillments_quantity"),
     ("learner_benefit_entries", "learner_benefit_entries_balance"),
     ("learner_benefit_entries", "learner_benefit_entries_immutable"),

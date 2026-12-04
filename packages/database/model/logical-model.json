@@ -32175,6 +32175,259 @@
           "decision_id"
         ]
       ]
+    },
+    "file_upload_intents": {
+      "domain": "07 Shared infrastructure",
+      "meaning": "Private immutable upload declarations, integrity verification, clearance and cleanup evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "actor_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "recipient_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assignment_recipients.id"
+        },
+        {
+          "name": "assignment_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assignment_revisions.id"
+        },
+        {
+          "name": "content_type",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "byte_size",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "sha256",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'pending'::text"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "verified_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "cancelled_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "cleanup_claim_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "cleanup_claim_expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "cleanup_confirmed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "activated_asset_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assets.id"
+        },
+        {
+          "name": "scan_provider",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "scan_reference",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "activated_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [],
+      "unique": [
+        [
+          "activated_asset_id"
+        ]
+      ],
+      "index_candidates": [
+        "organization_id",
+        "operation_id",
+        "actor_id",
+        "recipient_id",
+        "assignment_revision_id",
+        "expires_at"
+      ],
+      "verbs": "Restricted domain commands only.",
+      "history": "Stable identity; retain immutable evidence and terminal cleanup confirmation.",
+      "security": "Deny direct application access; scoped security-definer commands only.",
+      "structured_constraints": [
+        {
+          "name": "file_upload_intents_purpose_check",
+          "kind": "check",
+          "expression": "num_nonnulls(recipient_id,assignment_revision_id)<=1"
+        },
+        {
+          "name": "file_upload_intents_content_type_check",
+          "kind": "check",
+          "expression": "length(content_type) <= 127 AND content_type ~ '^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$'"
+        },
+        {
+          "name": "file_upload_intents_byte_size_check",
+          "kind": "check",
+          "expression": "byte_size BETWEEN 1 AND 104857600"
+        },
+        {
+          "name": "file_upload_intents_sha256_check",
+          "kind": "check",
+          "expression": "sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        {
+          "name": "file_upload_intents_state_check",
+          "kind": "check",
+          "expression": "state IN ('pending','verified','cancelled')"
+        },
+        {
+          "name": "file_upload_intents_claim_pair_check",
+          "kind": "check",
+          "expression": "(cleanup_claim_id IS NULL) = (cleanup_claim_expires_at IS NULL)"
+        },
+        {
+          "name": "file_upload_intents_claim_terminal_check",
+          "kind": "check",
+          "expression": "cleanup_claim_id IS NULL OR state='cancelled'"
+        },
+        {
+          "name": "file_upload_intents_cleanup_terminal_check",
+          "kind": "check",
+          "expression": "cleanup_confirmed_at IS NULL OR state='cancelled'"
+        },
+        {
+          "name": "file_upload_intents_activation_check",
+          "kind": "check",
+          "expression": "(activated_asset_id IS NULL AND scan_provider IS NULL AND scan_reference IS NULL AND activated_at IS NULL) OR (activated_asset_id IS NOT NULL AND activated_asset_id=id AND scan_provider IS NOT NULL AND scan_reference IS NOT NULL AND activated_at IS NOT NULL AND state='verified')"
+        },
+        {
+          "name": "file_upload_intents_verified_check",
+          "kind": "check",
+          "expression": "(state = 'verified') = (verified_at IS NOT NULL)"
+        },
+        {
+          "name": "file_upload_intents_cancelled_check",
+          "kind": "check",
+          "expression": "(state = 'cancelled') = (cancelled_at IS NOT NULL)"
+        }
+      ]
+    },
+    "assignment_revision_assets": {
+      "domain": "03 LMS and participation",
+      "meaning": "Ordered instructional assets pinned to an assignment revision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assignment_revisions.id"
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "unique": [
+        [
+          "revision_id",
+          "asset_id"
+        ],
+        [
+          "revision_id",
+          "position"
+        ]
+      ],
+      "index_candidates": [
+        "asset_id"
+      ],
+      "verbs": "Restricted domain commands only.",
+      "history": "Stable identity; retain immutable evidence and terminal cleanup confirmation.",
+      "security": "Deny direct application access; scoped security-definer commands only.",
+      "structured_constraints": [
+        {
+          "name": "assignment_revision_assets_position_check",
+          "kind": "check",
+          "expression": "position BETWEEN 1 AND 20"
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -32599,6 +32852,8 @@
     "funding_cost_groups": "module",
     "funding_cost_reservations": "module",
     "daily_attendance_presence_pins": "module",
-    "supervision_duty_eligibility_pins": "module"
+    "supervision_duty_eligibility_pins": "module",
+    "file_upload_intents": "module",
+    "assignment_revision_assets": "module"
   }
 }

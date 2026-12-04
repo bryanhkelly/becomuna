@@ -1,0 +1,572 @@
+import type { QueryResultRow } from 'pg';
+import {
+  classInWorkspace,
+  type Principal,
+  requireCommandAttribution,
+  requireOperationWorkspace,
+  requireTeacherWorkspace,
+  withPrincipal,
+} from '../../foundation/context.js';
+import type { Database } from '../../foundation/database.js';
+import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
+import { deterministicId } from '../../foundation/identity.js';
+import { requireCleanObject, type FileScanner } from './quarantine.js';
+import type { createR2Storage, StoredObject } from './storage.js';
+
+interface IntentRow extends QueryResultRow {
+  id: string;
+  organization_id: string;
+  operation_id: string;
+  content_type: string;
+  byte_size: number;
+  sha256: string;
+  state: 'pending' | 'verified' | 'cancelled';
+  expires_at: Date;
+  activated_asset_id: string | null;
+  recipient_id: string | null;
+  assignment_revision_id: string | null;
+}
+
+interface BeginUpload {
+  operationId: string;
+  contentType: string;
+  size: number;
+  sha256: string;
+  idempotencyKey: string;
+  recipientId?: string;
+  assignmentRevisionId?: string;
+}
+
+type Storage = ReturnType<typeof createR2Storage>;
+type UploadFile = Omit<BeginUpload, 'operationId'>;
+
+function requireUploadWorkspace(
+  principal: Principal,
+  operationId: string,
+  row: IntentRow,
+): void {
+  if (row.operation_id !== operationId.toLowerCase()) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  if (!row.recipient_id && !row.assignment_revision_id) {
+    requireOperationWorkspace(principal, row.operation_id);
+    return;
+  }
+  if (!classInWorkspace(principal, row)) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+}
+
+function object(row: IntentRow): StoredObject {
+  return {
+    organizationId: row.organization_id,
+    assetId: row.id,
+    contentType: row.content_type,
+    size: row.byte_size,
+    sha256: row.sha256,
+  };
+}
+
+function receipt(row: IntentRow) {
+  return {
+    uploadId: row.id,
+    operationId: row.operation_id,
+    state:
+      row.state === 'pending' && row.expires_at.getTime() <= Date.now()
+        ? 'expired'
+        : row.state,
+    expiresAt: row.expires_at.toISOString(),
+    assetId: row.activated_asset_id ?? null,
+  };
+}
+
+/**
+ * Initial curriculum consumer. No asset becomes available for distribution
+ * until a separate authorized quarantine decision activates the verified bytes.
+ * Storage calls deliberately run outside database transactions.
+ */
+export function createFileUploadService(
+  database: Database,
+  storage: Storage | undefined,
+  scanner?: FileScanner,
+) {
+  function requireStorage(): Storage {
+    if (!storage) {
+      throw new ApiError(503, 'unavailable', 'Private storage is unavailable.');
+    }
+    return storage;
+  }
+
+  function inspect(credential: string, operationId: string, uploadId: string) {
+    return withPrincipal(database, credential, true, async (sql, principal) => {
+      requireCommandAttribution(principal);
+      const result = await sql.query<IntentRow>(
+        'SELECT * FROM becomuna_auth.read_file_upload($1,$2,$3,$4)',
+        [principal.sessionId, principal.digest, operationId, uploadId],
+      );
+      const row = requireVisibleResult(result.rows);
+      requireUploadWorkspace(principal, operationId, row);
+      return row;
+    });
+  }
+
+  async function beginMany(
+    credential: string,
+    operationId: string,
+    files: readonly UploadFile[],
+  ) {
+    const provider = requireStorage();
+    const operation = operationId.toLowerCase();
+    if (
+      files.length < 1 ||
+      files.length > 20 ||
+      new Set(files.map((file) => file.idempotencyKey)).size !== files.length ||
+      files.some(
+        (file) => !/^[A-Za-z0-9._:-]{8,128}$/.test(file.idempotencyKey),
+      )
+    ) {
+      throw new ApiError(
+        400,
+        'invalid_request',
+        'Invalid upload declarations.',
+      );
+    }
+    const rows = await withPrincipal(
+      database,
+      credential,
+      false,
+      async (sql, principal) => {
+        requireCommandAttribution(principal);
+        if (
+          files.some((file) => !file.recipientId && !file.assignmentRevisionId)
+        ) {
+          requireOperationWorkspace(principal, operation);
+        }
+        const declarations = files.map((file, position) => {
+          if (file.recipientId && file.assignmentRevisionId) {
+            throw new ApiError(
+              400,
+              'invalid_request',
+              'Ambiguous upload purpose.',
+            );
+          }
+          const uploadId = deterministicId([
+            'file-upload',
+            principal.actorPersonId,
+            operation,
+            ...(file.recipientId ? [file.recipientId.toLowerCase()] : []),
+            ...(file.assignmentRevisionId
+              ? ['assignment', file.assignmentRevisionId.toLowerCase()]
+              : []),
+            file.idempotencyKey,
+          ]);
+          try {
+            provider.key({
+              organizationId: operation,
+              assetId: uploadId,
+              contentType: file.contentType,
+              size: file.size,
+              sha256: file.sha256,
+            });
+          } catch {
+            throw new ApiError(
+              400,
+              'invalid_request',
+              'Invalid file declaration.',
+            );
+          }
+          return { file, uploadId, position };
+        });
+        // Acquire row locks in a stable order, including overlapping batches.
+        declarations.sort((a, b) => a.uploadId.localeCompare(b.uploadId));
+        const results: IntentRow[] = [];
+        for (const { file, uploadId, position } of declarations) {
+          const result = await sql.query<IntentRow>(
+            `SELECT * FROM becomuna_auth.begin_file_upload(
+              $1,$2,$3,$4,$5,$6,$7,$8,$9
+            )`,
+            [
+              principal.sessionId,
+              principal.digest,
+              operation,
+              uploadId,
+              file.contentType,
+              file.size,
+              file.sha256,
+              file.recipientId ?? null,
+              file.assignmentRevisionId ?? null,
+            ],
+          );
+          const row = requireVisibleResult(result.rows);
+          requireUploadWorkspace(principal, operation, row);
+          results[position] = row;
+        }
+        return results;
+      },
+    );
+    // Issue no signed URLs until all declarations have committed.
+    return rows.map((row) => {
+      if (row.state !== 'pending') {
+        return { ...receipt(row), upload: null };
+      }
+      const remainingMs = row.expires_at.getTime() - Date.now();
+      const remaining = Math.floor(remainingMs / 1000);
+      if (remaining < 1) {
+        return { ...receipt(row), state: 'expired' as const, upload: null };
+      }
+      return {
+        ...receipt(row),
+        upload: provider.createUpload(object(row), Math.min(180, remaining)),
+      };
+    });
+  }
+
+  return {
+    async begin(credential: string, input: BeginUpload) {
+      const rows = await beginMany(credential, input.operationId, [input]);
+      return requireVisibleResult(rows);
+    },
+
+    beginMany,
+
+    async complete(credential: string, operationId: string, uploadId: string) {
+      const row = await inspect(credential, operationId, uploadId);
+      if (row.state === 'verified') return receipt(row);
+      if (row.state === 'cancelled') {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'The upload has been cancelled.',
+        );
+      }
+      if (row.expires_at.getTime() <= Date.now()) {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'The upload has expired.',
+        );
+      }
+      const provider = requireStorage();
+      try {
+        await provider.verifyUpload(object(row));
+      } catch {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'The uploaded object could not be verified.',
+        );
+      }
+      // Reauthorize after the external read. The database checks expiry and
+      // serializes concurrent completion, never relying on stale session state.
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireUploadWorkspace(principal, operationId, row);
+          const result = await sql.query<IntentRow>(
+            'SELECT * FROM becomuna_auth.verify_file_upload($1,$2,$3,$4)',
+            [principal.sessionId, principal.digest, operationId, uploadId],
+          );
+          return receipt(requireVisibleResult(result.rows));
+        },
+      );
+    },
+
+    async cancel(credential: string, operationId: string, uploadId: string) {
+      const row = await inspect(credential, operationId, uploadId);
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireUploadWorkspace(principal, operationId, row);
+          const result = await sql.query<IntentRow>(
+            'SELECT * FROM becomuna_auth.cancel_file_upload($1,$2,$3,$4)',
+            [principal.sessionId, principal.digest, operationId, uploadId],
+          );
+          return receipt(requireVisibleResult(result.rows));
+        },
+      );
+    },
+
+    // The scanner must be configured; the client never supplies a scan receipt.
+    async activate(credential: string, operationId: string, uploadId: string) {
+      const row = await inspect(credential, operationId, uploadId);
+      if (row.activated_asset_id) {
+        return { assetId: row.activated_asset_id };
+      }
+      if (row.state !== 'verified') {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'The upload has not been verified.',
+        );
+      }
+      if (!scanner) {
+        throw new ApiError(503, 'unavailable', 'File scanning is unavailable.');
+      }
+      requireStorage();
+      const declared = object(row);
+      const decision = await requireCleanObject(scanner, declared).catch(() => {
+        throw new ApiError(
+          422,
+          'invalid_precondition',
+          'File quarantine clearance is unavailable.',
+        );
+      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireUploadWorkspace(principal, operationId, row);
+          const result = await sql.query<{ asset_id: string }>(
+            'SELECT * FROM becomuna_auth.activate_file_upload($1,$2,$3,$4,$5,$6,$7)',
+            [
+              principal.sessionId,
+              principal.digest,
+              operationId,
+              uploadId,
+              decision.provider,
+              decision.reference,
+              decision.sha256,
+            ],
+          );
+          return { assetId: requireVisibleResult(result.rows).asset_id };
+        },
+      );
+    },
+
+    async download(credential: string, operationId: string, uploadId: string) {
+      const row = await inspect(credential, operationId, uploadId);
+      if (row.state !== 'verified' || row.activated_asset_id !== row.id) {
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      }
+      return {
+        assetId: row.activated_asset_id,
+        url: requireStorage().createDownload(object(row), 60),
+        expiresInSeconds: 60,
+      };
+    },
+
+    async downloadSubmissionFile(
+      credential: string,
+      classId: string,
+      revisionId: string,
+      assetId: string,
+    ) {
+      const row = await withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireTeacherWorkspace(sql, principal, classId);
+          const result = await sql.query<IntentRow>(
+            `SELECT * FROM becomuna_auth.read_teacher_submission_file(
+              $1,$2,$3,$4,$5
+            )`,
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              revisionId,
+              assetId,
+            ],
+          );
+          return requireVisibleResult(result.rows);
+        },
+      );
+      if (row.state !== 'verified' || row.activated_asset_id !== row.id) {
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      }
+      return {
+        assetId: row.id,
+        url: requireStorage().createDownload(object(row), 60),
+        expiresInSeconds: 60,
+      };
+    },
+
+    async setAssignmentFiles(
+      credential: string,
+      classId: string,
+      assignmentId: string,
+      input: {
+        revisionId: string;
+        expectedAssetIds: string[];
+        uploadIds: string[];
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireTeacherWorkspace(sql, principal, classId);
+          const result = await sql.query<{
+            asset_id: string;
+            position: number;
+          }>(
+            `SELECT * FROM becomuna_auth.set_assignment_files(
+              $1,$2,$3,$4,$5,$6::uuid[],$7::uuid[]
+            )`,
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              assignmentId,
+              input.revisionId,
+              input.expectedAssetIds,
+              input.uploadIds,
+            ],
+          );
+          return {
+            items: result.rows.map((row) => ({
+              assetId: row.asset_id,
+              position: row.position,
+            })),
+          };
+        },
+      );
+    },
+
+    async learnerAssignmentFiles(
+      credential: string,
+      classId: string,
+      assignmentId: string,
+      assetId?: string,
+    ) {
+      const rows = await withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await sql.query<{
+            asset_id: string;
+            position: number;
+            content_type: string;
+            byte_size: number;
+            organization_id: string;
+            operation_id: string;
+            sha256: string;
+          }>(
+            `SELECT * FROM becomuna_auth.read_learner_assignment_files(
+              $1,$2,$3,$4
+            )`,
+            [principal.sessionId, principal.digest, classId, assignmentId],
+          );
+          return result.rows.filter((row) => classInWorkspace(principal, row));
+        },
+      );
+      if (!assetId) {
+        return {
+          items: rows.map((row) => ({
+            assetId: row.asset_id,
+            position: row.position,
+            contentType: row.content_type,
+            size: row.byte_size,
+          })),
+        };
+      }
+      const row = rows.find((item) => item.asset_id === assetId);
+      if (!row) {
+        throw new ApiError(404, 'not_found', 'The resource was not found.');
+      }
+      const url = requireStorage().createDownload(
+        {
+          organizationId: row.organization_id,
+          assetId: row.asset_id,
+          contentType: row.content_type,
+          size: row.byte_size,
+          sha256: row.sha256,
+        },
+        60,
+      );
+      return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+    },
+
+    async createDocumentVersion(
+      credential: string,
+      operationId: string,
+      input: {
+        uploadId: string;
+        documentId?: string;
+        title: string;
+        expectedRevision: number;
+        idempotencyKey: string;
+      },
+    ) {
+      const operation = operationId.toLowerCase();
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperationWorkspace(principal, operation);
+          if (
+            !/^[A-Za-z0-9._:-]{8,128}$/.test(input.idempotencyKey) ||
+            !Number.isSafeInteger(input.expectedRevision) ||
+            input.expectedRevision < 0 ||
+            input.expectedRevision >= 2147483647 ||
+            (!input.documentId && input.expectedRevision !== 0) ||
+            !input.title.trim() ||
+            input.title.trim().length > 200
+          ) {
+            throw new ApiError(
+              400,
+              'invalid_request',
+              'Invalid document declaration.',
+            );
+          }
+          const identity = [
+            principal.actorPersonId,
+            operation,
+            input.idempotencyKey,
+          ];
+          const documentId =
+            input.documentId?.toLowerCase() ??
+            deterministicId(['uploaded-document', ...identity]);
+          const versionParts = ['uploaded-document-version', ...identity];
+          const versionId = deterministicId(versionParts);
+          const result = await sql.query<{
+            document_id: string;
+            version_id: string;
+            revision: number;
+          }>(
+            `SELECT document_id, version_id, revision
+             FROM becomuna_auth.create_uploaded_document_version(
+               $1,$2,$3,$4,$5,$6,$7,$8
+             )`,
+            [
+              principal.sessionId,
+              principal.digest,
+              operation,
+              input.uploadId,
+              documentId,
+              versionId,
+              input.title,
+              input.expectedRevision,
+            ],
+          );
+          const version = requireVisibleResult(result.rows);
+          return {
+            documentId: version.document_id,
+            versionId: version.version_id,
+            revision: version.revision,
+          };
+        },
+      );
+    },
+
+    async status(credential: string, operationId: string, uploadId: string) {
+      return receipt(await inspect(credential, operationId, uploadId));
+    },
+  };
+}

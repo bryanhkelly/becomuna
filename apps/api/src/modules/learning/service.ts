@@ -493,7 +493,11 @@ export function createLearningService(database: Database) {
     async submit(
       credential: string,
       assignmentId: string,
-      body: { response: Record<string, unknown>; idempotencyKey: string },
+      body: {
+        response: Record<string, unknown>;
+        idempotencyKey: string;
+        uploadIds?: string[];
+      },
     ) {
       return withPrincipal(
         database,
@@ -524,6 +528,7 @@ export function createLearningService(database: Database) {
             submissionId,
             revisionId,
             response: body.response,
+            uploadIds: body.uploadIds ?? [],
           });
           return {
             submissionId,
