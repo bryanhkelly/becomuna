@@ -24,7 +24,7 @@ BEGIN
   INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_state,capture_fact_count,capture_owner_id,capture_currency,capture_key)
   VALUES(gen_random_uuid(),o.metric_version_id,o.scope_id,o.value,o.period_start,o.period_end,now(),now(),o.population_count,o.input_digest,o.capture_contract,o.capture_state,o.capture_fact_count,o.capture_owner_id,o.capture_currency,gen_random_uuid()::text);
   RAISE EXCEPTION 'duplicate root accepted';
- EXCEPTION WHEN unique_violation THEN IF SQLERRM NOT LIKE '%ws09a_one_capture_root%' THEN RAISE; END IF; n:=n+1; END;
+ EXCEPTION WHEN unique_violation THEN IF SQLERRM NOT LIKE '%ws09a_one_capture_root%' AND SQLERRM NOT LIKE '%ws09a_one_filtered_capture_root%' THEN RAISE; END IF; n:=n+1; END;
  BEGIN
   INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_state,capture_fact_count,capture_owner_id,capture_currency,capture_key)
   VALUES(gen_random_uuid(),o.metric_version_id,o.scope_id,1,o.period_start-1,o.period_end,now(),now(),1,o.input_digest,o.capture_contract,'available',1,o.capture_owner_id,o.capture_currency,gen_random_uuid()::text);
