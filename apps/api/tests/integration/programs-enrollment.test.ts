@@ -1460,9 +1460,10 @@ void test(
       );
       assert.equal(nativePublication.response.status, 200);
       const nativeManifestId = text(nativePublication.data, 'manifestId');
-      const nativeReplay = await client.POST('/api/v1/curriculum/publications', {
-        body: nativePublicationBody,
-      });
+      const nativeReplay = await client.POST(
+        '/api/v1/curriculum/publications',
+        { body: nativePublicationBody },
+      );
       assert.equal(nativeReplay.response.status, 200);
       assert.deepEqual(nativeReplay.data, nativePublication.data);
       const nativeAdoption = await client.POST(
@@ -1488,13 +1489,16 @@ void test(
               AND adoption.course_version_id='${nativeVersion}')`),
         '1|0|1',
       );
-      const nativeWithdrawal = await client.POST('/api/v1/curriculum/withdrawals', {
-        body: {
-          courseVersionId: nativeVersion,
-          reason: 'Native curriculum retired.',
-          idempotencyKey: 'ws02-native-withdraw',
+      const nativeWithdrawal = await client.POST(
+        '/api/v1/curriculum/withdrawals',
+        {
+          body: {
+            courseVersionId: nativeVersion,
+            reason: 'Native curriculum retired.',
+            idempotencyKey: 'ws02-native-withdraw',
+          },
         },
-      });
+      );
       assert.equal(nativeWithdrawal.response.status, 200);
       const withdrawnNative = await client.POST(
         '/api/v1/classes/{classId}/curriculum-adoptions',
