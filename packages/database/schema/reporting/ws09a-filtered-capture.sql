@@ -16,7 +16,7 @@ CREATE UNIQUE INDEX ws09a_one_filtered_capture_root ON public.metric_observation
 
 DROP INDEX public.ws09a_one_capture_root;
 
-CREATE FUNCTION becomuna_reporting.capture_dimension_evidence(f becomuna_reporting.current_facts,p_filters jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $
+CREATE FUNCTION becomuna_reporting.capture_dimension_evidence(f becomuna_reporting.current_facts,p_filters jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
 DECLARE refs uuid[]; g jsonb:='[]'; t jsonb:='[]'; r jsonb:='[]';
 BEGIN
  IF (p_filters?'operation' AND f.operation_id IS DISTINCT FROM (p_filters->>'operation')::uuid)
@@ -50,7 +50,7 @@ BEGIN
  IF r='[]' THEN RETURN NULL; END IF;
  END IF;
  RETURN jsonb_build_object('geography',g,'tags_at_capture',t,'relationships_at_capture',r);
-END $;
+END $$;
 
 CREATE OR REPLACE FUNCTION becomuna_reporting.check_capture_predecessor() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
 DECLARE p public.metric_observations%ROWTYPE;
