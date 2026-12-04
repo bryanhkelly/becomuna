@@ -196,3 +196,81 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.activate_file_upload(uuid,text,uuid,uuid,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.activate_file_upload(uuid,text,uuid,uuid,text,text,text) TO becomuna_app;
+
+-- Document revisions are append-only and pin an activated asset's digest.
+-- The first consumer is restricted to authorized catalog authors and
+-- their own uploads; other document classifications need domain authority.
+CREATE FUNCTION becomuna_auth.create_uploaded_document_version(
+  p_session uuid, p_digest text, p_operation uuid, p_upload uuid,
+  p_document uuid, p_version uuid, p_title text, p_expected integer
+) RETURNS TABLE(document_id uuid, version_id uuid, revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE v_actor uuid; v_org uuid; v_upload file_upload_intents%ROWTYPE;
+DECLARE v_doc documents%ROWTYPE; v_version document_versions%ROWTYPE;
+DECLARE v_head integer; v_new boolean := false;
+BEGIN
+  v_actor := becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
+  );
+  SELECT operator_id INTO STRICT v_org FROM operations
+    WHERE id=p_operation AND status='active';
+  SELECT * INTO v_upload FROM file_upload_intents
+    WHERE id=p_upload AND operation_id=p_operation
+      AND organization_id=v_org AND actor_id=v_actor
+      AND activated_asset_id IS NOT NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'upload not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF p_title IS NULL OR length(btrim(p_title)) NOT BETWEEN 1 AND 200
+    OR p_expected IS NULL OR p_expected<0 THEN
+    RAISE EXCEPTION 'document declaration invalid' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('file-document:'||p_document::text,0));
+  SELECT * INTO v_doc FROM documents WHERE id=p_document FOR UPDATE;
+  IF NOT FOUND THEN
+    IF p_expected<>0 THEN
+      RAISE EXCEPTION 'document not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+    INSERT INTO documents(id,owner_id,title,classification)
+      VALUES(p_document,v_org,btrim(p_title),'restricted')
+      RETURNING * INTO v_doc;
+    v_new := true;
+  END IF;
+  IF v_doc.owner_id<>v_org OR v_doc.classification<>'restricted'
+    OR (NOT v_new AND NOT EXISTS (
+      SELECT 1 FROM document_versions dv
+      JOIN file_upload_intents u ON u.activated_asset_id=dv.asset_id
+      WHERE dv.document_id=v_doc.id AND dv.revision=1
+        AND u.operation_id=p_operation AND u.actor_id=v_actor
+    ))
+  THEN
+    RAISE EXCEPTION 'document not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_doc.title IS DISTINCT FROM btrim(p_title) THEN
+    RAISE EXCEPTION 'document title conflict' USING ERRCODE='unique_violation';
+  END IF;
+  SELECT * INTO v_version FROM document_versions WHERE id=p_version;
+  IF FOUND THEN
+    IF v_version.document_id<>p_document
+      OR v_version.asset_id<>v_upload.activated_asset_id
+      OR v_version.digest<>v_upload.sha256
+      OR v_version.revision<>p_expected+1 THEN
+      RAISE EXCEPTION 'document payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT v_doc.id,v_version.id,v_version.revision;
+    RETURN;
+  END IF;
+  SELECT coalesce(max(dv.revision),0) INTO v_head
+    FROM document_versions dv WHERE dv.document_id=p_document;
+  IF v_head<>p_expected THEN
+    RAISE EXCEPTION 'document revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  INSERT INTO document_versions(id,document_id,revision,asset_id,digest)
+    VALUES(p_version,p_document,v_head+1,v_upload.activated_asset_id,v_upload.sha256)
+    RETURNING * INTO v_version;
+  RETURN QUERY SELECT v_doc.id,v_version.id,v_version.revision;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.create_uploaded_document_version(uuid,text,uuid,uuid,uuid,uuid,text,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.create_uploaded_document_version(uuid,text,uuid,uuid,uuid,uuid,text,integer) TO becomuna_app;
