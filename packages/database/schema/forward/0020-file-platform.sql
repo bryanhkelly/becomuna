@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS "file_upload_intents" (
   "content_type" text NOT NULL,
   "byte_size" integer NOT NULL,
   "sha256" text NOT NULL,
-  "state" text NOT NULL DEFAULT 'pending',
+  "state" text NOT NULL DEFAULT 'pending'::text,
   "expires_at" timestamptz NOT NULL,
   "verified_at" timestamptz,
   "cancelled_at" timestamptz,

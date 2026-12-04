@@ -192,8 +192,8 @@
     {
       "version": "0020-file-platform",
       "sql": "0020-file-platform.sql",
-      "modelSha256": "d6f895e3f2922fd34d08323e4fd9967ca35105c69cb8a382b74aff658ed385e0",
-      "schemaSha256": "7f407da1b8311e2197bc7468cbdec6099c75bf123fe18ae7723b6d2e59c717fd",
+      "modelSha256": "d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7",
+      "schemaSha256": "8f0b20ac12ef35b497a0bf1833db7367dcd3fc483560c8031c0b59867fcc76b4",
       "artifact": "../forward/0020-file-platform.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0020-file-platform and recorded its artifact checksum",

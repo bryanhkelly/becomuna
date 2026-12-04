@@ -32241,7 +32241,7 @@
           "name": "state",
           "type": "text",
           "nullable": false,
-          "default": "'pending'"
+          "default": "'pending'::text"
         },
         {
           "name": "expires_at",

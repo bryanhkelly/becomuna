@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: d6f895e3f2922fd34d08323e4fd9967ca35105c69cb8a382b74aff658ed385e0
+-- SHA256: d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -4185,7 +4185,7 @@ CREATE TABLE "file_upload_intents" (
   "content_type" text NOT NULL,
   "byte_size" integer NOT NULL,
   "sha256" text NOT NULL,
-  "state" text NOT NULL DEFAULT 'pending',
+  "state" text NOT NULL DEFAULT 'pending'::text,
   "expires_at" timestamptz NOT NULL,
   "verified_at" timestamptz,
   "cancelled_at" timestamptz,
@@ -27671,7 +27671,7 @@ CREATE TABLE IF NOT EXISTS "file_upload_intents" (
   "content_type" text NOT NULL,
   "byte_size" integer NOT NULL,
   "sha256" text NOT NULL,
-  "state" text NOT NULL DEFAULT 'pending',
+  "state" text NOT NULL DEFAULT 'pending'::text,
   "expires_at" timestamptz NOT NULL,
   "verified_at" timestamptz,
   "cancelled_at" timestamptz,
