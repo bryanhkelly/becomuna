@@ -23,7 +23,7 @@ BEGIN
  IF (SELECT count(*) FROM enrollment_lifecycle_events WHERE class_enrollment_id=ce)<>2 THEN RAISE EXCEPTION 'withdrawal replay duplicated history'; END IF;
  IF NOT EXISTS(SELECT 1 FROM enrollment_lifecycle_events WHERE class_enrollment_id=ce AND revision=2 AND state='withdrawn' AND ends_at IS NOT NULL AND actor_context_id='00000000-0000-4000-8000-00000000000b' AND credit_mode='noncredit') THEN RAISE EXCEPTION 'withdrawal evidence missing'; END IF;
  INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
- VALUES(placement,'00000000-0000-4000-8000-000000000016',parent,learner,'active','credit',now(),'00000000-0000-4000-8000-000000000009','00000000-0000-4000-8000-000000000004');
+ VALUES(placement,'00000000-0000-4000-8000-000000000017',parent,learner,'active','credit',now(),'00000000-0000-4000-8000-000000000009','00000000-0000-4000-8000-000000000004');
  UPDATE class_enrollments SET state='active' WHERE id=placement;
  IF NOT EXISTS(SELECT 1 FROM enrollment_lifecycle_events WHERE class_enrollment_id=placement AND revision=1 AND event_kind='created' AND credit_mode='credit') THEN RAISE EXCEPTION 'credit placement evidence missing'; END IF;
  BEGIN
