@@ -15,6 +15,46 @@ const nullableInstant = {
 const nullableText = { ...text, nullable: true } as const;
 
 export const learningProjections = {
+  curriculumActivities: collectionSchemaOf(
+    recordSchemaOf({
+      activityId: uuidSchema,
+      lessonId: uuidSchema,
+      lessonTitle: text,
+      unitId: uuidSchema,
+      unitTitle: text,
+      title: text,
+      kind: text,
+      configuration: {},
+      lessonPosition: integer,
+      activityPosition: integer,
+      completedAt: nullableInstant,
+      assetIds: { type: 'array', items: uuidSchema },
+    }),
+  ),
+  assessmentItems: collectionSchemaOf(
+    recordSchemaOf({
+      itemId: uuidSchema,
+      position: integer,
+      maxPoints: text,
+      prompt: {},
+      responseRevision: integer,
+      response: {},
+    }),
+  ),
+  scoringResponses: collectionSchemaOf(
+    recordSchemaOf({
+      responseId: uuidSchema,
+      attemptId: uuidSchema,
+      attemptItemId: uuidSchema,
+      responseRevision: integer,
+      response: {},
+      itemVersionId: uuidSchema,
+      itemPosition: integer,
+      maxPoints: text,
+      prompt: {},
+      scoringKey: {},
+    }),
+  ),
   createClassAssignment: recordSchemaOf({
     assignmentId: uuidSchema,
     revisionId: uuidSchema,

@@ -2,7 +2,6 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
-  collectionSchemaOf,
   errorSchema,
   idempotencyKeySchema as idempotency,
   pageQuerySchema,
@@ -10,11 +9,6 @@ import {
 } from '../../foundation/http.js';
 import { learningProjections } from './contracts.js';
 import { createLearningService } from './service.js';
-
-const collection = collectionSchemaOf({
-  type: 'object',
-  additionalProperties: true,
-} as const);
 
 export function registerLearningRoutes(
   app: FastifyInstance,
@@ -193,7 +187,7 @@ export function registerLearningRoutes(
         },
         querystring: pageQuerySchema,
         response: {
-          200: collection,
+          200: learningProjections.curriculumActivities,
           401: errorSchema,
           404: errorSchema,
         },
@@ -1239,7 +1233,7 @@ export function registerLearningRoutes(
         },
         querystring: pageQuerySchema,
         response: {
-          200: collection,
+          200: learningProjections.scoringResponses,
           401: errorSchema,
           404: errorSchema,
         },
@@ -1478,7 +1472,7 @@ export function registerLearningRoutes(
         },
         querystring: pageQuerySchema,
         response: {
-          200: collection,
+          200: learningProjections.assessmentItems,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
