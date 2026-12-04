@@ -110,9 +110,15 @@ export function createFileUploadService(
       files.length < 1 ||
       files.length > 20 ||
       new Set(files.map((file) => file.idempotencyKey)).size !== files.length ||
-      files.some((file) => !/^[A-Za-z0-9._:-]{8,128}$/.test(file.idempotencyKey))
+      files.some(
+        (file) => !/^[A-Za-z0-9._:-]{8,128}$/.test(file.idempotencyKey),
+      )
     ) {
-      throw new ApiError(400, 'invalid_request', 'Invalid upload declarations.');
+      throw new ApiError(
+        400,
+        'invalid_request',
+        'Invalid upload declarations.',
+      );
     }
     const rows = await withPrincipal(
       database,
