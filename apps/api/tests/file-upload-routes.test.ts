@@ -13,6 +13,7 @@ const organization = '10000000-0000-4000-8000-000000000001';
 const operation = '10000000-0000-4000-8000-000000000002';
 const actor = '10000000-0000-4000-8000-000000000003';
 const other = '10000000-0000-4000-8000-000000000004';
+const draftRevision = '10000000-0000-4000-8000-000000000005';
 const credential = 'synthetic-credential-for-tests';
 const bytes = Buffer.from('synthetic upload');
 const sha256 = createHash('sha256').update(bytes).digest('hex');
@@ -27,6 +28,8 @@ interface Intent {
   state: 'pending' | 'verified' | 'cancelled';
   expires_at: Date;
   activated_asset_id: string | null;
+  recipient_id: string | null;
+  assignment_revision_id: string | null;
 }
 
 // This is a route/orchestration fixture, not evidence of database enforcement.
@@ -38,6 +41,7 @@ function fixture(scanner?: FileScanner) {
   let authenticated = true;
   let representedPerson = actor;
   let transactionActive = false;
+  let teacherOnly = false;
   const sql: Sql = {
     query<T extends QueryResultRow>(
       text: string,
@@ -71,20 +75,25 @@ function fixture(scanner?: FileScanner) {
             operation_name: 'Test operation',
             site_id: null,
             site_name: null,
-            role_code: 'administrator',
-            permission_code: 'write_catalog',
+            role_code: teacherOnly ? 'teacher' : 'administrator',
+            permission_code: teacherOnly ? 'write_gradebook' : 'write_catalog',
           },
         ];
       } else if (text.includes('begin_file_upload')) {
         const id = values[3];
         assert.equal(typeof id, 'string');
         if (typeof id !== 'string') throw new Error('Missing upload ID');
+        if (teacherOnly && values[8] !== draftRevision) {
+          throw new ApiError(403, 'forbidden', 'Draft revision required');
+        }
         const prior = intents.get(id);
         if (prior) {
           if (
             prior.content_type !== values[4] ||
             prior.byte_size !== values[5] ||
-            prior.sha256 !== values[6]
+            prior.sha256 !== values[6] ||
+            prior.recipient_id !== values[7] ||
+            prior.assignment_revision_id !== values[8]
           ) {
             throw new ApiError(409, 'conflict', 'Payload conflict');
           }
@@ -100,6 +109,9 @@ function fixture(scanner?: FileScanner) {
             state: 'pending',
             expires_at: new Date(Date.now() + 900_000),
             activated_asset_id: null,
+            recipient_id: typeof values[7] === 'string' ? values[7] : null,
+            assignment_revision_id:
+              typeof values[8] === 'string' ? values[8] : null,
           };
           intents.set(id, row);
           rows = [row];
@@ -192,6 +204,9 @@ function fixture(scanner?: FileScanner) {
     headers,
     body,
     reads: () => providerReads,
+    teacherOnly: () => {
+      teacherOnly = true;
+    },
     unavailable: () => {
       providerAvailable = false;
     },
@@ -373,6 +388,34 @@ void test('batch upload shares individual identities and preserves input order',
     assert.equal(replayed.items[1]?.uploadId, items[0]?.uploadId);
     assert.equal((await batch([file, file])).statusCode, 400);
     assert.equal(f.intents.size, 2);
+  } finally {
+    await f.app.close();
+  }
+});
+
+void test('teacher upload propagates an exclusive draft revision purpose', async () => {
+  const f = fixture();
+  try {
+    f.teacherOnly();
+    const begin = (payload: object) =>
+      f.app.inject({
+        method: 'POST',
+        url: '/api/v1/files/uploads',
+        headers: f.headers,
+        payload,
+      });
+    assert.equal((await f.begin()).statusCode, 403);
+    const body = { ...f.body, assignmentRevisionId: draftRevision };
+    const result = await begin(body);
+    assert.equal(result.statusCode, 200);
+    const { uploadId } = result.json<{ uploadId: string }>();
+    const intent = f.intents.get(uploadId);
+    assert.equal(intent?.assignment_revision_id, draftRevision);
+    const replay = await begin(body);
+    assert.equal(replay.json<{ uploadId: string }>().uploadId, uploadId);
+    const ambiguous = { ...body, recipientId: other };
+    assert.equal((await begin(ambiguous)).statusCode, 400);
+    assert.equal(f.intents.size, 1);
   } finally {
     await f.app.close();
   }
