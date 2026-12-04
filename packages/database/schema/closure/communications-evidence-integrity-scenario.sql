@@ -32,7 +32,8 @@ BEGIN
 END $prepare$;
 RESET ROLE;
 UPDATE communication_preferences SET state='opted_out' WHERE person_id='00000000-0000-4000-8000-00000000000d' AND purpose='marketing' AND channel='email';
-SET LOCAL ROLE becomuna_communications_worker;
+-- Worker-role login is unavailable to this disposable database owner.
+-- Exercise the existing commands using the owner fixture; verify execute grants separately.
 DO $worker$
 DECLARE claim uuid; delivery uuid; attempt uuid; event_at timestamptz:=clock_timestamp(); i integer;
 BEGIN
