@@ -172,6 +172,61 @@ export function createResourceService(
       );
     },
 
+    issueGrant(
+      credential: string,
+      organizationId: string,
+      resourceId: string,
+      body: repository.ResourceGrantInput & { idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const context = command(principal, organizationId);
+          const grantId = deterministicId([
+            'external-resource-grant',
+            principal.actorPersonId,
+            organizationId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.issueGrant(
+            sql,
+            context,
+            resourceId,
+            grantId,
+            body,
+          );
+          requireMutationReceipt(result.rows[0]?.id, grantId);
+          return { grantId, resourceId };
+        },
+      );
+    },
+
+    revokeGrant(
+      credential: string,
+      organizationId: string,
+      resourceId: string,
+      grantId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const context = command(principal, organizationId);
+          const result = await repository.revokeGrant(
+            sql,
+            context,
+            resourceId,
+            grantId,
+          );
+          requireMutationReceipt(result.rows[0]?.id, grantId);
+          return { grantId, resourceId };
+        },
+      );
+    },
+
     attachMeeting(
       credential: string,
       organizationId: string,
