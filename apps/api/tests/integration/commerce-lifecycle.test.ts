@@ -279,7 +279,7 @@ void test(
       const requestBody = {
         deploymentId: IDS.harborDeployment,
         priceId: IDS.paidPrice,
-        idempotencyKey: 'f8000000-0000-4000-8000-000000000030',
+        idempotencyKey: 'purchase:learner-a-paid-030',
       };
       const purchase = await client.POST('/api/v1/purchases', {
         body: requestBody,
@@ -294,6 +294,15 @@ void test(
       });
       assert.equal(replay.response.status, 200);
       assert.equal(value(replay.data, 'orderId'), orderId);
+      assert.equal(value(replay.data, 'lineId'), lineId);
+      const conflict = await client.POST('/api/v1/purchases', {
+        body: { ...requestBody, priceId: IDS.freePrice },
+      });
+      assert.equal(conflict.response.status, 409);
+      const invalidKey = await client.POST('/api/v1/purchases', {
+        body: { ...requestBody, idempotencyKey: 'short' },
+      });
+      assert.equal(invalidKey.response.status, 400);
 
       const invoice = await client.POST('/api/v1/purchases/{orderId}/invoice', {
         params: { path: { orderId } },
@@ -477,7 +486,7 @@ void test(
         {
           params: { path: { orderId: freeOrderId } },
           body: {
-            idempotencyKey: 'f8000000-0000-4000-8000-000000000071',
+            idempotencyKey: 'fulfill:learner-a-free-071',
           },
         },
       );
