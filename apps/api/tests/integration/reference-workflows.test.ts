@@ -1799,10 +1799,7 @@ void test(
         assert.equal(detail.data?.versionId, versionId);
         assert.equal(detail.data?.provider, 'zoom');
         assert.equal(detail.data?.access, 'unknown');
-        assert.equal(
-          Object.hasOwn(detail.data ?? {}, 'accessEnvelope'),
-          false,
-        );
+        assert.equal(Object.hasOwn(detail.data ?? {}, 'accessEnvelope'), false);
         const meeting = await client.POST(
           '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/virtual-meetings',
           {
