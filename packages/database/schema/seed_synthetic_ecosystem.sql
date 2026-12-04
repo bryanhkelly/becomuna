@@ -96,7 +96,7 @@ WHERE s.id::text LIKE '10000000-%'
   )
 ON CONFLICT DO NOTHING;
 
-DO $
+DO $$
 BEGIN
   IF (SELECT count(*) FROM organizations o JOIN entity_refs r ON r.organization_id=o.id
       WHERE o.id::text LIKE '10000000-%' AND r.kind='organization') <> 10
@@ -111,6 +111,6 @@ BEGIN
     RAISE EXCEPTION 'synthetic ecosystem directory bootstrap verification failed';
   END IF;
 END
-$;
+$$;
 
 COMMIT;
