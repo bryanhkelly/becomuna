@@ -410,7 +410,22 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
           200: record({
             id: uuidSchema,
             state: { type: 'string' },
-            stages: objectValue,
+            stages: record({
+              overview: record({ state: { type: 'string' } }),
+              establish: record({
+                ready: { type: 'boolean' },
+                qualified: { type: 'boolean' },
+              }),
+              introduce: record({
+                ready: { type: 'boolean' },
+                published: { type: 'boolean' },
+              }),
+              prepare: record({ ready: { type: 'boolean' } }),
+              open: record({
+                ready: { type: 'boolean' },
+                enrollmentAvailable: { type: 'boolean' },
+              }),
+            }),
             blockers: { type: 'array', items: { type: 'string' } },
             nextTaskId: { ...uuidSchema, nullable: true },
           }),

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { errorSchema, uuidSchema } from '../../foundation/http.js';
+import { highlightProjection, workspaceProjection } from './contracts.js';
 import { createWorkspaceService } from './service.js';
 
 export function registerWorkspaceRoutes(
@@ -22,7 +23,7 @@ export function registerWorkspaceRoutes(
           properties: { operationId: { ...uuidSchema, nullable: true } },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: workspaceProjection,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -46,20 +47,7 @@ export function registerWorkspaceRoutes(
         tags: ['Workspaces'],
         security: [{ bearerAuth: [] }],
         response: {
-          200: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['items'],
-            properties: {
-              items: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  additionalProperties: true,
-                },
-              },
-            },
-          },
+          200: highlightProjection,
           401: errorSchema,
         },
       },

@@ -2,18 +2,13 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
-  collectionSchemaOf,
   errorSchema,
   idempotencyKeySchema as idempotency,
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
+import { sisProjections } from './contracts.js';
 import { createSisService } from './service.js';
-
-const collection = collectionSchemaOf({
-  type: 'object',
-  additionalProperties: true,
-} as const);
 
 const decimal = {
   type: 'string',
@@ -174,7 +169,7 @@ export function registerSisRoutes(
           },
         },
         response: {
-          200: collection,
+          200: sisProjections.students,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -312,7 +307,7 @@ export function registerSisRoutes(
           },
         },
         response: {
-          200: collection,
+          200: sisProjections.attendance,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -450,7 +445,7 @@ export function registerSisRoutes(
           },
         },
         response: {
-          200: collection,
+          200: sisProjections.transcripts,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -488,7 +483,7 @@ export function registerSisRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: sisProjections.eligibility,
           401: errorSchema,
           404: errorSchema,
         },

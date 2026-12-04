@@ -8,6 +8,7 @@ import {
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
+import { learningProjections } from './contracts.js';
 import { createLearningService } from './service.js';
 
 const collection = collectionSchemaOf({
@@ -222,7 +223,7 @@ export function registerLearningRoutes(
           properties: { classId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.progress,
           401: errorSchema,
           404: errorSchema,
         },
@@ -259,7 +260,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          200: collection,
+          200: learningProjections.privateNotes,
           401: errorSchema,
           404: errorSchema,
         },
@@ -348,7 +349,7 @@ export function registerLearningRoutes(
         },
         querystring: pageQuerySchema,
         response: {
-          200: collection,
+          200: learningProjections.assignments,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -426,7 +427,7 @@ export function registerLearningRoutes(
         },
         querystring: pageQuerySchema,
         response: {
-          200: collection,
+          200: learningProjections.submissions,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -542,7 +543,7 @@ export function registerLearningRoutes(
         },
         querystring: pageQuerySchema,
         response: {
-          200: collection,
+          200: learningProjections.releasedGradebook,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -574,7 +575,7 @@ export function registerLearningRoutes(
         },
         querystring: pageQuerySchema,
         response: {
-          200: collection,
+          200: learningProjections.releasedGradebook,
           401: errorSchema,
           404: errorSchema,
         },

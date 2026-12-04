@@ -1,0 +1,80 @@
+import { recordSchemaOf, uuidSchema } from '../../foundation/http.js';
+
+const text = { type: 'string' } as const;
+const nullableText = { ...text, nullable: true } as const;
+const nullableInstant = {
+  type: 'string',
+  format: 'date-time',
+  nullable: true,
+} as const;
+
+function section<T extends Record<string, object>>(details: T) {
+  return {
+    type: 'array',
+    items: recordSchemaOf({
+      id: uuidSchema,
+      title: text,
+      state: text,
+      effectiveAt: nullableInstant,
+      details: recordSchemaOf(details),
+    }),
+  } as const;
+}
+
+const workspace = recordSchemaOf({
+  actorPersonId: uuidSchema,
+  organizationId: { ...uuidSchema, nullable: true },
+  roles: { type: 'array', items: text },
+  capabilities: { type: 'array', items: text },
+  sections: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      teaching_classes: section({ classId: uuidSchema, deliveryMode: text }),
+      learning_classes: section({
+        classId: uuidSchema,
+        creditMode: text,
+        deploymentId: uuidSchema,
+      }),
+      conferences: section({
+        seriesId: uuidSchema,
+        learnerId: uuidSchema,
+        slotId: uuidSchema,
+      }),
+      dependents: section({
+        personId: uuidSchema,
+        scope: { type: 'object', additionalProperties: true },
+      }),
+      admissions: section({ personId: uuidSchema, deploymentId: uuidSchema }),
+      academic_records: section({
+        personId: uuidSchema,
+        institutionId: uuidSchema,
+      }),
+      facilitation: section({
+        blockId: uuidSchema,
+        operationId: uuidSchema,
+        role: text,
+      }),
+    },
+  },
+});
+
+export const workspaceProjection = {
+  ...workspace,
+  properties: { ...workspace.properties, operationId: uuidSchema },
+} as const;
+
+export const highlightProjection = recordSchemaOf({
+  items: {
+    type: 'array',
+    items: recordSchemaOf({
+      id: uuidSchema,
+      title: text,
+      link: nullableText,
+      mediaRef: nullableText,
+      position: { type: 'integer' },
+      effectiveFrom: nullableInstant,
+      effectiveTo: nullableInstant,
+    }),
+  },
+});

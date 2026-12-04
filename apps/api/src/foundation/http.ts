@@ -295,3 +295,14 @@ export function instant(value: unknown): string | null {
   }
   throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
 }
+
+export function recordSchemaOf<T extends Record<string, object>>(
+  properties: T,
+) {
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: Object.keys(properties),
+    properties,
+  } as const;
+}
