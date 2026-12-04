@@ -1,62 +1,46 @@
 # WS-PLATFORM integration handoff
 
-Status: incomplete. Source candidate in PR #17; no production activation or
-migration acceptance is claimed.
+Status: integrated and database-migrated. Live provider acceptance is not
+claimed.
 
-## Integration prerequisites
+## Integration evidence
 
-- Main migration manifest ends at 0019-funding-index-alignment. The next
-  unused number is 0020 as inspected, not an allocation.
-- WS-00 must reconcile the new file_upload_intents and
-  assignment_revision_assets tables with the canonical logical model,
-  security policies, forward migration and migration-equivalence tests.
-- Integrate the candidate SQL in this directory as a reviewed forward
-  migration, not a second schema. Run actual PostgreSQL acceptance, including
-  all consumer commands and independent persisted readback.
-- The learning repository now calls submit_assignment_with_files. Deploying
-  this source without its database command would break existing submissions.
-  Integrate the schema and API together.
-- The original register_content_asset path must not claim the new controlled
-  storage keys; coordinate with the Programs owner.
-- Teacher uploads now accept assignmentRevisionId, exclusive of recipientId,
-  and bind to the authorized current draft assignment. The SQL and fixture
-  changes still require real staff-only PostgreSQL/HTTP/SDK acceptance.
+- PR #17 merged at `00d5cae` after verification run 47344322234 passed.
+- Canonical migration `0020-file-platform` applied to primary
+  `becomuna_v1` on December 4, 2026, at 13:34:12 UTC.
+- Independent readback matched all 20 manifest entries and the isolated
+  file-platform catalog: two tables, 17 affected function definitions,
+  seven enabled security triggers and restricted application privileges.
+- The artifact SHA-256 is
+  `8f0b20ac12ef35b497a0bf1833db7367dcd3fc483560c8031c0b59867fcc76b4`.
+- Application and generated OpenAPI/SDK contain 12 canonical file operations.
+  Authenticated learning journeys passed with controlled storage and scanner
+  providers, including persisted assignment and submission attachment readback.
+- The next unused migration number is 0021. Preserve all applied artifacts.
 
 ## Runtime composition
 
-The canonical createApp must register registerFileUploadRoutes even when
-R2 is not configured. This makes the OpenAPI generator deterministic.
-Pass the validated private storage adapter or undefined and an approved
-scanner or undefined. The provider is optional for schema generation; no
-synthetic successful provider is substituted. Missing storage and scanning
-capabilities must remain visible as unavailable.
+The canonical createApp registers file routes even when R2 is not
+configured, keeping the contract deterministic. Missing storage and
+scanner capabilities fail closed.
 
 The file module exposes loadFileStorage with R2_ACCOUNT_ID, R2_BUCKET,
 R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_NAMESPACE and optional
-R2_SESSION_TOKEN. Integrate these with the existing Config boundary and
-deployment secret provisioning. Never log values, signed URLs or scan
-credentials. Test actual provider conditional PUT and object immutability
-before enabling activation. Do not automatically use legacy credentials.
+R2_SESSION_TOKEN. Provision approved deployment secrets and inject an
+approved scanner. Never log credentials or signed URLs. Verify real
+conditional PUT, object immutability, digest-bound scanning and download
+before production activation. Do not substitute synthetic clearance.
 
-After route registration, run the canonical contracts:generate and
-sdk:generate commands and review the exact changes. Update operation
-ownership/authorization metadata and the component registry; leave
-PLAT-03 incomplete until acceptance.
+## Remaining external and consumer dependencies
 
-## Acceptance and dependencies
+No live R2 write, live scanner clearance or maintenance worker execution
+was verified. Retention and legal hold policy, activated asset deletion,
+late-in-flight upload reconciliation, dedicated maintenance authority and
+approved worker composition remain unresolved. Curriculum assets,
+institutional evidence and brand assets require independent canonical
+consumer acceptance. Keep maintenance functions unavailable to ordinary
+application sessions until dedicated authority is approved.
 
-Prior run 47334442416 passed lint, formatting, typecheck, API compilation
-and existing database gates but failed OpenAPI drift. This did not exercise
-the unallocated SQL. Later run 47335322374 failed formatting in a file
-storage fixture, now corrected in source. Latest configuration and
-fixture changes require exact-head verification.
-
-No live R2 write, scanner clearance, worker execution or cleanup was
-performed. Retention and legal hold policy, activated asset deletion,
-late-in-flight upload reconciliation, actual scanner, maintenance role
-and approved worker composition remain unresolved. Teacher resources,
-learner evidence, curriculum assets, institutional document versions and
-brand assets require independent canonical consumer acceptance.
-
-Do not merge until the integration owner resolves shared-file and
-migration coordination and the exact integrated head passes acceptance.
+See CONSUMER-CONTRACTS.md and the component registry for the verified
+scope and remaining boundaries. Do not claim production provider
+acceptance from migration or controlled-provider evidence alone.
