@@ -52,6 +52,26 @@ const upload = {
   },
 } as const;
 
+const fileProperties = {
+  contentType: { type: 'string', maxLength: 127 },
+  size: { type: 'integer', minimum: 1, maximum: 104857600 },
+  sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+  idempotencyKey: idempotencyKeySchema,
+} as const;
+
+const fileRequired = [
+  'contentType',
+  'size',
+  'sha256',
+  'idempotencyKey',
+] as const;
+
+const uploadReceipt = {
+  ...receipt,
+  required: [...receipt.required, 'upload'],
+  properties: { ...receipt.properties, upload },
+} as const;
+
 const params = {
   type: 'object',
   additionalProperties: false,
@@ -85,27 +105,11 @@ export function registerFileUploadRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: [
-            'operationId',
-            'contentType',
-            'size',
-            'sha256',
-            'idempotencyKey',
-          ],
-          properties: {
-            operationId: uuidSchema,
-            contentType: { type: 'string', maxLength: 127 },
-            size: { type: 'integer', minimum: 1, maximum: 104857600 },
-            sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
-            idempotencyKey: idempotencyKeySchema,
-          },
+          required: ['operationId', ...fileRequired],
+          properties: { operationId: uuidSchema, ...fileProperties },
         },
         response: {
-          200: {
-            ...receipt,
-            required: [...receipt.required, 'upload'],
-            properties: { ...receipt.properties, upload },
-          },
+          200: uploadReceipt,
           ...errors,
         },
       },
@@ -116,6 +120,66 @@ export function registerFileUploadRoutes(
         bearerCredential(request.headers.authorization),
         request.body,
       );
+    },
+  );
+
+  app.post<{
+    Body: {
+      operationId: string;
+      files: {
+        contentType: string;
+        size: number;
+        sha256: string;
+        idempotencyKey: string;
+      }[];
+    };
+  }>(
+    '/api/v1/files/uploads/batch',
+    {
+      schema: {
+        operationId: 'beginFileUploads',
+        tags: ['Files'],
+        security,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId', 'files'],
+          properties: {
+            operationId: uuidSchema,
+            files: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 20,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: fileRequired,
+                properties: fileProperties,
+              },
+            },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: { type: 'array', items: uploadReceipt },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const items = await service.beginMany(
+        bearerCredential(request.headers.authorization),
+        request.body.operationId,
+        request.body.files,
+      );
+      return { items };
     },
   );
 
