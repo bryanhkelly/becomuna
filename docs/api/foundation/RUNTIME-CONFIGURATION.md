@@ -26,3 +26,13 @@ The adapter is not wired to an authorized delivery worker yet; no live email
 is sent by configuring these variables alone. Never log credentials or message
 content. The owner must persist the immutable intent, select and pin the
 provider, recheck eligibility and reconcile uncertain outcomes before retrying.
+
+## Private storage provider
+
+`FILE_STORAGE_PROVIDER=r2` explicitly selects the existing R2 adapter. Legacy
+complete R2 configuration continues to select the same adapter if the variable
+is omitted. Unknown providers and incomplete configuration fail closed.
+Application composition and file consumers depend on the `FileStorage` contract.
+Changing providers requires an implemented adapter, verified object access and
+a migration or routing strategy for existing assets; changing configuration alone
+must not orphan stored objects.
