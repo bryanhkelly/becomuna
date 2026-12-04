@@ -2338,6 +2338,210 @@ void test(
           JSON.stringify(catalogAssignment.error),
         );
         assert.equal(catalogAssignment.data?.state, 'active');
+        const teacherId = '10000000-0000-4000-8000-000000001003';
+        const placementPath = {
+          organizationId: harbor,
+          operationId: body.operationId,
+        };
+        const placement = {
+          assignmentId: '1000000c-0000-4000-8000-000000001003',
+          personId: teacherId,
+          role: 'teacher' as const,
+          validFrom: startsAt,
+          validTo: endsAt,
+        };
+        const temporaryPlacement = {
+          ...placement,
+          assignmentId: '1000000d-0000-4000-8000-000000001003',
+          role: 'tutor' as const,
+        };
+        const placeStaff =
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments';
+        const endStaff =
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments/{assignmentId}/end';
+        const assignmentBody = {
+          title: 'Synthetic evidence exercise',
+          instructions: 'Explain the evidence for a claim.',
+          idempotencyKey: 'ecosystem-teacher-assignment',
+        };
+        await signIn('permanent-teacher', harbor);
+        const unplaced = await client.POST(
+          '/api/v1/classes/{classId}/assignments',
+          { params: { path: { classId } }, body: assignmentBody },
+        );
+        assert.equal(unplaced.response.status, 404);
+        const selfPlacement = await client.POST(placeStaff, {
+          params: { path: placementPath },
+          body: placement,
+        });
+        assert.equal(selfPlacement.response.status, 403);
+        await signIn('permanent-admin', harbor);
+        const foreignPlacement = await client.POST(placeStaff, {
+          params: {
+            path: {
+              organizationId: `${orgPrefix}14`,
+              operationId: '10000000-0000-4000-8000-000000003002',
+            },
+          },
+          headers,
+          body: placement,
+        });
+        assert.ok([403, 404].includes(foreignPlacement.response.status));
+        const ineligible = await client.POST(placeStaff, {
+          params: { path: placementPath },
+          headers,
+          body: { ...placement, personId: learnerId },
+        });
+        assert.equal(ineligible.response.status, 404);
+        const temporary = await client.POST(placeStaff, {
+          params: { path: placementPath },
+          headers,
+          body: temporaryPlacement,
+        });
+        assert.equal(temporary.response.status, 200);
+        const cutoff = new Date(Date.now() + 60_000).toISOString();
+        const temporaryEnd = {
+          params: {
+            path: {
+              ...placementPath,
+              assignmentId: temporaryPlacement.assignmentId,
+            },
+          },
+          headers,
+          body: { validTo: cutoff },
+        };
+        const ended = await client.POST(endStaff, temporaryEnd);
+        assert.equal(ended.response.status, 200);
+        const endedReplay = await client.POST(endStaff, temporaryEnd);
+        assert.deepEqual(endedReplay.data, ended.data);
+        assert.equal(
+          read(`SELECT count(*) FROM staff_assignments
+            WHERE id='${temporaryPlacement.assignmentId}' AND valid_to='${cutoff}'::timestamptz`),
+          '1',
+        );
+        const classStaffBody = {
+          assignmentId: '1000000e-0000-4000-8000-000000001003',
+          personId: teacherId,
+          role: 'teacher' as const,
+          validFrom: startsAt,
+          validTo: endsAt,
+        };
+        await signIn('permanent-registrar', harbor);
+        const uncovered = await client.POST(
+          '/api/v1/classes/{classId}/staff-assignments',
+          { params: { path: { classId } }, body: classStaffBody },
+        );
+        assert.equal(uncovered.response.status, 422);
+        await signIn('permanent-admin', harbor);
+        const operationalPlacement = await client.POST(placeStaff, {
+          params: { path: placementPath },
+          headers,
+          body: placement,
+        });
+        assert.equal(
+          operationalPlacement.response.status,
+          200,
+          JSON.stringify(operationalPlacement.error),
+        );
+        const placementReplay = await client.POST(placeStaff, {
+          params: { path: placementPath },
+          headers,
+          body: placement,
+        });
+        assert.deepEqual(placementReplay.data, operationalPlacement.data);
+        const changedPlacement = await client.POST(placeStaff, {
+          params: { path: placementPath },
+          headers,
+          body: { ...placement, role: 'instructor' },
+        });
+        assert.equal(changedPlacement.response.status, 409);
+        await signIn('permanent-registrar', harbor);
+        const staff = await client.POST(
+          '/api/v1/classes/{classId}/staff-assignments',
+          { params: { path: { classId } }, body: classStaffBody },
+        );
+        assert.equal(staff.response.status, 200, JSON.stringify(staff.error));
+        await signIn('permanent-admin', harbor);
+        const coverageConflict = await client.POST(endStaff, {
+          params: {
+            path: { ...placementPath, assignmentId: placement.assignmentId },
+          },
+          headers,
+          body: { validTo: cutoff },
+        });
+        assert.equal(coverageConflict.response.status, 422);
+        assert.equal(
+          read(`SELECT
+            (SELECT count(*) FROM staff_assignments WHERE id='${placement.assignmentId}'
+              AND operation_id='${body.operationId}' AND person_id='${teacherId}') || '|' ||
+            (SELECT count(*) FROM class_staff_assignments WHERE id='${classStaffBody.assignmentId}'
+              AND class_id='${classId}' AND person_id='${teacherId}') || '|' ||
+            (SELECT count(*) FROM audit_events WHERE object_id='${placement.assignmentId}'
+              AND action='staff_placement_created' AND actor_id='${admin}') || '|' ||
+            (SELECT count(*) FROM audit_events WHERE object_id='${temporaryPlacement.assignmentId}'
+              AND action='staff_placement_ended' AND actor_id='${admin}')`),
+          '1|1|1|1',
+        );
+        await signIn('permanent-teacher', harbor);
+        const authored = await client.POST(
+          '/api/v1/classes/{classId}/assignments',
+          { params: { path: { classId } }, body: assignmentBody },
+        );
+        assert.equal(
+          authored.response.status,
+          201,
+          JSON.stringify(authored.error),
+        );
+        const assignmentId = text(authored.data, 'assignmentId');
+        const publishedAssignment = await client.POST(
+          '/api/v1/assignments/{assignmentId}/publish',
+          {
+            params: { path: { assignmentId } },
+            body: {
+              revisionId: text(authored.data, 'revisionId'),
+              maxPoints: '10',
+              recipientEnrollmentIds: [enrollmentId],
+              idempotencyKey: 'ecosystem-teacher-publish',
+            },
+          },
+        );
+        assert.equal(publishedAssignment.response.status, 200);
+        assert.equal(publishedAssignment.data?.recipientCount, 1);
+        await signIn('permanent-learner', harbor);
+        const submittedAssignment = await client.POST(
+          '/api/v1/assignments/{assignmentId}/submissions',
+          {
+            params: { path: { assignmentId } },
+            body: {
+              response: { answer: 'Evidence supports the claim.' },
+              idempotencyKey: 'ecosystem-teacher-submission',
+            },
+          },
+        );
+        assert.equal(submittedAssignment.response.status, 201);
+        const submissionId = text(submittedAssignment.data, 'submissionId');
+        // A staff placement is not an individual-record access grant.
+        await signIn('permanent-teacher', harbor);
+        const deniedGrade = await client.POST(
+          '/api/v1/submissions/{submissionId}/grades',
+          {
+            params: { path: { submissionId } },
+            body: {
+              points: '9',
+              feedback: 'Clear explanation.',
+              expectedHead: 0,
+              idempotencyKey: 'ecosystem-grade-without-access',
+            },
+          },
+        );
+        assert.equal(deniedGrade.response.status, 404);
+        assert.equal(
+          read(`SELECT
+            (SELECT count(*) FROM submissions WHERE id='${submissionId}' AND state='submitted') || '|' ||
+            (SELECT count(*) FROM evaluation_revisions v JOIN evaluations e ON e.id=v.evaluation_id
+              WHERE e.class_enrollment_id='${enrollmentId}')`),
+          '1|0',
+        );
         // Use the same enrolled learner for curriculum and completion.
         await signIn('permanent-registrar', harbor);
         const upload = await client.POST('/api/v1/files/uploads', {
@@ -2539,6 +2743,9 @@ void test(
           );
           assert.equal(study.response.status, 201);
           const studyId = text(study.data, 'studyId');
+          // Allow the millisecond-resolution client clock to advance past the
+          // database's microsecond-resolution study start, as in WS-04.
+          await new Promise((resolve) => setTimeout(resolve, 20));
           const event = await client.POST(
             '/api/v1/study-sessions/{studyId}/activities',
             {
@@ -2552,7 +2759,7 @@ void test(
               },
             },
           );
-          assert.equal(event.response.status, 201);
+          assert.equal(event.response.status, 201, JSON.stringify(event.error));
           const completedActivity = await client.POST(
             '/api/v1/study-sessions/{studyId}/activities/{activityId}/completion',
             {

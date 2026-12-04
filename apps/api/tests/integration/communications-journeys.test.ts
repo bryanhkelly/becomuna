@@ -717,7 +717,8 @@ void test(
         },
       );
       assert.equal(due.response.status, 201);
-      const messagePath = '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/message' as const;
+      const messagePath =
+        '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/message' as const;
       const messageParams = {
         path: { ...organizationPath, campaignId: dueCampaignId },
       };
@@ -840,7 +841,10 @@ void test(
       );
       const foreignMessage = await client.GET(messagePath, {
         params: {
-          path: { organizationId: IDS.otherOrganization, campaignId: dueCampaignId },
+          path: {
+            organizationId: IDS.otherOrganization,
+            campaignId: dueCampaignId,
+          },
         },
         headers: { 'X-Becomuna-Organization': IDS.otherOrganization },
       });

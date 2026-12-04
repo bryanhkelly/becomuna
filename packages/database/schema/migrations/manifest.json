@@ -260,14 +260,24 @@
       "skippedMessage": "skipped 0026-campaign-eligibility-alignment; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0027-campaign-message-versions",
-      "sql": "0027-campaign-message-versions.sql",
-      "modelSha256": "3a60f5e3634bcbaa35d5101200a6f715014f0722025f59100716471932ab67a0",
-      "schemaSha256": "e07db112d65e937e47c1552d774dcd1116287c20e8f9fac1a72015e797844466",
-      "artifact": "../forward/0027-campaign-message-versions.sql",
+      "version": "0027-operation-staff-placement",
+      "sql": "0027-operation-staff-placement.sql",
+      "modelSha256": "d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7",
+      "schemaSha256": "642f9045131522b25bcc5f2c70bfa5736069e6f9195c3578154cd88ef1115077",
+      "artifact": "../forward/0027-operation-staff-placement.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0027-campaign-message-versions and recorded its artifact checksum",
-      "skippedMessage": "skipped 0027-campaign-message-versions; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0027-operation-staff-placement and recorded its artifact checksum",
+      "skippedMessage": "skipped 0027-operation-staff-placement; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0028-campaign-message-versions",
+      "sql": "0028-campaign-message-versions.sql",
+      "modelSha256": "3a60f5e3634bcbaa35d5101200a6f715014f0722025f59100716471932ab67a0",
+      "schemaSha256": "b63da339c14da1e08f40c8c64671e0f9e580687eafc288f968454abb8b697dee",
+      "artifact": "../forward/0028-campaign-message-versions.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0028-campaign-message-versions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0028-campaign-message-versions; recorded checksum matches the forward artifact"
     }
   ]
 }
