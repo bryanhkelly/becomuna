@@ -24842,7 +24842,7 @@
         }
       ],
       "constraints": [
-        "ISO weekday 1\u20137, same-day end after start; overnight activities use separate calendar events."
+        "ISO weekday 1–7, same-day end after start; overnight activities use separate calendar events."
       ],
       "index_candidates": [
         "template_id"
@@ -32519,6 +32519,695 @@
           "expression": "position BETWEEN 1 AND 20"
         }
       ]
+    },
+    "provider_connections": {
+      "domain": "01 Foundation",
+      "meaning": "Organization-owned provider account connection without stored credentials",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "account_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "credential_reference",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "scopes",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "authorized_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "authorized_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [],
+      "unique": [
+        [
+          "owner_id",
+          "provider",
+          "account_key"
+        ],
+        [
+          "id",
+          "owner_id",
+          "provider"
+        ]
+      ],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "Record authorized provider account; revoke without removing historical identity.",
+      "history": "Account identity is stable; authorization and revocation are audited.",
+      "security": "Deny direct application access; restricted organization and event scoped commands only.",
+      "structured_constraints": [
+        {
+          "name": "provider_connections_provider_check",
+          "kind": "check",
+          "expression": "provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native')"
+        },
+        {
+          "name": "provider_connections_account_check",
+          "kind": "check",
+          "expression": "length(account_key) BETWEEN 1 AND 250"
+        },
+        {
+          "name": "provider_connections_credential_check",
+          "kind": "check",
+          "expression": "length(credential_reference) BETWEEN 1 AND 250"
+        },
+        {
+          "name": "provider_connections_state_check",
+          "kind": "check",
+          "expression": "state IN ('active','revoked')"
+        },
+        {
+          "name": "provider_connections_revocation_check",
+          "kind": "check",
+          "expression": "(state='revoked') = (revoked_at IS NOT NULL)"
+        },
+        {
+          "name": "provider_connections_scopes_check",
+          "kind": "check",
+          "expression": "jsonb_typeof(scopes)='array'"
+        },
+        {
+          "name": "provider_connections_revoked_order",
+          "kind": "check",
+          "expression": "revoked_at IS NULL OR revoked_at >= authorized_at"
+        }
+      ]
+    },
+    "external_resources": {
+      "domain": "01 Foundation",
+      "meaning": "Stable organization-owned external resource identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "provider",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "resource_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "external_key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "unique": [
+        [
+          "owner_id",
+          "provider",
+          "resource_kind",
+          "external_key"
+        ],
+        [
+          "id",
+          "owner_id"
+        ]
+      ],
+      "index_candidates": [
+        "owner_id",
+        "connection_id"
+      ],
+      "verbs": "Register stable resource identity; append resolved versions.",
+      "history": "Stable identity; never rewrite published version.",
+      "security": "Deny direct application access; restricted organization and event scoped commands only.",
+      "structured_constraints": [
+        {
+          "name": "external_resources_connection_owner_provider",
+          "kind": "foreign_key",
+          "columns": [
+            "connection_id",
+            "owner_id",
+            "provider"
+          ],
+          "target_table": "provider_connections",
+          "target_columns": [
+            "id",
+            "owner_id",
+            "provider"
+          ]
+        },
+        {
+          "name": "external_resources_provider_check",
+          "kind": "check",
+          "expression": "provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','web','native')"
+        },
+        {
+          "name": "external_resources_kind_check",
+          "kind": "check",
+          "expression": "resource_kind IN ('meeting','recording','video','playlist','document','file','website')"
+        },
+        {
+          "name": "external_resources_external_key_check",
+          "kind": "check",
+          "expression": "length(external_key) BETWEEN 1 AND 512"
+        },
+        {
+          "name": "external_resources_state_check",
+          "kind": "check",
+          "expression": "state IN ('active','retired')"
+        }
+      ]
+    },
+    "external_resource_versions": {
+      "domain": "01 Foundation",
+      "meaning": "Immutable resource resolution and separately protected access material",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "resource_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "external_resources.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "canonical_url",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "access_envelope",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "resolution_state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "access_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "duration_seconds",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "scheduled_start",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "scheduled_end",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "resolved_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz",
+          "nullable": false
+        }
+      ],
+      "constraints": [],
+      "unique": [
+        [
+          "resource_id",
+          "revision"
+        ],
+        [
+          "resource_id",
+          "id"
+        ]
+      ],
+      "index_candidates": [
+        "resolved_by"
+      ],
+      "verbs": "Append version; expose only non-secret metadata through scoped reads.",
+      "history": "Append-only resolution evidence; private access envelope excluded from metadata.",
+      "security": "Deny direct application access; restricted organization and event scoped commands only.",
+      "structured_constraints": [
+        {
+          "name": "external_resource_versions_revision_check",
+          "kind": "check",
+          "expression": "revision > 0"
+        },
+        {
+          "name": "external_resource_versions_url_check",
+          "kind": "check",
+          "expression": "length(canonical_url) BETWEEN 1 AND 4096 AND canonical_url LIKE 'https://%'"
+        },
+        {
+          "name": "external_resource_versions_envelope_check",
+          "kind": "check",
+          "expression": "access_envelope IS NULL OR (length(access_envelope) BETWEEN 32 AND 12000 AND access_envelope LIKE 'v1.%')"
+        },
+        {
+          "name": "external_resource_versions_resolution_check",
+          "kind": "check",
+          "expression": "resolution_state IN ('recognized','resolved','restricted','unclassified','unavailable')"
+        },
+        {
+          "name": "external_resource_versions_access_check",
+          "kind": "check",
+          "expression": "access_kind IN ('unknown','public','authenticated','restricted')"
+        },
+        {
+          "name": "external_resource_versions_duration_check",
+          "kind": "check",
+          "expression": "duration_seconds IS NULL OR duration_seconds >= 0"
+        },
+        {
+          "name": "external_resource_versions_schedule_check",
+          "kind": "check",
+          "expression": "scheduled_end IS NULL OR (scheduled_start IS NOT NULL AND scheduled_end > scheduled_start)"
+        },
+        {
+          "name": "external_resource_versions_title_check",
+          "kind": "check",
+          "expression": "title IS NULL OR length(title) <= 300"
+        },
+        {
+          "name": "external_resource_versions_description_check",
+          "kind": "check",
+          "expression": "description IS NULL OR length(description) <= 4000"
+        }
+      ]
+    },
+    "external_resource_grants": {
+      "domain": "01 Foundation",
+      "meaning": "Purpose-specific authorization to use an external resource across organizations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "resource_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "external_resources.id"
+        },
+        {
+          "name": "grantee_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "granted_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "constraints": [],
+      "unique": [
+        [
+          "id",
+          "resource_id",
+          "grantee_id"
+        ]
+      ],
+      "index_candidates": [
+        "resource_id",
+        "grantee_id"
+      ],
+      "verbs": "Grant or revoke explicit usage rights; no implicit network access.",
+      "history": "Retain historical grant and revocation evidence.",
+      "security": "Deny direct application access; restricted organization and event scoped commands only.",
+      "structured_constraints": [
+        {
+          "name": "external_resource_grants_purpose_check",
+          "kind": "check",
+          "expression": "purpose IN ('instruction','meeting','website','distribution')"
+        },
+        {
+          "name": "external_resource_grants_interval_check",
+          "kind": "check",
+          "expression": "valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "external_resource_grants_revocation_check",
+          "kind": "check",
+          "expression": "(revoked_at IS NULL) = (revoked_by IS NULL)"
+        },
+        {
+          "name": "external_resource_grants_revoked_order",
+          "kind": "check",
+          "expression": "revoked_at IS NULL OR revoked_at >= valid_from"
+        }
+      ]
+    },
+    "virtual_meetings": {
+      "domain": "01 Foundation",
+      "meaning": "Reusable virtual meeting identity distinct from any local calendar event",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "resource_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "constraints": [],
+      "unique": [
+        [
+          "resource_id"
+        ],
+        [
+          "id",
+          "resource_id"
+        ]
+      ],
+      "index_candidates": [
+        "owner_id"
+      ],
+      "verbs": "Register meeting using a recognized meeting resource.",
+      "history": "Meeting identity is independent of local Class and provider occurrence.",
+      "security": "Deny direct application access; restricted organization and event scoped commands only.",
+      "structured_constraints": [
+        {
+          "name": "virtual_meetings_resource_owner",
+          "kind": "foreign_key",
+          "columns": [
+            "resource_id",
+            "owner_id"
+          ],
+          "target_table": "external_resources",
+          "target_columns": [
+            "id",
+            "owner_id"
+          ]
+        },
+        {
+          "name": "virtual_meetings_state_check",
+          "kind": "check",
+          "expression": "state IN ('active','retired')"
+        }
+      ]
+    },
+    "event_virtual_meetings": {
+      "domain": "01 Foundation",
+      "meaning": "Version-pinned authorized virtual meeting association for a calendar event",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "calendar_events.id"
+        },
+        {
+          "name": "meeting_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "resource_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "resource_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "consumer_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "grant_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "attached_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "attached_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "detached_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "constraints": [],
+      "unique": [],
+      "index_candidates": [
+        "meeting_id",
+        "resource_version_id",
+        "consumer_id"
+      ],
+      "verbs": "Attach authorized meeting to calendar event; detach while preserving history.",
+      "history": "Version-pinned association; never silently replace a current association.",
+      "security": "Deny direct application access; restricted organization and event scoped commands only.",
+      "structured_constraints": [
+        {
+          "name": "event_virtual_meetings_meeting_resource",
+          "kind": "foreign_key",
+          "columns": [
+            "meeting_id",
+            "resource_id"
+          ],
+          "target_table": "virtual_meetings",
+          "target_columns": [
+            "id",
+            "resource_id"
+          ]
+        },
+        {
+          "name": "event_virtual_meetings_version_resource",
+          "kind": "foreign_key",
+          "columns": [
+            "resource_id",
+            "resource_version_id"
+          ],
+          "target_table": "external_resource_versions",
+          "target_columns": [
+            "resource_id",
+            "id"
+          ]
+        },
+        {
+          "name": "event_virtual_meetings_grant_resource_consumer",
+          "kind": "foreign_key",
+          "columns": [
+            "grant_id",
+            "resource_id",
+            "consumer_id"
+          ],
+          "target_table": "external_resource_grants",
+          "target_columns": [
+            "id",
+            "resource_id",
+            "grantee_id"
+          ]
+        },
+        {
+          "name": "event_virtual_meetings_one_current",
+          "kind": "partial_unique",
+          "columns": [
+            "event_id"
+          ],
+          "predicate": "detached_at IS NULL"
+        },
+        {
+          "name": "event_virtual_meetings_detachment_order",
+          "kind": "check",
+          "expression": "detached_at IS NULL OR detached_at >= attached_at"
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -32946,6 +33635,12 @@
     "supervision_duty_eligibility_pins": "module",
     "file_upload_intents": "module",
     "assignment_revision_assets": "module",
-    "campaign_message_versions": "module"
+    "campaign_message_versions": "module",
+    "provider_connections": "module",
+    "external_resources": "module",
+    "external_resource_versions": "module",
+    "external_resource_grants": "module",
+    "virtual_meetings": "module",
+    "event_virtual_meetings": "module"
   }
 }
