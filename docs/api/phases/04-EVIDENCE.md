@@ -60,3 +60,10 @@ Transient lint/format and generator-drift failures in the intermediate commits
 were corrected without weakening tests or changing migration history. The
 committed artifacts come from the canonical generators, not hand-authored
 output schemas.
+
+## PLAT-03 — versioned brand and website media
+
+- PR #27 candidate `c273322` passed [verify 47352130831](https://github.com/bryanhkelly/becomuna/actions/runs/47352130831), including authenticated SDK workflows, generated artifact checks, database scenarios, migration equivalence, architecture and smoke acceptance. Merged to main at `d3ad1f5`; [post-merge verify 47352893674](https://github.com/bryanhkelly/becomuna/actions/runs/47352893674) was still running at recording time.
+- Migration `0022-versioned-site-media` binds verified image uploads to immutable brand and website revisions. Isolated Neon and primary `becomuna_v1` both record 22/22 manifest-matching ledger rows. Primary applied at 14:21:13 UTC on December 4, 2026, after owner authorization and successful pre-merge CI. The next unused migration is `0023`.
+- The canonical runner could not execute here because psql and the configured migration URL were unavailable. As in the prior primary migration evidence, the Neon transport executed the exact frozen forward SQL with the existing advisory lock `847300`, server-side SHA-256 verification, full predecessor ledger guard and atomic ledger insertion. Independent readback verified the committed ledger and restricted function execution. No applied migration artifact was edited.
+- The new internal authorization function denies app and public execution; the two domain commands grant app execution but deny public execution. All three retain security-definer execution. The accepted CI workflow uses a controlled file provider, not live R2 or a live scanner. Public and preview media delivery, maintenance and retention, and live-provider acceptance remain outstanding. PLAT-03 and Phase 04 remain open.
