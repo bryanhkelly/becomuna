@@ -83,7 +83,7 @@ const params = {
 export function registerFileUploadRoutes(
   app: FastifyInstance,
   database: Database,
-  storage: ReturnType<typeof createR2Storage>,
+  storage: ReturnType<typeof createR2Storage> | undefined,
   scanner?: FileScanner,
 ): void {
   const service = createFileUploadService(database, storage, scanner);
