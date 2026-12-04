@@ -101,7 +101,7 @@ void describe('WS-07 external delivery policy', () => {
     const migration = readFileSync(
       fileURLToPath(
         new URL(
-          '../../../packages/database/schema/forward/0010-communications.sql',
+          '../../../packages/database/schema/forward/0012-communications.sql',
           import.meta.url,
         ),
       ),
