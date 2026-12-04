@@ -98,6 +98,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0010-commerce and recorded its artifact checksum",
       "skippedMessage": "skipped 0010-commerce; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0011-ws04-learning",
+      "sql": "0011-ws04-learning.sql",
+      "modelSha256": "0d9e1c6d0293c81a617f270911e61ec7eb09b148839b14f169a7718b03eb29f9",
+      "schemaSha256": "70db9b97dc192df65a88ac3658c0558d81e0b861fac1b00082f0ee14fd7a4327",
+      "artifact": "../forward/0011-ws04-learning.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0011-ws04-learning and recorded its artifact checksum",
+      "skippedMessage": "skipped 0011-ws04-learning; recorded checksum matches the forward artifact"
     }
   ]
 }

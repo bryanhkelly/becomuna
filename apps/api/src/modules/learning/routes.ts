@@ -32,6 +32,318 @@ export function registerLearningRoutes(
 ): void {
   const service = createLearningService(database);
 
+  app.post(
+    '/api/v1/classes/:classId/assignments',
+    {
+      schema: {
+        operationId: 'createClassAssignment',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'instructions', 'idempotencyKey'],
+          properties: {
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            instructions: { type: 'string', minLength: 1, maxLength: 12000 },
+            dueAt: { type: 'string', format: 'date-time', nullable: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { classId } = request.params as { classId: string };
+      const result = await service.createAssignment(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.body as {
+          title: string;
+          instructions: string;
+          dueAt?: string;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.patch(
+    '/api/v1/assignments/:assignmentId',
+    {
+      schema: {
+        operationId: 'updateDraftAssignment',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['assignmentId'],
+          properties: { assignmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedRevision', 'title', 'instructions'],
+          properties: {
+            expectedRevision: { type: 'integer', minimum: 1 },
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            instructions: { type: 'string', minLength: 1, maxLength: 12000 },
+            dueAt: { type: 'string', format: 'date-time', nullable: true },
+          },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { assignmentId } = request.params as { assignmentId: string };
+      return service.updateAssignment(
+        bearerCredential(request.headers.authorization),
+        assignmentId,
+        request.body as {
+          expectedRevision: number;
+          title: string;
+          instructions: string;
+          dueAt?: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/assignments/:assignmentId/publish',
+    {
+      schema: {
+        operationId: 'publishClassAssignment',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['assignmentId'],
+          properties: { assignmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['revisionId', 'maxPoints', 'idempotencyKey'],
+          properties: {
+            revisionId: uuidSchema,
+            maxPoints: {
+              type: 'string',
+              pattern: '^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,6})?$',
+            },
+            recipientEnrollmentIds: {
+              type: 'array',
+              minItems: 1,
+              uniqueItems: true,
+              items: uuidSchema,
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { assignmentId } = request.params as { assignmentId: string };
+      return service.publishAssignment(
+        bearerCredential(request.headers.authorization),
+        assignmentId,
+        request.body as {
+          revisionId: string;
+          maxPoints: string;
+          recipientEnrollmentIds?: string[];
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/curriculum/activities',
+    {
+      schema: {
+        operationId: 'listClassCurriculumActivities',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: collection,
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.curriculum(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/learning-progress',
+    {
+      schema: {
+        operationId: 'getClassLearningProgress',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.progress(
+        bearerCredential(request.headers.authorization),
+        classId,
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/lesson-notes',
+    {
+      schema: {
+        operationId: 'listPrivateLessonNotes',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            ...pageQuerySchema.properties,
+            lessonId: uuidSchema,
+          },
+        },
+        response: {
+          200: collection,
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.notes(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.query as {
+          lessonId?: string;
+          limit?: number;
+          cursor?: string;
+        },
+      );
+    },
+  );
+
+  app.put(
+    '/api/v1/class-enrollments/:enrollmentId/lessons/:lessonId/note',
+    {
+      schema: {
+        operationId: 'savePrivateLessonNote',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId', 'lessonId'],
+          properties: {
+            enrollmentId: uuidSchema,
+            lessonId: uuidSchema,
+          },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedRevision', 'body', 'idempotencyKey'],
+          properties: {
+            expectedRevision: { type: 'integer', minimum: 0 },
+            body: { type: 'string', minLength: 1, maxLength: 16000 },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { enrollmentId, lessonId } = request.params as {
+        enrollmentId: string;
+        lessonId: string;
+      };
+      return service.saveNote(
+        bearerCredential(request.headers.authorization),
+        enrollmentId,
+        lessonId,
+        request.body as {
+          expectedRevision: number;
+          body: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
   app.get(
     '/api/v1/classes/:classId/assignments',
     {
@@ -258,6 +570,216 @@ export function registerLearningRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/learners/:learnerId/classes/:classId/gradebook',
+    {
+      schema: {
+        operationId: 'listAuthorizedLearnerGradebook',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['learnerId', 'classId'],
+          properties: { learnerId: uuidSchema, classId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: collection,
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { learnerId, classId } = request.params as {
+        learnerId: string;
+        classId: string;
+      };
+      return service.guardianGradebook(
+        bearerCredential(request.headers.authorization),
+        learnerId,
+        classId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-enrollments/:enrollmentId/study-sessions',
+    {
+      schema: {
+        operationId: 'startLearnerStudy',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId'],
+          properties: { enrollmentId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['clientId', 'idempotencyKey'],
+          properties: {
+            clientId: uuidSchema,
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['studyId'],
+            properties: { studyId: uuidSchema },
+          },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { enrollmentId } = request.params as { enrollmentId: string };
+      const result = await service.startStudy(
+        bearerCredential(request.headers.authorization),
+        enrollmentId,
+        request.body as { clientId: string; idempotencyKey: string },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/study-sessions/:studyId/activities',
+    {
+      schema: {
+        operationId: 'recordLearnerStudyActivity',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['studyId'],
+          properties: { studyId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['activityId', 'eventKey', 'kind', 'occurredAt', 'payload'],
+          properties: {
+            activityId: uuidSchema,
+            eventKey: { type: 'string', minLength: 1, maxLength: 200 },
+            kind: { type: 'string', minLength: 1, maxLength: 64 },
+            occurredAt: { type: 'string', format: 'date-time' },
+            payload: { type: 'object', additionalProperties: true },
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { studyId } = request.params as { studyId: string };
+      const result = await service.recordStudyActivity(
+        bearerCredential(request.headers.authorization),
+        studyId,
+        request.body as {
+          activityId: string;
+          eventKey: string;
+          kind: string;
+          occurredAt: string;
+          payload: Record<string, unknown>;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/study-sessions/:studyId/end',
+    {
+      schema: {
+        operationId: 'endLearnerStudy',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['studyId'],
+          properties: { studyId: uuidSchema },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { studyId } = request.params as { studyId: string };
+      return service.endStudy(
+        bearerCredential(request.headers.authorization),
+        studyId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/study-sessions/:studyId/activities/:activityId/completion',
+    {
+      schema: {
+        operationId: 'completeLearnerActivity',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['studyId', 'activityId'],
+          properties: { studyId: uuidSchema, activityId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['idempotencyKey'],
+          properties: { idempotencyKey: idempotency },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { studyId, activityId } = request.params as {
+        studyId: string;
+        activityId: string;
+      };
+      const result = await service.completeActivity(
+        bearerCredential(request.headers.authorization),
+        studyId,
+        activityId,
+        request.body as { idempotencyKey: string },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
   app.post(
     '/api/v1/assessment-administrations/:administrationId/attempts',
     {
@@ -311,6 +833,675 @@ export function registerLearningRoutes(
         },
       );
       return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-item-banks/:bankId/items',
+    {
+      schema: {
+        operationId: 'authorAssessmentItem',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['bankId'],
+          properties: { bankId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'kind',
+            'prompt',
+            'maxPoints',
+            'scoringKey',
+            'idempotencyKey',
+          ],
+          properties: {
+            kind: {
+              type: 'string',
+              enum: [
+                'single_choice',
+                'multiple_choice',
+                'text',
+                'numeric',
+                'file',
+                'practical',
+                'other',
+              ],
+            },
+            prompt: { type: 'object', additionalProperties: true },
+            maxPoints: {
+              type: 'string',
+              pattern: '^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,6})?$',
+            },
+            scoringKey: { type: 'object', additionalProperties: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { bankId } = request.params as { bankId: string };
+      const result = await service.authorAssessmentItem(
+        bearerCredential(request.headers.authorization),
+        bankId,
+        request.body as {
+          kind: string;
+          prompt: Record<string, unknown>;
+          maxPoints: string;
+          scoringKey: Record<string, unknown>;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-item-versions/:versionId/publish',
+    {
+      schema: {
+        operationId: 'publishAssessmentItem',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['versionId'],
+          properties: { versionId: uuidSchema },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { versionId } = request.params as { versionId: string };
+      return service.publishAssessmentItem(
+        bearerCredential(request.headers.authorization),
+        versionId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/assessments',
+    {
+      schema: {
+        operationId: 'authorAssessmentForm',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'ownerId',
+            'title',
+            'configuration',
+            'itemVersionIds',
+            'idempotencyKey',
+          ],
+          properties: {
+            ownerId: uuidSchema,
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            configuration: { type: 'object', additionalProperties: true },
+            itemVersionIds: {
+              type: 'array',
+              minItems: 1,
+              uniqueItems: true,
+              items: uuidSchema,
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const result = await service.authorAssessmentForm(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          ownerId: string;
+          title: string;
+          configuration: Record<string, unknown>;
+          itemVersionIds: string[];
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-versions/:versionId/publish',
+    {
+      schema: {
+        operationId: 'publishAssessmentForm',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['versionId'],
+          properties: { versionId: uuidSchema },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { versionId } = request.params as { versionId: string };
+      return service.publishAssessmentForm(
+        bearerCredential(request.headers.authorization),
+        versionId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/assessment-administrations',
+    {
+      schema: {
+        operationId: 'createAssessmentAdministration',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId'],
+          properties: { classId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'assessmentVersionId',
+            'opensAt',
+            'purpose',
+            'requiresAccessGrant',
+            'requiresResultReview',
+            'idempotencyKey',
+          ],
+          properties: {
+            assessmentVersionId: uuidSchema,
+            opensAt: { type: 'string', format: 'date-time' },
+            closesAt: { type: 'string', format: 'date-time' },
+            purpose: { type: 'string', enum: ['formative', 'assessed'] },
+            requiresAccessGrant: { type: 'boolean' },
+            requiresResultReview: { type: 'boolean' },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { classId } = request.params as { classId: string };
+      const result = await service.createAssessmentAdministration(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.body as {
+          assessmentVersionId: string;
+          opensAt: string;
+          closesAt?: string;
+          purpose: 'formative' | 'assessed';
+          requiresAccessGrant: boolean;
+          requiresResultReview: boolean;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-administrations/:administrationId/open',
+    {
+      schema: {
+        operationId: 'openAssessmentAdministration',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['administrationId'],
+          properties: { administrationId: uuidSchema },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { administrationId } = request.params as {
+        administrationId: string;
+      };
+      return service.openAssessmentAdministration(
+        bearerCredential(request.headers.authorization),
+        administrationId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-administrations/:administrationId/scorers',
+    {
+      schema: {
+        operationId: 'appointAssessmentScorer',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['administrationId'],
+          properties: { administrationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'scorerId',
+            'roleAssignmentId',
+            'validFrom',
+            'idempotencyKey',
+          ],
+          properties: {
+            scorerId: uuidSchema,
+            roleAssignmentId: uuidSchema,
+            validFrom: { type: 'string', format: 'date-time' },
+            validTo: { type: 'string', format: 'date-time' },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { administrationId } = request.params as {
+        administrationId: string;
+      };
+      const result = await service.appointAssessmentScorer(
+        bearerCredential(request.headers.authorization),
+        administrationId,
+        request.body as {
+          scorerId: string;
+          roleAssignmentId: string;
+          validFrom: string;
+          validTo?: string;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-administrations/:administrationId/access-grants',
+    {
+      schema: {
+        operationId: 'grantAssessmentAccess',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['administrationId'],
+          properties: { administrationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId', 'validFrom', 'validTo', 'idempotencyKey'],
+          properties: {
+            enrollmentId: uuidSchema,
+            validFrom: { type: 'string', format: 'date-time' },
+            validTo: { type: 'string', format: 'date-time' },
+            evidenceId: uuidSchema,
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { administrationId } = request.params as {
+        administrationId: string;
+      };
+      const result = await service.grantAssessmentAccess(
+        bearerCredential(request.headers.authorization),
+        administrationId,
+        request.body as {
+          enrollmentId: string;
+          validFrom: string;
+          validTo: string;
+          evidenceId?: string;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.get(
+    '/api/v1/assessment-scoring-assignments/:scoringAssignmentId/responses',
+    {
+      schema: {
+        operationId: 'listAssessmentScoringResponses',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['scoringAssignmentId'],
+          properties: { scoringAssignmentId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: collection,
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { scoringAssignmentId } = request.params as {
+        scoringAssignmentId: string;
+      };
+      return service.scoringResponses(
+        bearerCredential(request.headers.authorization),
+        scoringAssignmentId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-responses/:responseId/scores',
+    {
+      schema: {
+        operationId: 'scoreAssessmentResponse',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['responseId'],
+          properties: { responseId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'scoringAssignmentId',
+            'expectedRevision',
+            'points',
+            'idempotencyKey',
+          ],
+          properties: {
+            scoringAssignmentId: uuidSchema,
+            expectedRevision: { type: 'integer', minimum: 0 },
+            points: {
+              type: 'string',
+              pattern: '^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,6})?$',
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { responseId } = request.params as { responseId: string };
+      const result = await service.scoreAssessmentResponse(
+        bearerCredential(request.headers.authorization),
+        responseId,
+        request.body as {
+          scoringAssignmentId: string;
+          expectedRevision: number;
+          points: string;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-attempts/:attemptId/results',
+    {
+      schema: {
+        operationId: 'finalizeAssessmentResult',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['attemptId'],
+          properties: { attemptId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['expectedRevision', 'idempotencyKey'],
+          properties: {
+            expectedRevision: { type: 'integer', minimum: 0 },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { attemptId } = request.params as { attemptId: string };
+      const result = await service.finalizeAssessment(
+        bearerCredential(request.headers.authorization),
+        attemptId,
+        request.body as { expectedRevision: number; idempotencyKey: string },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-results/:resultId/reviews',
+    {
+      schema: {
+        operationId: 'reviewAssessmentResult',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['resultId'],
+          properties: { resultId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['roleAssignmentId', 'decision', 'idempotencyKey'],
+          properties: {
+            roleAssignmentId: uuidSchema,
+            decision: {
+              type: 'string',
+              enum: ['accepted', 'returned', 'rejected'],
+            },
+            reason: { type: 'string', minLength: 1, maxLength: 2000 },
+            evidenceId: uuidSchema,
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { resultId } = request.params as { resultId: string };
+      const result = await service.reviewAssessment(
+        bearerCredential(request.headers.authorization),
+        resultId,
+        request.body as {
+          roleAssignmentId: string;
+          decision: 'accepted' | 'returned' | 'rejected';
+          reason?: string;
+          evidenceId?: string;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/assessment-results/:resultId/adopt',
+    {
+      schema: {
+        operationId: 'adoptAssessmentResultIntoGradebook',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['resultId'],
+          properties: { resultId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reviewId', 'expectedHead', 'idempotencyKey'],
+          properties: {
+            reviewId: uuidSchema,
+            expectedHead: { type: 'integer', minimum: 0 },
+            feedback: { type: 'string', maxLength: 4000 },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          200: { type: 'object', additionalProperties: true },
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { resultId } = request.params as { resultId: string };
+      return service.adoptAssessment(
+        bearerCredential(request.headers.authorization),
+        resultId,
+        request.body as {
+          reviewId: string;
+          expectedHead: number;
+          feedback?: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/assessment-attempts/:attemptId/items',
+    {
+      schema: {
+        operationId: 'listFixedAssessmentItems',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['attemptId'],
+          properties: { attemptId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: {
+          200: collection,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { attemptId } = request.params as { attemptId: string };
+      return service.assessmentItems(
+        bearerCredential(request.headers.authorization),
+        attemptId,
+        request.query as { limit?: number; cursor?: string },
+      );
     },
   );
 

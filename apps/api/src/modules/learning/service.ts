@@ -71,6 +71,379 @@ export async function findTeacherSubmission(sql: Sql, submissionId: string) {
 
 export function createLearningService(database: Database) {
   return {
+    async createAssignment(
+      credential: string,
+      classId: string,
+      body: {
+        title: string;
+        instructions: string;
+        dueAt?: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireTeacherWorkspace(sql, principal, classId);
+          const assignmentId = deterministicId([
+            'assignment',
+            principal.actorPersonId,
+            classId,
+            body.idempotencyKey,
+          ]);
+          const revisionId = deterministicId([
+            'assignment-revision',
+            principal.actorPersonId,
+            classId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.createAssignment(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            classId,
+            assignmentId,
+            revisionId,
+            title: body.title,
+            instructions: body.instructions,
+            dueAt: body.dueAt ?? null,
+          });
+          const row = result.rows[0];
+          if (
+            !row ||
+            row.id !== assignmentId ||
+            row.revision_id !== revisionId
+          ) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            assignmentId: row.id,
+            revisionId: row.revision_id,
+            classId,
+            title: body.title,
+            instructions: body.instructions,
+            dueAt: body.dueAt ?? null,
+            state: 'draft' as const,
+          };
+        },
+      );
+    },
+
+    async updateAssignment(
+      credential: string,
+      assignmentId: string,
+      body: {
+        expectedRevision: number;
+        title: string;
+        instructions: string;
+        dueAt?: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const context = (
+            await repository.assignmentContext(sql, assignmentId)
+          ).rows[0];
+          if (!context) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          await requireTeacherWorkspace(sql, principal, context.class_id);
+          const result = await repository.updateAssignment(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            assignmentId,
+            expectedRevision: body.expectedRevision,
+            title: body.title,
+            instructions: body.instructions,
+            dueAt: body.dueAt ?? null,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            assignmentId: row.id,
+            revisionId: row.revision_id,
+            revision: row.revision,
+            title: body.title,
+            instructions: body.instructions,
+            dueAt: body.dueAt ?? null,
+            state: 'draft' as const,
+          };
+        },
+      );
+    },
+
+    async publishAssignment(
+      credential: string,
+      assignmentId: string,
+      body: {
+        revisionId: string;
+        maxPoints: string;
+        recipientEnrollmentIds?: string[];
+        idempotencyKey: string;
+      },
+    ) {
+      if (!POINTS.test(body.maxPoints)) {
+        throw new ApiError(
+          400,
+          'invalid_request',
+          'The request could not be validated.',
+          { fields: { maxPoints: ['must be a decimal string'] } },
+        );
+      }
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const context = (
+            await repository.assignmentContext(sql, assignmentId)
+          ).rows[0];
+          if (!context || context.revision_id !== body.revisionId) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          await requireTeacherWorkspace(sql, principal, context.class_id);
+          const enrollmentIds =
+            body.recipientEnrollmentIds ??
+            (await repository.classEnrollments(sql, context.class_id)).rows.map(
+              (row) => row.id,
+            );
+          if (enrollmentIds.length === 0) {
+            throw new ApiError(
+              422,
+              'invalid_precondition',
+              'The assignment requires at least one recipient.',
+            );
+          }
+          const gradebookItemId = deterministicId([
+            'gradebook-item',
+            assignmentId,
+            body.idempotencyKey,
+          ]);
+          const recipients = [...new Set(enrollmentIds)].map(
+            (classEnrollmentId) => ({
+              recipientId: deterministicId([
+                'assignment-recipient',
+                assignmentId,
+                body.revisionId,
+                classEnrollmentId,
+              ]),
+              classEnrollmentId,
+              evaluationId: deterministicId([
+                'assignment-evaluation',
+                gradebookItemId,
+                classEnrollmentId,
+              ]),
+            }),
+          );
+          await repository.publishAssignment(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            assignmentId,
+            revisionId: body.revisionId,
+            gradebookItemId,
+            maxPoints: body.maxPoints,
+            recipients,
+          });
+          return {
+            assignmentId,
+            revisionId: body.revisionId,
+            gradebookItemId,
+            recipientCount: recipients.length,
+            state: 'published' as const,
+          };
+        },
+      );
+    },
+
+    curriculum(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const access = await repository.classAccess(sql, classId);
+        if (!access.rows[0]?.as_learner && !access.rows[0]?.as_teacher) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const rows = await repository.curriculum(
+          sql,
+          classId,
+          limit + 1,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.activity_id);
+        return {
+          items: page.items.map((row) => ({
+            activityId: row.activity_id,
+            lessonId: row.lesson_id,
+            lessonTitle: row.lesson_title,
+            unitId: row.unit_id,
+            unitTitle: row.unit_title,
+            title: row.activity_title,
+            kind: row.kind,
+            configuration: row.configuration,
+            lessonPosition: row.lesson_position,
+            activityPosition: row.activity_position,
+            completedAt: instant(row.completed_at),
+            assetIds: row.asset_ids,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    progress(credential: string, classId: string) {
+      return withPrincipal(database, credential, true, async (sql) => {
+        const row = (await repository.learningProgress(sql, classId)).rows[0];
+        if (!row) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        return {
+          classEnrollmentId: row.class_enrollment_id,
+          completedActivityCount: row.completed_activity_count,
+          activityCount: row.activity_count,
+          activeStudySeconds: row.active_study_seconds,
+          verifiedLearningMinutes: numericText(row.verified_learning_minutes),
+        };
+      });
+    },
+
+    notes(
+      credential: string,
+      classId: string,
+      query: { lessonId?: string; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.notes(
+          sql,
+          classId,
+          query.lessonId ?? null,
+          limit + 1,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.note_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.note_id,
+            lessonId: row.lesson_id,
+            body: row.body,
+            revision: row.revision,
+            updatedAt: instant(row.updated_at),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    saveNote(
+      credential: string,
+      enrollmentId: string,
+      lessonId: string,
+      body: { expectedRevision: number; body: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const noteId = deterministicId([
+            'lesson-note',
+            principal.actorPersonId,
+            enrollmentId,
+            lessonId,
+          ]);
+          const result = await repository.saveNote(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            enrollmentId,
+            lessonId,
+            noteId,
+            expectedRevision: body.expectedRevision,
+            body: body.body,
+          });
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            id: row.id,
+            lessonId,
+            body: body.body,
+            revision: row.revision,
+          };
+        },
+      );
+    },
+
+    completeActivity(
+      credential: string,
+      studyId: string,
+      activityId: string,
+      body: { idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const completionId = deterministicId([
+            'activity-completion',
+            principal.actorPersonId,
+            studyId,
+            activityId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.completeActivity(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            studyId,
+            activityId,
+            completionId,
+          });
+          if (result.rows[0]?.id !== completionId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            completionId,
+            studyId,
+            activityId,
+            state: 'completed' as const,
+          };
+        },
+      );
+    },
+
     assignments(
       credential: string,
       classId: string,
@@ -418,6 +791,675 @@ export function createLearningService(database: Database) {
       );
     },
 
+    scoringResponses(
+      credential: string,
+      scoringAssignmentId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.scoringResponses(
+          sql,
+          scoringAssignmentId,
+          limit + 1,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.response_id);
+        return {
+          items: page.items.map((row) => ({
+            responseId: row.response_id,
+            attemptId: row.attempt_id,
+            attemptItemId: row.attempt_item_id,
+            responseRevision: row.response_revision,
+            response: row.response,
+            itemVersionId: row.item_version_id,
+            itemPosition: row.item_position,
+            maxPoints: numericText(row.max_points),
+            prompt: row.prompt,
+            scoringKey: row.scoring_key,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    async scoreAssessmentResponse(
+      credential: string,
+      responseId: string,
+      body: {
+        scoringAssignmentId: string;
+        expectedRevision: number;
+        points: string;
+        idempotencyKey: string;
+      },
+    ) {
+      if (!POINTS.test(body.points)) {
+        throw new ApiError(
+          400,
+          'invalid_request',
+          'The request could not be validated.',
+          { fields: { points: ['must be a decimal string'] } },
+        );
+      }
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const scoreId = deterministicId([
+            'assessment-item-score',
+            principal.actorPersonId,
+            responseId,
+            body.idempotencyKey,
+          ]);
+          const row = (
+            await repository.scoreAssessmentResponse(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              scoringAssignmentId: body.scoringAssignmentId,
+              responseId,
+              scoreId,
+              expectedRevision: body.expectedRevision,
+              points: body.points,
+            })
+          ).rows[0];
+          if (!row || row.id !== scoreId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            scoreId: row.id,
+            responseId,
+            revision: row.revision,
+            points: body.points,
+          };
+        },
+      );
+    },
+
+    async finalizeAssessment(
+      credential: string,
+      attemptId: string,
+      body: { expectedRevision: number; idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const resultId = deterministicId([
+            'assessment-result',
+            principal.actorPersonId,
+            attemptId,
+            body.idempotencyKey,
+          ]);
+          const row = (
+            await repository.finalizeAssessment(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              attemptId,
+              resultId,
+              expectedRevision: body.expectedRevision,
+            })
+          ).rows[0];
+          if (!row || row.id !== resultId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            resultId: row.id,
+            attemptId,
+            revision: row.revision,
+            points: numericText(row.points),
+            maxPoints: numericText(row.max_points),
+            state: 'finalized' as const,
+          };
+        },
+      );
+    },
+
+    async reviewAssessment(
+      credential: string,
+      resultId: string,
+      body: {
+        roleAssignmentId: string;
+        decision: 'accepted' | 'returned' | 'rejected';
+        reason?: string;
+        evidenceId?: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const reviewId = deterministicId([
+            'assessment-review',
+            principal.actorPersonId,
+            resultId,
+            body.idempotencyKey,
+          ]);
+          const row = (
+            await repository.reviewAssessment(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              resultId,
+              reviewId,
+              roleAssignmentId: body.roleAssignmentId,
+              decision: body.decision,
+              reason: body.reason ?? null,
+              evidenceId: body.evidenceId ?? null,
+            })
+          ).rows[0];
+          if (!row || row.id !== reviewId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            reviewId,
+            resultId,
+            decision: body.decision,
+          };
+        },
+      );
+    },
+
+    async adoptAssessment(
+      credential: string,
+      resultId: string,
+      body: {
+        reviewId: string;
+        expectedHead: number;
+        feedback?: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const context = (
+            await repository.assessmentResultContext(sql, resultId)
+          ).rows[0];
+          if (!context) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          await requireTeacherWorkspace(sql, principal, context.class_id);
+          const gradebookItemId = deterministicId([
+            'assessment-gradebook-item',
+            context.administration_id,
+          ]);
+          const evaluationId = deterministicId([
+            'assessment-evaluation',
+            context.administration_id,
+            context.class_enrollment_id,
+          ]);
+          const revisionId = deterministicId([
+            'assessment-grade-revision',
+            principal.actorPersonId,
+            resultId,
+            body.reviewId,
+            body.idempotencyKey,
+          ]);
+          const row = (
+            await repository.adoptAssessment(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              resultId,
+              reviewId: body.reviewId,
+              gradebookItemId,
+              evaluationId,
+              revisionId,
+              expectedHead: body.expectedHead,
+              feedback: body.feedback ?? null,
+            })
+          ).rows[0];
+          if (!row || row.revision_id !== revisionId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            resultId,
+            reviewId: body.reviewId,
+            gradebookItemId,
+            evaluationId: row.evaluation_id,
+            revisionId: row.revision_id,
+            revision: row.revision,
+            state: 'finalized' as const,
+          };
+        },
+      );
+    },
+
+    authorAssessmentItem(
+      credential: string,
+      bankId: string,
+      body: {
+        kind: string;
+        prompt: Record<string, unknown>;
+        maxPoints: string;
+        scoringKey: Record<string, unknown>;
+        idempotencyKey: string;
+      },
+    ) {
+      if (!POINTS.test(body.maxPoints)) {
+        throw new ApiError(
+          400,
+          'invalid_request',
+          'The request could not be validated.',
+          { fields: { maxPoints: ['must be a decimal string'] } },
+        );
+      }
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const itemId = deterministicId([
+            'assessment-item',
+            principal.actorPersonId,
+            bankId,
+            body.idempotencyKey,
+          ]);
+          const versionId = deterministicId([
+            'assessment-item-version',
+            principal.actorPersonId,
+            bankId,
+            body.idempotencyKey,
+          ]);
+          const keyId = deterministicId([
+            'assessment-item-key',
+            principal.actorPersonId,
+            bankId,
+            body.idempotencyKey,
+          ]);
+          const row = (
+            await repository.authorAssessmentItem(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              bankId,
+              itemId,
+              versionId,
+              keyId,
+              kind: body.kind,
+              prompt: body.prompt,
+              maxPoints: body.maxPoints,
+              scoringKey: body.scoringKey,
+            })
+          ).rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            itemId: row.item_id,
+            versionId: row.version_id,
+            state: 'draft' as const,
+          };
+        },
+      );
+    },
+
+    publishAssessmentItem(credential: string, versionId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const row = (
+            await repository.publishAssessmentItem(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              versionId,
+            })
+          ).rows[0];
+          if (!row || row.id !== versionId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { versionId, state: 'published' as const };
+        },
+      );
+    },
+
+    authorAssessmentForm(
+      credential: string,
+      body: {
+        ownerId: string;
+        title: string;
+        configuration: Record<string, unknown>;
+        itemVersionIds: string[];
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const assessmentId = deterministicId([
+            'assessment',
+            principal.actorPersonId,
+            body.ownerId,
+            body.idempotencyKey,
+          ]);
+          const versionId = deterministicId([
+            'assessment-version',
+            principal.actorPersonId,
+            body.ownerId,
+            body.idempotencyKey,
+          ]);
+          const items = body.itemVersionIds.map((itemVersionId, index) => ({
+            versionItemId: deterministicId([
+              'assessment-version-item',
+              versionId,
+              itemVersionId,
+              String(index + 1),
+            ]),
+            itemVersionId,
+            position: index + 1,
+          }));
+          const row = (
+            await repository.authorAssessmentForm(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              ownerId: body.ownerId,
+              assessmentId,
+              versionId,
+              title: body.title,
+              configuration: body.configuration,
+              items,
+            })
+          ).rows[0];
+          if (!row) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            assessmentId: row.assessment_id,
+            versionId: row.version_id,
+            state: 'draft' as const,
+          };
+        },
+      );
+    },
+
+    publishAssessmentForm(credential: string, versionId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const row = (
+            await repository.publishAssessmentForm(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              versionId,
+            })
+          ).rows[0];
+          if (!row || row.id !== versionId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { versionId, state: 'published' as const };
+        },
+      );
+    },
+
+    createAssessmentAdministration(
+      credential: string,
+      classId: string,
+      body: {
+        assessmentVersionId: string;
+        opensAt: string;
+        closesAt?: string;
+        purpose: 'formative' | 'assessed';
+        requiresAccessGrant: boolean;
+        requiresResultReview: boolean;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireTeacherWorkspace(sql, principal, classId);
+          const administrationId = deterministicId([
+            'assessment-administration',
+            principal.actorPersonId,
+            classId,
+            body.assessmentVersionId,
+            body.idempotencyKey,
+          ]);
+          const row = (
+            await repository.createAssessmentAdministration(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              classId,
+              versionId: body.assessmentVersionId,
+              administrationId,
+              opensAt: body.opensAt,
+              closesAt: body.closesAt ?? null,
+              purpose: body.purpose,
+              requiresGrant: body.requiresAccessGrant,
+              requiresReview: body.requiresResultReview,
+            })
+          ).rows[0];
+          if (!row || row.id !== administrationId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            administrationId,
+            classId,
+            assessmentVersionId: body.assessmentVersionId,
+            state: 'draft' as const,
+          };
+        },
+      );
+    },
+
+    openAssessmentAdministration(credential: string, administrationId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const context = (
+            await repository.assessmentAdministrationContext(
+              sql,
+              administrationId,
+            )
+          ).rows[0];
+          if (!context) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          await requireTeacherWorkspace(sql, principal, context.class_id);
+          const row = (
+            await repository.openAssessmentAdministration(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              administrationId,
+            })
+          ).rows[0];
+          if (!row || row.id !== administrationId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { administrationId, state: 'open' as const };
+        },
+      );
+    },
+
+    appointAssessmentScorer(
+      credential: string,
+      administrationId: string,
+      body: {
+        scorerId: string;
+        roleAssignmentId: string;
+        validFrom: string;
+        validTo?: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const context = (
+            await repository.assessmentAdministrationContext(
+              sql,
+              administrationId,
+            )
+          ).rows[0];
+          if (!context) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          await requireTeacherWorkspace(sql, principal, context.class_id);
+          const appointmentId = deterministicId([
+            'assessment-scoring-assignment',
+            principal.actorPersonId,
+            administrationId,
+            body.scorerId,
+            body.idempotencyKey,
+          ]);
+          const row = (
+            await repository.appointAssessmentScorer(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              administrationId,
+              appointmentId,
+              scorerId: body.scorerId,
+              roleAssignmentId: body.roleAssignmentId,
+              validFrom: body.validFrom,
+              validTo: body.validTo ?? null,
+            })
+          ).rows[0];
+          if (!row || row.id !== appointmentId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            scoringAssignmentId: appointmentId,
+            administrationId,
+            scorerId: body.scorerId,
+            roleAssignmentId: body.roleAssignmentId,
+          };
+        },
+      );
+    },
+
+    grantAssessmentAccess(
+      credential: string,
+      administrationId: string,
+      body: {
+        enrollmentId: string;
+        validFrom: string;
+        validTo: string;
+        evidenceId?: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const context = (
+            await repository.assessmentAdministrationContext(
+              sql,
+              administrationId,
+            )
+          ).rows[0];
+          if (!context) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          await requireTeacherWorkspace(sql, principal, context.class_id);
+          const grantId = deterministicId([
+            'assessment-access-grant',
+            principal.actorPersonId,
+            administrationId,
+            body.enrollmentId,
+            body.idempotencyKey,
+          ]);
+          const row = (
+            await repository.grantAssessmentAccess(sql, {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              administrationId,
+              grantId,
+              enrollmentId: body.enrollmentId,
+              validFrom: body.validFrom,
+              validTo: body.validTo,
+              evidenceId: body.evidenceId ?? null,
+            })
+          ).rows[0];
+          if (!row || row.id !== grantId) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return {
+            grantId,
+            administrationId,
+            enrollmentId: body.enrollmentId,
+          };
+        },
+      );
+    },
+
     startAssessment(
       credential: string,
       administrationId: string,
@@ -544,6 +1586,40 @@ export function createLearningService(database: Database) {
           throw new ApiError(404, 'not_found', 'The resource was not found.');
         }
         const rows = await repository.gradebook(sql, classId, limit + 1, after);
+        const page = pageOf(rows.rows, limit, (row) => row.id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.id,
+            itemId: row.item_id,
+            title: row.title,
+            maxPoints:
+              row.max_points === null ? null : numericText(row.max_points),
+            revisionId: row.revision_id,
+            points: row.points === null ? null : numericText(row.points),
+            feedback: row.feedback,
+            releasedAt: instant(row.released_at),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    guardianGradebook(
+      credential: string,
+      learnerId: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql) => {
+        const rows = await repository.guardianGradebook(
+          sql,
+          learnerId,
+          classId,
+          limit + 1,
+          after,
+        );
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
           items: page.items.map((row) => ({
