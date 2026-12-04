@@ -177,3 +177,33 @@ export function authorizeMeetingLaunch(
     ],
   );
 }
+
+interface ResourceGrantRow {
+  grant_id: string;
+  resource_id: string;
+  owner_id: string;
+  grantee_id: string;
+  purpose: ResourceGrantInput['purpose'];
+  valid_from: Date;
+  valid_to: Date | null;
+  revoked_at: Date | null;
+  state: string;
+  provider: string;
+  resource_kind: string;
+  version_id: string;
+  meeting_id: string | null;
+  title: string | null;
+}
+
+export function listGrants(
+  sql: Sql,
+  command: ResourceCommand,
+  direction: 'issued' | 'received',
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ResourceGrantRow>(
+    'SELECT * FROM becomuna_auth.list_external_resource_grants($1,$2,$3,$4,$5,$6)',
+    [...commandArgs(command), direction, limit, after],
+  );
+}
