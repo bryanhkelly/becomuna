@@ -32,11 +32,15 @@ async function readResponse(response: Response): Promise<unknown> {
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
-      bytes += chunk.value.byteLength;
+      const value: unknown = chunk.value;
+      if (!(value instanceof Uint8Array)) {
+        throw new AiProviderError('invalid_response');
+      }
+      bytes += value.byteLength;
       if (bytes > maxResponseBytes) {
         throw new AiProviderError('invalid_response');
       }
-      chunks.push(chunk.value);
+      chunks.push(value);
     }
     const text = new TextDecoder('utf-8', { fatal: true }).decode(
       Buffer.concat(chunks),
