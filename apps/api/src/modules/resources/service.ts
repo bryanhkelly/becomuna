@@ -337,7 +337,6 @@ export function createResourceService(
             .rows[0];
           if (
             !scope ||
-            principal.workspace.state !== 'resolved' ||
             !classInWorkspace(principal, scope) ||
             (principal.workspace.siteId !== null &&
               principal.workspace.siteId !== scope.site_id)
