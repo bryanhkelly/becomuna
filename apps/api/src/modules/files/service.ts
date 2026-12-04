@@ -2,6 +2,7 @@ import type { QueryResultRow } from 'pg';
 import {
   classInWorkspace,
   type Principal,
+  type RequestSelection,
   requireCommandAttribution,
   requireOperationWorkspace,
   requireTeacherWorkspace,
@@ -496,6 +497,7 @@ export function createFileUploadService(
       classId: string,
       activityId: string,
       assetId: string,
+      selection: RequestSelection,
     ) {
       const row = await withPrincipal(
         database,
@@ -523,12 +525,21 @@ export function createFileUploadService(
               assetId,
             ],
           );
+          // Enrollment is the learner authority, not an unrelated staff role.
+          // Honor explicit workspace selection without blocking a personal
+          // learning journey because of an automatically selected staff workspace.
+          const explicitlyScoped =
+            selection.organizationId ||
+            selection.operationId ||
+            selection.siteId;
           return requireVisibleResult(
-            result.rows.filter((item) =>
-              classInWorkspace(principal, {
-                organization_id: item.class_organization_id,
-                operation_id: item.operation_id,
-              }),
+            result.rows.filter(
+              (item) =>
+                !explicitlyScoped ||
+                classInWorkspace(principal, {
+                  organization_id: item.class_organization_id,
+                  operation_id: item.operation_id,
+                }),
             ),
           );
         },

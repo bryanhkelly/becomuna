@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { readRequestSelection } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
   errorSchema,
@@ -604,6 +605,7 @@ export function registerFileUploadRoutes(
         classId,
         activityId,
         assetId,
+        readRequestSelection(request.headers),
       );
     },
   );

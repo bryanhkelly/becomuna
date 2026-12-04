@@ -1187,6 +1187,11 @@ void test(
       );
       assert.equal(downloaded.data?.assetId, assetId);
       assert.equal(downloaded.data?.expiresInSeconds, 60);
+      const wrongWorkspace = await client.POST(curriculumFilePath, {
+        params: curriculumFileParams,
+        headers: { 'X-Becomuna-Organization': FIELDS_ORG },
+      });
+      assert.equal(wrongWorkspace.response.status, 404);
       const unrelatedAsset = await client.POST(curriculumFilePath, {
         params: { path: { classId, activityId, assetId: legacyAssetId } },
       });
