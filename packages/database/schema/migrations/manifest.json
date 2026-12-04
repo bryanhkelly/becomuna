@@ -330,14 +330,24 @@
       "skippedMessage": "skipped 0033-protected-resource-access; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0034-operational-closure",
-      "sql": "0034-operational-closure.sql",
-      "modelSha256": "f34067159621ee612d6690f5e2e55b67d6fe54fd0b5e0d45ba29c67e2df31575",
-      "schemaSha256": "ce189cdcdbfbaba2604ddf71a1c075a876ba7d9353d0f6cef78f9e1ed43aa46e",
-      "artifact": "../forward/0034-operational-closure.sql",
+      "version": "0034-shared-foundation-structure",
+      "sql": "0034-shared-foundation-structure.sql",
+      "modelSha256": "af39fc3d8adf7f33ca944ae187e95ae4d21141d8797798fe95d574151528f419",
+      "schemaSha256": "ac50542c821d2981d8dec61c5ab665f4a84769a58a78d711869da308d047f11c",
+      "artifact": "../forward/0034-shared-foundation-structure.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0034-operational-closure and recorded its artifact checksum",
-      "skippedMessage": "skipped 0034-operational-closure; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0034-shared-foundation-structure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0034-shared-foundation-structure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0035-operational-closure",
+      "sql": "0035-operational-closure.sql",
+      "modelSha256": "d34038a5bb98e328addc69a238b0f8c5f0bba5607a5f99041846993127d06064",
+      "schemaSha256": "ce189cdcdbfbaba2604ddf71a1c075a876ba7d9353d0f6cef78f9e1ed43aa46e",
+      "artifact": "../forward/0035-operational-closure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0035-operational-closure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0035-operational-closure; recorded checksum matches the forward artifact"
     }
   ]
 }

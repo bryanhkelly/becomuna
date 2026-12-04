@@ -199,3 +199,13 @@ Main advanced to `d48ad3a` with `0033-protected-resource-access` before closure 
 ## Remaining gate
 
 Re-read main and phase owner acceptance; audit legacy functionality and full schema/commands against every domain, resolve overlaps, run national initiative, university certificate, foundation funding, K-12, noncredit workshop, ESA purchase/refund, virtual delivery, marketplace, multi-institution learner, restructuring, financial correction and consent withdrawal through canonical HTTP API/SDK with DB readback. Validate negative authorization, simultaneous claims/updates, rollback, repeat replay, source history, and reporting reconciliation. Coordinate allocated migrations, canonical model/compiler and exact fresh/upgrade equivalence, verify PostgreSQL 18, full regression and exact-head CI, then record acceptance. No dashboard/screen work or primary advance absent separate owner authorization. No phase acceptance yet.
+
+## Serial integration with accepted shared foundations
+
+PR #53 merged at `712588f4` after full canonical CI. Its frozen migration is
+`0034-shared-foundation-structure`. Operational closure is now proposed as
+`0035-operational-closure`. The combined logical model has 415 tables and retains
+both sets of private evidence and search/geography integrity. Guarded revocation
+handles the optional externally provisioned runtime role; no privilege is granted.
+The prior isolated evidence is historical; exact combined CI and migration
+acceptance remain required. No primary database changes.
