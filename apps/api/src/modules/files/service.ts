@@ -28,6 +28,7 @@ interface BeginUpload {
   size: number;
   sha256: string;
   idempotencyKey: string;
+  recipientId?: string;
 }
 
 type Storage = ReturnType<typeof createR2Storage>;
@@ -108,6 +109,7 @@ export function createFileUploadService(
             'file-upload',
             principal.actorPersonId,
             operation,
+            ...(file.recipientId ? [file.recipientId.toLowerCase()] : []),
             file.idempotencyKey,
           ]);
           try {
@@ -132,7 +134,9 @@ export function createFileUploadService(
         const results: IntentRow[] = [];
         for (const { file, uploadId, position } of declarations) {
           const result = await sql.query<IntentRow>(
-            'SELECT * FROM becomuna_auth.begin_file_upload($1,$2,$3,$4,$5,$6,$7)',
+            `SELECT * FROM becomuna_auth.begin_file_upload(
+              $1,$2,$3,$4,$5,$6,$7,$8
+            )`,
             [
               principal.sessionId,
               principal.digest,
@@ -141,6 +145,7 @@ export function createFileUploadService(
               file.contentType,
               file.size,
               file.sha256,
+              file.recipientId ?? null,
             ],
           );
           results[position] = requireVisibleResult(result.rows);
