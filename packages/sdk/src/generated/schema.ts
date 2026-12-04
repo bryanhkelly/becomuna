@@ -20511,7 +20511,14 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            /** Format: date-time */
+                            validFrom: string | null;
+                            /** Format: date-time */
+                            validTo: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -20562,7 +20569,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            seriesId: string;
+                            title: string;
+                            /** Format: date-time */
+                            startsAt: string | null;
+                            /** Format: date-time */
+                            endsAt: string | null;
+                            capacity: number;
+                            booked: number;
+                            remaining: number;
                         }[];
                         nextCursor: string | null;
                     };
@@ -20630,7 +20646,15 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            seriesId: string;
+                            title: string;
+                            state: string;
+                            learnerId: string;
+                            /** Format: date-time */
+                            startsAt: string | null;
+                            /** Format: date-time */
+                            endsAt: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -20684,7 +20708,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        bookingId: string;
+                        slotId: string;
+                        learnerId: string;
+                        /** @enum {string} */
+                        state: "booked";
                     };
                 };
             };
@@ -20810,7 +20838,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        bookingId: string;
+                        slotId: string;
+                        learnerId: string;
+                        /** @enum {string} */
+                        state: "booked";
+                        replacedBookingId: string;
                     };
                 };
             };
@@ -20910,7 +20943,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        bookingId: string;
+                        /** @enum {string} */
+                        state: "cancelled";
                     };
                 };
             };
@@ -20995,7 +21030,12 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            operationId: string;
+                            organizerId: string;
+                            title: string;
+                            state: string;
+                            slotCount: number;
                         }[];
                         nextCursor: string | null;
                     };
@@ -21085,7 +21125,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        seriesId: string;
+                        /** @enum {string} */
+                        state: "draft";
                     };
                 };
             };
@@ -21203,7 +21245,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        seriesId: string;
+                        /** @enum {string} */
+                        state: "published";
                     };
                 };
             };
@@ -21316,7 +21360,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        slotId: string;
+                        eventId: string;
+                        seriesId: string;
+                        /** Format: date-time */
+                        startsAt: string;
+                        /** Format: date-time */
+                        endsAt: string;
+                        capacity: number;
                     };
                 };
             };
@@ -21443,7 +21494,12 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        bookingId: string;
+                        noteId: string;
+                        /** @enum {string} */
+                        visibility: "staff_private" | "authorized_participants";
+                        /** @enum {string} */
+                        state: "prepared";
                     };
                 };
             };
@@ -21575,7 +21631,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        bookingId: string;
+                        noteId: string;
+                        /** @enum {string} */
+                        outcome: "held" | "no_show";
+                        /** @enum {string} */
+                        state: "completed" | "no_show";
+                        /** @enum {string} */
+                        visibility: "staff_private" | "authorized_participants";
                     };
                 };
             };
@@ -21697,7 +21760,14 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: {
-                            [key: string]: unknown;
+                            id: string;
+                            bookingId: string;
+                            authorId: string;
+                            body: string;
+                            /** @enum {string} */
+                            visibility: "staff_private" | "authorized_participants";
+                            /** Format: date-time */
+                            createdAt: string | null;
                         }[];
                         nextCursor: string | null;
                     };
@@ -21791,7 +21861,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        academicYearId: string;
                     };
                 };
             };
@@ -21919,7 +21989,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        academicTermId: string;
+                        academicYearId: string;
                     };
                 };
             };
@@ -22135,7 +22206,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        studentRecordId: string;
+                        /** @enum {string} */
+                        status: "active";
                     };
                 };
             };
@@ -22265,7 +22338,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        academicPlacementId: string;
+                        studentRecordId: string;
                     };
                 };
             };
@@ -22489,7 +22563,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        attendanceId: string;
+                        /** @enum {string} */
+                        state: "present" | "absent" | "late" | "excused" | "partial";
+                        isCurrent: boolean;
                     };
                 };
             };
@@ -22615,7 +22692,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        officialGradeId: string;
+                        isCurrent: boolean;
                     };
                 };
             };
@@ -22740,7 +22818,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        creditAwardId: string;
+                        credits: string;
+                        officialGradeId: string;
                     };
                 };
             };
@@ -22960,7 +23040,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        issuanceId: string;
+                        studentRecordId: string;
+                        /** @enum {string} */
+                        kind: "transcript";
+                        supersedesId: string | null;
                     };
                 };
             };
@@ -23156,7 +23240,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        graduationDecisionId: string;
+                        /** @enum {string} */
+                        decision: "approved" | "denied" | "deferred";
+                        isCurrent: boolean;
                     };
                 };
             };
@@ -23285,7 +23372,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        custodyHoldId: string;
+                        /** @enum {string} */
+                        state: "active";
                     };
                 };
             };
@@ -23414,7 +23503,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        healthVisitId: string;
+                        /** @enum {string} */
+                        state: "recorded";
                     };
                 };
             };
@@ -23541,7 +23632,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        supportPlanId: string;
+                        /** @enum {string} */
+                        state: "active";
                     };
                 };
             };
@@ -23668,7 +23761,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        safeguardingCaseId: string;
+                        /** @enum {string} */
+                        state: "open";
                     };
                 };
             };
@@ -23792,7 +23887,9 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        pickupId: string;
+                        /** @enum {string} */
+                        decision: "denied" | "released";
                     };
                 };
             };
@@ -23911,7 +24008,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: unknown;
+                        personId: string;
+                        records: {
+                            /** @enum {string} */
+                            recordType: "health_visit" | "support_plan" | "safeguarding_case" | "custody_hold";
+                            recordId: string;
+                            state: string;
+                            details: {
+                                [key: string]: unknown;
+                            };
+                        }[];
                     };
                 };
             };
