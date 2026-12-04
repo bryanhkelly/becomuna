@@ -7,7 +7,7 @@ export function campaignWorkerTarget(environment: NodeJS.ProcessEnv) {
     !connectionString ||
     !databaseName
   ) {
-    throw new Error('Communications worker requires an explicit enabled target');
+    throw new Error('An explicit communications worker target is required');
   }
   const limit = Number(environment['COMMUNICATIONS_WORKER_BATCH_SIZE'] ?? '20');
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {

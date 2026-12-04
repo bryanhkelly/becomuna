@@ -1587,6 +1587,7 @@ void test(
         const repeatPass = await dispatchCampaignEmails(
           repository,
           controlledProvider,
+          20,
         );
         assert.equal(repeatPass.claimed, 0);
         assert.equal(providerCalls, 1);
@@ -1624,10 +1625,8 @@ void test(
         };
         assert.equal(await repository.recordReceipt(receipt), true);
         assert.equal(await repository.recordReceipt(receipt), true);
-        assert.equal(
-          await repository.recordReceipt({ ...receipt, state: 'failed' }),
-          false,
-        );
+        const conflictingReceipt = { ...receipt, state: 'failed' as const };
+        assert.equal(await repository.recordReceipt(conflictingReceipt), false);
         assert.equal(
           await repository.recordReceipt({
             ...receipt,
