@@ -166,6 +166,65 @@ export function createCommunicationsService(database: Database) {
       );
     },
 
+    appendCampaignMessage(
+      credential: string,
+      organizationId: string,
+      campaignId: string,
+      body: { id: string; revision: number; subject: string; bodyText: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const result = await repository.appendCampaignMessage(sql, {
+            organizationId,
+            campaignId,
+            ...body,
+          });
+          const row = result.rows[0];
+          if (!row || row.id !== body.id) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'The campaign message could not be verified.',
+            );
+          }
+          return campaignMessage(row);
+        },
+        organizationId,
+      );
+    },
+
+    readCampaignMessage(
+      credential: string,
+      organizationId: string,
+      campaignId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const result = await repository.readCampaignMessage(
+            sql,
+            organizationId,
+            campaignId,
+          );
+          const row = result.rows[0];
+          if (!row) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return campaignMessage(row);
+        },
+        organizationId,
+      );
+    },
+
     scheduleCampaign(
       credential: string,
       organizationId: string,
@@ -273,5 +332,15 @@ export function createCommunicationsService(database: Database) {
         organizationId,
       );
     },
+  };
+}
+
+function campaignMessage(row: repository.CampaignMessageRow) {
+  return {
+    id: row.id,
+    revision: row.revision,
+    subject: row.subject,
+    bodyText: row.body_text,
+    publishedAt: instant(row.published_at),
   };
 }

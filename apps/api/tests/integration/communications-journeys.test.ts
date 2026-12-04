@@ -717,6 +717,64 @@ void test(
         },
       );
       assert.equal(due.response.status, 201);
+      const messagePath = '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/message' as const;
+      const messageParams = {
+        path: { ...organizationPath, campaignId: dueCampaignId },
+      };
+      const emptyMessage = await client.GET(messagePath, {
+        params: messageParams,
+        headers: harbor,
+      });
+      assert.equal(emptyMessage.response.status, 404);
+      const draftMessage = {
+        id: ws07(0x330),
+        revision: 1,
+        subject: 'Synthetic workshop',
+        bodyText: 'First draft.',
+      };
+      const firstMessage = await client.POST(messagePath, {
+        params: messageParams,
+        headers: harbor,
+        body: draftMessage,
+      });
+      assert.equal(firstMessage.response.status, 200);
+      assert.equal(firstMessage.data?.publishedAt, null);
+      const replayMessage = await client.POST(messagePath, {
+        params: messageParams,
+        headers: harbor,
+        body: draftMessage,
+      });
+      assert.deepEqual(replayMessage.data, firstMessage.data);
+      const changedMessage = await client.POST(messagePath, {
+        params: messageParams,
+        headers: harbor,
+        body: { ...draftMessage, bodyText: 'Changed retry.' },
+      });
+      assert.equal(changedMessage.response.status, 409);
+      const message = {
+        id: ws07(0x331),
+        revision: 2,
+        subject: 'Synthetic workshop invitation',
+        bodyText: 'Join our synthetic learning session.',
+      };
+      const nextMessage = await client.POST(messagePath, {
+        params: messageParams,
+        headers: harbor,
+        body: message,
+      });
+      assert.equal(nextMessage.response.status, 200);
+      assert.equal(nextMessage.data?.revision, 2);
+      const staleMessage = await client.POST(messagePath, {
+        params: messageParams,
+        headers: harbor,
+        body: { ...message, id: ws07(0x332) },
+      });
+      assert.equal(staleMessage.response.status, 409);
+      const draftRead = await client.GET(messagePath, {
+        params: messageParams,
+        headers: harbor,
+      });
+      assert.deepEqual(draftRead.data, nextMessage.data);
       const notDueYet = new Date(Date.now() + 2_000).toISOString();
       const dueSchedule = await client.POST(
         '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/schedule',
@@ -758,6 +816,35 @@ void test(
       assert.equal(early.response.status, 422);
       assert.equal(scalar('SELECT count(*) FROM campaign_deliveries'), '0');
 
+      const publishedMessage = await client.GET(messagePath, {
+        params: messageParams,
+        headers: harbor,
+      });
+      assert.equal(publishedMessage.response.status, 200);
+      assert.equal(publishedMessage.data?.id, message.id);
+      assert.equal(publishedMessage.data?.bodyText, message.bodyText);
+      assert.ok(publishedMessage.data?.publishedAt);
+      const frozenMessage = await client.POST(messagePath, {
+        params: messageParams,
+        headers: harbor,
+        body: { ...message, id: ws07(0x333), revision: 3 },
+      });
+      assert.equal(frozenMessage.response.status, 422);
+      assert.equal(
+        scalar(
+          `SELECT string_agg(revision::text || ':' ||
+             (published_at IS NOT NULL)::text, ',' ORDER BY revision)
+           FROM campaign_message_versions WHERE campaign_id='${dueCampaignId}'`,
+        ),
+        '1:false,2:true',
+      );
+      const foreignMessage = await client.GET(messagePath, {
+        params: {
+          path: { organizationId: IDS.otherOrganization, campaignId: dueCampaignId },
+        },
+        headers: { 'X-Becomuna-Organization': IDS.otherOrganization },
+      });
+      assert.ok([403, 404].includes(foreignMessage.response.status));
       await delay(2_300);
       psql(
         DATABASE,
