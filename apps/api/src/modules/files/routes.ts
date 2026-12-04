@@ -494,11 +494,7 @@ export function registerFileUploadRoutes(
                 type: 'array',
                 items: {
                   ...assignmentFile,
-                  required: [
-                    ...assignmentFile.required,
-                    'contentType',
-                    'size',
-                  ],
+                  required: [...assignmentFile.required, 'contentType', 'size'],
                   properties: {
                     ...assignmentFile.properties,
                     contentType: { type: 'string' },
