@@ -57,6 +57,7 @@ const fileProperties = {
   size: { type: 'integer', minimum: 1, maximum: 104857600 },
   sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
   idempotencyKey: idempotencyKeySchema,
+  recipientId: uuidSchema,
 } as const;
 
 const fileRequired = ['contentType', 'size', 'sha256', 'idempotencyKey'] as const;
@@ -89,6 +90,7 @@ export function registerFileUploadRoutes(
       size: number;
       sha256: string;
       idempotencyKey: string;
+      recipientId?: string;
     };
   }>(
     '/api/v1/files/uploads',
@@ -126,6 +128,7 @@ export function registerFileUploadRoutes(
         size: number;
         sha256: string;
         idempotencyKey: string;
+        recipientId?: string;
       }[];
     };
   }>(
