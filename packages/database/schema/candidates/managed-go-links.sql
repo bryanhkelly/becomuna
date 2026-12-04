@@ -120,3 +120,29 @@ GRANT EXECUTE ON FUNCTION
   becomuna_auth.create_managed_go_link(uuid,text,uuid,uuid,text,text,uuid,uuid,timestamptz,timestamptz),
   becomuna_auth.transition_managed_go_link(uuid,text,uuid,uuid,text),
   becomuna_auth.resolve_managed_go_link(text) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.list_managed_go_links(
+  p_session uuid,p_digest text,p_owner uuid,p_limit integer,p_after uuid,p_search text
+) RETURNS TABLE(id uuid,code text,title text,kind text,site_id uuid,class_id uuid,
+  state text,starts_at timestamptz,expires_at timestamptz,revoked_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Link unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT l.id,l.code,l.title,
+    CASE WHEN l.site_id IS NOT NULL THEN 'site' ELSE 'class' END,l.site_id,l.class_id,
+    CASE WHEN l.state='disabled' THEN 'revoked'
+      WHEN l.expires_at<=now() THEN 'expired'
+      WHEN l.state='paused' THEN 'paused'
+      WHEN l.starts_at>now() THEN 'scheduled'
+      WHEN NOT becomuna_auth.managed_go_target_available(l.owner_id,l.site_id,l.class_id) THEN 'unavailable'
+      ELSE l.state END,l.starts_at,l.expires_at,l.revoked_at
+    FROM website_go_links l WHERE l.owner_id=p_owner AND (p_after IS NULL OR l.id>p_after)
+      AND (p_search IS NULL OR strpos(lower(l.title),lower(p_search))>0
+        OR strpos(lower(l.code),lower(p_search))>0)
+    ORDER BY l.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.list_managed_go_links(uuid,text,uuid,integer,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_managed_go_links(uuid,text,uuid,integer,uuid,text) TO becomuna_app;
