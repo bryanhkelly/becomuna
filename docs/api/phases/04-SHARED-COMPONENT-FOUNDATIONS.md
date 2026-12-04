@@ -362,3 +362,11 @@ for proposed bounded media profiles, artifact completeness, recurrence and
 DST conventions, all-day representation and provider-neutral binding models.
 The acceptance scenarios are specified, not claimed executed. No provider
 adapter or production worker was implemented in this slice.
+
+## Privacy and geographic evidence models
+
+See [Shared privacy and geographic evidence models](04-SHARED-PRIVACY-GEOGRAPHY-MODELS.md)
+for canonical ownership, logical record proposals, decision lifecycle,
+retention/hold/disclosure contracts, address revisions, namespace and
+edition provenance, interval rules and independent acceptance scenarios.
+Model proposals are not migrations or activated management commands.
