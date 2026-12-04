@@ -24,6 +24,7 @@ interface IntentRow extends QueryResultRow {
   expires_at: Date;
   activated_asset_id: string | null;
   recipient_id: string | null;
+  assignment_revision_id: string | null;
 }
 
 interface BeginUpload {
@@ -33,6 +34,7 @@ interface BeginUpload {
   sha256: string;
   idempotencyKey: string;
   recipientId?: string;
+  assignmentRevisionId?: string;
 }
 
 type Storage = ReturnType<typeof createR2Storage>;
@@ -46,7 +48,7 @@ function requireUploadWorkspace(
   if (row.operation_id !== operationId.toLowerCase()) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
-  if (!row.recipient_id) {
+  if (!row.recipient_id && !row.assignment_revision_id) {
     requireOperationWorkspace(principal, row.operation_id);
     return;
   }
@@ -135,15 +137,27 @@ export function createFileUploadService(
       false,
       async (sql, principal) => {
         requireCommandAttribution(principal);
-        if (files.some((file) => !file.recipientId)) {
+        if (
+          files.some((file) => !file.recipientId && !file.assignmentRevisionId)
+        ) {
           requireOperationWorkspace(principal, operation);
         }
         const declarations = files.map((file, position) => {
+          if (file.recipientId && file.assignmentRevisionId) {
+            throw new ApiError(
+              400,
+              'invalid_request',
+              'Ambiguous upload purpose.',
+            );
+          }
           const uploadId = deterministicId([
             'file-upload',
             principal.actorPersonId,
             operation,
             ...(file.recipientId ? [file.recipientId.toLowerCase()] : []),
+            ...(file.assignmentRevisionId
+              ? ['assignment', file.assignmentRevisionId.toLowerCase()]
+              : []),
             file.idempotencyKey,
           ]);
           try {
@@ -169,7 +183,7 @@ export function createFileUploadService(
         for (const { file, uploadId, position } of declarations) {
           const result = await sql.query<IntentRow>(
             `SELECT * FROM becomuna_auth.begin_file_upload(
-              $1,$2,$3,$4,$5,$6,$7,$8
+              $1,$2,$3,$4,$5,$6,$7,$8,$9
             )`,
             [
               principal.sessionId,
@@ -180,6 +194,7 @@ export function createFileUploadService(
               file.size,
               file.sha256,
               file.recipientId ?? null,
+              file.assignmentRevisionId ?? null,
             ],
           );
           const row = requireVisibleResult(result.rows);
