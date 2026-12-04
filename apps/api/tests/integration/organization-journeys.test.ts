@@ -2272,8 +2272,10 @@ void test(
           assignmentId: '1000000d-0000-4000-8000-000000001003',
           role: 'tutor' as const,
         };
-        const placeStaff = '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments';
-        const endStaff = '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments/{assignmentId}/end';
+        const placeStaff =
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments';
+        const endStaff =
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/staff-assignments/{assignmentId}/end';
         const assignmentBody = {
           title: 'Synthetic evidence exercise',
           instructions: 'Explain the evidence for a claim.',
