@@ -370,3 +370,11 @@ for canonical ownership, logical record proposals, decision lifecycle,
 retention/hold/disclosure contracts, address revisions, namespace and
 edition provenance, interval rules and independent acceptance scenarios.
 Model proposals are not migrations or activated management commands.
+
+## Discovery and form contracts
+
+See [Shared discovery and questionnaire contracts](04-SHARED-SEARCH-FORM-CONTRACTS.md)
+for the search profile, tag intersection, continuation and authority rules,
+scale acceptance and a renderer-neutral composition mapped to actual
+Brentwood exports. The reviewed Brentwood commit is pinned; no Brentwood
+code or application screens were changed.
