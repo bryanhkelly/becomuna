@@ -85,9 +85,16 @@ function receipt(row: IntentRow) {
  */
 export function createFileUploadService(
   database: Database,
-  storage: Storage,
+  storage: Storage | undefined,
   scanner?: FileScanner,
 ) {
+  function requireStorage(): Storage {
+    if (!storage) {
+      throw new ApiError(503, 'unavailable', 'Private storage is unavailable.');
+    }
+    return storage;
+  }
+
   function inspect(credential: string, operationId: string, uploadId: string) {
     return withPrincipal(database, credential, true, async (sql, principal) => {
       requireCommandAttribution(principal);
@@ -106,6 +113,7 @@ export function createFileUploadService(
     operationId: string,
     files: readonly UploadFile[],
   ) {
+    const provider = requireStorage();
     const operation = operationId.toLowerCase();
     if (
       files.length < 1 ||
@@ -139,7 +147,7 @@ export function createFileUploadService(
             file.idempotencyKey,
           ]);
           try {
-            storage.key({
+            provider.key({
               organizationId: operation,
               assetId: uploadId,
               contentType: file.contentType,
@@ -193,7 +201,7 @@ export function createFileUploadService(
       }
       return {
         ...receipt(row),
-        upload: storage.createUpload(object(row), Math.min(180, remaining)),
+        upload: provider.createUpload(object(row), Math.min(180, remaining)),
       };
     });
   }
@@ -223,8 +231,9 @@ export function createFileUploadService(
           'The upload has expired.',
         );
       }
+      const provider = requireStorage();
       try {
-        await storage.verifyUpload(object(row));
+        await provider.verifyUpload(object(row));
       } catch {
         throw new ApiError(
           422,
@@ -284,6 +293,7 @@ export function createFileUploadService(
       if (!scanner) {
         throw new ApiError(503, 'unavailable', 'File scanning is unavailable.');
       }
+      requireStorage();
       const declared = object(row);
       const decision = await requireCleanObject(scanner, declared).catch(() => {
         throw new ApiError(
@@ -323,7 +333,7 @@ export function createFileUploadService(
       }
       return {
         assetId: row.activated_asset_id,
-        url: storage.createDownload(object(row), 60),
+        url: requireStorage().createDownload(object(row), 60),
         expiresInSeconds: 60,
       };
     },
@@ -361,7 +371,7 @@ export function createFileUploadService(
       }
       return {
         assetId: row.id,
-        url: storage.createDownload(object(row), 60),
+        url: requireStorage().createDownload(object(row), 60),
         expiresInSeconds: 60,
       };
     },
@@ -453,7 +463,7 @@ export function createFileUploadService(
       if (!row) {
         throw new ApiError(404, 'not_found', 'The resource was not found.');
       }
-      const url = storage.createDownload(
+      const url = requireStorage().createDownload(
         {
           organizationId: row.organization_id,
           assetId: row.asset_id,
