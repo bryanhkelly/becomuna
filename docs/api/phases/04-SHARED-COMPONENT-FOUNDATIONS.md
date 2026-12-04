@@ -313,3 +313,20 @@ approval/review, localization and multichannel expansion beyond dependencies
 of these six components. No new HTTP routes, generated contract edits,
 screen wiring, live provider activation, primary writes or migration IDs
 in this clarification pass.
+
+## Independent lifecycle reference checks
+
+The provider-neutral calendar reconciliation reference has passed 10
+independent cases against a local compilation of the exact committed
+source (blob d4b8617179e2ee58305a2601613fa91f630203fc), with Node 22 and
+strict TypeScript. Canonical repository CI remains a separate gate.
+
+Two further executable reference contracts are now staged: media
+lease/attempt fencing and privacy retention review. They take already
+authorized facts and explicit times, produce proposed state only, and
+perform no I/O. A lease generation is a compare-and-swap precondition,
+not identity or authority. Retention review never produces deletion
+permission. Database/worker atomicity and approved policy durations
+remain separate. Independent test cases are included in the existing
+unit suite; record actual execution evidence before declaring them
+accepted.
