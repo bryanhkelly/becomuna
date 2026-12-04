@@ -599,7 +599,7 @@ FOR EACH ROW EXECUTE FUNCTION becomuna_auth.check_assignment_asset_binding();
 CREATE FUNCTION becomuna_auth.set_assignment_files(
   p_session uuid, p_digest text, p_class uuid, p_assignment uuid,
   p_revision uuid, p_expected uuid[], p_uploads uuid[]
-) RETURNS TABLE(asset_id uuid, position integer)
+) RETURNS TABLE(asset_id uuid, "position" integer)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE v_actor uuid; v_operation uuid; v_org uuid;
@@ -666,7 +666,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.set_assignment_files(uuid,text,uuid,uuid
 -- Do not require catalog permissions or use unrestricted organization asset reads.
 CREATE FUNCTION becomuna_auth.read_learner_assignment_files(
   p_session uuid, p_digest text, p_class uuid, p_assignment uuid
-) RETURNS TABLE(asset_id uuid,position integer,content_type text,byte_size integer,
+) RETURNS TABLE(asset_id uuid,"position" integer,content_type text,byte_size integer,
   organization_id uuid,operation_id uuid,sha256 text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid;
