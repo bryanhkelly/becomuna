@@ -2145,18 +2145,19 @@ void test(
         });
         assert.equal(enrolled.response.status, 200);
         const enrollmentId = text(enrolled.data, 'classEnrollmentId');
-        const enrollmentReplay = await client.POST('/api/v1/class-enrollments', {
+        const repeated = await client.POST('/api/v1/class-enrollments', {
           body: enrollmentBody,
         });
-        assert.equal(enrollmentReplay.response.status, 200);
-        assert.deepEqual(enrollmentReplay.data, enrolled.data);
+        assert.equal(repeated.response.status, 200);
+        assert.deepEqual(repeated.data, enrolled.data);
         assert.equal(
           read(`SELECT credit_mode || ':' || state FROM class_enrollments
             WHERE id='${enrollmentId}'`),
           'noncredit:active',
         );
         assert.equal(
-          read(`SELECT count(*) FROM class_sessions WHERE class_id='${classId}'`),
+          read(`SELECT count(*) FROM class_sessions
+            WHERE class_id='${classId}'`),
           '0',
         );
         assert.equal(
