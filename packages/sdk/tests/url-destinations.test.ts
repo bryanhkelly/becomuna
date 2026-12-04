@@ -9,7 +9,7 @@ import {
 const id = '550e8400-e29b-41d4-a716-446655440000';
 const compact = 'VQ6EAOKbQdSnFkRmVUQAAA';
 
-test('private destinations use compact IDs in paths and query selectors', () => {
+void test('private destinations use compact IDs in paths and query selectors', () => {
   assert.deepEqual(buildNavigationLink({ kind: 'class', classId: id }), {
     href: '/class/' + compact,
     audience: 'private-workspace',
@@ -36,7 +36,7 @@ test('private destinations use compact IDs in paths and query selectors', () => 
   );
 });
 
-test('friendly site destinations retain an explicit private audience', () => {
+void test('friendly site destinations retain an explicit private audience', () => {
   const identity = { organizationSlug: 'fellowship', siteSlug: 'antioch' };
   assert.equal(friendlySiteBase(identity), '/o/fellowship/antioch');
   assert.deepEqual(
@@ -52,7 +52,7 @@ test('friendly site destinations retain an explicit private audience', () => {
   }
 });
 
-test('managed links are classified separately and reject unsafe values', () => {
+void test('managed links are classified separately and reject unsafe values', () => {
   assert.deepEqual(
     buildNavigationLink({ kind: 'go', code: 'digital-skills' }),
     {
