@@ -33,5 +33,5 @@ BEGIN
  IF (SELECT count(DISTINCT person_id) FROM becomuna_reporting.current_facts WHERE metric_code='unique_enrolled_learners') IS DISTINCT FROM (SELECT count(DISTINCT person_id) FROM public.class_enrollments WHERE state IN ('active','completed','transferred','withdrawn')) THEN RAISE EXCEPTION 'unique learner population mismatch'; END IF;
  IF (SELECT sum(amount) FROM becomuna_reporting.current_facts WHERE metric_code='verified_minutes') IS DISTINCT FROM (SELECT sum(minutes) FROM public.verified_learning_time WHERE is_current AND decision='verified' AND class_enrollment_id IS NOT NULL) THEN RAISE EXCEPTION 'verified minutes mismatch'; END IF;
  IF EXISTS(SELECT 1 FROM becomuna_reporting.current_facts WHERE metric_code='academic_credits_awarded') THEN RAISE EXCEPTION 'noncredit completion counted as credit'; END IF;
- IF has_schema_privilege('becomuna_app','becomuna_reporting','USAGE') OR has_table_privilege('becomuna_api_runtime','becomuna_reporting.current_facts','SELECT') THEN RAISE EXCEPTION 'raw reporting facts exposed'; END IF;
+ IF has_schema_privilege('becomuna_app','becomuna_reporting','USAGE') OR COALESCE(has_table_privilege(to_regrole('becomuna_api_runtime')::oid,'becomuna_reporting.current_facts','SELECT'), false) THEN RAISE EXCEPTION 'raw reporting facts exposed'; END IF;
 END $verify$;

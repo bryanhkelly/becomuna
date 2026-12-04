@@ -2,7 +2,13 @@
 -- PostgreSQL 18; execution only on a disposable acceptance database.
 -- No new operational tables. All views and functions are owner-only.
 CREATE SCHEMA becomuna_reporting;
-REVOKE ALL ON SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app, becomuna_api_runtime;
+REVOKE ALL ON SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
 
 CREATE VIEW becomuna_reporting.metric_catalog AS
 SELECT * FROM (VALUES
@@ -284,5 +290,17 @@ WHERE f.owner_id=p_owner AND f.business_at>=p_from AND f.business_at<p_to
 GROUP BY f.metric_code,f.owner_id,f.currency,m.unit,m.aggregation
 $aggregate$;
 
-REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app, becomuna_api_runtime;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app, becomuna_api_runtime;
+REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;

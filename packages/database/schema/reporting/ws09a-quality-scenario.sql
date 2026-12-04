@@ -45,7 +45,7 @@ BEGIN
  SELECT id INTO STRICT old FROM public.metric_observations WHERE capture_contract='ws09a-v1' AND capture_state='available' AND supersedes_id IS NULL;
  SELECT * INTO STRICT q FROM becomuna_reporting.capture_quality(old,interval '1 second');
  IF q.freshness_state<>'stale' OR q.coverage_state<>'superseded' OR q.candidate_value IS NOT NULL THEN RAISE EXCEPTION 'stale/superseded status mismatch'; END IF; n:=n+1;
- IF has_table_privilege('becomuna_api_runtime','becomuna_reporting.coverage_attestations','SELECT') OR has_function_privilege('becomuna_app','becomuna_reporting.capture_quality(uuid,interval)','EXECUTE') THEN RAISE EXCEPTION 'quality exposed'; END IF; n:=n+1;
+ IF COALESCE(has_table_privilege(to_regrole('becomuna_api_runtime')::oid,'becomuna_reporting.coverage_attestations','SELECT'), false) OR has_function_privilege('becomuna_app','becomuna_reporting.capture_quality(uuid,interval)','EXECUTE') THEN RAISE EXCEPTION 'quality exposed'; END IF; n:=n+1;
  SET CONSTRAINTS ws09a_complete_capture IMMEDIATE;
  RAISE SQLSTATE 'PZ001';
  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;

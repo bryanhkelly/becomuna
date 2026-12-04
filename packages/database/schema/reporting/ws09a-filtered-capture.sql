@@ -175,4 +175,10 @@ $capture$;
 
 CREATE OR REPLACE FUNCTION becomuna_reporting.capture_metric(p_owner uuid,p_scope uuid,p_metric_version uuid,p_start date,p_end date,p_currency text DEFAULT NULL,p_supersedes uuid DEFAULT NULL) RETURNS uuid LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog,public AS $$ SELECT becomuna_reporting.capture_metric_filtered(p_owner,p_scope,p_metric_version,p_start,p_end,p_currency,p_supersedes,'{}'::jsonb) $$;
 
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;

@@ -51,4 +51,10 @@ BEGIN
 END
 $union$;
 
-REVOKE ALL ON FUNCTION becomuna_reporting.granted_union_candidate(uuid,uuid,timestamptz,timestamptz,uuid[],text) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_reporting.granted_union_candidate(uuid,uuid,timestamptz,timestamptz,uuid[],text) FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_reporting.granted_union_candidate(uuid,uuid,timestamptz,timestamptz,uuid[],text) FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;

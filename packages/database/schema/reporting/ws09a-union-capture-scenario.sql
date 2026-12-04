@@ -43,7 +43,7 @@ BEGIN
  BEGIN PERFORM becomuna_reporting.capture_granted_union(grantee,m,start_date,end_date,grants,NULL,x,'{}'); RAISE EXCEPTION 'revoked replay accepted';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'union includes ineligible grant' THEN RAISE; END IF; n:=n+1; END;
  SET CONSTRAINTS ws09a_complete_capture IMMEDIATE;
- IF has_function_privilege('becomuna_api_runtime','becomuna_reporting.capture_granted_union(uuid,uuid,date,date,uuid[],text,uuid,jsonb)','EXECUTE') OR has_schema_privilege('becomuna_app','becomuna_reporting','USAGE') THEN RAISE EXCEPTION 'runtime exposure'; END IF; n:=n+1;
+ IF COALESCE(has_function_privilege(to_regrole('becomuna_api_runtime')::oid,'becomuna_reporting.capture_granted_union(uuid,uuid,date,date,uuid[],text,uuid,jsonb)','EXECUTE'), false) OR has_schema_privilege('becomuna_app','becomuna_reporting','USAGE') THEN RAISE EXCEPTION 'runtime exposure'; END IF; n:=n+1;
  RAISE SQLSTATE 'PZ001';
  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
  END;

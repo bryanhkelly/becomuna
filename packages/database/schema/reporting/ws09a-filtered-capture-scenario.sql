@@ -34,7 +34,7 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.metric_observations WHERE id=corrected AND supersedes_id=x AND capture_state='unavailable' AND value IS NULL) OR (SELECT fact_projection->'dimension_evidence' FROM public.metric_observation_sources WHERE observation_id=x) IS DISTINCT FROM p THEN RAISE EXCEPTION 'correction or lineage mismatch'; END IF; n:=n+1;
  IF becomuna_reporting.capture_metric_filtered(o.capture_owner_id,o.scope_id,o.metric_version_id,o.period_start,o.period_end+1,NULL,x,filters) IS DISTINCT FROM corrected THEN RAISE EXCEPTION 'filtered correction replay failed'; END IF; n:=n+1;
  SET CONSTRAINTS ws09a_complete_capture IMMEDIATE;
- IF has_function_privilege('becomuna_api_runtime','becomuna_reporting.capture_metric_filtered(uuid,uuid,uuid,date,date,text,uuid,jsonb)','EXECUTE') OR has_schema_privilege('becomuna_app','becomuna_reporting','USAGE') THEN RAISE EXCEPTION 'runtime access exposed'; END IF; n:=n+1;
+ IF COALESCE(has_function_privilege(to_regrole('becomuna_api_runtime')::oid,'becomuna_reporting.capture_metric_filtered(uuid,uuid,uuid,date,date,text,uuid,jsonb)','EXECUTE'), false) OR has_schema_privilege('becomuna_app','becomuna_reporting','USAGE') THEN RAISE EXCEPTION 'runtime access exposed'; END IF; n:=n+1;
  RAISE SQLSTATE 'PZ001';
  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL; END;
  IF n<>13 THEN RAISE EXCEPTION 'expected thirteen checks, got %',n; END IF;

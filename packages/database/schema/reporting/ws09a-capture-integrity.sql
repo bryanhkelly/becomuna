@@ -63,7 +63,13 @@ CREATE UNIQUE INDEX ws09a_one_capture_root ON public.metric_observations(capture
 
 DO $$ DECLARE c uuid; BEGIN FOR c IN SELECT id FROM public.metric_observations WHERE capture_contract='ws09a-v1' LOOP PERFORM becomuna_reporting.assert_capture_pin_count(c); END LOOP; END $$;
 
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
 
 -- Enforce compatible correction identity even for direct inserts.
 CREATE FUNCTION becomuna_reporting.check_capture_predecessor() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
@@ -85,4 +91,10 @@ END $$;
 
 CREATE TRIGGER ws09a_check_predecessor BEFORE INSERT ON public.metric_observations FOR EACH ROW WHEN (NEW.capture_contract='ws09a-v1') EXECUTE FUNCTION becomuna_reporting.check_capture_predecessor();
 
-REVOKE ALL ON FUNCTION becomuna_reporting.check_capture_predecessor() FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+REVOKE ALL ON FUNCTION becomuna_reporting.check_capture_predecessor() FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_reporting.check_capture_predecessor() FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;

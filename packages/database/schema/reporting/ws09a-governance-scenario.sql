@@ -42,7 +42,7 @@ BEGIN
  IF becomuna_reporting.review_status(sessions[1],digests[1],org,req)<>'revoked' THEN RAISE EXCEPTION 'revocation failed'; END IF; n:=n+1;
  UPDATE public.auth_sessions SET revoked_at=now() WHERE id=sessions[1];
  BEGIN PERFORM becomuna_reporting.review_status(sessions[1],digests[1],org,req); RAISE EXCEPTION 'revoked session accepted'; EXCEPTION WHEN insufficient_privilege THEN n:=n+1; END;
- IF has_function_privilege('becomuna_api_runtime','becomuna_reporting.prepare_review(uuid,text,uuid,uuid)','EXECUTE') OR has_table_privilege('becomuna_app','becomuna_reporting.report_review_requests','SELECT') THEN RAISE EXCEPTION 'raw runtime exposure'; END IF; n:=n+1;
+ IF COALESCE(has_function_privilege(to_regrole('becomuna_api_runtime')::oid,'becomuna_reporting.prepare_review(uuid,text,uuid,uuid)','EXECUTE'), false) OR has_table_privilege('becomuna_app','becomuna_reporting.report_review_requests','SELECT') THEN RAISE EXCEPTION 'raw runtime exposure'; END IF; n:=n+1;
  SET CONSTRAINTS ws09a_complete_capture IMMEDIATE;
  RAISE SQLSTATE 'PZ001';
  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
