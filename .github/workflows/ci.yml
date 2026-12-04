@@ -45,13 +45,7 @@ jobs:
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
       - run: npm run lint
-      - name: Check formatting and show exact differences on failure
-        run: |
-          if ! npm run format; then
-            npm run format:write
-            git diff -- apps/api/src/modules/files/document-renderer.ts
-            exit 1
-          fi
+      - run: npm run format
       - run: npm run typecheck
       - run: npm run db:verify
       - run: npm run db:apply
