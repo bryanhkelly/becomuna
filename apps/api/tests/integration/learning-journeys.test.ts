@@ -441,6 +441,7 @@ void test(
       );
       assert.equal(curriculum.response.status, 200);
       assert.equal(curriculum.data?.items.length, 1);
+      assert.deepEqual(curriculum.data?.items[0]?.configuration, {});
       const activityId = text(curriculum.data?.items[0] ?? {}, 'activityId');
       const lessonId = text(curriculum.data?.items[0] ?? {}, 'lessonId');
       const study = await client.POST(
@@ -780,6 +781,11 @@ void test(
       assert.equal(attemptItems.response.status, 200);
       assert.equal(attemptItems.data?.items.length, 1);
       assert.equal('scoringKey' in (attemptItems.data?.items[0] ?? {}), false);
+      assert.deepEqual(attemptItems.data?.items[0]?.prompt, {
+        text: 'Which detail supports the main claim?',
+      });
+      assert.equal(attemptItems.data?.items[0]?.responseRevision, 0);
+      assert.equal(attemptItems.data?.items[0]?.response, null);
       const attemptItemId = text(attemptItems.data?.items[0] ?? {}, 'itemId');
       const assessmentResponse = await client.POST(
         '/api/v1/assessment-attempts/{attemptId}/items/{itemId}/responses',
@@ -793,11 +799,30 @@ void test(
         },
       );
       assert.equal(assessmentResponse.response.status, 201);
+      const answeredItems = await client.GET(
+        '/api/v1/assessment-attempts/{attemptId}/items',
+        { params: { path: { attemptId } } },
+      );
+      assert.equal(answeredItems.response.status, 200);
+      assert.equal(answeredItems.data?.items[0]?.responseRevision, 1);
+      assert.deepEqual(answeredItems.data?.items[0]?.response, {
+        choice: 'evidence',
+      });
+      assert.equal('scoringKey' in (answeredItems.data?.items[0] ?? {}), false);
       const submittedAssessment = await client.POST(
         '/api/v1/assessment-attempts/{attemptId}/submit',
         { params: { path: { attemptId } } },
       );
       assert.equal(submittedAssessment.response.status, 200);
+      const learnerScoringQueue = await client.GET(
+        '/api/v1/assessment-scoring-assignments/{scoringAssignmentId}/responses',
+        { params: { path: { scoringAssignmentId } } },
+      );
+      assert.equal(learnerScoringQueue.response.status, 200);
+      assert.deepEqual(learnerScoringQueue.data, {
+        items: [],
+        nextCursor: null,
+      });
 
       await signIn('teacher-a', IDS.harbor);
       const scoringQueue = await client.GET(
@@ -806,12 +831,16 @@ void test(
       );
       assert.equal(scoringQueue.response.status, 200);
       assert.equal(scoringQueue.data?.items.length, 1);
-      assert.equal(
-        JSON.stringify(scoringQueue.data?.items[0] ?? {}).includes(
-          'correctChoice',
-        ),
-        true,
-      );
+      assert.deepEqual(scoringQueue.data?.items[0]?.scoringKey, {
+        correctChoice: 'evidence',
+      });
+      assert.deepEqual(scoringQueue.data?.items[0]?.prompt, {
+        text: 'Which detail supports the main claim?',
+      });
+      assert.deepEqual(scoringQueue.data?.items[0]?.response, {
+        choice: 'evidence',
+      });
+      assert.equal(scoringQueue.data?.items[0]?.responseRevision, 1);
       const responseId = text(scoringQueue.data?.items[0] ?? {}, 'responseId');
       const score = await client.POST(
         '/api/v1/assessment-responses/{responseId}/scores',
