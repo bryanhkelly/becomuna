@@ -76,6 +76,9 @@ void test('unrelated events cannot assert delivery', () => {
     { ...payload, data: { ...payload.data, email_id: '' } },
   ]) {
     const { body, headers } = signed(value);
-    assert.equal(readResendWebhook(body, headers, signingSecret, now), undefined);
+    assert.equal(
+      readResendWebhook(body, headers, signingSecret, now),
+      undefined,
+    );
   }
 });
