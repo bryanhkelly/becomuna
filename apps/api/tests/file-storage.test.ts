@@ -87,8 +87,10 @@ void test('verification streams the actual object and checks size and SHA-256', 
     (input, options) => {
       assert.equal(options?.method, 'GET');
       assert.equal(options?.redirect, 'error');
+      assert.equal(typeof input, 'string');
+      if (typeof input !== 'string') throw new Error('Expected URL string');
       assert.equal(
-        new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).searchParams.get('X-Amz-SignedHeaders'),
+        new URL(input).searchParams.get('X-Amz-SignedHeaders'),
         'host',
       );
       return Promise.resolve(objectResponse(bytes));
