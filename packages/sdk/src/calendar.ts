@@ -105,7 +105,7 @@ export function exportCalendar(input: Readonly<CalendarExport>): string {
 
 export interface ClassCalendarQuery {
   classId: string;
-  organizationId: string;
+  organizationId?: string;
   operationId?: string;
   siteId?: string;
   signal?: AbortSignal;
@@ -131,7 +131,9 @@ function readSchedulePage(
     params: {
       path: { classId: input.classId },
       header: {
-        'x-becomuna-organization': input.organizationId,
+        ...(input.organizationId
+          ? { 'x-becomuna-organization': input.organizationId }
+          : {}),
         ...(input.operationId
           ? { 'x-becomuna-operation': input.operationId }
           : {}),
@@ -155,9 +157,11 @@ export async function exportClassCalendar(
   if (
     !credential ||
     !uuidPattern.test(input.classId) ||
-    !uuidPattern.test(input.organizationId) ||
-    (input.operationId && !uuidPattern.test(input.operationId)) ||
-    (input.siteId && !uuidPattern.test(input.siteId))
+    (input.organizationId !== undefined &&
+      !uuidPattern.test(input.organizationId)) ||
+    (!input.organizationId && (input.operationId || input.siteId)) ||
+    (input.operationId !== undefined && !uuidPattern.test(input.operationId)) ||
+    (input.siteId !== undefined && !uuidPattern.test(input.siteId))
   ) {
     throw new Error('Calendar export unavailable');
   }

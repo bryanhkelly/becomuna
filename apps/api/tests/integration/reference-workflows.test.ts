@@ -416,7 +416,6 @@ void test(
         };
         const calendar = await exportClassCalendar(calendarOptions, {
           classId: IDS.writing,
-          organizationId: IDS.harbor,
         });
         assert.equal(calendar.occurrenceCount, 2);
         assert.ok(calendar.content.includes('SUMMARY:Writing session'));
@@ -428,7 +427,6 @@ void test(
         await assert.rejects(
           exportClassCalendar(calendarOptions, {
             classId: IDS.composition,
-            organizationId: IDS.fields,
           }),
         );
 

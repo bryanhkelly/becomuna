@@ -489,26 +489,16 @@ void test('survey submission pins invitation and version and excludes hidden ans
   assert.throws(() =>
     prepareSurveySubmission(form, identity, { format: ['onsite'] }),
   );
-  assert.throws(() =>
-    prepareSurveySubmission(
-      { ...form, mode: 'confidential' },
-      identity,
-      draft,
-    ),
-  );
+  const confidential = { ...form, mode: 'confidential' as const };
+  assert.throws(() => prepareSurveySubmission(confidential, identity, draft));
   assert.equal(
     prepareSurveySubmission(
-      { ...form, mode: 'confidential' },
+      confidential,
       { ...identity, confidentialConsentId: other },
       draft,
     ).body.confidentialConsentId,
     other,
   );
-  assert.throws(() =>
-    prepareSurveySubmission(
-      form,
-      { ...identity, confidentialConsentId: other },
-      draft,
-    ),
-  );
+  const wrongConsent = { ...identity, confidentialConsentId: other };
+  assert.throws(() => prepareSurveySubmission(form, wrongConsent, draft));
 });
