@@ -83,7 +83,7 @@ export function createR2Storage(
   const host = `${config.accountId}.r2.cloudflarestorage.com`;
 
   function sign(
-    method: 'PUT' | 'GET',
+    method: 'PUT' | 'GET' | 'HEAD' | 'DELETE',
     object: StoredObject,
     expiresInSeconds: number,
   ): string {
@@ -150,6 +150,27 @@ export function createR2Storage(
     // Only expose after authorization, verification and quarantine clearance.
     createDownload(object: StoredObject, expiresInSeconds = 60): string {
       return sign('GET', object, expiresInSeconds);
+    },
+    /** Internal maintenance only; the caller must hold a terminal cleanup claim. */
+    async deleteAbandonedObject(object: StoredObject): Promise<void> {
+      const deletion = await request(sign('DELETE', object, 60), {
+        method: 'DELETE',
+        redirect: 'error',
+        signal: AbortSignal.timeout(30_000),
+      });
+      await deletion.body?.cancel();
+      if (deletion.status !== 204 && deletion.status !== 404) {
+        throw new Error('Storage deletion not confirmed');
+      }
+      const probe = await request(sign('HEAD', object, 60), {
+        method: 'HEAD',
+        redirect: 'error',
+        signal: AbortSignal.timeout(30_000),
+      });
+      await probe.body?.cancel();
+      if (probe.status !== 404) {
+        throw new Error('Storage object absence not confirmed');
+      }
     },
     /**
      * Verify actual bytes, not a client digest or provider ETag. The caller
