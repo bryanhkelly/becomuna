@@ -2180,7 +2180,7 @@ void test(
                   {
                     title: 'Evidence and claims',
                     activities: [
-                      { title: 'Identify supporting evidence', kind: 'reading' },
+                      { title: 'Evidence practice', kind: 'reading' },
                     ],
                   },
                 ],
@@ -2300,10 +2300,10 @@ void test(
           },
         );
         assert.equal(completedActivity.response.status, 201);
-        const ended = await client.POST('/api/v1/study-sessions/{studyId}/end', {
+        const end = await client.POST('/api/v1/study-sessions/{studyId}/end', {
           params: { path: { studyId } },
         });
-        assert.equal(ended.response.status, 200);
+        assert.equal(end.response.status, 200);
         const progress = await client.GET(
           '/api/v1/classes/{classId}/learning-progress',
           { params: { path: { classId } } },
