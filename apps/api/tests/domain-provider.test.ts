@@ -27,7 +27,7 @@ void test('domain provider configuration fails closed', () => {
   assert.throws(() => loadDomainProvider({ DOMAIN_PROVIDER: 'other' }));
 });
 
-void test('domain provisioning returns ownership and TLS evidence', async () => {
+void test('domain provisioning returns evidence', async () => {
   const provider = createCloudflareDomainProvider(config, (url, init) => {
     assert.equal(
       url,

@@ -46,7 +46,10 @@ export function createCloudflareDomainProvider(
     if (reference !== undefined && !identifier.test(reference)) {
       throw new Error('Domain reference is invalid');
     }
-    const body = JSON.stringify({ hostname, ssl: { method: 'txt', type: 'dv' } });
+    const body = JSON.stringify({
+      hostname,
+      ssl: { method: 'txt', type: 'dv' },
+    });
     try {
       const response = await request(
         reference ? endpoint + '/' + reference : endpoint,

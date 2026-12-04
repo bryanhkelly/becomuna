@@ -39,7 +39,8 @@ void test('checkout pins order, amount and stable request key', async () => {
     assert.equal(init?.method, 'POST');
     assert.ok(init?.body instanceof URLSearchParams);
     assert.equal(init.body.get('client_reference_id'), orderId);
-    assert.equal(init.body.get('line_items[0][price_data][unit_amount]'), '2500');
+    const amount = init.body.get('line_items[0][price_data][unit_amount]');
+    assert.equal(amount, '2500');
     assert.equal(
       init.body.get('payment_intent_data[metadata][becomuna_order_id]'),
       orderId,
