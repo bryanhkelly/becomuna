@@ -169,9 +169,7 @@ export function resolveResourceUrl(input: string): ResourceResolution {
     }
   }
   if (host === 'vimeo.com' || host === 'player.vimeo.com') {
-    const id = path.match(
-      /^\/(?:video\/)?(\d{1,15})(?:\/[a-z0-9]+)?\/?$/,
-    )?.[1];
+    const id = path.match(/^\/(?:video\/)?(\d{1,15})(?:\/[a-z0-9]+)?\/?$/)?.[1];
     if (id) {
       return make('vimeo', 'video', id, 'https://vimeo.com/' + id, [
         'external',
