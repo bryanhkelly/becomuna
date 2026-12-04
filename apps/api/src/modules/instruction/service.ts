@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Database } from '../../foundation/database.js';
 import {
   type Principal,
@@ -57,12 +58,23 @@ function requireReceipt(actual: string | undefined, expected: string) {
   return actual;
 }
 
+async function requireInstructionResourceWorkspace(
+  sql: Parameters<typeof repository.resourceScope>[0],
+  principal: Principal,
+  kind: Parameters<typeof repository.resourceScope>[1],
+  resourceId: string,
+) {
+  const scope = (await repository.resourceScope(sql, kind, resourceId)).rows[0];
+  requireResourceWorkspace(principal, scope);
+}
+
 // Class-wide administration is operation scoped; a site-only selection
 // cannot authorize an operation-wide assignment or calendar mutation.
-function requireAdministrativeScope(
-  principal: Principal,
-  siteSpecific: boolean,
-) {
+function requireAdministrativeScope(principal: Principal) {
+  return requireOperationScope(principal, 'write_catalog');
+}
+
+function requireOperationScope(principal: Principal, permission: string) {
   requireCommandAttribution(principal);
   requireWorkspaceSelection(principal);
   const workspace = principal.workspace;
@@ -71,8 +83,7 @@ function requireAdministrativeScope(
     !workspace.organizationId ||
     !workspace.operationId ||
     !workspace.operationIds.includes(workspace.operationId) ||
-    !workspace.capabilities.includes('write_catalog') ||
-    (!siteSpecific && !workspace.organizationWide && workspace.siteId !== null)
+    !workspace.capabilities.includes(permission)
   ) {
     throw new ApiError(
       403,
@@ -90,6 +101,393 @@ function requireAdministrativeScope(
 
 export function createInstructionService(database: Database) {
   return {
+    createSupervisionBlock(
+      credential: string,
+      body: { blockId: string; eventId: string; spaceId: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requireOperationScope(principal, 'manage_supervision');
+          const result = await repository.createSupervisionBlock(
+            sql,
+            scope,
+            body,
+          );
+          return {
+            blockId: requireReceipt(result.rows[0]?.id, body.blockId),
+            eventId: body.eventId,
+            spaceId: body.spaceId,
+          };
+        },
+      );
+    },
+    assignSupervisionStaff(
+      credential: string,
+      blockId: string,
+      body: {
+        assignmentId: string;
+        personId: string;
+        supervisionStaffId: string;
+        role: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const workspace = requireOperationScope(
+            principal,
+            'manage_supervision',
+          );
+          const result = await repository.assignSupervisionStaff(
+            sql,
+            workspace,
+            blockId,
+            body,
+          );
+          return {
+            supervisionStaffId: requireReceipt(
+              result.rows[0]?.id,
+              body.supervisionStaffId,
+            ),
+            blockId,
+            role: body.role,
+          };
+        },
+      );
+    },
+    recordSupervisionDuty(
+      credential: string,
+      supervisionStaffId: string,
+      body: { eventId: string; requestId: string; action: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'supervision_staff',
+            supervisionStaffId,
+          );
+          const result = await repository.recordSupervisionDuty(
+            sql,
+            supervisionStaffId,
+            {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              ...body,
+            },
+          );
+          return {
+            eventId: requireReceipt(result.rows[0]?.id, body.eventId),
+            supervisionStaffId,
+            action: body.action,
+          };
+        },
+      );
+    },
+    releaseActivity(
+      credential: string,
+      runId: string,
+      body: {
+        releaseId: string;
+        sessionActivityId?: string | null;
+        eventId: string;
+        requestId: string;
+        prompt: unknown;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'run',
+            runId,
+          );
+          const result = await repository.releaseActivity(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            runId,
+            ...body,
+          });
+          return {
+            releaseId: requireReceipt(result.rows[0]?.id, body.releaseId),
+            runId,
+          };
+        },
+      );
+    },
+    recordActivityResponse(
+      credential: string,
+      releaseId: string,
+      body: {
+        participantId: string;
+        responseId: string;
+        submissionId: string;
+        response: unknown;
+        assisted: boolean;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'release',
+            releaseId,
+          );
+          const result = await repository.recordActivityResponse(
+            sql,
+            releaseId,
+            {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              ...body,
+            },
+          );
+          return {
+            responseId: requireReceipt(result.rows[0]?.id, body.responseId),
+            releaseId,
+            participantId: body.participantId,
+          };
+        },
+      );
+    },
+    recordParticipation(
+      credential: string,
+      runId: string,
+      participantId: string,
+      body: { evidenceId: string; kind: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'run',
+            runId,
+          );
+          const result = await repository.recordParticipation(
+            sql,
+            runId,
+            participantId,
+            {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              ...body,
+            },
+          );
+          return {
+            evidenceId: requireReceipt(result.rows[0]?.id, body.evidenceId),
+            runId,
+            participantId,
+            kind: body.kind,
+          };
+        },
+      );
+    },
+    registerDevice(
+      credential: string,
+      siteId: string,
+      body: {
+        deviceId: string;
+        deviceKey: string;
+        label: string;
+        category: string;
+        managed: boolean;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requireOperationScope(principal, 'manage_devices');
+          if (
+            !principal.workspace.siteId ||
+            principal.workspace.siteId !== siteId
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const result = await repository.registerDevice(
+            sql,
+            { ...scope, siteId },
+            {
+              deviceId: body.deviceId,
+              deviceDigest: createHash('sha256')
+                .update(body.deviceKey)
+                .digest('hex'),
+              label: body.label,
+              category: body.category,
+              managed: body.managed,
+            },
+          );
+          return {
+            deviceId: requireReceipt(result.rows[0]?.id, body.deviceId),
+            siteId,
+            state: 'active',
+          };
+        },
+      );
+    },
+    setPairing(
+      credential: string,
+      runId: string,
+      body: { pairingToken: string; ttlSeconds?: number },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'run',
+            runId,
+          );
+          const result = await repository.setPairing(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            runId,
+            pairingDigest: createHash('sha256')
+              .update(body.pairingToken)
+              .digest('hex'),
+            ttlSeconds: body.ttlSeconds ?? 300,
+          });
+          return {
+            runId: requireReceipt(result.rows[0]?.id, runId),
+            expiresInSeconds: body.ttlSeconds ?? 300,
+          };
+        },
+      );
+    },
+    pairDevice(
+      credential: string,
+      runId: string,
+      body: {
+        participantId: string;
+        connectionId: string;
+        clientId: string;
+        deviceId: string;
+        pairingToken: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'run',
+            runId,
+          );
+          const result = await repository.pairDevice(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            runId,
+            participantId: body.participantId,
+            connectionId: body.connectionId,
+            clientId: body.clientId,
+            deviceId: body.deviceId,
+            pairingDigest: createHash('sha256')
+              .update(body.pairingToken)
+              .digest('hex'),
+          });
+          return {
+            connectionId: requireReceipt(result.rows[0]?.id, body.connectionId),
+            runId,
+            participantId: body.participantId,
+            state: 'connected',
+          };
+        },
+      );
+    },
+    disconnectDevice(credential: string, connectionId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'connection',
+            connectionId,
+          );
+          const result = await repository.disconnectDevice(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            connectionId,
+          });
+          return {
+            connectionId: requireReceipt(result.rows[0]?.id, connectionId),
+            state: 'disconnected',
+          };
+        },
+      );
+    },
+    checkoutPresence(
+      credential: string,
+      presenceId: string,
+      body: {
+        collectorId: string;
+        authorizationId: string;
+        eventId: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'presence',
+            presenceId,
+          );
+          const result = await repository.checkoutPresence(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            presenceId,
+            ...body,
+          });
+          return {
+            presenceId: requireReceipt(result.rows[0]?.id, presenceId),
+            eventId: body.eventId,
+            state: 'departed',
+          };
+        },
+      );
+    },
     changeOccurrence(
       credential: string,
       occurrenceId: string,
@@ -101,7 +499,7 @@ export function createInstructionService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          const scope = requireAdministrativeScope(principal, false);
+          const scope = requireAdministrativeScope(principal);
           const result = await repository.changeOccurrence(
             sql,
             scope,
@@ -126,7 +524,7 @@ export function createInstructionService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          const scope = requireAdministrativeScope(principal, false);
+          const scope = requireAdministrativeScope(principal);
           const result = await repository.assignClassStaff(
             sql,
             scope,
@@ -150,7 +548,7 @@ export function createInstructionService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          const scope = requireAdministrativeScope(principal, false);
+          const scope = requireAdministrativeScope(principal);
           const result = await repository.scheduleOccurrence(
             sql,
             scope,
@@ -175,7 +573,7 @@ export function createInstructionService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          const scope = requireAdministrativeScope(principal, true);
+          const scope = requireAdministrativeScope(principal);
           const siteId = principal.workspace.siteId;
           if (!siteId) {
             throw new ApiError(
@@ -301,6 +699,12 @@ export function createInstructionService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'participant',
+            participantId,
+          );
           const row = await repository.recordAttendance(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -333,6 +737,12 @@ export function createInstructionService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'block',
+            blockId,
+          );
           const row = await repository.recordPresence(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -408,6 +818,100 @@ export function createInstructionService(database: Database) {
           const page = pageOf(visible, limit, (row) => row.id);
           return {
             items: page.items.map((row) => classItem(row)),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    participants(
+      credential: string,
+      occurrenceId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'occurrence',
+            occurrenceId,
+          );
+          const rows = await repository.sessionParticipants(
+            sql,
+            occurrenceId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.participant_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.participant_id,
+              enrollmentId: row.enrollment_id,
+              personId: row.person_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    facilitatedSessions(
+      credential: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireWorkspaceSelection(principal);
+          const visible: repository.FacilitatedSessionRow[] = [];
+          let cursor = after;
+          while (visible.length <= limit) {
+            const batch = await repository.facilitatedSessions(
+              sql,
+              100,
+              cursor,
+            );
+            for (const row of batch.rows) {
+              if (
+                principal.workspace.state === 'resolved' &&
+                principal.workspace.operationIds.includes(row.operation_id) &&
+                (!principal.workspace.operationId ||
+                  principal.workspace.operationId === row.operation_id) &&
+                (!principal.workspace.siteId ||
+                  principal.workspace.siteId === row.site_id)
+              ) {
+                visible.push(row);
+                if (visible.length > limit) break;
+              }
+            }
+            if (batch.rows.length < 100 || visible.length > limit) break;
+            cursor = batch.rows[batch.rows.length - 1]?.session_id ?? cursor;
+          }
+          const page = pageOf(visible, limit, (row) => row.session_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.session_id,
+              classId: row.class_id,
+              runId: row.run_id,
+              state: row.state,
+              title: row.title,
+              startsAt: instant(row.starts_at),
+              endsAt: instant(row.ends_at),
+              actualStart: instant(row.actual_start),
+              actualEnd: instant(row.actual_end),
+              operationId: row.operation_id,
+              siteId: row.site_id,
+            })),
             nextCursor: page.nextCursor,
           };
         },

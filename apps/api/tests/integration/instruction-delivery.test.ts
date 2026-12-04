@@ -1,0 +1,860 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createServer, type Server } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
+import {
+  becomunaError,
+  createBecomunaClient,
+  credentialStore,
+} from '../../../../packages/sdk/src/index.js';
+import { createApp } from '../../src/app.js';
+import { loadConfig } from '../../src/config.js';
+
+const DATABASE = 'becomuna_test_ws03_http';
+const ISSUER = 'https://identity.test.becomuna.local';
+const AUDIENCE = 'becomuna-api';
+const suppliedRuntimeUrl = process.env['BECOMUNA_RUNTIME_URL'];
+const adminUrl = process.env['BECOMUNA_ADMIN_URL'];
+const runtimeUrl = suppliedRuntimeUrl
+  ? (() => {
+      const url = new URL(suppliedRuntimeUrl);
+      url.pathname = `/${DATABASE}`;
+      return url.toString();
+    })()
+  : `postgresql://becomuna_api_runtime:foundation-test@127.0.0.1:5432/${DATABASE}`;
+
+const IDS = {
+  organization: 'f1000000-0000-4000-8000-000000000001',
+  operation: 'f1000000-0000-4000-8000-000000000006',
+  site: 'f1000000-0000-4000-8000-000000000004',
+  calendar: 'f1000000-0000-4000-8000-000000000040',
+  learner: 'f1000000-0000-4000-8000-000000000020',
+  teacher: 'f1000000-0000-4000-8000-000000000021',
+  collector: 'f1000000-0000-4000-8000-000000000022',
+  facilitator: 'f1000000-0000-4000-8000-000000000026',
+  outsider: 'f1000000-0000-4000-8000-000000000027',
+  enrollment: 'f1000000-0000-4000-8000-000000000033',
+  class: 'f2000000-0000-4000-8000-000000000001',
+  conflictClass: 'f2000000-0000-4000-8000-000000000005',
+  selfPacedClass: 'f2000000-0000-4000-8000-000000000002',
+  space: 'f2000000-0000-4000-8000-000000000010',
+  zeroCapacitySpace: 'f2000000-0000-4000-8000-000000000011',
+  teacherStaffAssignment: 'f2000000-0000-4000-8000-000000000020',
+  facilitatorStaffAssignment: 'f2000000-0000-4000-8000-000000000021',
+  pickupAuthorization: 'f2000000-0000-4000-8000-000000000090',
+} as const;
+
+const forbidden = new Set([
+  'becomuna_v1',
+  'becomuna_dev',
+  'becomuna_integration',
+]);
+
+function assertDisposable(name: string): void {
+  if (forbidden.has(name) || !name.startsWith('becomuna_test_')) {
+    throw new Error(`Refusing to use database ${name}.`);
+  }
+  if (process.env['BECOMUNA_DISPOSABLE'] !== '1') {
+    throw new Error('BECOMUNA_DISPOSABLE=1 is required.');
+  }
+}
+
+function psql(database: string, sql: string, file?: string): string {
+  if (database !== 'postgres') assertDisposable(database);
+  const target =
+    database === 'postgres' && !adminUrl
+      ? 'postgres'
+      : (() => {
+          const url = new URL(adminUrl ?? `postgresql:///${database}`);
+          url.pathname = `/${database}`;
+          return url.toString();
+        })();
+  const command = file ? ['-f', file] : ['-At', '-c', sql];
+  return execFileSync(
+    'psql',
+    ['-X', '-v', 'ON_ERROR_STOP=1', '-d', target, ...command],
+    { encoding: 'utf8' },
+  );
+}
+
+function resetDatabase(): void {
+  assertDisposable(DATABASE);
+  if (suppliedRuntimeUrl && !adminUrl) {
+    throw new Error('An explicit admin URL is required with a runtime URL.');
+  }
+  psql('postgres', `DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`);
+  psql('postgres', `CREATE DATABASE ${DATABASE}`);
+  const seed = fileURLToPath(
+    new URL(
+      '../../../../packages/database/schema/fixtures/api_foundation_seed.sql',
+      import.meta.url,
+    ),
+  );
+  const fixture = fileURLToPath(
+    new URL('./fixtures/instruction_delivery.sql', import.meta.url),
+  );
+  const migrationUrl = new URL(adminUrl ?? `postgresql:///${DATABASE}`);
+  migrationUrl.pathname = `/${DATABASE}`;
+  execFileSync(process.execPath, ['scripts/db-migrate.mjs'], {
+    cwd: fileURLToPath(new URL('../../../../', import.meta.url)),
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: migrationUrl.toString(),
+      BECOMUNA_ALLOW_DATABASE_MIGRATION: '1',
+    },
+    stdio: 'inherit',
+  });
+  psql(
+    DATABASE,
+    `DO $$ BEGIN
+       CREATE ROLE becomuna_api_runtime LOGIN PASSWORD 'foundation-test'
+         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+     EXCEPTION WHEN duplicate_object THEN
+       ALTER ROLE becomuna_api_runtime PASSWORD 'foundation-test';
+     END $$;
+     GRANT becomuna_app TO becomuna_api_runtime;
+     GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`,
+  );
+  psql(DATABASE, '', seed);
+  psql(DATABASE, '', fixture);
+}
+
+async function listen(server: Server): Promise<number> {
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve());
+  });
+  const address = server.address();
+  if (!address || typeof address === 'string') {
+    throw new Error('Test server did not bind a TCP port.');
+  }
+  return address.port;
+}
+
+void test(
+  'WS-03 instruction, scheduling and facilitation through the generated SDK',
+  {
+    skip:
+      process.env['BECOMUNA_DISPOSABLE'] === '1'
+        ? false
+        : 'disposable database not requested',
+  },
+  async () => {
+    resetDatabase();
+    const { publicKey, privateKey } = await generateKeyPair('RS256', {
+      extractable: true,
+    });
+    const jwk = await exportJWK(publicKey);
+    const published: JWK = {
+      ...jwk,
+      alg: 'RS256',
+      use: 'sig',
+      kid: 'ws03-test',
+    };
+    const jwks = createServer((request, response) => {
+      if (request.url === '/jwks') {
+        response.setHeader('content-type', 'application/json');
+        response.end(JSON.stringify({ keys: [published] }));
+        return;
+      }
+      response.statusCode = 404;
+      response.end();
+    });
+    const jwksPort = await listen(jwks);
+    const app = await createApp(
+      loadConfig({
+        NODE_ENV: 'test',
+        HOST: '127.0.0.1',
+        PORT: '3000',
+        LOG_LEVEL: 'fatal',
+        DATABASE_URL: runtimeUrl,
+        DATABASE_NAME: DATABASE,
+        DB_POOL_MAX: '3',
+        OIDC_ISSUER: ISSUER,
+        OIDC_AUDIENCE: AUDIENCE,
+        OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
+      }),
+    );
+    await app.listen({ host: '127.0.0.1', port: 0 });
+    const bound = app.server.address();
+    if (!bound || typeof bound === 'string') {
+      throw new Error('API did not bind a TCP port.');
+    }
+    const credentials = credentialStore();
+    let workspaceOrganization: string | undefined;
+    const client = createBecomunaClient({
+      baseUrl: `http://127.0.0.1:${bound.port}`,
+      accessToken: credentials.accessToken,
+    });
+    client.use({
+      onRequest({ request }) {
+        if (
+          workspaceOrganization &&
+          !request.headers.has('x-becomuna-organization')
+        ) {
+          request.headers.set('x-becomuna-organization', workspaceOrganization);
+        }
+        return request;
+      },
+    });
+    const sign = (subject: string) =>
+      new SignJWT({ sub: subject })
+        .setProtectedHeader({ alg: 'RS256', kid: 'ws03-test' })
+        .setIssuer(ISSUER)
+        .setAudience(AUDIENCE)
+        .setIssuedAt()
+        .setExpirationTime('1h')
+        .sign(privateKey);
+    const signIn = async (subject: string, workspace = false) => {
+      workspaceOrganization = undefined;
+      const result = await client.POST('/api/v1/auth/sessions', {
+        body: { idToken: await sign(subject) },
+      });
+      assert.equal(result.response.status, 201);
+      assert.equal(typeof result.data?.credential, 'string');
+      credentials.replace(result.data?.credential ?? '');
+      if (workspace) workspaceOrganization = IDS.organization;
+    };
+
+    try {
+      const occurrenceId = 'f3000000-0000-4000-8000-000000000001';
+      const eventId = 'f3000000-0000-4000-8000-000000000002';
+      const reservationId = 'f3000000-0000-4000-8000-000000000003';
+      const blockId = 'f3000000-0000-4000-8000-000000000004';
+      const primaryId = 'f3000000-0000-4000-8000-000000000005';
+      const backupId = 'f3000000-0000-4000-8000-000000000006';
+      const runId = 'f3000000-0000-4000-8000-000000000007';
+      const releaseId = 'f3000000-0000-4000-8000-000000000008';
+      const start = new Date(Date.now() - 5 * 60_000).toISOString();
+      const end = new Date(Date.now() + 55 * 60_000).toISOString();
+
+      await signIn('teacher-a', true);
+      const staffing = await client.POST(
+        '/api/v1/classes/{classId}/staff-assignments',
+        {
+          params: { path: { classId: IDS.class } },
+          body: {
+            personId: IDS.facilitator,
+            assignmentId: 'f3000000-0000-4000-8000-000000000009',
+            role: 'facilitator',
+            validFrom: new Date(Date.now() - 3600_000).toISOString(),
+          },
+        },
+      );
+      assert.equal(
+        staffing.response.status,
+        200,
+        JSON.stringify(staffing.error),
+      );
+      const scheduled = await client.POST(
+        '/api/v1/classes/{classId}/sessions',
+        {
+          params: { path: { classId: IDS.class } },
+          body: {
+            occurrenceId,
+            eventId,
+            calendarId: IDS.calendar,
+            title: 'Facilitated SDK journey',
+            startsAt: start,
+            endsAt: end,
+          },
+        },
+      );
+      assert.equal(scheduled.response.status, 200);
+      assert.equal(
+        (
+          await client.POST('/api/v1/classes/{classId}/sessions', {
+            params: { path: { classId: IDS.class } },
+            body: {
+              occurrenceId,
+              eventId,
+              calendarId: IDS.calendar,
+              title: 'Facilitated SDK journey',
+              startsAt: start,
+              endsAt: end,
+            },
+          })
+        ).response.status,
+        200,
+      );
+      const reserved = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/room-reservations',
+        {
+          params: { path: { occurrenceId } },
+          body: { spaceId: IDS.space, reservationId },
+        },
+      );
+      assert.equal(reserved.response.status, 200);
+      const capacity = await client.POST(
+        '/api/v1/class-sessions/{occurrenceId}/room-reservations',
+        {
+          params: { path: { occurrenceId } },
+          body: {
+            spaceId: IDS.zeroCapacitySpace,
+            reservationId: 'f3000000-0000-4000-8000-00000000000a',
+          },
+        },
+      );
+      assert.equal(capacity.response.status, 409);
+
+      assert.equal(
+        (
+          await client.POST('/api/v1/supervision-blocks', {
+            body: { blockId, eventId, spaceId: IDS.space },
+          })
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/supervision-blocks/{blockId}/staff-assignments',
+            {
+              params: { path: { blockId } },
+              body: {
+                assignmentId: IDS.teacherStaffAssignment,
+                personId: IDS.teacher,
+                supervisionStaffId: primaryId,
+                role: 'primary',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/supervision-blocks/{blockId}/staff-assignments',
+            {
+              params: { path: { blockId } },
+              body: {
+                assignmentId: IDS.facilitatorStaffAssignment,
+                personId: IDS.facilitator,
+                supervisionStaffId: backupId,
+                role: 'backup',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
+            {
+              params: { path: { supervisionStaffId: primaryId } },
+              body: {
+                eventId: 'f3000000-0000-4000-8000-00000000000b',
+                requestId: 'f3000000-0000-4000-8000-00000000000c',
+                action: 'check_in',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-sessions/{occurrenceId}/open', {
+            params: { path: { occurrenceId } },
+            body: { runId },
+          })
+        ).response.status,
+        200,
+      );
+      const participants = await client.GET(
+        '/api/v1/class-sessions/{occurrenceId}/participants',
+        { params: { path: { occurrenceId }, query: { limit: 10 } } },
+      );
+      assert.equal(participants.response.status, 200);
+      assert.equal(participants.data?.items.length, 1);
+      const participantId = String(
+        (participants.data?.items[0] as { id: string }).id,
+      );
+
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-runs/{runId}/activities', {
+            params: { path: { runId } },
+            body: {
+              releaseId,
+              eventId: 'f3000000-0000-4000-8000-00000000000d',
+              requestId: 'f3000000-0000-4000-8000-00000000000e',
+              prompt: { title: 'Describe the shared-device policy' },
+            },
+          })
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/class-runs/{runId}/participants/{participantId}/participation',
+            {
+              params: { path: { runId, participantId } },
+              body: {
+                evidenceId: 'f3000000-0000-4000-8000-00000000000f',
+                kind: 'observed',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST('/api/v1/sites/{siteId}/devices', {
+            params: { path: { siteId: IDS.site } },
+            body: {
+              deviceId: 'f3000000-0000-4000-8000-000000000010',
+              deviceKey: 'managed-tablet-device-key-0001',
+              label: 'WS-03 tablet',
+              category: 'tablet',
+              managed: true,
+            },
+          })
+        ).response.status,
+        200,
+      );
+      const token = 'ws03-shared-pairing-token';
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-runs/{runId}/pairing', {
+            params: { path: { runId } },
+            body: { pairingToken: token, ttlSeconds: 600 },
+          })
+        ).response.status,
+        200,
+      );
+      const checkedIn = await client.POST(
+        '/api/v1/supervision-blocks/{blockId}/presence/check-in',
+        {
+          params: { path: { blockId } },
+          body: {
+            enrollmentId: IDS.enrollment,
+            presenceId: 'f3000000-0000-4000-8000-000000000011',
+          },
+        },
+      );
+      assert.equal(
+        checkedIn.response.status,
+        200,
+        JSON.stringify(checkedIn.error),
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/session-participants/{participantId}/attendance',
+            {
+              params: { path: { participantId } },
+              body: {
+                revisionId: 'f3000000-0000-4000-8000-000000000012',
+                state: 'present',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/session-participants/{participantId}/attendance',
+            {
+              params: { path: { participantId } },
+              body: {
+                revisionId: 'f3000000-0000-4000-8000-000000000013',
+                expectedHead: 'f3000000-0000-4000-8000-000000000012',
+                state: 'late',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      const stale = await client.POST(
+        '/api/v1/session-participants/{participantId}/attendance',
+        {
+          params: { path: { participantId } },
+          body: {
+            revisionId: 'f3000000-0000-4000-8000-000000000014',
+            state: 'absent',
+          },
+        },
+      );
+      assert.equal(stale.response.status, 409);
+      assert.equal(becomunaError(stale.error)?.code, 'conflict_revision');
+
+      await signIn('learner-a');
+      assert.equal(
+        (
+          await client.POST('/api/v1/activity-releases/{releaseId}/responses', {
+            params: { path: { releaseId } },
+            body: {
+              participantId,
+              responseId: 'f3000000-0000-4000-8000-000000000015',
+              submissionId: 'f3000000-0000-4000-8000-000000000016',
+              response: { answer: 'Clear and pair explicitly.' },
+              assisted: false,
+            },
+          })
+        ).response.status,
+        200,
+      );
+      const pairing = await client.POST(
+        '/api/v1/class-runs/{runId}/device-connections',
+        {
+          params: { path: { runId } },
+          body: {
+            participantId,
+            connectionId: 'f3000000-0000-4000-8000-000000000017',
+            clientId: 'f3000000-0000-4000-8000-000000000018',
+            deviceId: 'f3000000-0000-4000-8000-000000000010',
+            pairingToken: token,
+          },
+        },
+      );
+      assert.equal(pairing.response.status, 200);
+      const selfPaced = await client.GET('/api/v1/classes/{classId}/schedule', {
+        params: {
+          path: { classId: IDS.selfPacedClass },
+          query: { limit: 10 },
+        },
+      });
+      assert.equal(selfPaced.response.status, 200);
+      assert.deepEqual(selfPaced.data?.items, []);
+
+      await signIn('staff-a', true);
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
+            {
+              params: { path: { supervisionStaffId: backupId } },
+              body: {
+                eventId: 'f3000000-0000-4000-8000-000000000019',
+                requestId: 'f3000000-0000-4000-8000-00000000001a',
+                action: 'check_in',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      const handoffId = 'f3000000-0000-4000-8000-00000000001b';
+      assert.equal(
+        (
+          await client.POST('/api/v1/supervision-blocks/{blockId}/handoff', {
+            params: { path: { blockId } },
+            body: {
+              outgoingId: primaryId,
+              incomingId: backupId,
+              newPrimaryId: handoffId,
+              eventId: 'f3000000-0000-4000-8000-00000000001c',
+              requestId: 'f3000000-0000-4000-8000-00000000001d',
+              reason: 'Scheduled primary handoff',
+            },
+          })
+        ).response.status,
+        200,
+      );
+      const deniedPickup = await client.POST(
+        '/api/v1/room-presence/{presenceId}/authorized-checkout',
+        {
+          params: {
+            path: {
+              presenceId: 'f3000000-0000-4000-8000-000000000011',
+            },
+          },
+          body: {
+            collectorId: IDS.outsider,
+            authorizationId: IDS.pickupAuthorization,
+            eventId: 'f3000000-0000-4000-8000-00000000001e',
+          },
+        },
+      );
+      assert.equal(deniedPickup.response.status, 404);
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/room-presence/{presenceId}/authorized-checkout',
+            {
+              params: {
+                path: {
+                  presenceId: 'f3000000-0000-4000-8000-000000000011',
+                },
+              },
+              body: {
+                collectorId: IDS.collector,
+                authorizationId: IDS.pickupAuthorization,
+                eventId: 'f3000000-0000-4000-8000-00000000001f',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/room-presence/{presenceId}/authorized-checkout',
+            {
+              params: {
+                path: {
+                  presenceId: 'f3000000-0000-4000-8000-000000000011',
+                },
+              },
+              body: {
+                collectorId: IDS.collector,
+                authorizationId: IDS.pickupAuthorization,
+                eventId: 'f3000000-0000-4000-8000-00000000001f',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/session-device-connections/{connectionId}/disconnect',
+            {
+              params: {
+                path: {
+                  connectionId: 'f3000000-0000-4000-8000-000000000017',
+                },
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
+            {
+              params: { path: { supervisionStaffId: handoffId } },
+              body: {
+                eventId: 'f3000000-0000-4000-8000-000000000020',
+                requestId: 'f3000000-0000-4000-8000-000000000021',
+                action: 'check_out',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
+            {
+              params: { path: { supervisionStaffId: handoffId } },
+              body: {
+                eventId: 'f3000000-0000-4000-8000-000000000020',
+                requestId: 'f3000000-0000-4000-8000-000000000021',
+                action: 'check_out',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-sessions/{occurrenceId}/finish', {
+            params: { path: { occurrenceId } },
+            body: {
+              runId,
+              eventId: 'f3000000-0000-4000-8000-000000000022',
+              requestId: 'f3000000-0000-4000-8000-000000000023',
+            },
+          })
+        ).response.status,
+        200,
+      );
+
+      const chain = psql(
+        DATABASE,
+        `SELECT
+           (SELECT state FROM class_sessions WHERE id='${occurrenceId}') || '|' ||
+           (SELECT state FROM session_delivery_runs WHERE id='${runId}') || '|' ||
+           (SELECT count(*) FROM physical_presence WHERE block_id='${blockId}' AND departed_at IS NULL) || '|' ||
+           (SELECT count(*) FROM session_device_connections WHERE run_id='${runId}' AND disconnected_at IS NULL) || '|' ||
+           (SELECT state FROM session_attendance WHERE participant_id='${participantId}' AND is_current) || '|' ||
+           (SELECT decision FROM pickup_events WHERE presence_id='f3000000-0000-4000-8000-000000000011')`,
+      ).trim();
+      assert.equal(chain, 'completed|ended|0|0|late|released');
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM session_delivery_runs WHERE id='${runId}'
+             AND pairing_digest IS NULL AND pairing_expires_at IS NULL`,
+        ).trim(),
+        '1',
+      );
+      const facilitated = await client.GET('/api/v1/facilitated-sessions', {
+        params: { query: { limit: 10 } },
+      });
+      assert.equal(facilitated.response.status, 200);
+      assert.ok(
+        facilitated.data?.items.some(
+          (item) =>
+            item['id'] === occurrenceId && item['state'] === 'completed',
+        ),
+      );
+      const duties = await client.GET('/api/v1/supervision-assignments', {
+        params: { query: { limit: 10 } },
+      });
+      assert.equal(duties.response.status, 200);
+      assert.ok(
+        duties.data?.items.some(
+          (item) => item['blockId'] === blockId && item['releasedAt'] !== null,
+        ),
+      );
+
+      await signIn('outsider');
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-sessions/{occurrenceId}/open', {
+            params: { path: { occurrenceId } },
+            body: { runId: 'f3000000-0000-4000-8000-000000000024' },
+          })
+        ).response.status,
+        404,
+      );
+
+      await signIn('teacher-a', true);
+      const futureStart = new Date(Date.now() + 2 * 3600_000).toISOString();
+      const futureEnd = new Date(Date.now() + 3 * 3600_000).toISOString();
+      const futureId = 'f3000000-0000-4000-8000-000000000025';
+      const futureEvent = 'f3000000-0000-4000-8000-000000000026';
+      assert.equal(
+        (
+          await client.POST('/api/v1/classes/{classId}/sessions', {
+            params: { path: { classId: IDS.class } },
+            body: {
+              occurrenceId: futureId,
+              eventId: futureEvent,
+              calendarId: IDS.calendar,
+              title: 'Reschedule journey',
+              startsAt: futureStart,
+              endsAt: futureEnd,
+            },
+          })
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/class-sessions/{occurrenceId}/room-reservations',
+            {
+              params: { path: { occurrenceId: futureId } },
+              body: {
+                spaceId: IDS.space,
+                reservationId: 'f3000000-0000-4000-8000-000000000027',
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      const conflictId = 'f3000000-0000-4000-8000-000000000028';
+      assert.equal(
+        (
+          await client.POST('/api/v1/classes/{classId}/sessions', {
+            params: { path: { classId: IDS.conflictClass } },
+            body: {
+              occurrenceId: conflictId,
+              eventId: 'f3000000-0000-4000-8000-000000000029',
+              calendarId: IDS.calendar,
+              title: 'Room conflict journey',
+              startsAt: futureStart,
+              endsAt: futureEnd,
+            },
+          })
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/class-sessions/{occurrenceId}/room-reservations',
+            {
+              params: { path: { occurrenceId: conflictId } },
+              body: {
+                spaceId: IDS.space,
+                reservationId: 'f3000000-0000-4000-8000-00000000002a',
+              },
+            },
+          )
+        ).response.status,
+        409,
+      );
+      const movedStart = new Date(Date.now() + 4 * 3600_000).toISOString();
+      const movedEnd = new Date(Date.now() + 5 * 3600_000).toISOString();
+      assert.equal(
+        (
+          await client.POST(
+            '/api/v1/class-sessions/{occurrenceId}/reschedule',
+            {
+              params: { path: { occurrenceId: futureId } },
+              body: {
+                expectedStart: futureStart,
+                expectedEnd: futureEnd,
+                startsAt: movedStart,
+                endsAt: movedEnd,
+              },
+            },
+          )
+        ).response.status,
+        200,
+      );
+      const cancelBody = { expectedStart: movedStart, expectedEnd: movedEnd };
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-sessions/{occurrenceId}/cancel', {
+            params: { path: { occurrenceId: futureId } },
+            body: cancelBody,
+          })
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST('/api/v1/class-sessions/{occurrenceId}/cancel', {
+            params: { path: { occurrenceId: futureId } },
+            body: cancelBody,
+          })
+        ).response.status,
+        200,
+      );
+      assert.equal(
+        (
+          await client.POST('/api/v1/classes/{classId}/sessions', {
+            params: { path: { classId: IDS.selfPacedClass } },
+            body: {
+              occurrenceId: 'f3000000-0000-4000-8000-00000000002b',
+              eventId: 'f3000000-0000-4000-8000-00000000002c',
+              calendarId: IDS.calendar,
+              title: 'Must not schedule',
+              startsAt: movedStart,
+              endsAt: movedEnd,
+            },
+          })
+        ).response.status,
+        422,
+      );
+    } finally {
+      await app.close();
+      await new Promise<void>((resolve, reject) => {
+        jwks.close((error) => (error ? reject(error) : resolve()));
+      });
+    }
+  },
+);

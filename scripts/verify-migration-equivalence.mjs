@@ -113,7 +113,11 @@ if (
   !first.includes('applied 0007-programs-integrity') ||
   !first.includes('applied 0008-programs-contracts') ||
   !first.includes('applied 0009-programs-permissions') ||
-  !first.includes('applied 0010-ws05-conference-lifecycle')
+  !first.includes('applied 0010-commerce') ||
+  !first.includes('applied 0011-ws04-learning') ||
+  !first.includes('applied 0012-communications') ||
+  !first.includes('applied 0013-ws05-conference-lifecycle') ||
+  !first.includes('applied 0014-instruction-delivery')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -127,7 +131,12 @@ if (
   !second.includes('skipped 0006-programs-enrollment') ||
   !second.includes('skipped 0007-programs-integrity') ||
   !second.includes('skipped 0008-programs-contracts') ||
-  !second.includes('skipped 0009-programs-permissions')
+  !second.includes('skipped 0009-programs-permissions') ||
+  !second.includes('skipped 0010-commerce') ||
+  !second.includes('skipped 0011-ws04-learning') ||
+  !second.includes('skipped 0012-communications') ||
+  !second.includes('skipped 0013-ws05-conference-lifecycle') ||
+  !second.includes('skipped 0014-instruction-delivery')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -175,7 +184,12 @@ if (
   !upgrade.includes('applied 0006-programs-enrollment') ||
   !upgrade.includes('applied 0007-programs-integrity') ||
   !upgrade.includes('applied 0008-programs-contracts') ||
-  !upgrade.includes('applied 0009-programs-permissions')
+  !upgrade.includes('applied 0009-programs-permissions') ||
+  !upgrade.includes('applied 0010-commerce') ||
+  !upgrade.includes('applied 0011-ws04-learning') ||
+  !upgrade.includes('applied 0012-communications') ||
+  !upgrade.includes('applied 0013-ws05-conference-lifecycle') ||
+  !upgrade.includes('applied 0014-instruction-delivery')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

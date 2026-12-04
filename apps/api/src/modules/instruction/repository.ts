@@ -163,7 +163,8 @@ export function supervision(sql: Sql, limit: number, after: string | null) {
 
 export function presenceState(sql: Sql, id: string) {
   return sql.query<{ id: string; departed_at: Date | null }>(
-    `SELECT id, departed_at FROM physical_presence WHERE id = $1`,
+    `SELECT id, departed_at
+     FROM becomuna_auth.instruction_presence_state($1)`,
     [id],
   );
 }
@@ -263,6 +264,30 @@ export function supervisionScope(sql: Sql, blockId: string) {
     `SELECT organization_id, operation_id, site_id
        FROM becomuna_auth.instruction_supervision_scope($1)`,
     [blockId],
+  );
+}
+
+export function resourceScope(
+  sql: Sql,
+  kind:
+    | 'run'
+    | 'release'
+    | 'participant'
+    | 'connection'
+    | 'supervision_staff'
+    | 'block'
+    | 'presence'
+    | 'occurrence',
+  resourceId: string,
+) {
+  return sql.query<{
+    organization_id: string;
+    operation_id: string;
+    site_id: string | null;
+  }>(
+    `SELECT organization_id, operation_id, site_id
+       FROM becomuna_auth.instruction_resource_scope($1, $2)`,
+    [kind, resourceId],
   );
 }
 
@@ -395,5 +420,335 @@ export function changeOccurrence(
       input.endsAt ?? null,
       cancel,
     ],
+  );
+}
+
+export function createSupervisionBlock(
+  sql: Sql,
+  scope: CommandScope,
+  input: {
+    blockId: string;
+    eventId: string;
+    spaceId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_create_supervision_block(
+       $1,$2,$3,$4,$5,$6,$7
+     ) AS id`,
+    [
+      scope.sessionId,
+      scope.digest,
+      input.blockId,
+      input.eventId,
+      input.spaceId,
+      scope.organizationId,
+      scope.operationId,
+    ],
+  );
+}
+
+export function assignSupervisionStaff(
+  sql: Sql,
+  scope: CommandScope,
+  blockId: string,
+  input: {
+    assignmentId: string;
+    personId: string;
+    supervisionStaffId: string;
+    role: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_assign_supervision_staff(
+       $1,$2,$3,$4,$5,$6,$7
+     ) AS id`,
+    [
+      scope.sessionId,
+      scope.digest,
+      blockId,
+      input.assignmentId,
+      input.personId,
+      input.supervisionStaffId,
+      input.role,
+    ],
+  );
+}
+
+export function recordSupervisionDuty(
+  sql: Sql,
+  supervisionStaffId: string,
+  input: {
+    sessionId: string;
+    digest: string;
+    eventId: string;
+    requestId: string;
+    action: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_record_supervision_duty(
+       $1,$2,$3,$4,$5,$6
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      supervisionStaffId,
+      input.eventId,
+      input.requestId,
+      input.action,
+    ],
+  );
+}
+
+export function releaseActivity(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    runId: string;
+    releaseId: string;
+    sessionActivityId?: string | null;
+    eventId: string;
+    requestId: string;
+    prompt: unknown;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_release_activity(
+       $1,$2,$3,$4,$5,$6,$7,$8::jsonb
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.releaseId,
+      input.sessionActivityId ?? null,
+      input.eventId,
+      input.requestId,
+      JSON.stringify(input.prompt),
+    ],
+  );
+}
+
+export function recordActivityResponse(
+  sql: Sql,
+  releaseId: string,
+  input: {
+    sessionId: string;
+    digest: string;
+    participantId: string;
+    responseId: string;
+    submissionId: string;
+    response: unknown;
+    assisted: boolean;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_record_activity_response(
+       $1,$2,$3,$4,$5,$6,$7::jsonb,$8
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      releaseId,
+      input.participantId,
+      input.responseId,
+      input.submissionId,
+      JSON.stringify(input.response),
+      input.assisted,
+    ],
+  );
+}
+
+export function recordParticipation(
+  sql: Sql,
+  runId: string,
+  participantId: string,
+  input: {
+    sessionId: string;
+    digest: string;
+    evidenceId: string;
+    kind: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_record_participation(
+       $1,$2,$3,$4,$5,$6
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      runId,
+      participantId,
+      input.evidenceId,
+      input.kind,
+    ],
+  );
+}
+
+export function registerDevice(
+  sql: Sql,
+  scope: CommandScope & { siteId: string },
+  input: {
+    deviceId: string;
+    deviceDigest: string;
+    label: string;
+    category: string;
+    managed: boolean;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_register_device(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
+     ) AS id`,
+    [
+      scope.sessionId,
+      scope.digest,
+      input.deviceId,
+      scope.siteId,
+      scope.operationId,
+      scope.organizationId,
+      input.deviceDigest,
+      input.label,
+      input.category,
+      input.managed,
+    ],
+  );
+}
+
+export function setPairing(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    runId: string;
+    pairingDigest: string;
+    ttlSeconds: number;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_set_pairing($1,$2,$3,$4,$5) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.pairingDigest,
+      input.ttlSeconds,
+    ],
+  );
+}
+
+export function pairDevice(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    runId: string;
+    participantId: string;
+    connectionId: string;
+    clientId: string;
+    deviceId: string;
+    pairingDigest: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_pair_device(
+       $1,$2,$3,$4,$5,$6,$7,$8
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.participantId,
+      input.connectionId,
+      input.clientId,
+      input.deviceId,
+      input.pairingDigest,
+    ],
+  );
+}
+
+export function disconnectDevice(
+  sql: Sql,
+  input: { sessionId: string; digest: string; connectionId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_disconnect_device($1,$2,$3) AS id`,
+    [input.sessionId, input.digest, input.connectionId],
+  );
+}
+
+export function checkoutPresence(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    presenceId: string;
+    collectorId: string;
+    authorizationId: string;
+    eventId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.instruction_checkout_presence(
+       $1,$2,$3,$4,$5,$6
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.presenceId,
+      input.collectorId,
+      input.authorizationId,
+      input.eventId,
+    ],
+  );
+}
+
+export interface SessionParticipantRow extends QueryResultRow {
+  participant_id: string;
+  enrollment_id: string;
+  person_id: string;
+  given_name: string;
+  family_name: string;
+}
+
+export function sessionParticipants(
+  sql: Sql,
+  occurrenceId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SessionParticipantRow>(
+    `SELECT participant_id,enrollment_id,person_id,given_name,family_name
+     FROM becomuna_auth.instruction_session_participants($1,$2,$3)`,
+    [occurrenceId, limit, after],
+  );
+}
+
+export interface FacilitatedSessionRow extends QueryResultRow {
+  session_id: string;
+  class_id: string;
+  run_id: string | null;
+  state: string;
+  title: string;
+  starts_at: Date;
+  ends_at: Date;
+  actual_start: Date | null;
+  actual_end: Date | null;
+  operation_id: string;
+  site_id: string | null;
+}
+
+export function facilitatedSessions(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<FacilitatedSessionRow>(
+    `SELECT session_id,class_id,run_id,state,title,starts_at,ends_at,
+            actual_start,actual_end,operation_id,site_id
+    FROM becomuna_auth.my_facilitated_sessions($1,$2)`,
+    [limit, after],
   );
 }
