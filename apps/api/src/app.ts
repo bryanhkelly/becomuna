@@ -169,7 +169,11 @@ export async function createApp(
           description: 'Assignments, submissions and released grades',
         },
         { name: 'Conferences', description: 'Authorized conference booking' },
-        { name: 'Commerce', description: 'Scoped invoice reads' },
+        {
+          name: 'Commerce',
+          description:
+            'Purchases, settlement, fulfillment, entitlements, invoices and benefits',
+        },
         {
           name: 'Programs',
           description:

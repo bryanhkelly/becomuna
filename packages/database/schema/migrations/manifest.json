@@ -88,6 +88,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0009-programs-permissions and recorded its artifact checksum",
       "skippedMessage": "skipped 0009-programs-permissions; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0010-commerce",
+      "sql": "0010-commerce.sql",
+      "modelSha256": "0d9e1c6d0293c81a617f270911e61ec7eb09b148839b14f169a7718b03eb29f9",
+      "schemaSha256": "6d8e3d1840a5a6e07276d829bdd5621fa455691cb8a7cf2dc6d4b899990ba470",
+      "artifact": "../forward/0010-commerce.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0010-commerce and recorded its artifact checksum",
+      "skippedMessage": "skipped 0010-commerce; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -147,6 +147,70 @@ export function submitPersonalPurchase(
   );
 }
 
+export function submitGuardianPurchase(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    deploymentId: string;
+    priceId: string;
+    beneficiaryId: string;
+    orderId: string;
+    lineId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<PurchaseRow>(
+    `SELECT order_id, line_id, offering_version_id, price_id, currency,
+            unit_amount::text, quantity, state
+     FROM becomuna_auth.submit_guardian_purchase($1,$2,$3,$4,$5,$6,$7,$8)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.deploymentId,
+      input.priceId,
+      input.beneficiaryId,
+      input.orderId,
+      input.lineId,
+      input.requestId,
+    ],
+  );
+}
+
+export function submitInstitutionalPurchase(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    deploymentId: string;
+    priceId: string;
+    quantity: number;
+    orderId: string;
+    lineId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<PurchaseRow>(
+    `SELECT order_id, line_id, offering_version_id, price_id, currency,
+            unit_amount::text, quantity, state
+     FROM becomuna_auth.submit_institutional_purchase(
+       $1,$2,$3,$4,$5,$6,$7,$8,$9
+     )`,
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.deploymentId,
+      input.priceId,
+      input.quantity,
+      input.orderId,
+      input.lineId,
+      input.requestId,
+    ],
+  );
+}
+
 export interface FulfillmentRow extends QueryResultRow {
   order_id: string;
   line_id: string;
@@ -170,8 +234,14 @@ export function fulfillFreePersonalPurchase(
   return sql.query<FulfillmentRow>(
     `SELECT order_id, line_id, entitlement_id, fulfillment_id, offering_version_id, state
      FROM becomuna_auth.fulfill_free_personal_purchase($1,$2,$3,$4,$5,$6)`,
-    [input.sessionId, input.digest, input.orderId, input.entitlementId,
-      input.fulfillmentId, input.requestId],
+    [
+      input.sessionId,
+      input.digest,
+      input.orderId,
+      input.entitlementId,
+      input.fulfillmentId,
+      input.requestId,
+    ],
   );
 }
 
@@ -283,11 +353,16 @@ export function fulfillPaidPersonalPurchase(
   return sql.query<FulfillmentRow>(
     `SELECT order_id, line_id, entitlement_id, fulfillment_id, offering_version_id, state
      FROM becomuna_auth.fulfill_paid_personal_purchase($1,$2,$3,$4,$5,$6)`,
-    [input.sessionId, input.digest, input.orderId, input.entitlementId,
-      input.fulfillmentId, input.requestId],
+    [
+      input.sessionId,
+      input.digest,
+      input.orderId,
+      input.entitlementId,
+      input.fulfillmentId,
+      input.requestId,
+    ],
   );
 }
-
 
 export interface BenefitEntryRow extends QueryResultRow {
   entry_id: string;
@@ -314,7 +389,16 @@ export function reserveOrReleaseLearnerBenefit(
   return sql.query<BenefitEntryRow>(
     `SELECT entry_id, benefit_id, kind, quantity::text, remaining::text
      FROM becomuna_auth.reserve_or_release_learner_benefit($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-    [input.sessionId, input.digest, input.benefitId, input.enrollmentId,
-      input.kind, input.quantity, input.predecessorId, input.entryId, input.requestId],
+    [
+      input.sessionId,
+      input.digest,
+      input.benefitId,
+      input.enrollmentId,
+      input.kind,
+      input.quantity,
+      input.predecessorId,
+      input.entryId,
+      input.requestId,
+    ],
   );
 }
