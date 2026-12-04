@@ -327,3 +327,64 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.create_uploaded_document_version(uuid,text,uuid,uuid,uuid,uuid,text,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.create_uploaded_document_version(uuid,text,uuid,uuid,uuid,uuid,text,integer) TO becomuna_app;
+
+-- Preserve the canonical submission command and commit attachments in the
+-- same transaction. Never mutate an existing submitted revision on replay.
+CREATE FUNCTION becomuna_auth.submit_assignment_with_files(
+  p_session uuid, p_digest text, p_recipient uuid, p_submission uuid,
+  p_revision uuid, p_response jsonb, p_uploads uuid[]
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid; v_operation uuid; v_upload uuid; v_existing boolean;
+DECLARE v_result uuid; v_assets uuid[]; v_prior uuid[];
+BEGIN
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  SELECT ce.operation_id INTO v_operation
+    FROM assignment_recipients ar
+    JOIN class_enrollments ce ON ce.id=ar.class_enrollment_id
+    WHERE ar.id=p_recipient AND ce.person_id=v_actor;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'submission not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.require_file_upload_actor(
+    p_session,p_digest,v_operation,p_recipient
+  );
+  IF p_uploads IS NULL OR cardinality(p_uploads)>20
+    OR EXISTS (SELECT 1 FROM unnest(p_uploads) u WHERE u IS NULL)
+    OR cardinality(p_uploads)<>(SELECT count(DISTINCT u) FROM unnest(p_uploads) u) THEN
+    RAISE EXCEPTION 'invalid submission files' USING ERRCODE='check_violation';
+  END IF;
+  -- Match the existing command's recipient lock before checking replay.
+  PERFORM id FROM assignment_recipients WHERE id=p_recipient FOR UPDATE;
+  SELECT EXISTS(SELECT 1 FROM submissions WHERE id=p_submission)
+    INTO v_existing;
+  v_assets := ARRAY[]::uuid[];
+  FOR v_upload IN SELECT u FROM unnest(p_uploads) u ORDER BY u LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM file_upload_intents f
+      WHERE f.id=v_upload AND f.activated_asset_id=v_upload
+        AND f.actor_id=v_actor AND f.recipient_id=p_recipient
+        AND f.operation_id=v_operation AND f.state='verified'
+    ) THEN
+      RAISE EXCEPTION 'submission file not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+    v_assets := array_append(v_assets,v_upload);
+  END LOOP;
+  v_result := becomuna_auth.submit_assignment(
+    p_session,p_digest,p_recipient,p_submission,p_revision,p_response
+  );
+  IF v_existing THEN
+    SELECT coalesce(array_agg(sa.asset_id ORDER BY sa.asset_id),ARRAY[]::uuid[])
+      INTO v_prior FROM submission_assets sa WHERE sa.revision_id=p_revision;
+    IF v_prior IS DISTINCT FROM v_assets THEN
+      RAISE EXCEPTION 'submission attachment conflict' USING ERRCODE='unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO submission_assets(id,revision_id,asset_id)
+      SELECT gen_random_uuid(),p_revision,asset FROM unnest(v_assets) asset;
+  END IF;
+  RETURN v_result;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.submit_assignment_with_files(uuid,text,uuid,uuid,uuid,jsonb,uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.submit_assignment_with_files(uuid,text,uuid,uuid,uuid,jsonb,uuid[]) TO becomuna_app;
