@@ -34,16 +34,16 @@ campaign worker migrations. No new migration number is reserved by this slice.
 
 ## Retained capability gates
 
-| Area | Required evidence |
-| --- | --- |
-| URL identity | Strict canonical encoding, decoding, no alias acceptance; actual typed consumer; no database identity changes. |
-| Friendly routing | Review existing organization/operation/site naming fields and uniqueness; scoped resolution, collision/rename policy; no unauthorized directory enumeration. |
-| Typed destinations | Explicit resource kind and identity, audience, publication and access policy; canonical builder used by actual consumers; no arbitrary paths, redirect chains or credentials. |
-| External reconciliation | Recognize trusted provider patterns with strict parsing; separate identity from secret access material; no unrestricted fetching, SSRF, or fabricated metadata; use PR #41 owner contracts. |
-| Go Links | One managed-link owner and namespace; site/organization/platform authority; typed destination discovery and validation; create/list/detail/search/pagination; named links; schedule/pause/resume/expiry/revoke; idempotency and conflict checks. |
-| Distribution | Canonical sharing URL, QR encoding, channel and campaign/engagement-version association; browser redirect with safe target; no bearer authority from a link. |
-| Operational evidence | Anonymous open/resolution outcomes with scoped attribution, time and lifecycle; minimize personal data; distinguish visits from unique users, enrollment or delivery. No WS-09 dashboards. |
-| Acceptance | Canonical HTTP/SDK journeys, denied cross-tenant and same-tenant unrelated actors, withdrawn/expired targets, replay/races, independent database readback, migration equivalence, isolated Neon and exact-main CI. |
+| Area                    | Required evidence                                                                                                                                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| URL identity            | Strict canonical encoding, decoding, no alias acceptance; actual typed consumer; no database identity changes.                                                                                                                                   |
+| Friendly routing        | Review existing organization/operation/site naming fields and uniqueness; scoped resolution, collision/rename policy; no unauthorized directory enumeration.                                                                                     |
+| Typed destinations      | Explicit resource kind and identity, audience, publication and access policy; canonical builder used by actual consumers; no arbitrary paths, redirect chains or credentials.                                                                    |
+| External reconciliation | Recognize trusted provider patterns with strict parsing; separate identity from secret access material; no unrestricted fetching, SSRF, or fabricated metadata; use PR #41 owner contracts.                                                      |
+| Go Links                | One managed-link owner and namespace; site/organization/platform authority; typed destination discovery and validation; create/list/detail/search/pagination; named links; schedule/pause/resume/expiry/revoke; idempotency and conflict checks. |
+| Distribution            | Canonical sharing URL, QR encoding, channel and campaign/engagement-version association; browser redirect with safe target; no bearer authority from a link.                                                                                     |
+| Operational evidence    | Anonymous open/resolution outcomes with scoped attribution, time and lifecycle; minimize personal data; distinguish visits from unique users, enrollment or delivery. No WS-09 dashboards.                                                       |
+| Acceptance              | Canonical HTTP/SDK journeys, denied cross-tenant and same-tenant unrelated actors, withdrawn/expired targets, replay/races, independent database readback, migration equivalence, isolated Neon and exact-main CI.                               |
 
 ## Database reconciliation before migration
 
