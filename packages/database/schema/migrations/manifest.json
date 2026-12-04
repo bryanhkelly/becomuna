@@ -308,6 +308,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0031-campaign-delivery-receipts and recorded its artifact checksum",
       "skippedMessage": "skipped 0031-campaign-delivery-receipts; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0032-external-resources-meetings",
+      "sql": "0032-external-resources-meetings.sql",
+      "modelSha256": "1f6ad957c336b703f221f4be9f4beb2e10ddf93ed1ffcd846f6949fe45db7a04",
+      "schemaSha256": "d3092d899f7b1b00d25a7881d097cc90f7fb4ad429aa4a690204513c57920342",
+      "artifact": "../forward/0032-external-resources-meetings.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0032-external-resources-meetings and recorded its artifact checksum",
+      "skippedMessage": "skipped 0032-external-resources-meetings; recorded checksum matches the forward artifact"
     }
   ]
 }
