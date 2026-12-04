@@ -1,5 +1,7 @@
 import type { QueryResultRow } from 'pg';
 import {
+  classInWorkspace,
+  type Principal,
   requireCommandAttribution,
   requireOperationWorkspace,
   withPrincipal,
@@ -20,6 +22,7 @@ interface IntentRow extends QueryResultRow {
   state: 'pending' | 'verified' | 'cancelled';
   expires_at: Date;
   activated_asset_id: string | null;
+  recipient_id: string | null;
 }
 
 interface BeginUpload {
@@ -33,6 +36,23 @@ interface BeginUpload {
 
 type Storage = ReturnType<typeof createR2Storage>;
 type UploadFile = Omit<BeginUpload, 'operationId'>;
+
+function requireUploadWorkspace(
+  principal: Principal,
+  operationId: string,
+  row: IntentRow,
+): void {
+  if (row.operation_id !== operationId.toLowerCase()) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  if (!row.recipient_id) {
+    requireOperationWorkspace(principal, row.operation_id);
+    return;
+  }
+  if (!classInWorkspace(principal, row)) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+}
 
 function object(row: IntentRow): StoredObject {
   return {
@@ -70,12 +90,13 @@ export function createFileUploadService(
   function inspect(credential: string, operationId: string, uploadId: string) {
     return withPrincipal(database, credential, true, async (sql, principal) => {
       requireCommandAttribution(principal);
-      requireOperationWorkspace(principal, operationId.toLowerCase());
       const result = await sql.query<IntentRow>(
         'SELECT * FROM becomuna_auth.read_file_upload($1,$2,$3,$4)',
         [principal.sessionId, principal.digest, operationId, uploadId],
       );
-      return requireVisibleResult(result.rows);
+      const row = requireVisibleResult(result.rows);
+      requireUploadWorkspace(principal, operationId, row);
+      return row;
     });
   }
 
@@ -99,10 +120,8 @@ export function createFileUploadService(
       false,
       async (sql, principal) => {
         requireCommandAttribution(principal);
-        requireOperationWorkspace(principal, operation);
-        const organizationId = principal.workspace.organizationId;
-        if (!organizationId) {
-          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        if (files.some((file) => !file.recipientId)) {
+          requireOperationWorkspace(principal, operation);
         }
         const declarations = files.map((file, position) => {
           const uploadId = deterministicId([
@@ -114,7 +133,7 @@ export function createFileUploadService(
           ]);
           try {
             storage.key({
-              organizationId,
+              organizationId: operation,
               assetId: uploadId,
               contentType: file.contentType,
               size: file.size,
@@ -148,7 +167,9 @@ export function createFileUploadService(
               file.recipientId ?? null,
             ],
           );
-          results[position] = requireVisibleResult(result.rows);
+          const row = requireVisibleResult(result.rows);
+          requireUploadWorkspace(principal, operation, row);
+          results[position] = row;
         }
         return results;
       },
@@ -212,7 +233,7 @@ export function createFileUploadService(
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperationWorkspace(principal, operationId.toLowerCase());
+          requireUploadWorkspace(principal, operationId, row);
           const result = await sql.query<IntentRow>(
             'SELECT * FROM becomuna_auth.verify_file_upload($1,$2,$3,$4)',
             [principal.sessionId, principal.digest, operationId, uploadId],
@@ -223,13 +244,14 @@ export function createFileUploadService(
     },
 
     async cancel(credential: string, operationId: string, uploadId: string) {
+      const row = await inspect(credential, operationId, uploadId);
       return withPrincipal(
         database,
         credential,
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperationWorkspace(principal, operationId.toLowerCase());
+          requireUploadWorkspace(principal, operationId, row);
           const result = await sql.query<IntentRow>(
             'SELECT * FROM becomuna_auth.cancel_file_upload($1,$2,$3,$4)',
             [principal.sessionId, principal.digest, operationId, uploadId],
@@ -269,7 +291,7 @@ export function createFileUploadService(
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperationWorkspace(principal, operationId.toLowerCase());
+          requireUploadWorkspace(principal, operationId, row);
           const result = await sql.query<{ asset_id: string }>(
             'SELECT * FROM becomuna_auth.activate_file_upload($1,$2,$3,$4,$5,$6,$7)',
             [
