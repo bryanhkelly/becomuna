@@ -6,18 +6,120 @@ import {
   errorSchema,
   idempotencyKeySchema as idempotency,
   pageQuerySchema,
+  recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
 import { createConferenceService } from './service.js';
 
-const collection = collectionSchemaOf({
-  type: 'object',
-  additionalProperties: true,
-} as const);
-
 const visibility = {
   type: 'string',
   enum: ['staff_private', 'authorized_participants'],
+} as const;
+
+const text = { type: 'string' } as const;
+const integer = { type: 'integer' } as const;
+const timestamp = { type: 'string', format: 'date-time' } as const;
+const nullableInstant = { ...timestamp, nullable: true } as const;
+
+const booked = {
+  bookingId: uuidSchema,
+  slotId: uuidSchema,
+  learnerId: uuidSchema,
+  state: { type: 'string', enum: ['booked'] },
+} as const;
+
+const projections = {
+  listDependents: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      personId: uuidSchema,
+      givenName: text,
+      familyName: text,
+      validFrom: nullableInstant,
+      validTo: nullableInstant,
+    }),
+  ),
+  listConferenceSlots: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      seriesId: uuidSchema,
+      title: text,
+      startsAt: nullableInstant,
+      endsAt: nullableInstant,
+      capacity: integer,
+      booked: integer,
+      remaining: integer,
+    }),
+  ),
+  listConferenceBookings: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      seriesId: uuidSchema,
+      title: text,
+      state: text,
+      learnerId: uuidSchema,
+      startsAt: nullableInstant,
+      endsAt: nullableInstant,
+    }),
+  ),
+  createConferenceBooking: recordSchemaOf(booked),
+  replaceConferenceBooking: recordSchemaOf({
+    ...booked,
+    replacedBookingId: uuidSchema,
+  }),
+  cancelConferenceBooking: recordSchemaOf({
+    bookingId: uuidSchema,
+    state: { type: 'string', enum: ['cancelled'] },
+  }),
+  listConferenceSeries: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      operationId: uuidSchema,
+      organizerId: uuidSchema,
+      title: text,
+      state: text,
+      slotCount: integer,
+    }),
+  ),
+  createConferenceSeries: recordSchemaOf({
+    seriesId: uuidSchema,
+    state: { type: 'string', enum: ['draft'] },
+  }),
+  publishConferenceSeries: recordSchemaOf({
+    seriesId: uuidSchema,
+    state: { type: 'string', enum: ['published'] },
+  }),
+  createConferenceSlot: recordSchemaOf({
+    slotId: uuidSchema,
+    eventId: uuidSchema,
+    seriesId: uuidSchema,
+    startsAt: timestamp,
+    endsAt: timestamp,
+    capacity: integer,
+  }),
+  prepareConference: recordSchemaOf({
+    bookingId: uuidSchema,
+    noteId: uuidSchema,
+    visibility,
+    state: { type: 'string', enum: ['prepared'] },
+  }),
+  completeConference: recordSchemaOf({
+    bookingId: uuidSchema,
+    noteId: uuidSchema,
+    outcome: { type: 'string', enum: ['held', 'no_show'] },
+    state: { type: 'string', enum: ['completed', 'no_show'] },
+    visibility,
+  }),
+  listConferenceNotes: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      bookingId: uuidSchema,
+      authorId: uuidSchema,
+      body: text,
+      visibility,
+      createdAt: nullableInstant,
+    }),
+  ),
 } as const;
 
 export function registerConferenceRoutes(
@@ -33,7 +135,7 @@ export function registerConferenceRoutes(
         tags: ['Conferences'],
         security: [{ bearerAuth: [] }],
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema },
+        response: { 200: projections.listDependents, 401: errorSchema },
       },
     },
     async (request) =>
@@ -60,7 +162,7 @@ export function registerConferenceRoutes(
             cursor: { type: 'string', minLength: 1, maxLength: 200 },
           },
         },
-        response: { 200: collection, 401: errorSchema, 404: errorSchema },
+        response: { 200: projections.listConferenceSlots, 401: errorSchema, 404: errorSchema },
       },
     },
     async (request) => {
@@ -85,7 +187,7 @@ export function registerConferenceRoutes(
         tags: ['Conferences'],
         security: [{ bearerAuth: [] }],
         querystring: pageQuerySchema,
-        response: { 200: collection, 401: errorSchema },
+        response: { 200: projections.listConferenceBookings, 401: errorSchema },
       },
     },
     async (request) =>
@@ -113,7 +215,7 @@ export function registerConferenceRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: projections.createConferenceBooking,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -159,7 +261,7 @@ export function registerConferenceRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: projections.replaceConferenceBooking,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -195,7 +297,7 @@ export function registerConferenceRoutes(
           properties: { bookingId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: projections.cancelConferenceBooking,
           401: errorSchema,
           404: errorSchema,
           422: errorSchema,
@@ -229,7 +331,7 @@ export function registerConferenceRoutes(
           },
         },
         response: {
-          200: collection,
+          200: projections.listConferenceSeries,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -268,7 +370,7 @@ export function registerConferenceRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: projections.createConferenceSeries,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -304,7 +406,7 @@ export function registerConferenceRoutes(
           properties: { seriesId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: projections.publishConferenceSeries,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -353,7 +455,7 @@ export function registerConferenceRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: projections.createConferenceSlot,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -403,7 +505,7 @@ export function registerConferenceRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: projections.prepareConference,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -457,7 +559,7 @@ export function registerConferenceRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: projections.completeConference,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -495,7 +597,7 @@ export function registerConferenceRoutes(
         },
         querystring: pageQuerySchema,
         response: {
-          200: collection,
+          200: projections.listConferenceNotes,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
