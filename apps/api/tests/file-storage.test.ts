@@ -20,7 +20,7 @@ const object: StoredObject = {
 };
 const clock = () => new Date('2026-12-04T00:00:00Z');
 
-test('private upload signs only a canonical scoped key and conditional PUT', () => {
+void test('private upload signs only a canonical scoped key and conditional PUT', () => {
   const storage = createR2Storage(credentials, fetch, clock);
   const upload = storage.createUpload(object);
   const url = new URL(upload.url);
@@ -45,7 +45,7 @@ test('private upload signs only a canonical scoped key and conditional PUT', () 
   );
 });
 
-test('rejects arbitrary paths, invalid metadata and excessive expiry', () => {
+void test('rejects arbitrary paths, invalid metadata and excessive expiry', () => {
   const storage = createR2Storage(credentials, fetch, clock);
   for (const invalid of [
     { ...object, assetId: '../private' },
@@ -81,24 +81,24 @@ function objectResponse(
   });
 }
 
-test('verification streams the actual object and checks size and SHA-256', async () => {
+void test('verification streams the actual object and checks size and SHA-256', async () => {
   const storage = createR2Storage(
     credentials,
-    async (input, options) => {
+    (input, options) => {
       assert.equal(options?.method, 'GET');
       assert.equal(options?.redirect, 'error');
       assert.equal(
-        new URL(String(input)).searchParams.get('X-Amz-SignedHeaders'),
+        new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url).searchParams.get('X-Amz-SignedHeaders'),
         'host',
       );
-      return objectResponse(bytes);
+      return Promise.resolve(objectResponse(bytes));
     },
     clock,
   );
   await storage.verifyUpload(object);
 });
 
-test('missing, truncated, oversized and modified objects never verify', async () => {
+void test('missing, truncated, oversized and modified objects never verify', async () => {
   const changed = Buffer.from(bytes);
   changed[0] = 0;
   for (const response of [
@@ -110,7 +110,7 @@ test('missing, truncated, oversized and modified objects never verify', async ()
     objectResponse(Buffer.concat([bytes, bytes])),
     objectResponse(changed),
   ]) {
-    const storage = createR2Storage(credentials, async () => response, clock);
+    const storage = createR2Storage(credentials, () => Promise.resolve(response), clock);
     await assert.rejects(storage.verifyUpload(object), /Storage object/);
   }
 });
