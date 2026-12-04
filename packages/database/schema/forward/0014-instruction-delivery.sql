@@ -497,6 +497,7 @@ BEGIN
  SELECT * INTO r FROM session_delivery_runs WHERE id=rel.run_id;
  SELECT * INTO sp FROM session_participants WHERE id=p_participant;
  SELECT * INTO ce FROM class_enrollments WHERE id=sp.class_enrollment_id;
+ PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
  IF rel.id IS NULL OR sp.id IS NULL OR sp.session_id<>r.session_id OR r.state<>'running'
   OR rel.closed_at IS NOT NULL OR p_response IS NULL
   OR NOT (

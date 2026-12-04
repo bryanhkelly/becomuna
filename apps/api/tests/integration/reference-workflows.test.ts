@@ -903,7 +903,10 @@ void test(
           `SELECT count(*) FROM domain_events
            WHERE aggregate_type = 'conference_booking'
              AND aggregate_id IN ('${bookingId}', '${replacementId}')
-             AND event_kind IN ('conference.booked', 'conference.cancelled')`,
+             AND event_kind IN (
+               'conference.booking.created',
+               'conference.booking.cancelled'
+             )`,
         ).trim();
         assert.equal(Number(bookingEvents) >= 2, true);
       });

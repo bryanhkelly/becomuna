@@ -247,12 +247,6 @@ export function createInstructionService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          await requireInstructionResourceWorkspace(
-            sql,
-            principal,
-            'release',
-            releaseId,
-          );
           const result = await repository.recordActivityResponse(
             sql,
             releaseId,

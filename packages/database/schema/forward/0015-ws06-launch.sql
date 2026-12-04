@@ -886,8 +886,8 @@ BEGIN
       USING ERRCODE='23514';
   END IF;
   SELECT * INTO prior_review
-  FROM publication_review_decisions
-  WHERE id=p_review_id;
+  FROM publication_review_decisions decision
+  WHERE decision.id=p_review_id;
   IF FOUND THEN
     IF prior_review.website_revision_id IS DISTINCT FROM existing.id
       OR prior_review.reviewer_id IS DISTINCT FROM actor

@@ -23926,6 +23926,7 @@ BEGIN
  SELECT * INTO r FROM session_delivery_runs WHERE id=rel.run_id;
  SELECT * INTO sp FROM session_participants WHERE id=p_participant;
  SELECT * INTO ce FROM class_enrollments WHERE id=sp.class_enrollment_id;
+ PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
  IF rel.id IS NULL OR sp.id IS NULL OR sp.session_id<>r.session_id OR r.state<>'running'
   OR rel.closed_at IS NOT NULL OR p_response IS NULL
   OR NOT (
@@ -25285,8 +25286,8 @@ BEGIN
       USING ERRCODE='23514';
   END IF;
   SELECT * INTO prior_review
-  FROM publication_review_decisions
-  WHERE id=p_review_id;
+  FROM publication_review_decisions decision
+  WHERE decision.id=p_review_id;
   IF FOUND THEN
     IF prior_review.website_revision_id IS DISTINCT FROM existing.id
       OR prior_review.reviewer_id IS DISTINCT FROM actor
