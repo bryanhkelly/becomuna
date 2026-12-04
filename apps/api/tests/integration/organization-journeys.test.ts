@@ -2234,6 +2234,27 @@ void test(
             WHERE id='${authorizationId}' AND deployment_id='${deploymentId}'`),
           '1',
         );
+        // File operations require an explicitly scoped operation workspace.
+        await signIn('permanent-admin', harbor);
+        const catalogAssignment = await client.POST(
+          '/api/v1/organizations/{organizationId}/role-assignments',
+          {
+            params: { path: { organizationId: harbor } },
+            body: {
+              assignmentId: '1000000b-0000-4000-8000-000000001006',
+              personId: '10000000-0000-4000-8000-000000001006',
+              roleCode: 'registrar',
+              scopeKind: 'operation',
+              scopeId: body.operationId,
+            },
+          },
+        );
+        assert.equal(
+          catalogAssignment.response.status,
+          201,
+          JSON.stringify(catalogAssignment.error),
+        );
+        assert.equal(catalogAssignment.data?.state, 'active');
         // Use the same enrolled learner for curriculum and completion.
         await signIn('permanent-registrar', harbor);
         const upload = await client.POST('/api/v1/files/uploads', {
@@ -2245,7 +2266,7 @@ void test(
             idempotencyKey: 'ecosystem-intro-upload',
           },
         });
-        assert.equal(upload.response.status, 200);
+        assert.equal(upload.response.status, 200, JSON.stringify(upload.error));
         const uploadId = text(upload.data, 'uploadId');
         const uploadParams = {
           path: { operationId: body.operationId, uploadId },
