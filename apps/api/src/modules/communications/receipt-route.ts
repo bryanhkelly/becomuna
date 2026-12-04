@@ -47,7 +47,7 @@ export async function registerResendReceiptRoute(
   target: ResendReceiptTarget | undefined,
 ): Promise<void> {
   // Keep the raw parser encapsulated; ordinary API JSON parsing is unchanged.
-  await app.register(async (scope) => {
+  await app.register((scope, _options, done) => {
     scope.removeContentTypeParser('application/json');
     scope.addContentTypeParser(
       'application/json',
@@ -94,17 +94,17 @@ export async function registerResendReceiptRoute(
             correlationId: request.id,
           });
         if (!target) {
-          return error(503, 'unavailable', 'Receipt processing is unavailable.');
+          return error(
+            503,
+            'unavailable',
+            'Receipt processing is unavailable.',
+          );
         }
         if (!Buffer.isBuffer(request.body)) {
           return error(400, 'invalid_request', 'Invalid receipt body.');
         }
         const headers = new Headers();
-        for (const name of [
-          'svix-id',
-          'svix-timestamp',
-          'svix-signature',
-        ]) {
+        for (const name of ['svix-id', 'svix-timestamp', 'svix-signature']) {
           const value = request.headers[name];
           if (typeof value === 'string') headers.set(name, value);
         }
@@ -126,9 +126,14 @@ export async function registerResendReceiptRoute(
           if (cause instanceof ResendWebhookPayloadError) {
             return error(400, 'invalid_request', 'Invalid receipt payload.');
           }
-          return error(503, 'unavailable', 'Receipt processing is unavailable.');
+          return error(
+            503,
+            'unavailable',
+            'Receipt processing is unavailable.',
+          );
         }
       },
     );
+    done();
   });
 }

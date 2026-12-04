@@ -464,9 +464,17 @@ WHERE extname = 'btree_gist';
             if constraint["kind"] == "partial_unique":
                 cols = " ".join(constraint["columns"])
                 expected_partials.append(signature(f"on {name} {cols} where {constraint['predicate']}"))
+    # Forward 0031 owns an expression-based unique index, rather than a
+    # model column-list constraint. Require its full key and predicate;
+    # do not exempt arbitrary partial indexes from catalog verification.
+    expected_partials.append(signature(
+        "on domain_events (payload ->> 'provider', payload ->> 'eventId') "
+        "where aggregate_type = 'campaign_delivery' "
+        "and event_kind = 'campaign.delivery.receipt_recorded'"
+    ))
     got_partials = [signature(definition) for definition in partials]
     if Counter(got_partials) != Counter(expected_partials):
-        raise SystemExit("partial unique columns or predicates do not match the model")
+        raise SystemExit(f"partial unique mismatch: missing={Counter(expected_partials)-Counter(got_partials)} extra={Counter(got_partials)-Counter(expected_partials)}")
 
     expected_plain = []
     for name, table in expected_tables.items():
