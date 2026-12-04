@@ -1885,6 +1885,116 @@ void test(
         const uma = await signIn('outsider');
         assert.equal(uma?.personId, IDS.uma);
       });
+      await test('Permanent ecosystem SDK acceptance', async () => {
+        const seed = fileURLToPath(
+          new URL(
+            '../../../../packages/database/schema/seed_synthetic_ecosystem.sql',
+            import.meta.url,
+          ),
+        );
+        psql(DATABASE, '', seed);
+        psql(DATABASE, '', seed);
+        const read = (sql: string) => psql(DATABASE, sql).trim();
+        const pending = read(`SELECT count(*) FROM role_assignments
+          WHERE id::text LIKE '10000007-%' AND valid_from='infinity'`);
+        assert.equal(pending, '8');
+        // Only the first identity is a disposable fixture prerequisite. All
+        // other bindings and consequential transitions use the real API.
+        const admin = '10000000-0000-4000-8000-000000001009';
+        const account = '10000003-0000-4000-8000-000000001009';
+        psql(
+          DATABASE,
+          `BEGIN;
+           INSERT INTO auth_identities(id,account_id,issuer,subject)
+           VALUES ('10000008-0000-4000-8000-000000001009','${account}','${ISSUER}','permanent-admin');
+           UPDATE accounts SET status='active' WHERE id='${account}';
+           COMMIT;`,
+        );
+        const session = await signIn('permanent-admin');
+        assert.equal(session?.personId, admin);
+        const accept = async (assignmentId: string) => {
+          const response = await client.POST(
+            '/api/v1/role-assignments/{assignmentId}/acceptance',
+            { params: { path: { assignmentId } } },
+          );
+          assert.equal(response.response.status, 200);
+          assert.equal(response.data?.state, 'active');
+        };
+        await accept('10000006-0000-4000-8000-000000001009');
+        for (const suffix of ['11', '12', '13', '14', '15', '16', '17', '18']) {
+          await accept(`10000007-0000-4000-8000-0000000000${suffix}`);
+        }
+        const unrelated = '10000000-0000-4000-8000-000000000099';
+        const forbidden = await client.GET(
+          '/api/v1/organizations/{organizationId}',
+          { params: { path: { organizationId: unrelated } } },
+        );
+        assert.equal(forbidden.response.status, 404);
+        const people = [
+          ['1001', '13', 'learner'],
+          ['1002', '14', 'school-learner'],
+          ['1003', '13', 'teacher'],
+          ['1004', '13', 'facilitator'],
+          ['1005', '13', 'guardian'],
+          ['1006', '13', 'registrar'],
+          ['1007', '13', 'site-leader'],
+          ['1008', '16', 'partner'],
+        ] as const;
+        const orgPrefix = '10000000-0000-4000-8000-0000000000';
+        for (const [suffix, organization, name] of people) {
+          const organizationId = `${orgPrefix}${organization}`;
+          const personId = `10000000-0000-4000-8000-00000000${suffix}`;
+          const subject = `permanent-${name}`;
+          await signIn('permanent-admin', organizationId);
+          const bound = await provisionIdentity({
+            organizationId,
+            personId,
+            identityId: `10000008-0000-4000-8000-00000000${suffix}`,
+            subject,
+          });
+          assert.equal(bound.response.status, 201, name);
+          const persona = await signIn(subject);
+          assert.equal(persona?.personId, personId);
+          await accept(`10000006-0000-4000-8000-00000000${suffix}`);
+        }
+        await signIn('permanent-registrar');
+        const body = {
+          operationId: '10000000-0000-4000-8000-000000003001',
+          programTitle: 'Synthetic AI digital skills',
+          offeringTitle: 'Synthetic community workshop',
+          description: 'Fictional noncredit community learning.',
+          revision: 1,
+          creditEligible: false,
+          idempotencyKey: 'permanent-ecosystem-publication-v1',
+        };
+        const published = await client.POST('/api/v1/offerings/publications', {
+          body,
+        });
+        assert.equal(published.response.status, 200);
+        assert.equal(published.data?.versionState, 'published');
+        assert.equal(published.data?.creditEligible, false);
+        const replay = await client.POST('/api/v1/offerings/publications', {
+          body,
+        });
+        assert.deepEqual(replay.data, published.data);
+        const changed = await client.POST('/api/v1/offerings/publications', {
+          body: { ...body, creditEligible: true },
+        });
+        assert.equal(changed.response.status, 409);
+        const programs = read(`SELECT count(*) FROM programs
+          WHERE title='Synthetic AI digital skills'`);
+        assert.equal(programs, '1');
+        const active = read(`SELECT count(*) FROM role_assignments
+          WHERE id::text LIKE '10000007-%'
+            AND valid_from<=now() AND revoked_at IS NULL`);
+        assert.equal(active, '8');
+        const identities = read(`SELECT count(*) FROM auth_identities
+          WHERE id::text LIKE '10000008-%'`);
+        assert.equal(identities, '9');
+        const outsider = read(`SELECT status FROM accounts
+          WHERE id='10000003-0000-4000-8000-000000001010'`);
+        assert.equal(outsider, 'pending');
+      });
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {
