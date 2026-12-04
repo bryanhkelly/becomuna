@@ -1297,7 +1297,10 @@ void test(
           query: 'Tess',
           kinds: ['person'],
         });
-        assert.deepEqual(discovery.items.map((hit) => hit.id), [northTeacher]);
+        assert.deepEqual(
+          discovery.items.map((hit) => hit.id),
+          [northTeacher],
+        );
         assert.deepEqual(discovery.sources, [
           { kind: 'person', state: 'complete' },
         ]);

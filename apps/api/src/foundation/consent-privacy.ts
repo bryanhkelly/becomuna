@@ -16,12 +16,7 @@ export interface ConsentHead extends ConsentIdentity {
 }
 
 export type ConsentStatus =
-  | 'missing'
-  | 'granted'
-  | 'denied'
-  | 'revoked'
-  | 'expired'
-  | 'unconfirmed';
+  'missing' | 'granted' | 'denied' | 'revoked' | 'expired' | 'unconfirmed';
 
 export interface ConsentStatusView {
   status: ConsentStatus;

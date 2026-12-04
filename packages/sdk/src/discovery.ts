@@ -62,9 +62,7 @@ async function sourcePage(
 ): Promise<SourcePage> {
   const header = {
     'x-becomuna-organization': input.organizationId,
-    ...(input.operationId
-      ? { 'x-becomuna-operation': input.operationId }
-      : {}),
+    ...(input.operationId ? { 'x-becomuna-operation': input.operationId } : {}),
     ...(input.siteId ? { 'x-becomuna-site': input.siteId } : {}),
   };
   const query = { limit: 50, ...(cursor ? { cursor } : {}) };

@@ -131,7 +131,11 @@ void test('questionnaire discards hidden answers and preserves false', () => {
 });
 
 void test('consent projection distinguishes expiry, scope and ambiguity', () => {
-  const identity = { subjectId: id, consentScopeId: other, policyRevision: '1' };
+  const identity = {
+    subjectId: id,
+    consentScopeId: other,
+    policyRevision: '1',
+  };
   const head = {
     ...identity,
     id,

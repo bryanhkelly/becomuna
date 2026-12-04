@@ -37,7 +37,9 @@ function addressPart(input: string, maximum: number): string {
 }
 
 /** Normalization is not postal validation or proof of occupancy. */
-export function normalizeSiteAddress(input: Readonly<SiteAddress>): SiteAddress {
+export function normalizeSiteAddress(
+  input: Readonly<SiteAddress>,
+): SiteAddress {
   const countryCode = addressPart(input.countryCode, 2).toUpperCase();
   if (!/^[A-Z]{2}$/.test(countryCode)) {
     throw new Error('Invalid country code');

@@ -46,13 +46,7 @@ jobs:
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
       - run: npm run lint
-      - name: Check formatting and capture candidate differences on failure
-        run: |
-          if ! npm run format; then
-            npm run format:write
-            git diff -- apps/api/src/foundation apps/api/src/modules/files/media-processing.ts apps/api/tests packages/sdk/src docs/api/phases/04-SHARED-PRODUCT-COMPONENTS.md
-            exit 1
-          fi
+      - run: npm run format
       - run: npm run typecheck
       - run: npm run db:verify
       - run: npm run db:apply
