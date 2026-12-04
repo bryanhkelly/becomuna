@@ -23,3 +23,15 @@ PR #17 merged at `00d5cae`; migration `0020-file-platform` applied to primary Ne
 ## Further acceptance requirements
 
 Use canonical HTTP and generated SDK to initiate, transfer, verify, activate, associate, read back, download and independently inspect actual persisted records. Negative journeys must include missing bytes, wrong digest, foreign actor/operation, changed replay payload, expired/cancelled intent, scanner failure and revoked authority. Prove publication or submission immutability and concurrent replay in the existing PostgreSQL acceptance suite. Controlled-provider results establish HTTP/SDK and database integration, not live provider acceptance. Further consumer cutovers require their own evidence.
+
+## Brand, website and maintenance acceptance
+
+PR #27 verified atomic brand and website media association, changed replay
+rejection and immutable version pins. PR #29 verified exact revision delivery
+through public and token-bound preview reads, with no-store responses, pending
+domain denial, revoked token denial and withdrawn publication denial. Previously
+issued signed URLs can remain valid for up to 60 seconds. PR #31 verified the
+bounded maintenance worker with a dedicated database identity and controlled
+storage deletion and absence responses, including repeat execution and
+protection of activated files. These results do not establish live R2 or scanner
+acceptance. See HANDOFF.md for migration and deployment disposition.
