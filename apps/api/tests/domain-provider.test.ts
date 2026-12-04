@@ -54,7 +54,13 @@ void test('domain provisioning returns evidence', async () => {
 
 void test('hostname readback requires correlation', async () => {
   const provider = createCloudflareDomainProvider(config, (url, init) => {
-    assert.ok(String(url).endsWith('/custom_hostnames/' + reference));
+    assert.equal(
+      url,
+      'https://api.cloudflare.com/client/v4/zones/' +
+        config.zoneId +
+        '/custom_hostnames/' +
+        reference,
+    );
     assert.equal(init?.method, 'GET');
     return Promise.resolve(Response.json(receipt));
   });
