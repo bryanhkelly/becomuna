@@ -80,9 +80,19 @@ does not authorize a website. No live provisioning occurs at startup.
 ## Documents
 
 The common document renderer produces bounded, escaped, print-ready HTML with
-a content digest. PDF rendering and domain-specific templates remain future
-consumer work. Generated documents must be persisted through the existing
-Files and document-version lifecycle.
+a content digest. The Chromium adapter renders the same content to PDF, with
+versioned print settings, tables, page breaks, repeating headers/footers,
+page numbers and an optional watermark. Trusted WOFF2 assets can be supplied
+without a remote font request; the default uses platform fonts. Provision the
+pinned browser using `npx --no-install playwright install --with-deps chromium`.
+The existing CI runs `npm run test:pdf -w @becomuna/api` with Poppler to inspect
+actual PDF page size, count and extracted text. The renderer accepts generated
+content only, disables page JavaScript, blocks service workers and network
+requests, and bounds rendering time, output size and concurrency per instance.
+Production process isolation and deployment-specific browser provisioning,
+brand font assets and domain-specific templates remain consumer work. Generated
+documents must be persisted through the existing Files and document-version
+lifecycle. No PDF route or background worker is activated.
 
 ## Webhook verification
 
