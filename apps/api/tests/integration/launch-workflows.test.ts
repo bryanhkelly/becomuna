@@ -259,6 +259,13 @@ void test(
     const evidenceDigest = createHash('sha256')
       .update(evidenceBytes)
       .digest('hex');
+    const mediaBytes = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const mediaDigest = createHash('sha256').update(mediaBytes).digest('hex');
+    let providerBytes = evidenceBytes;
+    let providerType = 'application/pdf';
     const fileStorage = createR2Storage(
       {
         accountId: 'a'.repeat(32),
@@ -269,10 +276,10 @@ void test(
       },
       () =>
         Promise.resolve(
-          new Response(new Uint8Array(evidenceBytes), {
+          new Response(new Uint8Array(providerBytes), {
             headers: {
-              'Content-Length': String(evidenceBytes.length),
-              'Content-Type': 'application/pdf',
+              'Content-Length': String(providerBytes.length),
+              'Content-Type': providerType,
             },
           }),
         ),
@@ -848,23 +855,73 @@ void test(
       const authorizationId = text(authorization.data, 'id');
       assert.equal(text(authorization.data, 'state'), 'approved');
 
-      const brand = await client.POST(
-        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/brands',
-        {
-          params: { path },
-          headers: harborHeaders,
-          body: {
-            name: 'Harbor Launch Brand',
-            tokens: {
-              colors: { primary: '#123456', secondary: '#fedcba' },
-              typography: { heading: 'system-ui', body: 'system-ui' },
-            },
-            parentVersionId: null,
-            idempotencyKey: 'ws06-launch-brand',
-          },
+      // PLAT-03 activated media is pinned at version creation, not afterward.
+      providerBytes = mediaBytes;
+      providerType = 'image/png';
+      const mediaUpload = await client.POST('/api/v1/files/uploads', {
+        headers: harborHeaders,
+        body: {
+          operationId: IDS.operation,
+          contentType: providerType,
+          size: mediaBytes.length,
+          sha256: mediaDigest,
+          idempotencyKey: 'ws06-site-media-upload',
         },
+      });
+      assert.equal(mediaUpload.response.status, 200);
+      const mediaId = text(mediaUpload.data, 'uploadId');
+      const mediaParams = {
+        path: { operationId: IDS.operation, uploadId: mediaId },
+      };
+      const mediaVerified = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+        { params: mediaParams, headers: harborHeaders },
       );
-      assert.equal(brand.response.status, 200);
+      assert.equal(mediaVerified.response.status, 200);
+      const mediaActivated = await client.POST(
+        '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+        { params: mediaParams, headers: harborHeaders },
+      );
+      assert.equal(mediaActivated.response.status, 200);
+      const brandPath =
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/brands';
+      const brandBody = {
+        name: 'Harbor Launch Brand',
+        tokens: {
+          colors: { primary: '#123456', secondary: '#fedcba' },
+          typography: { heading: 'system-ui', body: 'system-ui' },
+        },
+        parentVersionId: null,
+        idempotencyKey: 'ws06-launch-brand',
+        media: [{ uploadId: mediaId, purpose: 'logo' }],
+      };
+      const deniedMedia = await client.POST(brandPath, {
+        params: { path },
+        headers: harborHeaders,
+        body: {
+          ...brandBody,
+          media: [{ uploadId, purpose: 'logo' }],
+        },
+      });
+      assert.ok([403, 404].includes(deniedMedia.response.status));
+      const brand = await client.POST(brandPath, {
+        params: { path },
+        headers: harborHeaders,
+        body: brandBody,
+      });
+      assert.equal(brand.response.status, 200, JSON.stringify(brand.error));
+      const brandReplay = await client.POST(brandPath, {
+        params: { path },
+        headers: harborHeaders,
+        body: brandBody,
+      });
+      assert.deepEqual(brandReplay.data, brand.data);
+      const brandConflict = await client.POST(brandPath, {
+        params: { path },
+        headers: harborHeaders,
+        body: { ...brandBody, media: [] },
+      });
+      assert.equal(brandConflict.response.status, 409);
       const brandVersionId = text(brand.data, 'versionId');
       const templates = await client.GET('/api/v1/website-templates', {
         headers: harborHeaders,
@@ -911,6 +968,7 @@ void test(
               },
             },
             idempotencyKey: 'ws06-launch-website-revision',
+            media: [{ uploadId: mediaId, purpose: 'hero' }],
           },
         },
       );
@@ -1350,6 +1408,20 @@ void test(
            (SELECT count(*) FROM website_publications WHERE id='${publicationId}' AND withdrawn_at IS NOT NULL)`,
       );
       assert.equal(persisted, '1|2|2|approved|approved|1');
+      assert.equal(
+        scalar(
+          `SELECT
+             (SELECT count(*) FROM brand_assets
+               WHERE brand_version_id='${brandVersionId}'
+                 AND asset_id='${mediaId}' AND purpose='logo') || '|' ||
+             (SELECT count(*) FROM website_revision_assets
+               WHERE website_revision_id='${revisionId}'
+                 AND asset_id='${mediaId}' AND purpose='hero') || '|' ||
+             (SELECT count(*) FROM website_publications
+               WHERE id='${publicationId}' AND website_revision_id='${revisionId}')`,
+        ),
+        '1|1|1',
+      );
       assert.equal(
         scalar(
           `SELECT

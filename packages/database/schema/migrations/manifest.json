@@ -208,6 +208,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0021-curriculum-file-delivery and recorded its artifact checksum",
       "skippedMessage": "skipped 0021-curriculum-file-delivery; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0022-versioned-site-media",
+      "sql": "0022-versioned-site-media.sql",
+      "modelSha256": "d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7",
+      "schemaSha256": "1c92c7ccfec70c4938950aff81f07e5bc8dc16b5e4dd74d143c9c1a2409f13fa",
+      "artifact": "../forward/0022-versioned-site-media.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0022-versioned-site-media and recorded its artifact checksum",
+      "skippedMessage": "skipped 0022-versioned-site-media; recorded checksum matches the forward artifact"
     }
   ]
 }
