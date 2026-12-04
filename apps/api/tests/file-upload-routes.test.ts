@@ -331,3 +331,35 @@ void test('scanner clearance enables scoped download and stable activation repla
     await f.app.close();
   }
 });
+
+void test('batch upload shares individual identities and preserves input order', async () => {
+  const f = fixture();
+  try {
+    const first = await f.begin();
+    const { uploadId } = first.json<{ uploadId: string }>();
+    const { operationId, ...file } = f.body;
+    const second = { ...file, idempotencyKey: 'synthetic-upload-02' };
+    const batch = (files: typeof file[]) =>
+      f.app.inject({
+        method: 'POST',
+        url: '/api/v1/files/uploads/batch',
+        headers: f.headers,
+        payload: { operationId, files },
+      });
+    const result = await batch([second, file]);
+    assert.equal(result.statusCode, 200);
+    const { items } = result.json<{ items: { uploadId: string }[] }>();
+    assert.equal(items[1]?.uploadId, uploadId);
+    assert.notEqual(items[0]?.uploadId, uploadId);
+    assert.equal(f.intents.size, 2);
+    const replay = await batch([file, second]);
+    assert.equal(replay.statusCode, 200);
+    const replayed = replay.json<{ items: { uploadId: string }[] }>();
+    assert.equal(replayed.items[0]?.uploadId, uploadId);
+    assert.equal(replayed.items[1]?.uploadId, items[0]?.uploadId);
+    assert.equal((await batch([file, file])).statusCode, 400);
+    assert.equal(f.intents.size, 2);
+  } finally {
+    await f.app.close();
+  }
+});
