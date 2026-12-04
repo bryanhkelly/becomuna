@@ -11,14 +11,16 @@ import type {
 
 const now = new Date('2026-12-04T18:00:00Z');
 
-function fixture(options: {
-  skip?: boolean;
-  stale?: boolean;
-  duplicate?: boolean;
-  recordFails?: boolean;
-  throwSend?: boolean;
-  outcome?: EmailSubmission;
-} = {}) {
+function fixture(
+  options: {
+    skip?: boolean;
+    stale?: boolean;
+    duplicate?: boolean;
+    recordFails?: boolean;
+    throwSend?: boolean;
+    outcome?: EmailSubmission;
+  } = {},
+) {
   const calls: string[] = [];
   const outcomes: EmailSubmission[] = [];
   let sequence = 0;
