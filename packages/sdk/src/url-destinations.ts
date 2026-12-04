@@ -69,17 +69,11 @@ export function buildNavigationLink(
         case 'site-profile':
           return workspace(base + '/profile');
         case 'site-launch':
-          return workspace(
-            destination.identity
-              ? base + '/launch'
-              : '/launch/site?siteId=' + id,
-          );
+          if (destination.identity) return workspace(base + '/launch');
+          return workspace('/launch/site?siteId=' + id);
         case 'site-website':
-          return workspace(
-            destination.identity
-              ? base + '/website'
-              : '/site-website?siteId=' + id,
-          );
+          if (destination.identity) return workspace(base + '/website');
+          return workspace('/site-website?siteId=' + id);
       }
       throw new Error('Unsupported site destination');
     }
