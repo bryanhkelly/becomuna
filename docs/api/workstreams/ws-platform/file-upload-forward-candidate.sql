@@ -7,6 +7,8 @@ CREATE TABLE public.file_upload_intents (
   operation_id uuid NOT NULL REFERENCES public.operations(id),
   actor_id uuid NOT NULL REFERENCES public.persons(id),
   recipient_id uuid REFERENCES public.assignment_recipients(id),
+  assignment_revision_id uuid REFERENCES public.assignment_revisions(id),
+  CHECK (num_nonnulls(recipient_id,assignment_revision_id)<=1),
   content_type text NOT NULL CHECK (
     length(content_type) <= 127 AND
     content_type ~ '^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$'
@@ -41,11 +43,29 @@ REVOKE ALL ON public.file_upload_intents FROM PUBLIC, becomuna_app;
 -- The recipient binding is immutable. Recheck current enrollment and
 -- assignment availability at each upload command, not only initiation.
 CREATE FUNCTION becomuna_auth.require_file_upload_actor(
-  p_session uuid, p_digest text, p_operation uuid, p_recipient uuid
+  p_session uuid, p_digest text, p_operation uuid, p_recipient uuid,
+  p_assignment_revision uuid DEFAULT NULL
 ) RETURNS uuid
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE v_actor uuid;
+DECLARE v_actor uuid; v_class uuid;
 BEGIN
+  IF p_assignment_revision IS NOT NULL THEN
+    IF p_recipient IS NOT NULL THEN
+      RAISE EXCEPTION 'ambiguous upload purpose' USING ERRCODE='check_violation';
+    END IF;
+    SELECT a.class_id INTO v_class
+      FROM assignment_revisions av JOIN assignments a ON a.id=av.assignment_id
+      JOIN classes c ON c.id=a.class_id JOIN deployments d ON d.id=c.deployment_id
+      JOIN operations op ON op.id=d.operation_id
+      WHERE av.id=p_assignment_revision AND d.operation_id=p_operation
+        AND op.status='active' AND a.state='draft' AND av.published_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM assignment_revisions newer
+          WHERE newer.assignment_id=a.id AND newer.revision>av.revision);
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'assignment upload not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+    RETURN becomuna_auth.require_learning_staff(p_session,p_digest,v_class);
+  END IF;
   IF p_recipient IS NULL THEN
     RETURN becomuna_auth.require_operation_actor(
       p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
@@ -71,23 +91,24 @@ BEGIN
   RETURN v_actor;
 END $$;
 
-REVOKE ALL ON FUNCTION becomuna_auth.require_file_upload_actor(uuid,text,uuid,uuid) FROM PUBLIC, becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.require_file_upload_actor(uuid,text,uuid,uuid,uuid) FROM PUBLIC, becomuna_app;
 
 CREATE FUNCTION becomuna_auth.begin_file_upload(
   p_session uuid, p_digest text, p_operation uuid, p_upload uuid,
-  p_type text, p_size integer, p_sha text, p_recipient uuid DEFAULT NULL
+  p_type text, p_size integer, p_sha text, p_recipient uuid DEFAULT NULL,
+  p_assignment_revision uuid DEFAULT NULL
 ) RETURNS SETOF public.file_upload_intents
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; v_org uuid; v_row public.file_upload_intents%ROWTYPE;
 BEGIN
   v_actor := becomuna_auth.require_file_upload_actor(
-    p_session,p_digest,p_operation,p_recipient
+    p_session,p_digest,p_operation,p_recipient,p_assignment_revision
   );
   SELECT operator_id INTO STRICT v_org FROM public.operations
     WHERE id=p_operation AND status='active';
   INSERT INTO public.file_upload_intents
-    (id,organization_id,operation_id,actor_id,recipient_id,content_type,byte_size,sha256,expires_at)
-    VALUES (p_upload,v_org,p_operation,v_actor,p_recipient,p_type,p_size,p_sha,
+    (id,organization_id,operation_id,actor_id,recipient_id,assignment_revision_id,content_type,byte_size,sha256,expires_at)
+    VALUES (p_upload,v_org,p_operation,v_actor,p_recipient,p_assignment_revision,p_type,p_size,p_sha,
       now()+interval '15 minutes')
     ON CONFLICT (id) DO NOTHING;
   SELECT * INTO STRICT v_row FROM public.file_upload_intents
@@ -97,6 +118,7 @@ BEGIN
     RAISE EXCEPTION 'upload not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
   IF v_row.recipient_id IS DISTINCT FROM p_recipient
+    OR v_row.assignment_revision_id IS DISTINCT FROM p_assignment_revision
     OR v_row.content_type IS DISTINCT FROM p_type
     OR v_row.byte_size IS DISTINCT FROM p_size
     OR v_row.sha256 IS DISTINCT FROM p_sha THEN
@@ -115,6 +137,9 @@ BEGIN
   PERFORM becomuna_auth.require_file_upload_actor(
     p_session,p_digest,p_operation,(
       SELECT recipient_id FROM file_upload_intents
+      WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
+    ),(
+      SELECT assignment_revision_id FROM file_upload_intents
       WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
     )
   );
@@ -137,6 +162,9 @@ BEGIN
   PERFORM becomuna_auth.require_file_upload_actor(
     p_session,p_digest,p_operation,(
       SELECT recipient_id FROM file_upload_intents
+      WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
+    ),(
+      SELECT assignment_revision_id FROM file_upload_intents
       WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
     )
   );
@@ -175,6 +203,9 @@ BEGIN
     p_session,p_digest,p_operation,(
       SELECT recipient_id FROM file_upload_intents
       WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
+    ),(
+      SELECT assignment_revision_id FROM file_upload_intents
+      WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
     )
   );
   SELECT operator_id INTO STRICT v_org FROM public.operations
@@ -199,10 +230,10 @@ END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.cancel_file_upload(uuid,text,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
 
-REVOKE ALL ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text,uuid,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.read_file_upload(uuid,text,uuid,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.verify_file_upload(uuid,text,uuid,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text,uuid,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.read_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.verify_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
 
@@ -220,6 +251,9 @@ BEGIN
   PERFORM becomuna_auth.require_file_upload_actor(
     p_session,p_digest,p_operation,(
       SELECT recipient_id FROM file_upload_intents
+      WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
+    ),(
+      SELECT assignment_revision_id FROM file_upload_intents
       WHERE id=p_upload AND operation_id=p_operation AND actor_id=v_actor
     )
   );
@@ -277,7 +311,8 @@ BEGIN
   SELECT * INTO v_upload FROM file_upload_intents
     WHERE id=p_upload AND operation_id=p_operation
       AND organization_id=v_org AND actor_id=v_actor
-      AND activated_asset_id IS NOT NULL AND recipient_id IS NULL;
+      AND activated_asset_id IS NOT NULL AND recipient_id IS NULL
+      AND assignment_revision_id IS NULL;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'upload not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
@@ -406,9 +441,10 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM file_upload_intents f
-    WHERE f.activated_asset_id=NEW.asset_id AND f.recipient_id IS NOT NULL
+    WHERE f.activated_asset_id=NEW.asset_id
+      AND (f.recipient_id IS NOT NULL OR f.assignment_revision_id IS NOT NULL)
   ) THEN
-    RAISE EXCEPTION 'submission file cannot be reused as catalog content'
+    RAISE EXCEPTION 'assignment-bound file cannot be reused as catalog content'
       USING ERRCODE='insufficient_privilege';
   END IF;
   RETURN NEW;
@@ -539,9 +575,24 @@ CREATE TABLE public.assignment_revision_assets (
 );
 REVOKE ALL ON public.assignment_revision_assets FROM PUBLIC, becomuna_app;
 
+CREATE FUNCTION becomuna_auth.check_assignment_asset_binding()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM file_upload_intents f WHERE f.activated_asset_id=NEW.asset_id
+      AND (f.recipient_id IS NOT NULL OR
+        (f.assignment_revision_id IS NOT NULL AND f.assignment_revision_id<>NEW.revision_id))
+  ) THEN
+    RAISE EXCEPTION 'assignment file scope mismatch' USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $;
+REVOKE ALL ON FUNCTION becomuna_auth.check_assignment_asset_binding() FROM PUBLIC,becomuna_app;
+
 CREATE TRIGGER file_private_assignment_asset
-BEFORE INSERT OR UPDATE OF asset_id ON public.assignment_revision_assets
-FOR EACH ROW EXECUTE FUNCTION becomuna_auth.reject_learner_asset_reuse();
+BEFORE INSERT OR UPDATE OF asset_id,revision_id ON public.assignment_revision_assets
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.check_assignment_asset_binding();
 
 -- Replace the ordered attachment set only while the assignment is draft.
 -- The lock order matches publish_assignment and update_assignment.
@@ -594,6 +645,7 @@ BEGIN
       SELECT 1 FROM file_upload_intents f
       WHERE f.activated_asset_id=v_asset AND f.state='verified'
         AND f.recipient_id IS NULL AND f.actor_id=v_actor
+        AND (f.assignment_revision_id IS NULL OR f.assignment_revision_id=p_revision)
         AND f.organization_id=v_org AND f.operation_id=v_operation
     ) THEN
       RAISE EXCEPTION 'assignment file not authorized' USING ERRCODE='insufficient_privilege';
@@ -636,6 +688,7 @@ BEGIN
       AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
       AND ce.operation_id=f.operation_id AND op.status='active'
       AND f.recipient_id IS NULL AND f.state='verified'
+      AND (f.assignment_revision_id IS NULL OR f.assignment_revision_id=av.id)
     ORDER BY a.position;
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.read_learner_assignment_files(uuid,text,uuid,uuid) FROM PUBLIC;
