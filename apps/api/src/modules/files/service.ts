@@ -82,7 +82,7 @@ export function createFileUploadService(database: Database, storage: Storage) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperationWorkspace(principal, operationId);
+          requireOperationWorkspace(principal, operationId.toLowerCase());
           const organizationId = principal.workspace.organizationId;
           if (!organizationId) {
             throw new ApiError(
@@ -134,11 +134,7 @@ export function createFileUploadService(database: Database, storage: Storage) {
         (row.expires_at.getTime() - Date.now()) / 1000,
       );
       if (remaining < 1) {
-        throw new ApiError(
-          422,
-          'invalid_precondition',
-          'The upload has expired.',
-        );
+        return { ...receipt(row), state: 'expired' as const, upload: null };
       }
       return {
         ...receipt(row),
@@ -174,27 +170,37 @@ export function createFileUploadService(database: Database, storage: Storage) {
       }
       // Reauthorize after the external read. The database checks expiry and
       // serializes concurrent completion, never relying on stale session state.
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        requireOperationWorkspace(principal, operationId);
-        const result = await sql.query<IntentRow>(
-          'SELECT * FROM becomuna_auth.verify_file_upload($1,$2,$3,$4)',
-          [principal.sessionId, principal.digest, operationId, uploadId],
-        );
-        return receipt(requireVisibleResult(result.rows));
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperationWorkspace(principal, operationId.toLowerCase());
+          const result = await sql.query<IntentRow>(
+            'SELECT * FROM becomuna_auth.verify_file_upload($1,$2,$3,$4)',
+            [principal.sessionId, principal.digest, operationId, uploadId],
+          );
+          return receipt(requireVisibleResult(result.rows));
+        },
+      );
     },
 
     async cancel(credential: string, operationId: string, uploadId: string) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        requireOperationWorkspace(principal, operationId);
-        const result = await sql.query<IntentRow>(
-          'SELECT * FROM becomuna_auth.cancel_file_upload($1,$2,$3,$4)',
-          [principal.sessionId, principal.digest, operationId, uploadId],
-        );
-        return receipt(requireVisibleResult(result.rows));
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperationWorkspace(principal, operationId.toLowerCase());
+          const result = await sql.query<IntentRow>(
+            'SELECT * FROM becomuna_auth.cancel_file_upload($1,$2,$3,$4)',
+            [principal.sessionId, principal.digest, operationId, uploadId],
+          );
+          return receipt(requireVisibleResult(result.rows));
+        },
+      );
     },
 
     async status(credential: string, operationId: string, uploadId: string) {
