@@ -871,17 +871,62 @@
       "id": "PLAT-03",
       "name": "Files",
       "tier": "D",
-      "status": "deferred",
-      "owner_path": "docs/api/foundation/COMPONENT-CATALOG.md",
-      "public_contracts": ["deferred"],
-      "dependency_ids": [],
-      "consumers": ["docs/api/foundation/COMPONENT-CATALOG.md"],
-      "test_refs": [],
-      "evidence_ref": null,
-      "verification_mode": null,
+      "status": "implemented",
+      "owner_path": "apps/api/src/modules/files",
+      "public_contracts": [
+        "beginFileUpload",
+        "beginFileUploads",
+        "getFileUpload",
+        "completeFileUpload",
+        "cancelFileUpload",
+        "createUploadedDocumentVersion",
+        "activateFileUpload",
+        "createOwnedUploadDownload",
+        "createTeacherSubmissionFileDownload",
+        "setAssignmentFiles",
+        "listLearnerAssignmentFiles",
+        "createLearnerAssignmentFileDownload"
+      ],
+      "dependency_ids": [
+        "AUTH-01",
+        "AUTH-05",
+        "REL-01"
+      ],
+      "consumers": [
+        "apps/api/src/modules/learning/repository.ts",
+        "apps/api/src/app.ts"
+      ],
+      "test_refs": [
+        "apps/api/tests/file-upload-routes.test.ts",
+        "apps/api/tests/file-storage.test.ts",
+        "apps/api/tests/file-quarantine.test.ts",
+        "apps/api/tests/file-reconciliation.test.ts",
+        "apps/api/tests/file-configuration.test.ts",
+        "packages/database/schema/scenarios/file_platform.sql"
+      ],
+      "evidence_ref": "packages/database/schema/scenarios/file_platform.sql",
+      "verification_mode": "disposable-postgres-and-controlled-provider",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "No HTTP route or service is registered for this deferred component."
+      "limitations": "Canonical SQL and controlled storage/scanner scenarios only. Full HTTP/SDK acceptance, live provider and isolated Neon remain open; do not claim verified activation.",
+      "activation": {
+        "workstream": "WS-04",
+        "reason": "Assignment authoring and learner submission consumers require verified, scoped file attachments; WS-PLATFORM owns the shared implementation.",
+        "operation_ids": [
+          "beginFileUpload",
+          "beginFileUploads",
+          "getFileUpload",
+          "completeFileUpload",
+          "cancelFileUpload",
+          "createUploadedDocumentVersion",
+          "activateFileUpload",
+          "createOwnedUploadDownload",
+          "createTeacherSubmissionFileDownload",
+          "setAssignmentFiles",
+          "listLearnerAssignmentFiles",
+          "createLearnerAssignmentFileDownload"
+        ]
+      }
     },
     {
       "id": "PLAT-04",
