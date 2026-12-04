@@ -16,9 +16,16 @@ Additional required regressions:
 
 - Existing `reference-workflows.test.ts` and `programs-enrollment.test.ts`.
 - Database `run_scenarios.py`: 16 scenario files and four concurrency races.
-- Fresh/upgrade/compiled migration equivalence, including 0010 and application
+- Fresh/upgrade/compiled migration equivalence, including 0014 (branch-era
+  proposed id 0010) and application
   versus PUBLIC grants.
 - Generated contract and SDK drift checks.
+
+Phase 03 status: `instruction-delivery.test.ts` is part of
+`npm run test:integration` in the repository workflow and passed in exact-head
+[verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087)
+at `909cc11` (migrations through `0017`, PostgreSQL 18 service). The branch-era
+record that follows is retained as history.
 
 Only the local PostgreSQL 19 disposable run is complete in this workstream
 branch. PR [#16](https://github.com/bryanhkelly/becomuna/pull/16) repeated it on

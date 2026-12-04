@@ -2,7 +2,13 @@
 
 ## Phase 03 status (2026-12-04)
 
-Integrated on main through migration `0014-instruction-delivery` (not the historical proposal named `0014-instruction-delivery`). Phase 02 accepted at `909cc11`. Parallel branch work retired. Exact-head CI green: [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087). Primary apply of `0010`–`0017` remains deferred.
+Integrated on `main` as manifest migration `0014-instruction-delivery` (`schema/forward/0014-instruction-delivery.sql`). The branch-era handoff below called this migration `0010-instruction-delivery`; that was a proposed id that the integration owner re-allocated in merge order, so read every `0010-instruction-delivery` reference in this workstream as `0014-instruction-delivery`.
+
+- Source and evidence revision: Phase 02 accepted at `909cc11`, [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087) success. `instruction-delivery.test.ts` runs in that CI job through `npm run test:integration`.
+- `registerInstructionRoutes` is the single registrar in `apps/api/src/app.ts`; the 29 operations are in the 265-operation OpenAPI document.
+- Primary `becomuna_v1` is through `0009` only. `0014` is verified on disposable PostgreSQL and on isolated Neon `br-odd-paper-bezg6tnb` (ledger through `0017`); primary apply is owner-deferred.
+- Blocker `WS03-VERIFY-01` (combined-main verification) is satisfied by the exact-head run above. `WS03-NEON-01` is partly narrowed: isolated Neon has the migration ledger rows, but no live Neon HTTP replay of this journey is recorded.
+- The branch-era sections below are retained as history, including the proposed migration id and the PostgreSQL 19 local run.
 
 ## Ownership
 
@@ -20,10 +26,13 @@ attendance and custody policy.
 - `apps/api/src/modules/instruction/{routes,service,repository}.ts` implements
   29 generated operations. There is no direct table mutation from TypeScript.
 - Migration `0014-instruction-delivery` applies
-  `schema/forward/0014-instruction-delivery.sql`, schema SHA-256
-  `6f6c0d6ace4eaa44647ffde6af5affbefed057002d4eec52ec7addc8fd824c78`.
-  The logical-model SHA-256 is unchanged. The migration is proposed on this
-  branch only; it has not been applied to primary.
+  `schema/forward/0014-instruction-delivery.sql`. The branch-era schema
+  SHA-256 was `6f6c0d6ace4eaa44647ffde6af5affbefed057002d4eec52ec7addc8fd824c78`
+  (proposed id `0010`); the artifact frozen on main has SHA-256
+  `68eb760a7f516a9da1c996e06d4d6b98ae0013bd1486cf26c39c8dd356833d5a`
+  (see `packages/database/schema/migrations/manifest.json`). At branch time
+  the migration was proposed only and had not been applied to primary; it
+  still has not been (primary is through `0009`).
 - Superseded candidate SQL files were removed after their contracts were
   reconciled into the canonical forward artifact.
 - OpenAPI and the TypeScript SDK are regenerated from the API source.
@@ -68,7 +77,7 @@ second commit.
   with the repository's PostgreSQL 18 service.
 - Run all 16 SQL scenarios and four concurrency races.
 - Run fresh/upgrade/compiled migration equivalence and PUBLIC/application grant
-  checks including 0010.
+  checks including 0014 (branch-era id 0010).
 - Run generated contract/SDK drift, architecture, foundation acceptance and
   the exact CI workflow.
 - Add a live Neon HTTP replay only with integration-coordinator approval. No

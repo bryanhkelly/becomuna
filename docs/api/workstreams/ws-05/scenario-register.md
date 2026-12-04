@@ -7,9 +7,15 @@
 | API-E2E-07 / WS05-01 | Formal year/term/student/placement, attendance correction, released grade adoption, separate credit, transcript correction/reissue, graduation | Generated SDK plus WS-03/04 dependency fixtures                            | immutable prior issuance, two grade revisions, two attendance revisions, one credit, authorized eligibility and unauthorized issuer | Executed/verified locally |
 | WS05-03              | Restricted custody, safeguarding, support, attendance and pickup denial                                                                        | Generated SDK with real role/session; physical presence dependency fixture | teacher receives no sensitive rows; active custody produces denied pickup; no record mutation on denial                             | Executed/verified locally |
 | API-E2E-15 / WS05-04 | Teacher, learner, guardian, registrar and facilitator workspace; ordered audience-scoped highlights                                            | Generated SDK on PG18                                                      | sections derive from owner records; future/highlight-other-recipient rows excluded; ascending position                              | Executed/verified locally |
-| WS05-DB-01           | Migration 0010 fresh/upgrade, catalog and grants                                                                                               | Disposable PG18 migration through existing runner                          | 0001–0010 ledger, grants, 16 scenarios, four races and fresh/upgrade/compiled catalog match                                         | Executed/verified locally |
+| WS05-DB-01           | Migration 0013-ws05-conference-lifecycle (branch-era proposed id 0010) fresh/upgrade, catalog and grants                                       | Disposable PG18 migration through existing runner                          | Branch-era ledger 0001–0010 (now 0001–0017 on main), grants, 16 scenarios, four races and fresh/upgrade/compiled catalog match      | Executed/verified locally |
 
 Local acceptance used the existing disposable PG18 path and real production
 session verifier with the repository test issuer. No live Neon primary
 advancement, live identity provider, external notification receipt or screen
 acceptance is claimed.
+
+## Phase 03 reconciliation
+
+The rows above are branch-era results retained as history. On `main`, the conference and SIS migration is `0013-ws05-conference-lifecycle`; the branch-era proposed id `0010-ws05-conference-lifecycle` was re-allocated in merge order. `reference-workflows.test.ts` (REF-05, API-E2E-06, API-E2E-07/15) runs in `npm run test:integration` and passed in exact-head [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087) at `909cc11`, together with all 16 SQL scenarios, four races and migration equivalence through `0017`. Primary `becomuna_v1` remains through `0009`.
+
+Operations with no direct HTTP assertion in the committed integration suite at this revision: `listConferenceSeries`, `listConferenceBookings`, `listAcademicStudents`, `listDailyAttendance`, `listAcademicTranscripts`, `recordStudentHealthVisit` and `createStudentSupportPlan`. Treat them as implemented, not independently HTTP-executed, until a journey asserts them.

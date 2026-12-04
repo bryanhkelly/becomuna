@@ -45,13 +45,19 @@ Historical commits retain the files. No migration, SDK, or build script depended
 
 ## 03E — Functional baseline
 
-| Check                              | Result                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------ |
-| Product contracts vs Phase 02      | Unchanged OpenAPI (265 ops) and migration artifacts `0016`/`0017` hashes |
-| Full verification suite            | _filled at gate_                                                         |
-| Exact-head CI                      | _filled at gate_                                                         |
-| Tag `api-functional-baseline-v1.0` | _filled at gate_                                                         |
-| Tag `api-consolidated-v1.0`        | Remains at `32b8ba0` (source baseline); not moved                        |
+| Check                              | Result                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------- |
+| Product contracts vs Phase 02      | Unchanged OpenAPI (265 ops); `0016`/`0017` hashes `656d351b…` / `6a582266…` |
+| `npm run check`                    | pass                                                                        |
+| `npm run db:apply`                 | pass (400 tables)                                                           |
+| `npm run db:scenarios`             | pass (16 files + 4 races)                                                   |
+| `npm run db:migration-equivalence` | pass through `0017`                                                         |
+| `npm run test:integration`         | pass (24) including `phase02-closure`                                       |
+| `npm run architecture:check`       | pass                                                                        |
+| `npm run foundation:accept`        | pass                                                                        |
+| Exact-head CI                      | _filled when green on the tagged commit_                                    |
+| Tag `api-functional-baseline-v1.0` | _filled at gate_                                                            |
+| Tag `api-consolidated-v1.0`        | Remains at `32b8ba0` (source baseline); not moved                           |
 
 ## Exit
 
