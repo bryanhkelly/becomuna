@@ -920,7 +920,6 @@ export function endStudy(
   );
 }
 
-
 export interface LearnerGradebookGrantInput {
   classEnrollmentId: string;
   granteeId: string;

@@ -40,14 +40,23 @@ export function registerLearningRoutes(
           type: 'object',
           additionalProperties: false,
           required: [
-            'classEnrollmentId', 'granteeId', 'roleAssignmentId', 'permission',
-            'evidenceVersionId', 'validTo', 'attestation', 'idempotencyKey',
+            'classEnrollmentId',
+            'granteeId',
+            'roleAssignmentId',
+            'permission',
+            'evidenceVersionId',
+            'validTo',
+            'attestation',
+            'idempotencyKey',
           ],
           properties: {
             classEnrollmentId: uuidSchema,
             granteeId: uuidSchema,
             roleAssignmentId: uuidSchema,
-            permission: { type: 'string', enum: ['read_gradebook', 'write_gradebook'] },
+            permission: {
+              type: 'string',
+              enum: ['read_gradebook', 'write_gradebook'],
+            },
             evidenceVersionId: uuidSchema,
             validTo: { type: 'string', format: 'date-time' },
             attestation: { type: 'string', minLength: 20, maxLength: 1000 },
@@ -56,8 +65,13 @@ export function registerLearningRoutes(
         },
         response: {
           200: learnerGrantReceipt,
-          400: errorSchema, 401: errorSchema, 403: errorSchema,
-          404: errorSchema, 409: errorSchema, 422: errorSchema, 503: errorSchema,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
         },
       },
     },
@@ -65,7 +79,9 @@ export function registerLearningRoutes(
       service.grantLearnerGradebookAccess(
         bearerCredential(request.headers.authorization),
         request.params as { organizationId: string; operationId: string },
-        request.body as Parameters<typeof service.grantLearnerGradebookAccess>[2],
+        request.body as Parameters<
+          typeof service.grantLearnerGradebookAccess
+        >[2],
       ),
   );
 
@@ -80,25 +96,40 @@ export function registerLearningRoutes(
           type: 'object',
           additionalProperties: false,
           required: ['organizationId', 'operationId', 'grantId'],
-          properties: { organizationId: uuidSchema, operationId: uuidSchema, grantId: uuidSchema },
+          properties: {
+            organizationId: uuidSchema,
+            operationId: uuidSchema,
+            grantId: uuidSchema,
+          },
         },
         body: {
           type: 'object',
           additionalProperties: false,
           required: ['reason'],
-          properties: { reason: { type: 'string', minLength: 1, maxLength: 1000 } },
+          properties: {
+            reason: { type: 'string', minLength: 1, maxLength: 1000 },
+          },
         },
         response: {
           200: learnerGrantReceipt,
-          400: errorSchema, 401: errorSchema, 403: errorSchema,
-          404: errorSchema, 409: errorSchema, 422: errorSchema, 503: errorSchema,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
         },
       },
     },
     async (request) =>
       service.revokeLearnerGradebookAccess(
         bearerCredential(request.headers.authorization),
-        request.params as { organizationId: string; operationId: string; grantId: string },
+        request.params as {
+          organizationId: string;
+          operationId: string;
+          grantId: string;
+        },
         request.body as { reason: string },
       ),
   );

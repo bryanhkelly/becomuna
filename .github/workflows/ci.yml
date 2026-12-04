@@ -44,15 +44,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
-      - name: Capture canonical learner grant compiler and SDK output
-        run: |
-          python packages/database/schema/compile_schema.py --write
-          npm run build -w @becomuna/api
-          npm run contracts:generate
-          npm run sdk:generate
-          npx prettier --write apps/api/src/modules/learning/repository.ts apps/api/src/modules/learning/service.ts apps/api/src/modules/learning/routes.ts apps/api/tests/integration/organization-journeys.test.ts
-          git diff --no-ext-diff
-          git diff --exit-code
       - run: npm run lint
       - run: npm run format
       - run: npm run typecheck
