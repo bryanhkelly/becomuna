@@ -171,4 +171,64 @@ export function registerFileUploadRoutes(
         request.params.uploadId,
       ),
   );
+  app.post<{
+    Params: { operationId: string };
+    Body: {
+      uploadId: string;
+      documentId?: string;
+      title: string;
+      expectedRevision: number;
+      idempotencyKey: string;
+    };
+  }>(
+    '/api/v1/operations/:operationId/files/documents/versions',
+    {
+      schema: {
+        operationId: 'createUploadedDocumentVersion',
+        tags: ['Files'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['operationId'],
+          properties: { operationId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['uploadId', 'title', 'expectedRevision', 'idempotencyKey'],
+          properties: {
+            uploadId: uuidSchema,
+            documentId: uuidSchema,
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            expectedRevision: {
+              type: 'integer',
+              minimum: 0,
+              maximum: 2147483646,
+            },
+            idempotencyKey: idempotencyKeySchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['documentId', 'versionId', 'revision'],
+            properties: {
+              documentId: uuidSchema,
+              versionId: uuidSchema,
+              revision: { type: 'integer', minimum: 1 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request) =>
+      service.createDocumentVersion(
+        bearerCredential(request.headers.authorization),
+        request.params.operationId,
+        request.body,
+      ),
+  );
 }
