@@ -15,18 +15,18 @@ Baseline tag: `api-consolidated-v1.0` @ `32b8ba0f35638d15873e6452c528149a813ea95
 
 ## Verification executed
 
-| Check                                                                                          | Result                                                 |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `npm run typecheck` (api/sdk)                                                                  | pass                                                   |
-| `npm run lint`                                                                                 | pass                                                   |
-| `npm run contracts:generate` / `sdk:generate`                                                  | current                                                |
-| `npm run db:scenarios` (16 files + 4 races)                                                    | pass                                                   |
-| `npm run db:migration-equivalence`                                                             | pass                                                   |
-| `programs-enrollment.test.ts`                                                                  | pass                                                   |
-| `commerce-lifecycle.test.ts` (API-E2E-10)                                                      | pass                                                   |
-| `phase02-closure.test.ts` (consent/funding/marketplace/subscription/completion + SQL readback) | pass                                                   |
+| Check                                                                                          | Result                                                               |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `npm run typecheck` (api/sdk)                                                                  | pass                                                                 |
+| `npm run lint`                                                                                 | pass                                                                 |
+| `npm run contracts:generate` / `sdk:generate`                                                  | current                                                              |
+| `npm run db:scenarios` (16 files + 4 races)                                                    | pass                                                                 |
+| `npm run db:migration-equivalence`                                                             | pass                                                                 |
+| `programs-enrollment.test.ts`                                                                  | pass                                                                 |
+| `commerce-lifecycle.test.ts` (API-E2E-10)                                                      | pass                                                                 |
+| `phase02-closure.test.ts` (consent/funding/marketplace/subscription/completion + SQL readback) | pass                                                                 |
 | Isolated Neon `br-odd-paper-bezg6tnb` migrate through `0017`                                   | pass; ledger checksums match manifest; claim uses `bound_consent_id` |
-| Primary `becomuna_v1` apply of `0010`–`0017`                                                   | **unexecuted** — requires explicit owner authorization |
+| Primary `becomuna_v1` apply of `0010`–`0017`                                                   | **unexecuted** — requires explicit owner authorization               |
 
 ## Disposition
 
