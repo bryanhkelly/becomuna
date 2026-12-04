@@ -47,7 +47,7 @@ export async function registerResendReceiptRoute(
   target: ResendReceiptTarget | undefined,
 ): Promise<void> {
   // Keep the raw parser encapsulated; ordinary API JSON parsing is unchanged.
-  await app.register(async (scope) => {
+  await app.register((scope, _options, done) => {
     scope.removeContentTypeParser('application/json');
     scope.addContentTypeParser(
       'application/json',
@@ -134,5 +134,6 @@ export async function registerResendReceiptRoute(
         }
       },
     );
+    done();
   });
 }
