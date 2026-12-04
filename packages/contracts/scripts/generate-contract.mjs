@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import process from 'node:process';
@@ -34,6 +35,39 @@ if (write) {
 } else {
   const committed = await readFile(outputPath, 'utf8');
   if (committed !== generated) {
+    // Candidate-branch diagnostics only: emit the actual generated changes,
+    // restore the checkout, then retain the existing failing drift gate.
+    const sdkPath = fileURLToPath(
+      new URL('../../sdk/src/generated/schema.ts', import.meta.url),
+    );
+    const cliPath = fileURLToPath(
+      new URL(
+        '../../../node_modules/openapi-typescript/bin/cli.js',
+        import.meta.url,
+      ),
+    );
+    const sdkBefore = await readFile(sdkPath, 'utf8');
+    try {
+      await writeFile(outputPath, generated, 'utf8');
+      const sdk = spawnSync(
+        process.execPath,
+        [cliPath, outputPath, '-o', sdkPath],
+        { stdio: 'inherit' },
+      );
+      if (sdk.error) throw sdk.error;
+      if (sdk.status !== 0) throw new Error('SDK generator failed.');
+      const diff = spawnSync(
+        'git',
+        ['diff', '--no-color', '--', outputPath, sdkPath],
+        { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+      );
+      if (diff.error) throw diff.error;
+      if (diff.status !== 0) throw new Error('Generated diff failed.');
+      process.stdout.write(diff.stdout);
+    } finally {
+      await writeFile(outputPath, committed, 'utf8');
+      await writeFile(sdkPath, sdkBefore, 'utf8');
+    }
     throw new Error(
       'OpenAPI drift detected. Run npm run contracts:generate and review the change.',
     );

@@ -15,6 +15,139 @@ const nullableInstant = {
 const nullableText = { ...text, nullable: true } as const;
 
 export const learningProjections = {
+  createClassAssignment: recordSchemaOf({
+    assignmentId: uuidSchema,
+    revisionId: uuidSchema,
+    classId: uuidSchema,
+    title: text,
+    instructions: text,
+    dueAt: nullableInstant,
+    state: { type: 'string', enum: ['draft'] },
+  }),
+  updateDraftAssignment: recordSchemaOf({
+    assignmentId: uuidSchema,
+    revisionId: uuidSchema,
+    revision: integer,
+    title: text,
+    instructions: text,
+    dueAt: nullableInstant,
+    state: { type: 'string', enum: ['draft'] },
+  }),
+  publishClassAssignment: recordSchemaOf({
+    assignmentId: uuidSchema,
+    revisionId: uuidSchema,
+    gradebookItemId: uuidSchema,
+    recipientCount: integer,
+    state: { type: 'string', enum: ['published'] },
+  }),
+  savePrivateLessonNote: recordSchemaOf({
+    id: uuidSchema,
+    lessonId: uuidSchema,
+    body: text,
+    revision: integer,
+  }),
+  createAssignmentSubmission: recordSchemaOf({
+    submissionId: uuidSchema,
+    revisionId: uuidSchema,
+    recipientId: uuidSchema,
+    assignmentId: uuidSchema,
+    state: { type: 'string', enum: ['submitted'] },
+  }),
+  recordSubmissionGrade: recordSchemaOf({
+    revisionId: uuidSchema,
+    evaluationId: uuidSchema,
+    submissionRevisionId: uuidSchema,
+    points: text,
+    feedback: text,
+    state: { type: 'string', enum: ['finalized'] },
+    releasedAt: nullableInstant,
+    expectedHead: integer,
+  }),
+  releaseGradeRevision: recordSchemaOf({
+    revisionId: uuidSchema,
+    state: { type: 'string', enum: ['released'] },
+  }),
+  recordLearnerStudyActivity: recordSchemaOf({
+    studyId: uuidSchema,
+    eventId: uuidSchema,
+  }),
+  endLearnerStudy: recordSchemaOf({
+    studyId: uuidSchema,
+    state: { type: 'string', enum: ['ended'] },
+  }),
+  completeLearnerActivity: recordSchemaOf({
+    completionId: uuidSchema,
+    studyId: uuidSchema,
+    activityId: uuidSchema,
+    state: { type: 'string', enum: ['completed'] },
+  }),
+  authorAssessmentItem: recordSchemaOf({
+    itemId: uuidSchema,
+    versionId: uuidSchema,
+    state: { type: 'string', enum: ['draft'] },
+  }),
+  publishAssessmentItem: recordSchemaOf({
+    versionId: uuidSchema,
+    state: { type: 'string', enum: ['published'] },
+  }),
+  authorAssessmentForm: recordSchemaOf({
+    assessmentId: uuidSchema,
+    versionId: uuidSchema,
+    state: { type: 'string', enum: ['draft'] },
+  }),
+  publishAssessmentForm: recordSchemaOf({
+    versionId: uuidSchema,
+    state: { type: 'string', enum: ['published'] },
+  }),
+  createAssessmentAdministration: recordSchemaOf({
+    administrationId: uuidSchema,
+    classId: uuidSchema,
+    assessmentVersionId: uuidSchema,
+    state: { type: 'string', enum: ['draft'] },
+  }),
+  openAssessmentAdministration: recordSchemaOf({
+    administrationId: uuidSchema,
+    state: { type: 'string', enum: ['open'] },
+  }),
+  appointAssessmentScorer: recordSchemaOf({
+    scoringAssignmentId: uuidSchema,
+    administrationId: uuidSchema,
+    scorerId: uuidSchema,
+    roleAssignmentId: uuidSchema,
+  }),
+  grantAssessmentAccess: recordSchemaOf({
+    grantId: uuidSchema,
+    administrationId: uuidSchema,
+    enrollmentId: uuidSchema,
+  }),
+  scoreAssessmentResponse: recordSchemaOf({
+    scoreId: uuidSchema,
+    responseId: uuidSchema,
+    revision: integer,
+    points: text,
+  }),
+  finalizeAssessmentResult: recordSchemaOf({
+    resultId: uuidSchema,
+    attemptId: uuidSchema,
+    revision: integer,
+    points: text,
+    maxPoints: text,
+    state: { type: 'string', enum: ['finalized'] },
+  }),
+  reviewAssessmentResult: recordSchemaOf({
+    reviewId: uuidSchema,
+    resultId: uuidSchema,
+    decision: text,
+  }),
+  adoptAssessmentResultIntoGradebook: recordSchemaOf({
+    resultId: uuidSchema,
+    reviewId: uuidSchema,
+    gradebookItemId: uuidSchema,
+    evaluationId: uuidSchema,
+    revisionId: uuidSchema,
+    revision: integer,
+    state: { type: 'string', enum: ['finalized'] },
+  }),
   assignments: collectionSchemaOf(
     recordSchemaOf({
       id: uuidSchema,

@@ -47,7 +47,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.createClassAssignment,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -96,7 +96,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.updateDraftAssignment,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -153,7 +153,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.publishClassAssignment,
           400: errorSchema,
           401: errorSchema,
           403: errorSchema,
@@ -307,7 +307,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.savePrivateLessonNote,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -389,7 +389,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.createAssignmentSubmission,
           401: errorSchema,
           404: errorSchema,
           409: errorSchema,
@@ -473,7 +473,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.recordSubmissionGrade,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -512,7 +512,7 @@ export function registerLearningRoutes(
           properties: { revisionId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.releaseGradeRevision,
           401: errorSchema,
           403: errorSchema,
           422: errorSchema,
@@ -669,7 +669,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.recordLearnerStudyActivity,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -709,7 +709,7 @@ export function registerLearningRoutes(
           properties: { studyId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.endLearnerStudy,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -746,7 +746,7 @@ export function registerLearningRoutes(
           properties: { idempotencyKey: idempotency },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.completeLearnerActivity,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -872,7 +872,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.authorAssessmentItem,
           400: errorSchema,
           401: errorSchema,
           403: errorSchema,
@@ -912,7 +912,7 @@ export function registerLearningRoutes(
           properties: { versionId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.publishAssessmentItem,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -960,7 +960,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.authorAssessmentForm,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -998,7 +998,7 @@ export function registerLearningRoutes(
           properties: { versionId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.publishAssessmentForm,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -1050,7 +1050,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.createAssessmentAdministration,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -1092,7 +1092,7 @@ export function registerLearningRoutes(
           properties: { administrationId: uuidSchema },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.openAssessmentAdministration,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -1142,7 +1142,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.appointAssessmentScorer,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -1196,7 +1196,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.grantAssessmentAccess,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -1290,7 +1290,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.scoreAssessmentResponse,
           400: errorSchema,
           401: errorSchema,
           403: errorSchema,
@@ -1339,7 +1339,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.finalizeAssessmentResult,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -1388,7 +1388,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          201: { type: 'object', additionalProperties: true },
+          201: learningProjections.reviewAssessmentResult,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
@@ -1439,7 +1439,7 @@ export function registerLearningRoutes(
           },
         },
         response: {
-          200: { type: 'object', additionalProperties: true },
+          200: learningProjections.adoptAssessmentResultIntoGradebook,
           401: errorSchema,
           403: errorSchema,
           404: errorSchema,
