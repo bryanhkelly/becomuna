@@ -1,6 +1,8 @@
-# WS-00 — Parallel execution and coordination
+# WS-00 — Parallel execution and coordination (historical)
 
-Effective for WS-03 through WS-08, continuation v1.2. This document controls shared integration; each domain directive controls its business scope. WS-00 foundation implementation is complete; the integration coordinator performs its existing shared integration responsibilities only. Start independent slices in parallel; serialize shared-file integration and primary database advancement, not business development.
+> **Superseded for execution.** Parallel WS-03–08 development has ended. Active instructions are [serial phases](../phases/README.md). Phase 02 is accepted; Phase 03 cleanup is active. This file retains seam ownership, baseline evidence, and verification requirements.
+
+Effective historically for WS-03 through WS-08, continuation v1.2. Domain directives still control business scope and acceptance criteria. WS-00 foundation implementation is complete. Do not start independent parallel slices from this document; one serial integration owner advances shared files and primary migrations.
 
 ## Accepted baseline
 

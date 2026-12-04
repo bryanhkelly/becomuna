@@ -6,9 +6,9 @@ The parallel implementation wave has ended. One integration agent executes the r
 
 ## Execution order
 
-1. [Phase 02 — Functional consolidation and database alignment](02-CONSOLIDATION.md). Close retained functional gaps, reconcile shared contracts, run real cross-domain workflows, verify migrations and runtime, and preserve the functional evidence.
-2. [Phase 03 — Repository cleanup and functional baseline](03-REPOSITORY-CLEANUP.md). Reconcile all PRs, issues, branch content and documentation; archive obsolete execution material; tag the verified functional baseline.
-3. [Phase 04 — Architecture cleanup and component alignment](04-COMPONENT-ALIGNMENT.md). Consolidate genuinely reusable mechanisms, explicitly type application contracts, organize modules, preserve behavior, and prepare stable reporting facts.
+1. [Phase 02 — Functional consolidation and database alignment](02-CONSOLIDATION.md). **Accepted** at `909cc11` ([02-EVIDENCE](02-EVIDENCE.md), [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087)). Primary `0010`–`0017` apply remains owner-deferred.
+2. [Phase 03 — Repository cleanup and functional baseline](03-REPOSITORY-CLEANUP.md). **Active.** Reconcile all PRs, issues, branch content and documentation; archive obsolete execution material; tag the verified functional baseline. See [03-EVIDENCE](03-EVIDENCE.md).
+3. [Phase 04 — Architecture cleanup and component alignment](04-COMPONENT-ALIGNMENT.md). Consolidate genuinely reusable mechanisms, explicitly type application contracts, organize modules, preserve behavior, and prepare stable reporting facts. Do not start until Phase 03 exits.
 4. Phase 05 — Reporting, analytics and intelligence (WS-09). Separate subsequent assignment, not authorized by these directives. Start only after Phase 04 acceptance.
 5. Application consumption acceptance and wiring to Brentwood V7 follow the reporting phase. No product screens in Phases 02–04.
 

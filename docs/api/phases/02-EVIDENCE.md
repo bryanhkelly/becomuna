@@ -32,5 +32,13 @@ Baseline tag: `api-consolidated-v1.0` @ `32b8ba0f35638d15873e6452c528149a813ea95
 
 - Internal non-reporting business gaps for WS-01–08 addressed by this slice are implemented and verified, or named as external/provider/reporting deferrals.
 - Issues #8/#10/#11/#13 remain Phase 03 reconciliation targets; do not treat them as Phase 02 reopeners.
-- CAP-013 reporting remains blocked for Phase 03/WS-09.
-- Phase 03 (repository cleanup) must not begin until the owner accepts the primary-environment deferral or advances primary.
+- CAP-013 reporting remains blocked for Phase 04/WS-09 (not Phase 03 scope).
+- Primary `becomuna_v1` apply of `0010`–`0017` remains deferred by explicit owner authorization for Phase 03 entry; isolated Neon and disposable PostgreSQL evidence stand for functional acceptance.
+
+## Acceptance
+
+- Functional acceptance revision: `909cc114a9991c8662b75592282b2cdc6495ff2e` (includes `0016`, `0017`, and Prettier formatting).
+- Exact-head CI: [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087) success.
+- Earlier Phase 02 closure commit `a20b417` also passed [verify 47297953233](https://github.com/bryanhkelly/becomuna/actions/runs/47297953233).
+- Owner-approved environmental deferral: primary apply of `0010`–`0017` not required to enter Phase 03.
+- Phase 03 may proceed from this revision.

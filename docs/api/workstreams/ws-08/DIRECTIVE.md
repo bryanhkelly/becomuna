@@ -1,3 +1,5 @@
+> **Historical parallel directive.** Active execution follows `docs/api/phases/README.md` (Phase 02 accepted; Phase 03 cleanup active). Business requirements, scenario IDs, and acceptance criteria below remain authoritative; parallel branch/agent start instructions are superseded.
+
 # Becomuna WS-08 — Commerce, subscriptions, licensing, funding and professional marketplace
 
 Directive v1.2 | GitHub Copilot continuation | `ws-08-commerce-projections` (or one authoritative Copilot PR branch) -> `main`

@@ -1,5 +1,9 @@
 # WS-04 implementation handoff
 
+## Phase 03 status (2026-12-04)
+
+Integrated on main through migration `0011-ws04-learning` plus completion-policy commands in `0016-phase02-closure`. Assignment authoring and learner study sessions are on the learning module. Teacher guides/standards remain deferred (WS04-B04). Issue #11 disposition: internal coordination resolved; deferred items preserved. Exact-head CI green: [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087).
+
 Updated December 3, 2026. Branch `copilot/ws-04` is based on current `origin/main`.
 
 ## Implemented

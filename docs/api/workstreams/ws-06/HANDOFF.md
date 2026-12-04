@@ -1,5 +1,9 @@
 # WS-06 handoff
 
+## Phase 03 status (2026-12-04)
+
+Integrated on main through migration `0015-ws06-launch`. Launch/task routes are registered on the combined tree. Exact-head CI green: [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087). Primary apply of `0010`–`0017` remains deferred.
+
 ## Branch and scope
 
 - Branch: `ws-06-task-slice`

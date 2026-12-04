@@ -1,3 +1,5 @@
+> **Historical parallel directive.** Active execution follows `docs/api/phases/README.md` (Phase 02 accepted; Phase 03 cleanup active). Business requirements, scenario IDs, and acceptance criteria below remain authoritative; parallel branch/agent start instructions are superseded.
+
 # Becomuna WS-06 — Launch Studio, site establishment and branded/public websites
 
 Directive v1.2 | GitHub Copilot continuation | `ws-06-task-slice` (or one authoritative Copilot PR branch) -> `main`

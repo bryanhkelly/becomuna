@@ -1,5 +1,9 @@
 # WS-03 implementation and verification handoff
 
+## Phase 03 status (2026-12-04)
+
+Integrated on main through migration `0014-instruction-delivery` (not the historical proposal named `0014-instruction-delivery`). Phase 02 accepted at `909cc11`. Parallel branch work retired. Exact-head CI green: [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087). Primary apply of `0010`–`0017` remains deferred.
+
 ## Ownership
 
 Branch: `copilot/ws-03`, based on `origin/main` at
@@ -15,8 +19,8 @@ attendance and custody policy.
   the previously disconnected delivery registrar from the same module.
 - `apps/api/src/modules/instruction/{routes,service,repository}.ts` implements
   29 generated operations. There is no direct table mutation from TypeScript.
-- Migration `0010-instruction-delivery` applies
-  `schema/forward/0010-instruction-delivery.sql`, schema SHA-256
+- Migration `0014-instruction-delivery` applies
+  `schema/forward/0014-instruction-delivery.sql`, schema SHA-256
   `6f6c0d6ace4eaa44647ffde6af5affbefed057002d4eec52ec7addc8fd824c78`.
   The logical-model SHA-256 is unchanged. The migration is proposed on this
   branch only; it has not been applied to primary.

@@ -1,3 +1,5 @@
+> **Historical parallel directive.** Active execution follows `docs/api/phases/README.md` (Phase 02 accepted; Phase 03 cleanup active). Business requirements, scenario IDs, and acceptance criteria below remain authoritative; parallel branch/agent start instructions are superseded.
+
 # Becomuna WS-07 — Communications, CRM, campaigns, surveys and engagement
 
 Directive v1.2 | GitHub Copilot continuation | `copilot/ws-07` (or one authoritative Copilot PR branch) -> `main`

@@ -1,5 +1,9 @@
 # WS-05 handoff
 
+## Phase 03 status (2026-12-04)
+
+Integrated on main through migration `0013-ws05-conference-lifecycle` (not the historical `0010` proposal). Conference idempotency, series lifecycle, and restricted outcomes are present. Issue #8 disposition: resolved for internal scope; primary apply deferred. Exact-head CI green: [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087).
+
 Branch: `ws05-receipt-integration`
 Pull request: #14
 Directive: v1.2
@@ -54,7 +58,7 @@ Neon, or external provider acceptance.
 ## Migration and grants
 
 Proposed immutable forward migration
-`0010-ws05-conference-lifecycle` adds replacement lineage and the restricted
+`0013-ws05-conference-lifecycle` adds replacement lineage and the restricted
 WS-05 functions/triggers. It requires the frozen 0009 ledger row, revokes
 `PUBLIC`, grants only `becomuna_app`, and is included by the deterministic
 schema compiler and manifest. Do not advance primary until the integration

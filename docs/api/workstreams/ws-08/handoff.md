@@ -1,5 +1,9 @@
 # WS-08 handoff
 
+## Phase 03 status (2026-12-04)
+
+Integrated on main through migration `0010-commerce` plus funding/marketplace/subscription/license commands in `0016-phase02-closure` (and claim consent bind `0017`). Commerce HTTP/SDK journeys and `phase02-closure` evidence apply. Exact-head CI green: [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087). Primary apply of `0010`–`0017` remains deferred. Live provider charges/payouts remain external.
+
 ## Integrated domain slice
 
 `0010-commerce` adds purchase beneficiary lineage, explicit `write_finance`,
