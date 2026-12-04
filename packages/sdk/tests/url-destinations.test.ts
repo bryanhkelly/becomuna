@@ -48,9 +48,7 @@ test('friendly site destinations retain an explicit private audience', () => {
   );
   for (const value of ['', 'a/b', '..', 'a%2fb', 'a?b', 'a'.repeat(81)]) {
     assert.equal(validFriendlySlug(value), false);
-    assert.throws(() =>
-      friendlySiteBase({ ...identity, siteSlug: value }),
-    );
+    assert.throws(() => friendlySiteBase({ ...identity, siteSlug: value }));
   }
 });
 
