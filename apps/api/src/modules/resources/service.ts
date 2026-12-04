@@ -1,7 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
-  requireWorkspaceSelection,
+  requireOrganizationLevelSelection,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -16,13 +16,8 @@ import * as repository from './repository.js';
 
 function command(principal: Principal, organizationId: string) {
   requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
-  if (
-    principal.workspace.state !== 'resolved' ||
-    principal.workspace.organizationId !== organizationId ||
-    !principal.workspace.organizationWide ||
-    !principal.workspace.capabilities.includes('manage_organization')
-  ) {
+  requireOrganizationLevelSelection(principal, organizationId);
+  if (!principal.workspace.capabilities.includes('manage_organization')) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
   return {
@@ -166,15 +161,6 @@ export function createResourceService(database: Database) {
         false,
         async (sql, principal) => {
           const context = command(principal, organizationId);
-          // The DB command is organization-scoped, not operation/site scoped.
-          // Do not allow a narrower workspace to broaden event authority.
-          if (principal.workspace.operationId || principal.workspace.siteId) {
-            throw new ApiError(
-              403,
-              'context_required',
-              'Choose an organization-wide workspace for this action.',
-            );
-          }
           const associationId = deterministicId([
             'event-virtual-meeting',
             principal.actorPersonId,
