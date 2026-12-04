@@ -20,20 +20,20 @@ export interface MediaJobSnapshot {
   leaseExpiresAt: number | null;
 }
 
-export const mediaJobSteps = [
-  'start',
-  'verify',
-  'finish_verified',
-  'retry',
-  'fail',
-  'cancel',
-] as const;
+type ProcessingStep = 'start' | 'verify' | 'finish_verified';
+type FailureStep = 'retry' | 'fail' | 'cancel';
+type MediaJobStep = ProcessingStep | FailureStep;
 
-type MediaJobStep = (typeof mediaJobSteps)[number];
+interface MediaJobLeaseAction {
+  kind: 'claim' | 'renew';
+  leaseExpiresAt: number;
+}
 
-export type MediaJobAction =
-  | { kind: 'claim' | 'renew'; leaseExpiresAt: number }
-  | { kind: MediaJobStep };
+interface MediaJobTransitionAction {
+  kind: MediaJobStep;
+}
+
+export type MediaJobAction = MediaJobLeaseAction | MediaJobTransitionAction;
 
 function active(state: MediaJobState): boolean {
   return ['leased', 'processing', 'verifying'].includes(state);

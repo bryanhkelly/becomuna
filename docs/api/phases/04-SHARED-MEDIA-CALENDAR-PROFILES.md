@@ -16,13 +16,11 @@ purpose and profile revision. Runtime resource limits are distinct from
 encoding settings. No user-supplied executable flags, filesystem locations,
 remote URLs, filter expressions or manifest references are accepted.
 
-| Profile | Output contract | Proposed initial envelope |
-| --- | --- | --- |
-| ffmpeg-thumbnail-v1 | PNG, alpha preserved when applicable | Existing 32–1024 px maximum dimension, no enlargement; source 10 MiB and 16 MP |
-| video-mp4-v1 | MP4, H.264 video, AAC-LC audio if present, yuv420p, fast start | Source 100 MiB; 30 min; output at most 1920×1080 and 30 fps; preserve aspect ratio and avoid enlargement |
-| audio-m4a-v1 | M4A, AAC-LC, mono or stereo | Source 100 MiB; 30 min; output up to 48 kHz and 128 kb/s; no audio track synthesis |
-| captions-vtt-v1 | UTF-8 WebVTT, language-tagged | At most 1 MiB, 10,000 cues; explicit source and review status |
-| stream-hls-v1 | HLS VOD master/media playlists and fMP4 segments | 360p/720p/1080p rungs where source permits; 30 fps maximum; nominal 6 s segments; no enlargement |
+- **ffmpeg-thumbnail-v1:** PNG, alpha preserved when applicable; Existing 32–1024 px maximum dimension, no enlargement; source 10 MiB and 16 MP.
+- **video-mp4-v1:** MP4, H.264 video, AAC-LC audio if present, yuv420p, fast start; Source 100 MiB; 30 min; output at most 1920×1080 and 30 fps; preserve aspect ratio and avoid enlargement.
+- **audio-m4a-v1:** M4A, AAC-LC, mono or stereo; Source 100 MiB; 30 min; output up to 48 kHz and 128 kb/s; no audio track synthesis.
+- **captions-vtt-v1:** UTF-8 WebVTT, language-tagged; At most 1 MiB, 10,000 cues; explicit source and review status.
+- **stream-hls-v1:** HLS VOD master/media playlists and fMP4 segments; 360p/720p/1080p rungs where source permits; 30 fps maximum; nominal 6 s segments; no enlargement.
 
 The video and audio size limits reuse the current file-upload ceiling; they
 are conservative launch candidates, not established product limits. A
@@ -69,17 +67,15 @@ retention, rights expiry and delivery remain independent decisions.
 
 ### Independent acceptance scenarios
 
-| Scenario | Expected foundation outcome |
-| --- | --- |
-| Source below rung resolution | Omit higher representations; no upscaling |
-| Duration exceeds profile | Reject whole job before conversion |
-| Unexpected stream or unsupported codec | Explicit unsupported/invalid result |
-| Missing initialization or segment asset | Package incomplete, no readiness |
-| Incorrect digest or source scope | Reject artifact lineage |
-| Caption cue beyond duration | Reject track |
-| Unreviewed generated captions | Technically valid but not reviewed |
-| Lease expired during verification | Reject success transition |
-| Output budget exhausted | Fail closed; no partial publication |
+- **Source below rung resolution:** Omit higher representations; no upscaling.
+- **Duration exceeds profile:** Reject whole job before conversion.
+- **Unexpected stream or unsupported codec:** Explicit unsupported/invalid result.
+- **Missing initialization or segment asset:** Package incomplete, no readiness.
+- **Incorrect digest or source scope:** Reject artifact lineage.
+- **Caption cue beyond duration:** Reject track.
+- **Unreviewed generated captions:** Technically valid but not reviewed.
+- **Lease expired during verification:** Reject success transition.
+- **Output budget exhausted:** Fail closed; no partial publication.
 
 Video, audio, captions and package verification remain unexecuted design
 scenarios. Do not label these profiles implemented based on the existing
@@ -177,18 +173,16 @@ and controlled accounts. No provider-specific capability is asserted here.
 
 ### Independent acceptance scenarios
 
-| Scenario | Expected foundation outcome |
-| --- | --- |
-| Los Angeles 2026-03-08 02:30 local | Nonexistent; unresolved without policy |
-| Los Angeles 2026-11-01 01:30 local | Ambiguous; explicit earlier/later selection |
-| Monthly recurrence on the 31st in February | Skip invalid calendar date |
-| Weekly 09:00 across DST | Preserve 09:00 wall-clock intent |
-| All-day event spanning DST | Preserve dates, not a fixed 24-hour duration |
-| Rescheduled occurrence | Preserve identity and original local key |
-| Canonical and remote both changed | Conflict; no overwrite |
-| Remote page incomplete | Unknown, not a cancellation |
-| Provider cursor expired | Controlled rescan; no inferred deletion |
-| Disconnected connection | No outbound operation or late writeback |
+- **Los Angeles 2026-03-08 02:30 local:** Nonexistent; unresolved without policy.
+- **Los Angeles 2026-11-01 01:30 local:** Ambiguous; explicit earlier/later selection.
+- **Monthly recurrence on the 31st in February:** Skip invalid calendar date.
+- **Weekly 09:00 across DST:** Preserve 09:00 wall-clock intent.
+- **All-day event spanning DST:** Preserve dates, not a fixed 24-hour duration.
+- **Rescheduled occurrence:** Preserve identity and original local key.
+- **Canonical and remote both changed:** Conflict; no overwrite.
+- **Remote page incomplete:** Unknown, not a cancellation.
+- **Provider cursor expired:** Controlled rescan; no inferred deletion.
+- **Disconnected connection:** No outbound operation or late writeback.
 
 Calendar recurrence, all-day persistence and provider binding scenarios
 are design acceptance cases, not executed assertions. Existing calendar

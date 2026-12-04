@@ -378,3 +378,9 @@ for the search profile, tag intersection, continuation and authority rules,
 scale acceptance and a renderer-neutral composition mapped to actual
 Brentwood exports. The reviewed Brentwood commit is pinned; no Brentwood
 code or application screens were changed.
+
+## Foundation closure register
+
+See [Shared component foundation closure register](04-SHARED-FOUNDATION-CLOSURE.md)
+for the six-component design baseline, evidence limits and owner review
+requirements. This is not runtime or migration acceptance.
