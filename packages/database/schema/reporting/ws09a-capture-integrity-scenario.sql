@@ -49,5 +49,15 @@ BEGIN
   n:=n+1;
   RAISE SQLSTATE 'PZ001';
  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL; END;
- IF n<>8 THEN RAISE EXCEPTION 'expected eight checks, got %',n; END IF;
+ BEGIN
+  INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_state,capture_fact_count,capture_owner_id,capture_currency,capture_key,supersedes_id)
+  VALUES(gen_random_uuid(),o.metric_version_id,o.scope_id,NULL,o.period_start-3,o.period_end,now(),now(),0,o.input_digest,o.capture_contract,'unavailable',0,o.capture_owner_id,o.capture_currency,gen_random_uuid()::text,empty_o);
+  RAISE EXCEPTION 'incompatible predecessor accepted';
+ EXCEPTION WHEN check_violation THEN IF SQLERRM <> 'incompatible reporting capture predecessor' THEN RAISE; END IF; n:=n+1; END;
+ BEGIN
+  INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_state,capture_fact_count,capture_owner_id,capture_currency,capture_key,supersedes_id)
+  VALUES(gen_random_uuid(),o.metric_version_id,o.scope_id,NULL,o.period_start,o.period_end,now(),now(),0,o.input_digest,o.capture_contract,'unavailable',0,o.capture_owner_id,o.capture_currency,gen_random_uuid()::text,o.id);
+  RAISE EXCEPTION 'second successor accepted';
+ EXCEPTION WHEN unique_violation THEN IF SQLERRM NOT LIKE '%supersedes_id%' THEN RAISE; END IF; n:=n+1; END;
+ IF n<>10 THEN RAISE EXCEPTION 'expected ten checks, got %',n; END IF;
 END $test$;
