@@ -1,3 +1,4 @@
+import { uuidPattern } from '../../foundation/http.js';
 import type {
   EmailMessage,
   EmailProvider,
@@ -18,6 +19,18 @@ function validHeader(value: string): boolean {
   return value.trim().length > 0 && !/[\r\n]/.test(value);
 }
 
+function validDestination(value: string): boolean {
+  if (
+    value.length > 254 ||
+    !/^[A-Za-z0-9.!#$%&'*+/=?^_{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(
+      value,
+    )
+  ) {
+    return false;
+  }
+  return !value.toLowerCase().endsWith('.demo');
+}
+
 /** One attempt only. Retry, consent and durable receipts belong to the owner. */
 export function createResendProvider(
   apiKey: string,
@@ -32,9 +45,10 @@ export function createResendProvider(
     async send(message: Readonly<EmailMessage>): Promise<EmailSubmission> {
       if (
         !validHeader(message.from) ||
-        !validHeader(message.to) ||
+        !validDestination(message.to) ||
         !validHeader(message.subject) ||
         !message.text.trim() ||
+        !uuidPattern.test(message.deliveryId) ||
         !/^[A-Za-z0-9._:/-]{8,128}$/.test(message.idempotencyKey)
       ) {
         throw new Error('Email submission is invalid');
@@ -54,6 +68,7 @@ export function createResendProvider(
             to: [message.to],
             subject: message.subject,
             text: message.text,
+            tags: [{ name: 'becomuna_delivery_id', value: message.deliveryId }],
             ...(message.html !== undefined ? { html: message.html } : {}),
           }),
         });

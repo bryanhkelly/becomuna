@@ -8,6 +8,7 @@ export interface EmailMessage {
   subject: string;
   text: string;
   html?: string;
+  deliveryId: string;
   idempotencyKey: string;
 }
 
@@ -23,4 +24,20 @@ export type EmailSubmission =
 export interface EmailProvider {
   readonly name: string;
   send(message: Readonly<EmailMessage>): Promise<EmailSubmission>;
+}
+
+/** An authenticated provider event; the owner still validates its association. */
+export interface EmailDeliveryEvent {
+  provider: string;
+  eventId: string;
+  reference: string;
+  deliveryId: string;
+  occurredAt: string;
+  state:
+    | 'accepted'
+    | 'delivered'
+    | 'bounced'
+    | 'complained'
+    | 'failed'
+    | 'suppressed';
 }

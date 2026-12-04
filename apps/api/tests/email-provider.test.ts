@@ -13,6 +13,7 @@ const message: EmailMessage = {
   subject: 'Welcome',
   text: 'Your class is ready.',
   html: '<p>Your class is ready.</p>',
+  deliveryId: '11111111-1111-4111-8111-111111111111',
   idempotencyKey: 'delivery/example-01',
 };
 
@@ -57,6 +58,7 @@ void describe('Email provider transport', () => {
         to: [message.to],
         subject: message.subject,
         text: message.text,
+        tags: [{ name: 'becomuna_delivery_id', value: message.deliveryId }],
         html: message.html,
       }),
     );
@@ -114,6 +116,18 @@ void describe('Email provider transport', () => {
     );
     await assert.rejects(
       provider.send({ ...message, from: 'sender\r\nother' }),
+      /Email submission is invalid/,
+    );
+    await assert.rejects(
+      provider.send({ ...message, to: 'learner@school.demo' }),
+      /Email submission is invalid/,
+    );
+    await assert.rejects(
+      provider.send({ ...message, to: 'Learner <learner@school.demo>' }),
+      /Email submission is invalid/,
+    );
+    await assert.rejects(
+      provider.send({ ...message, deliveryId: 'not-a-uuid' }),
       /Email submission is invalid/,
     );
     assert.equal(calls, 0);

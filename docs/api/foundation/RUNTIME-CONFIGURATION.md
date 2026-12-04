@@ -24,7 +24,10 @@ An absent configuration returns no transport and incomplete or unsupported
 configuration fails closed. A provider receipt means acceptance, not delivery.
 The adapter is not wired to an authorized delivery worker yet; no live email
 is sent by configuring these variables alone. Never log credentials or message
-content. The owner must persist the immutable intent, select and pin the
+content. Signed callbacks can be verified and normalized using the Resend
+webhook adapter; no callback route or receipt writer is activated. The owner
+must deduplicate event IDs and independently bind the delivery and provider
+reference before applying any state change. The owner must persist the immutable intent, select and pin the
 provider, recheck eligibility and reconcile uncertain outcomes before retrying.
 
 ## Private storage provider
