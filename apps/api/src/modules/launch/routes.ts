@@ -12,6 +12,7 @@ import type {
   LaunchScope,
   RequirementInput,
   SiteMediaInput,
+  SiteMediaSigner,
 } from './contracts.js';
 import { createLaunchService } from './service.js';
 
@@ -43,6 +44,18 @@ const mediaSchema = {
     purpose: { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,63}$' },
   }),
 };
+const deliveredMediaSchema = {
+  type: 'array',
+  items: record({
+    source: { type: 'string', enum: ['brand', 'website'] },
+    purpose: { type: 'string' },
+    assetId: uuidSchema,
+    contentType: { type: 'string' },
+    size: { type: 'integer', minimum: 1 },
+    url: { type: 'string' },
+    expiresInSeconds: { type: 'integer', minimum: 1, maximum: 60 },
+  }),
+};
 const launch = record({ id: uuidSchema, state: { type: 'string' } });
 const task = record({
   id: uuidSchema,
@@ -63,8 +76,12 @@ const errors = {
   422: errorSchema,
 };
 
-export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
-  const service = createLaunchService(database);
+export function registerLaunchRoutes(
+  app: FastifyInstance,
+  database: Database,
+  signMedia?: SiteMediaSigner,
+) {
+  const service = createLaunchService(database, signMedia);
   app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(
     base,
     {
@@ -1026,12 +1043,15 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
             templateContract: objectValue,
             brandTokens: objectValue,
             expiresAt: { type: 'string', format: 'date-time' },
+            media: deliveredMediaSchema,
           }),
           ...errors,
+          503: errorSchema,
         },
       },
     },
-    (request) => {
+    (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
       const value = request.headers['x-becomuna-preview-token'];
       if (typeof value !== 'string' || value.length < 32) {
         throw new ApiError(
@@ -1063,12 +1083,17 @@ export function registerLaunchRoutes(app: FastifyInstance, database: Database) {
             templateContract: objectValue,
             brandTokens: objectValue,
             publishedAt: { type: 'string', format: 'date-time' },
+            media: deliveredMediaSchema,
           }),
           ...errors,
+          503: errorSchema,
         },
       },
     },
-    (request) => service.resolvePublicWebsite(request.params.hostname),
+    (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.resolvePublicWebsite(request.params.hostname);
+    },
   );
   app.get<{ Params: { code: string } }>(
     '/api/v1/go/:code',

@@ -220,14 +220,24 @@
       "skippedMessage": "skipped 0022-versioned-site-media; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0023-native-curriculum-manifest",
-      "sql": "0023-native-curriculum-manifest.sql",
+      "version": "0023-site-media-delivery",
+      "sql": "0023-site-media-delivery.sql",
+      "modelSha256": "d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7",
+      "schemaSha256": "8d03d81e5c845ad11b7ea1b658c59bb3b380710695198493903a4729d6ee17ff",
+      "artifact": "../forward/0023-site-media-delivery.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0023-site-media-delivery and recorded its artifact checksum",
+      "skippedMessage": "skipped 0023-site-media-delivery; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0024-native-curriculum-manifest",
+      "sql": "0024-native-curriculum-manifest.sql",
       "modelSha256": "d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7",
       "schemaSha256": "fd30e2aab4358dc20d75f031e7e5f965bf5951f4ee254624c870ce837f56491a",
-      "artifact": "../forward/0023-native-curriculum-manifest.sql",
+      "artifact": "../forward/0024-native-curriculum-manifest.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0023-native-curriculum-manifest and recorded its artifact checksum",
-      "skippedMessage": "skipped 0023-native-curriculum-manifest; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0024-native-curriculum-manifest and recorded its artifact checksum",
+      "skippedMessage": "skipped 0024-native-curriculum-manifest; recorded checksum matches the forward artifact"
     }
   ]
 }

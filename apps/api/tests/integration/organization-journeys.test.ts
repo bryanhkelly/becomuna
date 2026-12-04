@@ -2314,13 +2314,16 @@ void test(
         );
         assert.equal(nativeRegistration.response.status, 200);
         await signIn('permanent-learner', harbor);
-        const nativeEnrollment = await client.POST('/api/v1/class-enrollments', {
-          body: {
-            ...enrollmentBody,
-            classId: nativeClassId,
-            idempotencyKey: 'ecosystem-native-enroll',
+        const nativeEnrollment = await client.POST(
+          '/api/v1/class-enrollments',
+          {
+            body: {
+              ...enrollmentBody,
+              classId: nativeClassId,
+              idempotencyKey: 'ecosystem-native-enroll',
+            },
           },
-        });
+        );
         assert.equal(nativeEnrollment.response.status, 200);
         const nativeEnrollmentId = text(
           nativeEnrollment.data,
@@ -2475,9 +2478,12 @@ void test(
             },
           );
           assert.equal(completedActivity.response.status, 201);
-          const end = await client.POST('/api/v1/study-sessions/{studyId}/end', {
-            params: { path: { studyId } },
-          });
+          const end = await client.POST(
+            '/api/v1/study-sessions/{studyId}/end',
+            {
+              params: { path: { studyId } },
+            },
+          );
           assert.equal(end.response.status, 200);
           const progress = await client.GET(
             '/api/v1/classes/{classId}/learning-progress',

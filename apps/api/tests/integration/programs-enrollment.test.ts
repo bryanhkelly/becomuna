@@ -1504,7 +1504,10 @@ void test(
         '/api/v1/classes/{classId}/curriculum-adoptions',
         {
           params: nativeAdoptionParams,
-          body: { ...nativeAdoptionBody, idempotencyKey: 'ws02-native-retired' },
+          body: {
+            ...nativeAdoptionBody,
+            idempotencyKey: 'ws02-native-retired',
+          },
         },
       );
       assert.equal(withdrawnNative.response.status, 422);
