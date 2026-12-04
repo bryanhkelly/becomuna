@@ -3082,6 +3082,121 @@
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
       "security": "Owner and resource scope; deny by default; no implicit relationship access"
     },
+    "asset_derivatives": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Immutable private thumbnail derivative lineage tied to scan-cleared canonical assets",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "source_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "derivative_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "source_sha256",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "derivative_sha256",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "processor",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "maximum_dimension",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "width",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "height",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "derivative_asset_id"
+        ],
+        [
+          "source_asset_id",
+          "source_sha256",
+          "processor",
+          "maximum_dimension"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "asset_derivatives_source_digest_check",
+          "kind": "check",
+          "expression": "source_sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        {
+          "name": "asset_derivatives_derivative_digest_check",
+          "kind": "check",
+          "expression": "derivative_sha256 ~ '^[0-9a-f]{64}$'"
+        },
+        {
+          "name": "asset_derivatives_processor_check",
+          "kind": "check",
+          "expression": "processor='ffmpeg-thumbnail-v1'"
+        },
+        {
+          "name": "asset_derivatives_dimension_check",
+          "kind": "check",
+          "expression": "maximum_dimension BETWEEN 32 AND 1024"
+        },
+        {
+          "name": "asset_derivatives_width_check",
+          "kind": "check",
+          "expression": "width>0 AND width<=maximum_dimension"
+        },
+        {
+          "name": "asset_derivatives_height_check",
+          "kind": "check",
+          "expression": "height>0 AND height<=maximum_dimension"
+        },
+        {
+          "name": "asset_derivatives_distinct_assets_check",
+          "kind": "check",
+          "expression": "source_asset_id<>derivative_asset_id"
+        }
+      ],
+      "constraints": [
+        "Existing activated upload intents must pin matching owner, operation, purpose, digests, media type and clearance; lineage does not authorize publication."
+      ],
+      "index_candidates": [],
+      "verbs": "Record verified lineage only; no direct application writes or delivery grants.",
+      "history": "Immutable evidence; later retention policy requires separate authorized disposition.",
+      "security": "RLS enabled with no direct app/runtime privileges; no public access."
+    },
     "activity_assets": {
       "domain": "02 Distribution and curriculum",
       "meaning": "Resources attached to activity",
@@ -16189,7 +16304,8 @@
         }
       ],
       "constraints": [
-        "valid_to > valid_from when both non-null."
+        "valid_to > valid_from when both non-null.",
+        "Same site and area must not overlap; adjacent intervals and independent geographic layers are permitted. No fabricated legacy boundary pin."
       ],
       "index_candidates": [
         "site_id",
@@ -16210,6 +16326,31 @@
           "target_columns": [
             "area_id",
             "id"
+          ]
+        },
+        {
+          "name": "site_geo_assignment_interval_order",
+          "kind": "check",
+          "expression": "valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "site_geo_assignment_no_overlap",
+          "kind": "exclusion",
+          "method": "gist",
+          "requires_extension": "btree_gist",
+          "elements": [
+            {
+              "expression": "site_id",
+              "operator": "="
+            },
+            {
+              "expression": "area_id",
+              "operator": "="
+            },
+            {
+              "expression": "tstzrange(valid_from, valid_to, '[)')",
+              "operator": "&&"
+            }
           ]
         }
       ]

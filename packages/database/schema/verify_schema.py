@@ -80,6 +80,7 @@ PROTECTED = {
     "verified_learning_time",
 }
 EXPECTED_TRIGGERS = {
+    ("asset_derivatives", "asset_derivatives_guard"),
     ("activity_assets", "file_private_activity_asset"),
     ("asset_rights_grants", "file_private_rights_grant"),
     ("assets", "file_private_key_guard"),
@@ -386,6 +387,8 @@ WHERE extname = 'btree_gist';
     rls_on = {name for name, (rls, force) in tables.items() if rls in {"t", "true"} and force in {"t", "true"}}
     if rls_on != PROTECTED:
         raise SystemExit(f"row-level security mismatch enabled={sorted(rls_on)} expected={sorted(PROTECTED)}")
+    if tables.get("asset_derivatives") not in {("true", "false"), ("t", "f")}:
+        raise SystemExit("asset derivatives must remain private with RLS enabled")
     forced_off = sorted(
         name for name, (rls, force) in tables.items()
         if name in PROTECTED and force not in {"t", "true"}
@@ -482,8 +485,22 @@ WHERE extname = 'btree_gist';
         for candidate in table.get("index_candidates") or []:
             if candidate != pk:
                 expected_plain.append(signature(f"on {name} {candidate}"))
+    # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
+    expected_search_indexes = {
+        "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",
+        "CREATE INDEX shared_search_operation_name_idx ON public.operations USING gin (to_tsvector('simple'::regconfig, name))",
+        "CREATE INDEX shared_search_person_name_idx ON public.persons USING gin (to_tsvector('simple'::regconfig, ((((given_name || ' '::text) || family_name) || ' '::text) || COALESCE(preferred_name, ''::text))))",
+        "CREATE INDEX shared_search_program_title_idx ON public.programs USING gin (to_tsvector('simple'::regconfig, title))",
+        "CREATE INDEX shared_search_site_name_idx ON public.sites USING gin (to_tsvector('simple'::regconfig, name))",
+        "CREATE INDEX shared_search_tag_label_idx ON public.tags USING gin (to_tsvector('simple'::regconfig, label))",
+    }
+    got_search_indexes = {definition for definition in plain_indexes if " USING gin " in definition}
+    if got_search_indexes != expected_search_indexes:
+        raise SystemExit(f"search index mismatch: {got_search_indexes}")
     got_plain = []
     for definition in plain_indexes:
+        if definition in expected_search_indexes:
+            continue
         match = re.search(r"on\s+(?:public\.)?\"?([a-z0-9_]+)\"?\s+using btree\s+\(([^)]+)\)", definition, re.I)
         if not match:
             raise SystemExit(f"unparsed index: {definition}")
