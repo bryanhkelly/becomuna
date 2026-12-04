@@ -118,7 +118,9 @@ if (
   !first.includes('applied 0012-communications') ||
   !first.includes('applied 0013-ws05-conference-lifecycle') ||
   !first.includes('applied 0014-instruction-delivery') ||
-  !first.includes('applied 0015-ws06-launch')
+  !first.includes('applied 0015-ws06-launch') ||
+  !first.includes('applied 0016-phase02-closure') ||
+  !first.includes('applied 0017-claim-consent-bind')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -138,7 +140,9 @@ if (
   !second.includes('skipped 0012-communications') ||
   !second.includes('skipped 0013-ws05-conference-lifecycle') ||
   !second.includes('skipped 0014-instruction-delivery') ||
-  !second.includes('skipped 0015-ws06-launch')
+  !second.includes('skipped 0015-ws06-launch') ||
+  !second.includes('skipped 0016-phase02-closure') ||
+  !second.includes('skipped 0017-claim-consent-bind')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -192,7 +196,9 @@ if (
   !upgrade.includes('applied 0012-communications') ||
   !upgrade.includes('applied 0013-ws05-conference-lifecycle') ||
   !upgrade.includes('applied 0014-instruction-delivery') ||
-  !upgrade.includes('applied 0015-ws06-launch')
+  !upgrade.includes('applied 0015-ws06-launch') ||
+  !upgrade.includes('applied 0016-phase02-closure') ||
+  !upgrade.includes('applied 0017-claim-consent-bind')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

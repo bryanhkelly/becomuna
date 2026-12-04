@@ -5,6 +5,7 @@ Baseline tag: `api-consolidated-v1.0` @ `32b8ba0f35638d15873e6452c528149a813ea95
 ## Implemented closure
 
 - Migration `0016-phase02-closure` (artifact SHA-256 `656d351b41d1118d0991dac64750d6307c62339a6c4b497af21f43f057a3ee83`).
+- Migration `0017-claim-consent-bind` (artifact SHA-256 `6a582266c5fbb24abb00729e5bdc2f19158e6b078dfa50d9e7e90bd160f5d1b4`) fixes `claim_reserved_seat` so enrollment consent binds under `#variable_conflict use_column` via `bound_consent_id` (0016 wrote `consent_id = consent_id`, a no-op).
 - Enrollment consent policy publish/accept; enroll and reserved-seat claim bind current consent when a window digest is set.
 - Funding opportunity → organization application → award/benefit → claim → disbursement.
 - Professional marketplace request → match → completion/earnings.
@@ -24,8 +25,8 @@ Baseline tag: `api-consolidated-v1.0` @ `32b8ba0f35638d15873e6452c528149a813ea95
 | `programs-enrollment.test.ts`                                                                  | pass                                                   |
 | `commerce-lifecycle.test.ts` (API-E2E-10)                                                      | pass                                                   |
 | `phase02-closure.test.ts` (consent/funding/marketplace/subscription/completion + SQL readback) | pass                                                   |
-| Isolated Neon `br-odd-paper-bezg6tnb` migrate through `0016`                                   | pass; ledger checksums match manifest                  |
-| Primary `becomuna_v1` apply of `0010`–`0016`                                                   | **unexecuted** — requires explicit owner authorization |
+| Isolated Neon `br-odd-paper-bezg6tnb` migrate through `0017`                                   | pass; ledger checksums match manifest; claim uses `bound_consent_id` |
+| Primary `becomuna_v1` apply of `0010`–`0017`                                                   | **unexecuted** — requires explicit owner authorization |
 
 ## Disposition
 

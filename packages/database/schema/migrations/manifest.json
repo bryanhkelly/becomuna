@@ -158,6 +158,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0016-phase02-closure and recorded its artifact checksum",
       "skippedMessage": "skipped 0016-phase02-closure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0017-claim-consent-bind",
+      "sql": "0017-claim-consent-bind.sql",
+      "modelSha256": "e1fbf76c431f205ad42ebe4805f15076ce6ac8776cbb48c905890f9b21c97365",
+      "schemaSha256": "6a582266c5fbb24abb00729e5bdc2f19158e6b078dfa50d9e7e90bd160f5d1b4",
+      "artifact": "../forward/0017-claim-consent-bind.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0017-claim-consent-bind and recorded its artifact checksum",
+      "skippedMessage": "skipped 0017-claim-consent-bind; recorded checksum matches the forward artifact"
     }
   ]
 }

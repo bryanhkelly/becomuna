@@ -23,7 +23,7 @@ entitlement and benefit projections.
 
 | ID            | Dependency                | Attempted                                    | Affected scope                     | Work continued               | Remaining                                  | Owner          |
 | ------------- | ------------------------- | -------------------------------------------- | ---------------------------------- | ---------------------------- | ------------------------------------------ | -------------- |
-| ws08-block-01 | WS-00 primary advancement | 0010–0016 isolated Neon + local verification | primary `becomuna_v1` apply        | disposable and isolated Neon | explicit owner authorization for primary   | owner/WS-00    |
+| ws08-block-01 | WS-00 primary advancement | 0010–0017 isolated Neon + local verification | primary `becomuna_v1` apply        | disposable and isolated Neon | explicit owner authorization for primary   | owner/WS-00    |
 | ws08-block-04 | Approved provider sandbox | synthetic persisted evidence only            | external webhook/payout acceptance | internal replay-safe ledger  | signature contract and sandbox credentials | external owner |
 
 Former subscription/license and marketplace seam blockers are closed for
@@ -32,7 +32,7 @@ internal durable processing; live money movement remains external.
 ## Environments
 
 - Local disposable PostgreSQL and CI PostgreSQL 18 remain the release gate.
-- Isolated Neon branch `br-odd-paper-bezg6tnb` holds `0010`–`0016` ledger rows.
+- Isolated Neon branch `br-odd-paper-bezg6tnb` holds `0010`–`0017` ledger rows (`0017` binds claim consent via `bound_consent_id`).
 - HTTP/SDK verification used the production Fastify, transaction, session and
   role boundaries with independent SQL readback (`API-E2E-10`, `phase02-closure`).
 - No real charge, refund, payout, recipient contact or production mutation was
