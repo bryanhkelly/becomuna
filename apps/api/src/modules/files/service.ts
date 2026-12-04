@@ -87,7 +87,7 @@ export function createFileUploadService(
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireOperationWorkspace(principal, operationId.toLowerCase());
+          requireOperationWorkspace(principal, operationId);
           const organizationId = principal.workspace.organizationId;
           if (!organizationId) {
             throw new ApiError(
@@ -135,9 +135,8 @@ export function createFileUploadService(
       if (row.state !== 'pending') {
         return { ...receipt(row), upload: null };
       }
-      const remaining = Math.floor(
-        (row.expires_at.getTime() - Date.now()) / 1000,
-      );
+      const remainingMs = row.expires_at.getTime() - Date.now();
+      const remaining = Math.floor(remainingMs / 1000);
       if (remaining < 1) {
         return { ...receipt(row), state: 'expired' as const, upload: null };
       }
@@ -223,13 +222,15 @@ export function createFileUploadService(
         throw new ApiError(503, 'unavailable', 'File scanning is unavailable.');
       }
       const declared = object(row);
-      const decision = await requireCleanObject(scanner, declared).catch(() => {
-        throw new ApiError(
-          422,
-          'invalid_precondition',
-          'File quarantine clearance is unavailable.',
-        );
-      });
+      const decision = await requireCleanObject(scanner, declared).catch(
+        () => {
+          throw new ApiError(
+            422,
+            'invalid_precondition',
+            'File quarantine clearance is unavailable.',
+          );
+        },
+      );
       return withPrincipal(
         database,
         credential,
@@ -296,10 +297,8 @@ export function createFileUploadService(
           const documentId =
             input.documentId?.toLowerCase() ??
             deterministicId(['uploaded-document', ...identity]);
-          const versionId = deterministicId([
-            'uploaded-document-version',
-            ...identity,
-          ]);
+          const versionParts = ['uploaded-document-version', ...identity];
+          const versionId = deterministicId(versionParts);
           const result = await sql.query<{
             document_id: string;
             version_id: string;
