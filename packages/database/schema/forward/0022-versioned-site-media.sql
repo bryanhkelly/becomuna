@@ -48,6 +48,8 @@ BEGIN
   PERFORM becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
   PERFORM becomuna_auth.require_site_media(actor,p_organization,p_operation,p_media);
   PERFORM pg_advisory_xact_lock(hashtextextended('site-media:brand:'||p_version::text,0));
+  -- Serialize with the legacy authoring command, including no-media callers.
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws06:brand:' || p_organization::text || ':' || p_name,0));
   SELECT EXISTS(SELECT 1 FROM brand_versions bv WHERE bv.id=p_version) INTO existed;
   SELECT * INTO STRICT result FROM becomuna_auth.ws06_publish_brand(
     p_session,p_digest,p_organization,p_brand,p_version,p_name,p_tokens,p_parent
@@ -79,6 +81,8 @@ BEGIN
   PERFORM becomuna_auth.ws06_launch_scope(p_organization,p_operation,p_site);
   PERFORM becomuna_auth.require_site_media(actor,p_organization,p_operation,p_media);
   PERFORM pg_advisory_xact_lock(hashtextextended('site-media:revision:'||p_revision_id::text,0));
+  -- The existing revision command serializes on its website row.
+  PERFORM 1 FROM websites w WHERE w.id=p_website FOR UPDATE;
   SELECT EXISTS(SELECT 1 FROM website_revisions r WHERE r.id=p_revision_id) INTO existed;
   SELECT * INTO STRICT result FROM becomuna_auth.ws06_create_website_revision(
     p_session,p_digest,p_organization,p_operation,p_site,p_website,
