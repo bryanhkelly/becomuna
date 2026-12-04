@@ -31867,7 +31867,7 @@ DECLARE v_current public.campaign_deliveries%ROWTYPE; v_started jsonb; v_prior j
   v_payload jsonb; v_retry_after timestamptz; v_first timestamptz;
 BEGIN
   IF p_state IS NULL OR p_state NOT IN ('accepted','rejected','unconfirmed')
-    OR p_retryable IS NULL OR (p_state='accepted' AND (p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}))
+    OR p_retryable IS NULL OR (p_state='accepted' AND (p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}$'))
     OR (p_state<>'accepted' AND p_reference IS NOT NULL) THEN
     RAISE EXCEPTION 'Invalid dispatch outcome' USING ERRCODE='22023';
   END IF;
@@ -31929,9 +31929,9 @@ DECLARE
   v_first timestamptz; v_owner uuid; v_address text;
   v_payload jsonb; v_next text;
 BEGIN
-  IF p_delivery IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}
-    OR p_event IS NULL OR p_event !~ '^[A-Za-z0-9_-]{1,128}
-    OR p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}
+  IF p_delivery IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}$'
+    OR p_event IS NULL OR p_event !~ '^[A-Za-z0-9_-]{1,128}$'
+    OR p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}$'
     OR p_occurred IS NULL OR NOT isfinite(p_occurred)
     OR p_occurred>clock_timestamp()+interval '5 minutes'
     OR p_state IS NULL OR p_state NOT IN ('accepted','sent','delivered','bounced','complained','failed','suppressed') THEN
@@ -32116,7 +32116,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.revoke_enrollment_consent(
 ) RETURNS TABLE (
   consent_id uuid, prior_consent_id uuid, subject_id uuid, decision text, is_current boolean
 )
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE
   actor_id uuid;
@@ -32181,7 +32181,7 @@ BEGIN
     now(), true, prior.id, NULL, prior.consent_scope_id
   );
   RETURN QUERY SELECT p_consent, prior.id, prior.subject_id, 'revoked'::text, true;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.revoke_enrollment_consent(uuid,text,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.revoke_enrollment_consent(uuid,text,uuid,uuid) TO becomuna_app;
 
