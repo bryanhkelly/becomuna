@@ -34,14 +34,10 @@ void test('calendar reconciliation never infers deletion from absence', () => {
     reconcileCalendarBinding(baseline, canonical, { kind: 'unknown' }),
     'unavailable',
   );
-  assert.equal(
-    reconcileCalendarBinding(baseline, canonical, observed),
-    'unchanged',
-  );
-  assert.equal(
-    reconcileCalendarBinding(baseline, newer, observed),
-    'propose_update',
-  );
+  const result = reconcileCalendarBinding(baseline, canonical, observed);
+  assert.equal(result, 'unchanged');
+  const update = reconcileCalendarBinding(baseline, newer, observed);
+  assert.equal(update, 'propose_update');
   assert.equal(
     reconcileCalendarBinding(
       baseline,
@@ -62,10 +58,8 @@ void test('calendar reconciliation preserves conflicts and identity', () => {
     reconcileCalendarBinding(baseline, canonical, tombstone),
     'review_remote',
   );
-  assert.equal(
-    reconcileCalendarBinding(baseline, newer, tombstone),
-    'conflict',
-  );
+  const conflict = reconcileCalendarBinding(baseline, newer, tombstone);
+  assert.equal(conflict, 'conflict');
   assert.equal(
     reconcileCalendarBinding(baseline, canonical, {
       ...observed,
@@ -73,10 +67,7 @@ void test('calendar reconciliation preserves conflicts and identity', () => {
     }),
     'blocked',
   );
-  assert.equal(
-    reconcileCalendarBinding(baseline, older, observed),
-    'blocked',
-  );
+  assert.equal(reconcileCalendarBinding(baseline, older, observed), 'blocked');
   assert.equal(
     reconcileCalendarBinding(baseline, canonical, {
       ...observed,

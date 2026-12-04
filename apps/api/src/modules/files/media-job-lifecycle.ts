@@ -20,11 +20,17 @@ export interface MediaJobSnapshot {
   leaseExpiresAt: number | null;
 }
 
+type MediaJobStep =
+  | 'start'
+  | 'verify'
+  | 'finish_verified'
+  | 'retry'
+  | 'fail'
+  | 'cancel';
+
 export type MediaJobAction =
   | { kind: 'claim' | 'renew'; leaseExpiresAt: number }
-  | {
-      kind: 'start' | 'verify' | 'finish_verified' | 'retry' | 'fail' | 'cancel';
-    };
+  | { kind: MediaJobStep };
 
 function active(state: MediaJobState): boolean {
   return ['leased', 'processing', 'verifying'].includes(state);
@@ -40,10 +46,15 @@ export function transitionMediaJob(
   now: number,
   maximumLeaseMs: number,
 ): MediaJobSnapshot | null {
+  const numbers = [
+    job.generation,
+    job.attempts,
+    job.maxAttempts,
+    now,
+    maximumLeaseMs,
+  ];
   if (
-    ![job.generation, job.attempts, job.maxAttempts, now, maximumLeaseMs].every(
-      Number.isSafeInteger,
-    ) ||
+    !numbers.every(Number.isSafeInteger) ||
     job.generation < 0 ||
     job.attempts < 0 ||
     job.attempts > job.maxAttempts ||
@@ -60,7 +71,7 @@ export function transitionMediaJob(
       'cancelled',
     ].includes(job.state) ||
     active(job.state) !== (job.leaseExpiresAt !== null) ||
-    (job.leaseExpiresAt !== null && !Number.isSafeInteger(job.leaseExpiresAt)) ||
+    !Number.isSafeInteger(job.leaseExpiresAt ?? 0) ||
     expectedGeneration !== job.generation ||
     ['succeeded', 'failed', 'cancelled'].includes(job.state)
   ) {
@@ -104,7 +115,8 @@ export function transitionMediaJob(
     case 'start':
       return job.state === 'leased' ? { ...job, state: 'processing' } : null;
     case 'verify':
-      return job.state === 'processing' ? { ...job, state: 'verifying' } : null;
+      if (job.state !== 'processing') return null;
+      return { ...job, state: 'verifying' };
     case 'finish_verified':
       return job.state === 'verifying' ? terminal('succeeded') : null;
     case 'retry':

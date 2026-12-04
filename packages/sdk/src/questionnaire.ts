@@ -2,8 +2,41 @@ import type { paths } from './generated/schema.js';
 
 type InvitationForm =
   paths['/api/v1/me/survey-invitations/{invitationId}/form']['get']['responses'][200]['content']['application/json'];
-type Question = InvitationForm['questions'][number];
-type Definition = Pick<InvitationForm, 'versionId' | 'questions' | 'branches'>;
+/** Renderer-neutral question contract. Business-domain adapters own the
+ * source definition, submission, identity, eligibility and scoring.
+ */
+export type QuestionnaireKind =
+  | 'text'
+  | 'number'
+  | 'rating'
+  | 'boolean'
+  | 'single_choice'
+  | 'multiple_choice';
+
+export interface QuestionnaireQuestion {
+  id: string;
+  key: string;
+  position: number;
+  prompt: string;
+  kind: QuestionnaireKind;
+  required: boolean;
+  configuration: Readonly<Record<string, unknown>>;
+}
+
+export interface QuestionnaireBranch {
+  id: string;
+  sourceId: string;
+  targetId: string;
+  predicate: { op: 'equals'; value: string | number | boolean };
+}
+
+export interface QuestionnaireDefinition {
+  versionId: string;
+  questions: readonly QuestionnaireQuestion[];
+  branches: readonly QuestionnaireBranch[];
+}
+
+type Question = QuestionnaireQuestion;
 
 export type QuestionnaireAnswer = string | number | boolean | string[];
 
@@ -91,15 +124,16 @@ function validAnswer(
   }
 }
 
-/** Presentation and draft validation for the pinned survey invitation contract.
+/** Presentation and draft validation for a pinned questionnaire definition.
  * Hidden draft values are discarded, never sent as answers. The database
  * remains authoritative for submission, consent and invitation eligibility.
  */
 export function projectQuestionnaire(
-  definition: Definition,
+  definition: Readonly<QuestionnaireDefinition>,
   draft: Readonly<Record<string, unknown>>,
 ): QuestionnaireProjection {
   if (
+    !definition.versionId.trim() ||
     definition.questions.length < 1 ||
     definition.questions.length > 100 ||
     definition.branches.length > 1000
@@ -110,16 +144,29 @@ export function projectQuestionnaire(
     (a, b) => a.position - b.position,
   );
   const positions = new Map(questions.map((q) => [q.id, q.position]));
+  const keys = new Set(questions.map((q) => q.key));
   if (
+    questions.some(
+      (q) =>
+        !q.id.trim() ||
+        !q.key.trim() ||
+        !q.prompt.trim() ||
+        !Number.isSafeInteger(q.position) ||
+        q.position < 0,
+    ) ||
+    keys.size !== questions.length ||
     positions.size !== questions.length ||
     new Set(positions.values()).size !== questions.length
   ) {
     throw new Error('Invalid questionnaire positions');
   }
+  const branchIds = new Set<string>();
   for (const branch of definition.branches) {
     const source = positions.get(branch.sourceId);
     const target = positions.get(branch.targetId);
     if (
+      !branch.id.trim() ||
+      branchIds.has(branch.id) ||
       source === undefined ||
       target === undefined ||
       source >= target ||
@@ -127,6 +174,7 @@ export function projectQuestionnaire(
     ) {
       throw new Error('Invalid questionnaire branch');
     }
+    branchIds.add(branch.id);
   }
   const accepted = new Map<string, QuestionnaireAnswer>();
   const fields: QuestionnaireField[] = [];
