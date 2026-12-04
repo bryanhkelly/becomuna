@@ -45,7 +45,7 @@ export function escapeDocumentText(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-function renderTable(table: DocumentTable): string {
+function validateTable(table: DocumentTable): void {
   if (
     table.headers.length < 1 ||
     table.headers.length > 12 ||
@@ -54,16 +54,19 @@ function renderTable(table: DocumentTable): string {
   ) {
     throw new Error('Document table is invalid');
   }
+}
+
+function renderTable(table: DocumentTable): string {
   const header = table.headers
     .map((cell) => '<th scope="col">' + escapeDocumentText(cell) + '</th>')
     .join('');
   const rows = table.rows
-    .map(
-      (row) =>
-        '<tr>' +
-        row.map((cell) => '<td>' + escapeDocumentText(cell) + '</td>').join('') +
-        '</tr>',
-    )
+    .map((row) => {
+      const cells = row
+        .map((cell) => '<td>' + escapeDocumentText(cell) + '</td>')
+        .join('');
+      return '<tr>' + cells + '</tr>';
+    })
     .join('');
   return (
     '<table><thead><tr>' +
@@ -87,7 +90,7 @@ function embeddedFontStyle(font?: DocumentFont): string {
   return (
     '@font-face{font-family:DocumentBrand;src:url(data:font/woff2;base64,' +
     bytes.toString('base64') +
-    ") format('woff2');font-weight:normal;font-style:normal}"
+    ') format(woff2);font-weight:normal;font-style:normal}'
   );
 }
 
@@ -111,6 +114,17 @@ export function createHtmlDocumentRenderer(
         content.sections.some((section) => section.paragraphs.length > 100)
       ) {
         throw new Error('Document content is invalid');
+      }
+      let totalCells = 0;
+      for (const section of content.sections) {
+        if (section.table) {
+          validateTable(section.table);
+          const { rows, headers } = section.table;
+          totalCells += rows.length * headers.length;
+        }
+      }
+      if (totalCells > 10_000) {
+        throw new Error('Document has too many table cells');
       }
       const text = [
         content.title,
