@@ -31,6 +31,24 @@ export interface BookingRow extends QueryResultRow {
   ends_at: Date;
 }
 
+export interface SeriesRow extends QueryResultRow {
+  id: string;
+  operation_id: string;
+  organizer_id: string;
+  title: string;
+  state: string;
+  slot_count: string;
+}
+
+export interface NoteRow extends QueryResultRow {
+  id: string;
+  booking_id: string;
+  author_id: string;
+  body: string;
+  visibility: 'staff_private' | 'authorized_participants';
+  created_at: Date;
+}
+
 export function dependents(sql: Sql, limit: number, after: string | null) {
   return sql.query<DependentRow>(
     `SELECT authority_id AS id, person_id, given_name, family_name, valid_from, valid_to
@@ -91,5 +109,155 @@ export function cancel(
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.cancel_conference($1, $2, $3) AS id`,
     [input.sessionId, input.digest, input.bookingId],
+  );
+}
+
+export function createSeries(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    seriesId: string;
+    operationId: string;
+    title: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.create_conference_series($1, $2, $3, $4, $5) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.seriesId,
+      input.operationId,
+      input.title,
+    ],
+  );
+}
+
+export function publishSeries(
+  sql: Sql,
+  input: { sessionId: string; digest: string; seriesId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.publish_conference_series($1, $2, $3) AS id`,
+    [input.sessionId, input.digest, input.seriesId],
+  );
+}
+
+export function createSlot(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    seriesId: string;
+    slotId: string;
+    eventId: string;
+    calendarId: string;
+    title: string;
+    startsAt: string;
+    endsAt: string;
+    capacity: number;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.create_conference_slot(
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.seriesId,
+      input.slotId,
+      input.eventId,
+      input.calendarId,
+      input.title,
+      input.startsAt,
+      input.endsAt,
+      input.capacity,
+    ],
+  );
+}
+
+export function complete(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    bookingId: string;
+    noteId: string;
+    body: string;
+    visibility: 'staff_private' | 'authorized_participants';
+    outcome: 'held' | 'no_show';
+    followUpActionId: string | null;
+    followUpTitle: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.complete_conference_booking(
+       $1, $2, $3, $4, $5, $6, $7, $8, $9
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.bookingId,
+      input.noteId,
+      input.body,
+      input.visibility,
+      input.outcome,
+      input.followUpActionId,
+      input.followUpTitle,
+    ],
+  );
+}
+
+export function prepare(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    bookingId: string;
+    noteId: string;
+    body: string;
+    visibility: 'staff_private' | 'authorized_participants';
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.prepare_conference_booking(
+       $1, $2, $3, $4, $5, $6
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.bookingId,
+      input.noteId,
+      input.body,
+      input.visibility,
+    ],
+  );
+}
+
+export function series(
+  sql: Sql,
+  operationId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SeriesRow>(
+    `SELECT series_id AS id, operation_id, organizer_id, title, state, slot_count
+     FROM becomuna_auth.organizer_conference_series($1, $2, $3)`,
+    [operationId, limit, after],
+  );
+}
+
+export function notes(
+  sql: Sql,
+  bookingId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<NoteRow>(
+    `SELECT note_id AS id, booking_id, author_id, body, visibility, created_at
+     FROM becomuna_auth.conference_booking_notes($1, $2, $3)`,
+    [bookingId, limit, after],
   );
 }

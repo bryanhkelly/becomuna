@@ -46,18 +46,16 @@ const invitationParams = {
     invitationId: uuidSchema,
   },
 } as const;
-const stateOutcome = (
-  idName: string,
-  states: readonly string[],
-) => ({
-  type: 'object',
-  additionalProperties: false,
-  required: [idName, 'state'],
-  properties: {
-    [idName]: uuidSchema,
-    state: { type: 'string', enum: states },
-  },
-}) as const;
+const stateOutcome = (idName: string, states: readonly string[]) =>
+  ({
+    type: 'object',
+    additionalProperties: false,
+    required: [idName, 'state'],
+    properties: {
+      [idName]: uuidSchema,
+      state: { type: 'string', enum: states },
+    },
+  }) as const;
 const draftOutcome = {
   type: 'object',
   additionalProperties: false,
@@ -102,7 +100,6 @@ const recipientBody = {
     expiresAt: { type: 'string', format: 'date-time' },
   },
 } as const;
-
 
 const invitedFormSchema = {
   type: 'object',
@@ -610,5 +607,4 @@ export function registerSurveyRoutes(
         (request.params as { invitationId: string }).invitationId,
       ),
   );
-
 }

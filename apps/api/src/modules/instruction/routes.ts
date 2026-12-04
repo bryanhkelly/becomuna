@@ -163,9 +163,23 @@ export function registerInstructionRoutes(
         },
         body: attendanceBody,
         response: {
-          200: { type: 'object', additionalProperties: false, required: ['participantId', 'revisionId', 'state'], properties: { participantId: uuidSchema, revisionId: uuidSchema, state: { type: 'string' } } },
-          400: errorSchema, 401: errorSchema, 403: errorSchema,
-          404: errorSchema, 409: errorSchema, 422: errorSchema, 503: errorSchema,
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['participantId', 'revisionId', 'state'],
+            properties: {
+              participantId: uuidSchema,
+              revisionId: uuidSchema,
+              state: { type: 'string' },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
         },
       },
     },
@@ -174,7 +188,11 @@ export function registerInstructionRoutes(
       return service.recordAttendance(
         bearerCredential(request.headers.authorization),
         params.participantId,
-        request.body as { revisionId: string; expectedHead?: string | null; state: string },
+        request.body as {
+          revisionId: string;
+          expectedHead?: string | null;
+          state: string;
+        },
       );
     },
   );
@@ -186,11 +204,32 @@ export function registerInstructionRoutes(
         operationId: 'checkInRoomPresence',
         tags: ['Instruction'],
         security: [{ bearerAuth: [] }],
-        params: { type: 'object', additionalProperties: false, required: ['blockId'], properties: { blockId: uuidSchema } },
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['blockId'],
+          properties: { blockId: uuidSchema },
+        },
         body: presenceBody,
         response: {
-          200: { type: 'object', additionalProperties: false, required: ['presenceId', 'blockId', 'enrollmentId', 'state'], properties: { presenceId: uuidSchema, blockId: uuidSchema, enrollmentId: uuidSchema, state: { type: 'string', enum: ['present'] } } },
-          400: errorSchema, 401: errorSchema, 403: errorSchema, 404: errorSchema, 409: errorSchema, 422: errorSchema, 503: errorSchema,
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['presenceId', 'blockId', 'enrollmentId', 'state'],
+            properties: {
+              presenceId: uuidSchema,
+              blockId: uuidSchema,
+              enrollmentId: uuidSchema,
+              state: { type: 'string', enum: ['present'] },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
         },
       },
     },
@@ -212,11 +251,30 @@ export function registerInstructionRoutes(
         operationId: 'checkOutRoomPresence',
         tags: ['Instruction'],
         security: [{ bearerAuth: [] }],
-        params: { type: 'object', additionalProperties: false, required: ['blockId'], properties: { blockId: uuidSchema } },
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['blockId'],
+          properties: { blockId: uuidSchema },
+        },
         body: presenceBody,
         response: {
-          200: { type: 'object', additionalProperties: false, required: ['presenceId', 'blockId', 'enrollmentId', 'state'], properties: { presenceId: uuidSchema, blockId: uuidSchema, enrollmentId: uuidSchema, state: { type: 'string', enum: ['departed'] } } },
-          400: errorSchema, 401: errorSchema, 403: errorSchema, 404: errorSchema, 422: errorSchema,
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['presenceId', 'blockId', 'enrollmentId', 'state'],
+            properties: {
+              presenceId: uuidSchema,
+              blockId: uuidSchema,
+              enrollmentId: uuidSchema,
+              state: { type: 'string', enum: ['departed'] },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          422: errorSchema,
         },
       },
     },
@@ -238,7 +296,12 @@ export function registerInstructionRoutes(
         tags: ['Instruction'],
         security: [{ bearerAuth: [] }],
         querystring: pageQuerySchema,
-        response: { 200: collection, 400: errorSchema, 401: errorSchema, 403: errorSchema },
+        response: {
+          200: collection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
       },
     },
     async (request) =>
@@ -346,7 +409,11 @@ export function registerInstructionDeliveryRoutes(
     },
     async (request) => {
       const { occurrenceId } = request.params as { occurrenceId: string };
-      const body = request.body as { runId: string; eventId: string; requestId: string };
+      const body = request.body as {
+        runId: string;
+        eventId: string;
+        requestId: string;
+      };
       return service.finishDelivery(
         bearerCredential(request.headers.authorization),
         occurrenceId,
@@ -371,7 +438,14 @@ export function registerInstructionDeliveryRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['outgoingId', 'incomingId', 'newPrimaryId', 'eventId', 'requestId', 'reason'],
+          required: [
+            'outgoingId',
+            'incomingId',
+            'newPrimaryId',
+            'eventId',
+            'requestId',
+            'reason',
+          ],
           properties: {
             outgoingId: uuidSchema,
             incomingId: uuidSchema,
@@ -386,7 +460,10 @@ export function registerInstructionDeliveryRoutes(
             type: 'object',
             additionalProperties: false,
             required: ['primaryAssignmentId', 'blockId'],
-            properties: { primaryAssignmentId: uuidSchema, blockId: uuidSchema },
+            properties: {
+              primaryAssignmentId: uuidSchema,
+              blockId: uuidSchema,
+            },
           },
           400: errorSchema,
           401: errorSchema,
@@ -400,7 +477,14 @@ export function registerInstructionDeliveryRoutes(
     },
     async (request) => {
       const { blockId } = request.params as { blockId: string };
-      const body = request.body as { outgoingId: string; incomingId: string; newPrimaryId: string; eventId: string; requestId: string; reason: string };
+      const body = request.body as {
+        outgoingId: string;
+        incomingId: string;
+        newPrimaryId: string;
+        eventId: string;
+        requestId: string;
+        reason: string;
+      };
       return service.acceptHandoff(
         bearerCredential(request.headers.authorization),
         blockId,
@@ -428,7 +512,17 @@ export function registerInstructionDeliveryRoutes(
           properties: {
             personId: uuidSchema,
             assignmentId: uuidSchema,
-            role: { type: 'string', enum: ['teacher', 'instructor', 'facilitator', 'tutor', 'assistant', 'grader'] },
+            role: {
+              type: 'string',
+              enum: [
+                'teacher',
+                'instructor',
+                'facilitator',
+                'tutor',
+                'assistant',
+                'grader',
+              ],
+            },
             validFrom: { type: 'string', format: 'date-time' },
             validTo: { type: 'string', format: 'date-time', nullable: true },
           },
@@ -455,7 +549,13 @@ export function registerInstructionDeliveryRoutes(
       return service.assignClassStaff(
         bearerCredential(request.headers.authorization),
         classId,
-        request.body as { personId: string; assignmentId: string; role: string; validFrom: string; validTo?: string | null },
+        request.body as {
+          personId: string;
+          assignmentId: string;
+          role: string;
+          validFrom: string;
+          validTo?: string | null;
+        },
       );
     },
   );
@@ -476,7 +576,14 @@ export function registerInstructionDeliveryRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['occurrenceId', 'eventId', 'calendarId', 'title', 'startsAt', 'endsAt'],
+          required: [
+            'occurrenceId',
+            'eventId',
+            'calendarId',
+            'title',
+            'startsAt',
+            'endsAt',
+          ],
           properties: {
             occurrenceId: uuidSchema,
             eventId: uuidSchema,
@@ -491,7 +598,11 @@ export function registerInstructionDeliveryRoutes(
             type: 'object',
             additionalProperties: false,
             required: ['occurrenceId', 'classId', 'eventId'],
-            properties: { occurrenceId: uuidSchema, classId: uuidSchema, eventId: uuidSchema },
+            properties: {
+              occurrenceId: uuidSchema,
+              classId: uuidSchema,
+              eventId: uuidSchema,
+            },
           },
           400: errorSchema,
           401: errorSchema,
@@ -508,7 +619,14 @@ export function registerInstructionDeliveryRoutes(
       return service.scheduleOccurrence(
         bearerCredential(request.headers.authorization),
         classId,
-        request.body as { occurrenceId: string; eventId: string; calendarId: string; title: string; startsAt: string; endsAt: string },
+        request.body as {
+          occurrenceId: string;
+          eventId: string;
+          calendarId: string;
+          title: string;
+          startsAt: string;
+          endsAt: string;
+        },
       );
     },
   );
@@ -540,7 +658,11 @@ export function registerInstructionDeliveryRoutes(
             type: 'object',
             additionalProperties: false,
             required: ['reservationId', 'occurrenceId', 'spaceId'],
-            properties: { reservationId: uuidSchema, occurrenceId: uuidSchema, spaceId: uuidSchema },
+            properties: {
+              reservationId: uuidSchema,
+              occurrenceId: uuidSchema,
+              spaceId: uuidSchema,
+            },
           },
           400: errorSchema,
           401: errorSchema,
@@ -610,7 +732,12 @@ export function registerInstructionDeliveryRoutes(
       return service.changeOccurrence(
         bearerCredential(request.headers.authorization),
         occurrenceId,
-        request.body as { expectedStart: string; expectedEnd: string; startsAt: string; endsAt: string },
+        request.body as {
+          expectedStart: string;
+          expectedEnd: string;
+          startsAt: string;
+          endsAt: string;
+        },
         false,
       );
     },

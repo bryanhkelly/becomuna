@@ -25,6 +25,8 @@ import { registerOrganizationRoutes } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
+import { registerSisRoutes } from './modules/sis/routes.js';
+import { registerWorkspaceRoutes } from './modules/workspaces/routes.js';
 
 const healthResponseSchema = {
   type: 'object',
@@ -169,6 +171,15 @@ export async function createApp(
           description: 'Assignments, submissions and released grades',
         },
         { name: 'Conferences', description: 'Authorized conference booking' },
+        {
+          name: 'SIS',
+          description: 'Institutional student, attendance and academic records',
+        },
+        {
+          name: 'Workspaces',
+          description:
+            'Composed persona workspaces and audience-scoped dashboard content',
+        },
         { name: 'Commerce', description: 'Scoped invoice reads' },
         {
           name: 'Programs',
@@ -287,6 +298,8 @@ export async function createApp(
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerConferenceRoutes(app, database);
+  registerSisRoutes(app, database);
+  registerWorkspaceRoutes(app, database);
   registerCommerceRoutes(app, database);
   registerProgramsRoutes(app, database);
 

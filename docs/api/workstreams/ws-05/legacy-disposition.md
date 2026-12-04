@@ -1,0 +1,20 @@
+# WS-05 legacy disposition
+
+Sources inspected: CAN OS pre-OpenAPI
+`cfd7346d5ab1e11a6f2714f52e4a227874dce862` and final reference
+`e8a513cded5e3140551f92e2ef464444b49f3324`.
+
+| Legacy path/symbol and revision                                                                         | Retained behavior                                                                         | Disposition in Becomuna                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/modules/conferences/conference-service.ts` at both revisions                                       | Guardian eligibility recheck, bookable windows, replacement/cancel and teacher completion | **Reimplement** on common Class/enrollment records and canonical `conference_*` tables; atomic replacement and actor-bound idempotency are stronger database invariants |
+| `src/components/teacher/TeacherConferencePanel.tsx` at e8a513c                                          | Publish office hours, held/no-show, private/family note, reminder and follow-up action    | **Reimplement API behavior** as series/slot, completion, `completeConference` outcomes and canonical support action. Brentwood owns the panel                           |
+| `src/domain/guardian-conference-eligibility.ts` at e8a513c                                              | Discover only eligible dependents                                                         | **Replace** with `listDependents` plus guardian-authority and active operation enrollment checks in `available_conference_slots`                                        |
+| `apps/api/src/role-workspaces.controller.ts` at e8a513c                                                 | Role-specific queue/controller surface                                                    | **Consolidate** into authorized owner-projection composition; no duplicated persona persistence                                                                         |
+| `src/routes/admissions.index.tsx` at e8a513c                                                            | Admissions to activation, placement and academic/student handoff                          | **Reimplement without screens**. WS-02 retains application/offer/enrollment; WS-05 owns student record, term/year and placement                                         |
+| `docs/product/classroom-connect-phase-2-pilot.md` at e8a513c                                            | Classroom Connect preparation, conference outcome, reminders and follow-up                | **Retained through conference preparation/notes, held/no-show, WS-07 intent, and support action**; browser delivery remains a later application task                    |
+| `src/routes/guardian.experiences.tsx` / student experience consumers at e8a513c                         | Guardian/learner dashboard schedule, progress and conference discovery                    | **Consolidate** into `getMyWorkspace` and owner APIs; no copied screen data source                                                                                      |
+| `docs/archive/2026-11-fullflow/legacy-specifications/school-launch-studio-site-workspace.md` at e8a513c | Registrar/admission and site-leader workspace queues                                      | **Reimplement typed projections**. Site publication remains WS-06 and banner rotation remains Brentwood                                                                 |
+
+The legacy Section/Class Version split is retired. The old browser/database
+calls, direct component data access, FullFlow compatibility paths and fake
+provider receipts are not retained.

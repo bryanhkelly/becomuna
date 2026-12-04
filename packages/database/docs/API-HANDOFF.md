@@ -50,6 +50,13 @@ receive table grants or `BYPASSRLS`.
 | Save assessment response | `becomuna_auth.save_assessment_response` | learner attempt | response/revision |
 | Submit fixed assessment | `becomuna_auth.submit_fixed_assessment` | learner attempt | attempt |
 | Issue transcript | `becomuna_auth.issue_transcript` | registrar academic-record authority | issuance/prior |
+| Create/publish conference series and slots | `becomuna_auth.create_conference_series`, `publish_conference_series`, `create_conference_slot` | verified teacher `write_conference` on the operation | actor + idempotency key and exact payload |
+| Prepare/complete conference | `becomuna_auth.prepare_conference_booking`, `complete_conference_booking` | organizer; held/no-show state and note visibility | booking/note; support action optional |
+| Record formal student/placement | `becomuna_auth.create_academic_student`, `place_academic_student` | registrar institutional operation | actor + key and exact payload |
+| Record/correct daily attendance | `becomuna_auth.record_daily_attendance_decision` | `write_attendance`; cited WS-03 presence | attendance/prior/evidence |
+| Adopt grade and award credit | `becomuna_auth.adopt_official_grade`, `award_academic_credit` | separate `issue_academic_record` decisions | grade/credit IDs |
+| Record restricted student evidence | custody, health, support and safeguarding commands | purpose-specific permissions and active operation relationship | resource ID + exact payload |
+| Record pickup | `becomuna_auth.record_pickup_decision` | facilitator `write_presence` | pickup ID; active custody always denies |
 
 Organization and access commands, added by `0004-identity-organizations`:
 
@@ -81,6 +88,13 @@ Current projections:
 `my_benefit_balance`, `my_teaching_classes`, `class_roster`, `my_conferences`,
 `my_dependents`, `my_supervision`, `my_invoices`, `my_entitlements`, and
 `becomuna_auth.invoice_balance`.
+
+WS-05 adds `organizer_conference_series`, `conference_booking_notes`,
+`my_academic_students`, `my_daily_attendance`, `my_academic_transcripts`,
+`graduation_eligibility`, `my_restricted_student_records`,
+`actor_workspace_items`, and `actor_dashboard_highlights`. Conference mutations
+also emit transactional outbox events that are materialized into WS-07
+notification intents in the same transaction.
 
 Programs projections: `visible_programs`, `visible_offerings`, `visible_deployments`,
 `deployment_detail`, `deployment_classes`, `class_registration`, `class_curriculum`, and

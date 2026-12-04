@@ -262,6 +262,28 @@ INSERT INTO role_permissions (id, role_id, permission_id) VALUES
   ('f1000000-0000-4000-8000-0000000000f8', 'f1000000-0000-4000-8000-0000000000f5', 'f1000000-0000-4000-8000-0000000000f4'),
   ('f1000000-0000-4000-8000-0000000000f9', 'f1000000-0000-4000-8000-0000000000f5', 'f1000000-0000-4000-8000-0000000000e5');
 
+INSERT INTO role_permissions(id,role_id,permission_id)
+SELECT md5('ws05-seed-role-permission:teacher:' || permission.code)::uuid,
+  role.id,permission.id
+FROM permissions permission
+JOIN roles role ON role.code='teacher'
+WHERE permission.code='write_conference'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO role_permissions(id,role_id,permission_id)
+SELECT md5('ws05-seed-role-permission:registrar:' || permission.code)::uuid,
+  role.id,permission.id
+FROM permissions permission
+JOIN roles role ON role.code='registrar'
+WHERE permission.code IN (
+  'write_conference','issue_academic_record','write_attendance',
+  'read_attendance','read_custody_status','write_safeguarding',
+  'read_academic_record',
+  'read_safeguarding','write_student_health','read_student_health',
+  'write_student_support','read_student_support'
+)
+ON CONFLICT DO NOTHING;
+
 INSERT INTO role_assignments (id, person_id, role_id, scope_id, valid_from) VALUES
   ('f1000000-0000-4000-8000-0000000000fa', 'f1000000-0000-4000-8000-000000000026', 'f1000000-0000-4000-8000-0000000000f5', 'f1000000-0000-4000-8000-000000000071', now() - interval '12 days'),
   ('f1000000-0000-4000-8000-0000000000fb', 'f1000000-0000-4000-8000-000000000024', 'f1000000-0000-4000-8000-0000000000f5', 'f1000000-0000-4000-8000-000000000072', now() - interval '12 days');

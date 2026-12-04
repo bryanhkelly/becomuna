@@ -112,7 +112,8 @@ if (
   !first.includes('applied 0006-programs-enrollment') ||
   !first.includes('applied 0007-programs-integrity') ||
   !first.includes('applied 0008-programs-contracts') ||
-  !first.includes('applied 0009-programs-permissions')
+  !first.includes('applied 0009-programs-permissions') ||
+  !first.includes('applied 0010-ws05-conference-lifecycle')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }

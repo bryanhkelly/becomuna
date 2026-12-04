@@ -38,7 +38,18 @@ const IDS = {
   ada: 'f1000000-0000-4000-8000-000000000020',
   grace: 'f1000000-0000-4000-8000-000000000021',
   ruth: 'f1000000-0000-4000-8000-000000000022',
+  milo: 'f1000000-0000-4000-8000-000000000023',
+  owen: 'f1000000-0000-4000-8000-000000000024',
+  sam: 'f1000000-0000-4000-8000-000000000026',
   assignment: 'f1000000-0000-4000-8000-000000000049',
+  harborOperation: 'f1000000-0000-4000-8000-000000000006',
+  fieldsOperation: 'f1000000-0000-4000-8000-000000000007',
+  fieldsDeployment: 'f1000000-0000-4000-8000-000000000011',
+  fieldsEnrollment: 'f1000000-0000-4000-8000-000000000034',
+  fieldsClassEnrollment: 'f1000000-0000-4000-8000-000000000037',
+  fieldsClass: 'f1000000-0000-4000-8000-000000000032',
+  harborCalendar: 'f1000000-0000-4000-8000-000000000040',
+  fieldsSite: 'f1000000-0000-4000-8000-000000000005',
   slotA: 'f1000000-0000-4000-8000-000000000051',
   slotB: 'f1000000-0000-4000-8000-000000000052',
   slotC: 'f1000000-0000-4000-8000-000000000053',
@@ -77,7 +88,7 @@ function psql(database: string, sql: string, file?: string): string {
     url.pathname = `/${database}`;
     return execFileSync('psql', [...prefix, '-d', url.toString(), ...command], {
       encoding: 'utf8',
-    });
+    }).replaceAll('\r\n', '\n');
   }
   return execFileSync(
     'sudo',
@@ -85,7 +96,7 @@ function psql(database: string, sql: string, file?: string): string {
     {
       encoding: 'utf8',
     },
-  );
+  ).replaceAll('\r\n', '\n');
 }
 
 function resetDatabase(): void {
@@ -260,7 +271,7 @@ void test(
       const created = await client.POST('/api/v1/auth/sessions', {
         body: { idToken: await sign(subject) },
       });
-      assert.equal(created.response.status, 201);
+      assert.equal(created.response.status, 201, JSON.stringify(created.error));
       const credential = created.data?.credential;
       assert.equal(typeof credential, 'string');
       credentials.replace(credential ?? '');
@@ -779,6 +790,21 @@ void test(
         );
         assert.equal(replayedBooking.response.status, 201);
         assert.equal(field(replayedBooking.data ?? {}, 'bookingId'), bookingId);
+        const changedBookingPayload = await client.POST(
+          '/api/v1/conference-bookings',
+          {
+            body: {
+              slotId: IDS.slotC,
+              learnerId: IDS.ada,
+              idempotencyKey: 'book-slot-a',
+            },
+          },
+        );
+        assert.equal(changedBookingPayload.response.status, 409);
+        assert.equal(
+          becomunaError(changedBookingPayload.error)?.code,
+          'conflict',
+        );
 
         const raced = await Promise.all([
           client.POST('/api/v1/conference-bookings', {
@@ -817,6 +843,51 @@ void test(
         );
         assert.equal(replaced.response.status, 200);
         const replacementId = field(replaced.data ?? {}, 'bookingId');
+        const replayedReplacement = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/replacement',
+          {
+            params: { path: { bookingId } },
+            body: {
+              slotId: IDS.slotC,
+              learnerId: IDS.ada,
+              idempotencyKey: 'replace-01',
+            },
+          },
+        );
+        assert.equal(replayedReplacement.response.status, 200);
+        assert.equal(
+          field(replayedReplacement.data ?? {}, 'bookingId'),
+          replacementId,
+        );
+        const changedReplacementPayload = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/replacement',
+          {
+            params: { path: { bookingId } },
+            body: {
+              slotId: IDS.slotB,
+              learnerId: IDS.ada,
+              idempotencyKey: 'replace-01',
+            },
+          },
+        );
+        assert.equal(changedReplacementPayload.response.status, 409);
+        const failedReplacement = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/replacement',
+          {
+            params: { path: { bookingId: replacementId } },
+            body: {
+              slotId: IDS.slotB,
+              learnerId: IDS.ada,
+              idempotencyKey: 'replace-full',
+            },
+          },
+        );
+        assert.equal(failedReplacement.response.status, 409);
+        const preservedReplacement = psql(
+          DATABASE,
+          `SELECT state FROM conference_bookings WHERE id = '${replacementId}'`,
+        ).trim();
+        assert.equal(preservedReplacement, 'booked');
         const cancelled = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/cancellation',
           { params: { path: { bookingId: replacementId } } },
@@ -827,6 +898,491 @@ void test(
           `SELECT state FROM conference_bookings WHERE id = '${replacementId}'`,
         ).trim();
         assert.equal(cancelledState, 'cancelled');
+        const bookingEvents = psql(
+          DATABASE,
+          `SELECT count(*) FROM domain_events
+           WHERE aggregate_type = 'conference_booking'
+             AND aggregate_id IN ('${bookingId}', '${replacementId}')
+             AND event_kind IN ('conference.booked', 'conference.cancelled')`,
+        ).trim();
+        assert.equal(Number(bookingEvents) >= 4, true);
+      });
+
+      await test('API-E2E-06 teacher conference lifecycle and restricted follow-up', async () => {
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        const created = await client.POST('/api/v1/conference-series', {
+          body: {
+            operationId: IDS.harborOperation,
+            title: 'Fall progress conferences',
+            idempotencyKey: 'create-progress-series',
+          },
+        });
+        assert.equal(created.response.status, 201);
+        const seriesId = field(created.data ?? {}, 'seriesId');
+        const startsAt = new Date(Date.now() + 86_400_000).toISOString();
+        const endsAt = new Date(Date.now() + 87_600_000).toISOString();
+        const slot = await client.POST(
+          '/api/v1/conference-series/{seriesId}/slots',
+          {
+            params: { path: { seriesId } },
+            body: {
+              calendarId: IDS.harborCalendar,
+              title: 'Progress conference',
+              startsAt,
+              endsAt,
+              capacity: 1,
+              idempotencyKey: 'create-progress-slot',
+            },
+          },
+        );
+        assert.equal(slot.response.status, 201);
+        const slotId = field(slot.data ?? {}, 'slotId');
+        const published = await client.POST(
+          '/api/v1/conference-series/{seriesId}/publication',
+          { params: { path: { seriesId } } },
+        );
+        assert.equal(published.response.status, 200);
+
+        await signIn('guardian-a');
+        const discovered = await client.GET('/api/v1/conference-slots', {
+          params: { query: { learnerId: IDS.ada } },
+        });
+        assert.equal(discovered.response.status, 200);
+        assert.equal(
+          discovered.data?.items.some((item) => field(item, 'id') === slotId),
+          true,
+        );
+        const booked = await client.POST('/api/v1/conference-bookings', {
+          body: {
+            slotId,
+            learnerId: IDS.ada,
+            idempotencyKey: 'book-created-series',
+          },
+        });
+        assert.equal(booked.response.status, 201);
+        const bookingId = field(booked.data ?? {}, 'bookingId');
+
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        const prepared = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/preparation',
+          {
+            params: { path: { bookingId } },
+            body: {
+              idempotencyKey: 'prepare-created-series',
+              body: 'Review writing samples and attendance evidence.',
+              visibility: 'staff_private',
+            },
+          },
+        );
+        assert.equal(prepared.response.status, 200);
+        const completed = await client.POST(
+          '/api/v1/conference-bookings/{bookingId}/completion',
+          {
+            params: { path: { bookingId } },
+            body: {
+              idempotencyKey: 'complete-created-series',
+              outcome: 'held',
+              note: 'Send the next-step learning plan to the guardian.',
+              visibility: 'authorized_participants',
+              followUp: { title: 'Review next writing steps' },
+            },
+          },
+        );
+        assert.equal(completed.response.status, 200);
+
+        await signIn('guardian-a');
+        const notes = await client.GET(
+          '/api/v1/conference-bookings/{bookingId}/notes',
+          { params: { path: { bookingId } } },
+        );
+        assert.equal(notes.response.status, 200);
+        assert.equal(notes.data?.items.length, 1);
+        assert.equal(
+          field(notes.data?.items[0] ?? {}, 'visibility'),
+          'authorized_participants',
+        );
+        const persisted = psql(
+          DATABASE,
+          `SELECT b.state, count(DISTINCT n.id), max(de.event_kind),
+                   count(DISTINCT intent.id)
+             FROM conference_bookings b
+             LEFT JOIN conference_notes n ON n.booking_id=b.id
+             LEFT JOIN domain_events de ON de.aggregate_id=b.id
+           LEFT JOIN notifications intent ON intent.payload->>'bookingId'=b.id::text
+             WHERE b.id='${bookingId}'
+             GROUP BY b.state`,
+        ).trim();
+        assert.match(persisted, /^completed\|2\|conference\.booked\|1$/);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM support_actions
+             WHERE action='Review next writing steps' AND state='pending'`,
+          ).trim(),
+          '1',
+        );
+      });
+
+      await test('API-E2E-07 and 15 formal SIS, restricted records and workspaces', async () => {
+        psql(
+          DATABASE,
+          `INSERT INTO capabilities(id,code,name) VALUES
+               ('f5000000-0000-4000-8000-000000000101','institutional_academic_record','Academic records')
+             ON CONFLICT (code) DO NOTHING;
+             INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
+             VALUES ('f5000000-0000-4000-8000-000000000102','${IDS.fieldsOperation}',
+               (SELECT id FROM capabilities WHERE code='institutional_academic_record'),
+               'institutional_academic_record',true)
+             ON CONFLICT (operation_id,capability_id) DO NOTHING;
+             INSERT INTO grading_policies(id,owner_id,name)
+             VALUES ('f5000000-0000-4000-8000-000000000103','f1000000-0000-4000-8000-000000000002','Letter policy')
+             ON CONFLICT DO NOTHING;
+             INSERT INTO grading_policy_versions(id,policy_id,revision,rules,state)
+             VALUES ('f5000000-0000-4000-8000-000000000104','f5000000-0000-4000-8000-000000000103',1,'{}','published')
+             ON CONFLICT DO NOTHING;
+             INSERT INTO class_grade_checkpoints(id,class_id,code,title,kind)
+             VALUES ('f5000000-0000-4000-8000-000000000105','${IDS.fieldsClass}','final','Final','final')
+             ON CONFLICT DO NOTHING;
+             INSERT INTO class_outcomes(
+               id,class_enrollment_id,kind,result,policy_version_id,actor_id,
+               decided_at,grade_checkpoint_id,class_id
+             ) VALUES (
+               'f5000000-0000-4000-8000-000000000106','${IDS.fieldsClassEnrollment}',
+               'grade','{"grade":"A"}','f5000000-0000-4000-8000-000000000104',
+               '${IDS.owen}',now(),'f5000000-0000-4000-8000-000000000105','${IDS.fieldsClass}'
+             ) ON CONFLICT DO NOTHING;
+             INSERT INTO calendars(id,operation_id,name,timezone)
+             VALUES ('f5000000-0000-4000-8000-000000000107','${IDS.fieldsOperation}','Fields school calendar','America/Los_Angeles')
+             ON CONFLICT DO NOTHING;
+             INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             VALUES ('f5000000-0000-4000-8000-000000000108','f5000000-0000-4000-8000-000000000107',
+               'School day','supervision',now()-interval '1 hour',now()+interval '1 hour','scheduled')
+             ON CONFLICT DO NOTHING;
+             INSERT INTO spaces(id,site_id,name,capacity,kind,status)
+             VALUES ('f5000000-0000-4000-8000-000000000109','${IDS.fieldsSite}','Learning room',30,'classroom','active')
+             ON CONFLICT DO NOTHING;
+             INSERT INTO supervision_blocks(id,operation_id,event_id,space_id)
+             VALUES ('f5000000-0000-4000-8000-00000000010a','${IDS.fieldsOperation}',
+               'f5000000-0000-4000-8000-000000000108','f5000000-0000-4000-8000-000000000109')
+             ON CONFLICT DO NOTHING;
+             INSERT INTO physical_presence(id,block_id,enrollment_id,person_id,recorded_by,arrived_at)
+             VALUES ('f5000000-0000-4000-8000-00000000010b','f5000000-0000-4000-8000-00000000010a',
+               '${IDS.fieldsEnrollment}','${IDS.milo}','${IDS.sam}',now()-interval '45 minutes')
+             ON CONFLICT DO NOTHING;`,
+        );
+
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const year = await client.POST('/api/v1/academic-years', {
+          body: {
+            operationId: IDS.fieldsOperation,
+            name: '2026-2027',
+            startsOn: '2026-08-15',
+            endsOn: '2027-06-15',
+            idempotencyKey: 'fields-year-2026',
+          },
+        });
+        assert.equal(year.response.status, 200);
+        const yearId = field(year.data ?? {}, 'academicYearId');
+        const term = await client.POST('/api/v1/academic-terms', {
+          body: {
+            academicYearId: yearId,
+            name: 'Fall 2026',
+            startsOn: '2026-08-15',
+            endsOn: '2026-12-18',
+            idempotencyKey: 'fields-term-fall',
+          },
+        });
+        assert.equal(term.response.status, 200);
+        const termId = field(term.data ?? {}, 'academicTermId');
+        const student = await client.POST('/api/v1/academic-students', {
+          body: {
+            operationId: IDS.fieldsOperation,
+            personId: IDS.milo,
+            studentNumber: 'FIELDS-2026-0001',
+            idempotencyKey: 'milo-student-record',
+          },
+        });
+        assert.equal(student.response.status, 200);
+        const studentRecordId = field(student.data ?? {}, 'studentRecordId');
+        const placement = await client.POST('/api/v1/academic-placements', {
+          body: {
+            studentRecordId,
+            enrollmentId: IDS.fieldsEnrollment,
+            academicYearId: yearId,
+            gradeLevel: '10',
+            validFrom: '2026-08-15T00:00:00Z',
+            idempotencyKey: 'milo-grade-10',
+          },
+        });
+        assert.equal(placement.response.status, 200);
+
+        const attendanceDate = psql(
+          DATABASE,
+          `SELECT arrived_at::date FROM physical_presence
+           WHERE id='f5000000-0000-4000-8000-00000000010b'`,
+        ).trim();
+        const attendance = await client.POST('/api/v1/daily-attendance', {
+          body: {
+            enrollmentId: IDS.fieldsEnrollment,
+            attendanceDate,
+            state: 'present',
+            presenceIds: ['f5000000-0000-4000-8000-00000000010b'],
+            idempotencyKey: 'milo-present-01',
+          },
+        });
+        assert.equal(attendance.response.status, 200);
+        const attendanceId = field(attendance.data ?? {}, 'attendanceId');
+        const correctedAttendance = await client.POST(
+          '/api/v1/daily-attendance',
+          {
+            body: {
+              enrollmentId: IDS.fieldsEnrollment,
+              attendanceDate,
+              state: 'late',
+              priorAttendanceId: attendanceId,
+              presenceIds: ['f5000000-0000-4000-8000-00000000010b'],
+              idempotencyKey: 'milo-late-correction',
+            },
+          },
+        );
+        assert.equal(
+          correctedAttendance.response.status,
+          200,
+          JSON.stringify(correctedAttendance.error),
+        );
+
+        const adopted = await client.POST('/api/v1/official-academic-grades', {
+          body: {
+            studentRecordId,
+            outcomeId: 'f5000000-0000-4000-8000-000000000106',
+            termId,
+            idempotencyKey: 'milo-final-grade-a',
+          },
+        });
+        assert.equal(adopted.response.status, 200);
+        const gradeId = field(adopted.data ?? {}, 'officialGradeId');
+        const credit = await client.POST('/api/v1/academic-credit-awards', {
+          body: {
+            officialGradeId: gradeId,
+            credits: '1',
+            subject: 'Composition',
+            idempotencyKey: 'milo-composition-credit',
+          },
+        });
+        assert.equal(credit.response.status, 200);
+        const creditAwardId = field(credit.data ?? {}, 'creditAwardId');
+        const transcript = await client.POST('/api/v1/academic-transcripts', {
+          body: {
+            studentRecordId,
+            operationId: IDS.fieldsOperation,
+            idempotencyKey: 'milo-transcript-1',
+          },
+        });
+        assert.equal(transcript.response.status, 200);
+        const issuanceId = field(transcript.data ?? {}, 'issuanceId');
+
+        psql(
+          DATABASE,
+          `UPDATE class_outcomes SET is_current=false
+               WHERE id='f5000000-0000-4000-8000-000000000106';
+           INSERT INTO class_outcomes(
+               id,class_enrollment_id,kind,result,policy_version_id,actor_id,
+               decided_at,supersedes_id,is_current,grade_checkpoint_id,class_id
+             ) VALUES (
+               'f5000000-0000-4000-8000-000000000110','${IDS.fieldsClassEnrollment}',
+               'grade','{"grade":"A-"}','f5000000-0000-4000-8000-000000000104',
+               '${IDS.owen}',now(),'f5000000-0000-4000-8000-000000000106',true,
+               'f5000000-0000-4000-8000-000000000105','${IDS.fieldsClass}'
+             );`,
+        );
+        const correctedGrade = await client.POST(
+          '/api/v1/official-academic-grades',
+          {
+            body: {
+              studentRecordId,
+              outcomeId: 'f5000000-0000-4000-8000-000000000110',
+              termId,
+              priorGradeId: gradeId,
+              idempotencyKey: 'milo-final-grade-a-minus',
+            },
+          },
+        );
+        assert.equal(correctedGrade.response.status, 200);
+        const transcriptCorrection = await client.POST(
+          '/api/v1/academic-transcripts',
+          {
+            body: {
+              studentRecordId,
+              operationId: IDS.fieldsOperation,
+              priorIssuanceId: issuanceId,
+              idempotencyKey: 'milo-transcript-2',
+            },
+          },
+        );
+        assert.equal(transcriptCorrection.response.status, 200);
+
+        psql(
+          DATABASE,
+          `INSERT INTO requirements(id,owner_id,code,title)
+             VALUES ('f5000000-0000-4000-8000-000000000111','f1000000-0000-4000-8000-000000000002',
+               'composition-credit','Composition credit');
+             INSERT INTO requirement_versions(id,requirement_id,revision,criteria,state)
+             VALUES ('f5000000-0000-4000-8000-000000000112','f5000000-0000-4000-8000-000000000111',1,'{}','published');
+             INSERT INTO graduation_requirements(id,operation_id,revision,state)
+             VALUES ('f5000000-0000-4000-8000-000000000113','${IDS.fieldsOperation}',1,'published');
+             INSERT INTO graduation_requirement_lines(id,graduation_requirement_id,requirement_version_id,required)
+             VALUES ('f5000000-0000-4000-8000-000000000114','f5000000-0000-4000-8000-000000000113',
+               'f5000000-0000-4000-8000-000000000112',true);
+             INSERT INTO academic_requirement_fulfillments(
+               id,student_record_id,requirement_set_id,requirement_key,credit_award_id,decided_by,decided_at
+             ) VALUES ('f5000000-0000-4000-8000-000000000115','${studentRecordId}',
+               'f5000000-0000-4000-8000-000000000113','composition-credit','${creditAwardId}',
+               '${IDS.owen}',now());`,
+        );
+        const eligibility = await client.GET('/api/v1/graduation-eligibility', {
+          params: {
+            query: {
+              studentRecordId,
+              requirementId: 'f5000000-0000-4000-8000-000000000113',
+            },
+          },
+        });
+        assert.equal(eligibility.response.status, 200);
+        assert.equal(eligibility.data?.['eligible'], true);
+        const graduation = await client.POST('/api/v1/graduation-decisions', {
+          body: {
+            studentRecordId,
+            requirementId: 'f5000000-0000-4000-8000-000000000113',
+            decision: 'approved',
+            idempotencyKey: 'milo-graduation-approved',
+          },
+        });
+        assert.equal(graduation.response.status, 200);
+
+        const sensitive = await client.POST(
+          '/api/v1/student-safeguarding-cases',
+          {
+            body: {
+              operationId: IDS.fieldsOperation,
+              personId: IDS.milo,
+              details: { category: 'restricted-integration-test' },
+              idempotencyKey: 'milo-safeguarding-case',
+            },
+          },
+        );
+        assert.equal(sensitive.response.status, 200);
+        const custody = await client.POST('/api/v1/student-custody-holds', {
+          body: {
+            operationId: IDS.fieldsOperation,
+            personId: IDS.milo,
+            reason: 'Restricted custody fixture',
+            validFrom: new Date(Date.now() - 60_000).toISOString(),
+            idempotencyKey: 'milo-custody-hold',
+          },
+        });
+        assert.equal(custody.response.status, 200);
+
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.fields;
+        const deniedSensitiveRead = await client.GET(
+          '/api/v1/restricted-student-records',
+          {
+            params: {
+              query: {
+                operationId: IDS.fieldsOperation,
+                personId: IDS.milo,
+              },
+            },
+          },
+        );
+        assert.equal(deniedSensitiveRead.response.status, 200);
+        const deniedRecords = deniedSensitiveRead.data?.['records'];
+        assert.equal(
+          Array.isArray(deniedRecords) ? deniedRecords.length : -1,
+          0,
+        );
+
+        const formalRead = psql(
+          DATABASE,
+          `SELECT
+              (SELECT count(*) FROM academic_record_issuances WHERE student_record_id='${studentRecordId}') AS issuances,
+              (SELECT count(*) FROM official_academic_grades WHERE student_record_id='${studentRecordId}') AS grades,
+              (SELECT count(*) FROM daily_attendance WHERE enrollment_id='${IDS.fieldsEnrollment}') AS attendance,
+              (SELECT count(*) FROM credit_awards WHERE student_record_id='${studentRecordId}') AS credits`,
+        ).trim();
+        assert.equal(formalRead, '2|2|2|1');
+
+        await signIn('learner-b');
+        const learnerWorkspace = await client.GET('/api/v1/workspaces/me');
+        assert.equal(learnerWorkspace.response.status, 200);
+        assert.equal(Boolean(learnerWorkspace.data?.['sections']), true);
+        await signIn('teacher-a');
+        workspaceOrganization = IDS.harbor;
+        const teacherWorkspace = await client.GET('/api/v1/workspaces/me');
+        assert.equal(teacherWorkspace.response.status, 200);
+        await signIn('guardian-a');
+        const guardianWorkspace = await client.GET('/api/v1/workspaces/me');
+        assert.equal(guardianWorkspace.response.status, 200);
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const registrarWorkspace = await client.GET('/api/v1/workspaces/me');
+        assert.equal(registrarWorkspace.response.status, 200);
+
+        psql(
+          DATABASE,
+          `INSERT INTO staff_assignments(
+               id,operation_id,person_id,role,valid_from,valid_to
+             ) VALUES (
+               'f5000000-0000-4000-8000-000000000120','${IDS.fieldsOperation}','${IDS.sam}',
+               'room_facilitator',now(),now()+interval '1 day'
+             ) ON CONFLICT DO NOTHING;
+             INSERT INTO supervision_staff(
+               id,block_id,person_id,role,staff_assignment_id,operation_id,
+               assigned_by,assigned_at
+             ) VALUES (
+               'f5000000-0000-4000-8000-000000000121','f5000000-0000-4000-8000-00000000010a',
+               '${IDS.sam}','primary','f5000000-0000-4000-8000-000000000120',
+               '${IDS.fieldsOperation}','${IDS.owen}',now()
+             ) ON CONFLICT DO NOTHING;
+             INSERT INTO role_assignments(
+               id,person_id,role_id,scope_id,valid_from
+             ) VALUES (
+               'f5000000-0000-4000-8000-000000000125','${IDS.sam}',
+               (SELECT id FROM roles WHERE code='room_facilitator'),
+               'f1000000-0000-4000-8000-000000000072',now()
+             ) ON CONFLICT DO NOTHING;
+             INSERT INTO notifications(id,person_id,kind,payload,state)
+             VALUES
+               ('f5000000-0000-4000-8000-000000000122','${IDS.ruth}','announcement',
+                '{"title":"Second","position":2,"effectiveFrom":"2020-01-01T00:00:00Z"}','unread'),
+               ('f5000000-0000-4000-8000-000000000123','${IDS.ruth}','announcement',
+                '{"title":"First","position":1,"effectiveFrom":"2020-01-01T00:00:00Z"}','unread'),
+               ('f5000000-0000-4000-8000-000000000124','${IDS.ruth}','announcement',
+                '{"title":"Future","position":0,"effectiveFrom":"2099-01-01T00:00:00Z"}','unread');`,
+        );
+        await signIn('staff-a');
+        workspaceOrganization = IDS.fields;
+        const pickup = await client.POST('/api/v1/pickup-decisions', {
+          body: {
+            presenceId: 'f5000000-0000-4000-8000-00000000010b',
+            collectorId: IDS.ruth,
+            idempotencyKey: 'milo-pickup-denied',
+          },
+        });
+        assert.equal(pickup.response.status, 200);
+        assert.equal(field(pickup.data ?? {}, 'decision'), 'denied');
+        const facilitatorWorkspace = await client.GET('/api/v1/workspaces/me');
+        assert.equal(facilitatorWorkspace.response.status, 200);
+        await signIn('guardian-a');
+        const highlights = await client.GET('/api/v1/dashboard-highlights');
+        assert.equal(highlights.response.status, 200);
+        assert.deepEqual(
+          highlights.data?.items.map((item) => field(item, 'title')),
+          ['First', 'Second'],
+        );
       });
 
       await test('REF-06 invoices, concealment, and pooled session isolation', async () => {
@@ -917,6 +1473,7 @@ void test(
         );
 
         await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
         const staffView = await client.GET(
           '/api/v1/organizations/{organizationId}/invoices',
           {
