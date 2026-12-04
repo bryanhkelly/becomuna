@@ -61,4 +61,56 @@ BEGIN
 END
 $$;
 
+-- Bootstrap directory references are prerequisites for role-scoped API access.
+-- Existing API-created references and ownership links are preserved.
+-- 10000001 and 10000002 are reserved for these deterministic seed links.
+INSERT INTO entity_refs(id,organization_id,kind)
+SELECT ('10000001' || substr(o.id::text,9))::uuid,o.id,'organization'
+FROM organizations o
+WHERE o.id::text LIKE '10000000-%'
+  AND NOT EXISTS (SELECT 1 FROM entity_refs r WHERE r.organization_id=o.id)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO entity_refs(id,operation_id,kind)
+SELECT ('10000001' || substr(o.id::text,9))::uuid,o.id,'operation'
+FROM operations o
+WHERE o.id::text LIKE '10000000-%'
+  AND NOT EXISTS (SELECT 1 FROM entity_refs r WHERE r.operation_id=o.id)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO entity_refs(id,site_id,kind)
+SELECT ('10000001' || substr(s.id::text,9))::uuid,s.id,'site'
+FROM sites s
+WHERE s.id::text LIKE '10000000-%'
+  AND NOT EXISTS (SELECT 1 FROM entity_refs r WHERE r.site_id=s.id)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO site_organizations(id,site_id,organization_id,role,valid_from)
+SELECT ('10000002' || substr(s.id::text,9))::uuid,s.id,s.owner_id,'owner',s.created_at
+FROM sites s
+WHERE s.id::text LIKE '10000000-%'
+  AND NOT EXISTS (
+    SELECT 1 FROM site_organizations l
+    WHERE l.site_id=s.id AND l.organization_id=s.owner_id
+      AND l.role='owner' AND l.valid_to IS NULL
+  )
+ON CONFLICT DO NOTHING;
+
+DO $
+BEGIN
+  IF (SELECT count(*) FROM organizations o JOIN entity_refs r ON r.organization_id=o.id
+      WHERE o.id::text LIKE '10000000-%' AND r.kind='organization') <> 10
+     OR (SELECT count(*) FROM operations o JOIN entity_refs r ON r.operation_id=o.id
+         WHERE o.id::text LIKE '10000000-%' AND r.kind='operation') <> 4
+     OR (SELECT count(*) FROM sites s JOIN entity_refs r ON r.site_id=s.id
+         WHERE s.id::text LIKE '10000000-%' AND r.kind='site') <> 4
+     OR (SELECT count(*) FROM sites s WHERE s.id::text LIKE '10000000-%'
+         AND EXISTS (SELECT 1 FROM site_organizations l WHERE l.site_id=s.id
+                     AND l.organization_id=s.owner_id AND l.role='owner'
+                     AND l.valid_to IS NULL)) <> 4 THEN
+    RAISE EXCEPTION 'synthetic ecosystem directory bootstrap verification failed';
+  END IF;
+END
+$;
+
 COMMIT;
