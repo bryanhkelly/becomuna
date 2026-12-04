@@ -67,7 +67,7 @@ function operationsById(): Map<string, Operation> {
   return operations;
 }
 
-/** Guard stable record envelopes, not intentionally flexible nested payloads. */
+/** Guard stable envelopes without restricting flexible nested payloads. */
 function closedRecord(value: unknown, fields: string, label: string) {
   const schema = schemaShape.parse(value);
   assert.equal(schema.type, 'object', label);
@@ -111,7 +111,11 @@ const alignedReceipts = [
     '200',
     'issuanceId studentRecordId kind supersedesId',
   ],
-  ['recordGraduationDecision', '200', 'graduationDecisionId decision isCurrent'],
+  [
+    'recordGraduationDecision',
+    '200',
+    'graduationDecisionId decision isCurrent',
+  ],
   ['recordStudentCustodyHold', '200', 'custodyHoldId state'],
   ['recordStudentHealthVisit', '200', 'healthVisitId state'],
   ['createStudentSupportPlan', '200', 'supportPlanId state'],
@@ -176,7 +180,7 @@ void test('aligned stable response envelopes remain explicit', () => {
   );
 });
 
-void test('commerce command keys preserve UUID and canonical text callers', () => {
+void test('commerce keys preserve UUID and canonical text callers', () => {
   const operations = operationsById();
   const ids = [
     'submitPersonalPurchase',
