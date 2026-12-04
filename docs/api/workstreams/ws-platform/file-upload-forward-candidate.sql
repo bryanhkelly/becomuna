@@ -388,3 +388,37 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.submit_assignment_with_files(uuid,text,uuid,uuid,uuid,jsonb,uuid[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.submit_assignment_with_files(uuid,text,uuid,uuid,uuid,jsonb,uuid[]) TO becomuna_app;
+
+-- Prevent new learner-owned evidence from becoming reusable catalog or
+-- website content through older organization-level association commands.
+-- Existing non-upload assets remain unchanged.
+CREATE FUNCTION becomuna_auth.reject_learner_asset_reuse()
+RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM file_upload_intents f
+    WHERE f.activated_asset_id=NEW.asset_id AND f.recipient_id IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'submission file cannot be reused as catalog content'
+      USING ERRCODE='insufficient_privilege';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reject_learner_asset_reuse() FROM PUBLIC, becomuna_app;
+
+CREATE TRIGGER file_private_activity_asset
+BEFORE INSERT OR UPDATE OF asset_id ON public.activity_assets
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.reject_learner_asset_reuse();
+CREATE TRIGGER file_private_rights_grant
+BEFORE INSERT OR UPDATE OF asset_id ON public.asset_rights_grants
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.reject_learner_asset_reuse();
+CREATE TRIGGER file_private_brand_asset
+BEFORE INSERT OR UPDATE OF asset_id ON public.brand_assets
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.reject_learner_asset_reuse();
+CREATE TRIGGER file_private_website_asset
+BEFORE INSERT OR UPDATE OF asset_id ON public.website_revision_assets
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.reject_learner_asset_reuse();
+CREATE TRIGGER file_private_document_asset
+BEFORE INSERT OR UPDATE OF asset_id ON public.document_versions
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.reject_learner_asset_reuse();
