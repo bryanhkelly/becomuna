@@ -93,7 +93,8 @@ export function createStripeProvider(
           response.status >= 500 || [408, 409, 429].includes(response.status);
         throw new PaymentProviderError(uncertain ? 'unconfirmed' : 'rejected');
       }
-      return (await response.json()) as unknown;
+      const value: unknown = await response.json();
+      return value;
     } catch (error) {
       if (error instanceof PaymentProviderError) throw error;
       throw new PaymentProviderError('unconfirmed');
