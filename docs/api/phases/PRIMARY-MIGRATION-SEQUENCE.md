@@ -1,8 +1,8 @@
 # Prepared primary migration sequence
 
-Primary `becomuna_v1` (`br-quiet-surf-bedh51zp`) is still through `0009-programs-permissions`. This file is the verified forward sequence for a later authorized apply. It is not authorization to apply it.
+Primary `becomuna_v1` (`br-quiet-surf-bedh51zp`) is ledger-verified through `0019-funding-index-alignment`. Owner-authorized application of `0010`–`0019` completed on December 4, 2026 at 04:25 AM Pacific. This file preserves the frozen forward sequence and its execution evidence.
 
-Apply with the existing runner only, on an explicit owner instruction, with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1` and `MIGRATION_DATABASE_URL` pointed at primary. Do not edit an artifact after it is recorded. Isolated branch `br-odd-paper-bezg6tnb` already has `0010` through `0019`.
+For future applies, use the existing runner on explicit owner instruction, with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1` and `MIGRATION_DATABASE_URL` pointed at the approved target. Do not edit an artifact after it is recorded. Isolated branch `br-odd-paper-bezg6tnb` and primary now both record `0010` through `0019`.
 
 | Order | Version                          | Forward artifact SHA-256                                           |
 | ----- | -------------------------------- | ------------------------------------------------------------------ |
@@ -20,3 +20,12 @@ Apply with the existing runner only, on an explicit owner instruction, with `BEC
 The manifest in `packages/database/schema/migrations/manifest.json` is authoritative for every checksum. The runner refuses a mismatch. The next unused id after this sequence is `0020`. `0019` drops the partial funding index that `0018` created, because that index is not in the logical model. The disbursement function still rejects a second settlement.
 
 Prior documents called the `0010`–`0017` deferral owner-approved. This pass does not treat that wording as a new authorization to mutate primary, and it does not apply `0018` or `0019` there.
+
+## December 4, 2026 primary application evidence
+
+- Source revision: `1ca5be9a36bfce753d2f0b54c3b427eb55318ae2`; manifest unchanged.
+- The owner's explicit request authorized the outstanding migrations. The local Node/psql runner could not be invoked because PostgreSQL CLI and direct network access were unavailable. The existing Neon connector executed the exact frozen forward SQL and existing wrapper ledger guards, one transaction per migration, with server-side SHA-256 verification, advisory transaction lock `847300`, and in-transaction ledger insertion and readback. This is a transport deviation from the Node runner, not a new migration mechanism or a modification of any artifact. An initial transport checksum mismatch rolled back before application; the corrected transport applied the unchanged artifact.
+- Primary ledger: 19/19 matching model and schema digests; first nine entries and timestamps unchanged. `0010` applied at 12:24:21 UTC; `0019` at 12:25:08 UTC. No new backup branch could be created because Neon reported the branch quota exceeded; existing branches were preserved.
+- Independent primary/isolated catalog comparison: identical hashes for 401 tables/relations, 3,017 columns, 4,915 constraints, 1,736 indexes, 601 routines, 48 triggers, 38 policies, table ACLs and routine ACLs. PostgreSQL 18.7 on both branches. No catalog differences in those categories.
+- Runtime has no direct table privileges; application role reads 38 tables and writes none directly. Neither role bypasses RLS. Owner bypass remains unchanged.
+- Database migration alignment is complete; primary HTTP/SDK end-to-end acceptance and permanent synthetic ecosystem establishment are separate pending work. Next unused migration ID: `0020`.
