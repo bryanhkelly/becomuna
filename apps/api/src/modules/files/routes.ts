@@ -360,4 +360,49 @@ export function registerFileUploadRoutes(
       );
     },
   );
+  app.post<{
+    Params: { classId: string; revisionId: string; assetId: string };
+  }>(
+    '/api/v1/classes/:classId/submission-revisions/:revisionId/files/:assetId/download',
+    {
+      schema: {
+        operationId: 'createTeacherSubmissionFileDownload',
+        tags: ['Files'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'revisionId', 'assetId'],
+          properties: {
+            classId: uuidSchema,
+            revisionId: uuidSchema,
+            assetId: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { classId, revisionId, assetId } = request.params;
+      return service.downloadSubmissionFile(
+        bearerCredential(request.headers.authorization),
+        classId,
+        revisionId,
+        assetId,
+      );
+    },
+  );
 }
