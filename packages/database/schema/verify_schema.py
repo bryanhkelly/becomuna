@@ -463,7 +463,8 @@ WHERE extname = 'btree_gist';
         for constraint in table.get("structured_constraints") or []:
             if constraint["kind"] == "partial_unique":
                 cols = " ".join(constraint["columns"])
-                expected_partials.append(signature(f"on {name} {cols} where {constraint['predicate']}"))
+                nulls = " nulls not distinct" if constraint.get("nulls_not_distinct") else ""
+                expected_partials.append(signature(f"on {name} {cols}{nulls} where {constraint['predicate']}"))
     # Forward 0031 owns an expression-based unique index, rather than a
     # model column-list constraint. Require its full key and predicate;
     # do not exempt arbitrary partial indexes from catalog verification.

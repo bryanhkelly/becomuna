@@ -48,7 +48,7 @@ BEGIN
  BEGIN PERFORM becomuna_reporting.decide_coverage(sessions[2],digests[2],org,proposal2,'approved'); RAISE EXCEPTION 'stale proposal accepted'; EXCEPTION WHEN check_violation THEN n:=n+1; END;
  UPDATE public.role_assignments SET revoked_at=now() WHERE id=assignments[2];
  BEGIN PERFORM becomuna_reporting.decide_coverage(sessions[2],digests[2],org,proposal2,'rejected'); RAISE EXCEPTION 'revoked reviewer accepted'; EXCEPTION WHEN insufficient_privilege THEN n:=n+1; END;
- IF has_schema_privilege('becomuna_api_runtime','becomuna_reporting','USAGE') OR has_function_privilege('becomuna_app','becomuna_reporting.actor_capture(uuid,text,uuid,uuid,uuid,date,date,uuid[],text,uuid,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'runtime exposure'; END IF; n:=n+1;
+ IF COALESCE(has_schema_privilege(to_regrole('becomuna_api_runtime')::oid,'becomuna_reporting','USAGE'),false) OR has_function_privilege('becomuna_app','becomuna_reporting.actor_capture(uuid,text,uuid,uuid,uuid,date,date,uuid[],text,uuid,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'runtime exposure'; END IF; n:=n+1;
  SET CONSTRAINTS ws09a_complete_capture IMMEDIATE;
  RAISE SQLSTATE 'PZ001';
  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL;
