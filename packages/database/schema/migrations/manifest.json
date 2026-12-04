@@ -218,6 +218,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0022-versioned-site-media and recorded its artifact checksum",
       "skippedMessage": "skipped 0022-versioned-site-media; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0023-site-media-delivery",
+      "sql": "0023-site-media-delivery.sql",
+      "modelSha256": "d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7",
+      "schemaSha256": "8d03d81e5c845ad11b7ea1b658c59bb3b380710695198493903a4729d6ee17ff",
+      "artifact": "../forward/0023-site-media-delivery.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0023-site-media-delivery and recorded its artifact checksum",
+      "skippedMessage": "skipped 0023-site-media-delivery; recorded checksum matches the forward artifact"
     }
   ]
 }
