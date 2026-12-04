@@ -35,13 +35,15 @@ if args.source.resolve() == args.destination.resolve() or args.destination.exist
 model = json.loads(args.source.read_text())
 observations = model["tables"]["metric_observations"]
 pins = model["tables"]["metric_observation_sources"]
+OBS_COLUMNS.extend([{"name":"capture_state","type":"text","nullable":True},{"name":"capture_fact_count","type":"bigint","nullable":True}])
+next(c for c in observations["columns"] if c["name"] == "value")["nullable"] = True
 for col in OBS_COLUMNS:
     assert col["name"] not in {c["name"] for c in observations["columns"]}
     observations["columns"].append(col)
 observations["unique"].extend([["capture_key"], ["supersedes_id"]])
 observations["structured_constraints"].append({
     "name": "metric_observations_capture_context", "kind": "check",
-    "expression": "(capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL) OR (capture_contract = 'ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND (supersedes_id IS NULL OR supersedes_id <> id))"
+    "expression": "(capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL AND capture_state IS NULL AND capture_fact_count IS NULL AND value IS NOT NULL) OR (capture_contract = 'ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND capture_state IS NOT NULL AND capture_fact_count IS NOT NULL AND capture_fact_count >= 0 AND (supersedes_id IS NULL OR supersedes_id <> id) AND ((capture_state = 'available' AND value IS NOT NULL AND capture_fact_count > 0) OR (capture_state = 'unavailable' AND value IS NULL AND capture_fact_count = 0 AND population_count = 0)))"
 })
 for col, table in REFERENCES.items():
     assert col not in {c["name"] for c in pins["columns"]}
