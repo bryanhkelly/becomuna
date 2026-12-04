@@ -12,7 +12,7 @@ import type { Database } from '../../foundation/database.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import { requireCleanObject, type FileScanner } from './quarantine.js';
-import type { createR2Storage, StoredObject } from './storage.js';
+import type { FileStorage, StoredObject } from './storage.js';
 
 interface IntentRow extends QueryResultRow {
   id: string;
@@ -38,7 +38,6 @@ interface BeginUpload {
   assignmentRevisionId?: string;
 }
 
-type Storage = ReturnType<typeof createR2Storage>;
 type UploadFile = Omit<BeginUpload, 'operationId'>;
 
 function requireUploadWorkspace(
@@ -88,10 +87,10 @@ function receipt(row: IntentRow) {
  */
 export function createFileUploadService(
   database: Database,
-  storage: Storage | undefined,
+  storage: FileStorage | undefined,
   scanner?: FileScanner,
 ) {
-  function requireStorage(): Storage {
+  function requireStorage(): FileStorage {
     if (!storage) {
       throw new ApiError(503, 'unavailable', 'Private storage is unavailable.');
     }

@@ -1,4 +1,8 @@
-import { createR2Storage, type R2Credentials } from './storage.js';
+import {
+  createR2Storage,
+  type FileStorage,
+  type R2Credentials,
+} from './storage.js';
 
 const requiredKeys = [
   'R2_ACCOUNT_ID',
@@ -14,10 +18,18 @@ const requiredKeys = [
  */
 export function loadFileStorage(
   environment: NodeJS.ProcessEnv = process.env,
-): ReturnType<typeof createR2Storage> | undefined {
+): FileStorage | undefined {
+  const selected = environment['FILE_STORAGE_PROVIDER']?.trim();
+  if (selected !== undefined && selected !== 'r2') {
+    throw new Error('Private storage provider is unsupported');
+  }
   const values = requiredKeys.map((key) => environment[key]);
   const token = environment['R2_SESSION_TOKEN'];
-  if (values.every((value) => value === undefined) && token === undefined) {
+  if (
+    selected === undefined &&
+    values.every((value) => value === undefined) &&
+    token === undefined
+  ) {
     return undefined;
   }
   const [accountId, bucket, accessKeyId, secretAccessKey, namespace] = values;

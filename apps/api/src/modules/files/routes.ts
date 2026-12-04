@@ -9,7 +9,7 @@ import {
 import { bearerCredential } from '../../foundation/identity.js';
 import { createFileUploadService } from './service.js';
 import type { FileScanner } from './quarantine.js';
-import type { createR2Storage } from './storage.js';
+import type { FileStorage } from './storage.js';
 
 const security = [{ bearerAuth: [] }] as const;
 const errors = {
@@ -85,7 +85,7 @@ const params = {
 export function registerFileUploadRoutes(
   app: FastifyInstance,
   database: Database,
-  storage: ReturnType<typeof createR2Storage> | undefined,
+  storage: FileStorage | undefined,
   scanner?: FileScanner,
 ): void {
   const service = createFileUploadService(database, storage, scanner);
