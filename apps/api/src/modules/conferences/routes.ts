@@ -2,29 +2,18 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  collectionSchemaOf,
   errorSchema,
+  idempotencyKeySchema as idempotency,
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
 import { createConferenceService } from './service.js';
 
-const collection = {
+const collection = collectionSchemaOf({
   type: 'object',
-  additionalProperties: false,
-  required: ['items', 'nextCursor'],
-  properties: {
-    items: {
-      type: 'array',
-      items: { type: 'object', additionalProperties: true },
-    },
-    nextCursor: { type: 'string', nullable: true },
-  },
-} as const;
-
-const idempotency = {
-  type: 'string',
-  pattern: '^[A-Za-z0-9._:-]{8,128}$',
-} as const;
+  additionalProperties: true,
+} as const);
 
 const visibility = {
   type: 'string',

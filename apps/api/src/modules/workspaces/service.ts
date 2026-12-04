@@ -1,9 +1,9 @@
 import {
+  requireOperationWorkspace,
   requireWorkspaceSelection,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
 import { instant } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -15,12 +15,10 @@ export function createWorkspaceService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          requireWorkspaceSelection(principal);
-          if (
-            operationId &&
-            !principal.workspace.operationIds.includes(operationId)
-          ) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          if (operationId) {
+            requireOperationWorkspace(principal, operationId);
+          } else {
+            requireWorkspaceSelection(principal);
           }
           const rows = await repository.workspaceItems(
             sql,

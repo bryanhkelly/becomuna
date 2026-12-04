@@ -25,6 +25,19 @@ function instructionsText(value: unknown): string {
   return JSON.stringify(value);
 }
 
+function releasedGradeItem(row: repository.GradebookRow) {
+  return {
+    id: row.id,
+    itemId: row.item_id,
+    title: row.title,
+    maxPoints: row.max_points === null ? null : numericText(row.max_points),
+    revisionId: row.revision_id,
+    points: row.points === null ? null : numericText(row.points),
+    feedback: row.feedback,
+    releasedAt: instant(row.released_at),
+  };
+}
+
 // Each backing projection is capped at 100 rows. Search every authorized page,
 // keeping its own stable cursor rather than treating the first page as exhaustive.
 export async function findRecipient(sql: Sql, assignmentId: string) {
@@ -1588,17 +1601,7 @@ export function createLearningService(database: Database) {
         const rows = await repository.gradebook(sql, classId, limit + 1, after);
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
-          items: page.items.map((row) => ({
-            id: row.id,
-            itemId: row.item_id,
-            title: row.title,
-            maxPoints:
-              row.max_points === null ? null : numericText(row.max_points),
-            revisionId: row.revision_id,
-            points: row.points === null ? null : numericText(row.points),
-            feedback: row.feedback,
-            releasedAt: instant(row.released_at),
-          })),
+          items: page.items.map(releasedGradeItem),
           nextCursor: page.nextCursor,
         };
       });
@@ -1622,17 +1625,7 @@ export function createLearningService(database: Database) {
         );
         const page = pageOf(rows.rows, limit, (row) => row.id);
         return {
-          items: page.items.map((row) => ({
-            id: row.id,
-            itemId: row.item_id,
-            title: row.title,
-            maxPoints:
-              row.max_points === null ? null : numericText(row.max_points),
-            revisionId: row.revision_id,
-            points: row.points === null ? null : numericText(row.points),
-            feedback: row.feedback,
-            releasedAt: instant(row.released_at),
-          })),
+          items: page.items.map(releasedGradeItem),
           nextCursor: page.nextCursor,
         };
       });

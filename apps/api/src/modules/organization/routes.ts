@@ -6,6 +6,7 @@ import {
 } from '../../foundation/identity.js';
 import {
   assertIdempotencyKey,
+  collectionSchemaOf,
   errorSchema,
   pageQuerySchema,
   selectedOrganization,
@@ -13,18 +14,10 @@ import {
 } from '../../foundation/http.js';
 import { createOrganizationService } from './service.js';
 
-const collection = {
+const collection = collectionSchemaOf({
   type: 'object',
-  additionalProperties: false,
-  required: ['items', 'nextCursor'],
-  properties: {
-    items: {
-      type: 'array',
-      items: { type: 'object', additionalProperties: true },
-    },
-    nextCursor: { type: 'string', nullable: true },
-  },
-} as const;
+  additionalProperties: true,
+} as const);
 
 const readErrors = {
   400: errorSchema,

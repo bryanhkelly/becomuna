@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  collectionSchemaOf,
   errorSchema,
   pageQuerySchema,
   uuidSchema,
@@ -68,15 +69,7 @@ export function registerCrmRoutes(
         params: organizationParams,
         querystring: pageQuerySchema,
         response: {
-          200: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['items', 'nextCursor'],
-            properties: {
-              items: { type: 'array', items: prospectSchema },
-              nextCursor: { type: 'string', nullable: true },
-            },
-          },
+          200: collectionSchemaOf(prospectSchema),
           ...errors,
         },
       },

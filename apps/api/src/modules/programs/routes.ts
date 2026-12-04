@@ -3,13 +3,13 @@ import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
   errorSchema,
+  idempotencyKeySchema as key,
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
 import { createProgramsService } from './service.js';
 import { programResponses } from './contracts.js';
 
-const key = { type: 'string', pattern: '^[A-Za-z0-9._:-]{8,128}$' } as const;
 const text = { type: 'string', minLength: 1, maxLength: 200 } as const;
 const instant = { type: 'string', minLength: 1, maxLength: 64 } as const;
 const classParams = {

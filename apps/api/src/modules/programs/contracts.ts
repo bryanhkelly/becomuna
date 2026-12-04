@@ -1,4 +1,7 @@
-import { uuidSchema } from '../../foundation/http.js';
+import {
+  collectionSchemaOf as page,
+  uuidSchema,
+} from '../../foundation/http.js';
 
 const string = { type: 'string' } as const;
 const integer = { type: 'integer' } as const;
@@ -13,8 +16,6 @@ const record = (properties: Record<string, object>) => ({
   required: Object.keys(properties),
   properties,
 });
-const page = (items: object) =>
-  record({ items: { type: 'array', items }, nextCursor: nullable(string) });
 
 export const programResponses = {
   listPrograms: page(

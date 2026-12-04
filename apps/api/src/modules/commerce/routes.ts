@@ -3,6 +3,7 @@ import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
   assertIdempotencyKey,
+  collectionSchemaOf as collectionOf,
   errorSchema,
   pageQuerySchema,
   uuidSchema,
@@ -95,18 +96,6 @@ const organizationInvoiceSchema = {
     outstanding: decimalText,
   },
 } as const;
-
-function collectionOf(item: object) {
-  return {
-    type: 'object',
-    additionalProperties: false,
-    required: ['items', 'nextCursor'],
-    properties: {
-      items: { type: 'array', items: item },
-      nextCursor: { type: 'string', nullable: true },
-    },
-  } as const;
-}
 
 const fulfillmentSchema = {
   type: 'object',

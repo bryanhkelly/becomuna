@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  collectionSchemaOf,
   errorSchema,
   pageQuerySchema,
   uuidSchema,
@@ -21,15 +22,7 @@ const notificationSchema = {
   },
 } as const;
 
-const collectionSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['items', 'nextCursor'],
-  properties: {
-    items: { type: 'array', items: notificationSchema },
-    nextCursor: { type: 'string', nullable: true },
-  },
-} as const;
+const collectionSchema = collectionSchemaOf(notificationSchema);
 const outcomeSchema = {
   type: 'object',
   additionalProperties: false,
@@ -79,15 +72,7 @@ const campaignSchema = {
     createdAt: { type: 'string', format: 'date-time' },
   },
 } as const;
-const campaignCollectionSchema = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['items', 'nextCursor'],
-  properties: {
-    items: { type: 'array', items: campaignSchema },
-    nextCursor: { type: 'string', nullable: true },
-  },
-} as const;
+const campaignCollectionSchema = collectionSchemaOf(campaignSchema);
 const campaignOutcomeSchema = {
   type: 'object',
   additionalProperties: false,

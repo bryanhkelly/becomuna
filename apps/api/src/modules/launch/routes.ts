@@ -4,6 +4,7 @@ import { ApiError } from '../../foundation/errors.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
   errorSchema,
+  idempotencyKeySchema as key,
   pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
@@ -21,7 +22,6 @@ const record = (properties: Record<string, object>) => ({
   required: Object.keys(properties),
   properties,
 });
-const key = { type: 'string', pattern: '^[A-Za-z0-9._:-]{8,128}$' };
 const title = { type: 'string', minLength: 1, maxLength: 200 };
 const nullableUuid = { ...uuidSchema, nullable: true };
 const uuidArray = {

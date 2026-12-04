@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  collectionSchemaOf,
   errorSchema,
   pageQuerySchema,
   uuidSchema,
@@ -29,18 +30,10 @@ const attendanceBody = {
   },
 } as const;
 
-const collection = {
+const collection = collectionSchemaOf({
   type: 'object',
-  additionalProperties: false,
-  required: ['items', 'nextCursor'],
-  properties: {
-    items: {
-      type: 'array',
-      items: { type: 'object', additionalProperties: true },
-    },
-    nextCursor: { type: 'string', nullable: true },
-  },
-} as const;
+  additionalProperties: true,
+} as const);
 
 const classCollection = {
   ...collection,

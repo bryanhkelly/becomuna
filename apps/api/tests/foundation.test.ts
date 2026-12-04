@@ -14,7 +14,14 @@ import {
   type Principal,
   requireOperationWorkspace,
 } from '../src/foundation/context.js';
-import { decodeCursor, encodeCursor, pageOf } from '../src/foundation/http.js';
+import {
+  collectionSchemaOf,
+  decodeCursor,
+  encodeCursor,
+  idempotencyKeySchema,
+  pageOf,
+  uuidSchema,
+} from '../src/foundation/http.js';
 import {
   baselineModelSha256,
   baselineSchemaSha256,
@@ -127,6 +134,22 @@ void test('operation membership is checked after workspace selection', () => {
     (error: unknown) =>
       error instanceof ApiError && error.code === 'context_required',
   );
+});
+
+void test('collection and command-key schemas preserve the shared contract', () => {
+  assert.deepEqual(collectionSchemaOf(uuidSchema), {
+    type: 'object',
+    additionalProperties: false,
+    required: ['items', 'nextCursor'],
+    properties: {
+      items: { type: 'array', items: uuidSchema },
+      nextCursor: { type: 'string', nullable: true },
+    },
+  });
+  const pattern = new RegExp(idempotencyKeySchema.pattern);
+  assert.equal(pattern.test('phase04:command-01'), true);
+  assert.equal(pattern.test('short'), false);
+  assert.equal(pattern.test('invalid key'), false);
 });
 
 void test('frozen migration artifacts match the manifest independently of the current model', () => {
