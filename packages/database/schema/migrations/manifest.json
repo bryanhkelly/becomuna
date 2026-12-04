@@ -318,6 +318,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0032-external-resources-meetings and recorded its artifact checksum",
       "skippedMessage": "skipped 0032-external-resources-meetings; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0033-protected-resource-access",
+      "sql": "0033-protected-resource-access.sql",
+      "modelSha256": "75f3895c54e17b73d4185f65d0ac1c938f42dbcbddadedeaf1acdc7f0d4684b0",
+      "schemaSha256": "6c843763a33e52fcda56778aed71ca90005670ed2520a92485117c1b489e6074",
+      "artifact": "../forward/0033-protected-resource-access.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0033-protected-resource-access and recorded its artifact checksum",
+      "skippedMessage": "skipped 0033-protected-resource-access; recorded checksum matches the forward artifact"
     }
   ]
 }
