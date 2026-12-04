@@ -1992,10 +1992,7 @@ void test(
         );
         assert.equal(resolved.status, 200);
         assert.deepEqual(await resolved.json(), identity);
-        assert.equal(
-          resolved.headers.get('cache-control'),
-          'private, no-store',
-        );
+        assert.equal(resolved.headers.get('cache-control'), 'private, no-store');
         const outsider = await signIn('outsider');
         assert.ok(outsider?.credential);
         const hidden = await request(
