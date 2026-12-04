@@ -273,7 +273,7 @@
       "version": "0028-learner-gradebook-access",
       "sql": "0028-learner-gradebook-access.sql",
       "modelSha256": "d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7",
-      "schemaSha256": "e11496895899cb1656feaea2d0f87383328cf845b8b09d3adeae6beb46370306",
+      "schemaSha256": "ec84f12341284997d7fad3c99090a63236dbc7ffdfc627941ee456471123843f",
       "artifact": "../forward/0028-learner-gradebook-access.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0028-learner-gradebook-access and recorded its artifact checksum",

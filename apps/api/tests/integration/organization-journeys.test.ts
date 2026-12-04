@@ -2224,6 +2224,11 @@ void test(
         });
         assert.equal(placed.response.status, 200);
         const classId = text(placed.data, 'classId');
+        assert.equal(
+          read(`SELECT count(*) FROM entity_refs
+            WHERE kind='class' AND class_id='${classId}'`),
+          '1',
+        );
         const registration = await client.POST(
           '/api/v1/classes/{classId}/registration',
           {
@@ -2623,7 +2628,11 @@ void test(
             evidenceVersionId: '1000000f-0000-4000-8000-000000001003',
           },
         });
-        assert.ok([403, 404].includes(missingEvidence.response.status));
+        assert.equal(
+          missingEvidence.response.status,
+          404,
+          JSON.stringify(missingEvidence.error),
+        );
         const wrongRole = await client.POST(grantPath, {
           params: { path: placementPath },
           headers,

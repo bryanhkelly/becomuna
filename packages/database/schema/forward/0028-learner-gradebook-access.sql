@@ -1,3 +1,93 @@
+-- Materialize canonical class scope identities without granting authority.
+CREATE OR REPLACE FUNCTION becomuna_auth.place_class(
+  p_session uuid, p_digest text, p_deployment uuid, p_class uuid, p_title text, p_delivery_mode text,
+  p_capacity integer, p_starts timestamptz, p_ends timestamptz, p_session_count integer,
+  p_session_ids uuid[], p_event_ids uuid[]
+) RETURNS TABLE (
+  class_id uuid, deployment_id uuid, delivery_mode text, session_count integer, state text, capacity integer
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+
+DECLARE
+  actor_id uuid;
+  dep deployments%ROWTYPE;
+  calendar_id uuid;
+  existing classes%ROWTYPE;
+  placed integer;
+  i integer;
+BEGIN
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment;
+  IF dep.id IS NULL THEN
+    RAISE EXCEPTION 'catalog action not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(p_session, p_digest, dep.operation_id, dep.id, NULL, 'write_catalog');
+  IF dep.state <> 'active' OR btrim(p_title) = '' OR p_capacity IS NOT NULL AND p_capacity < 1 THEN
+    RAISE EXCEPTION 'class placement is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM operating_authorizations oa
+    WHERE oa.deployment_id = dep.id AND oa.state = 'approved'
+      AND oa.valid_from <= now() AND (oa.valid_to IS NULL OR oa.valid_to > now())
+  ) THEN
+    RAISE EXCEPTION 'operating authorization is required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_delivery_mode = 'self_paced' THEN
+    IF p_session_count <> 0 OR cardinality(p_session_ids) <> 0 OR cardinality(p_event_ids) <> 0 THEN
+      RAISE EXCEPTION 'self-paced class has no sessions' USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF p_delivery_mode NOT IN ('onsite', 'online_live', 'blended', 'facilitated')
+     OR p_session_count < 1
+     OR cardinality(p_session_ids) <> p_session_count
+     OR cardinality(p_event_ids) <> p_session_count
+     OR p_starts IS NULL OR p_ends IS NULL OR p_ends <= p_starts
+     OR p_starts + ((p_session_count - 1) * interval '1 day') + interval '1 hour' > p_ends THEN
+    RAISE EXCEPTION 'session placement does not match the class' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM classes WHERE id = p_class;
+  IF NOT FOUND THEN
+    INSERT INTO classes (id, deployment_id, title, state, delivery_mode, capacity, starts_at, ends_at)
+    VALUES (p_class, dep.id, p_title, 'active', p_delivery_mode, p_capacity, p_starts, p_ends);
+  ELSIF existing.deployment_id <> dep.id OR existing.title <> p_title OR existing.delivery_mode <> p_delivery_mode
+     OR existing.capacity IS DISTINCT FROM p_capacity OR existing.state <> 'active'
+     OR existing.starts_at IS DISTINCT FROM p_starts OR existing.ends_at IS DISTINCT FROM p_ends THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  -- Class scope identity is not an access grant; create it atomically with placement.
+  INSERT INTO entity_refs(id,kind,class_id)
+  VALUES(gen_random_uuid(),'class',p_class)
+  ON CONFLICT (class_id) WHERE class_id IS NOT NULL DO NOTHING;
+  SELECT count(*) INTO placed FROM class_sessions WHERE class_id = p_class;
+  IF placed <> 0 AND placed <> p_session_count THEN
+    RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+  END IF;
+  IF p_session_count > 0 AND placed = 0 THEN
+    SELECT c.id INTO calendar_id FROM calendars c WHERE c.operation_id = dep.operation_id ORDER BY c.id LIMIT 1;
+    IF calendar_id IS NULL THEN
+      RAISE EXCEPTION 'operation calendar is required' USING ERRCODE = 'check_violation';
+    END IF;
+    FOR i IN 1..p_session_count LOOP
+      INSERT INTO calendar_events (id, calendar_id, title, kind, starts_at, ends_at, state)
+      VALUES (
+        p_event_ids[i], calendar_id, p_title || ' session ' || i, 'instruction',
+        p_starts + ((i - 1) * interval '1 day'),
+        p_starts + ((i - 1) * interval '1 day') + interval '1 hour',
+        'scheduled'
+      );
+      INSERT INTO class_sessions (id, class_id, delivery_mode, event_id, state)
+      VALUES (p_session_ids[i], p_class, p_delivery_mode, p_event_ids[i], 'scheduled');
+    END LOOP;
+  END IF;
+  RETURN QUERY
+  SELECT p_class, dep.id, p_delivery_mode, p_session_count, 'active'::text, p_capacity;
+END $$;
+
+-- Repair missing scope identities for classes created by earlier API versions.
+INSERT INTO entity_refs(id,kind,class_id)
+SELECT gen_random_uuid(),'class',c.id FROM classes c
+WHERE NOT EXISTS (SELECT 1 FROM entity_refs er WHERE er.class_id=c.id)
+ON CONFLICT (class_id) WHERE class_id IS NOT NULL DO NOTHING;
+
 -- Class-scoped, evidence-backed instructional access; no general grant writer.
 CREATE FUNCTION becomuna_auth.grant_learner_gradebook_access(
  p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_grant uuid,
