@@ -1600,15 +1600,11 @@ void test(
           undefined,
         );
         assert.equal(
-          await repository.recordOutcome(
-            staleClaim,
-            ws07(0x314),
-            {
-              state: 'accepted',
-              provider: 'controlled',
-              reference: 'forged-receipt',
-            },
-          ),
+          await repository.recordOutcome(staleClaim, ws07(0x314), {
+            state: 'accepted',
+            provider: 'controlled',
+            reference: 'forged-receipt',
+          }),
           false,
         );
         assert.equal(

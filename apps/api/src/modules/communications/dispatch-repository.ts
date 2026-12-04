@@ -2,8 +2,7 @@ import type { Database } from '../../foundation/database.js';
 import type { CampaignReceiptRepository } from './dispatch-receipts.js';
 import type { CampaignDispatchRepository } from './dispatch-worker.js';
 
-const claimSql =
-  'SELECT * FROM becomuna_auth.claim_campaign_delivery($1,$2)';
+const claimSql = 'SELECT * FROM becomuna_auth.claim_campaign_delivery($1,$2)';
 const beginSql =
   'SELECT * FROM becomuna_auth.begin_campaign_delivery($1,$2,$3)';
 

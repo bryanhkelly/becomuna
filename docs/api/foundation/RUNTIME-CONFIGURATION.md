@@ -16,19 +16,24 @@ Empty strings are treated as unset. Logs redact `authorization`, `cookie`, and `
 
 The isolated test issuer in the integration harness is not a production value. A live provider, when approved, changes these three OIDC variables and no verification code.
 
-## Email transport (not activated)
+## Email transport and bounded dispatch (not activated)
 
-The communications module provides a typed email transport and a Resend adapter.
-`EMAIL_PROVIDER=resend` selects it; `RESEND_API_KEY` supplies the credential.
-An absent configuration returns no transport and incomplete or unsupported
-configuration fails closed. A provider receipt means acceptance, not delivery.
-The adapter is not wired to an authorized delivery worker yet; no live email
-is sent by configuring these variables alone. Never log credentials or message
-content. Signed callbacks can be verified and normalized using the Resend
-webhook adapter; no callback route or receipt writer is activated. The owner
-must deduplicate event IDs and independently bind the delivery and provider
-reference before applying any state change. The owner must persist the immutable intent, select and pin the
-provider, recheck eligibility and reconcile uncertain outcomes before retrying.
+The communications module provides the Resend transport and a durable dispatch
+pass. `EMAIL_PROVIDER=resend` and `RESEND_API_KEY` configure transport;
+configuration alone does not send email. The command
+`npm run communications:dispatch -w @becomuna/api` requires a built API,
+`BECOMUNA_COMMUNICATIONS_WORKER_ENABLED=1`, an explicit
+`COMMUNICATIONS_WORKER_DATABASE_URL` and
+`COMMUNICATIONS_WORKER_DATABASE_NAME`. The login must be the restricted
+`becomuna_communications_worker_runtime` role, not the ordinary API login.
+`COMMUNICATIONS_WORKER_BATCH_SIZE` defaults to 20 and accepts 1–100.
+
+Each pass claims due work, rechecks eligibility, records uncertainty before
+transport, persists the outcome and stops on uncertainty or provider backpressure.
+Only counts are logged. The pass does not start a scheduler or run at API startup.
+Migrations 0030 and 0031 must be verified on the intended target before activation.
+Signed callback normalization and receipt persistence exist; HTTP ingestion,
+provider-account configuration and deployment approval are still outstanding.
 
 ## Private storage provider
 
