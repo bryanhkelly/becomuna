@@ -86,7 +86,14 @@
       "owner_path": "apps/api/src/foundation/errors.ts",
       "public_contracts": ["code, message, correlationId"],
       "dependency_ids": ["CORE-04"],
-      "consumers": ["apps/api/src/modules/learning/service.ts"],
+      "consumers": [
+        "apps/api/src/modules/learning/service.ts",
+        "apps/api/src/modules/conferences/service.ts",
+        "apps/api/src/modules/sis/service.ts",
+        "apps/api/src/modules/launch/service.ts",
+        "apps/api/src/modules/organization/service.ts",
+        "apps/api/src/modules/programs/service.ts"
+      ],
       "test_refs": [
         "apps/api/tests/foundation.test.ts",
         "apps/api/tests/integration/reference-workflows.test.ts"
@@ -108,7 +115,19 @@
       "owner_path": "apps/api/src/foundation/http.ts",
       "public_contracts": ["uuid, cursor, decimal text, instants"],
       "dependency_ids": ["CORE-05"],
-      "consumers": ["apps/api/src/modules/learning/routes.ts"],
+      "consumers": [
+        "apps/api/src/modules/learning/routes.ts",
+        "apps/api/src/modules/commerce/routes.ts",
+        "apps/api/src/modules/communications/routes.ts",
+        "apps/api/src/modules/conferences/routes.ts",
+        "apps/api/src/modules/crm/routes.ts",
+        "apps/api/src/modules/instruction/routes.ts",
+        "apps/api/src/modules/launch/routes.ts",
+        "apps/api/src/modules/organization/routes.ts",
+        "apps/api/src/modules/programs/routes.ts",
+        "apps/api/src/modules/sis/routes.ts",
+        "apps/api/src/modules/workspaces/contracts.ts"
+      ],
       "test_refs": [
         "apps/api/tests/foundation.test.ts",
         "apps/api/tests/integration/reference-workflows.test.ts"
@@ -254,7 +273,12 @@
         "workspace on the shared principal"
       ],
       "dependency_ids": ["AUTH-02"],
-      "consumers": ["apps/api/src/modules/instruction/service.ts"],
+      "consumers": [
+        "apps/api/src/modules/instruction/service.ts",
+        "apps/api/src/modules/conferences/service.ts",
+        "apps/api/src/modules/sis/service.ts",
+        "apps/api/src/modules/workspaces/service.ts"
+      ],
       "test_refs": ["apps/api/tests/integration/reference-workflows.test.ts"],
       "evidence_ref": "apps/api/tests/integration/reference-workflows.test.ts",
       "verification_mode": "local-postgres",
@@ -356,7 +380,12 @@
       "owner_path": "apps/api/src/foundation/http.ts",
       "public_contracts": ["items and nextCursor on the ordering key"],
       "dependency_ids": ["CORE-03"],
-      "consumers": ["apps/api/src/modules/identity/repository.ts"],
+      "consumers": [
+        "apps/api/src/modules/identity/repository.ts",
+        "apps/api/src/modules/learning/routes.ts",
+        "apps/api/src/modules/organization/routes.ts",
+        "apps/api/src/modules/conferences/routes.ts"
+      ],
       "test_refs": [
         "apps/api/tests/foundation.test.ts",
         "apps/api/tests/integration/reference-workflows.test.ts"
@@ -812,7 +841,7 @@
       "verification_mode": "disposable-http-sdk-sql-readback",
       "promoted_from_tier": null,
       "promotion_reason": null,
-      "limitations": "External provider delivery remains deferred; verification covers durable intent, authorized feed reads, read-state mutation, and independent persisted readback only. Campaign, CRM and survey operations in the communications, crm and surveys modules are registered but are not covered by this activation and have no committed HTTP assertion.",
+      "limitations": "External provider delivery remains deferred; verification covers durable intent, authorized feed reads, read-state mutation, and independent persisted readback only. Campaign, CRM and survey operations are verified separately by communications-journeys.test.ts; they are not part of this notification activation.",
       "evidence": {
         "contains": "assert.equal(read.response.status, 200)"
       },

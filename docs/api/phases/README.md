@@ -8,7 +8,7 @@ The parallel implementation wave has ended. One integration agent executes the r
 
 1. [Phase 02 — Functional consolidation and database alignment](02-CONSOLIDATION.md). **Accepted** at `909cc11` ([02-EVIDENCE](02-EVIDENCE.md), [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087)). Primary `0010`–`0017` apply remains owner-deferred.
 2. [Phase 03 — Repository cleanup and functional baseline](03-REPOSITORY-CLEANUP.md). **Accepted** at `44751f9` with tag `api-functional-baseline-v1.0` ([03-EVIDENCE](03-EVIDENCE.md), [verify 47302828254](https://github.com/bryanhkelly/becomuna/actions/runs/47302828254)). `api-consolidated-v1.0` remains at `32b8ba0`.
-3. [Phase 04 — Architecture cleanup and component alignment](04-COMPONENT-ALIGNMENT.md). Next authorized phase. Consolidate genuinely reusable mechanisms, explicitly type application contracts, organize modules, preserve behavior, and prepare stable reporting facts. Do not start until Phase 03 exits (now met); this README does not authorize beginning Phase 04 work in the same turn as Phase 03 acceptance.
+3. [Phase 04 — Architecture cleanup and component alignment](04-COMPONENT-ALIGNMENT.md). **In progress; not accepted.** See [04-EVIDENCE](04-EVIDENCE.md) for committed and verified alignment slices, remaining internal work, and the acceptance gate.
 4. Phase 05 — Reporting, analytics and intelligence (WS-09). Separate subsequent assignment, not authorized by these directives. Start only after Phase 04 acceptance.
 5. Application consumption acceptance and wiring to Brentwood V7 follow the reporting phase. No product screens in Phases 02–04.
 

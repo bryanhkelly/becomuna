@@ -37,3 +37,14 @@ Statuses were rechecked against `main` at `909cc11` (OpenAPI 265 operations, mig
 | DATA-02 Filtering/sorting  | implemented  | Published query parameters only; no dedicated test reference is recorded.                                                                                                                                |
 
 Deferred and external scope is retained. Reporting (WS-09, Phase 05) and live provider acceptance are not claimed by any component.
+
+## Phase 04 alignment in progress
+
+The shared context, error/receipt, collection and cursor mechanisms now have
+additional consumers recorded in the registry. Learning and guardian gradebook
+reads share one released-grade mapper. The communications, CRM and survey HTTP
+journeys passed the integrity-correction gate; this does not activate provider
+transport or a background worker. Files, scheduling composition, and the other
+retained internal requirements are not complete. See
+[Phase 04 evidence](../phases/04-EVIDENCE.md). No tier or activation is promoted
+by this documentation reconciliation.
