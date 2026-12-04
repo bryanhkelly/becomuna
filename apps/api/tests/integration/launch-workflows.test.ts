@@ -982,6 +982,7 @@ void test(
         },
       );
       assert.equal(publicWebsite.response.status, 404);
+      assert.equal(publicWebsite.error?.code, 'not_found');
 
       const websiteForm = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/forms',

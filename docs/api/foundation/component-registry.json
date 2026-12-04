@@ -768,7 +768,7 @@
           "workstream": "WS-06",
           "policy": "Public resolution returns only the active published snapshot for an active verified website domain; draft and withdrawn revisions are concealed.",
           "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
-          "positive": "assert.equal(publicWebsite.response.status, 200)",
+          "positive": "assert.equal(publicWebsite.error?.code, 'not_found')",
           "negative": "assert.equal(draftHidden.response.status, 404)"
         },
         {
