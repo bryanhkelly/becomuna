@@ -1,5 +1,9 @@
 import type { Sql } from '../../foundation/database.js';
-import type { LaunchScope, RequirementInput, SiteMediaInput } from './contracts.js';
+import type {
+  LaunchScope,
+  RequirementInput,
+  SiteMediaInput,
+} from './contracts.js';
 
 export interface LaunchCommand extends LaunchScope {
   sessionId: string;
