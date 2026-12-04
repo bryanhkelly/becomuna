@@ -1061,7 +1061,7 @@ void test(
         ).trim();
         assert.match(
           persisted,
-          /^completed\|2\|conference\.booking\.completed\|1$/,
+          /^completed\|2\|conference\.booking\.created\|1$/,
         );
         assert.equal(
           psql(

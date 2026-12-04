@@ -733,113 +733,6 @@ REVOKE ALL ON FUNCTION becomuna_auth.conference_booking_notes(uuid,integer,uuid)
 GRANT EXECUTE ON FUNCTION becomuna_auth.conference_booking_notes(uuid,integer,uuid)
   TO becomuna_app;
 
-CREATE OR REPLACE FUNCTION becomuna_auth.ws05_conference_event()
-RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE
-  event_type text;
-  operation_ref uuid;
-BEGIN
-  IF TG_OP = 'INSERT' THEN
-    IF NEW.state <> 'booked' THEN
-      RETURN NEW;
-    END IF;
-    event_type := 'conference.booked';
-  ELSE
-    IF OLD.state <> 'booked' OR NEW.state <> 'cancelled' THEN
-      RETURN NEW;
-    END IF;
-    event_type := 'conference.cancelled';
-  END IF;
-
-  SELECT er.id INTO operation_ref
-  FROM conference_slots sl
-  JOIN conference_series cs ON cs.id = sl.series_id
-  JOIN entity_refs er ON er.operation_id = cs.operation_id
-  WHERE sl.id = NEW.slot_id
-  ORDER BY er.id
-  LIMIT 1;
-  IF operation_ref IS NULL THEN
-    RAISE EXCEPTION 'conference operation scope missing'
-      USING ERRCODE='check_violation';
-  END IF;
-
-  INSERT INTO domain_events(
-    id, scope_id, event_kind, aggregate_type, aggregate_id, occurred_at, payload
-  ) VALUES (
-    md5('ws05:' || event_type || ':' || NEW.id::text)::uuid,
-    operation_ref,
-    event_type,
-    'conference_booking',
-    NEW.id,
-    clock_timestamp(),
-    jsonb_build_object(
-      'bookingId', NEW.id,
-      'recipientId', NEW.booker_id,
-      'learnerId', NEW.learner_id,
-      'replacesBookingId', NEW.previous_booking_id
-    )
-  ) ON CONFLICT (id) DO NOTHING;
-  RETURN NEW;
-END
-$$;
-REVOKE ALL ON FUNCTION becomuna_auth.ws05_conference_event() FROM PUBLIC;
-
-DROP TRIGGER IF EXISTS ws05_conference_event ON conference_bookings;
-CREATE TRIGGER ws05_conference_event
-AFTER INSERT OR UPDATE OF state ON conference_bookings
-FOR EACH ROW EXECUTE FUNCTION becomuna_auth.ws05_conference_event();
-
-CREATE OR REPLACE FUNCTION becomuna_auth.ws07_materialize_conference_intent()
-RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE recipient uuid; notification uuid;
-BEGIN
-  IF NEW.aggregate_type <> 'conference_booking'
-    OR NEW.event_kind NOT IN ('conference.booked', 'conference.cancelled')
-  THEN
-    RETURN NEW;
-  END IF;
-  recipient := (NEW.payload->>'recipientId')::uuid;
-  IF recipient IS NULL THEN
-    RAISE EXCEPTION 'conference notification recipient missing'
-      USING ERRCODE='check_violation';
-  END IF;
-  notification := md5('ws07:intent:' || NEW.id::text)::uuid;
-  INSERT INTO notifications(id, person_id, kind, payload, state)
-  VALUES (
-    notification,
-    recipient,
-    CASE WHEN NEW.event_kind = 'conference.booked'
-      THEN 'reminder' ELSE 'workflow' END,
-    jsonb_build_object(
-      'eventId', NEW.id,
-      'eventKind', NEW.event_kind,
-      'bookingId', NEW.aggregate_id,
-      'replacesBookingId', NEW.payload->'replacesBookingId'
-    ),
-    'unread'
-  ) ON CONFLICT (id) DO NOTHING;
-  IF NEW.event_kind = 'conference.cancelled' THEN
-    UPDATE notifications
-    SET state = 'archived'
-    WHERE person_id = recipient
-      AND state <> 'archived'
-      AND kind = 'reminder'
-      AND payload->>'bookingId' = NEW.aggregate_id::text
-      AND payload->>'eventKind' = 'conference.booked';
-  END IF;
-  RETURN NEW;
-END
-$$;
-REVOKE ALL ON FUNCTION becomuna_auth.ws07_materialize_conference_intent()
-  FROM PUBLIC;
-
-DROP TRIGGER IF EXISTS ws07_materialize_conference_intent ON domain_events;
-CREATE TRIGGER ws07_materialize_conference_intent
-AFTER INSERT ON domain_events
-FOR EACH ROW EXECUTE FUNCTION becomuna_auth.ws07_materialize_conference_intent();
-
 -- Formal SIS commands consume WS-02 enrollment and WS-04 released outcomes.
 CREATE OR REPLACE FUNCTION becomuna_auth.create_academic_year(
   p_session uuid,
@@ -896,11 +789,9 @@ CREATE OR REPLACE FUNCTION becomuna_auth.create_academic_term(
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
   yr academic_years%ROWTYPE;
-  op operations%ROWTYPE;
   existing academic_terms%ROWTYPE;
 BEGIN
   SELECT * INTO yr FROM academic_years WHERE id = p_year;
-  SELECT * INTO op FROM operations WHERE id = deployment.operation_id;
   IF yr.id IS NULL THEN
     RAISE EXCEPTION 'academic year not found' USING ERRCODE='insufficient_privilege';
   END IF;
@@ -1025,12 +916,14 @@ DECLARE
   enrollment enrollments%ROWTYPE;
   deployment deployments%ROWTYPE;
   yr academic_years%ROWTYPE;
+  op operations%ROWTYPE;
   existing academic_placements%ROWTYPE;
 BEGIN
   SELECT * INTO student FROM academic_student_records WHERE id = p_student;
   SELECT * INTO enrollment FROM enrollments WHERE id = p_enrollment;
   SELECT * INTO deployment FROM deployments WHERE id = enrollment.deployment_id;
   SELECT * INTO yr FROM academic_years WHERE id = p_year;
+  SELECT * INTO op FROM operations WHERE id = deployment.operation_id;
   PERFORM becomuna_auth.require_operation_actor(
     p_session, p_digest, deployment.operation_id, deployment.id, NULL, 'write_enrollment'
   );

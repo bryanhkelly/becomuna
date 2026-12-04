@@ -319,12 +319,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
    AND ss.person_id=becomuna_auth.actor()
  UNION ALL
  SELECT o.operator_id,b.operation_id,sp.site_id
- FROM physical_presence pp
- JOIN supervision_blocks b ON b.id=pp.block_id
+ FROM supervision_blocks b
  JOIN operations o ON o.id=b.operation_id
  JOIN spaces sp ON sp.id=b.space_id
- WHERE p_kind IN ('block','presence')
-   AND (p_kind='block' AND b.id=p_resource OR p_kind='presence' AND pp.id=p_resource)
+ WHERE (
+   p_kind='block' AND b.id=p_resource
+   OR p_kind='presence' AND EXISTS(
+     SELECT 1 FROM physical_presence pp
+     WHERE pp.id=p_resource AND pp.block_id=b.id
+   )
+ )
    AND EXISTS(
      SELECT 1 FROM supervision_staff ss
      WHERE ss.block_id=b.id AND ss.person_id=becomuna_auth.actor()

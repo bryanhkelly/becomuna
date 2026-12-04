@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version = '0013-ws05-conference-lifecycle'
       AND model_sha256 = '9260188a7ad288366cb4f90c3e7388947e853d83281ba397c4b8247fe0c47eb9'
-      AND schema_sha256 = '9fff63546a509a308d45d3faba92b7a501cbd6ee001da7d76023abd07da5640e'
+      AND schema_sha256 = '1556551e0f5377e118f4bfe237a01107480dbce91873f52453df56183d4bd78c'
   ) THEN
     RAISE EXCEPTION '0014-instruction-delivery requires the frozen 0013-ws05-conference-lifecycle ledger row';
   END IF;

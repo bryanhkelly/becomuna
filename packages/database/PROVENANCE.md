@@ -30,6 +30,6 @@ The WS-02 correction artifacts `0007-programs-integrity`, `0008-programs-contrac
 
 `0013-ws05-conference-lifecycle` adds conference replacement lineage, SIS, sensitive-record, workspace, and transactional conference-intent contracts after `0012-communications`. The artifact has not been applied to Neon or primary; coordinator acceptance will freeze its combined checksum after review fixes and fresh/upgrade verification.
 
-`0014-instruction-delivery` adds instructional session, scheduling, supervision, participation, attendance, device, handoff, and checkout contracts after `0013-ws05-conference-lifecycle`. The forward artifact is frozen with SHA-256 `acfb0f3a5c4940a84f680bacb684cdec236079565485c773720ed23f7e5130db`; it has not been applied to Neon or primary.
+`0014-instruction-delivery` adds instructional session, scheduling, supervision, participation, attendance, device, handoff, and checkout contracts after `0013-ws05-conference-lifecycle`. The forward artifact is frozen with SHA-256 `55beb56807673a2c936067c8a5d1c54cd1abcf8433e03255648d0b75bfaab1d7`; it has not been applied to Neon or primary.
 
 `0015-ws06-launch` adds launch, task, requirement, qualification, brand, publication, preview, Go Link, and domain-request contracts after `0014-instruction-delivery`. The forward artifact is frozen with SHA-256 `594341a1e1b8422390e52877731f7d5c08b74bd11417b7870dcae4d20d290c5a`; it has not been applied to Neon or primary. Domain ownership remains pending until separately verified provider evidence exists.

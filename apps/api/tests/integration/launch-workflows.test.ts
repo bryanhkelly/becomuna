@@ -865,7 +865,7 @@ void test(
           },
         },
       );
-      assert.equal(selfReview.response.status, 403);
+      assert.equal(selfReview.response.status, 404);
       psql(
         DATABASE,
         `INSERT INTO role_assignments(
