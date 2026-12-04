@@ -25691,7 +25691,7 @@ REVOKE ALL ON FUNCTION becomuna_auth.ws06_withdraw_website(uuid,text,uuid,uuid,u
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_list_website_publications(uuid,uuid,uuid,uuid,integer,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_resolve_public_website(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_create_go_link(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.ws06_activate_website_domain(uuid,text,uuid,uuid,uuid,uuid,uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_request_website_domain(uuid,text,uuid,uuid,uuid,uuid,uuid,text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_revoke_go_link(uuid,text,uuid,uuid,uuid,uuid,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_resolve_go_link(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_publish_brand(uuid,text,uuid,uuid,uuid,text,jsonb,uuid) TO becomuna_app;
@@ -25708,7 +25708,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_withdraw_website(uuid,text,uuid,uui
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_list_website_publications(uuid,uuid,uuid,uuid,integer,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_resolve_public_website(text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_create_go_link(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_activate_website_domain(uuid,text,uuid,uuid,uuid,uuid,uuid,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_request_website_domain(uuid,text,uuid,uuid,uuid,uuid,uuid,text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_revoke_go_link(uuid,text,uuid,uuid,uuid,uuid,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.ws06_resolve_go_link(text) TO becomuna_app;
 

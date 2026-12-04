@@ -143,7 +143,7 @@
       "version": "0015-ws06-launch",
       "sql": "0015-ws06-launch.sql",
       "modelSha256": "372686ff0985693c9d74c91de512c8590b5bbd0e18577ec432755c5b77506b37",
-      "schemaSha256": "70969d85c0db22944f9c690b137ffd9b8bc07ead6758b6fcf39e670c08806ab4",
+      "schemaSha256": "594341a1e1b8422390e52877731f7d5c08b74bd11417b7870dcae4d20d290c5a",
       "artifact": "../forward/0015-ws06-launch.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0015-ws06-launch and recorded its artifact checksum",
