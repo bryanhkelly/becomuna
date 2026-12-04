@@ -270,14 +270,24 @@
       "skippedMessage": "skipped 0027-operation-staff-placement; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0028-learner-gradebook-access",
-      "sql": "0028-learner-gradebook-access.sql",
-      "modelSha256": "d1a9024f0f43915bccc9e4cf79b9b1690cda0c279fcbd17effe529d98d84e1d7",
-      "schemaSha256": "ec84f12341284997d7fad3c99090a63236dbc7ffdfc627941ee456471123843f",
-      "artifact": "../forward/0028-learner-gradebook-access.sql",
+      "version": "0028-campaign-message-versions",
+      "sql": "0028-campaign-message-versions.sql",
+      "modelSha256": "3a60f5e3634bcbaa35d5101200a6f715014f0722025f59100716471932ab67a0",
+      "schemaSha256": "e07db112d65e937e47c1552d774dcd1116287c20e8f9fac1a72015e797844466",
+      "artifact": "../forward/0028-campaign-message-versions.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0028-learner-gradebook-access and recorded its artifact checksum",
-      "skippedMessage": "skipped 0028-learner-gradebook-access; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0028-campaign-message-versions and recorded its artifact checksum",
+      "skippedMessage": "skipped 0028-campaign-message-versions; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0029-learner-gradebook-access",
+      "sql": "0029-learner-gradebook-access.sql",
+      "modelSha256": "3a60f5e3634bcbaa35d5101200a6f715014f0722025f59100716471932ab67a0",
+      "schemaSha256": "ec84f12341284997d7fad3c99090a63236dbc7ffdfc627941ee456471123843f",
+      "artifact": "../forward/0029-learner-gradebook-access.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0029-learner-gradebook-access and recorded its artifact checksum",
+      "skippedMessage": "skipped 0029-learner-gradebook-access; recorded checksum matches the forward artifact"
     }
   ]
 }
