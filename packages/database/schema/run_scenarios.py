@@ -32,6 +32,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "commercial_lifecycle.sql",
     ROOT / "schema" / "scenarios" / "file_platform.sql",
     ROOT / "schema" / "scenarios" / "resource_meetings.sql",
+    ROOT / "schema" / "scenarios" / "shared_foundation_structure.sql",
 ]
 
 
