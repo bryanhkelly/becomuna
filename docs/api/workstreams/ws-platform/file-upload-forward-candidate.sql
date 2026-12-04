@@ -16,6 +16,15 @@ CREATE TABLE public.file_upload_intents (
   expires_at timestamptz NOT NULL,
   verified_at timestamptz,
   cancelled_at timestamptz,
+  activated_asset_id uuid UNIQUE REFERENCES public.assets(id),
+  scan_provider text,
+  scan_reference text,
+  activated_at timestamptz,
+  CHECK ((activated_asset_id IS NULL AND scan_provider IS NULL AND
+    scan_reference IS NULL AND activated_at IS NULL) OR
+    (activated_asset_id IS NOT NULL AND activated_asset_id=id AND
+    scan_provider IS NOT NULL AND scan_reference IS NOT NULL AND
+    activated_at IS NOT NULL AND state='verified')),
   CHECK ((state = 'verified') = (verified_at IS NOT NULL)),
   CHECK ((state = 'cancelled') = (cancelled_at IS NOT NULL))
 );
@@ -141,3 +150,49 @@ REVOKE ALL ON FUNCTION becomuna_auth.verify_file_upload(uuid,text,uuid,uuid) FRO
 GRANT EXECUTE ON FUNCTION becomuna_auth.begin_file_upload(uuid,text,uuid,uuid,text,integer,text) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.read_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.verify_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
+
+-- Trusted runtime only: the scanner result must be obtained server-side
+-- against the immutable verified object. No client-supplied clearance.
+CREATE FUNCTION becomuna_auth.activate_file_upload(
+  p_session uuid, p_digest text, p_operation uuid, p_upload uuid,
+  p_provider text, p_reference text, p_sha text
+) RETURNS TABLE(asset_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid; v_org uuid; v_row public.file_upload_intents%ROWTYPE;
+DECLARE v_key text;
+BEGIN
+  v_actor := becomuna_auth.require_operation_actor(
+    p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
+  );
+  SELECT operator_id INTO STRICT v_org FROM public.operations
+    WHERE id=p_operation AND status='active';
+  SELECT * INTO v_row FROM public.file_upload_intents
+    WHERE id=p_upload AND operation_id=p_operation
+      AND organization_id=v_org AND actor_id=v_actor FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'upload not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF v_row.state<>'verified' OR p_sha IS DISTINCT FROM v_row.sha256
+    OR p_provider IS NULL OR length(btrim(p_provider)) NOT BETWEEN 1 AND 128
+    OR p_reference IS NULL OR length(btrim(p_reference)) NOT BETWEEN 1 AND 512 THEN
+    RAISE EXCEPTION 'scan evidence invalid' USING ERRCODE='check_violation';
+  END IF;
+  IF v_row.activated_asset_id IS NOT NULL THEN
+    RETURN QUERY SELECT v_row.activated_asset_id;
+    RETURN;
+  END IF;
+  v_key := 'assets/'||v_org::text||'/'||p_upload::text;
+  IF EXISTS (SELECT 1 FROM public.assets WHERE storage_key=v_key) THEN
+    RAISE EXCEPTION 'storage identity already registered' USING ERRCODE='unique_violation';
+  END IF;
+  INSERT INTO public.assets(id,owner_id,storage_key,mime_type,digest,rights_state)
+    VALUES(p_upload,v_org,v_key,v_row.content_type,v_row.sha256,'restricted');
+  UPDATE public.file_upload_intents
+    SET activated_asset_id=p_upload,scan_provider=p_provider,
+      scan_reference=p_reference,activated_at=clock_timestamp()
+    WHERE id=p_upload;
+  RETURN QUERY SELECT p_upload;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.activate_file_upload(uuid,text,uuid,uuid,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.activate_file_upload(uuid,text,uuid,uuid,text,text,text) TO becomuna_app;
