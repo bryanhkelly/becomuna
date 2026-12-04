@@ -85,7 +85,7 @@ AND (o.id,os.id) IN (
 AND NOT EXISTS (SELECT 1 FROM calendars c WHERE c.operation_id=o.id)
 ON CONFLICT DO NOTHING;
 
-DO $
+DO $$
 BEGIN
   IF (SELECT count(*) FROM operations o
       WHERE o.id IN (
@@ -98,7 +98,7 @@ BEGIN
     RAISE EXCEPTION 'synthetic operation calendar bootstrap verification failed';
   END IF;
 END
-$;
+$$;
 
 -- Bootstrap directory references are prerequisites for role-scoped API access.
 -- Existing API-created references and ownership links are preserved.
