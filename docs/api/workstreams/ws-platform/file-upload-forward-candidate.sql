@@ -107,7 +107,7 @@ END $$;
 CREATE FUNCTION becomuna_auth.cancel_file_upload(
   p_session uuid, p_digest text, p_operation uuid, p_upload uuid
 ) RETURNS SETOF public.file_upload_intents
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; v_org uuid; v_row public.file_upload_intents%ROWTYPE;
 BEGIN
   v_actor := becomuna_auth.require_operation_actor(
@@ -130,7 +130,7 @@ BEGIN
       WHERE id=p_upload RETURNING * INTO v_row;
   END IF;
   RETURN NEXT v_row;
-END $;
+END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.cancel_file_upload(uuid,text,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.cancel_file_upload(uuid,text,uuid,uuid) TO becomuna_app;
