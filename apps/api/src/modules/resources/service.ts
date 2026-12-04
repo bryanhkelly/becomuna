@@ -1,6 +1,8 @@
 import type { Database } from '../../foundation/database.js';
 import {
+  classInWorkspace,
   requireCommandAttribution,
+  requireWorkspaceSelection,
   requireOrganizationLevelSelection,
   withPrincipal,
   type Principal,
@@ -12,6 +14,7 @@ import {
 } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
+  openResourceAccess,
   sealResourceAccess,
   type ResourceAccessContext,
   type ResourceAccessKeys,
@@ -223,6 +226,82 @@ export function createResourceService(
           );
           requireMutationReceipt(result.rows[0]?.id, grantId);
           return { grantId, resourceId };
+        },
+      );
+    },
+
+    launchMeeting(credential: string, occurrenceId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const scope = (await repository.occurrenceScope(sql, occurrenceId))
+            .rows[0];
+          if (
+            !scope ||
+            principal.workspace.state !== 'resolved' ||
+            !classInWorkspace(principal, scope) ||
+            (principal.workspace.siteId !== null &&
+              principal.workspace.siteId !== scope.site_id)
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const row = requireVisibleResult(
+            (
+              await repository.authorizeMeetingLaunch(
+                sql,
+                {
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                  organizationId: scope.organization_id,
+                },
+                occurrenceId,
+                scope.operation_id,
+                principal.workspace.siteId,
+              )
+            ).rows,
+          );
+          let url: string;
+          try {
+            if (row.access_envelope && !accessKeys) {
+              throw new Error('Protected access unavailable');
+            }
+            url =
+              row.access_envelope && accessKeys
+                ? openResourceAccess(
+                    row.access_envelope,
+                    {
+                      organizationId: row.owner_id,
+                      resourceId: row.resource_id,
+                      versionId: row.version_id,
+                    },
+                    accessKeys,
+                  )
+                : row.canonical_url;
+            const { descriptor } = resolveResourceUrl(url);
+            if (
+              descriptor.kind !== 'meeting' ||
+              descriptor.provider !== row.provider ||
+              descriptor.canonicalUrl !== row.canonical_url
+            ) {
+              throw new Error('Meeting destination unavailable');
+            }
+          } catch {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Meeting access is unavailable.',
+            );
+          }
+          return {
+            occurrenceId,
+            meetingId: row.meeting_id,
+            provider: row.provider,
+            url,
+          };
         },
       );
     },
