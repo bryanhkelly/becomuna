@@ -135,3 +135,45 @@ export function revokeGrant(
     [...commandArgs(command), resourceId, grantId],
   );
 }
+
+interface MeetingLaunchRow {
+  association_id: string;
+  meeting_id: string;
+  resource_id: string;
+  version_id: string;
+  owner_id: string;
+  provider: string;
+  canonical_url: string;
+  access_envelope: string | null;
+}
+
+export function occurrenceScope(sql: Sql, occurrenceId: string) {
+  return sql.query<{
+    organization_id: string;
+    operation_id: string;
+    site_id: string | null;
+  }>(
+    "SELECT * FROM becomuna_auth.instruction_resource_scope('occurrence',$1)",
+    [occurrenceId],
+  );
+}
+
+export function authorizeMeetingLaunch(
+  sql: Sql,
+  command: ResourceCommand,
+  occurrenceId: string,
+  operationId: string,
+  siteId: string | null,
+) {
+  return sql.query<MeetingLaunchRow>(
+    'SELECT * FROM becomuna_auth.authorize_class_session_meeting_launch($1,$2,$3,$4,$5,$6)',
+    [
+      command.sessionId,
+      command.digest,
+      occurrenceId,
+      command.organizationId,
+      operationId,
+      siteId,
+    ],
+  );
+}
