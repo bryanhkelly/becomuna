@@ -37,29 +37,29 @@ DO $$
 DECLARE
   owner_id uuid := 'f3200000-0000-4000-8000-000000000001';
   resource_id uuid := 'f3200000-0000-4000-8000-000000000020';
-  version_id uuid := 'f3200000-0000-4000-8000-000000000021';
+  v_version_id uuid := 'f3200000-0000-4000-8000-000000000021';
   meeting_id uuid := 'f3200000-0000-4000-8000-000000000022';
   envelope text := 'v1.' || repeat('a',64);
 BEGIN
-  PERFORM becomuna_auth.register_external_resource(owner_id,resource_id,version_id,
+  PERFORM becomuna_auth.register_external_resource(owner_id,resource_id,v_version_id,
     'zoom','meeting','zoom.us:12345678901','https://zoom.us/j/12345678901',envelope,'recognized');
-  PERFORM becomuna_auth.register_external_resource(owner_id,resource_id,version_id,
+  PERFORM becomuna_auth.register_external_resource(owner_id,resource_id,v_version_id,
     'zoom','meeting','zoom.us:12345678901','https://zoom.us/j/12345678901',envelope,'recognized');
   IF (SELECT count(*) FROM becomuna_auth.read_external_resource(owner_id,resource_id) r
-      WHERE r.version_id=version_id AND r.access_kind='unknown'
+      WHERE r.version_id=v_version_id AND r.access_kind='unknown'
         AND r.resolution_state='recognized' AND NOT (to_jsonb(r) ? 'access_envelope'))<>1 THEN
     RAISE EXCEPTION 'safe resource projection missing';
   END IF;
   BEGIN
-    PERFORM becomuna_auth.register_external_resource(owner_id,resource_id,version_id,
+    PERFORM becomuna_auth.register_external_resource(owner_id,resource_id,v_version_id,
       'zoom','meeting','zoom.us:12345678901','https://zoom.us/j/12345678902',envelope,'recognized');
     RAISE EXCEPTION 'changed resource replay accepted';
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
   PERFORM becomuna_auth.register_virtual_meeting(owner_id,resource_id,meeting_id);
   PERFORM becomuna_auth.register_virtual_meeting(owner_id,resource_id,meeting_id);
-  PERFORM becomuna_auth.attach_event_virtual_meeting(owner_id,'f3200000-0000-4000-8000-000000000017',meeting_id,version_id,'f3200000-0000-4000-8000-000000000023');
-  PERFORM becomuna_auth.attach_event_virtual_meeting(owner_id,'f3200000-0000-4000-8000-000000000017',meeting_id,version_id,'f3200000-0000-4000-8000-000000000023');
+  PERFORM becomuna_auth.attach_event_virtual_meeting(owner_id,'f3200000-0000-4000-8000-000000000017',meeting_id,v_version_id,'f3200000-0000-4000-8000-000000000023');
+  PERFORM becomuna_auth.attach_event_virtual_meeting(owner_id,'f3200000-0000-4000-8000-000000000017',meeting_id,v_version_id,'f3200000-0000-4000-8000-000000000023');
   BEGIN
     PERFORM * FROM public.external_resource_versions;
     RAISE EXCEPTION 'restricted access material exposed';
