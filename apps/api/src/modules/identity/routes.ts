@@ -2,9 +2,11 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { readOrganizationHeader } from '../../foundation/context.js';
 import {
   actorSchema,
+  collectionSchemaOf,
   contextGrantSchema,
   errorSchema,
   organizationSchema,
+  recordSchemaOf,
   representationSchema,
   uuidSchema,
   workspaceSchema,
@@ -211,18 +213,18 @@ export function registerIdentityRoutes(
           },
         },
         response: {
-          200: {
-            type: 'object',
-            additionalProperties: false,
-            required: ['items', 'nextCursor'],
-            properties: {
-              items: {
-                type: 'array',
-                items: { type: 'object', additionalProperties: true },
-              },
-              nextCursor: { type: 'string', nullable: true },
-            },
-          },
+          200: collectionSchemaOf(
+            recordSchemaOf({
+              authorityId: uuidSchema,
+              personId: uuidSchema,
+              givenName: { type: 'string' },
+              familyName: { type: 'string' },
+              scope: { type: 'object', additionalProperties: true },
+              verifiedBy: uuidSchema,
+              validFrom: { type: 'string', nullable: true },
+              validTo: { type: 'string', nullable: true },
+            }),
+          ),
           400: errorSchema,
           401: errorSchema,
           403: errorSchema,
