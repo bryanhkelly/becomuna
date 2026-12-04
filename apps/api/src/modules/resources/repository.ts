@@ -95,3 +95,43 @@ export function attachMeeting(
     ],
   );
 }
+
+export interface ResourceGrantInput {
+  granteeId: string;
+  purpose: 'instruction' | 'meeting' | 'website' | 'distribution';
+  validFrom: string;
+  validTo: string | null;
+}
+
+export function issueGrant(
+  sql: Sql,
+  command: ResourceCommand,
+  resourceId: string,
+  grantId: string,
+  input: ResourceGrantInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.issue_external_resource_grant($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id',
+    [
+      ...commandArgs(command),
+      resourceId,
+      grantId,
+      input.granteeId,
+      input.purpose,
+      input.validFrom,
+      input.validTo,
+    ],
+  );
+}
+
+export function revokeGrant(
+  sql: Sql,
+  command: ResourceCommand,
+  resourceId: string,
+  grantId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.revoke_external_resource_grant($1,$2,$3,$4,$5) AS id',
+    [...commandArgs(command), resourceId, grantId],
+  );
+}
