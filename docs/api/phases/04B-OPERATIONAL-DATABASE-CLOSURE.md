@@ -142,6 +142,34 @@ Owner narrowed scope to seven priorities. Main b82a183 includes 0032; candidates
 
 These three candidates add no tables, one column, nine install statements and nineteen scenario statements. Commits bd93545, d826416, 3ee1ce5, 40deb0a, a089105, 5e1ec2b.
 
+## Ninth execution pass — integrated 0032 baseline and reporting reconciliation
+
+Main inspected at 92f7544b546f9800d3808421dd341fa12f791b09, after PRs #41 and #42. Compiled schema blob 66da280fe2a1e15bddb4eab91a56a23ef2dca5ca; logical model blob 5e2ce1ffde5749addf6ef1dadb86115da7d45f8f. New dedicated database becomuna_test_phase04b_v1 on non-primary br-odd-paper-bezg6tnb loaded exact compiled schema (3366 statements, 409 tables, PG18.7). Installed all 15 unallocated closure candidates (150 DDL/DML statements, plus three fixture inserts). Institutional baseline and transition scenario (1 statement), canonical core.sql (46), enrollment scenario (11) passed. Classification lifecycle scenario execution blocked by environment safety checks; no workaround attempted and subsequent dependent scenario replay not claimed. All remaining candidate installations succeeded independently. The earlier 0031 scenario results remain separately recorded.
+
+Ran the canonical 0032 resource_meetings.sql assertions after all 15 candidates were installed (41 statements); connector manages transaction and committed fixtures in this disposable database instead of the file's outer BEGIN/ROLLBACK. Restricted app-role commands verified wrong session digest, mismatched actor, unrelated learner, cross-organization grant required, valid granted meeting attachment, revoked grant denial, exact replay and hidden access envelope. Persisted one resource, two event meeting attachments, one revoked grant. No real provider requests. All five closure tables RLS enabled and no direct app/runtime grants confirmed.
+
+Applied the exact existing 0032 forward file (blob b186b135171690cda80bebf5dbcc2daca4fa56a4; 30 statements) to the original becomuna_test_phase04b 0031+closure test database containing earlier scenario fixtures. Both databases now have 414 public tables. Before installing reporting views, compared sorted catalog definition fingerprints across public and becomuna_auth, including function ACL, relation ACL, RLS policy and flags. All eight categories matched:
+
+| Category | Objects | MD5 fingerprint |
+|---|---:|---|
+| Columns (type, order, nullability, default) | 3197 | 7ab03ad9a6ed6a0ec1b5050f8ed45dc5 |
+| Constraints | 5199 | 4c72a18fb8bdcc597ddfe2eabd17ef4d |
+| Functions | 667 | 5640ad79f9dbd2d69e58f754ded53395 |
+| Indexes | 1807 | 79076b7d5cdc5a126ee32714a11059cb |
+| RLS policies | 38 | 79b7d3ae8c7726a9bdeac3d321ac9b75 |
+| Tables/views and relation grants | 415 | 1cf398ba8941f2b28683cb9784c3582f |
+| Triggers | 92 | d795121d1e4d45fc75ba2c347a425406 |
+| Views | 1 | 3f0062401b49382c60397f7a5b973b7d |
+
+This verifies 0032 compatibility and catalog parity for two installation orders, NOT official migration-runner fresh/upgrade equivalence for Phase 04B; no fake migration ledger or canonical migration allocation. SQL catalog parity checks saved in closure/catalog-fingerprints.sql.
+
+Reporting priority: WS09A PR #45 updated on its own unmerged branch (667a36e, 335276b). Replaced campaign delivery preparation timestamp with matching delivered provider receipt's occurred_at and paired created_at, excluded merely accepted/complained/suppressed projections, clarified current accepted affiliation validity start is not acceptance chronology. Installed updated owner-only reporting source views on upgraded populated disposable database (12 statements). Executed ws09a-phase04b-reconciliation.sql (two statements including readback): confirmed campaign acceptance not delivery, later matching receipt produces exactly one delivery fact with exact receipt occurrence/recording times, funding commitment USD100 / reconciled absent (receipt USD60 not reconciled), settled payment USD40 / refund USD10, four eligible Class enrollment records, distinct learner count matched direct readback, 35 verified minutes, one pinned completion and no academic credits. Reporting raw access remains denied. Not full 22-metric validation, snapshot/union/release acceptance, or final HTTP/SDK regression.
+
+Integration order for unallocated candidates (dependency order; production forward migration must be generated with canonical model definitions and fresh-compatible DDL, not blindly concatenate):
+institution-lifecycle, enrollment-lifecycle, classification-lifecycle (formal affiliations/tags, not data classification), instruction-location, completion-policy-integrity, learning-evidence-lineage, funding-integrity, financial-evidence-integrity, communications-evidence-integrity, communications-receipt-clock, consent-integrity, privacy-lineage, multisite-pairing, purchase-deployment-pin, guardian-grant-purpose. Original scenario fixtures require chronological setup documented above; do not rerun historical pre-fix failure tests against post-fix state as though they are expected final behavior.
+
+Remaining V1 exit gates: serial integration owner approval and allocation; logical-model/compiler reconciliation, canonical migration-runner fresh/upgrade and full current-head CI; canonical HTTP/SDK and concurrency regression over seven priority workflows, reporting source coverage. No new scope, no synthetic-data classification, no primary changes. 
+
 ## Remaining gate
 
 Re-read main and phase owner acceptance; audit legacy functionality and full schema/commands against every domain, resolve overlaps, run national initiative, university certificate, foundation funding, K-12, noncredit workshop, ESA purchase/refund, virtual delivery, marketplace, multi-institution learner, restructuring, financial correction and consent withdrawal through canonical HTTP API/SDK with DB readback. Validate negative authorization, simultaneous claims/updates, rollback, repeat replay, source history, and reporting reconciliation. Coordinate allocated migrations, canonical model/compiler and exact fresh/upgrade equivalence, verify PostgreSQL 18, full regression and exact-head CI, then record acceptance. No dashboard/screen work or primary advance absent separate owner authorization. No phase acceptance yet.
