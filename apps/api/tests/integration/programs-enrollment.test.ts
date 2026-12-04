@@ -1127,8 +1127,10 @@ void test(
                WHERE aa.asset_id='${assetId}' AND a.title='Read the workshop guide') || '|' ||
              (SELECT count(*) FROM course_versions
                WHERE id='${courseVersionId}' AND state='published') || '|' ||
-             (SELECT count(*) FROM class_curriculum_adoptions
-               WHERE class_id='${classId}' AND course_version_id='${courseVersionId}')`,
+             (SELECT count(*) FROM class_curriculum_adoptions ca
+               JOIN course_adoptions adoption ON adoption.id=ca.adoption_id
+               WHERE ca.class_id='${classId}'
+                 AND adoption.course_version_id='${courseVersionId}')`,
         ),
         '1|1|1|1',
       );
