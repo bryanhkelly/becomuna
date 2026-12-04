@@ -491,6 +491,61 @@ export function createFileUploadService(
       return { assetId: row.asset_id, url, expiresInSeconds: 60 };
     },
 
+    async downloadCurriculumFile(
+      credential: string,
+      classId: string,
+      activityId: string,
+      assetId: string,
+    ) {
+      const row = await withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await sql.query<{
+            asset_id: string;
+            content_type: string;
+            byte_size: number;
+            organization_id: string;
+            class_organization_id: string;
+            operation_id: string;
+            sha256: string;
+          }>(
+            `SELECT * FROM becomuna_auth.read_learner_curriculum_file(
+              $1,$2,$3,$4,$5
+            )`,
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              activityId,
+              assetId,
+            ],
+          );
+          return requireVisibleResult(
+            result.rows.filter((item) =>
+              classInWorkspace(principal, {
+                organization_id: item.class_organization_id,
+                operation_id: item.operation_id,
+              }),
+            ),
+          );
+        },
+      );
+      const url = requireStorage().createDownload(
+        {
+          organizationId: row.organization_id,
+          assetId: row.asset_id,
+          contentType: row.content_type,
+          size: row.byte_size,
+          sha256: row.sha256,
+        },
+        60,
+      );
+      return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+    },
+
     async createDocumentVersion(
       credential: string,
       operationId: string,

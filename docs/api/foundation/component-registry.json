@@ -885,7 +885,8 @@
         "createTeacherSubmissionFileDownload",
         "setAssignmentFiles",
         "listLearnerAssignmentFiles",
-        "createLearnerAssignmentFileDownload"
+        "createLearnerAssignmentFileDownload",
+        "createLearnerCurriculumFileDownload"
       ],
       "dependency_ids": ["AUTH-01", "AUTH-05", "REL-01"],
       "consumers": [
@@ -899,7 +900,8 @@
         "apps/api/tests/file-reconciliation.test.ts",
         "apps/api/tests/file-configuration.test.ts",
         "packages/database/schema/scenarios/file_platform.sql",
-        "apps/api/tests/integration/learning-journeys.test.ts"
+        "apps/api/tests/integration/learning-journeys.test.ts",
+        "apps/api/tests/integration/programs-enrollment.test.ts"
       ],
       "evidence_ref": "apps/api/tests/integration/learning-journeys.test.ts",
       "verification_mode": "disposable-postgres-and-controlled-provider",
@@ -924,7 +926,8 @@
           "createTeacherSubmissionFileDownload",
           "setAssignmentFiles",
           "listLearnerAssignmentFiles",
-          "createLearnerAssignmentFileDownload"
+          "createLearnerAssignmentFileDownload",
+          "createLearnerCurriculumFileDownload"
         ]
       }
     },
