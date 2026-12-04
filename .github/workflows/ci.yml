@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Playwright 1.58 does not support Ubuntu 26.04; retain real PDF acceptance.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: postgres:18
