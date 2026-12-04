@@ -20,13 +20,13 @@ SELECT * FROM (VALUES
   ('official_grade_decisions', 'academic', 'official_academic_grades', 'current official grade', 'count', 'grades', 'current official grade adoption; no score interpretation', 'finalized_at', 'revisioned'),
   ('sessions_ended', 'operational', 'class_sessions', 'scheduled Class occurrence', 'count', 'sessions', 'actual start and end recorded; not verified learning minutes', 'actual_end', 'current'),
   ('launch_workflows', 'operational', 'launch_workflows', 'launch workflow', 'count', 'workflows', 'all recorded launch workflows; not open sites', 'created_at', 'current'),
-  ('accepted_relationships', 'partnerships', 'relationships', 'formal relationship', 'count', 'relationships', 'accepted relationship at refresh; no authority inferred', 'valid_from', 'current'),
+  ('accepted_relationships', 'partnerships', 'relationships', 'formal relationship', 'count', 'relationships', 'currently accepted relationship whose validity start is in period; not acceptance chronology or authority', 'valid_from', 'current'),
   ('funding_award_commitment', 'funding', 'funding_awards', 'award', 'sum', 'currency', 'active/completed awards; recipient-side commitment, not cash', 'valid_from', 'current'),
   ('funding_reconciled_receipts', 'funding', 'funding_disbursements', 'reconciled disbursement', 'sum', 'currency', 'reconciled with evidence; reversed excluded; recipient-side receipt', 'received_at', 'current'),
   ('settled_payment_amount', 'financial', 'payments', 'payment', 'sum', 'currency', 'settled payments by invoice issuer; gross before refunds', 'settled_at', 'current'),
   ('settled_refund_amount', 'financial', 'refunds', 'refund', 'sum', 'currency', 'settled refunds by original invoice issuer; separate from payment totals', 'occurred_at', 'current'),
   ('campaign_recipient_records', 'communications', 'campaign_recipients', 'frozen recipient', 'count', 'recipients', 'frozen audience entries; not consent or engagement', 'created_at', 'current'),
-  ('campaign_delivery_confirmed', 'communications', 'campaign_deliveries', 'delivery identity', 'count', 'deliveries', 'current delivered projection only; not opens, clicks or participation', 'attempted_at', 'current'),
+  ('campaign_delivery_confirmed', 'communications', 'campaign_deliveries', 'delivery identity', 'count', 'deliveries', 'current delivered projection with matching receipt; not opens, clicks or participation', 'provider receipt occurred_at', 'current'),
   ('survey_response_records', 'engagement', 'survey_responses', 'response', 'count', 'responses', 'response receipt; no respondent identity or answers', 'submitted_at', 'current')
 ) AS m(metric_code,domain,source_table,grain,aggregation,unit,population,time_basis,history_kind);
 
@@ -175,10 +175,17 @@ WHERE TRUE
 UNION ALL
 SELECT 'campaign_delivery_confirmed'::text AS metric_code, 'campaign_deliveries'::text AS source_table, x.id AS source_id,
        c.owner_id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
-       NULL::uuid AS person_id, x.attempted_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       NULL::uuid AS person_id, receipt.occurred_at AS business_at, receipt.created_at AS recorded_at, NULL::uuid AS supersedes_id,
        1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
 FROM public.campaign_deliveries x JOIN public.campaign_recipients r ON r.id=x.recipient_id JOIN public.campaigns c ON c.id=r.campaign_id
-WHERE x.state='delivered' AND x.attempted_at IS NOT NULL
+JOIN LATERAL (
+  SELECT e.occurred_at,e.created_at FROM public.domain_events e
+  WHERE e.aggregate_type='campaign_delivery' AND e.aggregate_id=x.id
+    AND e.event_kind='campaign.delivery.receipt_recorded' AND e.payload->>'state'='delivered'
+    AND e.payload->>'reference'=x.provider_ref
+  ORDER BY e.occurred_at,e.id LIMIT 1
+) receipt ON TRUE
+WHERE x.state='delivered'
 UNION ALL
 SELECT 'survey_response_records'::text AS metric_code, 'survey_responses'::text AS source_table, x.id AS source_id,
        c.owner_id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
