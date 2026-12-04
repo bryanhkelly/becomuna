@@ -519,3 +519,87 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.read_teacher_submission_file(uuid,text,uuid,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.read_teacher_submission_file(uuid,text,uuid,uuid,uuid) TO becomuna_app;
+
+-- Teacher resources are pinned to an assignment revision, never to the
+-- mutable assignment header. Integrate this relation into the canonical model.
+CREATE TABLE public.assignment_revision_assets (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  revision_id uuid NOT NULL REFERENCES public.assignment_revisions(id),
+  asset_id uuid NOT NULL REFERENCES public.assets(id),
+  position integer NOT NULL CHECK (position BETWEEN 1 AND 20),
+  UNIQUE(revision_id,asset_id),
+  UNIQUE(revision_id,position)
+);
+REVOKE ALL ON public.assignment_revision_assets FROM PUBLIC, becomuna_app;
+
+CREATE TRIGGER file_private_assignment_asset
+BEFORE INSERT OR UPDATE OF asset_id ON public.assignment_revision_assets
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.reject_learner_asset_reuse();
+
+-- Replace the ordered attachment set only while the assignment is draft.
+-- The lock order matches publish_assignment and update_assignment.
+CREATE FUNCTION becomuna_auth.set_assignment_files(
+  p_session uuid, p_digest text, p_class uuid, p_assignment uuid,
+  p_revision uuid, p_expected uuid[], p_uploads uuid[]
+) RETURNS TABLE(asset_id uuid, position integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE v_actor uuid; v_operation uuid; v_org uuid;
+DECLARE v_assignment assignments%ROWTYPE; v_revision assignment_revisions%ROWTYPE;
+DECLARE v_prior uuid[]; v_asset uuid;
+BEGIN
+  v_actor := becomuna_auth.require_learning_staff(p_session,p_digest,p_class);
+  SELECT d.operation_id,o.operator_id INTO STRICT v_operation,v_org
+    FROM classes c JOIN deployments d ON d.id=c.deployment_id
+    JOIN operations o ON o.id=d.operation_id
+    WHERE c.id=p_class AND o.status='active';
+  SELECT * INTO v_assignment FROM assignments
+    WHERE id=p_assignment AND class_id=p_class FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'assignment not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO v_revision FROM assignment_revisions
+    WHERE assignment_id=p_assignment ORDER BY revision DESC LIMIT 1 FOR UPDATE;
+  IF v_revision.id IS DISTINCT FROM p_revision THEN
+    RAISE EXCEPTION 'assignment revision conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  IF p_uploads IS NULL OR p_expected IS NULL OR cardinality(p_uploads)>20
+    OR cardinality(p_expected)>20
+    OR EXISTS (SELECT 1 FROM unnest(p_uploads) u WHERE u IS NULL)
+    OR cardinality(p_uploads)<>(SELECT count(DISTINCT u) FROM unnest(p_uploads) u) THEN
+    RAISE EXCEPTION 'invalid assignment files' USING ERRCODE='check_violation';
+  END IF;
+  SELECT coalesce(array_agg(a.asset_id ORDER BY a.position),ARRAY[]::uuid[])
+    INTO v_prior FROM assignment_revision_assets a WHERE a.revision_id=p_revision;
+  IF v_prior IS NOT DISTINCT FROM p_uploads THEN
+    RETURN QUERY SELECT a.asset_id,a.position FROM assignment_revision_assets a
+      WHERE a.revision_id=p_revision ORDER BY a.position;
+    RETURN;
+  END IF;
+  IF v_assignment.state<>'draft' OR v_revision.published_at IS NOT NULL THEN
+    RAISE EXCEPTION 'published assignment files are immutable' USING ERRCODE='check_violation';
+  END IF;
+  IF v_prior IS DISTINCT FROM p_expected THEN
+    RAISE EXCEPTION 'assignment attachment conflict' USING ERRCODE='serialization_failure';
+  END IF;
+  FOREACH v_asset IN ARRAY p_uploads LOOP
+    IF NOT EXISTS (
+      SELECT 1 FROM file_upload_intents f
+      WHERE f.activated_asset_id=v_asset AND f.state='verified'
+        AND f.recipient_id IS NULL AND f.actor_id=v_actor
+        AND f.organization_id=v_org AND f.operation_id=v_operation
+    ) THEN
+      RAISE EXCEPTION 'assignment file not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+  END LOOP;
+  DELETE FROM assignment_revision_assets WHERE revision_id=p_revision;
+  INSERT INTO assignment_revision_assets(id,revision_id,asset_id,position)
+    SELECT gen_random_uuid(),p_revision,u.asset,u.ordinality::integer
+    FROM unnest(p_uploads) WITH ORDINALITY u(asset,ordinality);
+  RETURN QUERY SELECT a.asset_id,a.position FROM assignment_revision_assets a
+    WHERE a.revision_id=p_revision ORDER BY a.position;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.set_assignment_files(uuid,text,uuid,uuid,uuid,uuid[],uuid[]) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.set_assignment_files(uuid,text,uuid,uuid,uuid,uuid[],uuid[]) TO becomuna_app;
