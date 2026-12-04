@@ -994,6 +994,39 @@ void test(
       });
       assert.equal(previewRead.response.status, 200);
       assert.equal(text(previewRead.data, 'revisionId'), revisionId);
+      assert.equal(previewRead.response.headers.get('cache-control'), 'no-store');
+      assert.deepEqual(
+        previewRead.data?.media.map(({ source, purpose, assetId }) => ({
+          source,
+          purpose,
+          assetId,
+        })),
+        [
+          { source: 'brand', purpose: 'logo', assetId: mediaId },
+          { source: 'website', purpose: 'hero', assetId: mediaId },
+        ],
+      );
+      for (const item of previewRead.data?.media ?? []) {
+        const url = new URL(item.url);
+        assert.ok(url.pathname.endsWith('/' + mediaId));
+        assert.equal(url.searchParams.get('X-Amz-Expires'), String(item.expiresInSeconds));
+        assert.ok(item.expiresInSeconds <= 60);
+        assert.equal(item.contentType, 'image/png');
+        assert.equal(item.size, mediaBytes.length);
+        assert.equal('sha256' in item, false);
+        assert.equal('organizationId' in item, false);
+      }
+      const noPreviewToken = await app.inject({
+        method: 'GET',
+        url: '/api/v1/public/website-preview',
+      });
+      assert.equal(noPreviewToken.statusCode, 401);
+      const wrongPreviewToken = await app.inject({
+        method: 'GET',
+        url: '/api/v1/public/website-preview',
+        headers: { 'x-becomuna-preview-token': 'x'.repeat(64) },
+      });
+      assert.equal(wrongPreviewToken.statusCode, 404);
       const previewRevocation = await client.DELETE(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/preview-grants/{grantId}',
         {
@@ -1163,6 +1196,36 @@ void test(
       );
       assert.equal(publicWebsite.response.status, 404);
       assert.equal(publicWebsite.error?.code, 'not_found');
+
+      // Controlled domain-verification fixture, not a live DNS assertion.
+      psql(
+        DATABASE,
+        `UPDATE website_domains SET state='active',verified_at=now()
+         WHERE website_id='${websiteId}' AND hostname='harbor-launch.example.test'`,
+      );
+      const publishedMedia = await client.GET(
+        '/api/v1/public/websites/{hostname}',
+        { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      );
+      assert.equal(publishedMedia.response.status, 200);
+      assert.equal(publishedMedia.response.headers.get('cache-control'), 'no-store');
+      assert.equal(publishedMedia.data?.revisionId, revisionId);
+      assert.deepEqual(
+        publishedMedia.data?.media.map(({ source, purpose, assetId }) => ({
+          source,
+          purpose,
+          assetId,
+        })),
+        [
+          { source: 'brand', purpose: 'logo', assetId: mediaId },
+          { source: 'website', purpose: 'hero', assetId: mediaId },
+        ],
+      );
+      const anonymousWebsite = await app.inject({
+        method: 'GET',
+        url: '/api/v1/public/websites/harbor-launch.example.test',
+      });
+      assert.equal(anonymousWebsite.statusCode, 200);
 
       const websiteForm = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/forms',

@@ -3,6 +3,7 @@ import type {
   LaunchScope,
   RequirementInput,
   SiteMediaInput,
+  SiteMediaObject,
 } from './contracts.js';
 
 export interface LaunchCommand extends LaunchScope {
@@ -441,7 +442,8 @@ export function resolveWebsitePreview(sql: Sql, tokenDigest: string) {
     template_contract: Record<string, unknown>;
     brand_tokens: Record<string, unknown>;
     expires_at: Date;
-  }>('SELECT * FROM becomuna_auth.ws06_resolve_website_preview($1)', [
+    media: SiteMediaObject[];
+  }>('SELECT * FROM becomuna_auth.ws06_resolve_website_preview_with_media($1)', [
     tokenDigest,
   ]);
 }
@@ -630,7 +632,10 @@ export function resolvePublicWebsite(sql: Sql, hostname: string) {
     template_contract: Record<string, unknown>;
     brand_tokens: Record<string, unknown>;
     published_at: Date;
-  }>('SELECT * FROM becomuna_auth.ws06_resolve_public_website($1)', [hostname]);
+    media: SiteMediaObject[];
+  }>('SELECT * FROM becomuna_auth.ws06_resolve_public_website_with_media($1)', [
+    hostname,
+  ]);
 }
 
 export function createGoLink(
