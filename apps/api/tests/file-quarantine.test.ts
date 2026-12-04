@@ -45,18 +45,13 @@ void test('quarantine refuses missing or mismatched evidence', async () => {
   ];
   for (const decision of decisions) {
     await assert.rejects(
-      requireCleanObject(
-        { scan: () => Promise.resolve(decision) },
-        object,
-      ),
+      requireCleanObject({ scan: () => Promise.resolve(decision) }, object),
       /quarantine clearance/,
     );
   }
-  await assert.rejects(
-    requireCleanObject(
-      { scan: () => Promise.reject(new Error('Scanner unavailable')) },
-      object,
-    ),
-    /Scanner unavailable/,
-  );
+  const scanner = {
+    scan: () => Promise.reject(new Error('Scanner unavailable')),
+  };
+  const rejected = requireCleanObject(scanner, object);
+  await assert.rejects(rejected, /Scanner unavailable/);
 });
