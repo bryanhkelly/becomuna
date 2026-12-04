@@ -6,6 +6,13 @@ Go Link, external resource or virtual meeting changes. PRs #41 and #42 remain
 owned by the URL consolidation workstream. Geography intelligence must align
 with WS-09; this slice introduces no reporting facts, metrics or dashboards.
 
+## Scope clarification
+
+The current pass is foundation-only. See
+[Shared component foundation contracts](04-SHARED-COMPONENT-FOUNDATIONS.md)
+for the revised acceptance boundary. The remaining-integration column below
+is historical inventory, not a requirement to wire consumers in Phase 04.
+
 ## Candidate inventory
 
 | Component       | Implementation                                                                                                       | Existing authoritative model and consumer                                                                                             | Remaining integration                                                                                                                                           |
