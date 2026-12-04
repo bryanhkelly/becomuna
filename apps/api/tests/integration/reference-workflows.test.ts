@@ -944,6 +944,7 @@ void test(
         });
         assert.equal(created.response.status, 201);
         const seriesId = field(created.data ?? {}, 'seriesId');
+        assert.deepEqual(created.data, { seriesId, state: 'draft' });
         const startsAt = new Date(Date.now() + 86_400_000).toISOString();
         const endsAt = new Date(Date.now() + 87_600_000).toISOString();
         const slot = await client.POST(
@@ -962,11 +963,33 @@ void test(
         );
         assert.equal(slot.response.status, 201);
         const slotId = field(slot.data ?? {}, 'slotId');
+        assert.deepEqual(slot.data, {
+          slotId,
+          eventId: field(slot.data ?? {}, 'eventId'),
+          seriesId,
+          startsAt,
+          endsAt,
+          capacity: 1,
+        });
         const published = await client.POST(
           '/api/v1/conference-series/{seriesId}/publication',
           { params: { path: { seriesId } } },
         );
         assert.equal(published.response.status, 200);
+        assert.deepEqual(published.data, { seriesId, state: 'published' });
+        const series = await client.GET('/api/v1/conference-series', {
+          params: { query: { operationId: IDS.harborOperation } },
+        });
+        assert.equal(series.response.status, 200);
+        const publishedSeries = series.data?.items.find(
+          (item) => field(item, 'id') === seriesId,
+        );
+        assert.ok(publishedSeries);
+        assert.equal(field(publishedSeries, 'state'), 'published');
+        assert.equal(
+          field(publishedSeries, 'operationId'),
+          IDS.harborOperation,
+        );
 
         await signIn('guardian-a');
         const discovered = await client.GET('/api/v1/conference-slots', {
@@ -986,6 +1009,20 @@ void test(
         });
         assert.equal(booked.response.status, 201);
         const bookingId = field(booked.data ?? {}, 'bookingId');
+        assert.deepEqual(booked.data, {
+          bookingId,
+          slotId,
+          learnerId: IDS.ada,
+          state: 'booked',
+        });
+        const bookings = await client.GET('/api/v1/conference-bookings');
+        assert.equal(bookings.response.status, 200);
+        const currentBooking = bookings.data?.items.find(
+          (item) => field(item, 'id') === bookingId,
+        );
+        assert.ok(currentBooking);
+        assert.equal(field(currentBooking, 'learnerId'), IDS.ada);
+        assert.equal(field(currentBooking, 'state'), 'booked');
 
         await signIn('teacher-a');
         workspaceOrganization = IDS.harbor;
@@ -1001,6 +1038,12 @@ void test(
           },
         );
         assert.equal(prepared.response.status, 200);
+        assert.deepEqual(prepared.data, {
+          bookingId,
+          noteId: field(prepared.data ?? {}, 'noteId'),
+          visibility: 'staff_private',
+          state: 'prepared',
+        });
         const completed = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/completion',
           {
@@ -1015,6 +1058,13 @@ void test(
           },
         );
         assert.equal(completed.response.status, 200);
+        assert.deepEqual(completed.data, {
+          bookingId,
+          noteId: field(completed.data ?? {}, 'noteId'),
+          outcome: 'held',
+          state: 'completed',
+          visibility: 'authorized_participants',
+        });
         const exactCompletionReplay = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/completion',
           {
@@ -1029,6 +1079,7 @@ void test(
           },
         );
         assert.equal(exactCompletionReplay.response.status, 200);
+        assert.deepEqual(exactCompletionReplay.data, completed.data);
         const changedCompletionReplay = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/completion',
           {
@@ -1050,6 +1101,11 @@ void test(
         );
         assert.equal(notes.response.status, 200);
         assert.equal(notes.data?.items.length, 1);
+        assert.equal(
+          field(notes.data?.items[0] ?? {}, 'body'),
+          'Send the next-step learning plan to the guardian.',
+        );
+        assert.equal(field(notes.data?.items[0] ?? {}, 'bookingId'), bookingId);
         assert.equal(
           field(notes.data?.items[0] ?? {}, 'visibility'),
           'authorized_participants',
@@ -1158,6 +1214,7 @@ void test(
         });
         assert.equal(year.response.status, 200);
         const yearId = field(year.data ?? {}, 'academicYearId');
+        assert.deepEqual(year.data, { academicYearId: yearId });
         const term = await client.POST('/api/v1/academic-terms', {
           body: {
             academicYearId: yearId,
@@ -1169,6 +1226,10 @@ void test(
         });
         assert.equal(term.response.status, 200);
         const termId = field(term.data ?? {}, 'academicTermId');
+        assert.deepEqual(term.data, {
+          academicTermId: termId,
+          academicYearId: yearId,
+        });
         const student = await client.POST('/api/v1/academic-students', {
           body: {
             operationId: IDS.fieldsOperation,
@@ -1179,6 +1240,7 @@ void test(
         });
         assert.equal(student.response.status, 200);
         const studentRecordId = field(student.data ?? {}, 'studentRecordId');
+        assert.deepEqual(student.data, { studentRecordId, status: 'active' });
         const placement = await client.POST('/api/v1/academic-placements', {
           body: {
             studentRecordId,
@@ -1190,6 +1252,13 @@ void test(
           },
         });
         assert.equal(placement.response.status, 200);
+        assert.deepEqual(placement.data, {
+          academicPlacementId: field(
+            placement.data ?? {},
+            'academicPlacementId',
+          ),
+          studentRecordId,
+        });
 
         const attendanceDate = psql(
           DATABASE,
@@ -1207,6 +1276,11 @@ void test(
         });
         assert.equal(attendance.response.status, 200);
         const attendanceId = field(attendance.data ?? {}, 'attendanceId');
+        assert.deepEqual(attendance.data, {
+          attendanceId,
+          state: 'present',
+          isCurrent: true,
+        });
         const correctedAttendance = await client.POST(
           '/api/v1/daily-attendance',
           {
@@ -1236,6 +1310,10 @@ void test(
         });
         assert.equal(adopted.response.status, 200);
         const gradeId = field(adopted.data ?? {}, 'officialGradeId');
+        assert.deepEqual(adopted.data, {
+          officialGradeId: gradeId,
+          isCurrent: true,
+        });
         const credit = await client.POST('/api/v1/academic-credit-awards', {
           body: {
             officialGradeId: gradeId,
@@ -1246,6 +1324,11 @@ void test(
         });
         assert.equal(credit.response.status, 200);
         const creditAwardId = field(credit.data ?? {}, 'creditAwardId');
+        assert.deepEqual(credit.data, {
+          creditAwardId,
+          credits: '1',
+          officialGradeId: gradeId,
+        });
         const transcript = await client.POST('/api/v1/academic-transcripts', {
           body: {
             studentRecordId,
@@ -1255,6 +1338,12 @@ void test(
         });
         assert.equal(transcript.response.status, 200);
         const issuanceId = field(transcript.data ?? {}, 'issuanceId');
+        assert.deepEqual(transcript.data, {
+          issuanceId,
+          studentRecordId,
+          kind: 'transcript',
+          supersedesId: null,
+        });
 
         psql(
           DATABASE,
@@ -1295,6 +1384,12 @@ void test(
           },
         );
         assert.equal(transcriptCorrection.response.status, 200);
+        assert.deepEqual(transcriptCorrection.data, {
+          issuanceId: field(transcriptCorrection.data ?? {}, 'issuanceId'),
+          studentRecordId,
+          kind: 'transcript',
+          supersedesId: issuanceId,
+        });
 
         psql(
           DATABASE,
@@ -1333,6 +1428,14 @@ void test(
           },
         });
         assert.equal(graduation.response.status, 200);
+        assert.deepEqual(graduation.data, {
+          graduationDecisionId: field(
+            graduation.data ?? {},
+            'graduationDecisionId',
+          ),
+          decision: 'approved',
+          isCurrent: true,
+        });
 
         const sensitive = await client.POST(
           '/api/v1/student-safeguarding-cases',
@@ -1346,6 +1449,10 @@ void test(
           },
         );
         assert.equal(sensitive.response.status, 200);
+        assert.deepEqual(sensitive.data, {
+          safeguardingCaseId: field(sensitive.data ?? {}, 'safeguardingCaseId'),
+          state: 'open',
+        });
         const custody = await client.POST('/api/v1/student-custody-holds', {
           body: {
             operationId: IDS.fieldsOperation,
@@ -1356,6 +1463,10 @@ void test(
           },
         });
         assert.equal(custody.response.status, 200);
+        assert.deepEqual(custody.data, {
+          custodyHoldId: field(custody.data ?? {}, 'custodyHoldId'),
+          state: 'active',
+        });
 
         await signIn('teacher-a');
         workspaceOrganization = IDS.fields;
@@ -1371,11 +1482,10 @@ void test(
           },
         );
         assert.equal(deniedSensitiveRead.response.status, 200);
-        const deniedRecords = deniedSensitiveRead.data?.['records'];
-        assert.equal(
-          Array.isArray(deniedRecords) ? deniedRecords.length : -1,
-          0,
-        );
+        assert.deepEqual(deniedSensitiveRead.data, {
+          personId: IDS.milo,
+          records: [],
+        });
 
         const formalRead = psql(
           DATABASE,
@@ -1445,7 +1555,10 @@ void test(
           },
         });
         assert.equal(pickup.response.status, 200);
-        assert.equal(field(pickup.data ?? {}, 'decision'), 'denied');
+        assert.deepEqual(pickup.data, {
+          pickupId: field(pickup.data ?? {}, 'pickupId'),
+          decision: 'denied',
+        });
         const facilitatorWorkspace = await client.GET('/api/v1/workspaces/me');
         assert.equal(facilitatorWorkspace.response.status, 200);
         await signIn('guardian-a');

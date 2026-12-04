@@ -20,13 +20,16 @@ export interface MediaJobSnapshot {
   leaseExpiresAt: number | null;
 }
 
-type MediaJobStep =
-  | 'start'
-  | 'verify'
-  | 'finish_verified'
-  | 'retry'
-  | 'fail'
-  | 'cancel';
+const mediaJobSteps = [
+  'start',
+  'verify',
+  'finish_verified',
+  'retry',
+  'fail',
+  'cancel',
+] as const;
+
+type MediaJobStep = (typeof mediaJobSteps)[number];
 
 export type MediaJobAction =
   | { kind: 'claim' | 'renew'; leaseExpiresAt: number }
@@ -46,15 +49,11 @@ export function transitionMediaJob(
   now: number,
   maximumLeaseMs: number,
 ): MediaJobSnapshot | null {
-  const numbers = [
-    job.generation,
-    job.attempts,
-    job.maxAttempts,
-    now,
-    maximumLeaseMs,
-  ];
+  const counters = [job.generation, job.attempts, job.maxAttempts];
+  const times = [now, maximumLeaseMs];
   if (
-    !numbers.every(Number.isSafeInteger) ||
+    !counters.every(Number.isSafeInteger) ||
+    !times.every(Number.isSafeInteger) ||
     job.generation < 0 ||
     job.attempts < 0 ||
     job.attempts > job.maxAttempts ||
@@ -113,7 +112,8 @@ export function transitionMediaJob(
   if (!leased) return null;
   switch (action.kind) {
     case 'start':
-      return job.state === 'leased' ? { ...job, state: 'processing' } : null;
+      if (job.state !== 'leased') return null;
+      return { ...job, state: 'processing' };
     case 'verify':
       if (job.state !== 'processing') return null;
       return { ...job, state: 'verifying' };
