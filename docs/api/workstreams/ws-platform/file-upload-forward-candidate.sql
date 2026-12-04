@@ -245,7 +245,7 @@ CREATE FUNCTION becomuna_auth.activate_file_upload(
 ) RETURNS TABLE(asset_id uuid)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; v_org uuid; v_row public.file_upload_intents%ROWTYPE;
-DECLARE v_key text;
+  v_key text;
 BEGIN
   v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
   PERFORM becomuna_auth.require_file_upload_actor(
@@ -300,8 +300,8 @@ CREATE FUNCTION becomuna_auth.create_uploaded_document_version(
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE v_actor uuid; v_org uuid; v_upload file_upload_intents%ROWTYPE;
-DECLARE v_doc documents%ROWTYPE; v_version document_versions%ROWTYPE;
-DECLARE v_head integer; v_new boolean := false;
+  v_doc documents%ROWTYPE; v_version document_versions%ROWTYPE;
+  v_head integer; v_new boolean := false;
 BEGIN
   v_actor := becomuna_auth.require_operation_actor(
     p_session,p_digest,p_operation,NULL,NULL,'write_catalog'
@@ -377,7 +377,7 @@ CREATE FUNCTION becomuna_auth.submit_assignment_with_files(
 ) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE v_actor uuid; v_operation uuid; v_upload uuid; v_existing boolean;
-DECLARE v_result uuid; v_assets uuid[]; v_prior uuid[];
+  v_result uuid; v_assets uuid[]; v_prior uuid[];
 BEGIN
   v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
   SELECT ce.operation_id INTO v_operation
@@ -604,7 +604,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 #variable_conflict use_column
 DECLARE v_actor uuid; v_operation uuid; v_org uuid;
 DECLARE v_assignment assignments%ROWTYPE; v_revision assignment_revisions%ROWTYPE;
-DECLARE v_prior uuid[]; v_asset uuid;
+  v_prior uuid[]; v_asset uuid;
 BEGIN
   v_actor := becomuna_auth.require_learning_staff(p_session,p_digest,p_class);
   SELECT d.operation_id,o.operator_id INTO STRICT v_operation,v_org
