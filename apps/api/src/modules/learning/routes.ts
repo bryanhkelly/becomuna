@@ -385,6 +385,12 @@ export function registerLearningRoutes(
           required: ['response', 'idempotencyKey'],
           properties: {
             response: { type: 'object', additionalProperties: true },
+            uploadIds: {
+              type: 'array',
+              maxItems: 20,
+              uniqueItems: true,
+              items: uuidSchema,
+            },
             idempotencyKey: idempotency,
           },
         },
@@ -402,6 +408,7 @@ export function registerLearningRoutes(
       const body = request.body as {
         response: Record<string, unknown>;
         idempotencyKey: string;
+        uploadIds?: string[];
       };
       const result = await service.submit(
         bearerCredential(request.headers.authorization),
