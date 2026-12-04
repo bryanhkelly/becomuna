@@ -405,4 +405,161 @@ export function registerFileUploadRoutes(
       );
     },
   );
+  const assignmentParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['classId', 'assignmentId'],
+    properties: { classId: uuidSchema, assignmentId: uuidSchema },
+  } as const;
+  const assignmentAssetIds = {
+    type: 'array',
+    maxItems: 20,
+    uniqueItems: true,
+    items: uuidSchema,
+  } as const;
+  const assignmentFile = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['assetId', 'position'],
+    properties: {
+      assetId: uuidSchema,
+      position: { type: 'integer', minimum: 1, maximum: 20 },
+    },
+  } as const;
+
+  app.put<{
+    Params: { classId: string; assignmentId: string };
+    Body: {
+      revisionId: string;
+      expectedAssetIds: string[];
+      uploadIds: string[];
+    };
+  }>(
+    '/api/v1/classes/:classId/assignments/:assignmentId/files',
+    {
+      schema: {
+        operationId: 'setAssignmentFiles',
+        tags: ['Files'],
+        security,
+        params: assignmentParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['revisionId', 'expectedAssetIds', 'uploadIds'],
+          properties: {
+            revisionId: uuidSchema,
+            expectedAssetIds: assignmentAssetIds,
+            uploadIds: assignmentAssetIds,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: { type: 'array', items: assignmentFile },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request) => {
+      const { classId, assignmentId } = request.params;
+      return service.setAssignmentFiles(
+        bearerCredential(request.headers.authorization),
+        classId,
+        assignmentId,
+        request.body,
+      );
+    },
+  );
+
+  app.get<{ Params: { classId: string; assignmentId: string } }>(
+    '/api/v1/classes/:classId/assignments/:assignmentId/files',
+    {
+      schema: {
+        operationId: 'listLearnerAssignmentFiles',
+        tags: ['Files'],
+        security,
+        params: assignmentParams,
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['items'],
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  ...assignmentFile,
+                  required: [
+                    ...assignmentFile.required,
+                    'contentType',
+                    'size',
+                  ],
+                  properties: {
+                    ...assignmentFile.properties,
+                    contentType: { type: 'string' },
+                    size: { type: 'integer' },
+                  },
+                },
+              },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request) => {
+      const { classId, assignmentId } = request.params;
+      return service.learnerAssignmentFiles(
+        bearerCredential(request.headers.authorization),
+        classId,
+        assignmentId,
+      );
+    },
+  );
+
+  app.post<{
+    Params: { classId: string; assignmentId: string; assetId: string };
+  }>(
+    '/api/v1/classes/:classId/assignments/:assignmentId/files/:assetId/download',
+    {
+      schema: {
+        operationId: 'createLearnerAssignmentFileDownload',
+        tags: ['Files'],
+        security,
+        params: {
+          ...assignmentParams,
+          required: [...assignmentParams.required, 'assetId'],
+          properties: { ...assignmentParams.properties, assetId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { classId, assignmentId, assetId } = request.params;
+      return service.learnerAssignmentFiles(
+        bearerCredential(request.headers.authorization),
+        classId,
+        assignmentId,
+        assetId,
+      );
+    },
+  );
 }
