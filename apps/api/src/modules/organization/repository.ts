@@ -873,3 +873,60 @@ export function setAccountStatus(
     ],
   );
 }
+
+interface FriendlySiteIdentityRow extends QueryResultRow {
+  organization_id: string;
+  site_id: string;
+  organization_slug: string;
+  site_slug: string;
+}
+
+export function claimFriendlySiteIdentity(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    siteId: string;
+    organizationSlug: string;
+    siteSlug: string;
+  },
+) {
+  return sql.query<FriendlySiteIdentityRow>(
+    'SELECT * FROM becomuna_auth.claim_friendly_site_identity($1,$2,$3,$4,$5,$6)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.siteId,
+      input.organizationSlug,
+      input.siteSlug,
+    ],
+  );
+}
+
+export function resolveFriendlySiteIdentity(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationSlug: string;
+    siteSlug: string;
+    organizationId: string | null;
+    operationId: string | null;
+    siteId: string | null;
+  },
+) {
+  return sql.query<FriendlySiteIdentityRow>(
+    'SELECT * FROM becomuna_auth.resolve_friendly_site_identity($1,$2,$3,$4,$5,$6,$7)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationSlug,
+      input.siteSlug,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
+    ],
+  );
+}
