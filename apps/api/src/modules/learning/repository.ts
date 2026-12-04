@@ -39,6 +39,55 @@ export interface GradebookRow extends QueryResultRow {
   released_at: Date;
 }
 
+export interface CurriculumActivityRow extends QueryResultRow {
+  activity_id: string;
+  lesson_id: string;
+  lesson_title: string;
+  unit_id: string;
+  unit_title: string;
+  activity_title: string;
+  kind: string;
+  configuration: unknown;
+  lesson_position: number;
+  activity_position: number;
+  completed_at: Date | null;
+  asset_ids: string[];
+}
+
+export interface LearningProgressRow extends QueryResultRow {
+  class_enrollment_id: string;
+  completed_activity_count: number;
+  activity_count: number;
+  active_study_seconds: number;
+  verified_learning_minutes: string;
+}
+
+export interface LessonNoteRow extends QueryResultRow {
+  note_id: string;
+  lesson_id: string;
+  body: string;
+  revision: number;
+  updated_at: Date;
+}
+
+export interface ScoringResponseRow extends QueryResultRow {
+  response_id: string;
+  attempt_id: string;
+  attempt_item_id: string;
+  response_revision: number;
+  response: unknown;
+  item_version_id: string;
+  item_position: number;
+  max_points: string;
+  prompt: unknown;
+  scoring_key: unknown;
+}
+
+interface Command {
+  sessionId: string;
+  digest: string;
+}
+
 export function learningClasses(sql: Sql, after: string | null = null) {
   return sql.query<{ id: string; cursor_id: string }>(
     `SELECT class_id AS id, class_enrollment_id AS cursor_id
@@ -101,6 +150,554 @@ export function gradebook(
             feedback, released_at
      FROM becomuna_auth.my_gradebook($1, $2, $3)`,
     [classId, limit, after],
+  );
+}
+
+export function guardianGradebook(
+  sql: Sql,
+  learnerId: string,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<GradebookRow>(
+    `SELECT evaluation_id AS id, item_id, title, max_points::text, revision_id, points::text,
+            feedback, released_at
+     FROM becomuna_auth.authorized_class_gradebook($1, $2, $3, $4)`,
+    [learnerId, classId, limit, after],
+  );
+}
+
+export function classEnrollments(sql: Sql, classId: string) {
+  return sql.query<{ id: string }>(
+    `SELECT class_enrollment_id AS id
+     FROM becomuna_auth.class_assignment_enrollments($1)`,
+    [classId],
+  );
+}
+
+export function assignmentContext(sql: Sql, assignmentId: string) {
+  return sql.query<{
+    assignment_id: string;
+    class_id: string;
+    state: string;
+    revision: number;
+    revision_id: string;
+    published_at: Date | null;
+  }>(
+    `SELECT assignment_id, class_id, state, revision, revision_id, published_at
+     FROM becomuna_auth.assignment_authoring_context($1)`,
+    [assignmentId],
+  );
+}
+
+export function createAssignment(
+  sql: Sql,
+  input: Command & {
+    classId: string;
+    assignmentId: string;
+    revisionId: string;
+    title: string;
+    instructions: string;
+    dueAt: string | null;
+  },
+) {
+  return sql.query<{ id: string; revision_id: string }>(
+    `SELECT assignment_id AS id, revision_id
+     FROM becomuna_auth.create_assignment($1, $2, $3, $4, $5, $6, $7, $8::timestamptz)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.assignmentId,
+      input.revisionId,
+      input.title,
+      input.instructions,
+      input.dueAt,
+    ],
+  );
+}
+
+export function updateAssignment(
+  sql: Sql,
+  input: Command & {
+    assignmentId: string;
+    expectedRevision: number;
+    title: string;
+    instructions: string;
+    dueAt: string | null;
+  },
+) {
+  return sql.query<{ id: string; revision_id: string; revision: number }>(
+    `SELECT assignment_id AS id, revision_id, revision
+     FROM becomuna_auth.update_assignment($1, $2, $3, $4, $5, $6, $7::timestamptz)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.assignmentId,
+      input.expectedRevision,
+      input.title,
+      input.instructions,
+      input.dueAt,
+    ],
+  );
+}
+
+export function publishAssignment(
+  sql: Sql,
+  input: Command & {
+    assignmentId: string;
+    revisionId: string;
+    gradebookItemId: string;
+    maxPoints: string;
+    recipients: Array<{
+      recipientId: string;
+      classEnrollmentId: string;
+      evaluationId: string;
+    }>;
+  },
+) {
+  return sql.query<{ id: string; revision_id: string }>(
+    `SELECT assignment_id AS id, revision_id
+     FROM becomuna_auth.publish_assignment(
+       $1, $2, $3, $4, $5, $6::numeric, $7::jsonb
+     )`,
+    [
+      input.sessionId,
+      input.digest,
+      input.assignmentId,
+      input.revisionId,
+      input.gradebookItemId,
+      input.maxPoints,
+      JSON.stringify(
+        input.recipients.map((recipient) => ({
+          recipientId: recipient.recipientId,
+          classEnrollmentId: recipient.classEnrollmentId,
+          evaluationId: recipient.evaluationId,
+        })),
+      ),
+    ],
+  );
+}
+
+export function curriculum(
+  sql: Sql,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<CurriculumActivityRow>(
+    `SELECT activity_id, lesson_id, lesson_title, unit_id, unit_title, activity_title,
+            kind, configuration, lesson_position, activity_position, completed_at, asset_ids
+     FROM becomuna_auth.my_class_curriculum($1, $2, $3)`,
+    [classId, limit, after],
+  );
+}
+
+export function learningProgress(sql: Sql, classId: string) {
+  return sql.query<LearningProgressRow>(
+    `SELECT class_enrollment_id, completed_activity_count, activity_count,
+            active_study_seconds, verified_learning_minutes::text
+     FROM becomuna_auth.my_learning_progress($1)`,
+    [classId],
+  );
+}
+
+export function notes(
+  sql: Sql,
+  classId: string,
+  lessonId: string | null,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<LessonNoteRow>(
+    `SELECT note_id, lesson_id, body, revision, updated_at
+     FROM becomuna_auth.my_lesson_notes($1, $2, $3, $4)`,
+    [classId, lessonId, limit, after],
+  );
+}
+
+export function saveNote(
+  sql: Sql,
+  input: Command & {
+    enrollmentId: string;
+    lessonId: string;
+    noteId: string;
+    expectedRevision: number;
+    body: string;
+  },
+) {
+  return sql.query<{ id: string; revision: number }>(
+    `SELECT note_id AS id, revision
+     FROM becomuna_auth.save_lesson_note($1, $2, $3, $4, $5, $6, $7)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.enrollmentId,
+      input.lessonId,
+      input.noteId,
+      input.expectedRevision,
+      input.body,
+    ],
+  );
+}
+
+export function completeActivity(
+  sql: Sql,
+  input: Command & {
+    studyId: string;
+    activityId: string;
+    completionId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.complete_learner_activity($1, $2, $3, $4, $5) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.studyId,
+      input.activityId,
+      input.completionId,
+    ],
+  );
+}
+
+export function scoringResponses(
+  sql: Sql,
+  scoringAssignmentId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ScoringResponseRow>(
+    `SELECT response_id, attempt_id, attempt_item_id, response_revision, response,
+            item_version_id, item_position, max_points::text, prompt, scoring_key
+     FROM becomuna_auth.assessment_scoring_responses($1, $2, $3)`,
+    [scoringAssignmentId, limit, after],
+  );
+}
+
+export function scoreAssessmentResponse(
+  sql: Sql,
+  input: Command & {
+    scoringAssignmentId: string;
+    responseId: string;
+    scoreId: string;
+    expectedRevision: number;
+    points: string;
+  },
+) {
+  return sql.query<{ id: string; revision: number }>(
+    `SELECT score_id AS id, revision
+     FROM becomuna_auth.score_assessment_response(
+       $1, $2, $3, $4, $5, $6, $7::numeric
+     )`,
+    [
+      input.sessionId,
+      input.digest,
+      input.scoringAssignmentId,
+      input.responseId,
+      input.scoreId,
+      input.expectedRevision,
+      input.points,
+    ],
+  );
+}
+
+export function finalizeAssessment(
+  sql: Sql,
+  input: Command & {
+    attemptId: string;
+    resultId: string;
+    expectedRevision: number;
+  },
+) {
+  return sql.query<{
+    id: string;
+    revision: number;
+    points: string;
+    max_points: string;
+  }>(
+    `SELECT result_id AS id, revision, points::text, max_points::text
+     FROM becomuna_auth.finalize_assessment_result($1, $2, $3, $4, $5)`,
+    [
+      input.sessionId,
+      input.digest,
+      input.attemptId,
+      input.resultId,
+      input.expectedRevision,
+    ],
+  );
+}
+
+export function reviewAssessment(
+  sql: Sql,
+  input: Command & {
+    resultId: string;
+    reviewId: string;
+    roleAssignmentId: string;
+    decision: string;
+    reason: string | null;
+    evidenceId: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.review_assessment_result(
+       $1, $2, $3, $4, $5, $6, $7, $8
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.resultId,
+      input.reviewId,
+      input.roleAssignmentId,
+      input.decision,
+      input.reason,
+      input.evidenceId,
+    ],
+  );
+}
+
+export function assessmentResultContext(sql: Sql, resultId: string) {
+  return sql.query<{
+    result_id: string;
+    attempt_id: string;
+    administration_id: string;
+    class_enrollment_id: string;
+    class_id: string;
+  }>(
+    `SELECT result_id, attempt_id, administration_id, class_enrollment_id, class_id
+     FROM becomuna_auth.assessment_result_authoring_context($1)`,
+    [resultId],
+  );
+}
+
+export function adoptAssessment(
+  sql: Sql,
+  input: Command & {
+    resultId: string;
+    reviewId: string;
+    gradebookItemId: string;
+    evaluationId: string;
+    revisionId: string;
+    expectedHead: number;
+    feedback: string | null;
+  },
+) {
+  return sql.query<{
+    evaluation_id: string;
+    revision_id: string;
+    revision: number;
+  }>(
+    `SELECT evaluation_id, revision_id, revision
+     FROM becomuna_auth.adopt_assessment_result(
+       $1, $2, $3, $4, $5, $6, $7, $8, $9
+     )`,
+    [
+      input.sessionId,
+      input.digest,
+      input.resultId,
+      input.reviewId,
+      input.gradebookItemId,
+      input.evaluationId,
+      input.revisionId,
+      input.expectedHead,
+      input.feedback,
+    ],
+  );
+}
+
+export function authorAssessmentItem(
+  sql: Sql,
+  input: Command & {
+    bankId: string;
+    itemId: string;
+    versionId: string;
+    keyId: string;
+    kind: string;
+    prompt: Record<string, unknown>;
+    maxPoints: string;
+    scoringKey: Record<string, unknown>;
+  },
+) {
+  return sql.query<{ item_id: string; version_id: string }>(
+    `SELECT item_id, version_id
+     FROM becomuna_auth.author_assessment_item(
+       $1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::numeric, $10::jsonb
+     )`,
+    [
+      input.sessionId,
+      input.digest,
+      input.bankId,
+      input.itemId,
+      input.versionId,
+      input.keyId,
+      input.kind,
+      JSON.stringify(input.prompt),
+      input.maxPoints,
+      JSON.stringify(input.scoringKey),
+    ],
+  );
+}
+
+export function publishAssessmentItem(
+  sql: Sql,
+  input: Command & { versionId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.publish_assessment_item($1, $2, $3) AS id`,
+    [input.sessionId, input.digest, input.versionId],
+  );
+}
+
+export function authorAssessmentForm(
+  sql: Sql,
+  input: Command & {
+    ownerId: string;
+    assessmentId: string;
+    versionId: string;
+    title: string;
+    configuration: Record<string, unknown>;
+    items: Array<{
+      versionItemId: string;
+      itemVersionId: string;
+      position: number;
+    }>;
+  },
+) {
+  return sql.query<{ assessment_id: string; version_id: string }>(
+    `SELECT assessment_id, version_id
+     FROM becomuna_auth.author_assessment_form(
+       $1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb
+     )`,
+    [
+      input.sessionId,
+      input.digest,
+      input.ownerId,
+      input.assessmentId,
+      input.versionId,
+      input.title,
+      JSON.stringify(input.configuration),
+      JSON.stringify(input.items),
+    ],
+  );
+}
+
+export function publishAssessmentForm(
+  sql: Sql,
+  input: Command & { versionId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.publish_assessment_form($1, $2, $3) AS id`,
+    [input.sessionId, input.digest, input.versionId],
+  );
+}
+
+export function createAssessmentAdministration(
+  sql: Sql,
+  input: Command & {
+    classId: string;
+    versionId: string;
+    administrationId: string;
+    opensAt: string;
+    closesAt: string | null;
+    purpose: string;
+    requiresGrant: boolean;
+    requiresReview: boolean;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.create_assessment_administration(
+       $1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8, $9, $10
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.classId,
+      input.versionId,
+      input.administrationId,
+      input.opensAt,
+      input.closesAt,
+      input.purpose,
+      input.requiresGrant,
+      input.requiresReview,
+    ],
+  );
+}
+
+export function openAssessmentAdministration(
+  sql: Sql,
+  input: Command & { administrationId: string },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.open_assessment_administration($1, $2, $3) AS id`,
+    [input.sessionId, input.digest, input.administrationId],
+  );
+}
+
+export function assessmentAdministrationContext(
+  sql: Sql,
+  administrationId: string,
+) {
+  return sql.query<{ administration_id: string; class_id: string }>(
+    `SELECT administration_id, class_id
+     FROM becomuna_auth.assessment_administration_authoring_context($1)`,
+    [administrationId],
+  );
+}
+
+export function appointAssessmentScorer(
+  sql: Sql,
+  input: Command & {
+    administrationId: string;
+    appointmentId: string;
+    scorerId: string;
+    roleAssignmentId: string;
+    validFrom: string;
+    validTo: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.appoint_assessment_scorer(
+       $1, $2, $3, $4, $5, $6, $7::timestamptz, $8::timestamptz
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.administrationId,
+      input.appointmentId,
+      input.scorerId,
+      input.roleAssignmentId,
+      input.validFrom,
+      input.validTo,
+    ],
+  );
+}
+
+export function grantAssessmentAccess(
+  sql: Sql,
+  input: Command & {
+    administrationId: string;
+    grantId: string;
+    enrollmentId: string;
+    validFrom: string;
+    validTo: string;
+    evidenceId: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.grant_assessment_access(
+       $1, $2, $3, $4, $5, $6::timestamptz, $7::timestamptz, $8
+     ) AS id`,
+    [
+      input.sessionId,
+      input.digest,
+      input.administrationId,
+      input.grantId,
+      input.enrollmentId,
+      input.validFrom,
+      input.validTo,
+      input.evidenceId,
+    ],
   );
 }
 
@@ -248,16 +845,10 @@ export function assessmentItems(
   },
 ) {
   return sql.query<AssessmentItemRow>(
-    `SELECT item_id, position, max_points::text, prompt,
+    `SELECT item_id, item_position AS position, max_points::text, prompt,
             response_revision, response
      FROM becomuna_auth.my_fixed_assessment_items($1, $2, $3, $4, $5)`,
-    [
-      input.sessionId,
-      input.digest,
-      input.attemptId,
-      input.limit,
-      input.after,
-    ],
+    [input.sessionId, input.digest, input.attemptId, input.limit, input.after],
   );
 }
 

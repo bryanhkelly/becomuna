@@ -67,13 +67,13 @@ function psql(database: string, sql: string): string {
     url.pathname = `/${database}`;
     return execFileSync('psql', ['-d', url.toString(), ...prefix], {
       encoding: 'utf8',
-    });
+    }).replaceAll('\r\n', '\n');
   }
   return execFileSync(
     'sudo',
     ['-u', 'postgres', 'psql', '-d', database, ...prefix],
     { encoding: 'utf8' },
-  );
+  ).replaceAll('\r\n', '\n');
 }
 
 function resetDatabase(): void {

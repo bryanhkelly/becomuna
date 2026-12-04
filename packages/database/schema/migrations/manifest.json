@@ -88,6 +88,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0009-programs-permissions and recorded its artifact checksum",
       "skippedMessage": "skipped 0009-programs-permissions; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0010-ws04-learning",
+      "sql": "0010-ws04-learning.sql",
+      "modelSha256": "e569e549f339ecbfb39463a56a375ef1949b3157fd4b33e917ca1e89feb206b8",
+      "schemaSha256": "70db9b97dc192df65a88ac3658c0558d81e0b861fac1b00082f0ee14fd7a4327",
+      "artifact": "../forward/0010-ws04-learning.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0010-ws04-learning and recorded its artifact checksum",
+      "skippedMessage": "skipped 0010-ws04-learning; recorded checksum matches the forward artifact"
     }
   ]
 }
