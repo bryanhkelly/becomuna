@@ -1,3 +1,4 @@
+import type { paths } from './generated/schema.js';
 import { createBecomunaClient, type BecomunaClientOptions } from './index.js';
 
 const uuidPattern =
@@ -117,6 +118,30 @@ export interface ClassCalendarFile {
   occurrenceCount: number;
 }
 
+type SchedulePage =
+  paths['/api/v1/classes/{classId}/schedule']['get']['responses'][200]['content']['application/json'];
+
+function readSchedulePage(
+  client: ReturnType<typeof createBecomunaClient>,
+  input: ClassCalendarQuery,
+  cursor: string | null,
+): Promise<{ data?: SchedulePage | undefined; response: Response }> {
+  return client.GET('/api/v1/classes/{classId}/schedule', {
+    ...(input.signal ? { signal: input.signal } : {}),
+    params: {
+      path: { classId: input.classId },
+      header: {
+        'x-becomuna-organization': input.organizationId,
+        ...(input.operationId
+          ? { 'x-becomuna-operation': input.operationId }
+          : {}),
+        ...(input.siteId ? { 'x-becomuna-site': input.siteId } : {}),
+      },
+      query: { limit: 50, ...(cursor ? { cursor } : {}) },
+    },
+  });
+}
+
 /** An authenticated, bounded snapshot of the canonical Class schedule.
  * Pin the credential and workspace for the entire read. Never return a
  * partially fetched or unauthorized calendar. No provider calls or writes.
@@ -150,20 +175,7 @@ export async function exportClassCalendar(
   let cursor: string | null = null;
   for (let page = 0; page < 11; page += 1) {
     requireCurrentCredential();
-    const response = await client.GET('/api/v1/classes/{classId}/schedule', {
-      ...(input.signal ? { signal: input.signal } : {}),
-      params: {
-        path: { classId: input.classId },
-        header: {
-          'x-becomuna-organization': input.organizationId,
-          ...(input.operationId
-            ? { 'x-becomuna-operation': input.operationId }
-            : {}),
-          ...(input.siteId ? { 'x-becomuna-site': input.siteId } : {}),
-        },
-        query: { limit: 50, ...(cursor ? { cursor } : {}) },
-      },
-    });
+    const response = await readSchedulePage(client, input, cursor);
     requireCurrentCredential();
     if (!response.data || !response.response.ok) {
       throw new Error('Calendar export unavailable');
