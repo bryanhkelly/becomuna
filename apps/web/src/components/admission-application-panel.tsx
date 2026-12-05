@@ -97,7 +97,9 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
       setReceipts((current) => new Map(current).set(personId, result));
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Application submission failed.',
+        cause instanceof Error
+          ? cause.message
+          : 'Application submission failed.',
       );
     } finally {
       inFlight.current = false;
@@ -154,7 +156,10 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
             <RecordFacts
               columns={1}
               items={[
-                { label: 'Application reference', value: receipt.applicationId },
+                {
+                  label: 'Application reference',
+                  value: receipt.applicationId,
+                },
                 { label: 'Returned state', value: receipt.state },
               ]}
             />
