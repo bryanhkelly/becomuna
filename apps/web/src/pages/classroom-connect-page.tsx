@@ -28,9 +28,12 @@ export function parseClassroomCode(value: string) {
   const [occurrenceId, runId, pairingToken] = parts;
   if (
     parts.length !== 3 ||
-    !occurrenceId || !runId || !pairingToken ||
+    !occurrenceId ||
+    !runId ||
+    !pairingToken ||
     !parts.every((part) => uuid.test(part))
-  ) return undefined;
+  )
+    return undefined;
   return { occurrenceId, runId, pairingToken };
 }
 
@@ -41,7 +44,10 @@ export function ClassroomConnectPage() {
   const [code, setCode] = useState('');
   const [device, setDevice] = useState('');
   const [attempt, setAttempt] = useState<PairingAttempt>();
-  const [receipt, setReceipt] = useState<{ connectionId: string; runId: string }>();
+  const [receipt, setReceipt] = useState<{
+    connectionId: string;
+    runId: string;
+  }>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -56,28 +62,37 @@ export function ClassroomConnectPage() {
       const participantPage = unwrap(
         await client.GET('/api/v1/class-sessions/{occurrenceId}/participants', {
           headers,
-          params: { path: { occurrenceId: parsed.occurrenceId }, query: { limit: 100 } },
+          params: {
+            path: { occurrenceId: parsed.occurrenceId },
+            query: { limit: 100 },
+          },
         }),
       );
       const own = participantPage.items.filter(
         (item) => item.personId === session.actor.personId,
       );
       if (own.length !== 1 || participantPage.nextCursor) {
-        setError('Your unique session participation could not be verified. Ask the facilitator to check your enrollment and workspace.');
+        setError(
+          'Your unique session participation could not be verified. Ask the facilitator to check your enrollment and workspace.',
+        );
         return;
       }
       const participantId = own[0]!.id;
-      const same = attempt?.code === code.trim() &&
+      const same =
+        attempt?.code === code.trim() &&
         attempt.deviceId === device.trim() &&
         attempt.participantId === participantId;
-      const next = same && attempt ? attempt : {
-        code: code.trim(),
-        deviceId: device.trim(),
-        runId: parsed.runId,
-        participantId,
-        connectionId: requestId(),
-        clientId: requestId(),
-      };
+      const next =
+        same && attempt
+          ? attempt
+          : {
+              code: code.trim(),
+              deviceId: device.trim(),
+              runId: parsed.runId,
+              participantId,
+              connectionId: requestId(),
+              clientId: requestId(),
+            };
       setAttempt(next);
       const result = unwrap(
         await client.POST('/api/v1/class-runs/{runId}/device-connections', {
@@ -97,7 +112,9 @@ export function ClassroomConnectPage() {
       setAttempt(undefined);
       setNotice('The server accepted your device connection.');
     } catch {
-      setError('Connection was not confirmed. Retry the same code and registered device, or ask the facilitator to check the pairing window and your workspace.');
+      setError(
+        'Connection was not confirmed. Retry the same code and registered device, or ask the facilitator to check the pairing window and your workspace.',
+      );
     } finally {
       setPending(false);
     }
@@ -108,14 +125,21 @@ export function ClassroomConnectPage() {
     setPending(true);
     setError('');
     try {
-      unwrap(await client.POST('/api/v1/session-device-connections/{connectionId}/disconnect', {
-        headers,
-        params: { path: { connectionId: receipt.connectionId } },
-      }));
+      unwrap(
+        await client.POST(
+          '/api/v1/session-device-connections/{connectionId}/disconnect',
+          {
+            headers,
+            params: { path: { connectionId: receipt.connectionId } },
+          },
+        ),
+      );
       setReceipt(undefined);
       setNotice('The server accepted your disconnect request.');
     } catch {
-      setError('Disconnect could not be confirmed. Retry or ask the facilitator to close the run.');
+      setError(
+        'Disconnect could not be confirmed. Retry or ask the facilitator to close the run.',
+      );
     } finally {
       setPending(false);
     }
@@ -127,37 +151,88 @@ export function ClassroomConnectPage() {
         eyebrow="Learner workspace"
         title="Classroom Connect"
         subtitle="Join an existing facilitator-led session using an authorized registered device."
-        actions={<Button asChild variant="secondary"><Link to="/learning">My Learning</Link></Button>}
+        actions={
+          <Button asChild variant="secondary">
+            <Link to="/learning">My Learning</Link>
+          </Button>
+        }
       />
-      <WorkspacePanel title={receipt ? 'Connection receipt' : 'Join a classroom'}>
+      <WorkspacePanel
+        title={receipt ? 'Connection receipt' : 'Join a classroom'}
+      >
         {receipt ? (
           <div className="form-stack">
-            <p>The pairing command was accepted. This receipt does not establish current connectivity, attendance, or completion.</p>
-            <Button type="button" variant="secondary" loading={pending} disabled={pending}
-              onClick={() => void disconnect()}>Disconnect device</Button>
+            <p>
+              The pairing command was accepted. This receipt does not establish
+              current connectivity, attendance, or completion.
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              loading={pending}
+              disabled={pending}
+              onClick={() => void disconnect()}
+            >
+              Disconnect device
+            </Button>
           </div>
         ) : (
-          <form className="form-stack" onSubmit={(event) => { event.preventDefault(); void connect(); }}>
+          <form
+            className="form-stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void connect();
+            }}
+          >
             <label>
               Classroom join code
-              <input type="text" value={code} autoComplete="off" spellCheck={false}
-                disabled={pending} onChange={(event) => setCode(event.target.value)} />
+              <input
+                type="text"
+                value={code}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={pending}
+                onChange={(event) => setCode(event.target.value)}
+              />
             </label>
             <label>
               Registered device ID
-              <input type="text" value={device} autoComplete="off" spellCheck={false}
-                disabled={pending} onChange={(event) => setDevice(event.target.value)} />
+              <input
+                type="text"
+                value={device}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={pending}
+                onChange={(event) => setDevice(event.target.value)}
+              />
             </label>
-            <p>Ask your site facilitator for the join code and the approved device ID. Use your own signed-in learner account in the Class's organization.</p>
-            <div><Button type="submit" loading={pending}
-              disabled={pending || !parsed || !uuid.test(device.trim())}>Connect device</Button></div>
+            <p>
+              Ask your site facilitator for the join code and the approved
+              device ID. Use your own signed-in learner account in the Class's
+              organization.
+            </p>
+            <div>
+              <Button
+                type="submit"
+                loading={pending}
+                disabled={pending || !parsed || !uuid.test(device.trim())}
+              >
+                Connect device
+              </Button>
+            </div>
           </form>
         )}
       </WorkspacePanel>
       {notice && <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>}
-      {error && <WorkspaceNotice tone="danger" announcement="assertive">{error}</WorkspaceNotice>}
+      {error && (
+        <WorkspaceNotice tone="danger" announcement="assertive">
+          {error}
+        </WorkspaceNotice>
+      )}
       <WorkspaceNotice tone="info">
-        Pairing is not enrollment or attendance. Live activities and reconnect status are not yet available in this companion; use My Learning for your existing learning records.
+        Pairing is not enrollment or attendance. Live activities and reconnect
+        status are not yet available in this companion; use My Learning for your
+        existing learning records.
       </WorkspaceNotice>
     </PageFrame>
   );
