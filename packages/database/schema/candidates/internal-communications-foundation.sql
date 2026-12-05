@@ -3,17 +3,33 @@
 -- remain independent business records. No external provider delivery here.
 
 ALTER TABLE public.communication_threads
- ADD COLUMN thread_kind text NOT NULL DEFAULT 'legacy',
- ADD COLUMN state text NOT NULL DEFAULT 'open',
- ADD COLUMN created_by uuid REFERENCES public.persons(id),
- ADD COLUMN lesson_id uuid REFERENCES public.lessons(id),
- ADD COLUMN study_group_id uuid REFERENCES public.study_groups(id),
- ADD CONSTRAINT communication_thread_kind_allowed CHECK
-  (thread_kind IN ('legacy','private','group','class_discussion','lesson_discussion','study_group','session_chat','announcement')),
- ADD CONSTRAINT communication_thread_state_allowed CHECK (state IN ('open','locked','closed')),
- ADD CONSTRAINT communication_thread_lesson_context CHECK ((thread_kind='lesson_discussion')=(lesson_id IS NOT NULL)),
- ADD CONSTRAINT communication_thread_group_context CHECK ((thread_kind='study_group')=(study_group_id IS NOT NULL)),
- ADD CONSTRAINT communication_thread_group_unique UNIQUE(study_group_id);
+ ADD COLUMN IF NOT EXISTS thread_kind text NOT NULL DEFAULT 'legacy',
+ ADD COLUMN IF NOT EXISTS state text NOT NULL DEFAULT 'open',
+ ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES public.persons(id),
+ ADD COLUMN IF NOT EXISTS lesson_id uuid REFERENCES public.lessons(id),
+ ADD COLUMN IF NOT EXISTS study_group_id uuid REFERENCES public.study_groups(id);
+
+DO $constraints$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_threads'::regclass AND conname='communication_thread_kind_allowed') THEN
+  ALTER TABLE public.communication_threads ADD CONSTRAINT communication_thread_kind_allowed CHECK (thread_kind IN ('legacy','private','group','class_discussion','lesson_discussion','study_group','session_chat','announcement'));
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_threads'::regclass AND conname='communication_thread_state_allowed') THEN
+  ALTER TABLE public.communication_threads ADD CONSTRAINT communication_thread_state_allowed CHECK (state IN ('open','locked','closed'));
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_threads'::regclass AND conname='communication_thread_lesson_context') THEN
+  ALTER TABLE public.communication_threads ADD CONSTRAINT communication_thread_lesson_context CHECK ((thread_kind='lesson_discussion')=(lesson_id IS NOT NULL));
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_threads'::regclass AND conname='communication_thread_group_context') THEN
+  ALTER TABLE public.communication_threads ADD CONSTRAINT communication_thread_group_context CHECK ((thread_kind='study_group')=(study_group_id IS NOT NULL));
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_threads'::regclass AND conname='communication_threads_study_group_id_key') THEN
+  ALTER TABLE public.communication_threads ADD CONSTRAINT communication_threads_study_group_id_key UNIQUE(study_group_id);
+ END IF;
+END
+$constraints$;
+
+COMMENT ON TABLE public.communication_threads IS 'Internal correspondence and collaboration thread';
 
 -- Validate typed context against its authoritative owning Class. The
 -- reference registry remains shared; a caller cannot pair a group with
@@ -44,24 +60,41 @@ CREATE TRIGGER communication_thread_context_guard
  EXECUTE FUNCTION becomuna_auth.validate_internal_thread_context();
 
 ALTER TABLE public.communication_participants
- ADD COLUMN valid_from timestamptz NOT NULL DEFAULT now(),
- ADD COLUMN revoked_at timestamptz,
- ADD CONSTRAINT communication_participant_validity CHECK (revoked_at IS NULL OR revoked_at>=valid_from);
+ ADD COLUMN IF NOT EXISTS valid_from timestamptz NOT NULL DEFAULT now(),
+ ADD COLUMN IF NOT EXISTS revoked_at timestamptz;
+
+DO $constraints$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_participants'::regclass AND conname='communication_participant_validity') THEN
+  ALTER TABLE public.communication_participants ADD CONSTRAINT communication_participant_validity CHECK (revoked_at IS NULL OR revoked_at>=valid_from);
+ END IF;
+END
+$constraints$;
 
 ALTER TABLE public.communication_messages
- ADD COLUMN reply_to_id uuid,
- ADD COLUMN hidden_at timestamptz,
- ADD COLUMN hidden_by uuid REFERENCES public.persons(id),
- ADD COLUMN hidden_reason text,
- ADD CONSTRAINT communication_message_thread_identity UNIQUE(thread_id,id),
- ADD CONSTRAINT communication_message_reply_scope FOREIGN KEY(thread_id,reply_to_id)
- REFERENCES public.communication_messages(thread_id,id),
- ADD CONSTRAINT communication_message_not_self_reply CHECK(reply_to_id IS NULL OR reply_to_id<>id),
- ADD CONSTRAINT communication_message_moderation_complete CHECK
- ((hidden_at IS NULL AND hidden_by IS NULL AND hidden_reason IS NULL)
- OR (hidden_at IS NOT NULL AND hidden_by IS NOT NULL AND nullif(btrim(hidden_reason),'') IS NOT NULL));
+ ADD COLUMN IF NOT EXISTS reply_to_id uuid,
+ ADD COLUMN IF NOT EXISTS hidden_at timestamptz,
+ ADD COLUMN IF NOT EXISTS hidden_by uuid REFERENCES public.persons(id),
+ ADD COLUMN IF NOT EXISTS hidden_reason text;
 
-CREATE TABLE public.communication_read_states (
+DO $constraints$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_messages'::regclass AND conname='communication_messages_thread_id_id_key') THEN
+  ALTER TABLE public.communication_messages ADD CONSTRAINT communication_messages_thread_id_id_key UNIQUE(thread_id,id);
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_messages'::regclass AND conname='communication_message_reply_scope') THEN
+  ALTER TABLE public.communication_messages ADD CONSTRAINT communication_message_reply_scope FOREIGN KEY(thread_id,reply_to_id) REFERENCES public.communication_messages(thread_id,id);
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_messages'::regclass AND conname='communication_message_not_self_reply') THEN
+  ALTER TABLE public.communication_messages ADD CONSTRAINT communication_message_not_self_reply CHECK (reply_to_id IS NULL OR reply_to_id<>id);
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_messages'::regclass AND conname='communication_message_moderation_complete') THEN
+  ALTER TABLE public.communication_messages ADD CONSTRAINT communication_message_moderation_complete CHECK ((hidden_at IS NULL AND hidden_by IS NULL AND hidden_reason IS NULL) OR (hidden_at IS NOT NULL AND hidden_by IS NOT NULL AND nullif(btrim(hidden_reason),'') IS NOT NULL));
+ END IF;
+END
+$constraints$;
+
+CREATE TABLE IF NOT EXISTS public.communication_read_states (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  created_at timestamptz NOT NULL DEFAULT now(),
  message_id uuid NOT NULL REFERENCES public.communication_messages(id),
@@ -69,8 +102,9 @@ CREATE TABLE public.communication_read_states (
  read_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  UNIQUE(message_id,person_id)
 );
-CREATE INDEX ix_communication_read_states_person_id ON public.communication_read_states(person_id);
-CREATE INDEX ix_communication_messages_thread_time ON public.communication_messages(thread_id,sent_at,id);
+CREATE INDEX IF NOT EXISTS ix_communication_read_states_person_id ON public.communication_read_states(person_id);
+CREATE INDEX IF NOT EXISTS ix_communication_messages_thread_time ON public.communication_messages(thread_id,sent_at,id);
+COMMENT ON TABLE public.communication_read_states IS 'Independent per-person internal message read acknowledgment';
 REVOKE ALL ON public.communication_read_states FROM PUBLIC,becomuna_app;
 
 -- Read state is per message and actual person, independent of channel alerts.
