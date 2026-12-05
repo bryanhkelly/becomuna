@@ -34767,16 +34767,16 @@ BEGIN
   ALTER TABLE public.study_group_attendance ADD CONSTRAINT study_group_attendance_member_group FOREIGN KEY (member_id,group_id) REFERENCES public.study_group_members(id,group_id);
  END IF;
 END $constraints$;
-CREATE FUNCTION becomuna_auth.db01_pin_study_member_class() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $
+CREATE FUNCTION becomuna_auth.db01_pin_study_member_class() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  IF NEW.class_id IS NULL THEN SELECT g.class_id INTO NEW.class_id FROM public.study_groups g WHERE g.id=NEW.group_id; END IF;
  RETURN NEW;
-END $;
-CREATE FUNCTION becomuna_auth.db01_pin_study_attendance_group() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $
+END $$;
+CREATE FUNCTION becomuna_auth.db01_pin_study_attendance_group() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
  IF NEW.group_id IS NULL THEN SELECT s.group_id INTO NEW.group_id FROM public.study_group_sessions s WHERE s.id=NEW.session_id; END IF;
  RETURN NEW;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.db01_pin_study_member_class(),becomuna_auth.db01_pin_study_attendance_group() FROM PUBLIC,becomuna_app;
 DO $acl$
 BEGIN
