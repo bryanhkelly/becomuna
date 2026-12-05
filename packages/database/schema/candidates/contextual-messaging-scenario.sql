@@ -1,0 +1,140 @@
+-- Disposable private Class correspondence candidate acceptance.
+-- Uses the existing canonical Study Groups synthetic fixture shape.
+\set ON_ERROR_STOP on
+BEGIN;
+\ir contextual-messaging.sql
+
+CREATE TEMP TABLE sg_collaboration_fixture (
+ kind text PRIMARY KEY, actor_id uuid, session_id uuid, digest text
+);
+GRANT SELECT ON sg_collaboration_fixture TO becomuna_app;
+
+DO $$
+DECLARE op uuid:='00000000-0000-4000-8000-000000000004';
+ org uuid:='00000000-0000-4000-8000-000000000001';
+ dep uuid:='d3000000-0000-4000-8000-000000000001';
+ cls uuid:='d3000000-0000-4000-8000-000000000002';
+ teacher uuid:='d3000000-0000-4000-8000-000000000003';
+ learner uuid:='d3000000-0000-4000-8000-000000000004';
+ guardian uuid:='d3000000-0000-4000-8000-000000000005';
+ adult uuid:='d3000000-0000-4000-8000-000000000006';
+ cal uuid:='d3000000-0000-4000-8000-000000000007';
+ policy uuid:='d3000000-0000-4000-8000-000000000008';
+ clref uuid:=gen_random_uuid(); orgref uuid; rid uuid:=gen_random_uuid();
+ perm text; pid uuid; k text; p uuid; a uuid; g uuid; sess uuid;
+BEGIN
+ INSERT INTO persons(id,given_name,family_name,status) VALUES
+ (teacher,'Test','Teacher','active'),(learner,'Test','Learner','active'),
+ (guardian,'Test','Guardian','active'),(adult,'Test','Adult','active');
+ INSERT INTO deployments(id,operation_id,offering_version_id,name,state,starts_at,ends_at)
+ VALUES(dep,op,'00000000-0000-4000-8000-000000000008','Study group integration fixture','active',now()-interval '1 day',now()+interval '30 days');
+ INSERT INTO operating_authorizations(id,operation_id,issuer_id,kind,valid_from,state,deployment_id)
+ VALUES(gen_random_uuid(),op,org,'program',now()-interval '1 day','approved',dep);
+ INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at,ends_at)
+ VALUES(cls,dep,'Group collaboration fixture','active','online_live',now()-interval '1 day',now()+interval '30 days');
+ INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES
+ ('d3000000-0000-4000-8000-000000000009',learner,dep,'active',now()-interval '1 day'),
+ ('d3000000-0000-4000-8000-00000000000a',adult,dep,'active',now()-interval '1 day');
+ INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id) VALUES
+ ('d3000000-0000-4000-8000-00000000000b',cls,'d3000000-0000-4000-8000-000000000009',learner,'active','credit',now()-interval '1 day',dep,op),
+ ('d3000000-0000-4000-8000-00000000000c',cls,'d3000000-0000-4000-8000-00000000000a',adult,'active','noncredit',now()-interval '1 day',dep,op);
+ INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date) VALUES
+ (gen_random_uuid(),learner,op,'Test Learner',(current_date-interval '15 years')::date),
+ (gen_random_uuid(),adult,op,'Test Adult',(current_date-interval '25 years')::date),
+ (gen_random_uuid(),teacher,op,'Test Teacher',(current_date-interval '35 years')::date);
+ INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+ VALUES('d3000000-0000-4000-8000-00000000000d',guardian,learner,'{"instruction":true}',teacher,now()-interval '1 hour');
+ INSERT INTO entity_refs(id,class_id,kind) VALUES(clref,cls,'class');
+ SELECT id INTO orgref FROM entity_refs WHERE kind='organization' AND organization_id=org LIMIT 1;
+ IF orgref IS NULL THEN
+  orgref:=gen_random_uuid(); INSERT INTO entity_refs(id,organization_id,kind) VALUES(orgref,org,'organization');
+ END IF;
+ INSERT INTO roles(id,code,name) VALUES(rid,'sg_collaboration_'||rid,'Study group acceptance fixture');
+ FOREACH perm IN ARRAY ARRAY['manage_delivery','manage_organization'] LOOP
+  INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),perm) ON CONFLICT(code) DO NOTHING;
+  SELECT id INTO pid FROM permissions WHERE code=perm;
+  INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),rid,pid);
+ END LOOP;
+ INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+ VALUES(gen_random_uuid(),teacher,rid,orgref,now()-interval '1 hour');
+ INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from)
+ VALUES(gen_random_uuid(),cls,teacher,'teacher',now()-interval '1 hour');
+ INSERT INTO calendars(id,operation_id,name,timezone) VALUES(cal,op,'Study Groups fixture calendar','UTC');
+ INSERT INTO consent_scopes(id,controller_id,scope_id,purpose,policy_version)
+ VALUES(policy,org,clref,'study_group_participation','fixture-policy-v1');
+ FOR k,p IN SELECT * FROM (VALUES ('teacher',teacher),('learner',learner),('guardian',guardian),('adult',adult)) f LOOP
+  a:=gen_random_uuid();g:=gen_random_uuid();sess:=gen_random_uuid();
+  INSERT INTO accounts(id,status) VALUES(a,'active');
+  INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from) VALUES(g,a,p,'self',now()-interval '1 hour');
+  INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
+  VALUES(sess,a,'sg-fixture-'||sess,now()+interval '1 hour',p,g,now()-interval '1 minute',now(),'password');
+  INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
+  VALUES(gen_random_uuid(),sess,a,p,g,'self','self',now()-interval '1 minute');
+  INSERT INTO sg_collaboration_fixture VALUES(k,p,sess,'sg-fixture-'||sess);
+ END LOOP;
+END $$;
+
+SET LOCAL ROLE becomuna_app;
+SELECT set_config('becomuna.workspace_organization_id','00000000-0000-4000-8000-000000000001',true);
+SELECT set_config('becomuna.workspace_operation_ids','00000000-0000-4000-8000-000000000004',true);
+SELECT set_config('becomuna.workspace_organization_wide','false',true);
+
+DO $$
+DECLARE f record;
+ cls uuid:='d3000000-0000-4000-8000-000000000002';
+ teacher uuid:='d3000000-0000-4000-8000-000000000003';
+ learner uuid:='d3000000-0000-4000-8000-000000000004';
+ adult uuid:='d3000000-0000-4000-8000-000000000006';
+ thread uuid:=gen_random_uuid(); first_message uuid:=gen_random_uuid();
+ reply uuid:=gen_random_uuid(); event uuid:=gen_random_uuid(); reply_event uuid:=gen_random_uuid();
+ author_member uuid:=gen_random_uuid(); peer_member uuid:=gen_random_uuid();
+BEGIN
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.class_message_contacts(f.session_id,f.digest,cls) WHERE person_id=learner)
+ THEN RAISE EXCEPTION 'teacher contact absent'; END IF;
+ PERFORM becomuna_auth.start_private_class_thread(f.session_id,f.digest,cls,learner,thread,first_message,author_member,peer_member,event,'Practice','Instructor prompt');
+ PERFORM becomuna_auth.start_private_class_thread(f.session_id,f.digest,cls,learner,thread,first_message,author_member,peer_member,event,'Practice','Instructor prompt');
+ BEGIN
+  PERFORM becomuna_auth.start_private_class_thread(f.session_id,f.digest,cls,learner,thread,first_message,author_member,peer_member,event,'Practice','Changed prompt');
+  RAISE EXCEPTION 'changed replay accepted';
+ EXCEPTION WHEN unique_violation THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_threads(f.session_id,f.digest,cls) WHERE thread_id=thread AND peer_id=teacher)
+ THEN RAISE EXCEPTION 'learner thread absent'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_messages(f.session_id,f.digest,cls,thread) WHERE message_id=first_message AND body='Instructor prompt' AND NOT is_own)
+ THEN RAISE EXCEPTION 'teacher message absent'; END IF;
+ IF EXISTS(SELECT 1 FROM becomuna_auth.class_message_contacts(f.session_id,f.digest,cls) WHERE person_id=adult)
+ THEN RAISE EXCEPTION 'peer learner contact exposed'; END IF;
+ PERFORM becomuna_auth.reply_private_class_thread(f.session_id,f.digest,cls,thread,reply,reply_event,'Learner response');
+ PERFORM becomuna_auth.reply_private_class_thread(f.session_id,f.digest,cls,thread,reply,reply_event,'Learner response');
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_threads(f.session_id,f.digest,cls) WHERE thread_id=thread)
+ THEN RAISE EXCEPTION 'unrelated class learner sees private thread'; END IF;
+ BEGIN
+  PERFORM becomuna_auth.list_private_class_messages(f.session_id,f.digest,cls,thread);
+  RAISE EXCEPTION 'private message exposed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='guardian';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ BEGIN
+  PERFORM becomuna_auth.reply_private_class_thread(f.session_id,f.digest,cls,thread,gen_random_uuid(),gen_random_uuid(),'Unauthorized reply');
+  RAISE EXCEPTION 'guardian impersonation accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ IF (SELECT count(*) FROM communication_messages m WHERE m.thread_id=thread)<>2
+ OR (SELECT count(*) FROM communication_participants p WHERE p.thread_id=thread)<>2
+ THEN RAISE EXCEPTION 'persisted replay or membership mismatch'; END IF;
+ UPDATE class_staff_assignments SET valid_to=now() WHERE class_id=cls AND person_id=teacher;
+ SET LOCAL ROLE becomuna_app;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ BEGIN
+  PERFORM becomuna_auth.list_private_class_messages(f.session_id,f.digest,cls,thread);
+  RAISE EXCEPTION 'revoked relationship retained access';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+ROLLBACK;
