@@ -8,7 +8,7 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -29,6 +29,10 @@ function dateTime(value: string): string {
 
 export function FacilitatorSessionPage() {
   const { occurrenceId = '' } = useParams();
+  return <FacilitatorSession occurrenceId={occurrenceId} key={occurrenceId} />;
+}
+
+function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -40,6 +44,10 @@ export function FacilitatorSessionPage() {
   const [promptBody, setPromptBody] = useState('');
   const [pairingToken, setPairingToken] = useState<string>();
   const [pairingExpiry, setPairingExpiry] = useState<number>();
+  const [now, setNow] = useState(() => Date.now());
+  const [finished, setFinished] = useState(false);
+  const [releasedPrompt, setReleasedPrompt] = useState<{ title: string; body: string }>();
+  const displayRef = useRef<HTMLElement>(null);
   const [attendance, setAttendance] = useState<Record<string, string>>({});
   const sessions = useSdkQuery(
     `${scopeKey}:facilitated-session:${occurrenceId}`,
@@ -65,6 +73,44 @@ export function FacilitatorSessionPage() {
   );
   const session = sessions.data?.items.find((item) => item.id === occurrenceId);
   const activeRunId = runId || session?.runId || undefined;
+  const running = Boolean(activeRunId && session?.state === 'in_progress' && !finished);
+  const pairingRemaining = pairingExpiry ? Math.max(0, Math.floor((pairingExpiry - now) / 1000)) : 0;
+  const joinCode = running && pairingToken && pairingRemaining > 0
+    ? [occurrenceId, activeRunId, pairingToken].join('.')
+    : undefined;
+
+  useEffect(() => {
+    if (!pairingExpiry) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [pairingExpiry]);
+
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => void sessions.refetch(), 15000);
+    return () => window.clearInterval(timer);
+  }, [running, sessions.refetch]);
+
+  async function showDisplay() {
+    try {
+      if (!displayRef.current?.requestFullscreen) {
+        throw new Error('Fullscreen is unavailable');
+      }
+      await displayRef.current.requestFullscreen();
+    } catch {
+      setError('Fullscreen is not available in this browser. The presentation panel remains available below.');
+    }
+  }
+
+  async function copyJoinCode() {
+    if (!joinCode) return;
+    try {
+      await navigator.clipboard.writeText(joinCode);
+      setNotice('Classroom join code copied.');
+    } catch {
+      setError('Copy was not available. Select and copy the code manually.');
+    }
+  }
 
   async function openSession() {
     if (!window.confirm('Open this scheduled instructional run?')) return;
@@ -112,6 +158,10 @@ export function FacilitatorSessionPage() {
           },
         }),
       );
+      setFinished(true);
+      setPairingToken(undefined);
+      setPairingExpiry(undefined);
+      setReleasedPrompt(undefined);
       setNotice(
         `Instructional run ${result.runId} was finished by the server.`,
       );
@@ -126,11 +176,12 @@ export function FacilitatorSessionPage() {
   }
 
   async function openPairing() {
-    if (!activeRunId) return;
+    if (!activeRunId || !running || pending) return;
     setPending('pairing');
     setError(undefined);
     try {
       const token = requestId();
+      const startedAt = Date.now();
       const result = unwrap(
         await client.POST('/api/v1/class-runs/{runId}/pairing', {
           headers,
@@ -139,9 +190,10 @@ export function FacilitatorSessionPage() {
         }),
       );
       setPairingToken(token);
-      setPairingExpiry(result.expiresInSeconds);
+      setPairingExpiry(startedAt + result.expiresInSeconds * 1000);
+      setNow(Date.now());
       setNotice(
-        'Pairing is open for ten minutes. Share the token only with the authorized learner or device flow.',
+        'Pairing window opened. Share the join code only with authorized learners using registered devices.',
       );
     } catch (cause) {
       setPairingToken(undefined);
@@ -153,7 +205,7 @@ export function FacilitatorSessionPage() {
   }
 
   async function releaseActivity() {
-    if (!activeRunId || !promptTitle.trim() || !promptBody.trim()) return;
+    if (!activeRunId || !running || pending || !promptTitle.trim() || !promptBody.trim()) return;
     setPending('release');
     setError(undefined);
     try {
@@ -169,6 +221,7 @@ export function FacilitatorSessionPage() {
           },
         }),
       );
+      setReleasedPrompt({ title: promptTitle.trim(), body: promptBody.trim() });
       setPromptTitle('');
       setPromptBody('');
       setNotice(`Activity release ${result.releaseId} was accepted.`);
@@ -264,8 +317,8 @@ export function FacilitatorSessionPage() {
           <div className="page-stack">
             <WorkspaceNotice tone="info">
               Opening or finishing a run does not mark attendance,
-              participation, completion, or a grade. Device pairing and
-              synchronized playback are not inferred from this console.
+              participation, completion, or a grade. The presentation panel is
+              a local display, not synchronized playback or a device-status monitor.
             </WorkspaceNotice>
             <MeetingLaunchButton occurrenceId={occurrenceId} />
             <RecordFacts
@@ -297,7 +350,7 @@ export function FacilitatorSessionPage() {
                     variant="secondary"
                     onClick={() => void finishSession()}
                     loading={pending === 'finish'}
-                    disabled={!activeRunId}
+                    disabled={!running || Boolean(pending)}
                   >
                     Finish run
                   </Button>
@@ -334,7 +387,7 @@ export function FacilitatorSessionPage() {
                     onClick={() => void releaseActivity()}
                     loading={pending === 'release'}
                     disabled={
-                      !activeRunId || !promptTitle.trim() || !promptBody.trim()
+                      !running || Boolean(pending) || !promptTitle.trim() || !promptBody.trim()
                     }
                   >
                     Release activity
@@ -410,32 +463,59 @@ export function FacilitatorSessionPage() {
             </WorkspacePanel>
             <WorkspacePanel
               title="Classroom Connect"
-              description="Open a short-lived pairing window for the accepted learner/device command. The token exists only in this page state."
+              description="Open a short-lived pairing window for registered learner devices. The join code exists only in this page state."
               actions={
                 <Button
                   type="button"
                   onClick={() => void openPairing()}
                   loading={pending === 'pairing'}
-                  disabled={!activeRunId}
+                  disabled={!running || Boolean(pending)}
                 >
                   Open pairing
                 </Button>
               }
             >
-              {pairingToken ? (
+              {joinCode ? (
                 <div className="pairing-receipt">
-                  <span className="status-label">Pairing token</span>
-                  <code>{pairingToken}</code>
-                  <small>Expires in {pairingExpiry} seconds.</small>
+                  <span className="status-label">Classroom join code</span>
+                  <code style={{ overflowWrap: 'anywhere' }}>{joinCode}</code>
+                  <small>Expires in {pairingRemaining} seconds.</small>
+                  <div><Button type="button" variant="secondary" onClick={() => void copyJoinCode()}>Copy join code</Button></div>
                 </div>
               ) : (
-                <p>No active pairing token is retained by this page.</p>
+                <p>No unexpired pairing code is available in this console.</p>
               )}
+              <p>Learners open Classroom Connect from My Learning, sign in to their own account, and enter the join code and their approved device ID.</p>
               <WorkspaceNotice tone="attention">
-                The learner companion must perform device connection. No durable
-                device reader, synchronized playback, reconnect protocol, or
-                live control is asserted by this staff console.
+                Only registered devices are supported by the current pairing API.
+                A pairing receipt is not a live connection, attendance or learning outcome.
               </WorkspaceNotice>
+            </WorkspacePanel>
+            <WorkspacePanel title="Classroom display" description="Project the accepted prompt and current join code without exposing the roster or staff controls."
+              actions={<Button type="button" variant="secondary" disabled={!running} onClick={() => void showDisplay()}>Fullscreen display</Button>}
+            >
+              <section ref={displayRef} aria-label="Classroom presentation"
+                style={{ background: '#fff', color: '#18212f', padding: 'clamp(1rem, 4vw, 3rem)', overflow: 'auto' }}>
+                <h2>{session.title}</h2>
+                {running ? (
+                  <>
+                    {releasedPrompt ? (
+                      <div>
+                        <h3 style={{ fontSize: 'clamp(1.5rem, 4vw, 3rem)' }}>{releasedPrompt.title}</h3>
+                        <p style={{ fontSize: 'clamp(1rem, 2.5vw, 2rem)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{releasedPrompt.body}</p>
+                      </div>
+                    ) : <p>Ready for instruction. No activity has been released from this console.</p>}
+                    {joinCode && (
+                      <div>
+                        <h3>Join Classroom Connect</h3>
+                        <p>Open My Learning → Classroom Connect on your registered device.</p>
+                        <code style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{joinCode}</code>
+                        <p>Code expires in {pairingRemaining} seconds.</p>
+                      </div>
+                    )}
+                  </>
+                ) : <p>The session is not currently verified as running.</p>}
+              </section>
             </WorkspacePanel>
             {notice ? (
               <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
