@@ -272,13 +272,28 @@ try {
           await page.getByLabel('Invite active class learner').selectOption('1000000b-0000-4000-8000-00000000000a');
           await page.getByRole('button', { name: 'Send invitation', exact: true }).click();
           await page.getByText('invited', { exact: true }).waitFor();
+          await page.getByText('No messages yet.', { exact: true }).waitFor();
+          await page.getByLabel('Message', { exact: true }).fill('Browser instructor discussion prompt.');
+          await page.getByRole('button', { name: 'Post message', exact: true }).click();
+          await page.getByText('Browser instructor discussion prompt.', { exact: true }).waitFor();
         } else {
           await page.getByLabel('Response', { exact: true }).selectOption('accept');
           await page.getByRole('button', { name: 'Respond', exact: true }).click();
           await page.getByRole('button', { name: 'Open group', exact: true }).click();
+          await page.getByText('Browser instructor discussion prompt.', { exact: true }).waitFor();
           await page.getByLabel('Message', { exact: true }).fill('Browser collaboration acceptance.');
           await page.getByRole('button', { name: 'Post message', exact: true }).click();
           await page.getByText('Browser collaboration acceptance.', { exact: true }).waitFor();
+          assert.equal(
+            await page.getByText('Browser instructor discussion prompt.', { exact: true }).evaluate((prompt) => {
+              const reply = [...document.querySelectorAll('p')].find(
+                (element) => element.textContent === 'Browser collaboration acceptance.',
+              );
+              return Boolean(reply && (prompt.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING));
+            }),
+            true,
+            'Instructor prompt precedes learner reply in the discussion',
+          );
         }
         for (const width of [390, 1440]) {
           await inspect(page, persona.key + ' Study Groups', width);
@@ -333,11 +348,11 @@ try {
         JOIN study_group_posts p ON p.group_id=g.id
         WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
           AND g.title='Browser peer study' AND m.state='active'
-          AND p.body='Browser collaboration acceptance.'`,
+          AND p.body IN ('Browser instructor discussion prompt.', 'Browser collaboration acceptance.')`,
     ],
     { encoding: 'utf8' },
   ).trim();
-  assert.equal(studyGroupReadback, '1', 'Study Groups browser persistence');
+  assert.equal(studyGroupReadback, '2', 'Study Groups cross-role browser persistence');
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
   process.stdout.write(
     `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} distinct destinations, ${coverage.length} persona-route checks.\n`,
