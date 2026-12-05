@@ -13,6 +13,7 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
+import { AttendancePeriodSummary, StaffAdvanceAttendance } from './advance-attendance-panel.js';
 import { OperationForm, formText } from './operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -96,6 +97,10 @@ export function AttendanceOperationsPanel({
           />
         ) : null}
       </WorkspacePanel>
+      {session?.workspace.capabilities.includes('read_attendance') ? (
+        <AttendancePeriodSummary operationId={operationId} />
+      ) : null}
+      {canWrite ? <StaffAdvanceAttendance operationId={operationId} /> : null}
       {canWrite ? (
         <ExcuseQueue
           key={`${scopeKey}:${operationId}:excuses`}
