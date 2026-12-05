@@ -111,8 +111,190 @@ function requireLearnerGrantScope(
   };
 }
 
+async function requireAwardScope(
+  sql: Sql,
+  principal: Principal,
+  classId: string,
+  permission: repository.AwardPermission,
+) {
+  requireCommandAttribution(principal);
+  requireWorkspaceSelection(principal);
+  const command = {
+    sessionId: principal.sessionId,
+    digest: principal.digest,
+  };
+  const result = await repository.awardCommandScope(
+    sql,
+    command,
+    classId,
+    permission,
+  );
+  const scope = result.rows[0];
+  if (
+    !scope ||
+    principal.workspace.state !== 'resolved' ||
+    principal.workspace.siteId !== null ||
+    !classInWorkspace(principal, scope)
+  ) {
+    throw new ApiError(
+      403,
+      'forbidden',
+      'Select an authorized organization or operation workspace for credential administration.',
+    );
+  }
+  return command;
+}
+
+function awardReceipt(actual: string | undefined, expected: string): string {
+  if (actual !== expected) {
+    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+  }
+  return expected;
+}
+
 export function createLearningService(database: Database) {
   return {
+    createAwardDraft(
+      credential: string,
+      classId: string,
+      body: repository.AwardDraftInput,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const command = await requireAwardScope(
+            sql,
+            principal,
+            classId,
+            'author_learning_credential',
+          );
+          const definitionId =
+            body.definitionId ??
+            deterministicId([
+              'class-award-definition',
+              principal.actorPersonId,
+              classId,
+              body.idempotencyKey,
+            ]);
+          const versionId = deterministicId([
+            'class-award-version',
+            principal.actorPersonId,
+            classId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.createAwardDraft(
+            sql,
+            command,
+            classId,
+            definitionId,
+            versionId,
+            body,
+          );
+          return {
+            definitionId,
+            versionId: awardReceipt(result.rows[0]?.id, versionId),
+          };
+        },
+      );
+    },
+
+    transitionAwardVersion(
+      credential: string,
+      classId: string,
+      versionId: string,
+      state: 'published' | 'retired',
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const command = await requireAwardScope(
+            sql,
+            principal,
+            classId,
+            'approve_learning_credential',
+          );
+          const result = await repository.transitionAwardVersion(
+            sql,
+            command,
+            classId,
+            versionId,
+            state,
+          );
+          return {
+            versionId: awardReceipt(result.rows[0]?.id, versionId),
+            state,
+          };
+        },
+      );
+    },
+
+    issueAward(
+      credential: string,
+      classId: string,
+      body: repository.AwardIssueInput,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const command = await requireAwardScope(
+            sql,
+            principal,
+            classId,
+            'issue_learning_credential',
+          );
+          const issuanceId = deterministicId([
+            'class-award-issuance',
+            principal.actorPersonId,
+            classId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.issueAward(
+            sql,
+            command,
+            classId,
+            issuanceId,
+            body,
+          );
+          return { issuanceId: awardReceipt(result.rows[0]?.id, issuanceId) };
+        },
+      );
+    },
+
+    revokeAward(
+      credential: string,
+      classId: string,
+      issuanceId: string,
+      reason: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const command = await requireAwardScope(
+            sql,
+            principal,
+            classId,
+            'revoke_learning_credential',
+          );
+          const result = await repository.revokeAward(
+            sql,
+            command,
+            classId,
+            issuanceId,
+            reason,
+          );
+          return { issuanceId: awardReceipt(result.rows[0]?.id, issuanceId) };
+        },
+      );
+    },
+
     sourceBackedCredentials(
       credential: string,
       issuerId: string,
