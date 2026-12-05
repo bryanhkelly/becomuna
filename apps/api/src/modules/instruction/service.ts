@@ -891,6 +891,65 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    siteSessionAttendanceRoster(
+      credential: string,
+      path: { operationId: string; siteId: string },
+      query: { date: string; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          if (
+            principal.workspace.state !== 'resolved' ||
+            !principal.workspace.operationIds.includes(path.operationId) ||
+            principal.workspace.siteId !== path.siteId ||
+            !principal.workspace.capabilities.includes('read_attendance')
+          ) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'Select the exact authorized attendance site.',
+            );
+          }
+          const rows = await repository.siteSessionAttendanceRoster(
+            sql,
+            path.operationId,
+            path.siteId,
+            query.date,
+            limit + 1,
+            query.cursor ? decodeCursor(query.cursor) : null,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.participant_id);
+          return {
+            items: page.items.map((row) => ({
+              participantId: row.participant_id,
+              occurrenceId: row.occurrence_id,
+              classId: row.class_id,
+              classTitle: row.class_title,
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              startsAt: row.starts_at.toISOString(),
+              endsAt: row.ends_at.toISOString(),
+              sessionState: row.session_state,
+              revisionId: row.revision_id,
+              attendanceState: row.attendance_state,
+              runId: row.run_id,
+              verificationClosesAt:
+                row.verification_closes_at?.toISOString() ?? null,
+              canRecord: row.can_record,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     sessionAttendanceHistory(
       credential: string,
       occurrenceId: string,
