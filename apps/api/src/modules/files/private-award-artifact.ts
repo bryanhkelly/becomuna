@@ -80,7 +80,7 @@ export function certificateContent(award: AwardSnapshot): DocumentContent {
   };
 }
 
-import { requireCleanObject, type FileScanner } from './quarantine.js';
+import { requireCleanObject, type FileScanner, type ScanDecision } from './quarantine.js';
 import type { FileStorage, StoredObject } from './storage.js';
 
 interface ArtifactRow extends QueryResultRow {
@@ -217,7 +217,7 @@ export function createPrivateAwardArtifactService(
           return result.rows[0]?.reserved === true;
         });
         if (reserved) {
-          let scan;
+          let scan: ScanDecision;
           try {
             const target = storage.createUpload(object);
             const upload = await fetch(target.url, {
