@@ -47,8 +47,11 @@ jobs:
         run: npm run brentwood:check
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
-      - name: Build SDK declarations for web workspace verification
-        run: npm run build -w @becomuna/sdk
+      - name: Verify clean standalone web deployment build
+        run: |
+          rm -rf packages/sdk/dist apps/web/dist
+          npm run build -w @becomuna/web
+          test -f apps/web/dist/index.html
       - run: npm run lint
       - name: Check formatting and report exact corrections
         run: |
