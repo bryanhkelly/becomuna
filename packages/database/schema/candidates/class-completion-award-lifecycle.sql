@@ -172,7 +172,7 @@ BEGIN
   END IF;
   IF p_issuance IS NULL OR ver.state IS DISTINCT FROM 'published' OR outcome.kind IS DISTINCT FROM 'completion'
      OR NOT outcome.is_current OR outcome.completion_policy_version_id IS NULL OR ce.state<>'completed'
-     OR outcome.decided_at>clock_timestamp() THEN
+     OR outcome.decided_at>transaction_timestamp() THEN
     RAISE EXCEPTION 'current completed Class decision required' USING ERRCODE='check_violation';
   END IF;
   IF p_prior IS NOT NULL THEN
@@ -196,7 +196,7 @@ BEGIN
       AND NOT EXISTS(SELECT 1 FROM public.credential_issuances n WHERE n.supersedes_id=i.id)
       AND i.id IS DISTINCT FROM p_prior
   ) THEN RAISE EXCEPTION 'award head exists; explicit replacement required' USING ERRCODE='unique_violation'; END IF;
-  issued:=clock_timestamp();
+  issued:=transaction_timestamp();
   INSERT INTO public.credential_issuances(id,credential_version_id,person_id,issued_by,issued_at,snapshot,
     issuer_id,verification_code,supersedes_id)
   VALUES(p_issuance,p_version,ce.person_id,actor_id,issued,
@@ -256,3 +256,54 @@ GRANT EXECUTE ON FUNCTION
   becomuna_auth.transition_class_award_version(uuid,text,uuid,text),
   becomuna_auth.issue_class_completion_award(uuid,text,uuid,uuid,uuid,uuid),
   becomuna_auth.revoke_class_completion_award(uuid,text,uuid,text) TO becomuna_app;
+
+-- Preserve issued snapshots and evidence lineage independently of application code.
+CREATE FUNCTION becomuna_auth.guard_class_award_issuance()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.credential_versions v
+                 WHERE v.id=OLD.credential_version_id AND v.award_kind IS NOT NULL) THEN
+    IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+    IF EXISTS (SELECT 1 FROM public.credential_versions v
+               WHERE v.id=NEW.credential_version_id AND v.award_kind IS NOT NULL) THEN
+      RAISE EXCEPTION 'cannot convert an existing generic credential into an award' USING ERRCODE='check_violation';
+    END IF;
+    RETURN NEW;
+  END IF;
+  IF TG_OP='DELETE' THEN
+    RAISE EXCEPTION 'issued award is immutable' USING ERRCODE='check_violation';
+  END IF;
+  IF OLD.revoked_at IS NOT NULL OR NEW.revoked_at IS NULL
+     OR NEW.revoked_by IS NULL OR NEW.revocation_reason IS NULL
+     OR (to_jsonb(NEW)-'revoked_at'-'revoked_by'-'revocation_reason')
+       IS DISTINCT FROM (to_jsonb(OLD)-'revoked_at'-'revoked_by'-'revocation_reason') THEN
+    RAISE EXCEPTION 'only first revocation may change an issued award' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER class_award_issuance_guard BEFORE UPDATE OR DELETE ON public.credential_issuances
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_class_award_issuance();
+CREATE FUNCTION becomuna_auth.guard_class_award_pin()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.credential_issuances i
+    JOIN public.credential_versions v ON v.id=i.credential_version_id
+    WHERE i.id=OLD.issuance_id AND v.award_kind IS NOT NULL) THEN
+    RAISE EXCEPTION 'issued award evidence is immutable' USING ERRCODE='check_violation';
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  IF EXISTS (SELECT 1 FROM public.credential_issuances i
+    JOIN public.credential_versions v ON v.id=i.credential_version_id
+    WHERE i.id=NEW.issuance_id AND v.award_kind IS NOT NULL) THEN
+    RAISE EXCEPTION 'cannot move evidence into an issued award' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER class_award_outcome_pin_guard BEFORE UPDATE OR DELETE ON public.credential_outcome_evidence
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_class_award_pin();
+CREATE TRIGGER class_award_time_pin_guard BEFORE UPDATE OR DELETE ON public.credential_time_pins
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_class_award_pin();
+REVOKE ALL ON FUNCTION becomuna_auth.guard_class_award_issuance(),becomuna_auth.guard_class_award_pin()
+FROM PUBLIC,becomuna_app;
