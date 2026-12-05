@@ -32,6 +32,7 @@ import { createIdentityService } from './modules/identity/service.js';
 import { registerOrganizationRoutes } from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
+import { registerStudyGroupRoutes } from './modules/study-groups/routes.js';
 import { registerFileUploadRoutes } from './modules/files/routes.js';
 import { loadFileStorage } from './modules/files/configuration.js';
 import type { FileScanner } from './modules/files/quarantine.js';
@@ -391,6 +392,7 @@ export async function createApp(
   registerOrganizationRoutes(app, database, verifier);
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
+  registerStudyGroupRoutes(app, database);
   const fileStorage = overrides.fileStorage ?? loadFileStorage();
   registerFileUploadRoutes(app, database, fileStorage, overrides.fileScanner);
   registerConferenceRoutes(app, database);
