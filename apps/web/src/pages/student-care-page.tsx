@@ -40,7 +40,8 @@ const observationField: OperationField = {
   label: 'Factual observations',
   type: 'textarea',
   required: true,
-  description: 'Distinguish direct observations, disclosures and reports from findings.',
+  description:
+    'Distinguish direct observations, disclosures and reports from findings.',
 };
 
 function requiredText(value: unknown): string {
@@ -51,17 +52,18 @@ function requiredText(value: unknown): string {
 
 function dateValue(value: unknown): string {
   const date = new Date(requiredText(value));
-  if (!Number.isFinite(date.getTime())) throw new Error('Enter a valid date and time.');
+  if (!Number.isFinite(date.getTime()))
+    throw new Error('Enter a valid date and time.');
   return date.toISOString();
 }
 
 function SafetyGuidance() {
   return (
     <WorkspaceNotice tone="attention">
-      If someone is in immediate danger or needs urgent medical assistance,
-      seek real-world emergency help now. Follow the institution's approved
-      safeguarding and reporting procedures. Do not wait for this application,
-      a supervisor, or a case acknowledgment. An internal record is not an
+      If someone is in immediate danger or needs urgent medical assistance, seek
+      real-world emergency help now. Follow the institution's approved
+      safeguarding and reporting procedures. Do not wait for this application, a
+      supervisor, or a case acknowledgment. An internal record is not an
       external report or a determination of wrongdoing.
     </WorkspaceNotice>
   );
@@ -190,7 +192,11 @@ function CareCommand({
   return (
     <WorkspacePanel
       title={careLabel(kind)}
-      description={kind === 'safeguarding_case' ? 'Only designated case owners may open a case. This does not dispatch or confirm an outside report.' : 'Record only necessary facts. Do not include safeguarding allegations in routine support plans.'}
+      description={
+        kind === 'safeguarding_case'
+          ? 'Only designated case owners may open a case. This does not dispatch or confirm an outside report.'
+          : 'Record only necessary facts. Do not include safeguarding allegations in routine support plans.'
+      }
     >
       {recorded ? (
         <WorkspaceNotice tone="success">
@@ -200,7 +206,13 @@ function CareCommand({
       ) : (
         <OperationForm
           fields={fields}
-          submitLabel={kind === 'support_plan' ? 'Create support plan' : kind === 'health_visit' ? 'Record medical event' : 'Open restricted case'}
+          submitLabel={
+            kind === 'support_plan'
+              ? 'Create support plan'
+              : kind === 'health_visit'
+                ? 'Record medical event'
+                : 'Open restricted case'
+          }
           renderResult={() => null}
           onSuccess={() => {
             setRecorded(true);
@@ -311,7 +323,10 @@ function CareRecords({
   return (
     <WorkspacePanel title="Authorized support and care records">
       {audience !== 'staff' ? (
-        <p>Only authorized support and health record status is shown. Contact the designated staff member for information appropriate to share.</p>
+        <p>
+          Only authorized support and health record status is shown. Contact the
+          designated staff member for information appropriate to share.
+        </p>
       ) : null}
       <QueryState
         loading={data.loading ? 'Loading authorized records.' : undefined}
@@ -332,7 +347,11 @@ function CareRecords({
                     {Object.entries(record.details).map(([key, value]) => (
                       <div key={key}>
                         <dt>{key}</dt>
-                        <dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd>
+                        <dd>
+                          {typeof value === 'string'
+                            ? value
+                            : JSON.stringify(value)}
+                        </dd>
                       </div>
                     ))}
                   </dl>
@@ -376,29 +395,45 @@ function StaffCare({
             );
           }
           return unwrap(
-            await client.GET('/api/v1/class-sessions/{occurrenceId}/participants', {
-              headers,
-              signal,
-              params: { path: { occurrenceId: sourceId }, query },
-            }),
+            await client.GET(
+              '/api/v1/class-sessions/{occurrenceId}/participants',
+              {
+                headers,
+                signal,
+                params: { path: { occurrenceId: sourceId }, query },
+              },
+            ),
           );
         },
         { maxPages: 20, signal },
       ),
   );
-  const subject = subjects.data?.items.find((item) => item.personId === personId);
+  const subject = subjects.data?.items.find(
+    (item) => item.personId === personId,
+  );
   const writable = kinds.filter((kind) => canWriteCare(capabilities, kind));
   return (
     <QueryState
-      loading={subjects.loading ? 'Verifying the authorized participant.' : undefined}
-      error={subjects.error instanceof Error ? subjects.error.message : undefined}
+      loading={
+        subjects.loading ? 'Verifying the authorized participant.' : undefined
+      }
+      error={
+        subjects.error instanceof Error ? subjects.error.message : undefined
+      }
       onRetry={() => void subjects.refetch()}
       isEmpty={!subjects.loading && !subject}
-      empty={<EmptyState title="Participant unavailable" description="The selected person was not returned by the authorized roster." />}
+      empty={
+        <EmptyState
+          title="Participant unavailable"
+          description="The selected person was not returned by the authorized roster."
+        />
+      }
     >
       {subject && operationId ? (
         <div className="page-stack">
-          <h2>{subject.givenName} {subject.familyName}</h2>
+          <h2>
+            {subject.givenName} {subject.familyName}
+          </h2>
           {writable.length === 0 ? (
             <WorkspaceNotice tone="info">
               Your current role does not permit creating these restricted
@@ -406,52 +441,122 @@ function StaffCare({
             </WorkspaceNotice>
           ) : null}
           {writable.map((kind) => (
-            <CareCommand key={kind} kind={kind} operationId={operationId} subject={subject} onRecorded={() => setRevision((current) => current + 1)} />
+            <CareCommand
+              key={kind}
+              kind={kind}
+              operationId={operationId}
+              subject={subject}
+              onRecorded={() => setRevision((current) => current + 1)}
+            />
           ))}
           {kinds.some((kind) => canReadCare(capabilities, kind)) ? (
-            <CareRecords operationId={operationId} subject={subject} audience="staff" capabilities={capabilities} revision={revision} />
+            <CareRecords
+              operationId={operationId}
+              subject={subject}
+              audience="staff"
+              capabilities={capabilities}
+              revision={revision}
+            />
           ) : null}
         </div>
       ) : subject ? (
-        <WorkspaceNotice tone="info">Select an authorized operation first.</WorkspaceNotice>
+        <WorkspaceNotice tone="info">
+          Select an authorized operation first.
+        </WorkspaceNotice>
       ) : null}
     </QueryState>
   );
 }
 
-export function StaffStudentCarePage({ source }: { source: 'class' | 'session' }) {
+export function StaffStudentCarePage({
+  source,
+}: {
+  source: 'class' | 'session';
+}) {
   const params = useParams();
-  const sourceId = decodeUuidPathParam((source === 'class' ? params.classId : params.occurrenceId) ?? '');
+  const sourceId = decodeUuidPathParam(
+    (source === 'class' ? params.classId : params.occurrenceId) ?? '',
+  );
   const personId = decodeUuidPathParam(params.personId ?? '');
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader eyebrow="Restricted student services" title="Student support and safety" />
-      <p><Link to={source === 'class' && sourceId ? '/teaching/classes/' + sourceId + '?view=roster' : sourceId ? '/sessions/' + sourceId : '/'}>Back to roster</Link></p>
+      <PageHeader
+        eyebrow="Restricted student services"
+        title="Student support and safety"
+      />
+      <p>
+        <Link
+          to={
+            source === 'class' && sourceId
+              ? '/teaching/classes/' + sourceId + '?view=roster'
+              : sourceId
+                ? '/sessions/' + sourceId
+                : '/'
+          }
+        >
+          Back to roster
+        </Link>
+      </p>
       <SafetyGuidance />
       {sourceId && personId ? (
-        <StaffCare key={sourceId + ':' + personId} source={source} sourceId={sourceId} personId={personId} />
-      ) : <EmptyState title="Participant unavailable" />}
+        <StaffCare
+          key={sourceId + ':' + personId}
+          source={source}
+          sourceId={sourceId}
+          personId={personId}
+        />
+      ) : (
+        <EmptyState title="Participant unavailable" />
+      )}
     </PageFrame>
   );
 }
 
-export function PersonalStudentCarePage({ family = false }: { family?: boolean }) {
+export function PersonalStudentCarePage({
+  family = false,
+}: {
+  family?: boolean;
+}) {
   const { session, operationId } = useSession();
   const selected = session?.context;
   const isSelf = selected?.representedPersonId === session?.actor.personId;
   const valid = Boolean(selected && (family ? !isSelf : isSelf));
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader eyebrow={family ? 'Family' : 'My Learning'} title="Support and wellbeing" />
-      <p><Link to={family ? '/family' : '/learning'}>Back to {family ? 'Family' : 'My Learning'}</Link></p>
+      <PageHeader
+        eyebrow={family ? 'Family' : 'My Learning'}
+        title="Support and wellbeing"
+      />
+      <p>
+        <Link to={family ? '/family' : '/learning'}>
+          Back to {family ? 'Family' : 'My Learning'}
+        </Link>
+      </p>
       <SafetyGuidance />
       <WorkspacePanel title="Get help">
-        <p>For bullying, harassment, a medical concern or learning difficulties, contact a trusted adult or the designated institutional support or safeguarding team. This screen does not send a report or alert staff.</p>
+        <p>
+          For bullying, harassment, a medical concern or learning difficulties,
+          contact a trusted adult or the designated institutional support or
+          safeguarding team. This screen does not send a report or alert staff.
+        </p>
       </WorkspacePanel>
       {valid && selected && operationId ? (
-        <CareRecords operationId={operationId} subject={{ personId: selected.representedPersonId, givenName: selected.givenName, familyName: selected.familyName }} audience={family ? 'family' : 'learner'} capabilities={[]} revision={0} />
+        <CareRecords
+          operationId={operationId}
+          subject={{
+            personId: selected.representedPersonId,
+            givenName: selected.givenName,
+            familyName: selected.familyName,
+          }}
+          audience={family ? 'family' : 'learner'}
+          capabilities={[]}
+          revision={0}
+        />
       ) : (
-        <WorkspaceNotice tone="info">Select your authorized {family ? 'dependent' : 'personal'} context and operation to view available record status.</WorkspaceNotice>
+        <WorkspaceNotice tone="info">
+          Select your authorized {family ? 'dependent' : 'personal'} context and
+          operation to view available record status.
+        </WorkspaceNotice>
       )}
     </PageFrame>
   );
