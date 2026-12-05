@@ -87,3 +87,47 @@ shared CI and migration remediation with the integration owner.
   registration page changes in this PR. Coordination comment posted on #72.
 - The first CI run is not acceptance. Latest revision must pass both canonical
   jobs. No database migration was assigned or applied by this checkpoint.
+
+
+## Third checkpoint — applicant-facing admissions
+
+- Added `apps/web/src/components/admission-application-panel.tsx` and wired
+  it into authorized discovery for active credit-eligible deployments, including
+  deployments without Classes. This is an intentionally narrow first consumer:
+  noncredit application policies and configurable intake are not yet exposed.
+- Shared guardian-authority pagination and applicant selection through
+  `apps/web/src/lib/use-enrollment-applicants.ts` in admissions and registration.
+  Commands remain attributed to the actor's own context. The current browser
+  visit retains command keys and receipts per applicant; persistent status
+  recovery across visits still requires the database/API read projection.
+- Added `packages/database/schema/candidates/admission-application-readback.sql`:
+  exact deployment and applicant, keyset pagination, current self/enrollment
+  guardian access, latest decision, associated offer and expiry; no internal
+  decision reasons. PUBLIC execute revoked; becomuna_app execute granted.
+- Installed the candidate on isolated Neon branch
+  `br-shiny-resonance-bea4i6x9` (parent `br-odd-paper-bezg6tnb`), database
+  `becomuna_test_core`, PostgreSQL 18.7. No primary database change.
+- Executed the 20 statements of
+  `packages/database/schema/candidates/admission-application-readback-scenario.sql`
+  inside a connector transaction with savepoint rollback. An initial run found
+  the existing open-application uniqueness constraint on the unrelated
+  synthetic fixture; corrected that fixture to terminal state and reran.
+  All assertions passed: self, enrollment guardian, care-only denial, unrelated
+  person and deployment isolation, anonymous/revoked denial, cursor, latest
+  denial superseding an earlier offer, expired offer readback, independent
+  counts (3 applications, 3 decisions, 2 offers), restricted execute.
+  Independent readback after rollback found zero ad520000 scenario application
+  rows. Earlier ad510000 synthetic exploratory fixtures remain on this isolated
+  branch only. These were database-role/actor-context checks, not authenticated
+  API acceptance.
+- The candidate is not a numbered migration. The migration owner must allocate
+  and integrate it through the canonical migration runner; implement the typed
+  Programs API read projection, regenerate the SDK, and replace visit-local
+  receipts with persisted status and registrar queue/decision workflows.
+- Previous CI run
+  [47531736097](https://github.com/bryanhkelly/becomuna/actions/runs/47531736097)
+  failed on shared browser-regression script formatting and native authentication
+  migration bootstrap. The prior enrollment files were unchanged by formatting.
+  Do not weaken gates or fabricate migration history. The latest revision still
+  needs both jobs green, full authenticated business regression and integration
+  review. Primary unchanged; PR #82 remains unmerged.
