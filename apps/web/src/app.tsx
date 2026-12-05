@@ -19,11 +19,14 @@ import {
 } from 'react';
 import {
   matchPath,
+  Navigate,
   Route,
   Routes,
   useLocation,
   useNavigate,
+  useParams,
 } from 'react-router-dom';
+import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useAuthentication, useSession } from './lib/session.js';
 import { AttendancePage } from './pages/attendance-page.js';
 import { AssessmentScoringPage } from './pages/assessment-scoring-page.js';
@@ -601,6 +604,17 @@ function DashboardRoute() {
   return instructional ? <TeachingDashboardPage /> : <DashboardPage />;
 }
 
+/** Retained CAN OS compact Class links use the canonical Class workspace. */
+function LegacyClassLink() {
+  const { classId = '' } = useParams();
+  const id = decodeUuidPathParam(classId);
+  return id ? (
+    <Navigate to={`/classes/${id}`} replace />
+  ) : (
+    <NotFoundPage />
+  );
+}
+
 function SharedClassPage() {
   const { session } = useSession();
   const administrative = session?.workspace.roles.some((role) =>
@@ -713,6 +727,7 @@ export function App() {
         />
         <Route path="/classes" element={<ClassesPage />} />
         <Route path="/classes/:classId" element={<SharedClassPage />} />
+        <Route path="/class/:classId" element={<LegacyClassLink />} />
         <Route path="/enrollments" element={<EnrollmentsPage />} />
         <Route path="/registrar" element={<RegistrarPage />} />
         <Route path="/attendance" element={<AttendancePage />} />

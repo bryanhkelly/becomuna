@@ -37,6 +37,13 @@ try {
     readFile(generatedPath, 'utf8'),
   ]);
   if (committed !== generated) {
+    const diff = spawnSync(
+      'git',
+      ['--no-pager', 'diff', '--no-index', '--', committedPath, generatedPath],
+      { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 },
+    );
+    if (diff.stdout) process.stderr.write(diff.stdout);
+    if (diff.stderr) process.stderr.write(diff.stderr);
     throw new Error(
       'SDK drift detected. Run npm run sdk:generate and review the change.',
     );
