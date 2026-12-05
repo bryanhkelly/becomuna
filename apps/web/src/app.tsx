@@ -56,6 +56,7 @@ import { InstitutionalRelationshipsPage } from './pages/institutional-relationsh
 import { InstitutionalSettingsPage } from './pages/institutional-settings-page.js';
 import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
 import { MyLearningPage } from './pages/my-learning-page.js';
+import { ClassroomConnectPage } from './pages/classroom-connect-page.js';
 import { LearnerRecordsPage } from './pages/learner-records-page.js';
 import { SurveyInvitationPage } from './pages/survey-invitation-page.js';
 import {
@@ -418,6 +419,13 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   current:
                     location.pathname === '/learning' ||
                     location.pathname.startsWith('/learning/classes/'),
+                },
+                {
+                  id: 'classroom-connect',
+                  label: 'Classroom Connect',
+                  icon: <ProductIcon name="class" />,
+                  href: '/learning/classroom-connect',
+                  current: location.pathname === '/learning/classroom-connect',
                 },
                 {
                   id: 'learning-assignments',
@@ -878,6 +886,14 @@ export function App() {
           element={
             <RoleWorkspaceRoute kind="learner">
               <MyLearningPage />
+            </RoleWorkspaceRoute>
+          }
+        />
+        <Route
+          path="/learning/classroom-connect"
+          element={
+            <RoleWorkspaceRoute kind="learner">
+              <ClassroomConnectPage />
             </RoleWorkspaceRoute>
           }
         />
