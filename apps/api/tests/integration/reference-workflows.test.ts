@@ -2253,6 +2253,75 @@ void test(
           '1',
         );
       });
+      await test('REF-08 personal event history crosses organizers but not people', async () => {
+        const prefix = 'f8100000-0000-4000-8000-';
+        const id = (n: number) => prefix + String(n).padStart(12, '0');
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state) VALUES
+             ('${id(1)}','${IDS.harborCalendar}','Harbor seminar','community_event',now()-interval '2 days',now()-interval '2 days'+interval '1 hour','completed'),
+             ('${id(2)}','f1000000-0000-4000-8000-000000000041','Fields webinar','community_event',now()+interval '2 days',now()+interval '2 days 1 hour','scheduled');
+           INSERT INTO interest_events(id,event_id,title) VALUES
+             ('${id(3)}','${id(1)}','Harbor seminar'),
+             ('${id(4)}','${id(2)}','Fields webinar');
+           INSERT INTO prospects(id,owner_id,person_id,status) VALUES
+             ('${id(5)}','${IDS.harbor}','${IDS.ada}','converted'),
+             ('${id(6)}','${IDS.fields}','${IDS.ada}','converted'),
+             ('${id(7)}','${IDS.fields}','${IDS.milo}','converted');
+           INSERT INTO interest_event_registrations(id,event_id,prospect_id,state) VALUES
+             ('${id(8)}','${id(3)}','${id(5)}','attended'),
+             ('${id(9)}','${id(4)}','${id(6)}','registered'),
+             ('${id(10)}','${id(4)}','${id(7)}','no_show');`,
+        );
+        await signIn('learner-a');
+        const first = await client.GET('/api/v1/me/events', {
+          params: { query: { limit: 1 } },
+        });
+        assert.equal(first.response.status, 200);
+        assert.equal(first.data?.items[0]?.id, id(8));
+        assert.equal(first.data?.items[0]?.organizationId, IDS.harbor);
+        assert.equal(first.data?.items[0]?.registrationState, 'attended');
+        assert.equal(first.data?.items[0]?.eventState, 'completed');
+        assert.equal(
+          first.response.headers.get('cache-control'),
+          'private, no-store',
+        );
+        const cursor = first.data?.nextCursor;
+        assert.ok(cursor);
+        const second = await client.GET('/api/v1/me/events', {
+          params: { query: { limit: 1, cursor } },
+        });
+        assert.equal(second.response.status, 200);
+        assert.equal(second.data?.items[0]?.id, id(9));
+        assert.equal(second.data?.items[0]?.organizationId, IDS.fields);
+        assert.equal(second.data?.items[0]?.registrationState, 'registered');
+        assert.equal(second.data?.nextCursor, null);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM interest_event_registrations r
+               JOIN prospects p ON p.id=r.prospect_id
+               WHERE p.person_id='${IDS.ada}'
+                 AND r.id IN ('${id(8)}','${id(9)}')`,
+          ).trim(),
+          '2',
+        );
+        await signIn('learner-b');
+        const other = await client.GET('/api/v1/me/events');
+        assert.equal(other.response.status, 200);
+        assert.deepEqual(
+          other.data?.items.map((item) => item.id),
+          [id(10)],
+        );
+        await signIn('guardian-a');
+        const delegated = await client.POST('/api/v1/auth/context', {
+          body: { grantId: IDS.delegated },
+        });
+        assert.equal(delegated.response.status, 200);
+        credentials.replace(delegated.data?.credential ?? '');
+        const denied = await client.GET('/api/v1/me/events');
+        assert.equal(denied.response.status, 403);
+      });
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {

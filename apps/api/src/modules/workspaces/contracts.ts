@@ -99,3 +99,20 @@ export const personalParticipationProjection = collectionSchemaOf(
     endsAt: nullableInstant,
   }),
 );
+
+export const personalEventProjection = collectionSchemaOf(
+  recordSchemaOf({
+    id: uuidSchema,
+    eventId: uuidSchema,
+    calendarEventId: uuidSchema,
+    title: text,
+    registrationState: text,
+    eventState: text,
+    organizationId: uuidSchema,
+    organizationName: text,
+    operationId: uuidSchema,
+    startsAt: { type: 'string', format: 'date-time' },
+    endsAt: { type: 'string', format: 'date-time' },
+    timezone: text,
+  }),
+);

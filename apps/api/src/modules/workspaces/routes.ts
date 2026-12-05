@@ -1,9 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import { errorSchema, pageQuerySchema, uuidSchema } from '../../foundation/http.js';
+import {
+  errorSchema,
+  pageQuerySchema,
+  uuidSchema,
+} from '../../foundation/http.js';
 import {
   highlightProjection,
+  personalEventProjection,
   personalParticipationProjection,
   workspaceProjection,
 } from './contracts.js';
@@ -35,6 +40,30 @@ export function registerWorkspaceRoutes(
         bearerCredential(request.headers.authorization),
         request.query as { limit?: number; cursor?: string },
       ),
+  );
+  app.get(
+    '/api/v1/me/events',
+    {
+      schema: {
+        operationId: 'listMyEvents',
+        tags: ['Workspaces'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: {
+          200: personalEventProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.personalEvents(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
   );
   app.get(
     '/api/v1/workspaces/me',

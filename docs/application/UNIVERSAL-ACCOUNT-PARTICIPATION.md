@@ -69,3 +69,20 @@ Only the Class source is implemented; organization display attribution,
 Event participation, outcomes and credentials still require separate
 verified source projections. No new authoritative participation store
 or database migration is introduced by this increment.
+
+## Event registration history
+
+Migration 0042 introduces a restricted actor-owned read of existing community
+event registrations. The new personal Events API and My Events screen share
+that projection with My Activity. The registered person's exact universal
+identity is required; prospect contact details are not returned. Owner and
+calendar operation must agree, and registration state is distinct from event
+schedule state. Historical records do not require current membership.
+
+This increment covers person-linked interest-event registrations only.
+Anonymous prospects, invitation-only calendar participants, generic managed
+event creation, event session attendance, public registration, and credentials
+are not inferred or restored by this read. Class and event histories have
+independent stable cursors. An authenticated two-organization integration
+scenario is part of the existing reference suite. Primary migration remains
+subject to verified acceptance.

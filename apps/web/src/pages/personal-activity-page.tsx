@@ -7,6 +7,7 @@ import {
   WorkspaceNotice,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
+import { PersonalEventHistory } from './personal-events-page.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { isPersonalContext } from '../lib/personal-context.js';
@@ -41,9 +42,9 @@ function PersonalClassHistory() {
   return (
     <>
       <WorkspaceNotice tone="info">
-        This initial personal history shows Class placement records across
-        organizations. Event participation, credentials, and other experiences
-        are not included yet.
+        Class placements and linked community event registrations are shown
+        across organizations. Credentials and other experience sources are not
+        included yet.
       </WorkspaceNotice>
       <QueryState
         loading={history.loading ? 'Loading your Class history.' : undefined}
@@ -59,7 +60,9 @@ function PersonalClassHistory() {
             <li key={item.id}>
               <span className="status-label">{item.state}</span>
               <strong>{item.title}</strong>
-              <small>{item.creditMode} · {item.deliveryMode}</small>
+              <small>
+                {item.creditMode} · {item.deliveryMode}
+              </small>
               {item.startsAt ? (
                 <time dateTime={item.startsAt}>
                   {new Date(item.startsAt).toLocaleDateString()}
@@ -115,7 +118,16 @@ export function PersonalActivityPage() {
         subtitle="Your participation history, independent of institutional roles."
       />
       {isPersonalContext(session) ? (
-        <PersonalClassHistory />
+        <div className="page-stack">
+          <section aria-label="Class participation">
+            <h2>Classes</h2>
+            <PersonalClassHistory />
+          </section>
+          <section aria-label="Event participation">
+            <h2>Events</h2>
+            <PersonalEventHistory />
+          </section>
+        </div>
       ) : (
         <WorkspaceNotice tone="info">
           Switch to your own account context to see your personal history.

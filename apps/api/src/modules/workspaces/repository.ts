@@ -62,3 +62,28 @@ export function personalClassParticipation(
     [limit, after],
   );
 }
+
+export interface PersonalEventRow extends QueryResultRow {
+  registration_id: string;
+  event_id: string;
+  calendar_event_id: string;
+  title: string;
+  registration_state: string;
+  event_state: string;
+  organization_id: string;
+  organization_name: string;
+  operation_id: string;
+  starts_at: Date;
+  ends_at: Date;
+  timezone: string;
+}
+
+export function personalEvents(sql: Sql, limit: number, after: string | null) {
+  return sql.query<PersonalEventRow>(
+    `SELECT registration_id, event_id, calendar_event_id, title,
+            registration_state, event_state, organization_id,
+            organization_name, operation_id, starts_at, ends_at, timezone
+     FROM becomuna_auth.my_event_participation($1, $2)`,
+    [limit, after],
+  );
+}
