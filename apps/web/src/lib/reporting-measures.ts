@@ -50,7 +50,7 @@ export function classProgressContexts(scope: string, readAt: string) {
       ...base,
       id: 'class-progress.verified-learning-minutes',
       definition: 'Verified learning minutes returned for the enrollment.',
-      unit: 'decimal' as const,
+      unit: 'minutes' as const,
     },
     seconds: {
       ...base,
@@ -77,4 +77,18 @@ export function progressMeasureValues(source: ProgressSource) {
         : 'Unavailable',
     partition,
   };
+}
+
+/** Only a complete, unique personal calendar read can support a period count. */
+export function calendarPeriodCounts(
+  items: readonly { id: string; source: 'learning' | 'event' }[],
+  complete: boolean,
+) {
+  if (!complete || new Set(items.map((item) => item.id)).size !== items.length) {
+    return null;
+  }
+  if (items.some((item) => item.source !== 'learning' && item.source !== 'event'))
+    return null;
+  const learning = items.filter((item) => item.source === 'learning').length;
+  return { total: items.length, learning, events: items.length - learning };
 }
