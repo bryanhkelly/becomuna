@@ -88,7 +88,6 @@ shared CI and migration remediation with the integration owner.
 - The first CI run is not acceptance. Latest revision must pass both canonical
   jobs. No database migration was assigned or applied by this checkpoint.
 
-
 ## Third checkpoint — applicant-facing admissions
 
 - Added `apps/web/src/components/admission-application-panel.tsx` and wired
