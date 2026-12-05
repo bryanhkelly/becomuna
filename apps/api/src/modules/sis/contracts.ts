@@ -121,6 +121,12 @@ export const sisProjections = {
       supersedesId: nullableUuid,
     }),
   ),
+  classPeriodPolicies: collectionSchemaOf(recordSchemaOf({
+    id: uuidSchema, policyVersionId: uuidSchema, name: text, validFrom: nullableInstant, validTo: nullableInstant,
+    method: { ...text, nullable: true },
+    bands: {type:'array', items:recordSchemaOf({label:text,minPercent:{type:'number'}})},
+  })),
+  configureClassPeriodPolicy: recordSchemaOf({bindingId:uuidSchema}),
   reportCardPeriods: collectionSchemaOf(recordSchemaOf({
     id: uuidSchema, termId: uuidSchema, termName: text, yearName: text, code: text, title: text,
     startsOn: { type: 'string', format: 'date' }, endsOn: { type: 'string', format: 'date' },
