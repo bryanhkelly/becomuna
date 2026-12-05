@@ -41,20 +41,24 @@ const fixtureEnv = {
   BECOMUNA_SYNTHETIC_API_URL: apiUrl,
 };
 
+// Match the restricted runtime role setup in the canonical API integration suite.
+mkdirSync(evidence, { recursive: true });
 execFileSync(
   'psql',
-  [
-    '-d',
-    owner.toString(),
-    '-v',
-    'ON_ERROR_STOP=1',
-    '-X',
-    '-c',
-    `ALTER ROLE becomuna_api_runtime LOGIN PASSWORD '${runtimePassword}'`,
-  ],
-  { stdio: 'inherit' },
+  ['-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X'],
+  {
+    input: `DO $ BEGIN
+      CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${runtimePassword}'
+        NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+    EXCEPTION WHEN duplicate_object THEN
+      ALTER ROLE becomuna_api_runtime PASSWORD '${runtimePassword}'
+        NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
+    END $;
+    GRANT becomuna_app TO becomuna_api_runtime;
+    GRANT CONNECT ON DATABASE becomuna_test_migration TO becomuna_api_runtime;`,
+    stdio: ['pipe', 'inherit', 'inherit'],
+  },
 );
-mkdirSync(evidence, { recursive: true });
 
 const children = [];
 const coverage = [];
