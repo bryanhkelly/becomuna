@@ -284,14 +284,17 @@ try {
           await page.getByLabel('Message', { exact: true }).fill('Browser collaboration acceptance.');
           await page.getByRole('button', { name: 'Post message', exact: true }).click();
           await page.getByText('Browser collaboration acceptance.', { exact: true }).waitFor();
-          assert.equal(
-            await page.getByText('Browser instructor discussion prompt.', { exact: true }).evaluate((prompt) => {
-              const reply = [...document.querySelectorAll('p')].find(
-                (element) => element.textContent === 'Browser collaboration acceptance.',
-              );
-              return Boolean(reply && (prompt.compareDocumentPosition(reply) & Node.DOCUMENT_POSITION_FOLLOWING));
-            }),
-            true,
+          const discussionMessages = await page
+            .locator('p')
+            .allTextContents();
+          const promptIndex = discussionMessages.indexOf(
+            'Browser instructor discussion prompt.',
+          );
+          const replyIndex = discussionMessages.indexOf(
+            'Browser collaboration acceptance.',
+          );
+          assert.ok(
+            promptIndex >= 0 && replyIndex > promptIndex,
             'Instructor prompt precedes learner reply in the discussion',
           );
         }
