@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  namedScope,
-  type SessionScopeData,
-} from '../src/lib/session-scope.js';
+import { namedScope, type SessionScopeData } from '../src/lib/session-scope.js';
 
 function session(grantId: string): SessionScopeData {
   return {

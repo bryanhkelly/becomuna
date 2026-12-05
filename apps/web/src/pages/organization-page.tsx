@@ -277,9 +277,18 @@ export function OrganizationPage() {
                                 value: 'workforce_training',
                                 label: 'Workforce training',
                               },
-                              { value: 'adult_learning', label: 'Adult learning' },
-                              { value: 'youth_learning', label: 'Youth learning' },
-                              { value: 'online_learning', label: 'Online learning' },
+                              {
+                                value: 'adult_learning',
+                                label: 'Adult learning',
+                              },
+                              {
+                                value: 'youth_learning',
+                                label: 'Youth learning',
+                              },
+                              {
+                                value: 'online_learning',
+                                label: 'Online learning',
+                              },
                               { value: 'other', label: 'Other' },
                             ],
                           },

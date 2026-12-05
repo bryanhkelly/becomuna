@@ -73,9 +73,12 @@ function ReleasedGradebookResult({ result }: { result: unknown }) {
     }[];
   };
   if (!Array.isArray(value?.items)) {
-    return <p>The server response could not be rendered as released results.</p>;
+    return (
+      <p>The server response could not be rendered as released results.</p>
+    );
   }
-  if (value.items.length === 0) return <p>No released results were returned.</p>;
+  if (value.items.length === 0)
+    return <p>No released results were returned.</p>;
   return (
     <ul className="workspace-list">
       {value.items.map((item) => (
@@ -436,7 +439,9 @@ export function FamilyPage() {
             ]}
             submitLabel="Read released results"
             successLabel="Read complete."
-            renderResult={(result) => <ReleasedGradebookResult result={result} />}
+            renderResult={(result) => (
+              <ReleasedGradebookResult result={result} />
+            )}
             onSubmit={async (values) =>
               unwrap(
                 await client.GET(

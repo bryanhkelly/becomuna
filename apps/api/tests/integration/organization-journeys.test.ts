@@ -2080,7 +2080,9 @@ void test(
         });
         assert.equal(platformLogin.response.status, 201);
         assert.equal(platformLogin.data?.authenticationMethod, 'password');
-        assert.ok(platformLogin.data?.workspace.roles.includes('platform_operator'));
+        assert.ok(
+          platformLogin.data?.workspace.roles.includes('platform_operator'),
+        );
         const platformExpires = new Date(
           platformLogin.data?.expiresAt ?? 0,
         ).getTime();
@@ -2120,7 +2122,9 @@ void test(
           invited.data?.invitationExpiresAt ?? 0,
         ).getTime();
         assert.ok(invitationExpires > Date.now());
-        assert.ok(invitationExpires <= Date.now() + 7 * 24 * 60 * 60 * 1000 + 1_000);
+        assert.ok(
+          invitationExpires <= Date.now() + 7 * 24 * 60 * 60 * 1000 + 1_000,
+        );
 
         const registration = await client.POST('/api/v1/auth/registrations', {
           body: {
@@ -2162,8 +2166,7 @@ void test(
         assert.ok(
           directory.data?.items.some(
             (row) =>
-              text(row, 'personId') ===
-              'f3000000-0000-4000-8000-000000000002',
+              text(row, 'personId') === 'f3000000-0000-4000-8000-000000000002',
           ),
         );
 
@@ -2177,7 +2180,9 @@ void test(
 
         await client.DELETE('/api/v1/auth/sessions/current');
         credentials.replace('');
-        const revokedSession = await client.GET('/api/v1/auth/sessions/current');
+        const revokedSession = await client.GET(
+          '/api/v1/auth/sessions/current',
+        );
         assert.equal(revokedSession.response.status, 401);
         const reusableLogin = await client.POST('/api/v1/auth/sessions', {
           body: {

@@ -54,7 +54,9 @@ function ConferenceSlotsResult({ result }: { result: unknown }) {
     }[];
   };
   if (!Array.isArray(value?.items)) {
-    return <p>The server response could not be rendered as conference slots.</p>;
+    return (
+      <p>The server response could not be rendered as conference slots.</p>
+    );
   }
   if (value.items.length === 0) return <p>No available slots were returned.</p>;
   return (
@@ -62,9 +64,15 @@ function ConferenceSlotsResult({ result }: { result: unknown }) {
       {value.items.map((slot) => (
         <li key={slot.id}>
           <strong>{slot.title}</strong>
-          <span>{slot.startsAt ? new Date(slot.startsAt).toLocaleString() : 'Unscheduled'}</span>
           <span>
-            {slot.endsAt ? new Date(slot.endsAt).toLocaleString() : 'No end time'}
+            {slot.startsAt
+              ? new Date(slot.startsAt).toLocaleString()
+              : 'Unscheduled'}
+          </span>
+          <span>
+            {slot.endsAt
+              ? new Date(slot.endsAt).toLocaleString()
+              : 'No end time'}
           </span>
           <span className="status-label">
             {slot.remaining} of {slot.capacity} remaining
@@ -87,7 +95,9 @@ function ConferenceNotesResult({ result }: { result: unknown }) {
     }[];
   };
   if (!Array.isArray(value?.items)) {
-    return <p>The server response could not be rendered as conference notes.</p>;
+    return (
+      <p>The server response could not be rendered as conference notes.</p>
+    );
   }
   if (value.items.length === 0) return <p>No permitted notes were returned.</p>;
   return (
@@ -96,7 +106,9 @@ function ConferenceNotesResult({ result }: { result: unknown }) {
         <li key={note.id}>
           <span className="status-label">{note.visibility}</span>
           <strong>{note.authorId}</strong>
-          {note.createdAt ? <small>{new Date(note.createdAt).toLocaleString()}</small> : null}
+          {note.createdAt ? (
+            <small>{new Date(note.createdAt).toLocaleString()}</small>
+          ) : null}
           <p>{note.body}</p>
         </li>
       ))}

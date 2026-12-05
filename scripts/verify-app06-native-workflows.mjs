@@ -96,10 +96,13 @@ try {
 
   const registrar = await persona('registrar');
   const registrarHeaders = headers(registrar.session);
-  const academicStudents = await registrar.client.GET('/api/v1/academic-students', {
-    headers: registrarHeaders,
-    params: { query: { operationId: HARBOR_OPERATION, limit: 20 } },
-  });
+  const academicStudents = await registrar.client.GET(
+    '/api/v1/academic-students',
+    {
+      headers: registrarHeaders,
+      params: { query: { operationId: HARBOR_OPERATION, limit: 20 } },
+    },
+  );
   assert.equal(academicStudents.response.status, 200);
   const year = await registrar.client.POST('/api/v1/academic-years', {
     headers: registrarHeaders,
@@ -146,17 +149,25 @@ try {
   assert.equal(persistedStudent.rows[0].status, 'active');
   output.push(`academic year, term, and student ${studentRecordId} persisted`);
 
-  const transcriptRead = await registrar.client.GET('/api/v1/academic-transcripts', {
-    headers: registrarHeaders,
-    params: { query: { operationId: HARBOR_OPERATION, limit: 20 } },
-  });
+  const transcriptRead = await registrar.client.GET(
+    '/api/v1/academic-transcripts',
+    {
+      headers: registrarHeaders,
+      params: { query: { operationId: HARBOR_OPERATION, limit: 20 } },
+    },
+  );
   assert.equal(transcriptRead.response.status, 200);
-  const attendanceRead = await registrar.client.GET('/api/v1/daily-attendance', {
-    headers: registrarHeaders,
-    params: { query: { operationId: HARBOR_OPERATION, limit: 20 } },
-  });
+  const attendanceRead = await registrar.client.GET(
+    '/api/v1/daily-attendance',
+    {
+      headers: registrarHeaders,
+      params: { query: { operationId: HARBOR_OPERATION, limit: 20 } },
+    },
+  );
   assert.ok([200, 403, 404].includes(attendanceRead.response.status));
-  output.push(`registrar attendance read status ${attendanceRead.response.status}`);
+  output.push(
+    `registrar attendance read status ${attendanceRead.response.status}`,
+  );
 
   const support = await registrar.client.POST('/api/v1/student-support-plans', {
     headers: registrarHeaders,
@@ -211,10 +222,20 @@ try {
     },
   );
   assert.equal(restricted.response.status, 200);
-  assert.ok(restricted.data?.records.some((item) => item.recordType === 'support_plan'));
-  assert.ok(restricted.data?.records.some((item) => item.recordType === 'health_visit'));
-  assert.ok(restricted.data?.records.some((item) => item.recordType === 'custody_hold'));
-  assert.ok(restricted.data?.records.some((item) => item.recordType === 'safeguarding_case'));
+  assert.ok(
+    restricted.data?.records.some((item) => item.recordType === 'support_plan'),
+  );
+  assert.ok(
+    restricted.data?.records.some((item) => item.recordType === 'health_visit'),
+  );
+  assert.ok(
+    restricted.data?.records.some((item) => item.recordType === 'custody_hold'),
+  );
+  assert.ok(
+    restricted.data?.records.some(
+      (item) => item.recordType === 'safeguarding_case',
+    ),
+  );
   output.push('registrar restricted records verified by exact subject');
 
   const guardianRestricted = await guardian.client.GET(
@@ -275,32 +296,42 @@ try {
     params: { query: { operationId: HARBOR_OPERATION, limit: 20 } },
   });
   assert.equal(conferenceRead.response.status, 200);
-  assert.ok(conferenceRead.data?.items.some((item) => item.id === series.data.seriesId));
+  assert.ok(
+    conferenceRead.data?.items.some((item) => item.id === series.data.seriesId),
+  );
   output.push(`conference ${series.data.seriesId} published and read back`);
 
-  const deniedBooking = await guardian.client.POST('/api/v1/conference-bookings', {
-    headers: headers(guardian.session),
-    body: {
-      slotId: slot.data?.slotId,
-      learnerId: ADA,
-      idempotencyKey: idempotencyKey('app06-booking'),
+  const deniedBooking = await guardian.client.POST(
+    '/api/v1/conference-bookings',
+    {
+      headers: headers(guardian.session),
+      body: {
+        slotId: slot.data?.slotId,
+        learnerId: ADA,
+        idempotencyKey: idempotencyKey('app06-booking'),
+      },
     },
-  });
+  );
   assert.ok([403, 409, 422].includes(deniedBooking.response.status));
   output.push(
     `guardian booking failed closed without enrollment (${deniedBooking.response.status})`,
   );
 
   const partner = await persona('partner-operator');
-  const foreignRegistrarRead = await partner.client.GET('/api/v1/academic-students', {
-    headers: {
-      'x-becomuna-organization': partner.session.workspace.organizationId,
-      'x-becomuna-operation': HARBOR_OPERATION,
+  const foreignRegistrarRead = await partner.client.GET(
+    '/api/v1/academic-students',
+    {
+      headers: {
+        'x-becomuna-organization': partner.session.workspace.organizationId,
+        'x-becomuna-operation': HARBOR_OPERATION,
+      },
+      params: { query: { operationId: HARBOR_OPERATION, limit: 20 } },
     },
-    params: { query: { operationId: HARBOR_OPERATION, limit: 20 } },
-  });
+  );
   assert.ok([403, 404].includes(foreignRegistrarRead.response.status));
-  output.push(`foreign operation academic read denied (${foreignRegistrarRead.response.status})`);
+  output.push(
+    `foreign operation academic read denied (${foreignRegistrarRead.response.status})`,
+  );
 
   const revoked = await platform.client.POST(
     '/api/v1/guardian-authorities/{authorityId}/revocation',
@@ -326,7 +357,9 @@ try {
   );
   assert.equal(persistedAuthority.rowCount, 1);
   assert.equal(persistedAuthority.rows[0].revoked, true);
-  output.push('guardian revocation persisted and fresh dependent access removed');
+  output.push(
+    'guardian revocation persisted and fresh dependent access removed',
+  );
 
   process.stdout.write(`${output.join('\n')}\n`);
 } finally {

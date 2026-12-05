@@ -35,7 +35,9 @@ type RestrictedRecordResult = {
 function RestrictedRecordsResult({ result }: { result: unknown }) {
   const value = result as RestrictedRecordResult;
   if (!value || !Array.isArray(value.records)) {
-    return <p>The server response could not be rendered as restricted records.</p>;
+    return (
+      <p>The server response could not be rendered as restricted records.</p>
+    );
   }
   if (value.records.length === 0) {
     return <p>No restricted records were authorized for this subject.</p>;
@@ -44,7 +46,8 @@ function RestrictedRecordsResult({ result }: { result: unknown }) {
     <div className="restricted-record-results">
       <p>
         <strong>{value.records.length}</strong> authorized record
-        {value.records.length === 1 ? '' : 's'} for <code>{value.personId}</code>.
+        {value.records.length === 1 ? '' : 's'} for{' '}
+        <code>{value.personId}</code>.
       </p>
       <ul className="workspace-list">
         {value.records.map((record) => (

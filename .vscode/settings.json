@@ -1,33 +1,33 @@
 {
-    "chat.tools.terminal.autoApprove": {
-        "tar": true,
-        "git rev-parse": true,
-        "git describe": true,
-        "/^node -e \"const x=require\\('\\./packages/contracts/openapi/openapi\\.json'\\); for \\(const \\[p,item\\] of Object\\.entries\\(x\\.paths\\)\\) for \\(const \\[m,o\\] of Object\\.entries\\(item\\)\\) if\\(o&&o\\.operationId&&/MyWorkspace\\|DashboardHighlights\\|LearningClasses\\|ClassLearningProgress\\|ClassCurriculumActivities\\|ClassCurriculum\\|ClassSchedule\\|PrivateLessonNote\\|InstructionalTrack\\|Assignment\\|Assessment\\|LearnerGradebook\\|LearnerStudy\\|LearnerActivity\\|CourseAttempt\\|EnrollmentConsent\\|enrollInClass\\|ClassWaitlist\\|ClassSeat\\|withdrawClassEnrollment/\\.test\\(o\\.operationId\\)\\) console\\.log\\(o\\.operationId, m\\.toUpperCase\\(\\), p\\);\"$/": {
-            "approve": true,
-            "matchCommandLine": true
-        },
-        "/^node -e \"const x=require\\('\\./packages/contracts/openapi/openapi\\.json'\\); const ids=new Set\\(\\['getMyWorkspace','listDashboardHighlights','listLearningClasses','getClassRegistration','getClassCurriculum','listClassCurriculumActivities','getClassLearningProgress','getClassSchedule','listPrivateLessonNotes','listClassAssignments','listAuthorizedLearnerGradebook','listInstructionalTracks','listLearnerAssignmentFiles'\\]\\); for\\(const \\[p,item\\] of Object\\.entries\\(x\\.paths\\)\\) for\\(const \\[m,o\\] of Object\\.entries\\(item\\)\\) if\\(o&&ids\\.has\\(o\\.operationId\\)\\)\\{console\\.log\\('\\\\n### '\\+o\\.operationId\\+' '\\+m\\.toUpperCase\\(\\)\\+' '\\+p\\); console\\.log\\(JSON\\.stringify\\(\\{parameters:o\\.parameters,request:o\\.requestBody,responses:Object\\.fromEntries\\(Object\\.entries\\(o\\.responses\\|\\|\\{\\}\\)\\.filter\\(\\(\\[k\\]\\)=>/\\^2/\\.test\\(k\\)\\)\\)\\},null,2\\)\\);\\}\"$/": {
-            "approve": true,
-            "matchCommandLine": true
-        },
-        "/^node -e \"const x=require\\('\\./packages/contracts/openapi/openapi\\.json'\\); const ids=new Set\\(\\['getClassRegistration','acceptEnrollmentConsent','enrollInClass','holdClassSeat','joinClassWaitlist','claimClassSeat','releaseClassSeat'\\]\\); for\\(const \\[p,item\\] of Object\\.entries\\(x\\.paths\\)\\) for\\(const \\[m,o\\] of Object\\.entries\\(item\\)\\) if\\(o&&ids\\.has\\(o\\.operationId\\)\\)\\{console\\.log\\('\\\\n'\\+o\\.operationId,m\\.toUpperCase\\(\\),p\\); console\\.log\\(JSON\\.stringify\\(o\\.requestBody\\?\\.content\\?\\.\\['application/json'\\]\\?\\.schema\\|\\|null\\)\\); console\\.log\\('success',Object\\.keys\\(o\\.responses\\)\\.filter\\(k=>/\\^2/\\.test\\(k\\)\\)\\.join\\(','\\)\\);\\}\"$/": {
-            "approve": true,
-            "matchCommandLine": true
-        },
-        "/^node -p \"require\\.resolve\\('@becomuna/sdk/package\\.json'\\)\"; node -p \"require\\('\\./node_modules/@becomuna/sdk/package\\.json'\\)\\.version\"; Select-String -Path node_modules/@becomuna/sdk/src/generated/schema\\.ts -Pattern 'curriculum/activities' -Context 0,2 \\| Select-Object -First 5$/": {
-            "approve": true,
-            "matchCommandLine": true
-        },
-        "Get-Command": true,
-        "psql": true,
-        "/^python packages/database/schema/compile_schema\\.py --write; python packages/database/schema/compile_schema\\.py --check; git diff --check$/": {
-            "approve": true,
-            "matchCommandLine": true
-        },
-        "/^node --check scripts/bootstrap-synthetic-administrator\\.mjs$/": {
-            "approve": true,
-            "matchCommandLine": true
-        }
+  "chat.tools.terminal.autoApprove": {
+    "tar": true,
+    "git rev-parse": true,
+    "git describe": true,
+    "/^node -e \"const x=require\\('\\./packages/contracts/openapi/openapi\\.json'\\); for \\(const \\[p,item\\] of Object\\.entries\\(x\\.paths\\)\\) for \\(const \\[m,o\\] of Object\\.entries\\(item\\)\\) if\\(o&&o\\.operationId&&/MyWorkspace\\|DashboardHighlights\\|LearningClasses\\|ClassLearningProgress\\|ClassCurriculumActivities\\|ClassCurriculum\\|ClassSchedule\\|PrivateLessonNote\\|InstructionalTrack\\|Assignment\\|Assessment\\|LearnerGradebook\\|LearnerStudy\\|LearnerActivity\\|CourseAttempt\\|EnrollmentConsent\\|enrollInClass\\|ClassWaitlist\\|ClassSeat\\|withdrawClassEnrollment/\\.test\\(o\\.operationId\\)\\) console\\.log\\(o\\.operationId, m\\.toUpperCase\\(\\), p\\);\"$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^node -e \"const x=require\\('\\./packages/contracts/openapi/openapi\\.json'\\); const ids=new Set\\(\\['getMyWorkspace','listDashboardHighlights','listLearningClasses','getClassRegistration','getClassCurriculum','listClassCurriculumActivities','getClassLearningProgress','getClassSchedule','listPrivateLessonNotes','listClassAssignments','listAuthorizedLearnerGradebook','listInstructionalTracks','listLearnerAssignmentFiles'\\]\\); for\\(const \\[p,item\\] of Object\\.entries\\(x\\.paths\\)\\) for\\(const \\[m,o\\] of Object\\.entries\\(item\\)\\) if\\(o&&ids\\.has\\(o\\.operationId\\)\\)\\{console\\.log\\('\\\\n### '\\+o\\.operationId\\+' '\\+m\\.toUpperCase\\(\\)\\+' '\\+p\\); console\\.log\\(JSON\\.stringify\\(\\{parameters:o\\.parameters,request:o\\.requestBody,responses:Object\\.fromEntries\\(Object\\.entries\\(o\\.responses\\|\\|\\{\\}\\)\\.filter\\(\\(\\[k\\]\\)=>/\\^2/\\.test\\(k\\)\\)\\)\\},null,2\\)\\);\\}\"$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^node -e \"const x=require\\('\\./packages/contracts/openapi/openapi\\.json'\\); const ids=new Set\\(\\['getClassRegistration','acceptEnrollmentConsent','enrollInClass','holdClassSeat','joinClassWaitlist','claimClassSeat','releaseClassSeat'\\]\\); for\\(const \\[p,item\\] of Object\\.entries\\(x\\.paths\\)\\) for\\(const \\[m,o\\] of Object\\.entries\\(item\\)\\) if\\(o&&ids\\.has\\(o\\.operationId\\)\\)\\{console\\.log\\('\\\\n'\\+o\\.operationId,m\\.toUpperCase\\(\\),p\\); console\\.log\\(JSON\\.stringify\\(o\\.requestBody\\?\\.content\\?\\.\\['application/json'\\]\\?\\.schema\\|\\|null\\)\\); console\\.log\\('success',Object\\.keys\\(o\\.responses\\)\\.filter\\(k=>/\\^2/\\.test\\(k\\)\\)\\.join\\(','\\)\\);\\}\"$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^node -p \"require\\.resolve\\('@becomuna/sdk/package\\.json'\\)\"; node -p \"require\\('\\./node_modules/@becomuna/sdk/package\\.json'\\)\\.version\"; Select-String -Path node_modules/@becomuna/sdk/src/generated/schema\\.ts -Pattern 'curriculum/activities' -Context 0,2 \\| Select-Object -First 5$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "Get-Command": true,
+    "psql": true,
+    "/^python packages/database/schema/compile_schema\\.py --write; python packages/database/schema/compile_schema\\.py --check; git diff --check$/": {
+      "approve": true,
+      "matchCommandLine": true
+    },
+    "/^node --check scripts/bootstrap-synthetic-administrator\\.mjs$/": {
+      "approve": true,
+      "matchCommandLine": true
     }
+  }
 }

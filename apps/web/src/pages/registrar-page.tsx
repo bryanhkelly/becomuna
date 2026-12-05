@@ -504,8 +504,12 @@ export function RegistrarPage() {
               };
               return (
                 <p>
-                  Server decision: <strong>{eligibility.eligible ? 'Eligible' : 'Not eligible'}</strong>.
-                  {' '}{eligibility.fulfilledCount} of {eligibility.requiredCount} requirements fulfilled.
+                  Server decision:{' '}
+                  <strong>
+                    {eligibility.eligible ? 'Eligible' : 'Not eligible'}
+                  </strong>
+                  . {eligibility.fulfilledCount} of {eligibility.requiredCount}{' '}
+                  requirements fulfilled.
                 </p>
               );
             }}
