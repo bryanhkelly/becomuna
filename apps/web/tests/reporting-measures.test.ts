@@ -17,7 +17,10 @@ const source = {
 void test('activity partition reconciles to the API denominator', () => {
   const result = activityPartition(source);
   assert.equal(result?.total, 5);
-  assert.deepEqual(result?.points.map((point) => point.value), [3, 2]);
+  assert.deepEqual(
+    result?.points.map((point) => point.value),
+    [3, 2],
+  );
   assert.equal(progressMeasureValues(source).activities, '3 / 5');
 });
 
@@ -28,7 +31,10 @@ void test('zero activities are a valid empty projection', () => {
     activityCount: 0,
   });
   assert.equal(result?.total, 0);
-  assert.deepEqual(result?.points.map((point) => point.value), [0, 0]);
+  assert.deepEqual(
+    result?.points.map((point) => point.value),
+    [0, 0],
+  );
 });
 
 void test('invalid partitions cannot become misleading charts', () => {
