@@ -14,6 +14,8 @@ import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
+type RoleAssignment = paths['/api/v1/organizations/{organizationId}/role-assignments']['get']['responses'][200]['content']['application/json']['items'][number];
+
 type Grant = paths['/api/v1/organizations/{organizationId}/operations/{operationId}/learner-credential-grants']['get']['responses'][200]['content']['application/json']['items'][number];
 
 const columns: DirectoryColumn<Grant>[] = [
@@ -41,9 +43,12 @@ function ScopedCredentialGrantAdministration({ organizationId, operationId }: { 
   );
   const roles = useSdkQuery(
     `${scopeKey}:credential-role-options:${organizationId}:${operationId}`,
-    async (signal) => unwrap(await client.GET('/api/v1/organizations/{organizationId}/role-assignments', {
-      headers, signal, params: { path: { organizationId }, query: { limit: 100 } },
-    })),
+    (signal) => iterateCollection<RoleAssignment>(
+      async (cursor) => unwrap(await client.GET('/api/v1/organizations/{organizationId}/role-assignments', {
+        headers, signal, params: { path: { organizationId }, query: { limit: 100, ...(cursor ? { cursor } : {}) } },
+      })),
+      { maxPages: 20, signal },
+    ),
   );
   const staff = (roles.data?.items ?? []).filter((row) => row.state === 'active' &&
     row.scopeKind === 'operation' && row.scopeId === operationId &&
@@ -56,7 +61,7 @@ function ScopedCredentialGrantAdministration({ organizationId, operationId }: { 
         {...(grants.error instanceof Error ? { error: grants.error.message } : {})}
         onRetry={() => void grants.refetch()} empty={<EmptyState title="No credential access grants" />} />
       {grants.data && !grants.data.complete ? <WorkspaceNotice tone="attention">Additional grant history may exist.</WorkspaceNotice> : null}
-      {roles.data?.nextCursor ? <WorkspaceNotice tone="attention">The first 100 role assignments are available for selection. Narrow the operation or use the role assignment identifier if needed.</WorkspaceNotice> : null}
+      {roles.data && !roles.data.complete ? <WorkspaceNotice tone="attention">Additional role assignments may exist; only returned active operation roles can be selected.</WorkspaceNotice> : null}
       {roles.error instanceof Error ? <WorkspaceNotice tone="danger">{roles.error.message}</WorkspaceNotice> : null}
       <OperationForm fields={[
         { name: 'classEnrollmentId', label: 'Learner Class enrollment ID', description: 'Use the current or completed Class placement, not the person ID.', required: true },
@@ -100,7 +105,7 @@ function ScopedCredentialGrantAdministration({ organizationId, operationId }: { 
 export function CredentialGrantAdministration({ organizationId }: { organizationId: string }) {
   const { session, scopeKey } = useSession();
   const operationId = session?.workspace.operationId;
-  if (!operationId || session.workspace.siteId || session.workspace.organizationId !== organizationId) {
+  if (!session || !operationId || session.workspace.siteId || session.workspace.organizationId !== organizationId) {
     return <WorkspacePanel title="Credential access"><WorkspaceNotice tone="info">Choose the operation workspace to administer learner credential access.</WorkspaceNotice></WorkspacePanel>;
   }
   return <ScopedCredentialGrantAdministration key={scopeKey} organizationId={organizationId} operationId={operationId} />;
