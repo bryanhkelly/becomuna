@@ -23,6 +23,44 @@ export function registerLearningRoutes(
 ): void {
   const service = createLearningService(database);
 
+  app.get(
+    '/api/v1/my-learning/credentials',
+    {
+      schema: {
+        operationId: 'listMySourceBackedCredentials',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          required: ['issuerId'],
+          properties: {
+            ...pageQuerySchema.properties,
+            issuerId: uuidSchema,
+          },
+        },
+        response: {
+          200: learningProjections.sourceBackedCredentials,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const query = request.query as {
+        issuerId: string;
+        limit?: number;
+        cursor?: string;
+      };
+      return service.sourceBackedCredentials(
+        bearerCredential(request.headers.authorization),
+        query.issuerId,
+        query,
+      );
+    },
+  );
+
   app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/learner-gradebook-grants',
     {
