@@ -28,6 +28,48 @@ const schema = (operationId: string, params: object, outcome: object, body?: obj
 
 export function registerReportingRoutes(app: FastifyInstance, database: Database): void {
   const service = createReportingService(database);
+  const string = { type: 'string' };
+  app.get<{ Params: { organizationId: string } }>(
+    prefix + '/metrics', {
+      schema: schema('listReportingMetrics', ownerParams, object({
+        items: { type: 'array', items: object({
+          metricVersionId: uuidSchema,
+          metricCode: string,
+          revision: { type: 'integer' },
+          domain: string,
+          unit: string,
+          grain: string,
+          aggregation: string,
+          population: string,
+          timeBasis: string,
+          historyKind: string,
+        }) },
+      })),
+    },
+    request => service.metricCatalog(bearerCredential(request.headers.authorization), request.params.organizationId),
+  );
+  app.get<{
+    Params: { organizationId: string; id: string };
+    Querystring: { after?: string; limit?: number };
+  }>(
+    prefix + '/metrics/:id/grants', {
+      schema: {
+        ...schema('listReportingMetricGrants', resourceParams, object({
+          items: { type: 'array', items: object({ grantId: uuidSchema, scopeId: uuidSchema }) },
+          nextCursor: nullableUuid,
+        })),
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            after: uuidSchema,
+            limit: { type: 'integer', minimum: 1, maximum: 99, default: 50 },
+          },
+        },
+      },
+    },
+    request => service.grantOptions(bearerCredential(request.headers.authorization), request.params.organizationId, request.params.id, request.query.after ?? null, request.query.limit ?? 50),
+  );
   app.post<{ Params: { organizationId: string }; Body: CaptureInput }>(
     prefix + '/observations', { schema: schema('captureReportingObservation', ownerParams,
       object({ observationId: uuidSchema }), object({
