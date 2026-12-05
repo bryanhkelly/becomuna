@@ -97,9 +97,7 @@ export function ClassesPage() {
                 {
                   id: 'state',
                   title: 'State',
-                  render: (row) => (
-                    <StatusBadge>{row.state}</StatusBadge>
-                  ),
+                  render: (row) => <StatusBadge>{row.state}</StatusBadge>,
                 },
                 {
                   id: 'delivery',

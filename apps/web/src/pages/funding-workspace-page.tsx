@@ -44,7 +44,9 @@ export function FundingWorkspacePage() {
   const { organizationId = '' } = useParams();
   const { session, scopeKey } = useSession();
   const finance = session?.workspace.capabilities.includes('write_finance');
-  const manager = session?.workspace.capabilities.includes('manage_organization');
+  const manager = session?.workspace.capabilities.includes(
+    'manage_organization',
+  );
   if (
     session?.workspace.organizationId !== organizationId ||
     (!finance && !manager)
@@ -95,7 +97,11 @@ function FundingCommands({
         <WorkspacePanel title="Publish funding opportunity">
           <OperationForm
             fields={[
-              { name: 'reference', label: 'Opportunity reference', required: true },
+              {
+                name: 'reference',
+                label: 'Opportunity reference',
+                required: true,
+              },
               { name: 'title', label: 'Opportunity title', required: true },
               amountField,
               currencyField,
@@ -205,7 +211,9 @@ function FundingCommands({
                       headers,
                       params: {
                         path: {
-                          applicationId: formText(values['applicationId']).trim(),
+                          applicationId: formText(
+                            values['applicationId'],
+                          ).trim(),
                         },
                       },
                       body: {

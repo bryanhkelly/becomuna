@@ -51,17 +51,11 @@ export function DeploymentDetailPage() {
               eyebrow="Institutional deployment"
               title={record?.name || 'Deployment'}
               subtitle={<code>{deploymentId}</code>}
-              status={
-                <StatusBadge>
-                  {record?.state || 'Unknown'}
-                </StatusBadge>
-              }
+              status={<StatusBadge>{record?.state || 'Unknown'}</StatusBadge>}
               actions={
                 <>
                   <Button asChild variant="outline">
-                    <Link to="/deployments">
-                    Directory
-                  </Link>
+                    <Link to="/deployments">Directory</Link>
                   </Button>
                   <Button
                     type="button"
@@ -97,9 +91,7 @@ export function DeploymentDetailPage() {
                   {
                     id: 'state',
                     title: 'State',
-                    render: (row) => (
-                      <StatusBadge>{row.state}</StatusBadge>
-                    ),
+                    render: (row) => <StatusBadge>{row.state}</StatusBadge>,
                   },
                   {
                     id: 'mode',
@@ -123,10 +115,12 @@ export function DeploymentDetailPage() {
                     description="Place a native Class when the deployment, curriculum, schedule, and operation are ready."
                     actions={
                       <Button asChild variant="outline">
-                    <Link to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}>
-                        Place Class
-                      </Link>
-                  </Button>
+                        <Link
+                          to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
+                        >
+                          Place Class
+                        </Link>
+                      </Button>
                     }
                   />
                 }

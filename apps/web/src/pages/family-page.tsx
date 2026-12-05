@@ -163,9 +163,7 @@ export function FamilyPage() {
       {
         id: 'state',
         title: 'State',
-        render: (item) => (
-          <StatusBadge>{authorityState(item)}</StatusBadge>
-        ),
+        render: (item) => <StatusBadge>{authorityState(item)}</StatusBadge>,
       },
       {
         id: 'scope',

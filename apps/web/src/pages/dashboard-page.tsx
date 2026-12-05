@@ -123,7 +123,9 @@ export function DashboardPage() {
                 description="Authorized workspace highlights."
               >
                 <QueryState
-                  loading={highlights.loading ? 'Loading highlights.' : undefined}
+                  loading={
+                    highlights.loading ? 'Loading highlights.' : undefined
+                  }
                   error={
                     highlights.error instanceof Error
                       ? highlights.error.message
@@ -141,13 +143,17 @@ export function DashboardPage() {
                     {highlights.data?.items.map((item) => (
                       <li key={item.id}>
                         <strong>{item.title}</strong>
-                        {item.link ? <a href={item.link}>Open highlight</a> : null}
+                        {item.link ? (
+                          <a href={item.link}>Open highlight</a>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
                 </QueryState>
               </DashboardPanel>
-              {session?.workspace.capabilities.includes('manage_organization') ? (
+              {session?.workspace.capabilities.includes(
+                'manage_organization',
+              ) ? (
                 <DashboardPanel
                   title="Administration"
                   description="Supported organization actions."

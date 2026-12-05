@@ -133,9 +133,7 @@ export function ClassDetailPage() {
               actions={
                 <>
                   <Button asChild variant="outline">
-                    <Link to="/classes">
-                    Back to directory
-                  </Link>
+                    <Link to="/classes">Back to directory</Link>
                   </Button>
                   <Button
                     type="button"
@@ -269,9 +267,7 @@ export function ClassDetailPage() {
                     {
                       id: 'state',
                       title: 'State',
-                      render: (row) => (
-                        <StatusBadge>{row.state}</StatusBadge>
-                      ),
+                      render: (row) => <StatusBadge>{row.state}</StatusBadge>,
                     },
                     {
                       id: 'mode',
@@ -308,9 +304,7 @@ export function ClassDetailPage() {
                     {
                       id: 'state',
                       title: 'State',
-                      render: (row) => (
-                        <StatusBadge>{row.state}</StatusBadge>
-                      ),
+                      render: (row) => <StatusBadge>{row.state}</StatusBadge>,
                     },
                     {
                       id: 'planned',
@@ -511,8 +505,8 @@ export function ClassDetailPage() {
                 ) : null}
                 {grantedMeetings.data?.complete === false ? (
                   <WorkspaceNotice tone="attention">
-                    Only part of the shared meeting catalog was loaded.
-                    Refresh or narrow the list before choosing a meeting.
+                    Only part of the shared meeting catalog was loaded. Refresh
+                    or narrow the list before choosing a meeting.
                   </WorkspaceNotice>
                 ) : null}
                 <OperationForm

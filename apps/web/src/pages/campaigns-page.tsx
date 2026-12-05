@@ -323,9 +323,7 @@ function CampaignDetail({
                   if (!values['confirmed']) {
                     throw new Error('Confirm campaign details first.');
                   }
-                  const scheduledAt = new Date(
-                    formText(values['scheduledAt']),
-                  );
+                  const scheduledAt = new Date(formText(values['scheduledAt']));
                   if (
                     !Number.isFinite(scheduledAt.getTime()) ||
                     scheduledAt.getTime() <= Date.now()

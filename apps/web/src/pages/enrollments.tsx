@@ -87,9 +87,7 @@ export function EnrollmentsPage() {
                 {
                   id: 'state',
                   title: 'State',
-                  render: (row) => (
-                    <StatusBadge>{row.state}</StatusBadge>
-                  ),
+                  render: (row) => <StatusBadge>{row.state}</StatusBadge>,
                 },
                 { id: 'mode', title: 'Mode', render: (row) => row.creditMode },
                 {

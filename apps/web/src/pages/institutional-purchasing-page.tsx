@@ -76,7 +76,9 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
         subtitle="Submit institution-owned purchases and establish content licenses using authorized references."
       />
       <nav aria-label="Commerce navigation" className="action-row">
-        <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
+        <Link to={`/organizations/${organizationId}`}>
+          Organization overview
+        </Link>
         {session?.workspace.capabilities.includes('read_finance') ? (
           <Link to={`/organizations/${organizationId}/billing`}>Billing</Link>
         ) : null}
@@ -96,7 +98,9 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
           }
           onRetry={() => void deployments.refetch()}
           isEmpty={!deployments.loading && options.length === 0}
-          empty={<EmptyState title="No authorized deployments" kind="records" />}
+          empty={
+            <EmptyState title="No authorized deployments" kind="records" />
+          }
         >
           {deployments.data && !deployments.error && options.length ? (
             <OperationForm

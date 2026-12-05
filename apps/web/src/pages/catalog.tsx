@@ -99,9 +99,7 @@ export function CatalogPage() {
                 {
                   id: 'status',
                   title: 'Status',
-                  render: (row) => (
-                    <StatusBadge>{row.status}</StatusBadge>
-                  ),
+                  render: (row) => <StatusBadge>{row.status}</StatusBadge>,
                 },
                 {
                   id: 'publisher',
@@ -129,7 +127,9 @@ export function CatalogPage() {
                 type="button"
                 variant="outline"
                 disabled={!programs.data?.nextCursor || programs.loading}
-                onClick={() => setProgramCursor(programs.data?.nextCursor || undefined)}
+                onClick={() =>
+                  setProgramCursor(programs.data?.nextCursor || undefined)
+                }
               >
                 Next page
               </Button>
@@ -210,7 +210,9 @@ export function CatalogPage() {
                 type="button"
                 variant="outline"
                 disabled={!offerings.data?.nextCursor || offerings.loading}
-                onClick={() => setOfferingCursor(offerings.data?.nextCursor || undefined)}
+                onClick={() =>
+                  setOfferingCursor(offerings.data?.nextCursor || undefined)
+                }
               >
                 Next page
               </Button>

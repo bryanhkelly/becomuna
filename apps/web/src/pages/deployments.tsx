@@ -111,9 +111,7 @@ function DeploymentWorkspace() {
                 {
                   id: 'state',
                   title: 'State',
-                  render: (row) => (
-                    <StatusBadge>{row.state}</StatusBadge>
-                  ),
+                  render: (row) => <StatusBadge>{row.state}</StatusBadge>,
                 },
                 {
                   id: 'offering',
@@ -170,7 +168,9 @@ function DeploymentWorkspace() {
             description="Only a verified offering version and approved institutional authorization may be deployed."
           >
             <QueryState
-              loading={offerings.loading ? 'Loading offering versions.' : undefined}
+              loading={
+                offerings.loading ? 'Loading offering versions.' : undefined
+              }
               error={
                 offerings.error instanceof Error
                   ? offerings.error.message
@@ -182,77 +182,93 @@ function DeploymentWorkspace() {
               !offerings.error &&
               context.operationId &&
               offeringOptions.length ? (
-            <OperationForm
-              key={`${offeringCursor || 'first'}:${selected}`}
-              fields={[
-                {
-                  name: 'offeringVersionId',
-                  label: 'Published offering version',
-                  type: 'select',
-                  options: offeringOptions,
-                  required: true,
-                  initialValue: offeringOptions.some(
-                    (option) => option.value === selected,
-                  ) ? selected : '',
-                },
-                {
-                  name: 'authorizationId',
-                  label: 'Authorization ID',
-                  description:
-                    'Required when the operation cannot derive an existing authorization.',
-                },
-                { name: 'name', label: 'Deployment name', required: true },
-                {
-                  name: 'startsAt',
-                  label: 'Starts at',
-                  required: true,
-                  type: 'datetime-local',
-                },
-                {
-                  name: 'endsAt',
-                  label: 'Ends at',
-                  required: true,
-                  type: 'datetime-local',
-                },
-              ]}
-              submitLabel="Deploy offering"
-              onSubmit={async (values) => {
-                const offeringVersionId = String(values['offeringVersionId']);
-                if (!offeringOptions.some((option) => option.value === offeringVersionId)) {
-                  throw new Error('Select an available published offering version.');
-                }
-                const startsAt = new Date(String(values['startsAt']));
-                const endsAt = new Date(String(values['endsAt']));
-                if (!(endsAt.getTime() > startsAt.getTime())) {
-                  throw new Error('End time must follow start time.');
-                }
-                return unwrap(
-                  await api.POST('/api/v1/deployments', {
-                    headers: apiHeaders(context),
-                    body: {
-                      operationId: context.operationId,
-                      offeringVersionId,
-                      ...(String(values['authorizationId'])
-                        ? { authorizationId: String(values['authorizationId']) }
-                        : {}),
-                      name: String(values['name']),
-                      startsAt: startsAt.toISOString(),
-                      endsAt: endsAt.toISOString(),
-                      idempotencyKey: String(values['idempotencyKey']),
+                <OperationForm
+                  key={`${offeringCursor || 'first'}:${selected}`}
+                  fields={[
+                    {
+                      name: 'offeringVersionId',
+                      label: 'Published offering version',
+                      type: 'select',
+                      options: offeringOptions,
+                      required: true,
+                      initialValue: offeringOptions.some(
+                        (option) => option.value === selected,
+                      )
+                        ? selected
+                        : '',
                     },
-                  }),
-                );
-              }}
-              onSuccess={() => {
-                setCursor(undefined);
-                refresh();
-              }}
-            />
+                    {
+                      name: 'authorizationId',
+                      label: 'Authorization ID',
+                      description:
+                        'Required when the operation cannot derive an existing authorization.',
+                    },
+                    { name: 'name', label: 'Deployment name', required: true },
+                    {
+                      name: 'startsAt',
+                      label: 'Starts at',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                    {
+                      name: 'endsAt',
+                      label: 'Ends at',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                  ]}
+                  submitLabel="Deploy offering"
+                  onSubmit={async (values) => {
+                    const offeringVersionId = String(
+                      values['offeringVersionId'],
+                    );
+                    if (
+                      !offeringOptions.some(
+                        (option) => option.value === offeringVersionId,
+                      )
+                    ) {
+                      throw new Error(
+                        'Select an available published offering version.',
+                      );
+                    }
+                    const startsAt = new Date(String(values['startsAt']));
+                    const endsAt = new Date(String(values['endsAt']));
+                    if (!(endsAt.getTime() > startsAt.getTime())) {
+                      throw new Error('End time must follow start time.');
+                    }
+                    return unwrap(
+                      await api.POST('/api/v1/deployments', {
+                        headers: apiHeaders(context),
+                        body: {
+                          operationId: context.operationId,
+                          offeringVersionId,
+                          ...(String(values['authorizationId'])
+                            ? {
+                                authorizationId: String(
+                                  values['authorizationId'],
+                                ),
+                              }
+                            : {}),
+                          name: String(values['name']),
+                          startsAt: startsAt.toISOString(),
+                          endsAt: endsAt.toISOString(),
+                          idempotencyKey: String(values['idempotencyKey']),
+                        },
+                      }),
+                    );
+                  }}
+                  onSuccess={() => {
+                    setCursor(undefined);
+                    refresh();
+                  }}
+                />
               ) : null}
               {!context.operationId ? (
                 <EmptyState title="Select an authorized operation" />
               ) : null}
-              {!offerings.loading && !offerings.error && !offeringOptions.length ? (
+              {!offerings.loading &&
+              !offerings.error &&
+              !offeringOptions.length ? (
                 <EmptyState title="No published offering versions on this page" />
               ) : null}
               <div className="action-row">
