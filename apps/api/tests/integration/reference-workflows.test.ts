@@ -16,7 +16,6 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
-import { registerFriendlySiteIdentityRoutes } from '../../src/modules/organization/routes.js';
 
 const DATABASE = 'becomuna_test_api';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -250,7 +249,6 @@ void test(
       }),
       { database, resourceAccessKeys },
     );
-    registerFriendlySiteIdentityRoutes(app, database);
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
     if (!bound || typeof bound === 'string') {
@@ -2339,12 +2337,9 @@ void test(
         assert.equal(cacheControl, 'private, no-store');
         const outsider = await signIn('outsider');
         assert.ok(outsider?.credential);
-        const hidden = await request(
-          'GET',
-          lookupPath,
-          outsider.credential,
-          { 'x-becomuna-organization': IDS.fields },
-        );
+        const hidden = await request('GET', lookupPath, outsider.credential, {
+          'x-becomuna-organization': IDS.fields,
+        });
         assert.equal(hidden.status, 404);
         const learner = await signIn('learner-a');
         assert.ok(learner?.credential);

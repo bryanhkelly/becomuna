@@ -1,4 +1,5 @@
 import {
+  Button,
   EmptyState,
   PageFrame,
   PageHeader,
@@ -7,6 +8,7 @@ import {
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { WebsiteContent } from '../components/website-content.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -323,6 +325,12 @@ function WebsiteRevision({
           <p>A published template is required to create a draft.</p>
         )}
       </WorkspacePanel>
+      <WebsitePreview
+        key={revisionId}
+        scope={scope}
+        websiteId={websiteId}
+        revisionId={revisionId}
+      />
       <WorkspacePanel title="Review and approve revision">
         <OperationForm
           key={revisionId}
@@ -406,6 +414,7 @@ function WebsiteRevision({
           onSuccess={() => void publications.refetch()}
         />
       </WorkspacePanel>
+      <WebsiteDistribution scope={scope} websiteId={websiteId} />
       <WorkspacePanel title="Publication history">
         <QueryState
           loading={publications.loading ? 'Loading publications.' : undefined}
@@ -456,6 +465,301 @@ function WebsiteRevision({
             );
           }}
           onSuccess={() => void publications.refetch()}
+        />
+      </WorkspacePanel>
+    </>
+  );
+}
+
+type PreviewGrant = {
+  id: string;
+  token: string;
+  expiresAt: string;
+};
+
+function WebsitePreview({
+  scope,
+  websiteId,
+  revisionId,
+}: {
+  scope: SiteScope;
+  websiteId: string;
+  revisionId: string;
+}) {
+  const { context } = useApiContext();
+  const client = useMemo(() => createApi(context), [context]);
+  const publicClient = useMemo(
+    () => createApi({ ...context, accessToken: '' }),
+    [context],
+  );
+  const headers = { 'x-becomuna-organization': scope.organizationId };
+  const path = { ...scope, websiteId };
+  const [grant, setGrant] = useState<PreviewGrant>();
+  const [preview, setPreview] = useState<{
+    content: Record<string, unknown>;
+    brandTokens: Record<string, unknown>;
+    media: { purpose: string; url: string; contentType: string }[];
+  }>();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string>();
+  async function readPreview(current: PreviewGrant) {
+    setPreview(undefined);
+    setError(undefined);
+    setLoading(true);
+    try {
+      const record = unwrap(
+        await publicClient.GET('/api/v1/public/website-preview', {
+          headers: { 'x-becomuna-preview-token': current.token },
+          cache: 'no-store',
+        }),
+      );
+      setPreview(record);
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : 'Preview unavailable.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+  async function revoke() {
+    if (!grant || loading || !window.confirm('Revoke this preview grant?')) {
+      return;
+    }
+    setLoading(true);
+    setError(undefined);
+    setPreview(undefined);
+    try {
+      unwrap(
+        await client.DELETE(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/preview-grants/{grantId}',
+          { headers, params: { path: { ...path, grantId: grant.id } } },
+        ),
+      );
+      setGrant(undefined);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Revocation failed.');
+    } finally {
+      setLoading(false);
+    }
+  }
+  return (
+    <WorkspacePanel
+      title="Private preview"
+      description="A purpose-bound grant resolves a specific revision without using the signed-in session. The preview token is held only in memory."
+    >
+      <OperationForm
+        fields={[
+          {
+            name: 'revisionId',
+            label: 'Revision reference',
+            initialValue: revisionId,
+            required: true,
+          },
+          {
+            name: 'expiresAt',
+            label: 'Preview expiration (local time)',
+            type: 'datetime-local',
+            required: true,
+          },
+        ]}
+        submitLabel="Create preview grant"
+        onSubmit={async (values) => {
+          const expiration = new Date(formText(values['expiresAt']));
+          if (
+            !Number.isFinite(expiration.getTime()) ||
+            expiration.getTime() <= Date.now()
+          ) {
+            throw new Error('Choose a future expiration.');
+          }
+          const record = unwrap(
+            await client.POST(
+              '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/preview-grants',
+              {
+                headers,
+                params: {
+                  path: {
+                    ...path,
+                    revisionId: formText(values['revisionId']).trim(),
+                  },
+                },
+                body: {
+                  expiresAt: expiration.toISOString(),
+                  idempotencyKey: formText(values['idempotencyKey']),
+                },
+              },
+            ),
+          );
+          setGrant(record);
+          await readPreview(record);
+          return { grantId: record.id, expiresAt: record.expiresAt };
+        }}
+      />
+      {grant ? (
+        <div className="action-row">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={loading}
+            onClick={() => void readPreview(grant)}
+          >
+            Refresh private preview
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={loading}
+            onClick={() => void revoke()}
+          >
+            Revoke preview
+          </Button>
+        </div>
+      ) : null}
+      <QueryState
+        loading={loading ? 'Checking preview authorization.' : undefined}
+        error={error}
+      >
+        {preview ? <WebsiteContent {...preview} /> : null}
+      </QueryState>
+    </WorkspacePanel>
+  );
+}
+
+function WebsiteDistribution({
+  scope,
+  websiteId,
+}: {
+  scope: SiteScope;
+  websiteId: string;
+}) {
+  const { context } = useApiContext();
+  const client = useMemo(() => createApi(context), [context]);
+  const headers = { 'x-becomuna-organization': scope.organizationId };
+  const path = { ...scope, websiteId };
+  const [linkId, setLinkId] = useState('');
+  return (
+    <>
+      <WorkspacePanel
+        title="Website domain"
+        description="Request a hostname. Registration does not establish ownership, DNS configuration, TLS, or domain activation."
+      >
+        <OperationForm
+          fields={[{ name: 'hostname', label: 'Hostname', required: true }]}
+          submitLabel="Request domain"
+          onSubmit={async (values) =>
+            unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains',
+                {
+                  headers,
+                  params: { path },
+                  body: {
+                    hostname: formText(values['hostname']).trim().toLowerCase(),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                },
+              ),
+            )
+          }
+        />
+      </WorkspacePanel>
+      <WorkspacePanel
+        title="Create Go Link"
+        description="A managed code resolves only under the canonical publication and expiration rules. The API validates the destination."
+      >
+        <OperationForm
+          fields={[
+            { name: 'code', label: 'Link code', required: true },
+            {
+              name: 'destination',
+              label: 'Local destination path',
+              required: true,
+            },
+            {
+              name: 'expiresAt',
+              label: 'Expiration (optional, local time)',
+              type: 'datetime-local',
+            },
+          ]}
+          submitLabel="Create Go Link"
+          onSubmit={async (values) => {
+            const code = formText(values['code']).trim();
+            const destination = formText(values['destination']).trim();
+            const expiresAt = formText(values['expiresAt']);
+            const expiration = expiresAt ? new Date(expiresAt) : null;
+            if (!/^[A-Za-z0-9_-]{6,80}$/.test(code)) {
+              throw new Error('Use a 6–80 character link code.');
+            }
+            if (
+              !/^\/(learn|apply|events)\/[A-Za-z0-9/_-]+$/.test(destination)
+            ) {
+              throw new Error(
+                'Use a local learning, application, or event path.',
+              );
+            }
+            if (
+              expiration &&
+              (!Number.isFinite(expiration.getTime()) ||
+                expiration.getTime() <= Date.now())
+            ) {
+              throw new Error('Choose a future expiration.');
+            }
+            const record = unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links',
+                {
+                  headers,
+                  params: { path },
+                  body: {
+                    code,
+                    destination,
+                    expiresAt: expiration?.toISOString() ?? null,
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                },
+              ),
+            );
+            setLinkId(record.id);
+            return record;
+          }}
+        />
+      </WorkspacePanel>
+      <WorkspacePanel title="Revoke Go Link">
+        <OperationForm
+          key={linkId}
+          fields={[
+            {
+              name: 'linkId',
+              label: 'Go Link reference',
+              initialValue: linkId,
+              required: true,
+            },
+            {
+              name: 'confirmed',
+              label: 'Confirm revocation',
+              type: 'checkbox',
+            },
+          ]}
+          submitTone="danger"
+          submitLabel="Revoke Go Link"
+          onSubmit={async (values) => {
+            if (!values['confirmed'])
+              throw new Error('Confirm revocation first.');
+            return unwrap(
+              await client.DELETE(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links/{linkId}',
+                {
+                  headers,
+                  params: {
+                    path: {
+                      ...path,
+                      linkId: formText(values['linkId']).trim(),
+                    },
+                  },
+                },
+              ),
+            );
+          }}
         />
       </WorkspacePanel>
     </>
