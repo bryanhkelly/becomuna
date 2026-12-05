@@ -9,6 +9,7 @@ import {
 } from '../../foundation/http.js';
 import { sisProjections } from './contracts.js';
 import { createSisService } from './service.js';
+import { registerSafeguardingIntakeRoutes } from './safeguarding-intake-routes.js';
 
 const decimal = {
   type: 'string',
@@ -27,6 +28,7 @@ export function registerSisRoutes(
   app: FastifyInstance,
   database: Database,
 ): void {
+  registerSafeguardingIntakeRoutes(app, database);
   const service = createSisService(database);
   app.post(
     '/api/v1/academic-years',

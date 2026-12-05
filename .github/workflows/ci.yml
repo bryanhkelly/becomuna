@@ -47,6 +47,12 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Build SDK declarations for web workspace verification
         run: npm run build -w @becomuna/sdk
+      - name: Generate canonical contracts and SDK for review
+        run: |
+          npm run build -w @becomuna/api
+          npm run contracts:generate
+          npm run sdk:generate
+          git --no-pager diff -- packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
       - run: npm run lint
       - name: Check formatting and report exact corrections
         run: |
