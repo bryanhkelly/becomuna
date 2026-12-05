@@ -136,7 +136,14 @@ function RecordingRoster({
             await client.GET('/api/v1/daily-attendance/recording-roster', {
               headers,
               signal,
-              params: { query: { operationId, date, limit: 50, ...(cursor ? { cursor } : {}) } },
+              params: {
+                query: {
+                  operationId,
+                  date,
+                  limit: 50,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
             }),
           ),
         { maxPages: 10, signal },
@@ -151,18 +158,28 @@ function RecordingRoster({
             await client.GET('/api/v1/daily-attendance/expected', {
               headers,
               signal,
-              params: { query: { operationId, date, limit: 50, ...(cursor ? { cursor } : {}) } },
+              params: {
+                query: {
+                  operationId,
+                  date,
+                  limit: 50,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
             }),
           ),
         { maxPages: 10, signal },
       ),
   );
-  const expectedIds = new Set(expected.data?.items.map((row) => row.enrollmentId));
+  const expectedIds = new Set(
+    expected.data?.items.map((row) => row.enrollmentId),
+  );
   const usable = !roster.loading && !roster.error && Boolean(roster.data);
   const expectedUsable =
     !expected.loading && !expected.error && Boolean(expected.data?.complete);
   const rows = (roster.data?.items ?? []).filter(
-    (row) => !onlyExpected || (expectedUsable && expectedIds.has(row.enrollmentId)),
+    (row) =>
+      !onlyExpected || (expectedUsable && expectedIds.has(row.enrollmentId)),
   );
   const selected = Object.values(draft);
   const expectedRows = expected.data?.items ?? [];
@@ -172,11 +189,13 @@ function RecordingRoster({
   );
   const stale = selected.some((entry) => {
     const row = currentByEnrollment.get(entry.enrollmentId);
-    return !row || row.attendanceId !== (entry.priorAttendanceId ?? null) ||
-      (requiresEvidence(entry.state) && (
-        entry.presenceIds.length === 0 ||
-        entry.presenceIds.some((id) => !row.presenceIds.includes(id))
-      ));
+    return (
+      !row ||
+      row.attendanceId !== (entry.priorAttendanceId ?? null) ||
+      (requiresEvidence(entry.state) &&
+        (entry.presenceIds.length === 0 ||
+          entry.presenceIds.some((id) => !row.presenceIds.includes(id))))
+    );
   });
 
   function choose(row: RosterRow, next: string) {
@@ -201,7 +220,12 @@ function RecordingRoster({
   }
 
   async function submit() {
-    if (pending || (!attempt && (!usable || stale || selected.length < 1 || selected.length > 50))) return;
+    if (
+      pending ||
+      (!attempt &&
+        (!usable || stale || selected.length < 1 || selected.length > 50))
+    )
+      return;
     const body = attempt ?? {
       operationId,
       date,
@@ -213,70 +237,109 @@ function RecordingRoster({
     setFailure(undefined);
     try {
       const result = unwrap(
-        await client.POST('/api/v1/daily-attendance/batches', { headers, body }),
+        await client.POST('/api/v1/daily-attendance/batches', {
+          headers,
+          body,
+        }),
       );
-      setNotice(`Server accepted ${result.items.length} explicit attendance decisions.`);
+      setNotice(
+        `Server accepted ${result.items.length} explicit attendance decisions.`,
+      );
       setDraft({});
       setAttempt(undefined);
       await Promise.all([roster.refetch(), expected.refetch()]);
       onChange();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : 'Attendance submission was not confirmed.');
+      setFailure(
+        error instanceof Error
+          ? error.message
+          : 'Attendance submission was not confirmed.',
+      );
     } finally {
       setPending(false);
     }
   }
 
   const columns: DirectoryColumn<RosterRow>[] = [
-    { id: 'learner', title: 'Learner', render: (row) => `${row.givenName} ${row.familyName}` },
+    {
+      id: 'learner',
+      title: 'Learner',
+      render: (row) => `${row.givenName} ${row.familyName}`,
+    },
     { id: 'program', title: 'Program', render: (row) => row.deploymentName },
     {
       id: 'expected',
       title: 'Expectation',
-      render: (row) => !expectedUsable ? 'Not verified' : expectedIds.has(row.enrollmentId) ? 'Scheduled onsite' : 'Not in scheduled roster',
+      render: (row) =>
+        !expectedUsable
+          ? 'Not verified'
+          : expectedIds.has(row.enrollmentId)
+            ? 'Scheduled onsite'
+            : 'Not in scheduled roster',
     },
     {
       id: 'state',
       title: 'Current decision',
-      render: (row) => <StatusBadge>{row.attendanceState ?? 'Unmarked'}</StatusBadge>,
+      render: (row) => (
+        <StatusBadge>{row.attendanceState ?? 'Unmarked'}</StatusBadge>
+      ),
     },
-    { id: 'evidence', title: 'Presence records', render: (row) => row.presenceIds.length },
+    {
+      id: 'evidence',
+      title: 'Presence records',
+      render: (row) => row.presenceIds.length,
+    },
     {
       id: 'decision',
       title: 'New decision',
-      render: (row) => canWrite ? (
-        <Field label={`Decision for ${row.givenName} ${row.familyName}`}>
-          <Select
-            value={draft[row.enrollmentId]?.state ?? ''}
-            disabled={pending || Boolean(attempt)}
-            onChange={(event) => choose(row, event.target.value)}
-          >
-            <option value="">No change</option>
-            {states.map((state) => (
-              <option key={state.value} value={state.value} disabled={requiresEvidence(state.value) && row.presenceIds.length === 0}>
-                {state.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      ) : null,
+      render: (row) =>
+        canWrite ? (
+          <Field label={`Decision for ${row.givenName} ${row.familyName}`}>
+            <Select
+              value={draft[row.enrollmentId]?.state ?? ''}
+              disabled={pending || Boolean(attempt)}
+              onChange={(event) => choose(row, event.target.value)}
+            >
+              <option value="">No change</option>
+              {states.map((state) => (
+                <option
+                  key={state.value}
+                  value={state.value}
+                  disabled={
+                    requiresEvidence(state.value) &&
+                    row.presenceIds.length === 0
+                  }
+                >
+                  {state.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null,
     },
   ];
 
   return (
     <div className="page-stack">
       {expectedUsable ? (
-        <p>{expectedRows.length} scheduled onsite learner-days; {marked} marked; {expectedRows.length - marked} unmarked. This is record completion, not an attendance rate.</p>
+        <p>
+          {expectedRows.length} scheduled onsite learner-days; {marked} marked;{' '}
+          {expectedRows.length - marked} unmarked. This is record completion,
+          not an attendance rate.
+        </p>
       ) : (
         <WorkspaceNotice tone="attention">
-          The complete scheduled expectation is unavailable. Do not interpret this as zero expected attendance.
+          The complete scheduled expectation is unavailable. Do not interpret
+          this as zero expected attendance.
         </WorkspaceNotice>
       )}
       <Field label="Roster view">
         <Select
           value={onlyExpected ? 'expected' : 'recording'}
           disabled={pending || Boolean(attempt) || selected.length > 0}
-          onChange={(event) => setOnlyExpected(event.target.value === 'expected')}
+          onChange={(event) =>
+            setOnlyExpected(event.target.value === 'expected')
+          }
         >
           <option value="expected">Scheduled onsite expectations</option>
           <option value="recording">Authorized recording roster</option>
@@ -288,33 +351,67 @@ function RecordingRoster({
         rows={rows}
         columns={columns}
         rowKey={(row) => row.enrollmentId}
-        loading={roster.loading || (onlyExpected && expected.loading) ? 'Loading attendance roster.' : false}
+        loading={
+          roster.loading || (onlyExpected && expected.loading)
+            ? 'Loading attendance roster.'
+            : false
+        }
         {...(roster.error instanceof Error
           ? { error: roster.error.message }
           : onlyExpected && expected.error instanceof Error
             ? { error: expected.error.message }
             : {})}
         onRetry={() => void Promise.all([roster.refetch(), expected.refetch()])}
-        empty={<EmptyState title="No matching authorized roster rows" description="Check the date, schedule and selected operation." />}
+        empty={
+          <EmptyState
+            title="No matching authorized roster rows"
+            description="Check the date, schedule and selected operation."
+          />
+        }
       />
       {roster.data && !roster.data.complete ? (
-        <WorkspaceNotice tone="attention">Additional recording roster rows may exist. The loaded rows are not the full attendance denominator.</WorkspaceNotice>
+        <WorkspaceNotice tone="attention">
+          Additional recording roster rows may exist. The loaded rows are not
+          the full attendance denominator.
+        </WorkspaceNotice>
       ) : null}
       {canWrite ? (
         <div className="page-stack">
-          <p>{selected.length} explicit decisions selected. Up to 50 may be submitted atomically. All matching presence records are pinned for a presence-based decision.</p>
+          <p>
+            {selected.length} explicit decisions selected. Up to 50 may be
+            submitted atomically. All matching presence records are pinned for a
+            presence-based decision.
+          </p>
           {stale && !attempt ? (
-            <WorkspaceNotice tone="attention">A selected record changed or its evidence is unavailable. Clear the selection and review the current roster.</WorkspaceNotice>
+            <WorkspaceNotice tone="attention">
+              A selected record changed or its evidence is unavailable. Clear
+              the selection and review the current roster.
+            </WorkspaceNotice>
           ) : null}
-          {failure ? <WorkspaceNotice tone="danger" announcement="assertive">{failure} The original request is retained for an exact retry.</WorkspaceNotice> : null}
-          {notice ? <WorkspaceNotice tone="success">{notice}</WorkspaceNotice> : null}
+          {failure ? (
+            <WorkspaceNotice tone="danger" announcement="assertive">
+              {failure} The original request is retained for an exact retry.
+            </WorkspaceNotice>
+          ) : null}
+          {notice ? (
+            <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
+          ) : null}
           <Button
             type="button"
-            disabled={pending || (!attempt && (!usable || stale || selected.length === 0 || selected.length > 50))}
+            disabled={
+              pending ||
+              (!attempt &&
+                (!usable ||
+                  stale ||
+                  selected.length === 0 ||
+                  selected.length > 50))
+            }
             loading={pending}
             onClick={() => void submit()}
           >
-            {attempt ? 'Retry same attendance batch' : 'Record selected decisions'}
+            {attempt
+              ? 'Retry same attendance batch'
+              : 'Record selected decisions'}
           </Button>
           <Button
             type="button"
@@ -335,23 +432,42 @@ function RecordingRoster({
   );
 }
 
-function ExcuseQueue({ operationId, onChange }: { operationId: string; onChange: () => void }) {
+function ExcuseQueue({
+  operationId,
+  onChange,
+}: {
+  operationId: string;
+  onChange: () => void;
+}) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const queue = useSdkQuery(
     `${scopeKey}:attendance-excuses:${operationId}`,
-    (signal) => iterateCollection<Excuse>(
-      async (cursor) => unwrap(
-        await client.GET('/api/v1/attendance-excuses', {
-          headers, signal,
-          params: { query: { operationId, limit: 50, ...(cursor ? { cursor } : {}) } },
-        }),
-      ), { maxPages: 10, signal },
-    ),
+    (signal) =>
+      iterateCollection<Excuse>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/attendance-excuses', {
+              headers,
+              signal,
+              params: {
+                query: {
+                  operationId,
+                  limit: 50,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { maxPages: 10, signal },
+      ),
   );
   return (
-    <WorkspacePanel title="Absence excuse requests" description="Review an explicit absence request. Approval creates an official corrected decision; denial preserves the absence.">
+    <WorkspacePanel
+      title="Absence excuse requests"
+      description="Review an explicit absence request. Approval creates an official corrected decision; denial preserves the absence."
+    >
       <QueryState
         loading={queue.loading ? 'Loading excuse requests.' : undefined}
         error={queue.error instanceof Error ? queue.error.message : undefined}
@@ -360,11 +476,16 @@ function ExcuseQueue({ operationId, onChange }: { operationId: string; onChange:
         empty={<EmptyState title="No authorized excuse requests" />}
       >
         {queue.data && !queue.data.complete ? (
-          <WorkspaceNotice tone="attention">Additional requests may exist beyond the loaded history.</WorkspaceNotice>
+          <WorkspaceNotice tone="attention">
+            Additional requests may exist beyond the loaded history.
+          </WorkspaceNotice>
         ) : null}
         <div className="page-stack">
           {queue.data?.items.map((item) => (
-            <WorkspacePanel key={item.requestId} title={`Absence on ${item.attendanceDate}`}>
+            <WorkspacePanel
+              key={item.requestId}
+              title={`Absence on ${item.attendanceDate}`}
+            >
               <p>Learner: {item.learnerId}</p>
               <p>Request: {item.requestReason}</p>
               <StatusBadge>{item.decision}</StatusBadge>
@@ -373,26 +494,61 @@ function ExcuseQueue({ operationId, onChange }: { operationId: string; onChange:
                 <OperationForm
                   compact
                   fields={[
-                    { name: 'decision', label: 'Review decision', type: 'select', required: true, options: [{ value: 'approved', label: 'Approve and excuse' }, { value: 'denied', label: 'Deny' }] },
-                    { name: 'reason', label: 'Review reason', type: 'textarea', required: true },
+                    {
+                      name: 'decision',
+                      label: 'Review decision',
+                      type: 'select',
+                      required: true,
+                      options: [
+                        { value: 'approved', label: 'Approve and excuse' },
+                        { value: 'denied', label: 'Deny' },
+                      ],
+                    },
+                    {
+                      name: 'reason',
+                      label: 'Review reason',
+                      type: 'textarea',
+                      required: true,
+                    },
                   ]}
                   submitLabel="Submit review"
                   onSubmit={async (values) => {
                     const decision = formText(values['decision']);
                     const reason = formText(values['reason']).trim();
-                    if ((decision !== 'approved' && decision !== 'denied') || !reason || reason.length > 2000) throw new Error('Select a decision and provide a reason of 1–2,000 characters.');
-                    return unwrap(await client.POST('/api/v1/attendance-excuses/{requestId}/review', {
-                      headers,
-                      params: { path: { requestId: item.requestId } },
-                      body: { operationId, decision, reason, idempotencyKey: formText(values['idempotencyKey']) },
-                    }));
+                    if (
+                      (decision !== 'approved' && decision !== 'denied') ||
+                      !reason ||
+                      reason.length > 2000
+                    )
+                      throw new Error(
+                        'Select a decision and provide a reason of 1–2,000 characters.',
+                      );
+                    return unwrap(
+                      await client.POST(
+                        '/api/v1/attendance-excuses/{requestId}/review',
+                        {
+                          headers,
+                          params: { path: { requestId: item.requestId } },
+                          body: {
+                            operationId,
+                            decision,
+                            reason,
+                            idempotencyKey: formText(values['idempotencyKey']),
+                          },
+                        },
+                      ),
+                    );
                   }}
                   onSuccess={() => {
                     void queue.refetch();
                     onChange();
                   }}
                 />
-              ) : item.decision === 'pending' ? <WorkspaceNotice tone="info">The original absence has changed and is no longer reviewable.</WorkspaceNotice> : null}
+              ) : item.decision === 'pending' ? (
+                <WorkspaceNotice tone="info">
+                  The original absence has changed and is no longer reviewable.
+                </WorkspaceNotice>
+              ) : null}
             </WorkspacePanel>
           ))}
         </div>

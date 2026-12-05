@@ -103,7 +103,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     requestId: string;
   }>();
   const displayRef = useRef<HTMLElement>(null);
-  const [attendance, setAttendance] = useState<Record<string, { state: string; head: string | null }>>({});
+  const [attendance, setAttendance] = useState<
+    Record<string, { state: string; head: string | null }>
+  >({});
   const [attendanceAttempt, setAttendanceAttempt] = useState<{
     participantId: string;
     revisionId: string;
@@ -112,20 +114,33 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }>();
   const attendanceHistory = useSdkQuery(
     `${scopeKey}:session-attendance-history:${occurrenceId}`,
-    (signal) => iterateCollection(
-      async (cursor) => unwrap(
-        await client.GET('/api/v1/class-sessions/{occurrenceId}/attendance', {
-          headers,
-          signal,
-          params: { path: { occurrenceId }, query: { limit: 99, ...(cursor ? { cursor } : {}) } },
-        }),
-      ), { maxPages: 50, signal },
-    ),
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/class-sessions/{occurrenceId}/attendance',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { occurrenceId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { maxPages: 50, signal },
+      ),
   );
-  const attendanceReady = !attendanceHistory.loading &&
-    !attendanceHistory.error && attendanceHistory.data?.complete === true;
+  const attendanceReady =
+    !attendanceHistory.loading &&
+    !attendanceHistory.error &&
+    attendanceHistory.data?.complete === true;
   const currentAttendance = new Map(
-    attendanceHistory.data?.items.filter((item) => item.isCurrent).map((item) => [item.participantId, item]),
+    attendanceHistory.data?.items
+      .filter((item) => item.isCurrent)
+      .map((item) => [item.participantId, item]),
   );
   const sessions = useSdkQuery(
     `${scopeKey}:facilitated-session:${occurrenceId}`,
@@ -481,9 +496,15 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   async function recordAttendance(participantId: string) {
     if (pending) return;
     const selected = attendance[participantId];
-    const currentHead = currentAttendance.get(participantId)?.revisionId ?? null;
-    if (attendanceAttempt && attendanceAttempt.participantId !== participantId) return;
-    if (!attendanceAttempt && (!attendanceReady || !selected || selected.head !== currentHead)) return;
+    const currentHead =
+      currentAttendance.get(participantId)?.revisionId ?? null;
+    if (attendanceAttempt && attendanceAttempt.participantId !== participantId)
+      return;
+    if (
+      !attendanceAttempt &&
+      (!attendanceReady || !selected || selected.head !== currentHead)
+    )
+      return;
     const attempt = attendanceAttempt ?? {
       participantId,
       revisionId: requestId(),
@@ -495,13 +516,22 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     setError(undefined);
     try {
       const result = unwrap(
-        await client.POST('/api/v1/session-participants/{participantId}/attendance', {
-          headers,
-          params: { path: { participantId } },
-          body: { revisionId: attempt.revisionId, expectedHead: attempt.expectedHead, state: attempt.state },
-        }),
+        await client.POST(
+          '/api/v1/session-participants/{participantId}/attendance',
+          {
+            headers,
+            params: { path: { participantId } },
+            body: {
+              revisionId: attempt.revisionId,
+              expectedHead: attempt.expectedHead,
+              state: attempt.state,
+            },
+          },
+        ),
       );
-      setNotice(`Attendance revision accepted as ${result.state}. Current history is being refreshed.`);
+      setNotice(
+        `Attendance revision accepted as ${result.state}. Current history is being refreshed.`,
+      );
       setAttendanceAttempt(undefined);
       setAttendance((previous) => {
         const next = { ...previous };
@@ -510,7 +540,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       });
       await attendanceHistory.refetch();
     } catch (cause) {
-      setError(messageOf(cause, 'Attendance was not confirmed. Retry the exact request or discard it and refresh the current revision.'));
+      setError(
+        messageOf(
+          cause,
+          'Attendance was not confirmed. Retry the exact request or discard it and refresh the current revision.',
+        ),
+      );
       await attendanceHistory.refetch();
     } finally {
       setPending(undefined);
@@ -840,17 +875,28 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                         Support and safety
                       </Link>
                       <div className="action-row">
-                        <StatusBadge>{attendanceReady ? currentAttendance.get(participant.id)?.state ?? 'Unmarked' : 'Attendance not verified'}</StatusBadge>
+                        <StatusBadge>
+                          {attendanceReady
+                            ? (currentAttendance.get(participant.id)?.state ??
+                              'Unmarked')
+                            : 'Attendance not verified'}
+                        </StatusBadge>
                         <Select
                           aria-label={`Attendance decision for ${participant.givenName} ${participant.familyName}`}
                           value={attendance[participant.id]?.state ?? ''}
-                          disabled={!attendanceReady || Boolean(pending) || Boolean(attendanceAttempt)}
+                          disabled={
+                            !attendanceReady ||
+                            Boolean(pending) ||
+                            Boolean(attendanceAttempt)
+                          }
                           onChange={(event) =>
                             setAttendance((current) => ({
                               ...current,
                               [participant.id]: {
                                 state: event.target.value,
-                                head: currentAttendance.get(participant.id)?.revisionId ?? null,
+                                head:
+                                  currentAttendance.get(participant.id)
+                                    ?.revisionId ?? null,
                               },
                             }))
                           }
@@ -867,29 +913,49 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                           size="sm"
                           onClick={() => void recordAttendance(participant.id)}
                           loading={pending === `attendance:${participant.id}`}
-                          disabled={Boolean(pending) ||
-                            (attendanceAttempt ? attendanceAttempt.participantId !== participant.id :
-                              !attendanceReady ||
-                              !attendance[participant.id]?.state ||
-                              attendance[participant.id]?.head !== (currentAttendance.get(participant.id)?.revisionId ?? null) ||
-                              (session.state !== 'in_progress' && session.state !== 'completed'))}
+                          disabled={
+                            Boolean(pending) ||
+                            (attendanceAttempt
+                              ? attendanceAttempt.participantId !==
+                                participant.id
+                              : !attendanceReady ||
+                                !attendance[participant.id]?.state ||
+                                attendance[participant.id]?.head !==
+                                  (currentAttendance.get(participant.id)
+                                    ?.revisionId ?? null) ||
+                                (session.state !== 'in_progress' &&
+                                  session.state !== 'completed'))
+                          }
                         >
-                          {attendanceAttempt?.participantId === participant.id ? 'Retry same attendance decision' :
-                            currentAttendance.has(participant.id) ? 'Correct attendance' : 'Record attendance'}
+                          {attendanceAttempt?.participantId === participant.id
+                            ? 'Retry same attendance decision'
+                            : currentAttendance.has(participant.id)
+                              ? 'Correct attendance'
+                              : 'Record attendance'}
                         </Button>
                         {attendanceAttempt?.participantId === participant.id ? (
-                          <Button type="button" size="sm" variant="secondary" disabled={Boolean(pending)}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={Boolean(pending)}
                             onClick={() => {
                               setAttendanceAttempt(undefined);
                               setAttendance({});
                               void attendanceHistory.refetch();
-                            }}>
+                            }}
+                          >
                             Discard retry and refresh
                           </Button>
                         ) : null}
                         {!attendanceReady ? (
-                          <Button type="button" size="sm" variant="secondary" disabled={attendanceHistory.loading}
-                            onClick={() => void attendanceHistory.refetch()}>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={attendanceHistory.loading}
+                            onClick={() => void attendanceHistory.refetch()}
+                          >
                             Refresh attendance history
                           </Button>
                         ) : null}
