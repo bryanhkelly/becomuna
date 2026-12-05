@@ -12,6 +12,7 @@ import {
   Input,
   Textarea,
   Field,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -507,7 +508,7 @@ export function StaffClassWorkspacePage() {
             <ol className="curriculum-list">
               {activities.data?.items.map((item) => (
                 <li className="activity-item" key={item.activityId}>
-                  <span className="status-label">{item.kind}</span>
+                  <StatusBadge>{item.kind}</StatusBadge>
                   <h3>{item.title}</h3>
                   <p>
                     {item.unitTitle} / {item.lessonTitle}
@@ -537,7 +538,7 @@ export function StaffClassWorkspacePage() {
             <ul className="workspace-list">
               {schedule.data?.items.map((item) => (
                 <li key={item.id}>
-                  <span className="status-label">{item.state}</span>
+                  <StatusBadge>{item.state}</StatusBadge>
                   <Link to={`/sessions/${item.id}`}>
                     <strong>{item.title || 'Class session'}</strong>
                   </Link>

@@ -9,6 +9,7 @@ import {
   WorkspacePanel,
   Input,
   Field,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -83,7 +84,7 @@ function ScoringItem({
 
   return (
     <li className="review-item">
-      <span className="status-label">Response revision {responseRevision}</span>
+      <StatusBadge>Response revision {responseRevision}</StatusBadge>
       <strong>Maximum {maxPoints} points</strong>
       <div className="prompt-block">
         <b>Prompt</b>

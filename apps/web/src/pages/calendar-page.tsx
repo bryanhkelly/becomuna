@@ -7,6 +7,7 @@ import {
   WorkspaceNotice,
   Select,
   Field,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import {
   loadPersonalCalendar,
@@ -177,9 +178,9 @@ export function CalendarPage() {
             <ul className="workspace-list">
               {events.map((event) => (
                 <li key={`${event.source}:${event.id}`}>
-                  <span className="status-label">
+                  <StatusBadge>
                     {event.state.replaceAll('_', ' ')}
-                  </span>
+                  </StatusBadge>
                   <Link to={calendarEventPath(event)}>
                     <strong>{event.title}</strong>
                   </Link>

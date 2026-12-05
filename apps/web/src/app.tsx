@@ -10,6 +10,7 @@ import {
   WorkspaceNotice,
   type ProductNavigationGroup,
   type ProductNavigationItem,
+  Typography,
 } from '@becomuna/brentwood';
 import {
   useEffect,
@@ -151,7 +152,9 @@ function SignInPage() {
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
       <div className="sign-in-panel">
-        <p className="page-kicker">Becomuna</p>
+        <Typography as="p" variant="caption" tone="muted">
+          Becomuna
+        </Typography>
         <h1 tabIndex={-1}>Sign in to your workspace</h1>
         <p>
           Native access establishes the same canonical session, roles, and

@@ -7,6 +7,7 @@ import {
   WorkspaceNotice,
   Select,
   Field,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
@@ -135,7 +136,7 @@ function PersonalCalendarAgenda() {
             <li key={item.id}>
               <strong>{item.title}</strong>
               <small>{item.organizationName}</small>
-              <span className="status-label">{item.state}</span>
+              <StatusBadge>{item.state}</StatusBadge>
               <small>
                 {item.source === 'learning'
                   ? 'Class session'

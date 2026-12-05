@@ -12,6 +12,7 @@ import {
   Textarea,
   WorkspaceNotice,
   WorkspacePanel,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -826,7 +827,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             >
               {joinCode ? (
                 <div className="pairing-receipt">
-                  <span className="status-label">Classroom pairing code</span>
+                  <StatusBadge>Classroom pairing code</StatusBadge>
                   <code>{pairingToken?.match(/.{1,4}/g)?.join(' ')}</code>
                   <p>Open this classroom before entering the pairing code.</p>
                   {activeRunId && (
