@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   activityPartition,
+  calendarPeriodCounts,
   classProgressContexts,
   progressMeasureValues,
 } from '../src/lib/reporting-measures.js';
@@ -58,4 +59,23 @@ void test('measure context discloses source, scope and missing historical basis'
   assert.notEqual(context.minutes.id, context.seconds.id);
   assert.match(context.activities.period, /not a historical interval/);
   assert.match(context.minutes.verification, /not a certified/);
+});
+
+void test('calendar counts require complete distinct source records', () => {
+  const items = [
+    { id: 'a', source: 'learning' as const },
+    { id: 'b', source: 'event' as const },
+  ];
+  assert.deepEqual(calendarPeriodCounts(items, true), {
+    total: 2,
+    learning: 1,
+    events: 1,
+  });
+  assert.equal(calendarPeriodCounts(items, false), null);
+  assert.equal(calendarPeriodCounts([...items, ...items], true), null);
+  assert.deepEqual(calendarPeriodCounts([], true), {
+    total: 0,
+    learning: 0,
+    events: 0,
+  });
 });
