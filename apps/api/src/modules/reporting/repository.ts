@@ -1,0 +1,84 @@
+import type { Sql } from '../../foundation/database.js';
+
+export interface ReportingActor {
+  sessionId: string;
+  digest: string;
+  organizationId: string;
+}
+
+export interface CaptureInput {
+  scopeId: string | null;
+  metricVersionId: string;
+  start: string;
+  end: string;
+  grantIds: string[];
+  currency: string | null;
+  predecessorId: string | null;
+  filters: Record<string, string>;
+}
+
+export interface CoverageInput {
+  observationId: string;
+  scopeId: string;
+  state: 'partial' | 'complete';
+  coveredThrough: string;
+  evidenceVersionId: string;
+  evidenceDigest: string;
+  predecessorId: string | null;
+}
+
+const actorArgs = (actor: ReportingActor) => [
+  actor.sessionId, actor.digest, actor.organizationId,
+];
+
+export function capture(sql: Sql, actor: ReportingActor, input: CaptureInput) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.reporting_capture($1,$2,$3,$4,$5,$6::date,$7::date,$8::uuid[],$9,$10,$11::jsonb) AS id`,
+    [...actorArgs(actor), input.scopeId, input.metricVersionId, input.start,
+      input.end, input.grantIds, input.currency, input.predecessorId,
+      JSON.stringify(input.filters)],
+  );
+}
+
+export function proposeCoverage(sql: Sql, actor: ReportingActor, input: CoverageInput) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.reporting_propose_coverage($1,$2,$3,$4,$5,$6,$7::timestamptz,$8,$9,$10) AS id`,
+    [...actorArgs(actor), input.observationId, input.scopeId, input.state,
+      input.coveredThrough, input.evidenceVersionId, input.evidenceDigest, input.predecessorId],
+  );
+}
+
+export function decideCoverage(sql: Sql, actor: ReportingActor, id: string, decision: 'approved' | 'rejected') {
+  return sql.query<{ id: string | null }>(
+    `SELECT becomuna_auth.reporting_decide_coverage($1,$2,$3,$4,$5) AS id`,
+    [...actorArgs(actor), id, decision],
+  );
+}
+
+export function prepareReview(sql: Sql, actor: ReportingActor, id: string) {
+  return sql.query<{ id: string }>(
+    `SELECT becomuna_auth.reporting_prepare_review($1,$2,$3,$4) AS id`,
+    [...actorArgs(actor), id],
+  );
+}
+
+export function decideReview(sql: Sql, actor: ReportingActor, id: string, decision: 'approved' | 'rejected') {
+  return sql.query(
+    `SELECT becomuna_auth.reporting_decide_review($1,$2,$3,$4,$5)`,
+    [...actorArgs(actor), id, decision],
+  );
+}
+
+export function revokeReview(sql: Sql, actor: ReportingActor, id: string) {
+  return sql.query(
+    `SELECT becomuna_auth.reporting_revoke_review($1,$2,$3,$4)`,
+    [...actorArgs(actor), id],
+  );
+}
+
+export function reviewStatus(sql: Sql, actor: ReportingActor, id: string) {
+  return sql.query<{ state: string }>(
+    `SELECT becomuna_auth.reporting_review_status($1,$2,$3,$4) AS state`,
+    [...actorArgs(actor), id],
+  );
+}
