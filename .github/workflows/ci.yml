@@ -2,7 +2,7 @@ name: verify
 
 on:
   push:
-    branches: [main]
+    branches: [main, acceptance/brentwood]
   pull_request:
 
 permissions:
@@ -51,7 +51,9 @@ jobs:
       - name: Verify runtime and repository configuration
         run: npm run init
       - name: Enforce approved Brentwood artifact and zero visual overrides
-        run: npm run brentwood:check
+        run: |
+          npm run brentwood:check
+          npm run brentwood:test
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
       - name: Verify clean standalone web deployment build
