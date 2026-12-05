@@ -27,6 +27,11 @@ const threadParams = recordSchemaOf({
 const contactProjection = recordSchemaOf({
   personId: uuidSchema,
   displayName: text,
+  directAllowed: boolean,
+  guardianContexts: {
+    type: 'array',
+    items: recordSchemaOf({ guardianAuthorityId: uuidSchema, dependentName: text }),
+  },
 });
 const discussionProjection = recordSchemaOf({
   threadId: uuidSchema,
@@ -40,11 +45,17 @@ const replyFields = {
   body: { type: 'string', minLength: 1, maxLength: 4000 },
   idempotencyKey: idempotencyKeySchema,
 } as const;
-const startPrivateSchema = recordSchemaOf({
-  ...replyFields,
-  recipientId: uuidSchema,
-  subject: { type: 'string', minLength: 1, maxLength: 120 },
-});
+const startPrivateSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['recipientId', 'subject', 'body', 'idempotencyKey'],
+  properties: {
+    ...replyFields,
+    recipientId: uuidSchema,
+    subject: { type: 'string', minLength: 1, maxLength: 120 },
+    guardianAuthorityId: uuidSchema,
+  },
+} as const;
 const createDiscussionSchema = {
   type: 'object',
   additionalProperties: false,
