@@ -65,6 +65,7 @@ import {
 } from './pages/learner-work-page.js';
 import { LaunchEntryPage, LaunchWorkspacePage } from './pages/launch-page.js';
 import { NotificationsPage } from './pages/notifications-page.js';
+import { SurveyAdministrationPage } from './pages/survey-administration-page.js';
 import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
 import { WebsiteBrandPage } from './pages/website-brand-page.js';
 import { WebsiteTemplatesPage } from './pages/website-templates-page.js';
@@ -538,6 +539,13 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             : []),
           ...(canManageOrganizations && session.workspace.organizationId
             ? [
+                {
+                  id: 'surveys',
+                  label: 'Surveys',
+                  icon: <ProductIcon name="overview" />,
+                  href: `/organizations/${session.workspace.organizationId}/surveys`,
+                  current: location.pathname.includes('/surveys'),
+                },
                 {
                   id: 'campaigns',
                   label: 'Campaigns',
@@ -1044,6 +1052,10 @@ export function App() {
         <Route
           path="/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId"
           element={<LaunchWorkspacePage />}
+        />
+        <Route
+          path="/organizations/:organizationId/surveys"
+          element={<SurveyAdministrationPage />}
         />
         <Route
           path="/organizations/:organizationId/campaigns"
