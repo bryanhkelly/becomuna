@@ -962,6 +962,14 @@ void test(
             ? (nia as Record<string, unknown>)['scope']
             : null;
         assert.equal(JSON.stringify(scope), '{"learning":true}');
+        const workspace = await client.GET('/api/v1/workspaces/me');
+        assert.equal(workspace.response.status, 200);
+        assert.deepEqual(
+          workspace.data?.sections.dependents?.find(
+            (item) => item.details.personId === IDS.nia,
+          )?.details.scope,
+          { learning: true },
+        );
         const una = (dependents.data?.items ?? []).find(
           (row) => text(row, 'personId') === IDS.una,
         );
@@ -1496,6 +1504,33 @@ void test(
           ).response.status,
           201,
         );
+        const invalidScopes = [
+          { learning: 'true' as unknown as boolean },
+          { learning: true, unknownPurpose: true },
+        ];
+        for (const invalidScope of invalidScopes) {
+          const invalid = await client.POST(
+            '/api/v1/organizations/{organizationId}/guardian-authorities',
+            {
+              params: { path: { organizationId: IDS.org } },
+              body: {
+                authorityId: IDS.guardianAuthority,
+                guardianId: IDS.guardian,
+                dependentId: IDS.learner,
+                scope: invalidScope,
+              },
+              headers: { 'Idempotency-Key': IDS.guardianAuthority },
+            },
+          );
+          assert.equal(invalid.response.status, 400);
+        }
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM guardian_authorities WHERE id='${IDS.guardianAuthority}'`,
+          ).trim(),
+          '0',
+        );
         const authority = await client.POST(
           '/api/v1/organizations/{organizationId}/guardian-authorities',
           {
@@ -1511,6 +1546,16 @@ void test(
         );
         assert.equal(authority.response.status, 201);
         assert.equal(text(authority.data, 'dependentId'), IDS.learner);
+        assert.deepEqual(authority.data?.scope, { learning: true });
+        assert.deepEqual(
+          JSON.parse(
+            psql(
+              DATABASE,
+              `SELECT scope FROM guardian_authorities WHERE id='${IDS.guardianAuthority}'`,
+            ),
+          ),
+          { learning: true },
+        );
         const profile = await client.PUT(
           '/api/v1/organizations/{organizationId}/operations/{operationId}/profiles/{profileId}',
           {

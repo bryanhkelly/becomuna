@@ -503,6 +503,15 @@ void test(
       });
       assert.equal(strict.response.status, 200, JSON.stringify(strict.error));
       const strictId = value(strict.data, 'policyId');
+      assert.deepEqual(
+        JSON.parse(
+          psql(
+            DATABASE,
+            `SELECT rules FROM completion_policy_versions WHERE id='${strictId}'`,
+          ),
+        ),
+        { recognition: 'verified-time' },
+      );
       const adoptedStrict = await client.POST(
         '/api/v1/classes/{classId}/completion-policy-adoptions',
         {
@@ -599,6 +608,20 @@ void test(
       );
       assert.equal(corrected.response.status, 200);
       const correctedId = value(corrected.data, 'outcomeId');
+      assert.deepEqual(
+        JSON.parse(
+          psql(
+            DATABASE,
+            `SELECT jsonb_agg(jsonb_build_object('id', id, 'result', result)
+               ORDER BY decided_at) FROM class_outcomes
+               WHERE class_enrollment_id='${IDS.writingEnrollment}'`,
+          ),
+        ),
+        [
+          { id: outcomeId, result: { callerStatus: 'ignored' } },
+          { id: correctedId, result: { recognition: 'corrected' } },
+        ],
+      );
       assert.notEqual(correctedId, outcomeId);
       assert.equal(
         psql(
