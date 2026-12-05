@@ -114,6 +114,7 @@ export function registerAttendanceRecordingRoutes(
           properties: {
             ...pageQuerySchema.properties,
             operationId: uuidSchema,
+            learnerId: uuidSchema,
           },
         },
         response: {
@@ -131,6 +132,7 @@ export function registerAttendanceRecordingRoutes(
         bearerCredential(request.headers.authorization),
         request.query as {
           operationId?: string;
+          learnerId?: string;
           limit?: number;
           cursor?: string;
         },
@@ -251,7 +253,7 @@ export function registerAttendanceRecordingRoutes(
         security: [{ bearerAuth: [] }],
         querystring: {
           ...pageQuerySchema,
-          properties: { ...pageQuerySchema.properties, operationId: uuidSchema },
+          properties: { ...pageQuerySchema.properties, operationId: uuidSchema, learnerId: uuidSchema },
         },
         response: { 200: excuseHistory, ...excuseErrors },
       },
@@ -262,6 +264,7 @@ export function registerAttendanceRecordingRoutes(
         bearerCredential(request.headers.authorization),
         request.query as {
           operationId?: string;
+          learnerId?: string;
           limit?: number;
           cursor?: string;
         },
