@@ -12,7 +12,10 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
-import { orderPersonalCalendar, personalCalendarMonth } from '../lib/personal-calendar.js';
+import {
+  orderPersonalCalendar,
+  personalCalendarMonth,
+} from '../lib/personal-calendar.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { calendarPeriodCounts } from '../lib/reporting-measures.js';
@@ -57,7 +60,12 @@ export function PersonalPeriodReport() {
           { signal, maxPages: 10 },
         );
       const current = await read(range);
-      const prior = compare ? await read(previous) : undefined;
+      const prior = compare
+        ? await read(previous).catch(() => {
+            signal.throwIfAborted();
+            return undefined;
+          })
+        : undefined;
       return { current, prior, readAt: new Date().toISOString() };
     },
   );
@@ -70,7 +78,8 @@ export function PersonalPeriodReport() {
     : null;
   const measure = {
     id: 'personal-calendar.occurrences',
-    definition: 'Distinct returned calendar events overlapping the selected month.',
+    definition:
+      'Distinct returned calendar events overlapping the selected month.',
     unit: 'count' as const,
     population: 'Calendar events authorized for the actor in self context',
     aggregation: 'Count of distinct canonical event IDs in a complete read',
@@ -82,7 +91,10 @@ export function PersonalPeriodReport() {
     verification: 'Current authorized schedule projection, not attendance evidence',
     missingValues: 'Incomplete or duplicate reads cannot supply a count.',
     ...(compare
-      ? { comparison: 'Previous calendar month; independent current projection, not historical snapshot' }
+      ? {
+          comparison:
+            'Previous calendar month; independent current projection, not historical snapshot',
+        }
       : {}),
   };
 
@@ -111,7 +123,11 @@ export function PersonalPeriodReport() {
         >
           Compare previous month
         </Button>
-        <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => void query.refetch()}
+        >
           Refresh
         </Button>
       </div>
@@ -124,6 +140,12 @@ export function PersonalPeriodReport() {
         <WorkspaceNotice tone="attention">
           The source read is incomplete or contains duplicate records. Period
           counts are unavailable.
+        </WorkspaceNotice>
+      ) : null}
+      {result && compare && !prior ? (
+        <WorkspaceNotice tone="attention">
+          Prior-month comparison is unavailable. Current-month evidence remains
+          independent of the comparison.
         </WorkspaceNotice>
       ) : null}
       {result ? (
@@ -144,20 +166,45 @@ export function PersonalPeriodReport() {
                   }
                 : {})}
             />
-            <StatCard label="Class sessions" value={current?.learning ?? 'Unavailable'} />
-            <StatCard label="Community events" value={current?.events ?? 'Unavailable'} />
+            <StatCard
+              label="Class sessions"
+              value={current?.learning ?? 'Unavailable'}
+              measureContext={{
+                ...measure,
+                id: 'personal-calendar.class-sessions',
+                definition: 'Calendar occurrences classified as Class sessions.',
+              }}
+            />
+            <StatCard
+              label="Community events"
+              value={current?.events ?? 'Unavailable'}
+              measureContext={{
+                ...measure,
+                id: 'personal-calendar.community-events',
+                definition: 'Calendar occurrences classified as community events.',
+              }}
+            />
           </div>
           {compare ? (
             <ReportChart
               spec={{
                 kind: 'comparison',
                 title: 'Calendar occurrences by month',
-                description: 'Independent current schedule projections; months can overlap in event membership.',
+                description:
+                  'Independent current schedule projections; months can overlap in event membership.',
                 valueLabel: 'Occurrences',
                 format: 'count',
                 points: [
-                  { id: 'prior', label: previous.label, value: prior?.total ?? null },
-                  { id: 'current', label: range.label, value: current?.total ?? null },
+                  {
+                    id: 'prior',
+                    label: previous.label,
+                    value: prior?.total ?? null,
+                  },
+                  {
+                    id: 'current',
+                    label: range.label,
+                    value: current?.total ?? null,
+                  },
                 ],
               }}
               measureContext={measure}
@@ -168,18 +215,38 @@ export function PersonalPeriodReport() {
       <DirectoryTable
         label="Calendar occurrence evidence"
         caption="Events overlapping the selected month; source timestamps shown in local time."
-        rows={orderPersonalCalendar(result?.current.items ?? [])}
+        rows={orderPersonalCalendar(
+          [...new Map((result?.current.items ?? []).map((row) => [row.id, row])).values()],
+        )}
         rowKey={(row) => row.id}
         columns={[
           { id: 'title', title: 'Event', render: (row) => row.title },
-          { id: 'organization', title: 'Organization', render: (row) => row.organizationName },
-          { id: 'source', title: 'Type', render: (row) => row.source === 'learning' ? 'Class session' : 'Community event' },
+          {
+            id: 'organization',
+            title: 'Organization',
+            render: (row) => row.organizationName,
+          },
+          {
+            id: 'source',
+            title: 'Type',
+            render: (row) =>
+              row.source === 'learning' ? 'Class session' : 'Community event',
+          },
           { id: 'state', title: 'State', render: (row) => row.state },
-          { id: 'start', title: 'Starts', render: (row) => new Date(row.startsAt).toLocaleString() },
+          {
+            id: 'start',
+            title: 'Starts',
+            render: (row) => new Date(row.startsAt).toLocaleString(),
+          },
         ]}
         loading={query.loading ? 'Loading calendar report.' : false}
         {...(query.error
-          ? { error: query.error instanceof Error ? query.error.message : 'Calendar report unavailable.' }
+          ? {
+              error:
+                query.error instanceof Error
+                  ? query.error.message
+                  : 'Calendar report unavailable.',
+            }
           : {})}
         onRetry={() => void query.refetch()}
         empty={<EmptyState title="No records returned" />}
