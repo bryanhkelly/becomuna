@@ -13,7 +13,11 @@ import { useMemo, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
-import { summarizeEvidencePage } from '../lib/intelligence-evidence.js';
+import {
+  collectEvidence,
+  invoiceBalances,
+  summarizeEvidencePage,
+} from '../lib/intelligence-evidence.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession, type SessionData } from '../lib/session.js';
 
@@ -25,6 +29,12 @@ type EvidenceRow = {
   state: string;
   detail: string;
   href?: string;
+  invoice?: {
+    currency: string;
+    total: string;
+    allocated: string;
+    outstanding: string;
+  };
 };
 type EvidencePage = { items: EvidenceRow[]; nextCursor: string | null };
 type LoadEvidence = (
@@ -100,15 +110,32 @@ function EvidencePanel({
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
   const [focusedState, setFocusedState] = useState<string | null>(null);
+  const [inventory, setInventory] = useState(false);
   const query = useSdkQuery(
-    `${scopeKey}:intelligence:${source}:${cursor ?? 'first'}`,
-    (signal) => load(signal, cursor),
+    `${scopeKey}:intelligence:${source}:${inventory ? 'inventory' : cursor ?? 'first'}`,
+    async (signal) => {
+      if (inventory) {
+        const result = await collectEvidence(load, signal);
+        return { ...result, nextCursor: null };
+      }
+      const result = await load(signal, cursor);
+      return { ...result, pages: 1, complete: false };
+    },
   );
   const page = query.loading || query.error ? undefined : query.data;
   const { points, selectedState, rows } = summarizeEvidencePage(
     page?.items ?? [],
     focusedState,
   );
+  const unit = inventory ? 'bounded read' : 'page';
+  const invoices = rows.flatMap((row) => (row.invoice ? [row.invoice] : []));
+  let balances: ReturnType<typeof invoiceBalances> | undefined;
+  let balanceError = false;
+  try {
+    balances = invoiceBalances(invoices);
+  } catch {
+    balanceError = true;
+  }
 
   return (
     <WorkspacePanel
@@ -124,32 +151,70 @@ function EvidencePanel({
         Source: {source}. Current authorized records, not a historical or
         certified aggregate.
       </p>
+      <div className="action-row">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={query.loading}
+          onClick={() => {
+            setFocusedState(null);
+            setCursors([undefined]);
+            setInventory((current) => !current);
+          }}
+        >
+          {inventory ? 'Return to page view' : 'Read up to 250 records'}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={query.loading}
+          onClick={() => void query.refetch()}
+        >
+          Refresh source
+        </Button>
+      </div>
+      {page && inventory ? (
+        <WorkspaceNotice tone={page.complete ? 'info' : 'attention'}>
+          {page.complete
+            ? 'Reached the end of the authorized live inventory.'
+            : 'Read limit reached. Additional records may exist.'}{' '}
+          Read {page.pages} API pages. This is not a transactional snapshot.
+        </WorkspaceNotice>
+      ) : null}
       {page ? (
         <div className="record-stack">
           <div className="dashboard-grid">
             <StatCard
-              label="Records on this page"
+              label={`Records in this ${unit}`}
               value={page.items.length}
-              hint={page.nextCursor ? 'More records available' : 'Last page'}
+              hint={
+                inventory
+                  ? page.complete
+                    ? 'End of live inventory reached'
+                    : 'Read limit reached'
+                  : page.nextCursor
+                    ? 'More records available'
+                    : 'Last page'
+              }
             />
             <StatCard
-              label="Lifecycle states on this page"
+              label={`Lifecycle states in this ${unit}`}
               value={points.length}
               hint="Not a population-wide measure"
             />
             <StatCard
               label="Records in current focus"
               value={rows.length}
-              hint={selectedState ?? 'All states on this page'}
+              hint={selectedState ?? 'All returned states'}
             />
           </div>
-          {points.length ? (
+          {points.length && points.length <= 60 ? (
             <ReportChart
               spec={{
                 kind: 'comparison',
                 title: title + ' by state',
-                description: 'Counts of records on the current API page only.',
-                valueLabel: 'Records on page',
+                description: 'Counts of records in the current bounded read only.',
+                valueLabel: 'Returned records',
                 format: 'count',
                 points,
               }}
@@ -160,11 +225,44 @@ function EvidencePanel({
               definitions="Each returned record contributes once. No historical, cross-owner, or unique-person aggregate is implied."
             />
           ) : null}
+          {balanceError ? (
+            <WorkspaceNotice tone="attention">
+              Invoice balances unavailable. The source returned an invalid amount
+              or currency.
+            </WorkspaceNotice>
+          ) : null}
+          {balances?.length ? (
+            <DirectoryTable
+              label="Invoice balances by currency"
+              caption="Exact amounts for the focused returned invoices only. No currency conversion or cash-receipt inference."
+              rows={balances}
+              rowKey={(row) => row.currency}
+              columns={[
+                {
+                  id: 'currency',
+                  title: 'Currency',
+                  render: (row) => row.currency,
+                },
+                { id: 'count', title: 'Invoices', render: (row) => row.count },
+                { id: 'total', title: 'Total', render: (row) => row.total },
+                {
+                  id: 'allocated',
+                  title: 'Allocated',
+                  render: (row) => row.allocated,
+                },
+                {
+                  id: 'outstanding',
+                  title: 'Outstanding',
+                  render: (row) => row.outstanding,
+                },
+              ]}
+            />
+          ) : null}
         </div>
       ) : null}
       <DirectoryTable
         label={title}
-        caption="Operational evidence for the active workspace. Page counts are not totals."
+        caption="Operational evidence for the active workspace. Returned record counts are not certified totals."
         rows={rows}
         rowKey={(row) => row.id}
         columns={[
@@ -194,7 +292,7 @@ function EvidencePanel({
           />
         }
       />
-      {page ? (
+      {page && !inventory ? (
         <div className="action-row">
           <span>
             Page {cursors.length} · {rows.length} of {page.items.length} records
@@ -438,6 +536,12 @@ export function IntelligencePage({ view }: { view: View }) {
                   state: row.state,
                   detail: `${row.currency} ${row.outstanding} outstanding of ${row.total}`,
                   href: `${organization}/billing/${row.id}`,
+                  invoice: {
+                    currency: row.currency,
+                    total: row.total,
+                    allocated: row.allocated,
+                    outstanding: row.outstanding,
+                  },
                 })),
               };
             }}
