@@ -93,11 +93,20 @@ const classroomStateSchema = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['id', 'participantId', 'connectedAt', 'deviceType'],
+        required: [
+          'id',
+          'participantId',
+          'connectedAt',
+          'lastContactAt',
+          'recentlySeen',
+          'deviceType',
+        ],
         properties: {
           id: uuidSchema,
           participantId: uuidSchema,
           connectedAt: { type: 'string' },
+          lastContactAt: { type: 'string', nullable: true },
+          recentlySeen: { type: 'boolean' },
           deviceType: { type: 'string' },
         },
       },
@@ -2155,6 +2164,45 @@ export function registerInstructionDeliveryRoutes(
           eventId: string;
           requestId: string;
         },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/session-device-connections/:connectionId/heartbeat',
+    {
+      schema: {
+        operationId: 'heartbeatInstructionDevice',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['connectionId'],
+          properties: { connectionId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['connectionId'],
+            properties: { connectionId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { connectionId } = request.params as { connectionId: string };
+      return service.heartbeatDevice(
+        bearerCredential(request.headers.authorization),
+        connectionId,
       );
     },
   );

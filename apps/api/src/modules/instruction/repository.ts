@@ -817,6 +817,8 @@ export interface ClassroomState {
     id: string;
     participantId: string;
     connectedAt: string;
+    lastContactAt: string | null;
+    recentlySeen: boolean;
     deviceType: string;
   }[];
   sites: {
@@ -929,5 +931,15 @@ export function controlClassroomMedia(
       input.eventId,
       input.requestId,
     ],
+  );
+}
+
+export function heartbeatDevice(
+  sql: Sql,
+  input: { sessionId: string; digest: string; connectionId: string },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.instruction_device_heartbeat($1,$2,$3) AS id',
+    [input.sessionId, input.digest, input.connectionId],
   );
 }

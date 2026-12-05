@@ -607,6 +607,30 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    heartbeatDevice(credential: string, connectionId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'connection',
+            connectionId,
+          );
+          const result = await repository.heartbeatDevice(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            connectionId,
+          });
+          return {
+            connectionId: requireReceipt(result.rows[0]?.id, connectionId),
+          };
+        },
+      );
+    },
     disconnectDevice(credential: string, connectionId: string) {
       return withPrincipal(
         database,
