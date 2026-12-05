@@ -723,6 +723,108 @@ void test(
         { params: { path: { runId } } },
       );
       assert.equal(personalReadback.data?.connectionId, personalBody.connectionId);
+      await signIn('staff-a', true);
+      const pollId = 'f3000000-0000-4000-8000-000000000049';
+      const pollBody = {
+        releaseId: pollId,
+        eventId: 'f3000000-0000-4000-8000-00000000004a',
+        requestId: 'f3000000-0000-4000-8000-00000000004b',
+        prompt: {
+          kind: 'poll',
+          title: 'Which device is permitted?',
+          body: 'Choose one.',
+          options: ['Tablet', 'Phone'],
+        },
+      };
+      const invalidPoll = await client.POST(
+        '/api/v1/class-runs/{runId}/activities',
+        {
+          params: { path: { runId } },
+          body: {
+            ...pollBody,
+            prompt: { ...pollBody.prompt, options: ['Tablet', 'Tablet'] },
+          },
+        },
+      );
+      assert.equal(invalidPoll.response.status, 422);
+      const poll = await client.POST(
+        '/api/v1/class-runs/{runId}/activities',
+        { params: { path: { runId } }, body: pollBody },
+      );
+      assert.equal(poll.response.status, 200);
+      const staffConnections = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(staffConnections.data?.connections[0]?.id, personalBody.connectionId);
+      await signIn('learner-a');
+      const pollRead = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.deepEqual(pollRead.data?.connections, []);
+      const ownPoll = pollRead.data?.activities.find((item) => item.id === pollId);
+      assert.deepEqual(ownPoll?.options, ['Tablet', 'Phone']);
+      assert.deepEqual(ownPoll?.pollResults, []);
+      const voteBody = {
+        participantId,
+        responseId: 'f3000000-0000-4000-8000-00000000004c',
+        submissionId: 'f3000000-0000-4000-8000-00000000004d',
+        response: { answer: 'Tablet' },
+        assisted: false,
+      };
+      const invalidVote = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        {
+          params: { path: { releaseId: pollId } },
+          body: { ...voteBody, response: { answer: 'Other' } },
+        },
+      );
+      assert.equal(invalidVote.response.status, 422);
+      const vote = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        { params: { path: { releaseId: pollId } }, body: voteBody },
+      );
+      assert.equal(vote.response.status, 200);
+      const voteReplay = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        { params: { path: { releaseId: pollId } }, body: voteBody },
+      );
+      assert.deepEqual(voteReplay.data, vote.data);
+      assert.equal(voteReplay.response.status, 200);
+      const duplicateVote = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        {
+          params: { path: { releaseId: pollId } },
+          body: {
+            ...voteBody,
+            responseId: 'f3000000-0000-4000-8000-00000000004e',
+            submissionId: 'f3000000-0000-4000-8000-00000000004f',
+            response: { answer: 'Phone' },
+          },
+        },
+      );
+      assert.equal(duplicateVote.response.status, 409);
+      await signIn('staff-a', true);
+      const aggregate = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.deepEqual(
+        aggregate.data?.activities.find((item) => item.id === pollId)?.pollResults,
+        [
+          { option: 'Tablet', count: 1 },
+          { option: 'Phone', count: 0 },
+        ],
+      );
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM session_activity_responses WHERE release_id='${pollId}'`,
+        ).trim(),
+        '1',
+      );
+      await signIn('learner-a');
       const personalLeave = await client.POST(
         '/api/v1/session-device-connections/{connectionId}/disconnect',
         { params: { path: { connectionId: personalBody.connectionId } } },
@@ -904,9 +1006,9 @@ void test(
       assert.deepEqual(JSON.parse(activityEvidence), {
         prompt: releaseBody.prompt,
         response: responseBody.response,
-        releaseCount: 1,
+        releaseCount: 2,
         responseCount: 1,
-        releaseEventCount: 1,
+        releaseEventCount: 2,
         assisted: false,
       });
       assert.equal(
