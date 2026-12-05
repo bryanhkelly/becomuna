@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
+import { summarizeEvidencePage } from '../lib/intelligence-evidence.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession, type SessionData } from '../lib/session.js';
 
@@ -104,19 +105,9 @@ function EvidencePanel({
     (signal) => load(signal, cursor),
   );
   const page = query.loading || query.error ? undefined : query.data;
-  const counts = new Map<string, number>();
-  for (const row of page?.items ?? []) {
-    const state = row.state || 'Unknown';
-    counts.set(state, (counts.get(state) ?? 0) + 1);
-  }
-  const points = Array.from(counts, ([id, value]) => ({
-    id,
-    label: id,
-    value,
-  })).sort((a, b) => a.id.localeCompare(b.id));
-  const selectedState = counts.has(focusedState ?? '') ? focusedState : null;
-  const rows = (page?.items ?? []).filter(
-    (row) => !selectedState || (row.state || 'Unknown') === selectedState,
+  const { points, selectedState, rows } = summarizeEvidencePage(
+    page?.items ?? [],
+    focusedState,
   );
 
   return (
@@ -206,7 +197,7 @@ function EvidencePanel({
       {page ? (
         <div className="action-row">
           <span>
-            Page {cursors.length} · {page.items.length} records shown
+            Page {cursors.length} · {rows.length} of {page.items.length} records
           </span>
           <Button
             type="button"
