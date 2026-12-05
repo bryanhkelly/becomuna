@@ -92,7 +92,7 @@ DECLARE f record;
  adult_m uuid:='d3000000-0000-4000-8000-000000000012';
  consent uuid:='d3000000-0000-4000-8000-000000000013';
  post uuid:='d3000000-0000-4000-8000-000000000014';
- session_id uuid:='d3000000-0000-4000-8000-000000000015';
+ occ_id uuid:='d3000000-0000-4000-8000-000000000015';
  cal_event uuid:='d3000000-0000-4000-8000-000000000016';
  schedule_head uuid:='d3000000-0000-4000-8000-000000000017';
  reschedule_head uuid:='d3000000-0000-4000-8000-000000000018';
@@ -104,11 +104,11 @@ BEGIN
  PERFORM becomuna_auth.bind_study_group_consent_scope(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-000000000008',gen_random_uuid());
  PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,learner_e,learner_m,gen_random_uuid(),'invite');
  PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,adult_e,adult_m,gen_random_uuid(),'invite');
- PERFORM becomuna_auth.schedule_study_group_session(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-000000000007',session_id,cal_event,schedule_head,'Practice session','Work through examples',t,t+interval '1 hour');
- PERFORM becomuna_auth.schedule_study_group_session(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-000000000007',session_id,cal_event,schedule_head,'Practice session','Work through examples',t,t+interval '1 hour');
- PERFORM becomuna_auth.change_study_group_session(f.session_id,f.digest,cls,grp,session_id,reschedule_head,schedule_head,'reschedule',t+interval '1 hour',t+interval '2 hours','Move later');
+ PERFORM becomuna_auth.schedule_study_group_session(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-000000000007',occ_id,cal_event,schedule_head,'Practice session','Work through examples',t,t+interval '1 hour');
+ PERFORM becomuna_auth.schedule_study_group_session(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-000000000007',occ_id,cal_event,schedule_head,'Practice session','Work through examples',t,t+interval '1 hour');
+ PERFORM becomuna_auth.change_study_group_session(f.session_id,f.digest,cls,grp,occ_id,reschedule_head,schedule_head,'reschedule',t+interval '1 hour',t+interval '2 hours','Move later');
  BEGIN
-  PERFORM becomuna_auth.change_study_group_session(f.session_id,f.digest,cls,grp,session_id,gen_random_uuid(),schedule_head,'cancel',NULL,NULL,'Stale');
+  PERFORM becomuna_auth.change_study_group_session(f.session_id,f.digest,cls,grp,occ_id,gen_random_uuid(),schedule_head,'cancel',NULL,NULL,'Stale');
   RAISE EXCEPTION 'stale calendar head accepted';
  EXCEPTION WHEN serialization_failure THEN NULL; END;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
@@ -129,7 +129,7 @@ BEGIN
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
  PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,learner_e,learner_m,gen_random_uuid(),'accept');
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_sessions(f.session_id,f.digest,cls,grp) s
-  WHERE s.session_id=session_id AND s.head_event_id=reschedule_head AND s.starts_at=t+interval '1 hour')
+  WHERE s.session_id=occ_id AND s.head_event_id=reschedule_head AND s.starts_at=t+interval '1 hour')
  THEN RAISE EXCEPTION 'member calendar projection missing'; END IF;
  PERFORM becomuna_auth.create_study_group_post(f.session_id,f.digest,cls,grp,post,'d3000000-0000-4000-8000-000000000019','Working through an example.');
  PERFORM becomuna_auth.create_study_group_post(f.session_id,f.digest,cls,grp,post,'d3000000-0000-4000-8000-000000000019','Working through an example.');
@@ -147,7 +147,7 @@ BEGIN
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
  PERFORM becomuna_auth.hide_study_group_post(f.session_id,f.digest,cls,grp,post,gen_random_uuid(),'Fixture moderation');
- PERFORM becomuna_auth.change_study_group_session(f.session_id,f.digest,cls,grp,session_id,gen_random_uuid(),reschedule_head,'cancel',NULL,NULL,'Cancelled fixture');
+ PERFORM becomuna_auth.change_study_group_session(f.session_id,f.digest,cls,grp,occ_id,gen_random_uuid(),reschedule_head,'cancel',NULL,NULL,'Cancelled fixture');
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='adult';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
  IF EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_posts(f.session_id,f.digest,cls,grp) WHERE post_id=post)
