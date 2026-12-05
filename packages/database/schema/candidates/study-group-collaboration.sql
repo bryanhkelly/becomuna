@@ -24,11 +24,13 @@ REVOKE ALL ON FUNCTION becomuna_auth.study_group_access(uuid,text,uuid,uuid,bool
 
 CREATE FUNCTION becomuna_auth.list_study_group_sessions(
  p_session uuid,p_digest text,p_class uuid,p_group uuid,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
-) RETURNS TABLE(session_id uuid,event_id uuid,title text,agenda text,starts_at timestamptz,ends_at timestamptz,state text,timezone text)
+) RETURNS TABLE(session_id uuid,event_id uuid,title text,agenda text,starts_at timestamptz,ends_at timestamptz,state text,timezone text,head_event_id uuid)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
  PERFORM becomuna_auth.study_group_access(p_session,p_digest,p_class,p_group,false,false);
- RETURN QUERY SELECT s.id,e.id,e.title,s.agenda,e.starts_at,e.ends_at,e.state,cal.timezone
+ RETURN QUERY SELECT s.id,e.id,e.title,s.agenda,e.starts_at,e.ends_at,e.state,cal.timezone,
+  (SELECT de.id FROM domain_events de WHERE de.aggregate_type='study_group_session' AND de.aggregate_id=s.id
+   ORDER BY de.occurred_at DESC,de.id DESC LIMIT 1)
  FROM study_group_sessions s JOIN calendar_events e ON e.id=s.event_id
  JOIN calendars cal ON cal.id=e.calendar_id
  JOIN study_groups g ON g.id=s.group_id JOIN classes c ON c.id=g.class_id
