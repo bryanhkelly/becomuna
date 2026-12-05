@@ -992,6 +992,12 @@ export interface SourceBackedCredentialRow extends QueryResultRow {
   revoked_at: Date | null;
   supersedes_id: string | null;
   status: 'current' | 'expired' | 'revoked' | 'superseded' | 'source_invalid';
+  award_kind: AwardKind | null;
+  title: string | null;
+  class_id: string | null;
+  issuer_name: string | null;
+  class_title: string | null;
+  recipient_name: string | null;
 }
 
 export function sourceBackedCredentials(
@@ -1002,7 +1008,8 @@ export function sourceBackedCredentials(
 ) {
   return sql.query<SourceBackedCredentialRow>(
     `SELECT issuance_id AS id, credential_version_id, person_id, issuer_id,
-            issued_at, expires_at, revoked_at, supersedes_id, status
+            issued_at, expires_at, revoked_at, supersedes_id, status,
+            award_kind, title, class_id, issuer_name, class_title, recipient_name
      FROM becomuna_auth.my_source_backed_credentials($1,$2,$3)`,
     [issuerId, limit, after],
   );
@@ -1109,5 +1116,77 @@ export function revokeAward(
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.revoke_class_completion_award($1,$2,$3,$4,$5) AS id',
     [command.sessionId, command.digest, issuanceId, reason, classId],
+  );
+}
+
+export interface AwardVersionRow extends QueryResultRow {
+  version_id: string;
+  definition_id: string;
+  title: string;
+  kind: AwardKind;
+  revision: number;
+  state: 'draft' | 'published' | 'retired';
+  author_id: string;
+  approver_id: string | null;
+}
+
+export function awardVersions(
+  sql: Sql,
+  command: Command,
+  classId: string,
+  permission: AwardPermission,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AwardVersionRow>(
+    'SELECT * FROM becomuna_auth.class_award_versions($1,$2,$3,$4,$5,$6)',
+    [command.sessionId, command.digest, classId, permission, limit, after],
+  );
+}
+
+export interface AwardOutcomeRow extends QueryResultRow {
+  outcome_id: string;
+  learner_id: string;
+  learner_name: string;
+  completed_at: Date;
+}
+
+export function awardEligibleOutcomes(
+  sql: Sql,
+  command: Command,
+  classId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AwardOutcomeRow>(
+    'SELECT * FROM becomuna_auth.class_award_eligible_outcomes($1,$2,$3,$4,$5)',
+    [command.sessionId, command.digest, classId, limit, after],
+  );
+}
+
+export interface AwardIssuanceRow extends QueryResultRow {
+  issuance_id: string;
+  version_id: string;
+  learner_id: string;
+  learner_name: string;
+  title: string;
+  kind: AwardKind;
+  issued_at: Date;
+  revoked_at: Date | null;
+  supersedes_id: string | null;
+  replaced: boolean;
+}
+
+export function awardIssuances(
+  sql: Sql,
+  command: Command,
+  classId: string,
+  permission: 'issue_learning_credential' | 'revoke_learning_credential',
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AwardIssuanceRow>(
+    'SELECT * FROM becomuna_auth.class_award_issuances($1,$2,$3,$4,$5,$6)',
+    [command.sessionId, command.digest, classId, permission, limit, after],
   );
 }
