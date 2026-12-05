@@ -93,7 +93,9 @@ export function ClassesPage() {
                       <Link to={`/classes/${row.id}`}>
                         <strong>{row.title}</strong>
                       </Link>
-                      <Link to={`/messages?classId=${encodeURIComponent(row.id)}`}>
+                      <Link
+                        to={`/messages?classId=${encodeURIComponent(row.id)}`}
+                      >
                         Messages
                       </Link>
                     </div>
