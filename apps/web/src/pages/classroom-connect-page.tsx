@@ -19,6 +19,7 @@ import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 import {
   classroomCodeFromFragment,
   classroomCodeFromInput,
+  classroomPairingForRun,
   isClassroomId,
   parseClassroomCode,
 } from '../lib/classroom-code.js';
@@ -180,13 +181,19 @@ function ClassroomConnect() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const normalizedCode = classroomCodeFromInput(code, window.location.origin);
-  const parsed = parseClassroomCode(normalizedCode);
+  const fullCode = parseClassroomCode(normalizedCode);
   const remembered = new URLSearchParams(location.search).get('run');
   const runId =
-    parsed?.runId ??
+    fullCode?.runId ??
     (remembered && isClassroomId(remembered) ? remembered : undefined);
   const classroom = useClassroomState(runId);
   const state = classroom.data?.role === 'learner' ? classroom.data : null;
+  const parsed = classroomPairingForRun(
+    normalizedCode || code,
+    state
+      ? { runId: state.runId, occurrenceId: state.occurrenceId }
+      : undefined,
+  );
   const sites = state?.sites.filter(
     (item) => item.personalAllowed && item.allowedCategories.length > 0,
   );
@@ -304,7 +311,8 @@ function ClassroomConnect() {
     setError('');
     setNotice('');
     const identity = [
-      normalizedCode,
+      parsed.runId,
+      parsed.pairingToken,
       state.participantId,
       mode,
       mode === 'registered' ? device.trim() : selectedSite?.id,
@@ -447,7 +455,7 @@ function ClassroomConnect() {
               void connect();
             }}
           >
-            <Field label="Classroom join link or code">
+            <Field label={runId ? "Pairing code or join link" : "Classroom join link or code"}>
               <Input
                 id={fieldId + '-code'}
                 value={code}
@@ -459,8 +467,8 @@ function ClassroomConnect() {
             </Field>
             {code.trim() && !parsed && (
               <WorkspaceNotice tone="attention">
-                Enter the complete classroom code or paste a join link from this
-                Becomuna website.
+                Open the classroom link before entering a short pairing code, or
+                paste a complete join link from this Becomuna website.
               </WorkspaceNotice>
             )}
             <Field label="Device type">
