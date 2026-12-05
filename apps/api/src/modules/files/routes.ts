@@ -94,6 +94,7 @@ export function registerFileUploadRoutes(
   const awards = createPrivateAwardArtifactService(database);
   app.get<{
     Params: { issuerId: string; issuanceId: string };
+    Querystring: { operationId?: string };
   }>(
     '/api/v1/issuers/:issuerId/credentials/:issuanceId/artifact',
     {
@@ -106,6 +107,11 @@ export function registerFileUploadRoutes(
           additionalProperties: false,
           required: ['issuerId', 'issuanceId'],
           properties: { issuerId: uuidSchema, issuanceId: uuidSchema },
+        },
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { operationId: uuidSchema },
         },
         response: {
           200: {
@@ -131,6 +137,7 @@ export function registerFileUploadRoutes(
         bearerCredential(request.headers.authorization),
         issuerId,
         issuanceId,
+        request.query.operationId,
       );
     },
   );
