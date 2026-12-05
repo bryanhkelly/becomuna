@@ -1908,16 +1908,12 @@ void test(
         );
         assert.equal(learner.response.status, 404);
       });
-      await test('REF-08 friendly site identity claim, resolution and scope', async () => {
+      await test('REF-08 friendly site identity and scope', async () => {
         const owner = await signIn('staff-a');
         assert.ok(owner?.credential);
         const siteId = 'f1000000-0000-4000-8000-000000000004';
-        const claimPath =
-          '/api/v1/organizations/' +
-          IDS.harbor +
-          '/sites/' +
-          siteId +
-          '/route-identity';
+        const orgPath = `/api/v1/organizations/${IDS.harbor}`;
+        const claimPath = `${orgPath}/sites/${siteId}/route-identity`;
         const slug = {
           organizationSlug: 'harbor-network',
           siteSlug: 'main-hall',
