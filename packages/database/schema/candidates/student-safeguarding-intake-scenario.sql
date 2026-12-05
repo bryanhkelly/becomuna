@@ -1,0 +1,93 @@
+-- Run only in a disposable database after student-safeguarding-intake.sql.
+-- Synthetic fixture asserts command behavior and rolls back all business rows.
+DO $scenario$
+DECLARE
+  op uuid; org uuid; scope_ref uuid;
+  pr uuid:=gen_random_uuid(); pv uuid:=gen_random_uuid(); off uuid:=gen_random_uuid(); ov uuid:=gen_random_uuid();
+  dep uuid:=gen_random_uuid(); cl uuid:=gen_random_uuid(); en uuid:=gen_random_uuid();
+  learner uuid:=gen_random_uuid(); guardian uuid:=gen_random_uuid(); teacher uuid:=gen_random_uuid(); responder uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
+  person uuid; acct uuid; gr uuid; sid uuid; sessions jsonb:='{}';
+  v_report uuid:=gen_random_uuid(); parent_report uuid:=gen_random_uuid(); teacher_report uuid:=gen_random_uuid();
+  v_case uuid:=gen_random_uuid(); v_access uuid:=gen_random_uuid(); v_event uuid:=gen_random_uuid();
+  at_time timestamptz:=now()-interval '1 minute';
+  teacher_role uuid; responder_role uuid; permission_id uuid;
+  read_count integer;
+BEGIN
+  BEGIN
+    SELECT o.id,o.operator_id INTO STRICT op,org FROM operations o WHERE o.status='active' ORDER BY o.id LIMIT 1;
+    SELECT e.id INTO STRICT scope_ref FROM entity_refs e WHERE e.operation_id=op AND e.kind='operation' LIMIT 1;
+    FOR person IN SELECT unnest(ARRAY[learner,guardian,teacher,responder,outsider]) LOOP
+      acct:=gen_random_uuid(); gr:=gen_random_uuid(); sid:=gen_random_uuid();
+      INSERT INTO persons(id,given_name,family_name,status) VALUES(person,'Synthetic','Care fixture','active');
+      INSERT INTO accounts(id,status) VALUES(acct,'active');
+      INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from) VALUES(gr,acct,person,'self',now()-interval '1 hour');
+      INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
+        VALUES(sid,acct,'synthetic-care-'||person::text,now()+interval '1 hour',person,gr,now()-interval '1 minute',now(),'password');
+      INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
+        VALUES(gen_random_uuid(),sid,acct,person,gr,'self','self',now()-interval '1 minute');
+      sessions:=sessions||jsonb_build_object(person::text,sid);
+    END LOOP;
+    INSERT INTO programs(id,publisher_id,title,status) VALUES(pr,org,'Synthetic care program','active');
+    INSERT INTO program_versions(id,program_id,revision,description,configuration,state,published_at) VALUES(pv,pr,1,'Synthetic','{}','published',at_time);
+    INSERT INTO offerings(id,program_id,title,status) VALUES(off,pr,'Synthetic offering','available');
+    INSERT INTO offering_versions(id,offering_id,program_version_id,revision,configuration,state,published_at) VALUES(ov,off,pv,1,'{}','published',at_time);
+    INSERT INTO deployments(id,operation_id,offering_version_id,name,state,starts_at) VALUES(dep,op,ov,'Synthetic deployment','active',at_time);
+    INSERT INTO operating_authorizations(id,operation_id,issuer_id,kind,valid_from,state,deployment_id) VALUES(gen_random_uuid(),op,org,'program',at_time,'approved',dep);
+    INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at) VALUES(cl,dep,'Synthetic care class','active','online_live',at_time);
+    INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES(en,learner,dep,'active',at_time);
+    INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
+      VALUES(gen_random_uuid(),cl,en,learner,'active','noncredit',at_time,dep,op);
+    INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+      VALUES(gen_random_uuid(),guardian,learner,'{"support":true}',responder,at_time);
+    SELECT id INTO STRICT teacher_role FROM roles WHERE code='teacher';
+    SELECT id INTO STRICT responder_role FROM roles WHERE code='registrar';
+    SELECT id INTO STRICT permission_id FROM permissions WHERE code='write_safeguarding';
+    INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),responder_role,permission_id) ON CONFLICT DO NOTHING;
+    INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+      VALUES(gen_random_uuid(),teacher,teacher_role,scope_ref,at_time),(gen_random_uuid(),responder,responder_role,scope_ref,at_time);
+    INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from) VALUES(gen_random_uuid(),cl,teacher,'teacher',at_time);
+
+    PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+    PERFORM set_config('becomuna.workspace_organization_id',org::text,true);
+    PERFORM set_config('becomuna.workspace_operation_ids',op::text,true);
+    PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+    IF becomuna_auth.submit_safeguarding_observation((sessions->>learner::text)::uuid,'synthetic-care-'||learner,v_report,op,learner,'self',NULL,NULL,at_time,'bullying','disclosed','Synthetic observation','Contacted designated staff')<>v_report
+    THEN RAISE EXCEPTION 'self receipt mismatch'; END IF;
+    PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>learner::text)::uuid,'synthetic-care-'||learner,v_report,op,learner,'self',NULL,NULL,at_time,'bullying','disclosed','Synthetic observation','Contacted designated staff');
+    BEGIN
+      PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>learner::text)::uuid,'synthetic-care-'||learner,v_report,op,learner,'self',NULL,NULL,at_time,'bullying','disclosed','Changed observation','Contacted designated staff');
+      RAISE EXCEPTION 'changed replay accepted';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    SELECT count(*) INTO read_count FROM becomuna_auth.my_safeguarding_receipt((sessions->>learner::text)::uuid,'synthetic-care-'||learner,v_report);
+    IF read_count<>1 THEN RAISE EXCEPTION 'own receipt missing'; END IF;
+    BEGIN
+      PERFORM becomuna_auth.safeguarding_intake_queue((sessions->>learner::text)::uuid,'synthetic-care-'||learner,op,50,NULL);
+      RAISE EXCEPTION 'learner accessed triage queue';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('becomuna.actor_person_id',outsider::text,true);
+    SELECT count(*) INTO read_count FROM becomuna_auth.my_safeguarding_receipt((sessions->>outsider::text)::uuid,'synthetic-care-'||outsider,v_report);
+    IF read_count<>0 THEN RAISE EXCEPTION 'unrelated receipt leaked'; END IF;
+    BEGIN
+      PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>outsider::text)::uuid,'synthetic-care-'||outsider,gen_random_uuid(),op,learner,'self',NULL,NULL,at_time,'bullying','reported','Synthetic','No action');
+      RAISE EXCEPTION 'unrelated subject accepted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('becomuna.actor_person_id',guardian::text,true);
+    PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>guardian::text)::uuid,'synthetic-care-'||guardian,parent_report,op,learner,'guardian',NULL,NULL,at_time,'bullying','reported','Synthetic guardian concern','Contacted staff');
+    UPDATE guardian_authorities SET revoked_at=now() WHERE guardian_id=guardian AND dependent_id=learner;
+    BEGIN
+      PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>guardian::text)::uuid,'synthetic-care-'||guardian,gen_random_uuid(),op,learner,'guardian',NULL,NULL,at_time,'bullying','reported','Synthetic','No action');
+      RAISE EXCEPTION 'revoked guardian accepted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('becomuna.actor_person_id',teacher::text,true);
+    PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>teacher::text)::uuid,'synthetic-care-'||teacher,teacher_report,op,learner,'class',cl,NULL,at_time,'bullying','observed','Synthetic teacher concern','Separated learners');
+    IF EXISTS(SELECT 1 FROM safeguarding_case_access a WHERE a.person_id IN (learner,guardian,teacher)) THEN RAISE EXCEPTION 'reporter acquired case access'; END IF;
+    PERFORM set_config('becomuna.actor_person_id',responder::text,true);
+    SELECT count(*) INTO read_count FROM becomuna_auth.safeguarding_intake_queue((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,50,NULL) q WHERE q.report_id IN (v_report,parent_report,teacher_report);
+    IF read_count<>3 THEN RAISE EXCEPTION 'triage queue missing reports'; END IF;
+    PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
+    PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
+    IF NOT EXISTS(SELECT 1 FROM safeguarding_reports r JOIN safeguarding_cases c ON c.id=r.case_id JOIN safeguarding_events e ON e.case_id=c.id WHERE r.id=v_report AND c.id=v_case AND c.case_owner_id=responder AND c.state='triaged' AND e.id=v_event) THEN RAISE EXCEPTION 'triage linkage missing'; END IF;
+    IF EXISTS(SELECT 1 FROM safeguarding_case_access a WHERE a.case_id=v_case AND a.person_id<>responder) THEN RAISE EXCEPTION 'case access leaked'; END IF;
+    RAISE EXCEPTION 'rollback successful fixture' USING ERRCODE='P7392';
+  EXCEPTION WHEN SQLSTATE 'P7392' THEN NULL; END;
+END $scenario$;
