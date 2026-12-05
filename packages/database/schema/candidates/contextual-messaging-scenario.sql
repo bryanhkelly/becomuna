@@ -85,6 +85,7 @@ VALUES('d3000000-0000-4000-8000-000000000041','d3000000-0000-4000-8000-000000000
 \ir internal-communications-foundation.sql
 \ir contextual-messaging.sql
 \ir class-discussions.sql
+\ir internal-inbox.sql
 
 DO $check$
 BEGIN
@@ -116,6 +117,7 @@ DECLARE f record;
  lock_event uuid:=gen_random_uuid(); moderation_event uuid:=gen_random_uuid();
  grp uuid:='d3000000-0000-4000-8000-000000000040';
  group_post uuid:=gen_random_uuid(); group_event uuid:=gen_random_uuid(); group_member uuid:=gen_random_uuid();
+ common_group_thread uuid; nested_reply uuid:=gen_random_uuid(); nested_event uuid:=gen_random_uuid();
 BEGIN
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
@@ -175,6 +177,32 @@ BEGIN
  THEN RAISE EXCEPTION 'shared group readback or moderation failed'; END IF;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ SELECT thread_id INTO common_group_thread FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) WHERE study_group_id=grp;
+ IF common_group_thread IS NULL THEN RAISE EXCEPTION 'shared group thread absent from unified inbox'; END IF;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) WHERE thread_id=common_group_thread AND unread_count=1)
+ OR EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) WHERE thread_id=thread)
+ THEN RAISE EXCEPTION 'common inbox scope or unread projection mismatch'; END IF;
+ PERFORM becomuna_auth.mark_internal_message_read(f.session_id,f.digest,common_group_thread,group_post);
+ PERFORM becomuna_auth.mark_internal_message_read(f.session_id,f.digest,common_group_thread,group_post);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,common_group_thread) WHERE message_id=group_post AND unread)
+ THEN RAISE EXCEPTION 'common read state mismatch'; END IF;
+ PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,common_group_thread,nested_reply,nested_event,'Threaded group response',group_post);
+ PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,common_group_thread,nested_reply,nested_event,'Threaded group response',group_post);
+ BEGIN
+  PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,common_group_thread,nested_reply,nested_event,'Threaded group response',NULL);
+  RAISE EXCEPTION 'changed reply replay accepted';
+ EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN
+  PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,common_group_thread,gen_random_uuid(),gen_random_uuid(),'Cross-thread response',first_message);
+  RAISE EXCEPTION 'cross-thread reply exposed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ PERFORM becomuna_auth.hide_internal_thread_message(f.session_id,f.digest,common_group_thread,nested_reply,gen_random_uuid(),'Threaded response moderation');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,common_group_thread) WHERE message_id=nested_reply AND hidden AND reply_to_id=group_post)
+ THEN RAISE EXCEPTION 'shared moderation or reply projection mismatch'; END IF;
  PERFORM becomuna_auth.hide_study_group_post(f.session_id,f.digest,cls,grp,group_post,gen_random_uuid(),'Unified moderation');
  PERFORM becomuna_auth.create_class_discussion(f.session_id,f.digest,cls,NULL,discussion,prompt,discussion_event,'Shared prompt','Explain your reasoning.');
  BEGIN
@@ -210,6 +238,9 @@ BEGIN
  WHERE t.study_group_id=grp AND m.id=group_post AND m.hidden_at IS NOT NULL)<>1
  OR EXISTS(SELECT 1 FROM study_group_posts p WHERE p.id=group_post)
  THEN RAISE EXCEPTION 'group writes did not use sole canonical storage'; END IF;
+ IF (SELECT count(*) FROM communication_messages m WHERE m.id=nested_reply AND m.thread_id=common_group_thread AND m.reply_to_id=group_post AND m.hidden_at IS NOT NULL)<>1
+ OR EXISTS(SELECT 1 FROM study_group_posts p WHERE p.id=nested_reply)
+ THEN RAISE EXCEPTION 'shared reply persistence mismatch'; END IF;
  UPDATE study_groups SET title='Renamed group',state='closed' WHERE id=grp;
  IF NOT EXISTS(SELECT 1 FROM communication_threads t WHERE t.study_group_id=grp
  AND t.subject='Renamed group' AND t.state='closed')
