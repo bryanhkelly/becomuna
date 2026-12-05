@@ -1,14 +1,18 @@
 import {
   Button,
   EmptyState,
+  Field,
+  Input,
   PageFrame,
   PageHeader,
   QueryState,
   RecordFacts,
+  Select,
+  Textarea,
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -44,6 +48,7 @@ export function FacilitatorSessionPage() {
 }
 
 function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
+  const formId = useId();
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -485,9 +490,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               description="The prompt is submitted as an explicit, accepted release. Learner responses remain a separate record type."
             >
               <div className="form-stack">
-                <label>
-                  Activity type
-                  <select
+                <Field label="Activity type" required>
+                  <Select
+                    id={formId + '-kind'}
+                    disabled={Boolean(pending)}
                     value={promptKind}
                     onChange={(event) =>
                       setPromptKind(
@@ -497,31 +503,34 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   >
                     <option value="reflection">Written response</option>
                     <option value="poll">Single-choice poll</option>
-                  </select>
-                </label>
-                <label>
-                  Prompt title
-                  <input
+                  </Select>
+                </Field>
+                <Field label="Prompt title" required>
+                  <Input
+                    id={formId + '-title'}
+                    disabled={Boolean(pending)}
                     value={promptTitle}
                     onChange={(event) => setPromptTitle(event.target.value)}
                   />
-                </label>
-                <label>
-                  Prompt
-                  <textarea
+                </Field>
+                <Field label="Prompt" required>
+                  <Textarea
+                    id={formId + '-body'}
+                    disabled={Boolean(pending)}
                     value={promptBody}
                     onChange={(event) => setPromptBody(event.target.value)}
                   />
-                </label>
+                </Field>
                 {promptKind === 'poll' && (
-                  <label>
-                    Options (2–8 unique choices, one per line)
-                    <textarea
+                  <Field label="Options (2–8 unique choices, one per line)" required>
+                    <Textarea
+                      id={formId + '-options'}
+                      disabled={Boolean(pending)}
                       value={pollOptions}
                       onChange={(event) => setPollOptions(event.target.value)}
                       rows={5}
                     />
-                  </label>
+                  </Field>
                 )}
                 <div>
                   <Button
@@ -658,7 +667,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                         Support and safety
                       </Link>
                       <div className="action-row">
-                        <select
+                        <Select
                           aria-label={`Attendance for ${participant.givenName} ${participant.familyName}`}
                           value={attendance[participant.id] || 'present'}
                           onChange={(event) =>
@@ -672,7 +681,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                           <option value="late">Late</option>
                           <option value="absent">Absent</option>
                           <option value="excused">Excused</option>
-                        </select>
+                        </Select>
                         <Button
                           type="button"
                           size="sm"
