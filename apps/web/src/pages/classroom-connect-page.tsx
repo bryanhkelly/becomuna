@@ -15,112 +15,250 @@ import {
   isClassroomId,
   parseClassroomCode,
 } from '../lib/classroom-code.js';
+import {
+  type ClassroomState,
+  useClassroomState,
+} from '../lib/classroom-state.js';
 
 type PairingAttempt = {
-  code: string;
-  deviceId: string;
-  runId: string;
-  participantId: string;
+  identity: string;
   connectionId: string;
   clientId: string;
 };
 
+function LearnerActivity({
+  activity,
+  participantId,
+  enabled,
+  onAccepted,
+}: {
+  activity: ClassroomState['activities'][number];
+  participantId: string;
+  enabled: boolean;
+  onAccepted: () => void;
+}) {
+  const { context } = useApiContext();
+  const { headers } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const [answer, setAnswer] = useState('');
+  const [attempt, setAttempt] = useState<{
+    responseId: string;
+    submissionId: string;
+    answer: string;
+  }>();
+  const [accepted, setAccepted] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit() {
+    if (!enabled || pending || accepted || activity.responseId) return;
+    const text = answer.trim();
+    if (!text) return;
+    const next = attempt ?? {
+      responseId: requestId(),
+      submissionId: requestId(),
+      answer: text,
+    };
+    setAttempt(next);
+    setPending(true);
+    setError('');
+    try {
+      unwrap(
+        await client.POST('/api/v1/activity-releases/{releaseId}/responses', {
+          headers,
+          params: { path: { releaseId: activity.id } },
+          body: {
+            participantId,
+            responseId: next.responseId,
+            submissionId: next.submissionId,
+            response: { answer: next.answer },
+            assisted: false,
+          },
+        }),
+      );
+      setAccepted(true);
+      onAccepted();
+    } catch {
+      setError('Response not confirmed. Retry the same response while open.');
+      onAccepted();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <WorkspacePanel title={activity.title}>
+      <p style={{ whiteSpace: 'pre-wrap' }}>{activity.body}</p>
+      {activity.responseId || accepted ? (
+        <WorkspaceNotice tone="success">Response recorded.</WorkspaceNotice>
+      ) : activity.closedAt ? (
+        <WorkspaceNotice tone="info">This activity has closed.</WorkspaceNotice>
+      ) : (
+        <form
+          className="form-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          <label>
+            Your response
+            <textarea
+              maxLength={4000}
+              value={answer}
+              readOnly={Boolean(attempt) || !enabled}
+              onChange={(event) => setAnswer(event.target.value)}
+            />
+          </label>
+          <div>
+            <Button
+              type="submit"
+              loading={pending}
+              disabled={!enabled || pending || !answer.trim()}
+            >
+              {attempt ? 'Retry response' : 'Submit response'}
+            </Button>
+          </div>
+        </form>
+      )}
+      {error && !activity.responseId && (
+        <WorkspaceNotice tone="danger" announcement="assertive">
+          {error}
+        </WorkspaceNotice>
+      )}
+    </WorkspacePanel>
+  );
+}
+
 export function ClassroomConnectPage() {
   const { context } = useApiContext();
-  const { session, headers } = useSession();
+  const { headers } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const location = useLocation();
   const navigate = useNavigate();
   const [code, setCode] = useState(() =>
     classroomCodeFromFragment(location.hash),
   );
+  const [mode, setMode] = useState<'personal' | 'registered'>('personal');
   const [device, setDevice] = useState('');
+  const [site, setSite] = useState('');
+  const [category, setCategory] = useState('');
   const [attempt, setAttempt] = useState<PairingAttempt>();
-  const [receipt, setReceipt] = useState<{
-    connectionId: string;
-    runId: string;
-  }>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const parsed = parseClassroomCode(code);
+  const remembered = new URLSearchParams(location.search).get('run');
+  const runId =
+    parsed?.runId ??
+    (remembered && isClassroomId(remembered) ? remembered : undefined);
+  const classroom = useClassroomState(runId);
+  const state = classroom.data?.role === 'learner' ? classroom.data : null;
+  const sites = state?.sites.filter(
+    (item) => item.personalAllowed && item.allowedCategories.length > 0,
+  );
+  const selectedSite =
+    sites?.find((item) => item.id === site) ??
+    (sites?.length === 1 ? sites[0] : undefined);
+  const selectedCategory = selectedSite?.allowedCategories.includes(category)
+    ? category
+    : selectedSite?.allowedCategories.length === 1
+      ? selectedSite.allowedCategories[0]
+      : undefined;
+  const connected = Boolean(state?.connectionId && state.state === 'running');
+  const ready =
+    Boolean(parsed && state?.participantId && state.state === 'running') &&
+    parsed?.occurrenceId === state?.occurrenceId &&
+    !connected &&
+    !classroom.error &&
+    (mode === 'registered'
+      ? isClassroomId(device.trim())
+      : Boolean(selectedSite && selectedCategory));
 
   useEffect(() => {
     if (!location.hash) return;
     const incoming = classroomCodeFromFragment(location.hash);
     if (incoming) setCode(incoming);
-    void navigate(location.pathname + location.search, { replace: true });
-  }, [location.hash, location.pathname, location.search, navigate]);
+    const run = parseClassroomCode(incoming)?.runId;
+    void navigate(
+      run ? `${location.pathname}?run=${run}` : location.pathname,
+      { replace: true },
+    );
+  }, [location.hash, location.pathname, navigate]);
 
   async function connect() {
-    if (!parsed || !isClassroomId(device.trim()) || !session || pending) return;
+    if (!ready || !parsed || !state?.participantId || pending) return;
     setPending(true);
     setError('');
     setNotice('');
+    const identity = [
+      code.trim(),
+      state.participantId,
+      mode,
+      mode === 'registered' ? device.trim() : selectedSite?.id,
+      mode === 'personal' ? selectedCategory : '',
+    ].join(':');
+    const next =
+      attempt?.identity === identity
+        ? attempt
+        : {
+            identity,
+            connectionId: requestId(),
+            clientId: requestId(),
+          };
+    setAttempt(next);
     try {
-      const participantPage = unwrap(
-        await client.GET('/api/v1/class-sessions/{occurrenceId}/participants', {
-          headers,
-          params: {
-            path: { occurrenceId: parsed.occurrenceId },
-            query: { limit: 100 },
-          },
-        }),
-      );
-      const own = participantPage.items.filter(
-        (item) => item.personId === session.actor.personId,
-      );
-      if (own.length !== 1 || participantPage.nextCursor) {
-        setError(
-          'Your unique session participation could not be verified. Ask the facilitator to check your enrollment and workspace.',
+      const common = {
+        participantId: state.participantId,
+        connectionId: next.connectionId,
+        clientId: next.clientId,
+        pairingToken: parsed.pairingToken,
+      };
+      if (mode === 'personal' && selectedSite && selectedCategory) {
+        unwrap(
+          await client.POST(
+            '/api/v1/class-runs/{runId}/personal-device-connections',
+            {
+              headers,
+              params: { path: { runId: parsed.runId } },
+              body: {
+                ...common,
+                siteId: selectedSite.id,
+                category: selectedCategory,
+              },
+            },
+          ),
         );
+      } else if (mode === 'registered') {
+        unwrap(
+          await client.POST('/api/v1/class-runs/{runId}/device-connections', {
+            headers,
+            params: { path: { runId: parsed.runId } },
+            body: { ...common, deviceId: device.trim() },
+          }),
+        );
+      } else {
         return;
       }
-      const participantId = own[0]!.id;
-      const same =
-        attempt?.code === code.trim() &&
-        attempt.deviceId === device.trim() &&
-        attempt.participantId === participantId;
-      const next =
-        same && attempt
-          ? attempt
-          : {
-              code: code.trim(),
-              deviceId: device.trim(),
-              runId: parsed.runId,
-              participantId,
-              connectionId: requestId(),
-              clientId: requestId(),
-            };
-      setAttempt(next);
-      const result = unwrap(
-        await client.POST('/api/v1/class-runs/{runId}/device-connections', {
-          headers,
-          params: { path: { runId: next.runId } },
-          body: {
-            participantId: next.participantId,
-            connectionId: next.connectionId,
-            clientId: next.clientId,
-            deviceId: next.deviceId,
-            pairingToken: parsed.pairingToken,
-          },
-        }),
-      );
-      setReceipt({ connectionId: result.connectionId, runId: result.runId });
+      await navigate(`${location.pathname}?run=${parsed.runId}`, {
+        replace: true,
+      });
       setCode('');
       setAttempt(undefined);
-      setNotice('The server accepted your device connection.');
+      setNotice('Device connection accepted. Checking classroom state.');
+      await classroom.refetch();
     } catch {
       setError(
-        'Connection was not confirmed. Retry the same code and registered device, or ask the facilitator to check the pairing window and your workspace.',
+        'Connection was not confirmed. Check the pairing code, device policy and current workspace, then retry.',
       );
+      await classroom.refetch();
     } finally {
       setPending(false);
     }
   }
 
   async function disconnect() {
-    if (!receipt || pending) return;
+    if (!state?.connectionId || pending) return;
     setPending(true);
     setError('');
     try {
@@ -129,16 +267,17 @@ export function ClassroomConnectPage() {
           '/api/v1/session-device-connections/{connectionId}/disconnect',
           {
             headers,
-            params: { path: { connectionId: receipt.connectionId } },
+            params: { path: { connectionId: state.connectionId } },
           },
         ),
       );
-      setReceipt(undefined);
+      setCode('');
+      setAttempt(undefined);
       setNotice('The server accepted your disconnect request.');
+      await classroom.refetch();
     } catch {
-      setError(
-        'Disconnect could not be confirmed. Retry or ask the facilitator to close the run.',
-      );
+      setError('Disconnect could not be confirmed. Retry or ask the facilitator.');
+      await classroom.refetch();
     } finally {
       setPending(false);
     }
@@ -149,22 +288,28 @@ export function ClassroomConnectPage() {
       <PageHeader
         eyebrow="Learner workspace"
         title="Classroom Connect"
-        subtitle="Join an existing facilitator-led session using an authorized registered device."
+        subtitle="Join a facilitator-led classroom and participate on your own device."
         actions={
           <Button asChild variant="secondary">
             <Link to="/learning">My Learning</Link>
           </Button>
         }
       />
-      <WorkspacePanel
-        title={receipt ? 'Connection receipt' : 'Join a classroom'}
-      >
-        {receipt ? (
+      <WorkspacePanel title="Classroom connection">
+        {runId && !state && classroom.loading && <p>Checking classroom…</p>}
+        {classroom.error && (
+          <WorkspaceNotice tone="attention">
+            Classroom state could not be verified. Check your account or
+            organization. The application will retry.
+          </WorkspaceNotice>
+        )}
+        {state?.state === 'ended' || state?.state === 'cancelled' ? (
+          <WorkspaceNotice tone="info">This session has ended.</WorkspaceNotice>
+        ) : connected ? (
           <div className="form-stack">
-            <p>
-              The pairing command was accepted. This receipt does not establish
-              current connectivity, attendance, or completion.
-            </p>
+            <WorkspaceNotice tone="success">
+              Your classroom connection is recorded by the server.
+            </WorkspaceNotice>
             <Button
               type="button"
               variant="secondary"
@@ -172,7 +317,7 @@ export function ClassroomConnectPage() {
               disabled={pending}
               onClick={() => void disconnect()}
             >
-              Disconnect device
+              Leave classroom
             </Button>
           </div>
         ) : (
@@ -186,7 +331,6 @@ export function ClassroomConnectPage() {
             <label>
               Classroom join code
               <input
-                type="text"
                 value={code}
                 autoComplete="off"
                 spellCheck={false}
@@ -195,28 +339,79 @@ export function ClassroomConnectPage() {
               />
             </label>
             <label>
-              Registered device ID
-              <input
-                type="text"
-                value={device}
-                autoComplete="off"
-                spellCheck={false}
+              Device type
+              <select
+                value={mode}
                 disabled={pending}
-                onChange={(event) => setDevice(event.target.value)}
-              />
-            </label>
-            <p>
-              Open the classroom join link or enter the code provided by your
-              facilitator. Use your own signed-in learner account and an
-              approved registered device in the Class's organization.
-            </p>
-            <div>
-              <Button
-                type="submit"
-                loading={pending}
-                disabled={pending || !parsed || !isClassroomId(device.trim())}
+                onChange={(event) =>
+                  setMode(
+                    event.target.value === 'registered'
+                      ? 'registered'
+                      : 'personal',
+                  )
+                }
               >
-                Connect device
+                <option value="personal">My own device</option>
+                <option value="registered">Site-registered device</option>
+              </select>
+            </label>
+            {mode === 'personal' ? (
+              <>
+                <label>
+                  Learning location
+                  <select
+                    value={selectedSite?.id ?? ''}
+                    disabled={pending}
+                    onChange={(event) => {
+                      setSite(event.target.value);
+                      setCategory('');
+                    }}
+                  >
+                    <option value="">Choose a location</option>
+                    {sites?.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Personal device
+                  <select
+                    value={selectedCategory ?? ''}
+                    disabled={pending || !selectedSite}
+                    onChange={(event) => setCategory(event.target.value)}
+                  >
+                    <option value="">Choose a device</option>
+                    {selectedSite?.allowedCategories.map((item) => (
+                      <option key={item} value={item}>
+                        {item}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {state && !sites?.length && (
+                  <WorkspaceNotice tone="attention">
+                    Personal devices are not authorized by the current room
+                    policy. Ask your facilitator for a registered device.
+                  </WorkspaceNotice>
+                )}
+              </>
+            ) : (
+              <label>
+                Registered device ID
+                <input
+                  value={device}
+                  autoComplete="off"
+                  spellCheck={false}
+                  disabled={pending}
+                  onChange={(event) => setDevice(event.target.value)}
+                />
+              </label>
+            )}
+            <div>
+              <Button type="submit" loading={pending} disabled={!ready || pending}>
+                Join classroom
               </Button>
             </div>
           </form>
@@ -228,10 +423,22 @@ export function ClassroomConnectPage() {
           {error}
         </WorkspaceNotice>
       )}
+      {state?.participantId && (
+        <div className="page-stack">
+          {state.activities.map((activity) => (
+            <LearnerActivity
+              key={activity.id}
+              activity={activity}
+              participantId={state.participantId!}
+              enabled={connected && !activity.closedAt && !classroom.error}
+              onAccepted={() => void classroom.refetch()}
+            />
+          ))}
+        </div>
+      )}
       <WorkspaceNotice tone="info">
-        Pairing is not enrollment or attendance. Live activities and reconnect
-        status are not yet available in this companion; use My Learning for your
-        existing learning records.
+        Device pairing is not attendance or enrollment. Activity receipts and
+        connection status refresh from the server while this page is open.
       </WorkspaceNotice>
     </PageFrame>
   );
