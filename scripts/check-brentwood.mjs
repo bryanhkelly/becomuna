@@ -1,3 +1,6 @@
+import console from 'node:console';
+import process from 'node:process';
+import { URL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
