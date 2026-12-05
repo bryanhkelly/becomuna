@@ -299,7 +299,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       );
       setRunId(result.runId);
       setNotice(`Instructional run ${result.runId} was opened by the server.`);
-      await sessions.refetch();
+      await Promise.all([sessions.refetch(), verification.refetch(), attendanceHistory.refetch()]);
     } catch (cause) {
       setError(messageOf(cause, 'The instructional run could not be opened.'));
     } finally {
@@ -338,7 +338,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setNotice(
         `Instructional run ${result.runId} was finished by the server.`,
       );
-      await sessions.refetch();
+      await Promise.all([sessions.refetch(), verification.refetch(), attendanceHistory.refetch()]);
     } catch (cause) {
       setError(
         messageOf(cause, 'The instructional run could not be finished.'),
