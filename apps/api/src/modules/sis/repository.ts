@@ -685,3 +685,94 @@ export function attendanceReceipt(
     [sessionId, digest, attendanceId],
   );
 }
+
+export interface NoticeDayRow extends QueryResultRow {
+  enrollment_id: string;
+  operation_id: string;
+  operation_name: string;
+  program_name: string;
+  attendance_date: string;
+  occurrence_ids: string[];
+}
+
+export function noticeDays(sql: Sql, learnerId: string, from: string, to: string) {
+  return sql.query<NoticeDayRow>(
+    `SELECT enrollment_id, operation_id, operation_name, program_name,
+       attendance_date::text, occurrence_ids
+     FROM becomuna_auth.personal_attendance_notice_days($1,$2,$3)`,
+    [learnerId, from, to],
+  );
+}
+
+export interface AbsenceNoticeRow extends QueryResultRow {
+  notice_id: string;
+  enrollment_id: string;
+  learner_id: string;
+  operation_id: string;
+  program_name: string;
+  attendance_date: string;
+  reported_by: string;
+  reason: string;
+  state: string;
+  resolved_by: string | null;
+  resolved_at: Date | null;
+  created_at: Date;
+}
+
+export function absenceNotices(sql: Sql, learnerId: string | null, operationId: string | null, limit: number, after: string | null) {
+  return sql.query<AbsenceNoticeRow>(
+    `SELECT notice_id, enrollment_id, learner_id, operation_id, program_name,
+       attendance_date::text, reported_by, reason, state, resolved_by, resolved_at, created_at
+     FROM becomuna_auth.list_attendance_absence_notices($1,$2,$3,$4)`,
+    [learnerId, operationId, limit, after],
+  );
+}
+
+export function submitAbsenceNotice(sql: Sql, input: {
+  sessionId: string;
+  digest: string;
+  noticeId: string;
+  enrollmentId: string;
+  date: string;
+  reason: string;
+}) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.submit_attendance_absence_notice($1,$2,$3,$4,$5,$6) AS id',
+    [input.sessionId, input.digest, input.noticeId, input.enrollmentId, input.date, input.reason],
+  );
+}
+
+export function resolveAbsenceNotice(sql: Sql, input: {
+  sessionId: string;
+  digest: string;
+  noticeId: string;
+  resolutionId: string;
+  state: 'acknowledged' | 'withdrawn';
+  operationId: string | null;
+}) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.resolve_attendance_absence_notice($1,$2,$3,$4,$5,$6) AS id',
+    [input.sessionId, input.digest, input.noticeId, input.resolutionId, input.state, input.operationId],
+  );
+}
+
+export interface AttendanceSummaryRow extends QueryResultRow {
+  attendance_date: string;
+  expected: string;
+  marked: string;
+  unmarked: string;
+  present: string;
+  late: string;
+  partial: string;
+  absent: string;
+  excused: string;
+}
+
+export function attendancePeriodSummary(sql: Sql, operationId: string, from: string, to: string) {
+  return sql.query<AttendanceSummaryRow>(
+    `SELECT attendance_date::text, expected::text, marked::text, unmarked::text,
+       present::text, late::text, partial::text, absent::text, excused::text
+     FROM becomuna_auth.attendance_period_summary($1,$2,$3)`,
+    [operationId, from, to],
+  );
+}
