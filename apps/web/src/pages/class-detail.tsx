@@ -21,10 +21,7 @@ export function ClassDetailPage() {
   const { context, configured } = useApiContext();
   const api = createApi(context);
   const meetingScheduleRequests = useRef(
-    new Map<
-      string,
-      { occurrenceId: string; eventId: string }
-    >(),
+    new Map<string, { occurrenceId: string; eventId: string }>(),
   );
   const query = useApiQuery(
     `class:${classId}:${context.operationId}:${context.organizationId}`,
@@ -499,7 +496,9 @@ export function ClassDetailPage() {
                       occurrenceId: requestId(),
                       eventId: requestId(),
                     };
-                    if (!previous) meetingScheduleRequests.current.set(key, ids);
+                    if (!previous) {
+                      meetingScheduleRequests.current.set(key, ids);
+                    }
                     const meetingUrl = formText(values['meetingUrl']).trim();
                     if (meetingUrl) requireSupportedMeetingUrl(meetingUrl);
                     const session = unwrap(
@@ -582,12 +581,9 @@ export function ClassDetailPage() {
                   }}
                   renderResult={(result) => (
                     <p>
-                      {
-                        (result as { meetingAttached?: boolean })
-                          .meetingAttached
-                          ? 'Class Session scheduled and external meeting attached.'
-                          : 'Class Session scheduled without an external meeting.'
-                      }
+                      {(result as { meetingAttached?: boolean }).meetingAttached
+                        ? 'Class Session scheduled and external meeting attached.'
+                        : 'Class Session scheduled without an external meeting.'}
                     </p>
                   )}
                   onSuccess={query.refresh}

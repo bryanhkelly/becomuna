@@ -23,7 +23,10 @@ void test('meeting launch rejects insecure or credential-bearing URLs', () => {
 
 void test('meeting navigation permits only recognized conferencing hosts', () => {
   assert.equal(
-    safeMeetingUrl('https://teams.microsoft.com/l/meetup-join/abc/0?context=secret', 'teams'),
+    safeMeetingUrl(
+      'https://teams.microsoft.com/l/meetup-join/abc/0?context=secret',
+      'teams',
+    ),
     'https://teams.microsoft.com/l/meetup-join/abc/0?context=secret',
   );
   assert.equal(

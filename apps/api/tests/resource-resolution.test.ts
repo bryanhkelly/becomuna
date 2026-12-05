@@ -73,6 +73,9 @@ void test('recognizes Zoom personal meeting links without exposing join secrets'
   const meeting = resolveResourceUrl(url);
   assert.equal(meeting.descriptor.provider, 'zoom');
   assert.equal(meeting.descriptor.kind, 'meeting');
-  assert.equal(meeting.descriptor.canonicalUrl, 'https://church.zoom.us/my/training.room');
+  assert.equal(
+    meeting.descriptor.canonicalUrl,
+    'https://church.zoom.us/my/training.room',
+  );
   assert.ok(!JSON.stringify(meeting.descriptor).includes('private'));
 });
