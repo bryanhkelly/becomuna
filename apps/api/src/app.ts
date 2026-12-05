@@ -108,6 +108,7 @@ export async function createApp(
           runtimeRole: config.RUNTIME_ROLE,
           appRole: config.APP_ROLE,
           poolMax: config.DB_POOL_MAX,
+          allowOidcReadiness: identityConfigured(config),
           ...(config.DATABASE_NAME
             ? { databaseName: config.DATABASE_NAME }
             : {}),

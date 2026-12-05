@@ -192,6 +192,10 @@ function resetDatabase(): void {
      GRANT CONNECT ON DATABASE ${DATABASE} TO becomuna_api_runtime;`;
   psql(DATABASE, runtimeSql);
   psql(DATABASE, '', seed);
+  const nativeSeed = fileURLToPath(
+    new URL('./fixtures/native_access_candidate.sql', import.meta.url),
+  );
+  psql(DATABASE, '', nativeSeed);
 }
 
 async function listen(server: Server): Promise<number> {
