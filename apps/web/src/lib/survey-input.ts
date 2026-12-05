@@ -30,3 +30,24 @@ export function surveyConfiguration(values: Record<string, unknown>) {
   }
   throw new Error('Select a question type.');
 }
+
+export function surveyPredicate(kind: string, input: string) {
+  let value: string | number | boolean;
+  if (kind === 'string') {
+    if (!input.trim()) throw new Error('Enter the exact answer.');
+    value = input;
+  } else if (kind === 'number') {
+    if (!input.trim() || !Number.isFinite(Number(input))) {
+      throw new Error('Enter a finite number.');
+    }
+    value = Number(input);
+  } else if (kind === 'boolean') {
+    if (input !== 'true' && input !== 'false') {
+      throw new Error('Enter true or false.');
+    }
+    value = input === 'true';
+  } else {
+    throw new Error('Select an answer value type.');
+  }
+  return { op: 'equals' as const, value };
+}

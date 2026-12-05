@@ -15,7 +15,7 @@ import {
 import { apiHeaders, createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSession } from '../lib/session.js';
-import { surveyConfiguration } from '../lib/survey-input.js';
+import { surveyConfiguration, surveyPredicate } from '../lib/survey-input.js';
 
 const confirmation: OperationField = {
   name: 'confirmed',
@@ -62,7 +62,9 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
   const [publishedId, setPublishedId] = useState('');
   const [campaignId, setCampaignId] = useState('');
   const [openCampaignId, setOpenCampaignId] = useState('');
-  const [questionIds, setQuestionIds] = useState<string[]>([]);
+  const [questions, setQuestions] = useState<
+    { id: string; versionId: string; position: number; prompt: string }[]
+  >([]);
   const [draftIds, setDraftIds] = useState(() => ({
     surveyId: crypto.randomUUID(),
     versionId: crypto.randomUUID(),
@@ -134,7 +136,7 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
               }),
             );
             setVersionId(record.versionId);
-            setQuestionIds([]);
+            setQuestions([]);
             setPublishedId('');
             setDraftIds({
               surveyId: crypto.randomUUID(),
@@ -193,15 +195,98 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
                 },
               }),
             );
-            setQuestionIds((current) => [...current, record.questionId]);
+            setQuestions((current) => [
+              ...current.filter((item) => item.id !== record.questionId),
+              {
+                id: record.questionId,
+                versionId: formText(values['versionId']).trim(),
+                position,
+                prompt: formText(values['prompt']).trim(),
+              },
+            ]);
             return record;
           }}
         />
-        {questionIds.length ? (
+        {questions.length ? (
           <ul aria-label="Question receipts">
-            {questionIds.map((id) => <li key={id}>{id}</li>)}
+            {questions.map((item) => (
+              <li key={item.id}>
+                {item.position}. {item.prompt} — {item.id}
+              </li>
+            ))}
           </ul>
         ) : null}
+      </WorkspacePanel>
+      <WorkspacePanel
+        title="Add conditional branch"
+        description="An exact answer can skip forward to a later question in the same draft. The server verifies the question order and publication rules."
+      >
+        <OperationForm
+          key={versionId}
+          fields={[
+            versionField,
+            {
+              name: 'sourceId',
+              label: 'Source question reference',
+              required: true,
+            },
+            {
+              name: 'targetId',
+              label: 'Later question reference',
+              required: true,
+            },
+            {
+              name: 'valueKind',
+              label: 'Answer value type',
+              type: 'select',
+              initialValue: 'string',
+              options: [
+                { value: 'string', label: 'Text or choice' },
+                { value: 'number', label: 'Number or rating' },
+                { value: 'boolean', label: 'Yes / no' },
+              ],
+            },
+            {
+              name: 'value',
+              label: 'Exact answer (true / false for yes / no)',
+              required: true,
+            },
+          ]}
+          submitLabel="Add branch"
+          onSubmit={async (values) => {
+            const version = formText(values['versionId']).trim();
+            const sourceId = formText(values['sourceId']).trim();
+            const targetId = formText(values['targetId']).trim();
+            const source = questions.find((item) => item.id === sourceId);
+            const target = questions.find((item) => item.id === targetId);
+            if (
+              sourceId === targetId ||
+              (source && source.versionId !== version) ||
+              (target && target.versionId !== version) ||
+              (source && target && source.position >= target.position)
+            ) {
+              throw new Error('Choose a later question in the same version.');
+            }
+            return unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/branches',
+                {
+                  headers,
+                  params: { path: { organizationId, versionId: version } },
+                  body: {
+                    id: formText(values['idempotencyKey']),
+                    sourceId,
+                    targetId,
+                    predicate: surveyPredicate(
+                      formText(values['valueKind']),
+                      formText(values['value']),
+                    ),
+                  },
+                },
+              ),
+            );
+          }}
+        />
       </WorkspacePanel>
       <WorkspacePanel title="Publish survey version">
         <OperationForm
