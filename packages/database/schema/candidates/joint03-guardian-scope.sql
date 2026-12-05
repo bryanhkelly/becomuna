@@ -42,6 +42,8 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'organization access denied' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  -- Serialize identical authority IDs before checking the replay payload.
+  PERFORM pg_advisory_xact_lock(hashtextextended('guardian-authority:' || p_authority::text, 0));
   SELECT * INTO existing FROM guardian_authorities WHERE id = p_authority;
   IF FOUND THEN
     IF existing.guardian_id IS DISTINCT FROM p_guardian
