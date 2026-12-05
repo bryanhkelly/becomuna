@@ -8,6 +8,7 @@ BEGIN
   END IF;
 END $guard$;
 \ir attendance-registrar-read.sql
+\ir attendance-excuse-workflow.sql
 
 DO $attendance$
 DECLARE
@@ -41,6 +42,17 @@ DECLARE
   session_learner uuid;
   session_operation uuid;
   session_org uuid;
+  person_key uuid;
+  account_key uuid;
+  self_key uuid;
+  session_key uuid;
+  personal_sessions jsonb:='{}';
+  excuse_absence uuid:=gen_random_uuid();
+  excuse_request uuid:=gen_random_uuid();
+  excuse_review uuid:=gen_random_uuid();
+  excuse_correction uuid:=gen_random_uuid();
+  denied_request uuid:=gen_random_uuid();
+  denied_review uuid:=gen_random_uuid();
 BEGIN
   SELECT id INTO STRICT scope_ref FROM entity_refs
   WHERE kind='operation' AND operation_id=op ORDER BY id LIMIT 1;
@@ -71,7 +83,7 @@ BEGIN
   INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
     VALUES(grant_id,acct,registrar,'self',now()-interval '1 hour');
   INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
-    VALUES(sess,acct,'synthetic-attendance-regression',now()+interval '1 hour',registrar,grant_id,now()-interval '1 minute',now(),'password');
+    VALUES(sess,acct,('synthetic-attendance-regression-'||registrar::text),now()+interval '1 hour',registrar,grant_id,now()-interval '1 minute',now(),'password');
   INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
     VALUES(gen_random_uuid(),sess,acct,registrar,grant_id,'self','self',now()-interval '1 minute');
   INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from) VALUES
@@ -86,16 +98,16 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM becomuna_auth.daily_attendance_recording_roster(op,day,100,NULL) r
       WHERE r.enrollment_id=en AND r.attendance_id IS NULL AND cardinality(r.presence_ids)=0)
   THEN RAISE EXCEPTION 'unmarked roster row missing or inferred absent'; END IF;
-  PERFORM becomuna_auth.record_daily_attendance_decision(sess,'synthetic-attendance-regression',
+  PERFORM becomuna_auth.record_daily_attendance_decision(sess,('synthetic-attendance-regression-'||registrar::text),
     first_id,en,day,'absent',NULL,ARRAY[]::uuid[]);
-  PERFORM becomuna_auth.record_daily_attendance_decision(sess,'synthetic-attendance-regression',
+  PERFORM becomuna_auth.record_daily_attendance_decision(sess,('synthetic-attendance-regression-'||registrar::text),
     correction_id,en,day,'excused',first_id,ARRAY[]::uuid[]);
-  PERFORM becomuna_auth.record_daily_attendance_decision(sess,'synthetic-attendance-regression',
+  PERFORM becomuna_auth.record_daily_attendance_decision(sess,('synthetic-attendance-regression-'||registrar::text),
     correction_id,en,day,'excused',first_id,ARRAY[]::uuid[]);
-  PERFORM becomuna_auth.record_daily_attendance_decision(sess,'synthetic-attendance-regression',
+  PERFORM becomuna_auth.record_daily_attendance_decision(sess,('synthetic-attendance-regression-'||registrar::text),
     other_id,other_en,day,'absent',NULL,ARRAY[]::uuid[]);
   BEGIN
-    PERFORM becomuna_auth.record_daily_attendance_decision(sess,'synthetic-attendance-regression',
+    PERFORM becomuna_auth.record_daily_attendance_decision(sess,('synthetic-attendance-regression-'||registrar::text),
       candidate_id,en,day,'absent',first_id,ARRAY[]::uuid[]);
     RAISE EXCEPTION 'stale correction accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
@@ -158,6 +170,79 @@ BEGIN
     OR NOT EXISTS(SELECT 1 FROM daily_attendance WHERE id=correction_id AND is_current AND supersedes_id=first_id)
     OR EXISTS(SELECT 1 FROM daily_attendance WHERE id IN (first_id,candidate_id) AND is_current)
   THEN RAISE EXCEPTION 'independent correction persistence failed'; END IF;
+  -- Exercise the same authenticated commands used by guardian and staff APIs.
+  FOREACH person_key IN ARRAY ARRAY[guardian,sibling,denied_guardian] LOOP
+    account_key:=gen_random_uuid(); self_key:=gen_random_uuid(); session_key:=gen_random_uuid();
+    INSERT INTO accounts(id,status) VALUES(account_key,'active');
+    INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+      VALUES(self_key,account_key,person_key,'self',now()-interval '1 hour');
+    INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
+      VALUES(session_key,account_key,'synthetic-attendance-'||person_key::text,now()+interval '1 hour',person_key,self_key,now()-interval '1 minute',now(),'password');
+    INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
+      VALUES(gen_random_uuid(),session_key,account_key,person_key,self_key,'self','self',now()-interval '1 minute');
+    personal_sessions:=personal_sessions||jsonb_build_object(person_key::text,session_key);
+  END LOOP;
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',registrar::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',org::text,true);
+  PERFORM set_config('becomuna.workspace_operation_ids',op::text,true);
+  PERFORM becomuna_auth.record_daily_attendance_decision(sess,('synthetic-attendance-regression-'||registrar::text),
+    excuse_absence,en,day-1,'absent',NULL,ARRAY[]::uuid[]);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
+  PERFORM set_config('becomuna.workspace_operation_ids','',true);
+  PERFORM set_config('becomuna.actor_person_id',denied_guardian::text,true);
+  BEGIN
+    PERFORM becomuna_auth.submit_attendance_excuse((personal_sessions->>denied_guardian::text)::uuid,
+      'synthetic-attendance-'||denied_guardian::text,gen_random_uuid(),excuse_absence,'Not authorized');
+    RAISE EXCEPTION 'conference-only guardian submitted excuse';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',guardian::text,true);
+  PERFORM becomuna_auth.submit_attendance_excuse((personal_sessions->>guardian::text)::uuid,
+    'synthetic-attendance-'||guardian::text,excuse_request,excuse_absence,'Family absence');
+  PERFORM becomuna_auth.submit_attendance_excuse((personal_sessions->>guardian::text)::uuid,
+    'synthetic-attendance-'||guardian::text,excuse_request,excuse_absence,'Family absence');
+  BEGIN
+    PERFORM becomuna_auth.submit_attendance_excuse((personal_sessions->>guardian::text)::uuid,
+      'synthetic-attendance-'||guardian::text,excuse_request,excuse_absence,'Changed reason');
+    RAISE EXCEPTION 'changed excuse replay accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_attendance_excuse_requests(learner,NULL,100,NULL) x
+      WHERE x.request_id=excuse_request AND x.reviewable AND x.review_decision='pending')
+  THEN RAISE EXCEPTION 'guardian request readback failed'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',sibling::text,true);
+  PERFORM becomuna_auth.submit_attendance_excuse((personal_sessions->>sibling::text)::uuid,
+    'synthetic-attendance-'||sibling::text,denied_request,other_id,'Learner request');
+  IF EXISTS(SELECT 1 FROM becomuna_auth.list_attendance_excuse_requests(learner,NULL,100,NULL))
+  THEN RAISE EXCEPTION 'unrelated learner received excuse narrative'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',registrar::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',org::text,true);
+  PERFORM set_config('becomuna.workspace_operation_ids',op::text,true);
+  BEGIN
+    PERFORM becomuna_auth.review_attendance_excuse(sess,('synthetic-attendance-regression-'||registrar::text),
+      excuse_request,excuse_review,gen_random_uuid(),'approved','Verified',excuse_correction);
+    RAISE EXCEPTION 'wrong operation excuse review accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM becomuna_auth.review_attendance_excuse(sess,('synthetic-attendance-regression-'||registrar::text),
+    excuse_request,excuse_review,op,'approved','Verified',excuse_correction);
+  PERFORM becomuna_auth.review_attendance_excuse(sess,('synthetic-attendance-regression-'||registrar::text),
+    excuse_request,excuse_review,op,'approved','Verified',excuse_correction);
+  PERFORM becomuna_auth.review_attendance_excuse(sess,('synthetic-attendance-regression-'||registrar::text),
+    denied_request,denied_review,op,'denied','Insufficient documentation',NULL);
+  BEGIN
+    PERFORM becomuna_auth.review_attendance_excuse(sess,('synthetic-attendance-regression-'||registrar::text),
+      excuse_request,gen_random_uuid(),op,'denied','Conflicting review',NULL);
+    RAISE EXCEPTION 'second excuse review accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_attendance_excuse_requests(NULL,op,100,NULL) x
+      WHERE x.request_id=excuse_request AND x.review_decision='approved' AND NOT x.reviewable)
+  THEN RAISE EXCEPTION 'staff approved review missing'; END IF;
+  RESET ROLE;
+  IF (SELECT count(*) FROM attendance_excuses WHERE attendance_id=excuse_absence)<>2
+    OR NOT EXISTS(SELECT 1 FROM daily_attendance WHERE id=excuse_correction AND state='excused' AND supersedes_id=excuse_absence AND is_current)
+    OR NOT EXISTS(SELECT 1 FROM daily_attendance WHERE id=other_id AND is_current AND state='absent')
+    OR (SELECT count(*) FROM notifications WHERE id=md5('excuse-notification:'||excuse_review::text)::uuid
+      AND person_id=guardian AND NOT payload ? 'reason')<>1
+  THEN RAISE EXCEPTION 'excuse review persistence, correction, denial or notification failed'; END IF;
   UPDATE role_assignments SET revoked_at=now() WHERE id=assignment_id;
   UPDATE guardian_authorities SET revoked_at=now() WHERE id=authority_id;
   SET LOCAL ROLE becomuna_app;
@@ -168,6 +253,7 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',guardian::text,true);
   IF EXISTS(SELECT 1 FROM becomuna_auth.my_daily_attendance(op,100,NULL))
     OR EXISTS(SELECT 1 FROM becomuna_auth.personal_daily_attendance(learner,NULL,100,NULL))
+    OR EXISTS(SELECT 1 FROM becomuna_auth.list_attendance_excuse_requests(learner,NULL,100,NULL))
   THEN RAISE EXCEPTION 'revoked guardian received attendance'; END IF;
   RESET ROLE;
 
