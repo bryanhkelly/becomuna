@@ -1,4 +1,5 @@
 import {
+  ActionDialog,
   Button,
   Field,
   Input,
@@ -80,6 +81,10 @@ import { NotFoundPage } from './pages/not-found-page.js';
 import { ProfessionalServicesPage } from './pages/professional-services-page.js';
 import { FundingWorkspacePage } from './pages/funding-workspace-page.js';
 import { InstitutionalPurchasingPage } from './pages/institutional-purchasing-page.js';
+import {
+  OrganizationBillingPage,
+  OrganizationInvoicePage,
+} from './pages/organization-billing-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
 import { OverviewPage } from './pages/overview.js';
@@ -237,18 +242,27 @@ function ContextControls() {
     error,
   } = useSession();
   const navigate = useNavigate();
+  const [confirmation, setConfirmation] = useState<{
+    action: () => void | Promise<void>;
+    label: string;
+  }>();
+  const [confirming, setConfirming] = useState(false);
   if (!session) return null;
 
-  async function confirmChange(action: () => Promise<void>, label: string) {
-    if (
-      !window.confirm(
-        `Switch to ${label}? Unfinished work on this page will be left behind.`,
-      )
-    ) {
-      return;
+  function confirmChange(action: () => void | Promise<void>, label: string) {
+    setConfirmation({ action, label });
+  }
+
+  async function applyChange() {
+    if (!confirmation || confirming) return;
+    setConfirming(true);
+    try {
+      await confirmation.action();
+      setConfirmation(undefined);
+      await navigate('/', { replace: true });
+    } finally {
+      setConfirming(false);
     }
-    await action();
-    await navigate('/', { replace: true });
   }
 
   return (
@@ -274,7 +288,7 @@ function ContextControls() {
             (item) => item.organizationId === id,
           );
           if (option) {
-            void confirmChange(() => selectOrganization(id), option.name);
+            confirmChange(() => selectOrganization(id), option.name);
           }
         }}
       />
@@ -292,15 +306,7 @@ function ContextControls() {
           onChange={(id) => {
             const option = operations.find((item) => item.id === id);
             if (option) {
-              if (
-                !window.confirm(
-                  `Switch to ${option.name}? Unfinished work on this page will be left behind.`,
-                )
-              ) {
-                return;
-              }
-              selectOperation(id);
-              void navigate('/', { replace: true });
+              confirmChange(() => selectOperation(id), option.name);
             }
           }}
         />
@@ -319,11 +325,22 @@ function ContextControls() {
         onChange={(id) => {
           const option = contexts.find((item) => item.grantId === id);
           if (option) {
-            void confirmChange(
+            confirmChange(
               () => selectContext(id),
               `${option.givenName} ${option.familyName}`,
             );
           }
+        }}
+      />
+      <ActionDialog
+        open={Boolean(confirmation)}
+        title="Switch workspace context?"
+        description={`Switch to ${confirmation?.label ?? ''}? Unfinished work on this page will be left behind.`}
+        confirmLabel="Switch context"
+        pending={confirming}
+        onConfirm={() => void applyChange()}
+        onClose={() => {
+          if (!confirming) setConfirmation(undefined);
         }}
       />
     </div>

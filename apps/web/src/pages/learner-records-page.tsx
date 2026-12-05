@@ -142,11 +142,9 @@ function TranscriptRecords({
           <WorkspacePanel
             key={item.id}
             title="Official transcript"
-            description={
-              item.issuedAt
-                ? new Date(item.issuedAt).toLocaleString()
-                : undefined
-            }
+            {...(item.issuedAt
+              ? { description: new Date(item.issuedAt).toLocaleString() }
+              : {})}
           >
             <p>
               {item.supersedesId ? 'Corrected issuance' : 'Initial issuance'}

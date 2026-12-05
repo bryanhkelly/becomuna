@@ -193,7 +193,7 @@ export function ClassroomConnectPage() {
   const contactConfirmed =
     Boolean(connectionId) &&
     heartbeat?.connectionId === connectionId &&
-    heartbeat.confirmed;
+    heartbeat?.confirmed === true;
 
   useEffect(() => {
     if (!connectionId) return;
@@ -374,7 +374,7 @@ export function ClassroomConnectPage() {
       />
       <WorkspacePanel title="Classroom connection">
         {runId && !state && classroom.loading && <p>Checking classroom…</p>}
-        {classroom.error && (
+        {Boolean(classroom.error) && (
           <WorkspaceNotice tone="attention">
             Classroom state could not be verified. Check your account or
             organization. The application will retry.
@@ -509,7 +509,9 @@ export function ClassroomConnectPage() {
           {error}
         </WorkspaceNotice>
       )}
-      {connected && contactConfirmed && state?.playback &&
+      {connected &&
+        contactConfirmed &&
+        state?.playback &&
         classroomMediaInFocus(
           state.playback,
           state.activities.find((activity) => !activity.closedAt),

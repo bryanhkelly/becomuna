@@ -550,7 +550,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   </p>
                   <p>
                     Recent device contacts:{' '}
-                    {state.connections.filter((item) => item.recentlySeen).length}
+                    {
+                      state.connections.filter((item) => item.recentlySeen)
+                        .length
+                    }
                   </p>
                   <ul className="workspace-list">
                     {state.activities.map((activity) => (
@@ -564,7 +567,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                           <ul className="workspace-list">
                             {activity.pollResults.map((result) => (
                               <li key={result.option}>
-                                <span>{result.option}: {result.count}</span>
+                                <span>
+                                  {result.option}: {result.count}
+                                </span>
                                 <meter
                                   min={0}
                                   max={Math.max(1, activity.responseCount ?? 0)}
@@ -761,8 +766,6 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 ref={displayRef}
                 aria-label="Classroom presentation"
                 style={{
-                  background: '#fff',
-                  color: '#18212f',
                   padding: 'clamp(1rem, 4vw, 3rem)',
                   overflow: 'auto',
                 }}
@@ -772,12 +775,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   <>
                     {releasedPrompt ? (
                       <div>
-                        <h3 style={{ fontSize: 'clamp(1.5rem, 4vw, 3rem)' }}>
-                          {releasedPrompt.title}
-                        </h3>
+                        <h3>{releasedPrompt.title}</h3>
                         <p
                           style={{
-                            fontSize: 'clamp(1rem, 2.5vw, 2rem)',
                             whiteSpace: 'pre-wrap',
                             overflowWrap: 'anywhere',
                           }}
@@ -801,7 +801,6 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                         <code
                           style={{
                             overflowWrap: 'anywhere',
-                            userSelect: 'all',
                           }}
                         >
                           {joinCode}

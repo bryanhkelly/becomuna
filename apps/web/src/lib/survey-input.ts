@@ -1,6 +1,15 @@
 import { formText } from '../components/operation-form.js';
 
-export function surveyConfiguration(values: Record<string, unknown>) {
+export function surveyConfiguration(values: Record<string, unknown>): {
+  kind:
+    | 'single_choice'
+    | 'multiple_choice'
+    | 'rating'
+    | 'text'
+    | 'number'
+    | 'boolean';
+  configuration: Record<string, unknown>;
+} {
   const kind = formText(values['kind']);
   if (kind === 'single_choice' || kind === 'multiple_choice') {
     const options = formText(values['options'])

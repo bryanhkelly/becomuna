@@ -1,13 +1,20 @@
 import {
   ActionFooter,
   Button,
+  Checkbox,
   Field,
   Input,
   Select,
   Textarea,
   WorkspaceNotice,
 } from '@becomuna/brentwood';
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useState,
+  type FormEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { ApiRequestError } from '../lib/api';
 
 export interface OperationField {
@@ -25,7 +32,7 @@ export interface OperationField {
     value: unknown;
     onChange: (value: unknown) => void;
     disabled: boolean;
-  }) => ReactNode;
+  }) => ReactElement<{ id?: string; required?: boolean }>;
 }
 
 export function formText(value: unknown): string {
@@ -141,9 +148,8 @@ export function OperationForm({
                   ))}
                 </Select>
               ) : field.type === 'checkbox' ? (
-                <input
+                <Checkbox
                   id={controlId}
-                  type="checkbox"
                   checked={Boolean(value)}
                   onChange={(event) => update(field.name, event.target.checked)}
                 />

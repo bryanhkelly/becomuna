@@ -1,12 +1,3 @@
-:root {
-  color: #191b1f;
-  background: #f4f2ed;
-}
-
-body {
-  margin: 0;
-}
-
 .skip-link {
   position: fixed;
   left: 1rem;
@@ -41,16 +32,12 @@ body {
 .activity-item {
   min-width: 0;
   padding: 1rem;
-  border: 1px solid #c9c8c2;
-  background: #fff;
-  border-radius: 6px;
 }
 
 .class-card h2,
 .discovery-card h2,
 .activity-item h3 {
   margin: 0 0 0.4rem;
-  font-size: 1.05rem;
 }
 
 .class-card p,
@@ -71,11 +58,7 @@ body {
 .status-pill,
 .tag {
   display: inline-flex;
-  border: 1px solid #bbb9b2;
-  border-radius: 999px;
   padding: 0.15rem 0.55rem;
-  font-size: 0.78rem;
-  line-height: 1.4;
 }
 
 .sign-in-panel,
@@ -87,12 +70,6 @@ body {
 .page-pad,
 .sign-in-panel {
   padding: 1rem;
-}
-
-.text-action,
-.text-link,
-.button-link {
-  color: #1f4f45;
 }
 
 .learner-layout {
@@ -109,11 +86,6 @@ body {
   list-style: none;
 }
 
-.curriculum-list button {
-  width: 100%;
-  text-align: left;
-}
-
 .meta-list {
   display: grid;
   gap: 0.5rem;
@@ -126,10 +98,6 @@ body {
   gap: 0.75rem;
 }
 
-.meta-list dt {
-  font-weight: 700;
-}
-
 .meta-list dd {
   min-width: 0;
   margin: 0;
@@ -139,25 +107,6 @@ body {
 .form-stack {
   display: grid;
   gap: 0.9rem;
-}
-
-.form-stack label {
-  display: grid;
-  gap: 0.35rem;
-  font-weight: 650;
-}
-
-.form-stack textarea,
-.form-stack input,
-.form-stack select {
-  width: 100%;
-  box-sizing: border-box;
-  font: inherit;
-}
-
-.form-stack textarea {
-  min-height: 8rem;
-  resize: vertical;
 }
 
 .prompt-block,
@@ -176,12 +125,6 @@ body {
 
 .review-form {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-}
-
-.review-form label {
-  display: grid;
-  gap: 0.35rem;
-  font-weight: 650;
 }
 
 .review-item pre,
@@ -211,18 +154,6 @@ body {
   min-width: 0;
   overflow-wrap: anywhere;
   padding-block: 0.45rem;
-  border-bottom: 1px solid #d7d5ce;
-}
-
-.workspace-list li:last-child {
-  border-bottom: 0;
-}
-
-.status-label {
-  color: #4a504c;
-  font-family: 'JetBrains Mono Variable', monospace;
-  font-size: 0.72rem;
-  text-transform: uppercase;
 }
 
 .pagination-controls {
@@ -242,13 +173,6 @@ body {
 
 .institutional-navigation {
   padding: 0.5rem 0 0.75rem;
-  border-bottom: 1px solid #d7d5ce;
-}
-
-.institutional-navigation a {
-  color: #176660;
-  font-weight: 650;
-  text-underline-offset: 0.2rem;
 }
 
 .directory-filters {
