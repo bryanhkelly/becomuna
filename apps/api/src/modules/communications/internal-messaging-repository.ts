@@ -7,10 +7,15 @@ export interface InboxThreadRow {
   thread_id: string;
   subject: string;
   thread_kind:
-    'private' | 'class_discussion' | 'lesson_discussion' | 'study_group';
+    | 'private'
+    | 'class_discussion'
+    | 'lesson_discussion'
+    | 'study_group'
+    | 'session_chat';
   class_id: string;
   lesson_id: string | null;
   study_group_id: string | null;
+  session_run_id: string | null;
   state: 'open' | 'locked' | 'closed';
   last_message_at: Date | null;
   unread_count: number;
@@ -34,10 +39,11 @@ export function listThreads(
   context: ActorContext,
   limit: number,
   after: string | null,
+  runId: string | null,
 ) {
   return sql.query<InboxThreadRow>(
-    'SELECT * FROM becomuna_auth.list_my_internal_threads($1,$2,$3,$4)',
-    [...context, limit, after],
+    'SELECT * FROM becomuna_auth.list_my_internal_threads($1,$2,$3,$4,$5)',
+    [...context, limit, after, runId],
   );
 }
 
