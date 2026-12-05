@@ -458,6 +458,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0046-student-safeguarding-lifecycle and recorded its artifact checksum",
       "skippedMessage": "skipped 0046-student-safeguarding-lifecycle; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0047-classroom-playback",
+      "sql": "0047-classroom-playback.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "14a8cd003c14e669dd0bf8698d997854f665633c809d1f0b0e98c569214dcb85",
+      "artifact": "../forward/0047-classroom-playback.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0047-classroom-playback and recorded its artifact checksum",
+      "skippedMessage": "skipped 0047-classroom-playback; recorded checksum matches the forward artifact"
     }
   ]
 }
