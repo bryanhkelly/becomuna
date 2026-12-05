@@ -527,3 +527,86 @@ export function personalAttendance(
     [subjectId, operationId, limit, after],
   );
 }
+
+export interface AttendanceExcuseRow extends QueryResultRow {
+  request_id: string;
+  attendance_id: string;
+  enrollment_id: string;
+  learner_id: string;
+  operation_id: string;
+  attendance_date: string;
+  request_actor_id: string;
+  request_reason: string;
+  review_id: string | null;
+  review_decision: string;
+  review_reason: string | null;
+  review_actor_id: string | null;
+  reviewable: boolean;
+  requested_at: Date;
+  reviewed_at: Date | null;
+}
+
+export function submitAttendanceExcuse(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    requestId: string;
+    attendanceId: string;
+    reason: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.submit_attendance_excuse($1,$2,$3,$4,$5) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.requestId,
+      input.attendanceId,
+      input.reason,
+    ],
+  );
+}
+
+export function reviewAttendanceExcuse(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    requestId: string;
+    reviewId: string;
+    decision: 'approved' | 'denied';
+    reason: string;
+    correctionId: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.review_attendance_excuse($1,$2,$3,$4,$5,$6,$7) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.requestId,
+      input.reviewId,
+      input.decision,
+      input.reason,
+      input.correctionId,
+    ],
+  );
+}
+
+export function attendanceExcuses(
+  sql: Sql,
+  subjectId: string | null,
+  operationId: string | null,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AttendanceExcuseRow>(
+    `SELECT request_id, attendance_id, enrollment_id, learner_id,
+            operation_id, attendance_date::text, request_actor_id,
+            request_reason, review_id, review_decision, review_reason,
+            review_actor_id, reviewable, requested_at, reviewed_at
+     FROM becomuna_auth.list_attendance_excuse_requests($1,$2,$3,$4)`,
+    [subjectId, operationId, limit, after],
+  );
+}
