@@ -8,6 +8,7 @@ import {
   WorkspacePanel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
+import { iterateCollection } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
@@ -44,19 +45,24 @@ type AcademicTranscript = {
 
 export function RegistrarPage() {
   const { context } = useApiContext();
-  const { headers, scopeKey, session } = useSession();
+  const { headers, scopeKey, operationId } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  const operationId = session?.workspace.operationId || '';
   const placements = useSdkQuery(
     `${scopeKey}:registrar:enrollment-placements`,
-    async (signal) => {
-      const response = await client.GET('/api/v1/enrollments', {
-        headers,
-        signal,
-        params: { query: { limit: 99 } },
-      });
-      return unwrap(response);
-    },
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/enrollments', {
+              headers,
+              signal,
+              params: {
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { signal },
+      ),
   );
   const students = useSdkQuery(
     `${scopeKey}:registrar:academic-students`,
@@ -180,11 +186,11 @@ export function RegistrarPage() {
       <div className="operations-grid">
         <WorkspacePanel
           title="Enrollment placements"
-          description="Confirmed common participation and native Class placement readback."
+          description="Personal and guardian-authorized placements. This is not an operation-wide registrar roster."
         >
           <DirectoryTable
             label="Enrollment placements"
-            caption="Authorized enrollment placements for the current context."
+            caption="Self and guardian placement history returned by the canonical enrollment API."
             rows={placements.data?.items || []}
             columns={placementColumns}
             rowKey={(item) => item.classEnrollmentId}
@@ -200,6 +206,12 @@ export function RegistrarPage() {
               />
             }
           />
+        {placements.data && !placements.data.complete ? (
+            <WorkspaceNotice tone="attention">
+              More placements exist beyond the bounded collection. The displayed
+              records are not the entire history.
+            </WorkspaceNotice>
+          ) : null}
         </WorkspacePanel>
         <WorkspacePanel
           title="Academic students"
