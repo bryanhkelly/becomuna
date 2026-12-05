@@ -140,7 +140,9 @@ if (
   !first.includes('applied 0034-shared-foundation-structure') ||
   !first.includes('applied 0035-operational-closure') ||
   !first.includes('applied 0036-reporting-foundation') ||
-  !first.includes('applied 0037-db01-structural-integrity')
+  !first.includes('applied 0037-db01-structural-integrity') ||
+  !first.includes('applied 0038-db01-candidate-integrity') ||
+  !first.includes('applied 0039-db01-field-trip-scope')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -182,7 +184,9 @@ if (
   !second.includes('skipped 0034-shared-foundation-structure') ||
   !second.includes('skipped 0035-operational-closure') ||
   !second.includes('skipped 0036-reporting-foundation') ||
-  !second.includes('skipped 0037-db01-structural-integrity')
+  !second.includes('skipped 0037-db01-structural-integrity') ||
+  !second.includes('skipped 0038-db01-candidate-integrity') ||
+  !second.includes('skipped 0039-db01-field-trip-scope')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -258,7 +262,9 @@ if (
   !upgrade.includes('applied 0034-shared-foundation-structure') ||
   !upgrade.includes('applied 0035-operational-closure') ||
   !upgrade.includes('applied 0036-reporting-foundation') ||
-  !upgrade.includes('applied 0037-db01-structural-integrity')
+  !upgrade.includes('applied 0037-db01-structural-integrity') ||
+  !upgrade.includes('applied 0038-db01-candidate-integrity') ||
+  !upgrade.includes('applied 0039-db01-field-trip-scope')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

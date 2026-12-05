@@ -12147,6 +12147,12 @@
           "kind": "check",
           "expression": "state IN ('planned', 'authorized', 'completed', 'cancelled')"
         }
+      ],
+      "unique": [
+        [
+          "id",
+          "operation_id"
+        ]
       ]
     },
     "field_trip_participants": {
@@ -12194,6 +12200,16 @@
             "absent",
             "withdrawn"
           ]
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
         }
       ],
       "constraints": [],
@@ -12210,6 +12226,45 @@
           "name": "field_trip_participants_state_allowed",
           "kind": "check",
           "expression": "state IN ('invited', 'confirmed', 'attended', 'absent', 'withdrawn')"
+        },
+        {
+          "name": "field_trip_participants_enrollment_deployment",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id",
+            "deployment_id"
+          ],
+          "target_table": "enrollments",
+          "target_columns": [
+            "id",
+            "deployment_id"
+          ]
+        },
+        {
+          "name": "field_trip_participants_deployment_operation",
+          "kind": "foreign_key",
+          "columns": [
+            "deployment_id",
+            "operation_id"
+          ],
+          "target_table": "deployments",
+          "target_columns": [
+            "id",
+            "operation_id"
+          ]
+        },
+        {
+          "name": "field_trip_participants_trip_operation",
+          "kind": "foreign_key",
+          "columns": [
+            "trip_id",
+            "operation_id"
+          ],
+          "target_table": "field_trips",
+          "target_columns": [
+            "id",
+            "operation_id"
+          ]
         }
       ]
     },
