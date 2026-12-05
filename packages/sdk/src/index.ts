@@ -432,3 +432,74 @@ export async function loadTeacherReviewQueue(
     ),
   };
 }
+
+/** Family overview using existing purpose-bound dependent and booking reads. */
+export async function loadGuardianWorkspace(
+  options: BecomunaClientOptions,
+  organizationId: string,
+) {
+  const token = options.accessToken?.();
+  if (!token) throw new Error('Family workspace unavailable');
+  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const header = { 'x-becomuna-organization': organizationId };
+  const dependents = await iterateCollection(async (cursor) => {
+    const result = await client.GET('/api/v1/dependents', {
+      params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+    });
+    if (!result.data) throw new Error('Dependents unavailable');
+    return result.data;
+  });
+  const bookings = await iterateCollection(async (cursor) => {
+    const result = await client.GET('/api/v1/conference-bookings', {
+      params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+    });
+    if (!result.data) throw new Error('Conferences unavailable');
+    return result.data;
+  });
+  if (options.accessToken?.() !== token) {
+    throw new Error('Family workspace changed');
+  }
+  return {
+    items: dependents.items.map((dependent) => ({
+      dependent,
+      conferences: bookings.items.filter(
+        (booking) => booking.learnerId === dependent.personId,
+      ),
+    })),
+    complete: dependents.complete && bookings.complete,
+  };
+}
+
+/** Released grades for a selected dependent and known Class. */
+export async function loadDependentGrades(
+  options: BecomunaClientOptions,
+  input: Readonly<{
+    organizationId: string;
+    learnerId: string;
+    classId: string;
+  }>,
+) {
+  const token = options.accessToken?.();
+  if (!token) throw new Error('Dependent grades unavailable');
+  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const header = { 'x-becomuna-organization': input.organizationId };
+  const path = { learnerId: input.learnerId, classId: input.classId };
+  const grades = await iterateCollection(async (cursor) => {
+    const result = await client.GET(
+      '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
+      {
+        params: {
+          header,
+          path,
+          query: { limit: 50, ...(cursor ? { cursor } : {}) },
+        },
+      },
+    );
+    if (!result.data) throw new Error('Dependent grades unavailable');
+    return result.data;
+  });
+  if (options.accessToken?.() !== token) {
+    throw new Error('Family workspace changed');
+  }
+  return grades;
+}
