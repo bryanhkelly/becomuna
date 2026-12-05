@@ -478,3 +478,31 @@ export function restrictedRecords(
     [operationId, personId],
   );
 }
+
+export interface AttendanceRecordingRow extends QueryResultRow {
+  enrollment_id: string;
+  learner_id: string;
+  given_name: string;
+  family_name: string;
+  deployment_id: string;
+  deployment_name: string;
+  attendance_id: string | null;
+  attendance_state: string | null;
+  presence_ids: string[];
+}
+
+export function attendanceRecordingRoster(
+  sql: Sql,
+  operationId: string,
+  date: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AttendanceRecordingRow>(
+    `SELECT enrollment_id, learner_id, given_name, family_name,
+            deployment_id, deployment_name, attendance_id,
+            attendance_state, presence_ids
+     FROM becomuna_auth.daily_attendance_recording_roster($1,$2,$3,$4)`,
+    [operationId, date, limit, after],
+  );
+}
