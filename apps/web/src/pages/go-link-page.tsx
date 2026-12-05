@@ -1,4 +1,9 @@
-import { EmptyState, PageFrame, PageHeader, QueryState } from '@becomuna/brentwood';
+import {
+  EmptyState,
+  PageFrame,
+  PageHeader,
+  QueryState,
+} from '@becomuna/brentwood';
 import { createBecomunaClient } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -50,11 +55,17 @@ function ResolvedGoLink({ code }: { code: string }) {
         {!result.loading && !result.error && result.data ? (
           destination ? (
             <>
-              <p>Continue to the learning workspace. Sign-in and normal access checks still apply.</p>
+              <p>
+                Continue to the learning workspace. Sign-in and normal access
+                checks still apply.
+              </p>
               <Link to={destination}>Continue</Link>
             </>
           ) : (
-            <EmptyState title="Destination not available in this application" kind="records" />
+            <EmptyState
+              title="Destination not available in this application"
+              kind="records"
+            />
           )
         ) : null}
       </QueryState>

@@ -608,11 +608,7 @@ function DashboardRoute() {
 function LegacyClassLink() {
   const { classId = '' } = useParams();
   const id = decodeUuidPathParam(classId);
-  return id ? (
-    <Navigate to={`/classes/${id}`} replace />
-  ) : (
-    <NotFoundPage />
-  );
+  return id ? <Navigate to={`/classes/${id}`} replace /> : <NotFoundPage />;
 }
 
 function SharedClassPage() {
