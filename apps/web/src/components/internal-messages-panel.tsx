@@ -337,9 +337,11 @@ function DiscussionLifecycle({
 function ThreadHistory({
   thread,
   refreshInbox,
+  title,
 }: {
   thread: Thread;
   refreshInbox: () => void;
+  title?: string;
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
@@ -381,7 +383,7 @@ function ThreadHistory({
       >
         {history.data ? (
           <MessageThreadPanel
-            title={thread.subject}
+            title={title ?? thread.subject}
             description={`${threadLabels[thread.threadKind]} · ${thread.state}`}
             messages={history.data.items.map((message) => ({
               id: message.messageId,
@@ -461,12 +463,11 @@ function ThreadHistory({
   );
 }
 
-function AuthorizedMessages({ classId }: { classId?: string }) {
+function useInternalInbox() {
   const { context } = useApiContext();
-  const { headers, scopeKey, session } = useSession();
+  const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  const [selectedId, setSelectedId] = useState('');
-  const inbox = useSdkQuery(`${scopeKey}:internal-inbox`, (signal) =>
+  return useSdkQuery(`${scopeKey}:internal-inbox`, (signal) =>
     iterateCollection(
       async (cursor) =>
         unwrap(
@@ -479,6 +480,60 @@ function AuthorizedMessages({ classId }: { classId?: string }) {
       { signal },
     ),
   );
+}
+
+export function StudyGroupConversation({
+  classId,
+  groupId,
+}: {
+  classId: string;
+  groupId: string;
+}) {
+  const { scopeKey } = useSession();
+  const inbox = useInternalInbox();
+  const thread = inbox.data?.items.find(
+    (item) =>
+      item.classId === classId &&
+      item.studyGroupId === groupId &&
+      item.threadKind === 'study_group',
+  );
+  return (
+    <QueryState
+      loading={inbox.loading ? 'Loading group conversation.' : undefined}
+      error={errorMessage(inbox.error)}
+      onRetry={() => void inbox.refetch()}
+    >
+      {thread ? (
+        <ThreadHistory
+          key={`${scopeKey}:${thread.threadId}`}
+          thread={thread}
+          title="Discussion"
+          refreshInbox={() => void inbox.refetch()}
+        />
+      ) : inbox.data ? (
+        <WorkspacePanel title="Discussion">
+          <WorkspaceNotice tone="info">
+            {inbox.data.complete
+              ? 'No authorized group conversation is available.'
+              : 'The conversation list is incomplete. Refresh to try again.'}
+          </WorkspaceNotice>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void inbox.refetch()}
+          >
+            Refresh conversations
+          </Button>
+        </WorkspacePanel>
+      ) : null}
+    </QueryState>
+  );
+}
+
+function AuthorizedMessages({ classId }: { classId?: string }) {
+  const { scopeKey, session } = useSession();
+  const [selectedId, setSelectedId] = useState('');
+  const inbox = useInternalInbox();
   const threads = (inbox.data?.items ?? [])
     .filter((thread) => !classId || thread.classId === classId)
     .sort(
