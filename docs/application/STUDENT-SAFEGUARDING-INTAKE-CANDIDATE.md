@@ -1,9 +1,10 @@
 # First-observer safeguarding intake candidate
 
-This candidate adds restricted commands over the existing safeguarding report,
-case and event tables. It is deliberately not in the frozen migration ledger.
-It is not enabled in the API until isolated acceptance, migration allocation,
-generated contracts and application wiring are complete.
+The original candidate adds restricted commands over the existing safeguarding
+report, case and event tables. It has now been promoted to canonical forward
+migration `0046-student-safeguarding-lifecycle`. The historical candidate and
+scenario remain as evidence. Production API registration, generated contracts,
+application wiring and operational response coverage are still outstanding.
 
 - Personal and guardian intake are bound to active enrollment and current
   relevant guardian authority; staff intake is bound to an assigned Class or
@@ -75,9 +76,37 @@ deterministic IDs, and verified receipts. Sensitive responses are private/no-sto
 Scope unit tests are in `apps/api/tests/safeguarding-intake-scope.test.ts`.
 
 These route definitions are **not registered** and are not generated into the
-SDK yet. Promote the candidate through a coordinated forward migration and
-current-head acceptance, register the routes, regenerate and verify OpenAPI and
-SDK, and run authenticated HTTP/browser workflows. Do not enable intake for
+SDK yet. The migration is now allocated; complete current-head acceptance, register the
+routes, regenerate and verify OpenAPI and SDK, and run authenticated HTTP/browser
+workflows. Do not enable intake for
 real students until designated responder coverage and non-app reporting paths
 are operationally approved and verified. A receipt remains a stored observation,
 not evidence of staff acknowledgment, dispatch, or outside reporting.
+
+## Canonical migration promotion (December 5, 2026)
+
+Commit `60e108a50e20348705e5a779ba5a095f357d2d40` added migration
+`0046-student-safeguarding-lifecycle`, the frozen manifest entry, the compiled
+schema and the canonical database scenario runner entry. Artifact SHA-256:
+`002ff0ba4eca1291d84509d66612d9d10839843db93abaa9dce5ccf4974ca0e8`.
+
+The full forward SQL chain 0037 through 0046 and the safeguarding scenario
+executed successfully in a rollback-only transaction on Neon PostgreSQL 18
+branch `br-winter-cake-bey8i1gx`, starting at ledger 0036. Independent readback
+confirmed the original ledger, absence of the new function and zero Care
+fixture rows. This is forward SQL acceptance, not migration-ledger execution
+or fresh/current-head CI acceptance. Primary remains unchanged.
+
+The prepared service now permits personal reporting by enrolled learners or
+verified guardians without a staff workspace, relying on restricted SQL to
+verify the enrollment and guardian relationship. Site/operation and self-context
+checks remain required for institutional actions. Scope tests cover this
+distinction. CARE-01 in the existing reference-workflows integration suite
+registers the actual canonical route definitions only on its disposable test
+app, and asserts receipt, replay, unauthorized access, triage, case-linked
+intake, closure and independent database evidence. The test is authored and
+committed; authenticated execution has not yet been confirmed.
+
+CI for the promotion reached lint success but stopped at repository-wide
+formatting. Production route registration and generated artifacts remain gated;
+local repository checkout cannot resolve github.com from this environment.
