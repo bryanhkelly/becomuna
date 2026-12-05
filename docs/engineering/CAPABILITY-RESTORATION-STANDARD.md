@@ -20,6 +20,18 @@ This permanent standard applies whenever a missing or incomplete CAN OS business
 4. Reuse and extend existing entities, services, authorization, components and lifecycle contracts before introducing new ones. Do not duplicate work underway elsewhere.
 5. Proceed directly into implementation. If CAN OS evidence is unavailable, document the limitation, implement independently established requirements and do not claim unverified parity.
 
+### 2.1 Mandatory discovery and recovery of existing work
+
+Do not assume functionality absent from main has never been implemented. Before creating or substantially changing code:
+
+1. Refresh remote references (for example, git fetch --all --prune). Enumerate open pull requests, including drafts, and remote branches in Becomuna and relevant canonical dependency repositories, including Brentwood where applicable. Inspect local branches when available and relevant closed but unmerged PRs. Paginate listings; do not rely on titles or branch names alone.
+2. Search capability names, synonyms, affected entities, routes, components, migrations, tests and workstream identifiers. Inspect actual diffs against current main, commit history, reviews, checks and ownership. Identify equivalent changes already integrated, including squash merges.
+3. Record candidate PR numbers, branch names, head SHAs, divergence, functional coverage, verification status, ownership and gaps. Classify work as integrated, reusable, incomplete, actively owned, conflicting, superseded or obsolete.
+4. Prefer completing or reconciling viable existing implementations over starting again. Where authorized, resume the existing PR or branch, or selectively integrate reviewed changes through the designated integration owner. Consolidate overlapping implementations. Never blindly merge stale branches or replay migrations without checking the current ledger, allocation and schema.
+5. Coordinate with active owners before modifying their branches or PRs or integrating overlapping work. Continue independent work if coordination is blocked. Do not overwrite uncommitted changes, force-push, delete branches or close PRs merely because they appear stale. Retire superseded work only through authorized cleanup after verifying unique changes are preserved or intentionally rejected.
+6. Revalidate recovered work against current main, architecture, security, Brentwood, API/SDK contracts, migration integrity and all applicable acceptance gates. Prior green checks do not establish current acceptance.
+7. Repeat relevant PR and branch discovery before integration to detect concurrent changes. Record each candidate's disposition and any access or ownership limitations in the completion report. If discovery is unavailable, state what could not be inspected; do not claim no prior work exists.
+
 ## 3. Complete vertical implementation
 
 Implement all applicable layers as a coherent business capability:
@@ -99,7 +111,7 @@ Do not claim production readiness while a required acceptance or release gate re
 Provide a concise report containing:
 
 1. Capability and CAN OS reference revision/paths.
-2. Existing Becomuna functionality reused and intentional differences.
+2. Existing Becomuna functionality reused and intentional differences, including PR/branch discovery results, recovered commits, ownership coordination and disposition of overlapping work.
 3. Implemented business behaviors and affected database, API, SDK, application and Brentwood layers.
 4. Scenario and regression results, including negative cases and persisted readback.
 5. Migration identifiers, isolated verification, primary application and deployment status.
@@ -110,4 +122,4 @@ Provide a concise report containing:
 
 > Restore the following missing capability: [description].
 >
-> Execute docs/engineering/CAPABILITY-RESTORATION-STANDARD.md in its entirety. Use CAN OS as the functional reference, Becomuna as the architectural authority, Brentwood as the design authority, and canonical APIs and generated SDK as integration contracts. Build missing canonical dependencies, verify complete business workflows, resolve regressions and integrate verified work into main through the established ownership and release gates. Do not stop at analysis or partial implementation.
+> Execute docs/engineering/CAPABILITY-RESTORATION-STANDARD.md in its entirety. Use CAN OS as the functional reference, Becomuna as the architectural authority, Brentwood as the design authority, and canonical APIs and generated SDK as integration contracts. Inspect open and draft PRs and relevant branches, recover and reconcile existing work before creating new implementations, build missing canonical dependencies, verify complete business workflows, resolve regressions and integrate verified work into main through the established ownership and release gates. Do not stop at analysis or partial implementation.

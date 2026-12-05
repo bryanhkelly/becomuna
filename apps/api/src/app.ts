@@ -48,6 +48,7 @@ import {
   registerResourceGrantRoutes,
   registerResourceRoutes,
 } from './modules/resources/routes.js';
+import { registerReportingRoutes } from './modules/reporting/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
 import { registerSisRoutes } from './modules/sis/routes.js';
 import { registerWorkspaceRoutes } from './modules/workspaces/routes.js';
@@ -253,6 +254,7 @@ export async function createApp(
           description: 'Consented prospects and recruitment audiences',
         },
         { name: 'Surveys', description: 'Versioned survey collection' },
+        { name: 'Reporting', description: 'Governed reporting observations and review' },
         {
           name: 'SIS',
           description: 'Institutional student, attendance and academic records',
@@ -406,6 +408,7 @@ export async function createApp(
   registerCrmRoutes(app, database);
   registerProgramsRoutes(app, database);
   registerSurveyRoutes(app, database);
+  registerReportingRoutes(app, database);
   registerLaunchRoutes(
     app,
     database,
