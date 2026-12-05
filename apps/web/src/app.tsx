@@ -44,7 +44,10 @@ import { CompletionPage } from './pages/completion.js';
 import { ConferencesPage } from './pages/conferences-page.js';
 import { CurriculumPage } from './pages/curriculum.js';
 import { DashboardPage } from './pages/dashboard-page.js';
-import { canUseIntelligence, IntelligencePage } from './pages/intelligence-page.js';
+import {
+  canUseIntelligence,
+  IntelligencePage,
+} from './pages/intelligence-page.js';
 import { DeploymentDetailPage } from './pages/deployment-detail.js';
 import { DeploymentsPage } from './pages/deployments.js';
 import { DiscoveryPage } from './pages/discovery-page.js';
@@ -127,10 +130,9 @@ function SignInPage() {
       }
       const fragment =
         location.pathname === classroomJoinPath ? location.hash : '';
-      await navigate(
-        `${location.pathname}${location.search}${fragment}`,
-        { replace: true },
-      );
+      await navigate(`${location.pathname}${location.search}${fragment}`, {
+        replace: true,
+      });
     } finally {
       setPending(false);
     }
