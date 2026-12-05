@@ -8,14 +8,13 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useClassroomState } from '../lib/classroom-state.js';
-import { ClassroomVideo } from '../components/classroom-video.js';
+import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
 import {
   classroomDisplayPairing,
   parseClassroomCode,
 } from '../lib/classroom-code.js';
 import { useSession } from '../lib/session.js';
-import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 
 export function ClassroomDisplayPage() {
   const { runId } = useParams();
@@ -49,11 +48,11 @@ function ClassroomDisplay({ runId }: { runId: string | undefined }) {
   const [fullscreenError, setFullscreenError] = useState(false);
   const state =
     classroom.data?.role === 'facilitator' ? classroom.data : undefined;
-  const activity = state?.activities.find((item) => !item.closedAt);
   const pairingCode = pairing && parseClassroomCode(pairing.code);
   const showPairing =
     !classroom.error &&
     state?.state === 'running' &&
+    state.pairingExpiresAt &&
     pairing &&
     pairing.expiresAt > Date.now() &&
     pairingCode &&
@@ -106,34 +105,8 @@ function ClassroomDisplay({ runId }: { runId: string | undefined }) {
             <p>Checking classroom…</p>
           ) : state.state !== 'running' ? (
             <h2>This instructional session has ended.</h2>
-          ) : state.playback &&
-            classroomMediaInFocus(state.playback, activity) ? (
-            <ClassroomVideo
-              key={state.playback.assetId}
-              runId={state.runId}
-              playback={state.playback}
-            />
-          ) : activity ? (
-            <>
-              <h2>{activity.title}</h2>
-              <p
-                style={{
-                  whiteSpace: 'pre-wrap',
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                {activity.body}
-              </p>
-              {activity.options.length > 0 && (
-                <ol>
-                  {activity.options.map((option) => (
-                    <li key={option}>{option}</li>
-                  ))}
-                </ol>
-              )}
-            </>
           ) : (
-            <h2>Ready for the next activity</h2>
+            <ClassroomPresentationContent state={state} />
           )}
           {showPairing && (
             <div>
