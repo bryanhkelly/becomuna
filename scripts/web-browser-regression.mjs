@@ -311,9 +311,15 @@ try {
             .getByText('Browser instructor discussion prompt.', { exact: true })
             .waitFor();
           await page.getByText('Unread', { exact: true }).waitFor();
-          await page.getByRole('button', { name: 'Mark read', exact: true }).click();
-          await page.getByText('Unread', { exact: true }).waitFor({ state: 'hidden' });
-          await page.getByRole('button', { name: 'Reply', exact: true }).click();
+          await page
+            .getByRole('button', { name: 'Mark read', exact: true })
+            .click();
+          await page
+            .getByText('Unread', { exact: true })
+            .waitFor({ state: 'hidden' });
+          await page
+            .getByRole('button', { name: 'Reply', exact: true })
+            .click();
           await page.getByText('Replying to', { exact: false }).waitFor();
           await page
             .getByLabel('Message', { exact: true })
