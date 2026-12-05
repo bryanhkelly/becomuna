@@ -3,6 +3,7 @@
 \set ON_ERROR_STOP on
 BEGIN;
 \ir contextual-messaging.sql
+\ir class-discussions.sql
 
 CREATE TEMP TABLE sg_collaboration_fixture (
  kind text PRIMARY KEY, actor_id uuid, session_id uuid, digest text
@@ -88,6 +89,9 @@ DECLARE f record;
  thread uuid:=gen_random_uuid(); first_message uuid:=gen_random_uuid();
  reply uuid:=gen_random_uuid(); event uuid:=gen_random_uuid(); reply_event uuid:=gen_random_uuid();
  author_member uuid:=gen_random_uuid(); peer_member uuid:=gen_random_uuid();
+ discussion uuid:=gen_random_uuid(); prompt uuid:=gen_random_uuid(); discussion_event uuid:=gen_random_uuid();
+ discussion_reply uuid:=gen_random_uuid(); discussion_reply_event uuid:=gen_random_uuid();
+ lock_event uuid:=gen_random_uuid(); moderation_event uuid:=gen_random_uuid();
 BEGIN
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
@@ -123,7 +127,41 @@ BEGIN
   PERFORM becomuna_auth.reply_private_class_thread(f.session_id,f.digest,cls,thread,gen_random_uuid(),gen_random_uuid(),'Unauthorized reply');
   RAISE EXCEPTION 'guardian impersonation accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ PERFORM becomuna_auth.create_class_discussion(f.session_id,f.digest,cls,NULL,discussion,prompt,discussion_event,'Shared prompt','Explain your reasoning.');
+ BEGIN
+  PERFORM becomuna_auth.create_class_discussion(f.session_id,f.digest,cls,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Invalid lesson','Unrelated lesson prompt');
+  RAISE EXCEPTION 'unrelated lesson accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_class_discussions(f.session_id,f.digest,cls) WHERE thread_id=discussion)
+ OR EXISTS(SELECT 1 FROM becomuna_auth.list_class_discussions(f.session_id,f.digest,cls) WHERE thread_id=thread)
+ THEN RAISE EXCEPTION 'public/private discussion isolation failed'; END IF;
+ PERFORM becomuna_auth.post_class_discussion(f.session_id,f.digest,cls,discussion,discussion_reply,discussion_reply_event,'Noncredit learner response');
+ BEGIN
+  PERFORM becomuna_auth.set_class_discussion_lock(f.session_id,f.digest,cls,discussion,gen_random_uuid(),discussion_event,true);
+  RAISE EXCEPTION 'learner moderation accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ PERFORM becomuna_auth.set_class_discussion_lock(f.session_id,f.digest,cls,discussion,lock_event,discussion_event,true);
+ PERFORM becomuna_auth.hide_class_discussion_message(f.session_id,f.digest,cls,discussion,discussion_reply,moderation_event,'Synthetic moderation');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_class_discussion_messages(f.session_id,f.digest,cls,discussion) WHERE message_id=discussion_reply AND hidden)
+ THEN RAISE EXCEPTION 'moderation evidence unavailable'; END IF;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_class_discussion_messages(f.session_id,f.digest,cls,discussion) WHERE message_id=discussion_reply)
+ THEN RAISE EXCEPTION 'hidden discussion content exposed'; END IF;
+ BEGIN
+  PERFORM becomuna_auth.post_class_discussion(f.session_id,f.digest,cls,discussion,gen_random_uuid(),gen_random_uuid(),'Locked reply');
+  RAISE EXCEPTION 'locked discussion accepted reply';
+ EXCEPTION WHEN check_violation THEN NULL; END;
  RESET ROLE;
+ IF (SELECT count(*) FROM communication_messages m WHERE m.thread_id=discussion)<>2
+ OR NOT EXISTS(SELECT 1 FROM domain_events de WHERE de.id=moderation_event AND de.aggregate_id=discussion_reply)
+ THEN RAISE EXCEPTION 'discussion persistence mismatch'; END IF;
  IF (SELECT count(*) FROM communication_messages m WHERE m.thread_id=thread)<>2
  OR (SELECT count(*) FROM communication_participants p WHERE p.thread_id=thread)<>2
  THEN RAISE EXCEPTION 'persisted replay or membership mismatch'; END IF;
