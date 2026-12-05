@@ -47,6 +47,11 @@ jobs:
         run: npm ci --no-audit --no-fund
       - run: npm run lint
       - run: npm run format
+      - name: Diagnose SDK formatting differences
+        if: failure()
+        run: |
+          npx --no-install prettier --write packages/sdk/src/index.ts
+          git diff -- packages/sdk/src/index.ts
       - run: npm run typecheck
       - run: npm run db:verify
       - run: npm run db:apply
