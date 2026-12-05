@@ -16,6 +16,7 @@ import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
+import { ReportingLinks } from '../components/reporting-links.js';
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -713,6 +714,9 @@ export function StaffClassWorkspacePage() {
           </Button>
         }
       />
+      {canTeach && !submissions.loading && !submissions.error && submissions.data ? (
+        <ReportingLinks reportKeys={['instructor-review']} classId={classId} />
+      ) : null}
       <ContentTabs
         tabs={tabs}
         selected={
