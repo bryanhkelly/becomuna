@@ -134,9 +134,9 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
                     headers,
                     params: { path: { organizationId } },
                     body: {
-                      id: formText(values.idempotencyKey),
-                      title: formText(values.title).trim(),
-                      senderId: formText(values.senderId).trim(),
+                      id: formText(values['idempotencyKey']),
+                      title: formText(values['title']).trim(),
+                      senderId: formText(values['senderId']).trim(),
                     },
                   },
                 ),
@@ -280,10 +280,10 @@ function CampaignDetail({
                         headers,
                         params,
                         body: {
-                          id: formText(values.idempotencyKey),
-                          revision: Number(values.revision),
-                          subject: formText(values.subject),
-                          bodyText: formText(values.bodyText),
+                          id: formText(values['idempotencyKey']),
+                          revision: Number(values['revision']),
+                          subject: formText(values['subject']),
+                          bodyText: formText(values['bodyText']),
                         },
                       },
                     ),
@@ -307,7 +307,7 @@ function CampaignDetail({
                 submitTone="danger"
                 submitLabel="Cancel campaign"
                 onSubmit={async (values) => {
-                  if (!values.confirmed)
+                  if (!values['confirmed'])
                     throw new Error('Confirm cancellation first.');
                   return unwrap(
                     await client.POST(

@@ -74,12 +74,11 @@ export function useSdkQuery<T>(
     const controller = new AbortController();
     let active = true;
     const startedEpoch = epoch;
-    setState({
-      key: stateKey,
-      data: undefined,
+    setState((current) => ({
+      ...queryStateForKey(stateKey, current),
       error: undefined,
       loading: true,
-    });
+    }));
 
     void loader
       .current(controller.signal)
