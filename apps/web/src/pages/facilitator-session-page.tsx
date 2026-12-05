@@ -87,13 +87,15 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     classroom.data.occurrenceId === occurrenceId
       ? classroom.data
       : undefined;
-  const releasedPrompt = state?.activities.find((activity) => !activity.closedAt);
+  const releasedPrompt = state?.activities.find(
+    (activity) => !activity.closedAt,
+  );
   const running = Boolean(
     session?.runId &&
-      session.state === 'in_progress' &&
-      state?.state === 'running' &&
-      !classroom.error &&
-      !finished,
+    session.state === 'in_progress' &&
+    state?.state === 'running' &&
+    !classroom.error &&
+    !finished,
   );
   const pairingRemaining = pairingExpiry
     ? Math.max(0, Math.floor((pairingExpiry - now) / 1000))
@@ -399,7 +401,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               participation, completion, or a grade. The presentation panel is a
               read-only view of the current server-recorded prompt.
             </WorkspaceNotice>
-            <MeetingLaunchButton occurrenceId={occurrenceId} schedule={session} />
+            <MeetingLaunchButton
+              occurrenceId={occurrenceId}
+              schedule={session}
+            />
             <RecordFacts
               columns={3}
               items={[
@@ -487,12 +492,18 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 </WorkspaceNotice>
               ) : state ? (
                 <>
-                  <p>Recorded open connections: {state.openConnectionCount ?? 'Unavailable'}</p>
+                  <p>
+                    Recorded open connections:{' '}
+                    {state.openConnectionCount ?? 'Unavailable'}
+                  </p>
                   <ul className="workspace-list">
                     {state.activities.map((activity) => (
                       <li key={activity.id}>
                         <strong>{activity.title}</strong>
-                        <p>{activity.responseCount ?? 0} learners responded · {activity.closedAt ? 'Closed' : 'Open'}</p>
+                        <p>
+                          {activity.responseCount ?? 0} learners responded ·{' '}
+                          {activity.closedAt ? 'Closed' : 'Open'}
+                        </p>
                         {!activity.closedAt && (
                           <Button
                             type="button"
@@ -629,7 +640,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               </p>
               <WorkspaceNotice tone="attention">
                 Device policies determine whether personal or registered devices
-                can join. An open connection is not attendance or a learning outcome.
+                can join. An open connection is not attendance or a learning
+                outcome.
               </WorkspaceNotice>
             </WorkspacePanel>
             <WorkspacePanel
@@ -697,8 +709,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                         <h3>Join Classroom Connect</h3>
                         <ClassroomJoinQr code={joinCode} />
                         <p>
-                          Open My Learning → Classroom Connect on your
-                          eligible device.
+                          Open My Learning → Classroom Connect on your eligible
+                          device.
                         </p>
                         <code
                           style={{
