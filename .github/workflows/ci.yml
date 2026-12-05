@@ -48,7 +48,13 @@ jobs:
       - name: Build SDK declarations for web workspace verification
         run: npm run build -w @becomuna/sdk
       - run: npm run lint
-      - run: npm run format
+      - name: Check formatting and report exact corrections
+        run: |
+          if ! npm run format; then
+            npm run format:write
+            git --no-pager diff -- .
+            exit 1
+          fi
       - run: npm run typecheck
       - run: npm run db:verify
       - run: npm run db:apply
