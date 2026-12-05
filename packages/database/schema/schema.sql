@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 11f10dffc0ac7cbd87f2081b11060e2d38f78d92429639ca0843847cae301290
+-- SHA256: b08a04390ea88967d53fe9fd8fc53de91fc27bb9e3ead9ed0a2f6a7643972b6a
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -5836,8 +5836,8 @@ CREATE TABLE "study_groups" (
   "state" text NOT NULL,
   "capacity" integer NOT NULL DEFAULT 20,
   "guardian_consent_scope_id" uuid,
-  "description" text NOT NULL DEFAULT '',
-  "group_kind" text NOT NULL DEFAULT 'study_circle',
+  "description" text NOT NULL DEFAULT ''::text,
+  "group_kind" text NOT NULL DEFAULT 'study_circle'::text,
   "settings_revision" integer NOT NULL DEFAULT 1,
   CONSTRAINT "study_groups_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "study_groups_id_class_id_key" UNIQUE ("id", "class_id"),
@@ -5885,7 +5885,7 @@ CREATE TABLE "study_group_members" (
   "group_id" uuid NOT NULL,
   "class_enrollment_id" uuid NOT NULL,
   "class_id" uuid NOT NULL,
-  "state" text NOT NULL DEFAULT 'active',
+  "state" text NOT NULL DEFAULT 'active'::text,
   CONSTRAINT "study_group_members_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "study_group_members_group_id_class_enrollment_id_key" UNIQUE ("group_id", "class_enrollment_id"),
   CONSTRAINT "study_group_members_id_group_id_key" UNIQUE ("id", "group_id"),

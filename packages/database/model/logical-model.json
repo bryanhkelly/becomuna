@@ -9136,13 +9136,13 @@
           "name": "description",
           "type": "text",
           "nullable": false,
-          "default": "''"
+          "default": "''::text"
         },
         {
           "name": "group_kind",
           "type": "text",
           "nullable": false,
-          "default": "'study_circle'"
+          "default": "'study_circle'::text"
         },
         {
           "name": "settings_revision",
@@ -9224,7 +9224,7 @@
           "name": "state",
           "type": "text",
           "nullable": false,
-          "default": "'active'"
+          "default": "'active'::text"
         }
       ],
       "unique": [
