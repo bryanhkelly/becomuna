@@ -60,6 +60,15 @@ export function requireCareOperation(
   contextKind?: ObservationInput['contextKind'],
 ): string | null {
   requireCommandAttribution(principal);
+  // Personal participation is not an institutional staff workspace.
+  // SQL independently verifies active enrollment and guardian authority.
+  if (
+    principal.workspace.state === 'none' &&
+    !selectedSiteId &&
+    (contextKind === 'self' || contextKind === 'guardian')
+  ) {
+    return null;
+  }
   requireOperationWorkspace(principal, operationId);
   if (
     principal.workspace.state !== 'resolved' ||
