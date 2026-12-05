@@ -8,6 +8,10 @@ import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import {
   createBecomunaClient,
   credentialStore,
+  loadDependentGrades,
+  loadLearnerClasswork,
+  loadMyLearning,
+  loadTeacherReviewQueue,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
@@ -294,10 +298,11 @@ void test(
     }
     const credentials = credentialStore();
     let organization: string | undefined;
-    const client = createBecomunaClient({
+    const sdkOptions = {
       baseUrl: `http://127.0.0.1:${address.port}`,
       accessToken: credentials.accessToken,
-    });
+    };
+    const client = createBecomunaClient(sdkOptions);
     client.use({
       onRequest({ request }) {
         if (organization && !request.headers.has('x-becomuna-organization')) {
@@ -515,6 +520,16 @@ void test(
       );
       assert.equal(progress.response.status, 200);
       assert.equal(progress.data?.completedActivityCount, 1);
+      const learning = await loadMyLearning(sdkOptions, {
+        organizationId: IDS.harbor,
+      });
+      const myClass = learning.items.find(
+        (entry) => entry.class.id === IDS.classId,
+      );
+      assert.ok(myClass);
+      assert.deepEqual(myClass.progress, progress.data);
+      assert.equal(myClass.resumeActivity, null);
+      assert.equal(myClass.recentCompletions[0]?.activityId, activityId);
       const ended = await client.POST('/api/v1/study-sessions/{studyId}/end', {
         params: { path: { studyId } },
       });
@@ -561,6 +576,11 @@ void test(
         (row) => text(row, 'id') === submissionId,
       );
       assert.ok(visible);
+      const review = await loadTeacherReviewQueue(sdkOptions, {
+        organizationId: IDS.harbor,
+        classId: IDS.classId,
+      });
+      assert.ok(review.awaitingGrade.some((row) => row.id === submissionId));
       const submissionRevisionId = text(resubmitted.data ?? {}, 'revisionId');
       const download = await client.POST(
         '/api/v1/classes/{classId}/submission-revisions/{revisionId}/files/{assetId}/download',
@@ -654,6 +674,11 @@ void test(
       assert.equal(gradebook.response.status, 200);
       assert.equal(gradebook.data?.items.length, 1);
       assert.equal(gradebook.data?.items[0]?.points, '85.000000');
+      const classwork = await loadLearnerClasswork(sdkOptions, {
+        organizationId: IDS.harbor,
+        classId: IDS.classId,
+      });
+      assert.deepEqual(classwork.grades, gradebook.data?.items);
 
       await signIn('guardian-a');
       const guardianView = await client.GET(
@@ -666,6 +691,12 @@ void test(
       );
       assert.equal(guardianView.response.status, 200);
       assert.equal(guardianView.data?.items.length, 1);
+      const dependentGrades = await loadDependentGrades(sdkOptions, {
+        organizationId: IDS.harbor,
+        learnerId: IDS.ada,
+        classId: IDS.classId,
+      });
+      assert.deepEqual(dependentGrades.items, guardianView.data?.items);
       const privateNotes = await client.GET(
         '/api/v1/classes/{classId}/lesson-notes',
         { params: { path: { classId: IDS.classId } } },
