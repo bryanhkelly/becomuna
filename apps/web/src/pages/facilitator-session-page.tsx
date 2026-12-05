@@ -15,6 +15,7 @@ import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
+import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
@@ -49,9 +50,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const [pairingExpiry, setPairingExpiry] = useState<number>();
   const [now, setNow] = useState(() => Date.now());
   const [finished, setFinished] = useState(false);
-  const [releasedPrompt, setReleasedPrompt] = useState<{
-    title: string;
-    body: string;
+  const [closeAttempt, setCloseAttempt] = useState<{
+    releaseId: string;
+    eventId: string;
+    requestId: string;
   }>();
   const displayRef = useRef<HTMLElement>(null);
   const [attendance, setAttendance] = useState<Record<string, string>>({});
@@ -62,7 +64,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
         await client.GET('/api/v1/facilitated-sessions', {
           headers,
           signal,
-          params: { query: { limit: 100 } },
+          params: { query: { limit: 99 } },
         }),
       ),
   );
@@ -73,14 +75,25 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
         await client.GET('/api/v1/class-sessions/{occurrenceId}/participants', {
           headers,
           signal,
-          params: { path: { occurrenceId }, query: { limit: 100 } },
+          params: { path: { occurrenceId }, query: { limit: 99 } },
         }),
       ),
   );
   const session = sessions.data?.items.find((item) => item.id === occurrenceId);
   const activeRunId = session?.runId || runId || undefined;
+  const classroom = useClassroomState(activeRunId);
+  const state =
+    classroom.data?.role === 'facilitator' &&
+    classroom.data.occurrenceId === occurrenceId
+      ? classroom.data
+      : undefined;
+  const releasedPrompt = state?.activities.find((activity) => !activity.closedAt);
   const running = Boolean(
-    session?.runId && session.state === 'in_progress' && !finished,
+    session?.runId &&
+      session.state === 'in_progress' &&
+      state?.state === 'running' &&
+      !classroom.error &&
+      !finished,
   );
   const pairingRemaining = pairingExpiry
     ? Math.max(0, Math.floor((pairingExpiry - now) / 1000))
@@ -190,7 +203,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setPairingToken(undefined);
       setPairingRunId(undefined);
       setPairingExpiry(undefined);
-      setReleasedPrompt(undefined);
+      await classroom.refetch();
       setNotice(
         `Instructional run ${result.runId} was finished by the server.`,
       );
@@ -223,7 +236,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setPairingExpiry(startedAt + result.expiresInSeconds * 1000);
       setNow(Date.now());
       setNotice(
-        'Pairing window opened. Share the join code only with authorized learners using registered devices.',
+        'Pairing window opened. Share the join code only with authorized learners. Current site policy controls device eligibility.',
       );
     } catch (cause) {
       setPairingToken(undefined);
@@ -259,12 +272,40 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
           },
         }),
       );
-      setReleasedPrompt({ title: promptTitle.trim(), body: promptBody.trim() });
+      await classroom.refetch();
       setPromptTitle('');
       setPromptBody('');
       setNotice(`Activity release ${result.releaseId} was accepted.`);
     } catch (cause) {
       setError(messageOf(cause, 'The activity could not be released.'));
+    } finally {
+      setPending(undefined);
+    }
+  }
+
+  async function closeActivity(releaseId: string) {
+    if (!running || pending) return;
+    const next =
+      closeAttempt?.releaseId === releaseId
+        ? closeAttempt
+        : { releaseId, eventId: requestId(), requestId: requestId() };
+    setCloseAttempt(next);
+    setPending('close:' + releaseId);
+    setError(undefined);
+    try {
+      unwrap(
+        await client.POST('/api/v1/activity-releases/{releaseId}/close', {
+          headers,
+          params: { path: { releaseId } },
+          body: { eventId: next.eventId, requestId: next.requestId },
+        }),
+      );
+      setCloseAttempt(undefined);
+      setNotice('Activity closure accepted.');
+      await classroom.refetch();
+    } catch (cause) {
+      setError(messageOf(cause, 'Activity closure could not be confirmed.'));
+      await classroom.refetch();
     } finally {
       setPending(undefined);
     }
@@ -356,8 +397,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             <WorkspaceNotice tone="info">
               Opening or finishing a run does not mark attendance,
               participation, completion, or a grade. The presentation panel is a
-              local display, not synchronized playback or a device-status
-              monitor.
+              read-only view of the current server-recorded prompt.
             </WorkspaceNotice>
             <MeetingLaunchButton occurrenceId={occurrenceId} schedule={session} />
             <RecordFacts
@@ -438,6 +478,41 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               </div>
             </WorkspacePanel>
             <WorkspacePanel
+              title="Live classroom"
+              description="Server-recorded connections and responses, not inferred presence or attendance."
+            >
+              {classroom.error ? (
+                <WorkspaceNotice tone="attention">
+                  Classroom state unavailable. Retrying.
+                </WorkspaceNotice>
+              ) : state ? (
+                <>
+                  <p>Recorded open connections: {state.openConnectionCount ?? 'Unavailable'}</p>
+                  <ul className="workspace-list">
+                    {state.activities.map((activity) => (
+                      <li key={activity.id}>
+                        <strong>{activity.title}</strong>
+                        <p>{activity.responseCount ?? 0} learners responded · {activity.closedAt ? 'Closed' : 'Open'}</p>
+                        {!activity.closedAt && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={!running || Boolean(pending)}
+                            loading={pending === 'close:' + activity.id}
+                            onClick={() => void closeActivity(activity.id)}
+                          >
+                            Close activity
+                          </Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p>Open the instructional run to monitor classroom activity.</p>
+              )}
+            </WorkspacePanel>
+            <WorkspacePanel
               title="Participants"
               description="Physical presence, session participation, and official attendance are separate actions with separate receipts."
             >
@@ -510,7 +585,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             </WorkspacePanel>
             <WorkspacePanel
               title="Classroom Connect"
-              description="Open a short-lived pairing window for registered learner devices. The join code exists only in this page state."
+              description="Open a short-lived pairing window for eligible personal or registered devices. The join code exists only in this page state."
               actions={
                 <Button
                   type="button"
@@ -549,27 +624,39 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               )}
               <p>
                 Learners open the join link or Classroom Connect from My
-                Learning, sign in to their own account, and use an approved
-                device ID.
+                Learning, sign in to their own account, and select an eligible
+                device.
               </p>
               <WorkspaceNotice tone="attention">
-                Only registered devices are supported by the current pairing
-                API. A pairing receipt is not a live connection, attendance or
-                learning outcome.
+                Device policies determine whether personal or registered devices
+                can join. An open connection is not attendance or a learning outcome.
               </WorkspaceNotice>
             </WorkspacePanel>
             <WorkspacePanel
               title="Classroom display"
               description="Project the accepted prompt and current join code without exposing the roster or staff controls."
               actions={
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={!running}
-                  onClick={() => void showDisplay()}
-                >
-                  Fullscreen display
-                </Button>
+                <div className="action-row">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={!running}
+                    onClick={() => void showDisplay()}
+                  >
+                    Fullscreen display
+                  </Button>
+                  {running && activeRunId && (
+                    <Button asChild variant="secondary">
+                      <Link
+                        to={`/classroom/display/${activeRunId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open presentation window
+                      </Link>
+                    </Button>
+                  )}
+                </div>
               }
             >
               <section
@@ -602,8 +689,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                       </div>
                     ) : (
                       <p>
-                        Ready for instruction. No activity has been released
-                        from this console.
+                        Ready for instruction. No open activity is recorded.
                       </p>
                     )}
                     {joinCode && (
@@ -612,7 +698,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                         <ClassroomJoinQr code={joinCode} />
                         <p>
                           Open My Learning → Classroom Connect on your
-                          registered device.
+                          eligible device.
                         </p>
                         <code
                           style={{
