@@ -53,7 +53,7 @@ export function RegistrarPage() {
       const response = await client.GET('/api/v1/enrollments', {
         headers,
         signal,
-        params: { query: { limit: 100 } },
+        params: { query: { limit: 99 } },
       });
       return unwrap(response);
     },
@@ -65,7 +65,7 @@ export function RegistrarPage() {
       const response = await client.GET('/api/v1/academic-students', {
         headers,
         signal,
-        params: { query: { operationId, limit: 100 } },
+        params: { query: { operationId, limit: 99 } },
       });
       return unwrap(response);
     },
@@ -77,7 +77,7 @@ export function RegistrarPage() {
       const response = await client.GET('/api/v1/academic-transcripts', {
         headers,
         signal,
-        params: { query: { operationId, limit: 100 } },
+        params: { query: { operationId, limit: 99 } },
       });
       return unwrap(response);
     },
