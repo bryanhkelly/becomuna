@@ -9,6 +9,7 @@ import {
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ReportingLinks } from '../components/reporting-links.js';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -175,6 +176,13 @@ export function TeachingDashboardPage({
                 : `${session?.actor.givenName || 'Staff'}'s teaching day`
         }
         subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
+      />
+      <ReportingLinks
+        reportKeys={[
+          'teaching-assignments',
+          'facilitated-sessions',
+          'supervision-duties',
+        ]}
       />
       <div className="dashboard-grid">
         {view !== 'sessions' && (
