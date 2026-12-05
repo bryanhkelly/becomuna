@@ -56,7 +56,9 @@ function RestrictedRecordsResult({ result }: { result: unknown }) {
             <span className="status-label">{record.recordType}</span>
             <strong>{record.state}</strong>
             {record.recordType === 'safeguarding_case' ? (
-              <Link to={`/student-services/safeguarding/${record.recordId}/${value.personId}`}>
+              <Link
+                to={`/student-services/safeguarding/${record.recordId}/${value.personId}`}
+              >
                 Open restricted case
               </Link>
             ) : null}
@@ -120,7 +122,9 @@ export function StudentServicesPage() {
       />
       {canSafeguard ? (
         <div className="action-row">
-          <Link to="/student-services/safeguarding">Safeguarding intake queue</Link>
+          <Link to="/student-services/safeguarding">
+            Safeguarding intake queue
+          </Link>
         </div>
       ) : null}
       <WorkspaceNotice tone="attention">

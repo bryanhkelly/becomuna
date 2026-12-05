@@ -65,7 +65,9 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
         subtitle="Authorized invoice records, payments allocated and outstanding balances."
       />
       <nav aria-label="Finance navigation" className="action-row">
-        <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
+        <Link to={`/organizations/${organizationId}`}>
+          Organization overview
+        </Link>
         {session?.workspace.capabilities.includes('write_finance') ? (
           <Link to={`/organizations/${organizationId}/purchasing`}>
             Purchasing and licensing

@@ -107,7 +107,9 @@ function AssignmentAuthoringPanel({
 
   async function publish() {
     if (!draft || !maxPoints.trim()) return;
-    if (!(await confirmation.ask('Publish this exact draft assignment revision?')))
+    if (
+      !(await confirmation.ask('Publish this exact draft assignment revision?'))
+    )
       return;
     setPending(true);
     setError(undefined);

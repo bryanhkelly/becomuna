@@ -39,8 +39,8 @@ function PlatformAccountCommands() {
       />
       <WorkspaceNotice tone="attention">
         Account status affects access across organizations. Institutional access
-        suspension remains in People and access. A global account directory
-        is not yet exposed by the canonical API.
+        suspension remains in People and access. A global account directory is
+        not yet exposed by the canonical API.
       </WorkspaceNotice>
       <WorkspacePanel title="Set global account status">
         <OperationForm

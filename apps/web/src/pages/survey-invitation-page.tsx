@@ -228,7 +228,9 @@ function SurveyForm({ form }: { form: InvitationForm }) {
               }
             />
           ))}
-        {error ? <WorkspaceNotice tone="danger">{error}</WorkspaceNotice> : null}
+        {error ? (
+          <WorkspaceNotice tone="danger">{error}</WorkspaceNotice>
+        ) : null}
         <Button
           type="submit"
           loading={pending}

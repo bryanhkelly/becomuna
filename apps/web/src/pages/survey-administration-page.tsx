@@ -119,21 +119,37 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
           submitLabel="Create draft"
           onSubmit={async (values) => {
             const purpose = formText(values['purpose']);
-            if (!['feedback', 'qualification', 'needs', 'impact', 'other'].includes(purpose)) {
+            if (
+              ![
+                'feedback',
+                'qualification',
+                'needs',
+                'impact',
+                'other',
+              ].includes(purpose)
+            ) {
               throw new Error('Select a survey purpose.');
             }
             const record = unwrap(
-              await client.POST('/api/v1/organizations/{organizationId}/surveys', {
-                headers,
-                params: { path: { organizationId } },
-                body: {
-                  ...draftIds,
-                  code: formText(values['code']).trim(),
-                  title: formText(values['title']).trim(),
-                  purpose: purpose as 'feedback' | 'qualification' | 'needs' | 'impact' | 'other',
-                  locale: formText(values['locale']).trim(),
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/surveys',
+                {
+                  headers,
+                  params: { path: { organizationId } },
+                  body: {
+                    ...draftIds,
+                    code: formText(values['code']).trim(),
+                    title: formText(values['title']).trim(),
+                    purpose: purpose as
+                      | 'feedback'
+                      | 'qualification'
+                      | 'needs'
+                      | 'impact'
+                      | 'other',
+                    locale: formText(values['locale']).trim(),
+                  },
                 },
-              }),
+              ),
             );
             setVersionId(record.versionId);
             setQuestions([]);
@@ -152,8 +168,19 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
           fields={[
             versionField,
             { name: 'key', label: 'Question key', required: true },
-            { name: 'position', label: 'Position', type: 'number', initialValue: 1, required: true },
-            { name: 'prompt', label: 'Question', type: 'textarea', required: true },
+            {
+              name: 'position',
+              label: 'Position',
+              type: 'number',
+              initialValue: 1,
+              required: true,
+            },
+            {
+              name: 'prompt',
+              label: 'Question',
+              type: 'textarea',
+              required: true,
+            },
             {
               name: 'kind',
               label: 'Answer type',
@@ -168,32 +195,56 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
                 { value: 'boolean', label: 'Yes / no' },
               ],
             },
-            { name: 'options', label: 'Choices (one per line)', type: 'textarea' },
-            { name: 'minimum', label: 'Rating minimum', type: 'number', initialValue: 1 },
-            { name: 'maximum', label: 'Rating maximum', type: 'number', initialValue: 5 },
+            {
+              name: 'options',
+              label: 'Choices (one per line)',
+              type: 'textarea',
+            },
+            {
+              name: 'minimum',
+              label: 'Rating minimum',
+              type: 'number',
+              initialValue: 1,
+            },
+            {
+              name: 'maximum',
+              label: 'Rating maximum',
+              type: 'number',
+              initialValue: 5,
+            },
             { name: 'required', label: 'Required question', type: 'checkbox' },
           ]}
           submitLabel="Add question"
           onSubmit={async (values) => {
             const key = formText(values['key']).trim();
             const position = Number(values['position']);
-            if (!/^[a-z][a-z0-9_]{0,63}$/.test(key)) throw new Error('Use a lowercase question key.');
-            if (!Number.isInteger(position) || position < 1 || position > 100) throw new Error('Use a position from 1 to 100.');
+            if (!/^[a-z][a-z0-9_]{0,63}$/.test(key))
+              throw new Error('Use a lowercase question key.');
+            if (!Number.isInteger(position) || position < 1 || position > 100)
+              throw new Error('Use a position from 1 to 100.');
             const { kind, configuration } = surveyConfiguration(values);
             const record = unwrap(
-              await client.POST('/api/v1/organizations/{organizationId}/survey-versions/{versionId}/questions', {
-                headers,
-                params: { path: { organizationId, versionId: formText(values['versionId']).trim() } },
-                body: {
-                  id: formText(values['idempotencyKey']),
-                  key,
-                  position,
-                  prompt: formText(values['prompt']).trim(),
-                  kind,
-                  required: Boolean(values['required']),
-                  configuration,
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/questions',
+                {
+                  headers,
+                  params: {
+                    path: {
+                      organizationId,
+                      versionId: formText(values['versionId']).trim(),
+                    },
+                  },
+                  body: {
+                    id: formText(values['idempotencyKey']),
+                    key,
+                    position,
+                    prompt: formText(values['prompt']).trim(),
+                    kind,
+                    required: Boolean(values['required']),
+                    configuration,
+                  },
                 },
-              }),
+              ),
             );
             setQuestions((current) => [
               ...current.filter((item) => item.id !== record.questionId),
@@ -296,10 +347,18 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
           onSubmit={async (values) => {
             requireConfirmation(values);
             const record = unwrap(
-              await client.POST('/api/v1/organizations/{organizationId}/survey-versions/{versionId}/publication', {
-                headers,
-                params: { path: { organizationId, versionId: formText(values['versionId']).trim() } },
-              }),
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/publication',
+                {
+                  headers,
+                  params: {
+                    path: {
+                      organizationId,
+                      versionId: formText(values['versionId']).trim(),
+                    },
+                  },
+                },
+              ),
             );
             setPublishedId(record.versionId);
             return record;
@@ -311,7 +370,11 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
           key={publishedId}
           fields={[
             { ...versionField, initialValue: publishedId },
-            { name: 'scopeId', label: 'Authorized entity scope reference', required: true },
+            {
+              name: 'scopeId',
+              label: 'Authorized entity scope reference',
+              required: true,
+            },
             {
               name: 'mode',
               label: 'Response identity mode',
@@ -323,35 +386,69 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
                 { value: 'identified', label: 'Identified' },
               ],
             },
-            { name: 'startsAt', label: 'Starts (local time)', type: 'datetime-local', required: true },
-            { name: 'endsAt', label: 'Ends (optional, local time)', type: 'datetime-local' },
-            { name: 'minCellSize', label: 'Minimum aggregate cell size', type: 'number', initialValue: 5, required: true },
+            {
+              name: 'startsAt',
+              label: 'Starts (local time)',
+              type: 'datetime-local',
+              required: true,
+            },
+            {
+              name: 'endsAt',
+              label: 'Ends (optional, local time)',
+              type: 'datetime-local',
+            },
+            {
+              name: 'minCellSize',
+              label: 'Minimum aggregate cell size',
+              type: 'number',
+              initialValue: 5,
+              required: true,
+            },
             confirmation,
           ]}
           submitLabel="Create campaign"
           onSubmit={async (values) => {
             requireConfirmation(values);
             const mode = formText(values['mode']);
-            if (mode !== 'anonymous' && mode !== 'confidential' && mode !== 'identified') throw new Error('Select a response identity mode.');
+            if (
+              mode !== 'anonymous' &&
+              mode !== 'confidential' &&
+              mode !== 'identified'
+            )
+              throw new Error('Select a response identity mode.');
             const startsAt = dateTime(values['startsAt']);
-            const endsAt = formText(values['endsAt']) ? dateTime(values['endsAt']) : null;
-            if (endsAt && (endsAt <= startsAt || new Date(endsAt).getTime() <= Date.now())) throw new Error('Choose a valid future end.');
+            const endsAt = formText(values['endsAt'])
+              ? dateTime(values['endsAt'])
+              : null;
+            if (
+              endsAt &&
+              (endsAt <= startsAt || new Date(endsAt).getTime() <= Date.now())
+            )
+              throw new Error('Choose a valid future end.');
             const minCellSize = Number(values['minCellSize']);
-            if (!Number.isInteger(minCellSize) || minCellSize < 5 || minCellSize > 1000) throw new Error('Minimum cell size must be 5–1000.');
+            if (
+              !Number.isInteger(minCellSize) ||
+              minCellSize < 5 ||
+              minCellSize > 1000
+            )
+              throw new Error('Minimum cell size must be 5–1000.');
             const record = unwrap(
-              await client.POST('/api/v1/organizations/{organizationId}/survey-campaigns', {
-                headers,
-                params: { path: { organizationId } },
-                body: {
-                  id: formText(values['idempotencyKey']),
-                  versionId: formText(values['versionId']).trim(),
-                  scopeId: formText(values['scopeId']).trim(),
-                  mode,
-                  startsAt,
-                  endsAt,
-                  minCellSize,
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/survey-campaigns',
+                {
+                  headers,
+                  params: { path: { organizationId } },
+                  body: {
+                    id: formText(values['idempotencyKey']),
+                    versionId: formText(values['versionId']).trim(),
+                    scopeId: formText(values['scopeId']).trim(),
+                    mode,
+                    startsAt,
+                    endsAt,
+                    minCellSize,
+                  },
                 },
-              }),
+              ),
             );
             setCampaignId(record.campaignId);
             setOpenCampaignId('');
@@ -363,17 +460,30 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
         <OperationForm
           key={campaignId}
           fields={[
-            { name: 'campaignId', label: 'Campaign reference', initialValue: campaignId, required: true },
+            {
+              name: 'campaignId',
+              label: 'Campaign reference',
+              initialValue: campaignId,
+              required: true,
+            },
             confirmation,
           ]}
           submitLabel="Open campaign"
           onSubmit={async (values) => {
             requireConfirmation(values);
             const record = unwrap(
-              await client.POST('/api/v1/organizations/{organizationId}/survey-campaigns/{campaignId}/open', {
-                headers,
-                params: { path: { organizationId, campaignId: formText(values['campaignId']).trim() } },
-              }),
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/survey-campaigns/{campaignId}/open',
+                {
+                  headers,
+                  params: {
+                    path: {
+                      organizationId,
+                      campaignId: formText(values['campaignId']).trim(),
+                    },
+                  },
+                },
+              ),
             );
             setOpenCampaignId(record.campaignId);
             return record;
@@ -384,26 +494,49 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
         <OperationForm
           key={openCampaignId}
           fields={[
-            { name: 'campaignId', label: 'Open campaign reference', initialValue: openCampaignId, required: true },
-            { name: 'recipientId', label: 'Authorized person reference', required: true },
-            { name: 'expiresAt', label: 'Invitation expires (local time)', type: 'datetime-local', required: true },
+            {
+              name: 'campaignId',
+              label: 'Open campaign reference',
+              initialValue: openCampaignId,
+              required: true,
+            },
+            {
+              name: 'recipientId',
+              label: 'Authorized person reference',
+              required: true,
+            },
+            {
+              name: 'expiresAt',
+              label: 'Invitation expires (local time)',
+              type: 'datetime-local',
+              required: true,
+            },
             confirmation,
           ]}
           submitLabel="Issue invitation"
           onSubmit={async (values) => {
             requireConfirmation(values);
             const expiresAt = dateTime(values['expiresAt']);
-            if (new Date(expiresAt).getTime() <= Date.now()) throw new Error('Choose a future expiration.');
+            if (new Date(expiresAt).getTime() <= Date.now())
+              throw new Error('Choose a future expiration.');
             return unwrap(
-              await client.POST('/api/v1/organizations/{organizationId}/survey-campaigns/{campaignId}/invitations', {
-                headers,
-                params: { path: { organizationId, campaignId: formText(values['campaignId']).trim() } },
-                body: {
-                  id: formText(values['idempotencyKey']),
-                  recipientId: formText(values['recipientId']).trim(),
-                  expiresAt,
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/survey-campaigns/{campaignId}/invitations',
+                {
+                  headers,
+                  params: {
+                    path: {
+                      organizationId,
+                      campaignId: formText(values['campaignId']).trim(),
+                    },
+                  },
+                  body: {
+                    id: formText(values['idempotencyKey']),
+                    recipientId: formText(values['recipientId']).trim(),
+                    expiresAt,
+                  },
                 },
-              }),
+              ),
             );
           }}
           successLabel="Invitation recorded. External delivery is not confirmed."

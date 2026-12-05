@@ -200,8 +200,7 @@ function CaseWorkspace({
       );
       return result.records.find(
         (item) =>
-          item.recordId === caseId &&
-          item.recordType === 'safeguarding_case',
+          item.recordId === caseId && item.recordType === 'safeguarding_case',
       );
     },
   );
@@ -223,7 +222,9 @@ function CaseWorkspace({
   );
   return (
     <QueryState
-      loading={records.loading ? 'Verifying the current case grant.' : undefined}
+      loading={
+        records.loading ? 'Verifying the current case grant.' : undefined
+      }
       error={records.error instanceof Error ? records.error.message : undefined}
       onRetry={() => void records.refetch()}
       isEmpty={!records.loading && !records.data}
@@ -274,8 +275,12 @@ function CaseWorkspace({
           </WorkspacePanel>
           <WorkspacePanel title="Restricted original observations">
             <QueryState
-              loading={intake.loading ? 'Loading case-linked intake.' : undefined}
-              error={intake.error instanceof Error ? intake.error.message : undefined}
+              loading={
+                intake.loading ? 'Loading case-linked intake.' : undefined
+              }
+              error={
+                intake.error instanceof Error ? intake.error.message : undefined
+              }
               onRetry={() => void intake.refetch()}
               isEmpty={!intake.loading && intake.data?.items.length === 0}
               empty={<EmptyState title="No linked intake returned" />}
@@ -313,7 +318,9 @@ export function SafeguardingWorkspacePage() {
       <PageHeader eyebrow="Restricted student services" title="Safeguarding" />
       <div className="action-row">
         <Link to="/student-services">Student services</Link>
-        {caseId ? <Link to="/student-services/safeguarding">Intake queue</Link> : null}
+        {caseId ? (
+          <Link to="/student-services/safeguarding">Intake queue</Link>
+        ) : null}
       </div>
       <WorkspaceNotice tone="attention">
         Do not delay emergency help or required reporting while using this

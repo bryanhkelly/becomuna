@@ -12,13 +12,13 @@ operational acceptance evidence.
 The learner, family, teacher and facilitator app uses existing SIS commands.
 It does not add role grants, duplicate records or migrate a database.
 
-| Capability | Existing canonical contract | App status |
-| --- | --- | --- |
-| Academic intervention | POST /api/v1/student-support-plans | Scoped roster form, goal, strategy, proposed review |
-| Medical event | POST /api/v1/student-health-visits | Scoped roster form, factual observation, occurrence and action |
-| Restricted case | POST /api/v1/student-safeguarding-cases | Scoped form for existing write_safeguarding authority only |
-| Authorized record read | GET /api/v1/restricted-student-records | Staff detail, selected-subject learner/family status only |
-| Custody/pickup | Existing SIS commands | Existing restricted screen, explicit command permissions |
+| Capability             | Existing canonical contract             | App status                                                     |
+| ---------------------- | --------------------------------------- | -------------------------------------------------------------- |
+| Academic intervention  | POST /api/v1/student-support-plans      | Scoped roster form, goal, strategy, proposed review            |
+| Medical event          | POST /api/v1/student-health-visits      | Scoped roster form, factual observation, occurrence and action |
+| Restricted case        | POST /api/v1/student-safeguarding-cases | Scoped form for existing write_safeguarding authority only     |
+| Authorized record read | GET /api/v1/restricted-student-records  | Staff detail, selected-subject learner/family status only      |
+| Custody/pickup         | Existing SIS commands                   | Existing restricted screen, explicit command permissions       |
 
 The structured form keys are JSON details/goals under the existing schema,
 not new domain lifecycle fields. Proposed review is not a scheduled task.

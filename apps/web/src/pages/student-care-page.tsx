@@ -348,7 +348,9 @@ function CareRecords({
               {audience === 'staff' &&
               record.recordType === 'safeguarding_case' &&
               canReadCare(capabilities, 'safeguarding_case') ? (
-                <Link to={`/student-services/safeguarding/${record.recordId}/${subject.personId}`}>
+                <Link
+                  to={`/student-services/safeguarding/${record.recordId}/${subject.personId}`}
+                >
                   Open restricted case
                 </Link>
               ) : null}
@@ -567,8 +569,9 @@ export function PersonalStudentCarePage({
         <p>
           For bullying, harassment, a medical concern or learning difficulties,
           contact a trusted adult or the designated institutional support or
-          safeguarding team. Digital submission below records a concern only when
-          the server confirms receipt; it does not dispatch emergency assistance.
+          safeguarding team. Digital submission below records a concern only
+          when the server confirms receipt; it does not dispatch emergency
+          assistance.
         </p>
       </WorkspacePanel>
       <PersonalSafeguardingReports family={family} />
