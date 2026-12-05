@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { QueryResultRow } from 'pg';
-import { requireCommandAttribution, withPrincipal } from '../../foundation/context.js';
+import { classInWorkspace, requireWorkspaceSelection, withPrincipal } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
 import { escapeDocumentText, type DocumentContent, type RenderedDocument } from './document-renderer.js';
@@ -79,14 +79,26 @@ export function createPrivateAwardArtifactService(
   database: Database,
   renderer: PdfDocumentRenderer = pdfRenderer,
 ) {
-  async function snapshot(credential: string, issuerId: string, issuanceId: string) {
+  async function snapshot(credential: string, issuerId: string, issuanceId: string, operationId?: string) {
     return withPrincipal(database, credential, true, async (sql, principal) => {
-      requireCommandAttribution(principal);
+      requireWorkspaceSelection(principal);
+      const dependent = principal.representedPersonId !== principal.actorPersonId;
+      if (
+        principal.workspace.organizationId !== issuerId ||
+        principal.workspace.siteId ||
+        (operationId && !classInWorkspace(principal, {
+          organization_id: issuerId,
+          operation_id: operationId,
+        })) ||
+        (dependent && (!operationId || !principal.workspace.capabilities.includes('guardian_relationship')))
+      ) {
+        throw new ApiError(404, 'not_found', 'The current credential was not found.');
+      }
       const result = await sql.query<AwardSnapshot>(
         `SELECT issuance_id,award_kind,title,issuer_name,class_title,recipient_name,issued_at
-         FROM becomuna_auth.my_source_backed_credentials($1,1,NULL,$2)
+         FROM becomuna_auth.my_source_backed_credentials($1,1,NULL,$2,$3,$4)
          WHERE status='current' AND award_kind IN ('completion_certificate','digital_badge')`,
-        [issuerId, issuanceId],
+        [issuerId, issuanceId, principal.representedPersonId, operationId ?? principal.workspace.operationId ?? null],
       );
       const row = result.rows[0];
       if (!row) throw new ApiError(404, 'not_found', 'The current credential was not found.');
@@ -95,8 +107,8 @@ export function createPrivateAwardArtifactService(
   }
 
   return {
-    async download(credential: string, issuerId: string, issuanceId: string) {
-      const award = await snapshot(credential, issuerId, issuanceId);
+    async download(credential: string, issuerId: string, issuanceId: string, operationId?: string) {
+      const award = await snapshot(credential, issuerId, issuanceId, operationId);
       let rendered: RenderedDocument;
       try {
         rendered = award.award_kind === 'completion_certificate'
@@ -111,7 +123,7 @@ export function createPrivateAwardArtifactService(
       }
       // Do not hold the database transaction during Chromium rendering.
       // Recheck ownership/currentness after rendering before returning private bytes.
-      await snapshot(credential, issuerId, issuanceId);
+      await snapshot(credential, issuerId, issuanceId, operationId);
       return {
         issuanceId,
         filename: award.award_kind === 'completion_certificate'
