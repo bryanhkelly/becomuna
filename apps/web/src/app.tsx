@@ -609,8 +609,14 @@ export function App() {
         <Route path="/learning" element={<MyLearningPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
-        <Route path="/organizations/:organizationId/campaigns" element={<CampaignsPage />} />
-        <Route path="/organizations/:organizationId/campaigns/:campaignId" element={<CampaignDetailPage />} />
+        <Route
+          path="/organizations/:organizationId/campaigns"
+          element={<CampaignsPage />}
+        />
+        <Route
+          path="/organizations/:organizationId/campaigns/:campaignId"
+          element={<CampaignDetailPage />}
+        />
         <Route path="/family" element={<FamilyPage />} />
         <Route path="/conferences" element={<ConferencesPage />} />
         <Route path="/discover" element={<DiscoveryPage />} />
