@@ -14,13 +14,58 @@ const nullableInstant = {
 } as const;
 const nullableText = { ...text, nullable: true } as const;
 
+const awardKind = {
+  type: 'string',
+  enum: ['completion_certificate', 'digital_badge'],
+} as const;
+
 export const learningProjections = {
+  awardVersions: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      definitionId: uuidSchema,
+      title: text,
+      kind: awardKind,
+      revision: integer,
+      state: { type: 'string', enum: ['draft', 'published', 'retired'] },
+      authorId: uuidSchema,
+      approverId: nullableUuid,
+    }),
+  ),
+  awardEligibleOutcomes: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      learnerId: uuidSchema,
+      learnerName: text,
+      completedAt: nullableInstant,
+    }),
+  ),
+  awardIssuances: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      versionId: uuidSchema,
+      learnerId: uuidSchema,
+      learnerName: text,
+      title: text,
+      kind: awardKind,
+      issuedAt: nullableInstant,
+      revokedAt: nullableInstant,
+      supersedesId: nullableUuid,
+      replaced: { type: 'boolean' },
+    }),
+  ),
   sourceBackedCredentials: collectionSchemaOf(
     recordSchemaOf({
       id: uuidSchema,
       credentialVersionId: uuidSchema,
       personId: uuidSchema,
       issuerId: uuidSchema,
+      kind: { ...awardKind, nullable: true },
+      title: nullableText,
+      classId: nullableUuid,
+      issuerName: nullableText,
+      classTitle: nullableText,
+      recipientName: nullableText,
       issuedAt: nullableInstant,
       expiresAt: nullableInstant,
       revokedAt: nullableInstant,
