@@ -10,6 +10,7 @@ import {
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -34,14 +35,6 @@ type GuardianAuthority = {
   verifiedBy: string;
   validFrom: string | null;
   validTo: string | null;
-};
-
-type FamilyNotification = {
-  id: string;
-  kind: string;
-  state: 'unread' | 'read' | 'archived';
-  payload: Record<string, unknown>;
-  createdAt: string;
 };
 
 type EnrollmentPlacement = {
@@ -103,7 +96,6 @@ export function FamilyPage() {
   const { session, headers, organizationHeaders, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [revokingId, setRevokingId] = useState<string>();
-  const [readingNotificationId, setReadingNotificationId] = useState<string>();
   const [commandError, setCommandError] = useState<string>();
   const dependents = useSdkQuery(
     `${scopeKey}:family:dependents`,
@@ -120,17 +112,6 @@ export function FamilyPage() {
     `${scopeKey}:family:guardian-authorities`,
     async (signal) => {
       const response = await client.GET('/api/v1/guardian-authorities', {
-        headers: organizationHeaders,
-        signal,
-        params: { query: { limit: 50 } },
-      });
-      return unwrap(response);
-    },
-  );
-  const notifications = useSdkQuery(
-    `${scopeKey}:family:notifications`,
-    async (signal) => {
-      const response = await client.GET('/api/v1/me/notifications', {
         headers: organizationHeaders,
         signal,
         params: { query: { limit: 50 } },
@@ -228,60 +209,6 @@ export function FamilyPage() {
     ],
     [],
   );
-  const notificationColumns = useMemo<DirectoryColumn<FamilyNotification>[]>(
-    () => [
-      { id: 'kind', title: 'Kind', render: (item) => item.kind },
-      {
-        id: 'created',
-        title: 'Created',
-        render: (item) => new Date(item.createdAt).toLocaleString(),
-      },
-      { id: 'state', title: 'Read state', render: (item) => item.state },
-      {
-        id: 'action',
-        title: 'Action',
-        render: (item) => (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={item.state !== 'unread' || Boolean(readingNotificationId)}
-            loading={readingNotificationId === item.id}
-            onClick={() => void markNotificationRead(item.id)}
-          >
-            Mark read
-          </Button>
-        ),
-      },
-    ],
-    [readingNotificationId],
-  );
-
-  async function markNotificationRead(notificationId: string) {
-    if (readingNotificationId) return;
-    setReadingNotificationId(notificationId);
-    setCommandError(undefined);
-    try {
-      const response = await client.POST(
-        '/api/v1/me/notifications/{notificationId}/read',
-        {
-          headers: organizationHeaders,
-          params: { path: { notificationId } },
-        },
-      );
-      unwrap(response);
-      await notifications.refetch();
-    } catch (error) {
-      setCommandError(
-        error instanceof Error
-          ? error.message
-          : 'The notification read state was not updated.',
-      );
-    } finally {
-      setReadingNotificationId(undefined);
-    }
-  }
-
   async function revokeAuthority(authorityId: string) {
     if (revokingId) return;
     if (
@@ -404,24 +331,7 @@ export function FamilyPage() {
           }
         />
       </WorkspacePanel>
-      <WorkspacePanel
-        title="Notifications"
-        description="Canonical receipt state for this actor. Read state does not claim external delivery, consent, or eligibility."
-      >
-        <DirectoryTable
-          label="Family notifications"
-          caption="Authorized notification entries and local read state."
-          rows={notifications.data?.items || []}
-          columns={notificationColumns}
-          rowKey={(item) => item.id}
-          loading={notifications.loading ? 'Loading notifications.' : false}
-          {...(notifications.error instanceof Error
-            ? { error: notifications.error.message }
-            : {})}
-          onRetry={() => void notifications.refetch()}
-          empty={<EmptyState title="No notifications" kind="records" />}
-        />
-      </WorkspacePanel>
+      <NotificationsPanel />
       <div className="operations-grid">
         <WorkspacePanel
           title="Released learning results"

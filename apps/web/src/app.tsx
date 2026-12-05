@@ -42,6 +42,9 @@ import { InstitutionalRelationshipsPage } from './pages/institutional-relationsh
 import { InstitutionalSettingsPage } from './pages/institutional-settings-page.js';
 import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
 import { MyLearningPage } from './pages/my-learning-page.js';
+import { NotificationsPage } from './pages/notifications-page.js';
+import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
+import { WebsiteTemplatesPage } from './pages/website-templates-page.js';
 import { NotFoundPage } from './pages/not-found-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
@@ -319,6 +322,13 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             href: '/',
             current: location.pathname === '/',
           },
+          {
+            id: 'notifications',
+            label: 'Notifications',
+            icon: <ProductIcon name="overview" />,
+            href: '/notifications',
+            current: location.pathname === '/notifications',
+          },
           ...(canLearn
             ? [
                 {
@@ -360,6 +370,24 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   icon: <ProductIcon name="search" />,
                   href: '/discover',
                   current: location.pathname.startsWith('/discover'),
+                },
+              ]
+            : []),
+          ...(canManageOrganizations && session.workspace.organizationId
+            ? [
+                {
+                  id: 'campaigns',
+                  label: 'Campaigns',
+                  icon: <ProductIcon name="overview" />,
+                  href: `/organizations/${session.workspace.organizationId}/campaigns`,
+                  current: location.pathname.includes('/campaigns'),
+                },
+                {
+                  id: 'website-templates',
+                  label: 'Website templates',
+                  icon: <ProductIcon name="site" />,
+                  href: '/website-templates',
+                  current: location.pathname === '/website-templates',
                 },
               ]
             : []),
@@ -579,6 +607,10 @@ export function App() {
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
         <Route path="/learning" element={<MyLearningPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
+        <Route path="/organizations/:organizationId/campaigns" element={<CampaignsPage />} />
+        <Route path="/organizations/:organizationId/campaigns/:campaignId" element={<CampaignDetailPage />} />
         <Route path="/family" element={<FamilyPage />} />
         <Route path="/conferences" element={<ConferencesPage />} />
         <Route path="/discover" element={<DiscoveryPage />} />
