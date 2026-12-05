@@ -4,6 +4,8 @@ import {
   EmptyState,
   PageFrame,
   PageHeader,
+  ReportChart,
+  StatCard,
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
@@ -96,11 +98,26 @@ function EvidencePanel({
   const { scopeKey } = useSession();
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
+  const [focusedState, setFocusedState] = useState<string | null>(null);
   const query = useSdkQuery(
     `${scopeKey}:intelligence:${source}:${cursor ?? 'first'}`,
     (signal) => load(signal, cursor),
   );
   const page = query.loading || query.error ? undefined : query.data;
+  const counts = new Map<string, number>();
+  for (const row of page?.items ?? []) {
+    const state = row.state || 'Unknown';
+    counts.set(state, (counts.get(state) ?? 0) + 1);
+  }
+  const points = Array.from(counts, ([id, value]) => ({
+    id,
+    label: id,
+    value,
+  })).sort((a, b) => a.id.localeCompare(b.id));
+  const selectedState = counts.has(focusedState ?? '') ? focusedState : null;
+  const rows = (page?.items ?? []).filter(
+    (row) => !selectedState || (row.state || 'Unknown') === selectedState,
+  );
 
   return (
     <WorkspacePanel
@@ -116,10 +133,48 @@ function EvidencePanel({
         Source: {source}. Current authorized records, not a historical or
         certified aggregate.
       </p>
+      {page ? (
+        <div className="record-stack">
+          <div className="dashboard-grid">
+            <StatCard
+              label="Records on this page"
+              value={page.items.length}
+              hint={page.nextCursor ? 'More records available' : 'Last page'}
+            />
+            <StatCard
+              label="Lifecycle states on this page"
+              value={points.length}
+              hint="Not a population-wide measure"
+            />
+            <StatCard
+              label="Records in current focus"
+              value={rows.length}
+              hint={selectedState ?? 'All states on this page'}
+            />
+          </div>
+          {points.length ? (
+            <ReportChart
+              spec={{
+                kind: 'comparison',
+                title: title + ' by state',
+                description: 'Counts of records on the current API page only.',
+                valueLabel: 'Records on page',
+                format: 'count',
+                points,
+              }}
+              interaction={{
+                selectedId: selectedState,
+                onSelectionChange: setFocusedState,
+              }}
+              definitions="Each returned record contributes once. No historical, cross-owner, or unique-person aggregate is implied."
+            />
+          ) : null}
+        </div>
+      ) : null}
       <DirectoryTable
         label={title}
         caption="Operational evidence for the active workspace. Page counts are not totals."
-        rows={page?.items ?? []}
+        rows={rows}
         rowKey={(row) => row.id}
         columns={[
           {
@@ -157,7 +212,10 @@ function EvidencePanel({
             type="button"
             variant="outline"
             disabled={cursors.length === 1}
-            onClick={() => setCursors((current) => current.slice(0, -1))}
+            onClick={() => {
+              setFocusedState(null);
+              setCursors((current) => current.slice(0, -1));
+            }}
           >
             Previous
           </Button>
@@ -167,6 +225,7 @@ function EvidencePanel({
             disabled={!page.nextCursor || cursors.includes(page.nextCursor)}
             onClick={() => {
               if (page.nextCursor && !cursors.includes(page.nextCursor)) {
+                setFocusedState(null);
                 setCursors((current) => [
                   ...current,
                   page.nextCursor ?? undefined,
@@ -414,6 +473,33 @@ export function IntelligencePage({ view }: { view: View }) {
                   label: row.title,
                   state: row.status,
                   detail: 'Catalog record',
+                })),
+              };
+            }}
+          />
+        ) : null}
+        {permissions.programs && (executive || view === 'impact') ? (
+          <EvidencePanel
+            source="listDeployments"
+            title="Program deployments"
+            description="Current delivery deployments, not completed classes."
+            destination="/deployments"
+            load={async (signal, cursor) => {
+              const result = unwrap(
+                await client.GET('/api/v1/deployments', {
+                  headers,
+                  signal,
+                  params: { query: pagination(cursor) },
+                }),
+              );
+              return {
+                nextCursor: result.nextCursor,
+                items: result.items.map((row) => ({
+                  id: row.id,
+                  label: row.name,
+                  state: row.state,
+                  detail: 'Deployment record',
+                  href: `/deployments/${row.id}`,
                 })),
               };
             }}
