@@ -129,3 +129,14 @@ void test('facilitator duties remain separate from learner records', () => {
   assert.ok(!keys(facilitator).includes('released-grades'));
   assert.ok(!keys(facilitator).includes('issued-transcripts'));
 });
+
+void test('instructional analytical reports follow current staff responsibility', () => {
+  const teacher = context([], ['teacher'], 'org');
+  const facilitator = context([], ['room_facilitator'], 'org');
+  assert.ok(keys(teacher).includes('instructor-review'));
+  assert.ok(!keys(teacher).includes('facilitator-period'));
+  assert.ok(keys(facilitator).includes('facilitator-period'));
+  assert.ok(!keys(facilitator).includes('instructor-review'));
+  teacher.context = { grantKind: 'guardian', representedPersonId: 'child' };
+  assert.ok(!keys(teacher).includes('instructor-review'));
+});
