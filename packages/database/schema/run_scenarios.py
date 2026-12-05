@@ -37,6 +37,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "resource_meetings.sql",
     ROOT / "schema" / "scenarios" / "shared_foundation_structure.sql",
     ROOT / "schema" / "scenarios" / "resource_grants_meeting_launch.sql",
+    ROOT / "schema" / "scenarios" / "friendly_site_identity.sql",
 ]
 
 

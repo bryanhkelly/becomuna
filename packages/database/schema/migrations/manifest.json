@@ -408,6 +408,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0041-resource-grants-meeting-launch and recorded its artifact checksum",
       "skippedMessage": "skipped 0041-resource-grants-meeting-launch; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0042-friendly-site-identity",
+      "sql": "0042-friendly-site-identity.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "131d50da9e3cc84fbc3417ba2141c6c38177483b96cf81b45e7e5874e4f64530",
+      "artifact": "../forward/0042-friendly-site-identity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0042-friendly-site-identity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0042-friendly-site-identity; recorded checksum matches the forward artifact"
     }
   ]
 }

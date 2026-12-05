@@ -2253,6 +2253,120 @@ void test(
           '1',
         );
       });
+      await test('REF-09 friendly site identity and scope', async () => {
+        const owner = await signIn('staff-a');
+        assert.ok(owner?.credential);
+        const siteId = 'f1000000-0000-4000-8000-000000000004';
+        const orgPath = `/api/v1/organizations/${IDS.harbor}`;
+        const claimPath = `${orgPath}/sites/${siteId}/route-identity`;
+        const slug = {
+          organizationSlug: 'harbor-network',
+          siteSlug: 'main-hall',
+        };
+        const lookupPath =
+          '/api/v1/site-route-identities/harbor-network/main-hall';
+        async function request(
+          method: string,
+          url: string,
+          credential: string,
+          selection: Record<string, string> = {},
+          payload?: object,
+        ) {
+          return fetch('http://127.0.0.1:' + apiPort + url, {
+            method,
+            headers: {
+              authorization: 'Bearer ' + credential,
+              ...selection,
+              ...(payload ? { 'content-type': 'application/json' } : {}),
+            },
+            ...(payload ? { body: JSON.stringify(payload) } : {}),
+          });
+        }
+        const ownerSelection = { 'x-becomuna-organization': IDS.harbor };
+        const claimed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          slug,
+        );
+        assert.equal(claimed.status, 200);
+        const identity = {
+          organizationId: IDS.harbor,
+          siteId,
+          ...slug,
+        };
+        assert.deepEqual(await claimed.json(), identity);
+        const replay = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          slug,
+        );
+        assert.equal(replay.status, 200);
+        assert.deepEqual(await replay.json(), identity);
+        const renamed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          { ...slug, siteSlug: 'new-hall' },
+        );
+        assert.equal(renamed.status, 409);
+        const narrowed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          {
+            ...ownerSelection,
+            'x-becomuna-operation': IDS.harborOperation,
+          },
+          slug,
+        );
+        assert.equal(narrowed.status, 403);
+        const resolved = await request(
+          'GET',
+          lookupPath,
+          owner.credential,
+          ownerSelection,
+        );
+        assert.equal(resolved.status, 200);
+        assert.deepEqual(await resolved.json(), identity);
+        const cacheControl = resolved.headers.get('cache-control');
+        assert.equal(cacheControl, 'private, no-store');
+        const outsider = await signIn('outsider');
+        assert.ok(outsider?.credential);
+        const hidden = await request('GET', lookupPath, outsider.credential, {
+          'x-becomuna-organization': IDS.fields,
+        });
+        assert.equal(hidden.status, 404);
+        const learner = await signIn('learner-a');
+        assert.ok(learner?.credential);
+        const privateRoute = await request(
+          'GET',
+          lookupPath,
+          learner.credential,
+        );
+        assert.equal(privateRoute.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT o.route_slug || '/' || s.route_slug
+               FROM organizations o JOIN sites s ON s.owner_id=o.id
+               WHERE o.id='${IDS.harbor}' AND s.id='${siteId}'`,
+          ).trim(),
+          'harbor-network/main-hall',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE action='route.site.claimed' AND object_id='${siteId}'`,
+          ).trim(),
+          '1',
+        );
+      });
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {

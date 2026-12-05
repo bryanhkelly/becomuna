@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { readRequestSelection } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
   bearerCredential,
@@ -1489,6 +1490,74 @@ export function registerOrganizationRoutes(
         params.operationId,
         selectedOrganization(request),
         request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+}
+
+/** Register with the allocated migration and generated contract. */
+export function registerFriendlySiteIdentityRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createOrganizationService(database, undefined);
+  const slug = {
+    type: 'string',
+    minLength: 1,
+    maxLength: 80,
+    pattern: '^[a-z0-9]+(-[a-z0-9]+)*$',
+  } as const;
+  const slugFields = { organizationSlug: slug, siteSlug: slug };
+  const identityFields = {
+    organizationId: uuidSchema,
+    siteId: uuidSchema,
+  };
+  const identityRecord = recordSchemaOf({ ...identityFields, ...slugFields });
+
+  app.post<{
+    Params: { organizationId: string; siteId: string };
+    Body: { organizationSlug: string; siteSlug: string };
+  }>(
+    '/api/v1/organizations/:organizationId/sites/:siteId/route-identity',
+    {
+      schema: {
+        operationId: 'claimFriendlySiteIdentity',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf(identityFields),
+        body: recordSchemaOf(slugFields),
+        response: { 200: identityRecord, ...writeErrors },
+      },
+    },
+    (request) =>
+      service.claimFriendlySiteIdentity(
+        credential(request),
+        request.params.organizationId,
+        request.params.siteId,
+        request.body,
+      ),
+  );
+
+  app.get<{
+    Params: { organizationSlug: string; siteSlug: string };
+  }>(
+    '/api/v1/site-route-identities/:organizationSlug/:siteSlug',
+    {
+      schema: {
+        operationId: 'resolveFriendlySiteIdentity',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf(slugFields),
+        response: { 200: identityRecord, ...readErrors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.resolveFriendlySiteIdentity(
+        credential(request),
+        request.params.organizationSlug,
+        request.params.siteSlug,
+        readRequestSelection(request.headers),
       );
     },
   );
