@@ -8,7 +8,7 @@ ALTER TABLE public.credential_versions
   ADD COLUMN award_approver_id uuid REFERENCES public.persons(id),
   ADD CONSTRAINT credential_versions_class_award_shape CHECK (
     (award_kind IS NULL AND award_class_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL)
-    OR (award_kind IN ('completion_certificate','digital_badge')
+    OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge')
         AND award_class_id IS NOT NULL AND award_author_id IS NOT NULL
         AND requires_completion AND minimum_verified_minutes IS NULL
         AND ((state='draft' AND award_approver_id IS NULL)
@@ -27,9 +27,12 @@ ON CONFLICT (code) DO NOTHING;
 CREATE FUNCTION becomuna_auth.guard_class_award_version()
 RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
-  IF OLD.award_kind IS NULL AND TG_OP='UPDATE' AND NEW.award_kind IS NULL THEN RETURN NEW; END IF;
-  IF OLD.award_kind IS NULL AND TG_OP='DELETE' THEN RETURN OLD; END IF;
-  IF TG_OP='DELETE' OR OLD.award_kind IS NULL THEN
+  IF TG_OP='DELETE' THEN
+    IF OLD.award_kind IS NULL THEN RETURN OLD; END IF;
+    RAISE EXCEPTION 'award version identity is immutable' USING ERRCODE='check_violation';
+  END IF;
+  IF OLD.award_kind IS NULL AND NEW.award_kind IS NULL THEN RETURN NEW; END IF;
+  IF OLD.award_kind IS NULL THEN
     RAISE EXCEPTION 'award version identity is immutable' USING ERRCODE='check_violation';
   END IF;
   IF (to_jsonb(NEW)-'state'-'award_approver_id') IS DISTINCT FROM
@@ -144,7 +147,7 @@ BEGIN
   SELECT * INTO ver FROM public.credential_versions WHERE id=p_version;
   SELECT * INTO outcome FROM public.class_outcomes WHERE id=p_outcome;
   SELECT * INTO ce FROM public.class_enrollments WHERE id=outcome.class_enrollment_id;
-  IF ver.award_kind IS NULL OR ce.id IS NULL OR ver.award_class_id<>ce.class_id THEN
+  IF ver.award_kind IS NULL OR ce.id IS NULL OR ver.award_class_id IS DISTINCT FROM ce.class_id THEN
     RAISE EXCEPTION 'award not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
   actor_id:=becomuna_auth.require_operation_actor(p_session,p_digest,ce.operation_id,ce.deployment_id,ce.class_id,'issue_learning_credential');
@@ -167,7 +170,7 @@ BEGIN
     END IF;
     RETURN p_issuance;
   END IF;
-  IF p_issuance IS NULL OR ver.state<>'published' OR outcome.kind<>'completion'
+  IF p_issuance IS NULL OR ver.state IS DISTINCT FROM 'published' OR outcome.kind IS DISTINCT FROM 'completion'
      OR NOT outcome.is_current OR outcome.completion_policy_version_id IS NULL OR ce.state<>'completed'
      OR outcome.decided_at>clock_timestamp() THEN
     RAISE EXCEPTION 'current completed Class decision required' USING ERRCODE='check_violation';
