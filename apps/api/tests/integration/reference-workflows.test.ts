@@ -1496,8 +1496,9 @@ void test(
 
         await signIn('teacher-b');
         workspaceOrganization = IDS.fields;
+        const query = { operationId: IDS.fieldsOperation };
         const students = await client.GET('/api/v1/academic-students', {
-          params: { query: { operationId: IDS.fieldsOperation } },
+          params: { query },
         });
         assert.equal(students.response.status, 200);
         const studentProjection = students.data?.items.find(
@@ -1507,23 +1508,25 @@ void test(
         assert.equal(studentProjection.personId, IDS.milo);
         assert.equal(studentProjection.studentNumber, 'FIELDS-2026-0001');
 
-        const attendanceRead = await client.GET(
-          '/api/v1/daily-attendance',
-          { params: { query: { operationId: IDS.fieldsOperation } } },
+        const daily = await client.GET('/api/v1/daily-attendance', {
+          params: { query },
+        });
+        assert.equal(daily.response.status, 200);
+        const correctedId = field(
+          correctedAttendance.data ?? {},
+          'attendanceId',
         );
-        assert.equal(attendanceRead.response.status, 200);
-        const currentAttendance = attendanceRead.data?.items.find(
-          (item) => item.enrollmentId === IDS.fieldsEnrollment && item.isCurrent,
-        );
-        assert.ok(currentAttendance);
-        assert.equal(currentAttendance.state, 'late');
-        assert.equal(currentAttendance.supersedesId, attendanceId);
-        assert.equal(currentAttendance.learnerId, IDS.milo);
+        const current = daily.data?.items.find((item) => item.id === correctedId);
+        assert.ok(current);
+        assert.equal(current.enrollmentId, IDS.fieldsEnrollment);
+        assert.equal(current.isCurrent, true);
+        assert.equal(current.state, 'late');
+        assert.equal(current.supersedesId, attendanceId);
+        assert.equal(current.learnerId, IDS.milo);
 
-        const transcripts = await client.GET(
-          '/api/v1/academic-transcripts',
-          { params: { query: { operationId: IDS.fieldsOperation } } },
-        );
+        const transcripts = await client.GET('/api/v1/academic-transcripts', {
+          params: { query },
+        });
         assert.equal(transcripts.response.status, 200);
         const correctedIssuanceId = field(
           transcriptCorrection.data ?? {},
