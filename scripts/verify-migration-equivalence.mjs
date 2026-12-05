@@ -137,7 +137,8 @@ if (
   !first.includes('applied 0031-campaign-delivery-receipts') ||
   !first.includes('applied 0032-external-resources-meetings') ||
   !first.includes('applied 0033-protected-resource-access') ||
-  !first.includes('applied 0034-shared-foundation-structure')
+  !first.includes('applied 0034-shared-foundation-structure') ||
+  !first.includes('applied 0035-operational-closure')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -176,7 +177,8 @@ if (
   !second.includes('skipped 0031-campaign-delivery-receipts') ||
   !second.includes('skipped 0032-external-resources-meetings') ||
   !second.includes('skipped 0033-protected-resource-access') ||
-  !second.includes('skipped 0034-shared-foundation-structure')
+  !second.includes('skipped 0034-shared-foundation-structure') ||
+  !second.includes('skipped 0035-operational-closure')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -249,7 +251,8 @@ if (
   !upgrade.includes('applied 0031-campaign-delivery-receipts') ||
   !upgrade.includes('applied 0032-external-resources-meetings') ||
   !upgrade.includes('applied 0033-protected-resource-access') ||
-  !upgrade.includes('applied 0034-shared-foundation-structure')
+  !upgrade.includes('applied 0034-shared-foundation-structure') ||
+  !upgrade.includes('applied 0035-operational-closure')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

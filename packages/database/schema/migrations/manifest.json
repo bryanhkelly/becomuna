@@ -338,6 +338,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0034-shared-foundation-structure and recorded its artifact checksum",
       "skippedMessage": "skipped 0034-shared-foundation-structure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0035-operational-closure",
+      "sql": "0035-operational-closure.sql",
+      "modelSha256": "d34038a5bb98e328addc69a238b0f8c5f0bba5607a5f99041846993127d06064",
+      "schemaSha256": "79bc5b6b28d9947db5d2b02374d6af25ea0e687b0ae434d8a9b75716ef6b6648",
+      "artifact": "../forward/0035-operational-closure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0035-operational-closure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0035-operational-closure; recorded checksum matches the forward artifact"
     }
   ]
 }
