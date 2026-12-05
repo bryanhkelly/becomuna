@@ -17,7 +17,6 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
-import { registerSafeguardingIntakeRoutes } from '../../src/modules/sis/safeguarding-intake-routes.js';
 
 const DATABASE = 'becomuna_test_api';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -251,9 +250,6 @@ void test(
       }),
       { database, resourceAccessKeys },
     );
-    // Exercise canonical route definitions on the disposable acceptance app.
-    // Production registration is gated on generated contracts and readiness.
-    registerSafeguardingIntakeRoutes(app, database);
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
     if (!bound || typeof bound === 'string') {
@@ -326,6 +322,20 @@ void test(
             headers: learnerHeaders,
             payload: body,
           });
+        const unavailable = await submit();
+        assert.equal(unavailable.statusCode, 422);
+        psql(
+          DATABASE,
+          `INSERT INTO operation_capabilities(id,operation_id,capability_id,capability_code,enabled)
+             SELECT 'f5000000-0000-4000-8000-000000000201','${IDS.fieldsOperation}',id,code,true
+             FROM capabilities WHERE code='safeguarding_intake';
+           INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+             SELECT 'f5000000-0000-4000-8000-000000000202','${IDS.grace}',ra.role_id,ra.scope_id,now()-interval '1 minute'
+             FROM role_assignments ra JOIN roles role ON role.id=ra.role_id
+             JOIN entity_refs ref ON ref.id=ra.scope_id
+             WHERE ra.person_id='${IDS.owen}' AND role.code='registrar'
+               AND ref.kind='operation' AND ref.operation_id='${IDS.fieldsOperation}' LIMIT 1;`,
+        );
         const first = await submit();
         assert.equal(first.statusCode, 200, first.body);
         const receipt = first.json<{
@@ -463,6 +473,11 @@ void test(
              WHERE case_id='${caseId}' AND person_id='${IDS.milo}'`,
           ).trim(),
           '0',
+        );
+        psql(
+          DATABASE,
+          `UPDATE operation_capabilities SET enabled=false WHERE id='f5000000-0000-4000-8000-000000000201';
+           UPDATE role_assignments SET revoked_at=now() WHERE id='f5000000-0000-4000-8000-000000000202';`,
         );
       });
       let submissionId = '';
