@@ -145,6 +145,40 @@ async function requireAwardScope(
   return command;
 }
 
+async function requireDeploymentAwardScope(
+  sql: Sql,
+  principal: Principal,
+  deploymentId: string,
+  permission: repository.AwardPermission,
+) {
+  requireCommandAttribution(principal);
+  requireWorkspaceSelection(principal);
+  const command = {
+    sessionId: principal.sessionId,
+    digest: principal.digest,
+  };
+  const result = await repository.deploymentAwardCommandScope(
+    sql,
+    command,
+    deploymentId,
+    permission,
+  );
+  const scope = result.rows[0];
+  if (
+    !scope ||
+    principal.workspace.state !== 'resolved' ||
+    principal.workspace.siteId !== null ||
+    !classInWorkspace(principal, scope)
+  ) {
+    throw new ApiError(
+      403,
+      'forbidden',
+      'Select an authorized organization or operation workspace for credential administration.',
+    );
+  }
+  return command;
+}
+
 function awardReceipt(actual: string | undefined, expected: string): string {
   if (actual !== expected) {
     throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
@@ -374,6 +408,235 @@ export function createLearningService(database: Database) {
       );
     },
 
+    deploymentAwardVersions(
+      credential: string,
+      deploymentId: string,
+      query: { permission: repository.AwardPermission; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        const command = await requireDeploymentAwardScope(sql, principal, deploymentId, query.permission);
+        const result = await repository.deploymentAwardVersions(sql, command, deploymentId, query.permission, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.version_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.version_id,
+            definitionId: row.definition_id,
+            title: row.title,
+            kind: row.kind,
+            revision: row.revision,
+            state: row.state,
+            authorId: row.author_id,
+            approverId: row.approver_id,
+            requiredClassIds: row.required_class_ids,
+            minimumVerifiedMinutes: row.minimum_minutes,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    deploymentAwardClasses(
+      credential: string,
+      deploymentId: string,
+      query: { permission: repository.AwardPermission; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        const command = await requireDeploymentAwardScope(sql, principal, deploymentId, query.permission);
+        const result = await repository.deploymentAwardClasses(sql, command, deploymentId, query.permission, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.class_id);
+        return { items: page.items.map((row) => ({ id: row.class_id, title: row.title })), nextCursor: page.nextCursor };
+      });
+    },
+
+    deploymentAwardEligibleEnrollments(
+      credential: string,
+      deploymentId: string,
+      query: { versionId: string; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        const command = await requireDeploymentAwardScope(sql, principal, deploymentId, 'issue_learning_credential');
+        const result = await repository.deploymentAwardEligibleEnrollments(sql, command, deploymentId, query.versionId, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
+        return { items: page.items.map((row) => ({ id: row.enrollment_id, learnerId: row.learner_id, learnerName: row.learner_name })), nextCursor: page.nextCursor };
+      });
+    },
+
+    deploymentAwardIssuances(
+      credential: string,
+      deploymentId: string,
+      query: { permission: 'issue_learning_credential' | 'revoke_learning_credential'; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        const command = await requireDeploymentAwardScope(sql, principal, deploymentId, query.permission);
+        const result = await repository.deploymentAwardIssuances(sql, command, deploymentId, query.permission, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.issuance_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.issuance_id,
+            versionId: row.version_id,
+            learnerId: row.learner_id,
+            learnerName: row.learner_name,
+            title: row.title,
+            kind: row.kind,
+            issuedAt: instant(row.issued_at),
+            revokedAt: instant(row.revoked_at),
+            supersedesId: row.supersedes_id,
+            replaced: row.replaced,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    createDeploymentAwardDraft(
+      credential: string,
+      deploymentId: string,
+      body: repository.DeploymentAwardDraftInput,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const command = await requireDeploymentAwardScope(
+            sql,
+            principal,
+            deploymentId,
+            'author_learning_credential',
+          );
+          const definitionId =
+            body.definitionId ??
+            deterministicId([
+              'deployment-award-definition',
+              principal.actorPersonId,
+              deploymentId,
+              body.idempotencyKey,
+            ]);
+          const versionId = deterministicId([
+            'deployment-award-version',
+            principal.actorPersonId,
+            deploymentId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.createDeploymentAwardDraft(
+            sql,
+            command,
+            deploymentId,
+            definitionId,
+            versionId,
+            body,
+          );
+          return {
+            definitionId,
+            versionId: awardReceipt(result.rows[0]?.id, versionId),
+          };
+        },
+      );
+    },
+
+    transitionDeploymentAwardVersion(
+      credential: string,
+      deploymentId: string,
+      versionId: string,
+      state: 'published' | 'retired',
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const command = await requireDeploymentAwardScope(
+            sql,
+            principal,
+            deploymentId,
+            'approve_learning_credential',
+          );
+          const result = await repository.transitionDeploymentAwardVersion(
+            sql,
+            command,
+            deploymentId,
+            versionId,
+            state,
+          );
+          return {
+            versionId: awardReceipt(result.rows[0]?.id, versionId),
+            state,
+          };
+        },
+      );
+    },
+
+    issueDeploymentAward(
+      credential: string,
+      deploymentId: string,
+      body: repository.DeploymentAwardIssueInput,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const command = await requireDeploymentAwardScope(
+            sql,
+            principal,
+            deploymentId,
+            'issue_learning_credential',
+          );
+          const issuanceId = deterministicId([
+            'deployment-award-issuance',
+            principal.actorPersonId,
+            deploymentId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.issueDeploymentAward(
+            sql,
+            command,
+            deploymentId,
+            issuanceId,
+            body,
+          );
+          return { issuanceId: awardReceipt(result.rows[0]?.id, issuanceId) };
+        },
+      );
+    },
+
+    revokeDeploymentAward(
+      credential: string,
+      deploymentId: string,
+      issuanceId: string,
+      reason: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const command = await requireDeploymentAwardScope(
+            sql,
+            principal,
+            deploymentId,
+            'revoke_learning_credential',
+          );
+          const result = await repository.revokeDeploymentAward(
+            sql,
+            command,
+            deploymentId,
+            issuanceId,
+            reason,
+          );
+          return { issuanceId: awardReceipt(result.rows[0]?.id, issuanceId) };
+        },
+      );
+    },
+
     sourceBackedCredentials(
       credential: string,
       issuerId: string,
@@ -426,6 +689,9 @@ export function createLearningService(database: Database) {
               issuerName: row.issuer_name,
               classTitle: row.class_title,
               recipientName: row.recipient_name,
+              deploymentId: row.deployment_id,
+              source: row.award_source,
+              verifiedMinutes: row.verified_minutes,
             })),
             nextCursor: page.nextCursor,
           };
