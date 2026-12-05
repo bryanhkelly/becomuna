@@ -452,6 +452,20 @@ export function registerSisRoutes(
   const reportCardClassParams = {
     type: 'object', additionalProperties: false, required: ['classId'], properties: { classId: uuidSchema },
   } as const;
+  app.get('/api/v1/classes/:classId/period-grading-policies', {
+    schema: { operationId: 'listClassPeriodGradingPolicies', tags: ['SIS'], security: [{bearerAuth:[]}],
+      params: reportCardClassParams, querystring: reportCardOperationQuery, response: {200:sisProjections.classPeriodPolicies,...commandErrors} },
+  }, async (request) => service.classPeriodPolicies(bearerCredential(request.headers.authorization),
+    (request.params as {classId:string}).classId, request.query as {operationId:string;limit?:number;cursor?:string}));
+  app.post('/api/v1/classes/:classId/period-grading-policies', {
+    schema: { operationId:'configureClassPeriodGradingPolicy', tags:['SIS'], security:[{bearerAuth:[]}],
+      params:reportCardClassParams, body:{type:'object',additionalProperties:false,required:['operationId','name','bands','validFrom','validTo','idempotencyKey'],
+        properties:{operationId:uuidSchema,name:{type:'string',minLength:1,maxLength:200},validFrom:{type:'string',format:'date-time'},validTo:{type:'string',format:'date-time'},
+          idempotencyKey:idempotency,bands:{type:'array',minItems:1,maxItems:30,items:{type:'object',additionalProperties:false,required:['label','minPercent'],
+            properties:{label:{type:'string',minLength:1,maxLength:20},minPercent:{type:'number',minimum:0,maximum:100}}}}}},
+      response:{200:sisProjections.configureClassPeriodPolicy,...commandErrors}},
+  }, async (request)=>service.configureClassPeriodPolicy(bearerCredential(request.headers.authorization),
+    (request.params as {classId:string}).classId,request.body as Parameters<typeof service.configureClassPeriodPolicy>[2]));
   app.get('/api/v1/grading-periods', {
     schema: { operationId: 'listGradingPeriods', tags: ['SIS'], security: [{ bearerAuth: [] }],
       querystring: reportCardOperationQuery, response: { 200: sisProjections.reportCardPeriods, ...commandErrors } },
