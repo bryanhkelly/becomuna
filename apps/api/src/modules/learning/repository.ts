@@ -1005,13 +1005,15 @@ export function sourceBackedCredentials(
   issuerId: string,
   limit: number,
   after: string | null,
+  recipientId: string | null = null,
+  operationId: string | null = null,
 ) {
   return sql.query<SourceBackedCredentialRow>(
     `SELECT issuance_id AS id, credential_version_id, person_id, issuer_id,
             issued_at, expires_at, revoked_at, supersedes_id, status,
             award_kind, title, class_id, issuer_name, class_title, recipient_name
-     FROM becomuna_auth.my_source_backed_credentials($1,$2,$3)`,
-    [issuerId, limit, after],
+     FROM becomuna_auth.my_source_backed_credentials($1,$2,$3,NULL,$4,$5)`,
+    [issuerId, limit, after, recipientId, operationId],
   );
 }
 
