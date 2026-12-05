@@ -2,9 +2,6 @@
 -- Uses the existing canonical Study Groups synthetic fixture shape.
 \set ON_ERROR_STOP on
 BEGIN;
-\ir internal-communications-foundation.sql
-\ir contextual-messaging.sql
-\ir class-discussions.sql
 
 CREATE TEMP TABLE sg_collaboration_fixture (
  kind text PRIMARY KEY, actor_id uuid, session_id uuid, digest text
@@ -76,6 +73,30 @@ BEGIN
  END LOOP;
 END $$;
 
+-- Seed the old storage before applying the migration candidate, proving
+-- that retained history is copied rather than replaced or dual-written.
+INSERT INTO study_groups(id,class_id,title,state)
+VALUES('d3000000-0000-4000-8000-000000000040','d3000000-0000-4000-8000-000000000002','Retained group','active');
+INSERT INTO study_group_posts(id,group_id,author_id,body,created_at,hidden_at,hidden_by,hidden_reason)
+VALUES('d3000000-0000-4000-8000-000000000041','d3000000-0000-4000-8000-000000000040',
+ 'd3000000-0000-4000-8000-000000000003','Historical hidden post',now()-interval '2 days',now()-interval '1 day',
+ 'd3000000-0000-4000-8000-000000000003','Retained moderation');
+
+\ir internal-communications-foundation.sql
+\ir contextual-messaging.sql
+\ir class-discussions.sql
+
+DO $check$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM study_group_posts p JOIN communication_messages m ON m.id=p.id
+ JOIN communication_threads t ON t.id=m.thread_id AND t.study_group_id=p.group_id
+ WHERE p.id='d3000000-0000-4000-8000-000000000041' AND m.sender_id=p.author_id
+ AND m.body=p.body AND m.sent_at=p.created_at AND m.hidden_at=p.hidden_at
+ AND m.hidden_by=p.hidden_by AND m.hidden_reason=p.hidden_reason)
+ THEN RAISE EXCEPTION 'legacy group history backfill mismatch'; END IF;
+END
+$check$;
+
 SET LOCAL ROLE becomuna_app;
 SELECT set_config('becomuna.workspace_organization_id','00000000-0000-4000-8000-000000000001',true);
 SELECT set_config('becomuna.workspace_operation_ids','00000000-0000-4000-8000-000000000004',true);
@@ -93,6 +114,8 @@ DECLARE f record;
  discussion uuid:=gen_random_uuid(); prompt uuid:=gen_random_uuid(); discussion_event uuid:=gen_random_uuid();
  discussion_reply uuid:=gen_random_uuid(); discussion_reply_event uuid:=gen_random_uuid();
  lock_event uuid:=gen_random_uuid(); moderation_event uuid:=gen_random_uuid();
+ grp uuid:='d3000000-0000-4000-8000-000000000040';
+ group_post uuid:=gen_random_uuid(); group_event uuid:=gen_random_uuid(); group_member uuid:=gen_random_uuid();
 BEGIN
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
@@ -137,6 +160,22 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-00000000000c',group_member,gen_random_uuid(),'invite');
+ PERFORM becomuna_auth.create_study_group_post(f.session_id,f.digest,cls,grp,group_post,group_event,'Unified group message');
+ PERFORM becomuna_auth.create_study_group_post(f.session_id,f.digest,cls,grp,group_post,group_event,'Unified group message');
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ BEGIN
+  PERFORM becomuna_auth.list_study_group_posts(f.session_id,f.digest,cls,grp);
+  RAISE EXCEPTION 'invited member sees content before acceptance';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-00000000000c',group_member,gen_random_uuid(),'accept');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_posts(f.session_id,f.digest,cls,grp) WHERE post_id=group_post AND body='Unified group message')
+ OR EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_posts(f.session_id,f.digest,cls,grp) WHERE post_id='d3000000-0000-4000-8000-000000000041')
+ THEN RAISE EXCEPTION 'shared group readback or moderation failed'; END IF;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ PERFORM becomuna_auth.hide_study_group_post(f.session_id,f.digest,cls,grp,group_post,gen_random_uuid(),'Unified moderation');
  PERFORM becomuna_auth.create_class_discussion(f.session_id,f.digest,cls,NULL,discussion,prompt,discussion_event,'Shared prompt','Explain your reasoning.');
  BEGIN
   PERFORM becomuna_auth.create_class_discussion(f.session_id,f.digest,cls,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Invalid lesson','Unrelated lesson prompt');
@@ -167,6 +206,10 @@ BEGIN
   RAISE EXCEPTION 'locked discussion accepted reply';
  EXCEPTION WHEN check_violation THEN NULL; END;
  RESET ROLE;
+ IF (SELECT count(*) FROM communication_messages m JOIN communication_threads t ON t.id=m.thread_id
+ WHERE t.study_group_id=grp AND m.id=group_post AND m.hidden_at IS NOT NULL)<>1
+ OR EXISTS(SELECT 1 FROM study_group_posts p WHERE p.id=group_post)
+ THEN RAISE EXCEPTION 'group writes did not use sole canonical storage'; END IF;
  IF (SELECT count(*) FROM communication_messages m WHERE m.thread_id=discussion)<>2
  OR NOT EXISTS(SELECT 1 FROM domain_events de WHERE de.id=moderation_event AND de.aggregate_id=discussion_reply)
  THEN RAISE EXCEPTION 'discussion persistence mismatch'; END IF;
