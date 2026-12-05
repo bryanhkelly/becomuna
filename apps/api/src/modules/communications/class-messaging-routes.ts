@@ -41,6 +41,7 @@ const privateThreadProjection = recordSchemaOf({
   subject: text,
   peerId: uuidSchema,
   lastMessageAt: timestamp,
+  unreadCount: { type: 'integer', minimum: 0 },
 });
 const privateMessageProjection = recordSchemaOf({
   messageId: uuidSchema,
@@ -221,6 +222,26 @@ export function registerClassMessagingRoutes(
         path.classId,
         path.threadId,
         request.body as Reply,
+      );
+    },
+  );
+  app.post(
+    `${prefix}/private-threads/:threadId/messages/:messageId/read`,
+    {
+      schema: {
+        ...shared,
+        operationId: 'markPrivateClassMessageRead',
+        params: messageParams,
+        response: { 200: messageReceipt, ...errors },
+      },
+    },
+    async (request) => {
+      const path = request.params as MessagePath;
+      return service.markPrivateRead(
+        bearerCredential(request.headers.authorization),
+        path.classId,
+        path.threadId,
+        path.messageId,
       );
     },
   );
