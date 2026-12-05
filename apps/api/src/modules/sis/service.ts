@@ -441,6 +441,53 @@ export function createSisService(database: Database) {
         },
       );
     },
+    reportCardGrades(
+      credential: string,
+      operationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const result = await repository.reportCardGrades(
+            sql,
+            operationId,
+            principal.representedPersonId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              studentRecordId: row.student_record_id,
+              learnerId: row.learner_id,
+              classId: row.class_id,
+              classTitle: row.class_title,
+              checkpointId: row.checkpoint_id,
+              checkpointTitle: row.checkpoint_title,
+              checkpointKind: row.checkpoint_kind,
+              gradingPeriodId: row.grading_period_id,
+              gradingPeriodTitle: row.grading_period_title,
+              termId: row.term_id,
+              termName: row.term_name,
+              yearId: row.year_id,
+              yearName: row.year_name,
+              issuerId: row.issuer_id,
+              issuerName: row.issuer_name,
+              result: row.result,
+              finalizedAt: instant(row.finalized_at),
+              supersedesId: row.supersedes_id,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     transcripts(
       credential: string,
       operationId: string,
