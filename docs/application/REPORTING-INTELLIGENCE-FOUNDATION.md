@@ -7,6 +7,7 @@ Status: first application increment, not reporting-service acceptance.
 Every authenticated user gets My intelligence and My reports. The current session's actor, represented subject, account grant and active workspace determine relevance. An organizational level, geography, tag, affiliation or role label never grants additional analytical authority. National, regional, network, partner and funder visibility must come from canonical reporting grants and metric allowlists, not the organization tree or a client role heuristic.
 
 Routes:
+
 - /intelligence — personalized domain priorities and connected reports.
 - /intelligence/:domain — contextual analytical domain.
 - /reports — searchable versioned report discovery, not a redirect.
@@ -18,21 +19,21 @@ The initial local catalog is discovery metadata only, not an access or business-
 
 ## Dashboard and report roadmap
 
-| Domain | Decisions / required reporting |
-| --- | --- |
-| Personal and family | Participation, selected learner progress, released grades, attendance, achievements |
-| Instruction | Assigned Class progress, attendance, assessment, session delivery and support |
-| Executive | Strategic targets, deduplicated reach, growth, learning and funding |
-| Network/site | Coverage, launch readiness, capacity, utilization and performance |
-| Geography | Effective assignment, boundary version, reach, market opportunity, missing geography |
-| Enrollment | Admissions funnel, capacity, waitlist, retention, distinct learners |
-| Learning | Verified minutes, attested attendance, assessment points, completion, official grades and credits |
-| Support | Purpose-restricted interventions and authorized aggregate effectiveness |
-| Impact | Verified outcomes, attributable evidence, funded beneficiaries |
-| Partnerships/funding | Authorized partner contributions, commitments, reconciled receipts and grant obligations |
-| Finance | Settled payments/refunds, receivables, funding utilization by currency |
-| Engagement | Receipt-confirmed delivery, recipient reach and survey outcomes |
-| Quality | Coverage, freshness, missingness, provenance and release status |
+| Domain               | Decisions / required reporting                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------- |
+| Personal and family  | Participation, selected learner progress, released grades, attendance, achievements               |
+| Instruction          | Assigned Class progress, attendance, assessment, session delivery and support                     |
+| Executive            | Strategic targets, deduplicated reach, growth, learning and funding                               |
+| Network/site         | Coverage, launch readiness, capacity, utilization and performance                                 |
+| Geography            | Effective assignment, boundary version, reach, market opportunity, missing geography              |
+| Enrollment           | Admissions funnel, capacity, waitlist, retention, distinct learners                               |
+| Learning             | Verified minutes, attested attendance, assessment points, completion, official grades and credits |
+| Support              | Purpose-restricted interventions and authorized aggregate effectiveness                           |
+| Impact               | Verified outcomes, attributable evidence, funded beneficiaries                                    |
+| Partnerships/funding | Authorized partner contributions, commitments, reconciled receipts and grant obligations          |
+| Finance              | Settled payments/refunds, receivables, funding utilization by currency                            |
+| Engagement           | Receipt-confirmed delivery, recipient reach and survey outcomes                                   |
+| Quality              | Coverage, freshness, missingness, provenance and release status                                   |
 
 Configure common report definitions with version, audience relevance, permitted scope, metric versions, dimensions, interval/time basis, comparison, presentation, drilldown, sensitivity and distribution constraints. Use Brentwood PageFrame, FilterBar, StatCard, ReportChart, GeographicEvidence and document compositions as appropriate; definitions and exact source values must accompany charts. Personal progress reads are current enrollment facts, not institutional observations.
 
@@ -41,6 +42,7 @@ Configure common report definitions with version, audience relevance, permitted 
 WS-09A migration 0036 establishes private reporting structures. The application must not access those views or functions directly. Coordinate with the WS-09 API/database owners before allocating migrations or generating new contracts.
 
 Prioritize:
+
 1. Server-resolved reporting context, permitted audiences/scopes and versioned catalog/metric discovery.
 2. Scope-aware filter options, allowed dimensions and time/period policies.
 3. Governed query execution and observation readback with explicit missing, withheld and unavailable states, evidence and source coverage.
