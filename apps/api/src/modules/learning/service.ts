@@ -377,7 +377,7 @@ export function createLearningService(database: Database) {
     sourceBackedCredentials(
       credential: string,
       issuerId: string,
-      query: { limit?: number; cursor?: string },
+      query: { limit?: number; cursor?: string; operationId?: string },
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
@@ -386,18 +386,27 @@ export function createLearningService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          if (principal.representedPersonId !== principal.actorPersonId) {
-            throw new ApiError(
-              403,
-              'context_required',
-              'Select your own learner context to access private credentials.',
-            );
+          const dependent = principal.representedPersonId !== principal.actorPersonId;
+          requireWorkspaceSelection(principal);
+          if (
+            principal.workspace.organizationId !== issuerId ||
+            principal.workspace.siteId ||
+            (query.operationId && !classInWorkspace(principal, {
+              organization_id: issuerId,
+              operation_id: query.operationId,
+            })) ||
+            (dependent && (!query.operationId ||
+              !principal.workspace.capabilities.includes('guardian_relationship')))
+          ) {
+            throw new ApiError(403, 'context_required', 'Choose an authorized issuer and learner context.');
           }
           const result = await repository.sourceBackedCredentials(
             sql,
             issuerId,
             limit + 1,
             after,
+            principal.representedPersonId,
+            query.operationId ?? (principal.workspace.operationId || null),
           );
           const page = pageOf(result.rows, limit, (row) => row.id);
           return {
