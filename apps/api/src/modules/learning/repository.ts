@@ -1007,3 +1007,107 @@ export function sourceBackedCredentials(
     [issuerId, limit, after],
   );
 }
+
+export type AwardKind = 'completion_certificate' | 'digital_badge';
+export type AwardPermission =
+  | 'author_learning_credential'
+  | 'approve_learning_credential'
+  | 'issue_learning_credential'
+  | 'revoke_learning_credential';
+
+export function awardCommandScope(
+  sql: Sql,
+  command: Command,
+  classId: string,
+  permission: AwardPermission,
+) {
+  return sql.query<{ organization_id: string; operation_id: string }>(
+    'SELECT organization_id, operation_id FROM becomuna_auth.class_award_command_scope($1,$2,$3,$4)',
+    [command.sessionId, command.digest, classId, permission],
+  );
+}
+
+export interface AwardDraftInput {
+  definitionId?: string;
+  revision: number;
+  title: string;
+  kind: AwardKind;
+  idempotencyKey: string;
+}
+
+export function createAwardDraft(
+  sql: Sql,
+  command: Command,
+  classId: string,
+  definitionId: string,
+  versionId: string,
+  body: AwardDraftInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.create_class_award_draft($1,$2,$3,$4,$5,$6,$7,$8) AS id',
+    [
+      command.sessionId,
+      command.digest,
+      classId,
+      definitionId,
+      versionId,
+      body.revision,
+      body.title,
+      body.kind,
+    ],
+  );
+}
+
+export function transitionAwardVersion(
+  sql: Sql,
+  command: Command,
+  classId: string,
+  versionId: string,
+  state: 'published' | 'retired',
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.transition_class_award_version($1,$2,$3,$4,$5) AS id',
+    [command.sessionId, command.digest, versionId, state, classId],
+  );
+}
+
+export interface AwardIssueInput {
+  versionId: string;
+  outcomeId: string;
+  priorIssuanceId?: string | null;
+  idempotencyKey: string;
+}
+
+export function issueAward(
+  sql: Sql,
+  command: Command,
+  classId: string,
+  issuanceId: string,
+  body: AwardIssueInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.issue_class_completion_award($1,$2,$3,$4,$5,$6,$7) AS id',
+    [
+      command.sessionId,
+      command.digest,
+      body.versionId,
+      body.outcomeId,
+      issuanceId,
+      body.priorIssuanceId ?? null,
+      classId,
+    ],
+  );
+}
+
+export function revokeAward(
+  sql: Sql,
+  command: Command,
+  classId: string,
+  issuanceId: string,
+  reason: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.revoke_class_completion_award($1,$2,$3,$4,$5) AS id',
+    [command.sessionId, command.digest, issuanceId, reason, classId],
+  );
+}
