@@ -90,6 +90,58 @@ function PublicationPreview({ operationId, classId, checkpoint }: { operationId:
   );
 }
 
+type Policy = paths['/api/v1/classes/{classId}/period-grading-policies']['get']['responses'][200]['content']['application/json']['items'][number];
+
+function ClassGradingPolicies({ operationId, classId }: { operationId: string; classId: string }) {
+  const { context } = useApiContext();
+  const { headers, scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const policies = useSdkQuery(`${scopeKey}:period-grading-policies:${classId}`, (signal) =>
+    iterateCollection<Policy>(async (cursor) =>
+      unwrap(await client.GET('/api/v1/classes/{classId}/period-grading-policies', {
+        headers, signal, params: { path: { classId }, query: { operationId, limit: 50, ...(cursor ? { cursor } : {}) } },
+      })), { maxPages: 20, signal }));
+  return (
+    <WorkspacePanel title="Class grading policies" description="Choose the institution's grade thresholds and the interval they govern. Published policies and completed grade decisions retain their history.">
+      <DirectoryTable label="Grading policies" caption="Versioned Class policy bindings"
+        rows={policies.data?.items ?? []} rowKey={(row) => row.id}
+        columns={[
+          { id: 'name', title: 'Policy', render: (row) => row.name },
+          { id: 'method', title: 'Method', render: (row) => row.method ?? 'Unspecified' },
+          { id: 'bands', title: 'Grade thresholds', render: (row) => row.bands.map((band) => `${band.label}: ${band.minPercent}%`).join(' · ') || 'Not configured' },
+          { id: 'start', title: 'Effective from', render: (row) => row.validFrom ? new Date(row.validFrom).toLocaleString() : 'Unspecified' },
+          { id: 'end', title: 'Effective until', render: (row) => row.validTo ? new Date(row.validTo).toLocaleString() : 'Open-ended' },
+        ]}
+        loading={policies.loading ? 'Loading grading policies.' : false}
+        {...(policies.error instanceof Error ? {error: policies.error.message} : {})}
+        onRetry={() => void policies.refetch()} empty={<EmptyState title="No configured Class grading policy" />} />
+      {policies.data && !policies.data.complete ? <WorkspaceNotice tone="attention">Additional historical policies may exist.</WorkspaceNotice> : null}
+      <WorkspaceNotice tone="info">Total points uses scored, released work. Excused work is excluded; missing or unresolved work blocks finalization. The policy interval must cover each entire grading checkpoint.</WorkspaceNotice>
+      <OperationForm fields={[
+        { name: 'name', label: 'Institutional policy name', required: true },
+        { name: 'validFrom', label: 'Effective from', type: 'datetime-local', required: true },
+        { name: 'validTo', label: 'Effective until (exclusive)', type: 'datetime-local', required: true },
+        { name: 'bands', label: 'Approved grade thresholds', description: 'One label and minimum percentage per line, separated by a colon. Include a zero-percent threshold. Use your institution’s approved scale.', type: 'textarea', required: true },
+      ]} submitLabel="Publish Class grading policy" onSubmit={async (values) => {
+        const bands = formText(values.bands).split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+          const parts = line.split(':');
+          if (parts.length !== 2 || !parts[0]?.trim() || !parts[1]?.trim()) throw new Error('Each threshold must contain a label and a percentage separated by a colon.');
+          const minPercent = Number(parts[1]);
+          if (!Number.isFinite(minPercent) || minPercent < 0 || minPercent > 100) throw new Error('Grade thresholds must be between zero and 100.');
+          return { label: parts[0].trim(), minPercent };
+        });
+        if (!bands.some((band) => band.minPercent === 0) || new Set(bands.map((band) => band.minPercent)).size !== bands.length ||
+          new Set(bands.map((band) => band.label)).size !== bands.length) throw new Error('Include a zero threshold and unique labels and percentages.');
+        return unwrap(await client.POST('/api/v1/classes/{classId}/period-grading-policies', {
+          headers, params: { path: { classId } }, body: { operationId, name: formText(values.name), bands,
+            validFrom: new Date(formText(values.validFrom)).toISOString(),
+            validTo: new Date(formText(values.validTo)).toISOString(), idempotencyKey: formText(values.idempotencyKey) },
+        }));
+      }} onSuccess={() => void policies.refetch()} renderResult={() => <p>Institutional grading policy published.</p>} />
+    </WorkspacePanel>
+  );
+}
+
 function ClassCheckpoints({ operationId, classId, periods }: { operationId: string; classId: string; periods: Period[] }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
@@ -104,6 +156,7 @@ function ClassCheckpoints({ operationId, classId, periods }: { operationId: stri
   const checkpoint = items.find((row) => row.id === chosen);
   return (
     <>
+      <ClassGradingPolicies key={classId} operationId={operationId} classId={classId} />
       <WorkspacePanel title="Class report card checkpoints">
         {checkpoints.error instanceof Error ? <WorkspaceNotice tone="danger">{checkpoints.error.message}</WorkspaceNotice> : null}
         {checkpoints.data && !checkpoints.data.complete ? <WorkspaceNotice tone="attention">Additional checkpoints may exist.</WorkspaceNotice> : null}
