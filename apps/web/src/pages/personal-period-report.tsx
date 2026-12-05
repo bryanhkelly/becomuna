@@ -1,0 +1,190 @@
+import {
+  Button,
+  DirectoryTable,
+  EmptyState,
+  ReportChart,
+  StatCard,
+  WorkspaceNotice,
+  WorkspacePanel,
+} from '@becomuna/brentwood';
+import { iterateCollection, type paths } from '@becomuna/sdk';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { createApi, unwrap } from '../lib/api.js';
+import { useApiContext } from '../lib/api-context.js';
+import { orderPersonalCalendar, personalCalendarMonth } from '../lib/personal-calendar.js';
+import { isPersonalContext } from '../lib/personal-context.js';
+import { useSdkQuery } from '../lib/query.js';
+import { calendarPeriodCounts } from '../lib/reporting-measures.js';
+import { useSession } from '../lib/session.js';
+
+type CalendarItem =
+  paths['/api/v1/me/calendar']['get']['responses'][200]['content']['application/json']['items'][number];
+
+export function PersonalPeriodReport() {
+  const { context } = useApiContext();
+  const { session, scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const [month, setMonth] = useState(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  });
+  const [compare, setCompare] = useState(false);
+  const range = personalCalendarMonth(month.year, month.month);
+  const previous = personalCalendarMonth(month.year, month.month - 1);
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const query = useSdkQuery(
+    `${scopeKey}:report:personal-calendar:${range.startsAt}:${compare}`,
+    async (signal) => {
+      if (!isPersonalContext(session))
+        throw new Error('Select your own account context.');
+      const read = (period: typeof range) =>
+        iterateCollection<CalendarItem>(
+          async (cursor) =>
+            unwrap(
+              await client.GET('/api/v1/me/calendar', {
+                signal,
+                params: {
+                  query: {
+                    startsAt: period.startsAt,
+                    endsAt: period.endsAt,
+                    limit: 99,
+                    ...(cursor ? { cursor } : {}),
+                  },
+                },
+              }),
+            ),
+          { signal, maxPages: 10 },
+        );
+      const current = await read(range);
+      const prior = compare ? await read(previous) : undefined;
+      return { current, prior, readAt: new Date().toISOString() };
+    },
+  );
+  const result = query.loading || query.error ? undefined : query.data;
+  const current = result
+    ? calendarPeriodCounts(result.current.items, result.current.complete)
+    : null;
+  const prior = result?.prior
+    ? calendarPeriodCounts(result.prior.items, result.prior.complete)
+    : null;
+  const measure = {
+    id: 'personal-calendar.occurrences',
+    definition: 'Distinct returned calendar events overlapping the selected month.',
+    unit: 'count' as const,
+    population: 'Calendar events authorized for the actor in self context',
+    aggregation: 'Count of distinct canonical event IDs in a complete read',
+    scope: 'Own account across institutions',
+    period: range.label,
+    timeBasis: `Local calendar month in ${timezone}; end exclusive`,
+    asOf: result?.readAt ?? 'Unavailable',
+    source: 'GET /api/v1/me/calendar',
+    verification: 'Current authorized schedule projection, not attendance evidence',
+    missingValues: 'Incomplete or duplicate reads cannot supply a count.',
+    ...(compare
+      ? { comparison: 'Previous calendar month; independent current projection, not historical snapshot' }
+      : {}),
+  };
+
+  function moveMonth(amount: number) {
+    setMonth((value) => {
+      const next = new Date(value.year, value.month + amount, 1);
+      return { year: next.getFullYear(), month: next.getMonth() };
+    });
+  }
+
+  return (
+    <WorkspacePanel title="Personal calendar period report">
+      <div className="action-row" role="group" aria-label="Reporting month">
+        <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
+          Previous month
+        </Button>
+        <strong>{range.label}</strong>
+        <Button type="button" variant="outline" onClick={() => moveMonth(1)}>
+          Next month
+        </Button>
+        <Button
+          type="button"
+          variant={compare ? 'secondary' : 'outline'}
+          aria-pressed={compare}
+          onClick={() => setCompare((value) => !value)}
+        >
+          Compare previous month
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+          Refresh
+        </Button>
+      </div>
+      <p>
+        Calendar month in {timezone}. Entries overlapping a boundary can appear
+        in both months. These are current schedule records, not proof of
+        attendance or learning hours.
+      </p>
+      {result && !current ? (
+        <WorkspaceNotice tone="attention">
+          The source read is incomplete or contains duplicate records. Period
+          counts are unavailable.
+        </WorkspaceNotice>
+      ) : null}
+      {result ? (
+        <>
+          <div className="dashboard-grid">
+            <StatCard
+              label="Calendar occurrences"
+              value={current?.total ?? 'Unavailable'}
+              measureContext={measure}
+              {...(compare && current && prior
+                ? {
+                    comparison: {
+                      current: current.total,
+                      prior: prior.total,
+                      basis: previous.label,
+                      format: 'count' as const,
+                    },
+                  }
+                : {})}
+            />
+            <StatCard label="Class sessions" value={current?.learning ?? 'Unavailable'} />
+            <StatCard label="Community events" value={current?.events ?? 'Unavailable'} />
+          </div>
+          {compare ? (
+            <ReportChart
+              spec={{
+                kind: 'comparison',
+                title: 'Calendar occurrences by month',
+                description: 'Independent current schedule projections; months can overlap in event membership.',
+                valueLabel: 'Occurrences',
+                format: 'count',
+                points: [
+                  { id: 'prior', label: previous.label, value: prior?.total ?? null },
+                  { id: 'current', label: range.label, value: current?.total ?? null },
+                ],
+              }}
+              measureContext={measure}
+            />
+          ) : null}
+        </>
+      ) : null}
+      <DirectoryTable
+        label="Calendar occurrence evidence"
+        caption="Events overlapping the selected month; source timestamps shown in local time."
+        rows={orderPersonalCalendar(result?.current.items ?? [])}
+        rowKey={(row) => row.id}
+        columns={[
+          { id: 'title', title: 'Event', render: (row) => row.title },
+          { id: 'organization', title: 'Organization', render: (row) => row.organizationName },
+          { id: 'source', title: 'Type', render: (row) => row.source === 'learning' ? 'Class session' : 'Community event' },
+          { id: 'state', title: 'State', render: (row) => row.state },
+          { id: 'start', title: 'Starts', render: (row) => new Date(row.startsAt).toLocaleString() },
+        ]}
+        loading={query.loading ? 'Loading calendar report.' : false}
+        {...(query.error
+          ? { error: query.error instanceof Error ? query.error.message : 'Calendar report unavailable.' }
+          : {})}
+        onRetry={() => void query.refetch()}
+        empty={<EmptyState title="No records returned" />}
+      />
+      <Link to="/me/calendar">Open personal calendar</Link>
+    </WorkspacePanel>
+  );
+}
