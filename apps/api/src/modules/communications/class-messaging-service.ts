@@ -6,7 +6,12 @@ import {
   type Principal,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
-import { decodeCursor, instant, limitOf, pageOf } from '../../foundation/http.js';
+import {
+  decodeCursor,
+  instant,
+  limitOf,
+  pageOf,
+} from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './class-messaging-repository.js';
 
@@ -14,7 +19,11 @@ export type Page = { limit?: number; cursor?: string };
 export type Reply = { body: string; idempotencyKey: string };
 export type StartPrivate = Reply & { recipientId: string; subject: string };
 export type CreateDiscussion = Reply & { subject: string; lessonId?: string };
-export type Lock = { locked: boolean; expectedHead: string; idempotencyKey: string };
+export type Lock = {
+  locked: boolean;
+  expectedHead: string;
+  idempotencyKey: string;
+};
 export type Hide = { reason: string; idempotencyKey: string };
 
 function withActor<T>(
@@ -23,11 +32,16 @@ function withActor<T>(
   readOnly: boolean,
   work: (sql: Sql, principal: Principal) => Promise<T>,
 ) {
-  return withPrincipal(database, credential, readOnly, async (sql, principal) => {
-    requireCommandAttribution(principal);
-    requireWorkspaceSelection(principal);
-    return work(sql, principal);
-  });
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) => {
+      requireCommandAttribution(principal);
+      requireWorkspaceSelection(principal);
+      return work(sql, principal);
+    },
+  );
 }
 
 function context(principal: Principal, classId: string) {
@@ -147,10 +161,16 @@ export function createClassMessagingService(database: Database) {
           {
             recipientId: body.recipientId,
             threadId,
-            messageId: deterministicId(['private-class-first-message', threadId]),
+            messageId: deterministicId([
+              'private-class-first-message',
+              threadId,
+            ]),
             authorMemberId: deterministicId(['private-class-author', threadId]),
             peerMemberId: deterministicId(['private-class-peer', threadId]),
-            eventId: deterministicId(['private-class-thread-created', threadId]),
+            eventId: deterministicId([
+              'private-class-thread-created',
+              threadId,
+            ]),
             subject: body.subject,
             body: body.body,
           },
@@ -159,7 +179,12 @@ export function createClassMessagingService(database: Database) {
         return { threadId };
       });
     },
-    replyPrivate(credential: string, classId: string, threadId: string, body: Reply) {
+    replyPrivate(
+      credential: string,
+      classId: string,
+      threadId: string,
+      body: Reply,
+    ) {
       return withActor(database, credential, false, async (sql, principal) => {
         const messageId = commandId(
           principal,
@@ -246,7 +271,11 @@ export function createClassMessagingService(database: Database) {
         );
       });
     },
-    createDiscussion(credential: string, classId: string, body: CreateDiscussion) {
+    createDiscussion(
+      credential: string,
+      classId: string,
+      body: CreateDiscussion,
+    ) {
       return withActor(database, credential, false, async (sql, principal) => {
         const threadId = commandId(
           principal,
@@ -270,7 +299,12 @@ export function createClassMessagingService(database: Database) {
         return { threadId };
       });
     },
-    replyDiscussion(credential: string, classId: string, threadId: string, body: Reply) {
+    replyDiscussion(
+      credential: string,
+      classId: string,
+      threadId: string,
+      body: Reply,
+    ) {
       return withActor(database, credential, false, async (sql, principal) => {
         const messageId = commandId(
           principal,
@@ -290,7 +324,12 @@ export function createClassMessagingService(database: Database) {
         return { messageId };
       });
     },
-    lockDiscussion(credential: string, classId: string, threadId: string, body: Lock) {
+    lockDiscussion(
+      credential: string,
+      classId: string,
+      threadId: string,
+      body: Lock,
+    ) {
       return withActor(database, credential, false, async (sql, principal) => {
         const eventId = commandId(
           principal,
