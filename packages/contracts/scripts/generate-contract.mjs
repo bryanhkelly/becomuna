@@ -34,6 +34,27 @@ if (write) {
 } else {
   const committed = await readFile(outputPath, 'utf8');
   if (committed !== generated) {
+    let offset = 0;
+    while (
+      offset < Math.min(committed.length, generated.length) &&
+      committed[offset] === generated[offset]
+    ) {
+      offset++;
+    }
+    const from = Math.max(0, offset - 180);
+    const to = offset + 800;
+    process.stderr.write(
+      `First drift at ${offset}\nCommitted: ${committed.slice(from, to)}\nGenerated: ${generated.slice(from, to)}\n`,
+    );
+    const paths = JSON.parse(generated).paths;
+    const resourceOperations = Object.fromEntries(
+      Object.entries(paths).filter(([path]) =>
+        /external-resource-grants|\/grants(?:\/|$)|\/meeting-launch$/.test(path),
+      ),
+    );
+    process.stderr.write(
+      `RESOURCE_CONTRACT_DELTA ${JSON.stringify(resourceOperations)}\n`,
+    );
     throw new Error(
       'OpenAPI drift detected. Run npm run contracts:generate and review the change.',
     );

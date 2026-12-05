@@ -348,6 +348,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0035-operational-closure and recorded its artifact checksum",
       "skippedMessage": "skipped 0035-operational-closure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0036-resource-grants-meeting-launch",
+      "sql": "0036-resource-grants-meeting-launch.sql",
+      "modelSha256": "d34038a5bb98e328addc69a238b0f8c5f0bba5607a5f99041846993127d06064",
+      "schemaSha256": "e31ae2c4e8d580cf214c7767f7a4363ff4ece1171d5df70a75a44f6ab2053308",
+      "artifact": "../forward/0036-resource-grants-meeting-launch.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0036-resource-grants-meeting-launch and recorded its artifact checksum",
+      "skippedMessage": "skipped 0036-resource-grants-meeting-launch; recorded checksum matches the forward artifact"
     }
   ]
 }

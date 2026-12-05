@@ -220,6 +220,18 @@ void test(
       response.end();
     });
     const jwksPort = await listen(jwks);
+    const resourceAccessKeys = {
+      keyId: 'fixture-key',
+      encryptionKey: Buffer.alloc(32, 1),
+      fingerprintKey: Buffer.alloc(32, 2),
+    };
+    const database = createDatabase({
+      connectionString: runtimeUrl,
+      runtimeRole: 'becomuna_api_runtime',
+      appRole: 'becomuna_app',
+      databaseName: DATABASE,
+      poolMax: 2,
+    });
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -233,13 +245,7 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
-      {
-        resourceAccessKeys: {
-          keyId: 'fixture-key',
-          encryptionKey: Buffer.alloc(32, 1),
-          fingerprintKey: Buffer.alloc(32, 2),
-        },
-      },
+      { database, resourceAccessKeys },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
@@ -1886,6 +1892,151 @@ void test(
           { params: { path: resourcePath } },
         );
         assert.equal(learner.response.status, 404);
+
+        // National owner distributes one meeting to another operation.
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const grantBody = {
+          granteeId: IDS.fields,
+          purpose: 'meeting' as const,
+          validFrom: new Date(Date.now() - 60_000).toISOString(),
+          validTo: null,
+          idempotencyKey: 'resource-grant-reference-01',
+        };
+        const grantParams = {
+          path: { organizationId: IDS.harbor, resourceId },
+        };
+        const issued = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants',
+          { params: grantParams, body: grantBody },
+        );
+        assert.equal(issued.response.status, 200);
+        const grant = issued.data;
+        assert.ok(grant?.grantId);
+        const issuedAgain = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants',
+          { params: grantParams, body: grantBody },
+        );
+        assert.equal(issuedAgain.response.status, 200);
+        assert.deepEqual(issuedAgain.data, grant);
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const discoveryParams = {
+          path: { organizationId: IDS.fields },
+          query: { direction: 'received' as const },
+        };
+        const received = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resource-grants',
+          { params: discoveryParams },
+        );
+        assert.equal(received.response.status, 200);
+        const discovery = received.data;
+        assert.equal(discovery?.items.length, 1);
+        assert.equal(discovery?.items[0]?.grantId, grant.grantId);
+        assert.equal(discovery?.items[0]?.meetingId, meetingId);
+        assert.equal(discovery?.items[0]?.versionId, versionId);
+        assert.equal(
+          JSON.stringify(discovery).includes('synthetic-secret'),
+          false,
+        );
+
+        // Arrange a live local occurrence using existing Class enrollment.
+        const localEvent = 'f3200000-0000-4000-8000-000000000101';
+        const occurrenceId = 'f3200000-0000-4000-8000-000000000102';
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             VALUES ('${localEvent}','f1000000-0000-4000-8000-000000000041',
+               'Shared meeting','instruction',now()-interval '1 minute',
+               now()+interval '1 hour','scheduled');
+           INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+             VALUES ('${occurrenceId}','${IDS.fieldsClass}','online_live',
+               '${localEvent}','scheduled');`,
+        );
+        const localAssociation = await client.POST(
+          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
+          {
+            params: {
+              path: { organizationId: IDS.fields, eventId: localEvent },
+            },
+            body: {
+              meetingId,
+              versionId,
+              grantId: grant.grantId,
+              idempotencyKey: 'resource-association-local-01',
+            },
+          },
+        );
+        assert.equal(localAssociation.response.status, 200);
+        const launchPath =
+          '/api/v1/class-sessions/{occurrenceId}/meeting-launch';
+        const launchParams = { path: { occurrenceId } };
+        const unauthorized = await client.POST(launchPath, {
+          params: launchParams,
+        });
+        assert.equal(unauthorized.response.status, 404);
+        const learnerB = await signIn('learner-b');
+        assert.equal(learnerB?.workspace.state, 'none');
+        const launched = await client.POST(launchPath, {
+          params: launchParams,
+        });
+        assert.equal(launched.response.status, 200);
+        assert.equal(
+          launched.response.headers.get('cache-control'),
+          'private, no-store',
+        );
+        assert.equal(
+          launched.response.headers.get('referrer-policy'),
+          'no-referrer',
+        );
+        assert.deepEqual(launched.data, {
+          occurrenceId,
+          meetingId,
+          provider: 'zoom',
+          url: body.url,
+        });
+
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const revoked = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants/{grantId}/revoke',
+          {
+            params: {
+              path: { ...grantParams.path, grantId: grant.grantId },
+            },
+          },
+        );
+        assert.equal(revoked.response.status, 200);
+        await signIn('learner-b');
+        const denied = await client.POST(launchPath, {
+          params: launchParams,
+        });
+        assert.equal(denied.response.status, 404);
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const hidden = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resource-grants',
+          { params: discoveryParams },
+        );
+        assert.equal(hidden.response.status, 200);
+        assert.deepEqual(hidden.data, { items: [], nextCursor: null });
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE action='meeting.launch.authorized'
+                 AND object_id='${occurrenceId}' AND actor_id='${IDS.milo}'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM external_resource_grants
+               WHERE id='${grant.grantId}' AND revoked_at IS NOT NULL`,
+          ).trim(),
+          '1',
+        );
       });
     } finally {
       await app.close();
