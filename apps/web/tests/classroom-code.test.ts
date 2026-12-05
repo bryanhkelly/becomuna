@@ -12,7 +12,7 @@ const runId = 'a1000000-0000-4000-8000-000000000002';
 const pairingToken = 'a1000000-0000-4000-8000-000000000003';
 const code = [occurrenceId, runId, pairingToken].join('.');
 
-test('classroom codes carry exactly the session, run and pairing token', () => {
+void test('classroom codes carry exactly the session, run and pairing token', () => {
   assert.deepEqual(parseClassroomCode(code), {
     occurrenceId,
     runId,
@@ -21,10 +21,13 @@ test('classroom codes carry exactly the session, run and pairing token', () => {
   assert.deepEqual(parseClassroomCode(` ${code} `), parseClassroomCode(code));
   assert.equal(parseClassroomCode(`${code}.extra`), undefined);
   assert.equal(parseClassroomCode(`${runId}.${pairingToken}`), undefined);
-  assert.equal(parseClassroomCode(`invalid.${runId}.${pairingToken}`), undefined);
+  assert.equal(
+    parseClassroomCode(`invalid.${runId}.${pairingToken}`),
+    undefined,
+  );
 });
 
-test('join links keep the secret in a fragment, not the request path', () => {
+void test('join links keep the secret in a fragment, not the request path', () => {
   const url = new URL(classroomJoinUrl('https://example.test', code));
   assert.equal(url.pathname, classroomJoinPath);
   assert.equal(url.search, '');
