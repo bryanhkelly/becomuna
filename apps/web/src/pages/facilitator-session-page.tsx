@@ -14,6 +14,7 @@ import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { classroomJoinUrl } from '../lib/classroom-code.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -43,6 +44,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const [promptTitle, setPromptTitle] = useState('');
   const [promptBody, setPromptBody] = useState('');
   const [pairingToken, setPairingToken] = useState<string>();
+  const [pairingRunId, setPairingRunId] = useState<string>();
   const [pairingExpiry, setPairingExpiry] = useState<number>();
   const [now, setNow] = useState(() => Date.now());
   const [finished, setFinished] = useState(false);
@@ -75,15 +77,18 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       ),
   );
   const session = sessions.data?.items.find((item) => item.id === occurrenceId);
-  const activeRunId = runId || session?.runId || undefined;
+  const activeRunId = session?.runId || runId || undefined;
   const running = Boolean(
-    activeRunId && session?.state === 'in_progress' && !finished,
+    session?.runId && session.state === 'in_progress' && !finished,
   );
   const pairingRemaining = pairingExpiry
     ? Math.max(0, Math.floor((pairingExpiry - now) / 1000))
     : 0;
   const joinCode =
-    running && pairingToken && pairingRemaining > 0
+    running &&
+    pairingToken &&
+    pairingRunId === activeRunId &&
+    pairingRemaining > 0
       ? [occurrenceId, activeRunId, pairingToken].join('.')
       : undefined;
 
@@ -109,6 +114,18 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setError(
         'Fullscreen is not available in this browser. The presentation panel remains available below.',
       );
+    }
+  }
+
+  async function copyJoinLink() {
+    if (!joinCode) return;
+    try {
+      await navigator.clipboard.writeText(
+        classroomJoinUrl(window.location.origin, joinCode),
+      );
+      setNotice('Classroom join link copied.');
+    } catch {
+      setError('Copy was not available. Share the join code manually.');
     }
   }
 
@@ -170,6 +187,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       );
       setFinished(true);
       setPairingToken(undefined);
+      setPairingRunId(undefined);
       setPairingExpiry(undefined);
       setReleasedPrompt(undefined);
       setNotice(
@@ -200,6 +218,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
         }),
       );
       setPairingToken(token);
+      setPairingRunId(activeRunId);
       setPairingExpiry(startedAt + result.expiresInSeconds * 1000);
       setNow(Date.now());
       setNotice(
@@ -207,6 +226,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       );
     } catch (cause) {
       setPairingToken(undefined);
+      setPairingRunId(undefined);
       setPairingExpiry(undefined);
       setError(messageOf(cause, 'The pairing window could not be opened.'));
     } finally {
@@ -514,14 +534,21 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     >
                       Copy join code
                     </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void copyJoinLink()}
+                    >
+                      Copy join link
+                    </Button>
                   </div>
                 </div>
               ) : (
                 <p>No unexpired pairing code is available in this console.</p>
               )}
               <p>
-                Learners open Classroom Connect from My Learning, sign in to
-                their own account, and enter the join code and their approved
+                Learners open the join link or Classroom Connect from My
+                Learning, sign in to their own account, and use an approved
                 device ID.
               </p>
               <WorkspaceNotice tone="attention">
