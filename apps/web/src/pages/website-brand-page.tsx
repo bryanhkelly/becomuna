@@ -27,11 +27,7 @@ function textList(value: unknown): string[] {
 }
 
 export function WebsiteBrandPage() {
-  const {
-    organizationId = '',
-    operationId = '',
-    siteId = '',
-  } = useParams();
+  const { organizationId = '', operationId = '', siteId = '' } = useParams();
   const { scopeKey } = useSession();
   return (
     <WebsiteBrand
@@ -106,7 +102,11 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
           onSubmit={async (values) => {
             const primary = formText(values['primary']).trim();
             const secondary = formText(values['secondary']).trim();
-            if (![primary, secondary].every((color) => /^#[0-9a-f]{6}$/i.test(color))) {
+            if (
+              ![primary, secondary].every((color) =>
+                /^#[0-9a-f]{6}$/i.test(color),
+              )
+            ) {
               throw new Error('Enter six-digit hexadecimal brand colors.');
             }
             const record = unwrap(
@@ -207,7 +207,9 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
         isEmpty={!templates.loading && templates.data?.length === 0}
         empty={<EmptyState title="No available templates" kind="records" />}
       >
-        <p>{templates.data?.length ?? 0} published template versions available.</p>
+        <p>
+          {templates.data?.length ?? 0} published template versions available.
+        </p>
       </QueryState>
     </PageFrame>
   );
@@ -262,11 +264,28 @@ function WebsiteRevision({
                 required: true,
               },
               { name: 'identity', label: 'Site identity', required: true },
-              { name: 'about', label: 'About', type: 'textarea', required: true },
-              { name: 'programs', label: 'Programs (one per line)', type: 'textarea' },
-              { name: 'audiences', label: 'Audiences (one per line)', type: 'textarea' },
+              {
+                name: 'about',
+                label: 'About',
+                type: 'textarea',
+                required: true,
+              },
+              {
+                name: 'programs',
+                label: 'Programs (one per line)',
+                type: 'textarea',
+              },
+              {
+                name: 'audiences',
+                label: 'Audiences (one per line)',
+                type: 'textarea',
+              },
               { name: 'contact', label: 'Public contact', required: true },
-              { name: 'actions', label: 'Local action paths (one per line)', type: 'textarea' },
+              {
+                name: 'actions',
+                label: 'Local action paths (one per line)',
+                type: 'textarea',
+              },
             ]}
             submitLabel="Create draft revision"
             onSubmit={async (values) => {
@@ -308,9 +327,21 @@ function WebsiteRevision({
         <OperationForm
           key={revisionId}
           fields={[
-            { name: 'revisionId', label: 'Revision reference', initialValue: revisionId, required: true },
-            { name: 'evidenceId', label: 'Review evidence reference (optional)' },
-            { name: 'confirmed', label: 'Confirm review and approval', type: 'checkbox' },
+            {
+              name: 'revisionId',
+              label: 'Revision reference',
+              initialValue: revisionId,
+              required: true,
+            },
+            {
+              name: 'evidenceId',
+              label: 'Review evidence reference (optional)',
+            },
+            {
+              name: 'confirmed',
+              label: 'Confirm review and approval',
+              type: 'checkbox',
+            },
           ]}
           submitLabel="Approve revision"
           onSubmit={async (values) => {
@@ -321,7 +352,10 @@ function WebsiteRevision({
                 {
                   headers,
                   params: {
-                    path: { ...path, revisionId: formText(values['revisionId']).trim() },
+                    path: {
+                      ...path,
+                      revisionId: formText(values['revisionId']).trim(),
+                    },
                   },
                   body: {
                     evidenceId: formText(values['evidenceId']).trim() || null,
@@ -337,18 +371,33 @@ function WebsiteRevision({
         <OperationForm
           key={revisionId}
           fields={[
-            { name: 'revisionId', label: 'Revision reference', initialValue: revisionId, required: true },
-            { name: 'confirmed', label: 'Confirm public publication', type: 'checkbox' },
+            {
+              name: 'revisionId',
+              label: 'Revision reference',
+              initialValue: revisionId,
+              required: true,
+            },
+            {
+              name: 'confirmed',
+              label: 'Confirm public publication',
+              type: 'checkbox',
+            },
           ]}
           submitLabel="Publish website"
           onSubmit={async (values) => {
-            if (!values['confirmed']) throw new Error('Confirm publication first.');
+            if (!values['confirmed'])
+              throw new Error('Confirm publication first.');
             return unwrap(
               await client.POST(
                 '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
                 {
                   headers,
-                  params: { path: { ...path, revisionId: formText(values['revisionId']).trim() } },
+                  params: {
+                    path: {
+                      ...path,
+                      revisionId: formText(values['revisionId']).trim(),
+                    },
+                  },
                   body: { idempotencyKey: formText(values['idempotencyKey']) },
                 },
               ),
@@ -360,9 +409,15 @@ function WebsiteRevision({
       <WorkspacePanel title="Publication history">
         <QueryState
           loading={publications.loading ? 'Loading publications.' : undefined}
-          error={publications.error instanceof Error ? publications.error.message : undefined}
+          error={
+            publications.error instanceof Error
+              ? publications.error.message
+              : undefined
+          }
           onRetry={() => void publications.refetch()}
-          isEmpty={!publications.loading && publications.data?.items.length === 0}
+          isEmpty={
+            !publications.loading && publications.data?.items.length === 0
+          }
           empty={<EmptyState title="No publications" kind="records" />}
         >
           <ul className="workspace-list">
@@ -374,16 +429,25 @@ function WebsiteRevision({
               </li>
             ))}
           </ul>
-          {publications.data?.nextCursor ? <p>Showing the first 50 publication records.</p> : null}
+          {publications.data?.nextCursor ? (
+            <p>Showing the first 50 publication records.</p>
+          ) : null}
         </QueryState>
       </WorkspacePanel>
       <WorkspacePanel title="Withdraw publication">
         <OperationForm
-          fields={[{ name: 'confirmed', label: 'Confirm withdrawal from public access', type: 'checkbox' }]}
+          fields={[
+            {
+              name: 'confirmed',
+              label: 'Confirm withdrawal from public access',
+              type: 'checkbox',
+            },
+          ]}
           submitTone="danger"
           submitLabel="Withdraw website"
           onSubmit={async (values) => {
-            if (!values['confirmed']) throw new Error('Confirm withdrawal first.');
+            if (!values['confirmed'])
+              throw new Error('Confirm withdrawal first.');
             return unwrap(
               await client.DELETE(
                 '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publication',
