@@ -64,6 +64,27 @@ BEGIN
   IF NOT rejected THEN RAISE EXCEPTION 'superseded pending offer accepted'; END IF;
   rejected:=false;
   BEGIN
+    PERFORM becomuna_auth.join_waitlist(sess,digest,learner,cls,
+      'ad540000-0000-4000-8000-000000000032','noncredit',stale_offer,NULL);
+  EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS msg=MESSAGE_TEXT;
+    IF msg <> 'admission offer is not current' THEN RAISE; END IF;
+    rejected:=true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'superseded offer joined waitlist'; END IF;
+  rejected:=false;
+  BEGIN
+    PERFORM becomuna_auth.enroll_class(sess,digest,learner,cls,
+      'ad540000-0000-4000-8000-000000000051',
+      'ad540000-0000-4000-8000-000000000061','noncredit',stale_offer,NULL);
+  EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS msg=MESSAGE_TEXT;
+    IF msg <> 'admission offer is not current' THEN RAISE; END IF;
+    rejected:=true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'superseded offer enrolled directly'; END IF;
+  rejected:=false;
+  BEGIN
     PERFORM becomuna_auth.hold_seat(sess,digest,learner,cls,queue,reservation,
       now()+interval '20 minutes','noncredit',expired_offer,NULL);
   EXCEPTION WHEN check_violation THEN
@@ -86,12 +107,46 @@ END
 $command$;
 
 RESET ROLE;
+-- A registrar decision after the hold must be respected at claim time.
+INSERT INTO public.admission_decisions(id,application_id,actor_id,decision,reason,decided_at)
+VALUES ('ad540000-0000-4000-8000-000000000015',
+  'ad540000-0000-4000-8000-000000000002',
+  '00000000-0000-4000-8000-000000001800','deny','Synthetic denial after hold',now());
+
+SET LOCAL ROLE becomuna_app;
+DO $claim$
+DECLARE
+  rejected boolean:=false;
+  msg text;
+BEGIN
+  BEGIN
+    PERFORM becomuna_auth.claim_reserved_seat(
+      '00000000-0000-4000-8000-000000001702',repeat('b',64),
+      'ad540000-0000-4000-8000-000000000041',
+      '00000000-0000-4000-8000-00000000000b',
+      'ad540000-0000-4000-8000-000000000051',
+      'ad540000-0000-4000-8000-000000000061',
+      'noncredit','ad540000-0000-4000-8000-000000000022',NULL);
+  EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS msg=MESSAGE_TEXT;
+    IF msg <> 'admission offer is not current' THEN RAISE; END IF;
+    rejected:=true;
+  END;
+  IF NOT rejected THEN RAISE EXCEPTION 'superseded held offer claimed'; END IF;
+END
+$claim$;
+
+RESET ROLE;
 DO $persisted$
 BEGIN
   IF (SELECT count(*) FROM public.seat_reservations
       WHERE id='ad540000-0000-4000-8000-000000000041' AND state='held') <> 1
     OR (SELECT count(*) FROM public.waitlist_entries
       WHERE id='ad540000-0000-4000-8000-000000000031' AND state='offered') <> 1
+    OR (SELECT count(*) FROM public.waitlist_entries
+      WHERE id='ad540000-0000-4000-8000-000000000032') <> 0
+    OR (SELECT count(*) FROM public.class_enrollments
+      WHERE id='ad540000-0000-4000-8000-000000000061') <> 0
     OR (SELECT count(*) FROM public.admission_offers WHERE id::text LIKE 'ad540000-%' AND state='pending') <> 3
     OR has_function_privilege('becomuna_app','becomuna_auth.assert_class_enrollment_eligible(uuid,uuid,uuid,text,uuid,uuid,uuid,text)','EXECUTE')
   THEN RAISE EXCEPTION 'independent reservation or private-helper check failed'; END IF;
