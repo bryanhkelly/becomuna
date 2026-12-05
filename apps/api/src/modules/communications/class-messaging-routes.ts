@@ -151,7 +151,10 @@ export function registerClassMessagingRoutes(
         operationId: 'listPrivateClassThreads',
         params: classParams,
         querystring: pageQuerySchema,
-        response: { 200: collectionSchemaOf(privateThreadProjection), ...errors },
+        response: {
+          200: collectionSchemaOf(privateThreadProjection),
+          ...errors,
+        },
       },
     },
     async (request) => {
@@ -191,7 +194,10 @@ export function registerClassMessagingRoutes(
         operationId: 'listPrivateClassMessages',
         params: threadParams,
         querystring: pageQuerySchema,
-        response: { 200: collectionSchemaOf(privateMessageProjection), ...errors },
+        response: {
+          200: collectionSchemaOf(privateMessageProjection),
+          ...errors,
+        },
       },
     },
     async (request) => {
@@ -293,7 +299,10 @@ export function registerClassMessagingRoutes(
         operationId: 'listClassDiscussionMessages',
         params: threadParams,
         querystring: pageQuerySchema,
-        response: { 200: collectionSchemaOf(discussionMessageProjection), ...errors },
+        response: {
+          200: collectionSchemaOf(discussionMessageProjection),
+          ...errors,
+        },
       },
     },
     async (request) => {
