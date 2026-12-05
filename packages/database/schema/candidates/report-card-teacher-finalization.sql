@@ -92,7 +92,7 @@ BEGIN
  -- missing gradebook configuration is a blocker rather than silently dropped.
  FOR item IN
   SELECT a.id AS source_id,'assignment'::text AS source_kind,a.title,ar.id AS source_revision,
-    gi.id AS item_id,gi.max_points,gi.weight,false AS ambiguous
+    gi.id AS item_id,gi.max_points,gi.weight,false AS ambiguous,ar.due_at IS NULL AS unscheduled
   FROM public.assignments a
   JOIN LATERAL(SELECT x.* FROM public.assignment_revisions x
     WHERE x.assignment_id=a.id AND x.published_at<=transaction_timestamp()
@@ -105,7 +105,7 @@ BEGIN
   SELECT ad.id,'assessment',coalesce(gi.title,'Assessed administration'),ad.assessment_version_id,
    gi.id,gi.max_points,gi.weight,
    ad.track_policy_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.assessment_attempts at
-      WHERE at.administration_id=ad.id AND at.class_enrollment_id=ce.id)
+      WHERE at.administration_id=ad.id AND at.class_enrollment_id=ce.id),ad.closes_at IS NULL
   FROM public.assessment_administrations ad
   LEFT JOIN public.gradebook_items gi ON gi.administration_id=ad.id AND gi.class_id=p_class
   WHERE ad.class_id=p_class AND ad.purpose='assessed' AND ad.state IN ('open','closed')
@@ -118,7 +118,8 @@ BEGIN
  LOOP
   reason:=NULL;
   ev:=NULL; rev:=NULL; latest_submission:=NULL; latest_result:=NULL; latest_attempt:=NULL; latest_review:=NULL;
-  IF item.ambiguous THEN reason:='assessment_track_requires_review';
+  IF item.unscheduled THEN reason:='due_date_required';
+  ELSIF item.ambiguous THEN reason:='assessment_track_requires_review';
   ELSIF item.item_id IS NULL OR item.max_points IS NULL THEN reason:='gradebook_configuration_missing';
   ELSIF item.weight IS NOT NULL AND item.weight<>1 THEN reason:='weighted_policy_requires_review';
   ELSIF item.max_points=0 THEN CONTINUE;
@@ -208,6 +209,8 @@ DECLARE actor_id uuid; ce public.class_enrollments%ROWTYPE; existing public.clas
  e record; prior public.class_outcomes%ROWTYPE; cp public.class_grade_checkpoints%ROWTYPE; gp public.grading_periods%ROWTYPE;
 BEGIN
  actor_id:=becomuna_auth.teacher_period_scope(p_session,p_digest,p_class,p_checkpoint);
+ IF current_setting('transaction_isolation')<>'serializable' THEN
+  RAISE EXCEPTION 'grade finalization requires serializable transaction' USING ERRCODE='check_violation'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('report-card-period:'||p_checkpoint::text,0));
  SELECT * INTO ce FROM public.class_enrollments WHERE id=p_enrollment AND class_id=p_class FOR UPDATE;
  IF ce.id IS NULL OR NOT becomuna_auth.effective_grant(ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id,'write_gradebook') THEN
