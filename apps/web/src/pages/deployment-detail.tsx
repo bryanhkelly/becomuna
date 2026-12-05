@@ -57,6 +57,9 @@ export function DeploymentDetailPage() {
                   <Button asChild variant="outline">
                     <Link to="/deployments">Directory</Link>
                   </Button>
+                  <Button asChild variant="outline">
+                    <Link to={`/deployments/${deploymentId}/credentials`}>Program credentials</Link>
+                  </Button>
                   <Button
                     type="button"
                     variant="secondary"
