@@ -176,35 +176,41 @@ export function createSafeguardingIntakeService(database: Database) {
       );
     },
     receipt(credential: string, reportId: string) {
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        const result = await sql.query<ReceiptRow>(
-          `SELECT * FROM becomuna_auth.my_safeguarding_receipt($1,$2,$3)`,
-          [principal.sessionId, principal.digest, reportId],
-        );
-        return receipt(requireVisibleResult(result.rows));
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const result = await sql.query<ReceiptRow>(
+            `SELECT * FROM becomuna_auth.my_safeguarding_receipt($1,$2,$3)`,
+            [principal.sessionId, principal.digest, reportId],
+          );
+          return receipt(requireVisibleResult(result.rows));
+        },
+      );
     },
-    queue(
-      credential: string,
-      query: IntakeQuery,
-      selectedSiteId?: string,
-    ) {
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireCareOperation(principal, query.operationId, selectedSiteId);
-        const limit = limitOf(query.limit);
-        const result = await sql.query<IntakeRow>(
-          `SELECT * FROM becomuna_auth.safeguarding_intake_queue($1,$2,$3,$4,$5)`,
-          [
-            principal.sessionId,
-            principal.digest,
-            query.operationId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
-          ],
-        );
-        return page(result.rows, limit);
-      });
+    queue(credential: string, query: IntakeQuery, selectedSiteId?: string) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCareOperation(principal, query.operationId, selectedSiteId);
+          const limit = limitOf(query.limit);
+          const result = await sql.query<IntakeRow>(
+            `SELECT * FROM becomuna_auth.safeguarding_intake_queue($1,$2,$3,$4,$5)`,
+            [
+              principal.sessionId,
+              principal.digest,
+              query.operationId,
+              limit + 1,
+              query.cursor ? decodeCursor(query.cursor) : null,
+            ],
+          );
+          return page(result.rows, limit);
+        },
+      );
     },
     triage(
       credential: string,
@@ -212,27 +218,32 @@ export function createSafeguardingIntakeService(database: Database) {
       body: TriageInput,
       selectedSiteId?: string,
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireCareOperation(principal, body.operationId, selectedSiteId);
-        const actor = principal.actorPersonId;
-        const key = body.idempotencyKey;
-        const caseId = commandId(actor, 'case', key);
-        const result = await sql.query<{ id: string }>(
-          `SELECT becomuna_auth.triage_safeguarding_observation($1,$2,$3,$4,$5,$6,$7,$8) AS id`,
-          [
-            principal.sessionId,
-            principal.digest,
-            body.operationId,
-            reportId,
-            caseId,
-            commandId(actor, 'case-access', key),
-            commandId(actor, 'triage-event', key),
-            body.reason,
-          ],
-        );
-        requireMutationReceipt(result.rows[0]?.id, caseId);
-        return { caseId, state: 'triaged' as const };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCareOperation(principal, body.operationId, selectedSiteId);
+          const actor = principal.actorPersonId;
+          const key = body.idempotencyKey;
+          const caseId = commandId(actor, 'case', key);
+          const result = await sql.query<{ id: string }>(
+            `SELECT becomuna_auth.triage_safeguarding_observation($1,$2,$3,$4,$5,$6,$7,$8) AS id`,
+            [
+              principal.sessionId,
+              principal.digest,
+              body.operationId,
+              reportId,
+              caseId,
+              commandId(actor, 'case-access', key),
+              commandId(actor, 'triage-event', key),
+              body.reason,
+            ],
+          );
+          requireMutationReceipt(result.rows[0]?.id, caseId);
+          return { caseId, state: 'triaged' as const };
+        },
+      );
     },
     caseIntake(
       credential: string,
@@ -240,22 +251,27 @@ export function createSafeguardingIntakeService(database: Database) {
       query: IntakeQuery,
       selectedSiteId?: string,
     ) {
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireCareOperation(principal, query.operationId, selectedSiteId);
-        const limit = limitOf(query.limit);
-        const result = await sql.query<IntakeRow>(
-          `SELECT * FROM becomuna_auth.safeguarding_case_intake($1,$2,$3,$4,$5,$6)`,
-          [
-            principal.sessionId,
-            principal.digest,
-            query.operationId,
-            caseId,
-            limit + 1,
-            query.cursor ? decodeCursor(query.cursor) : null,
-          ],
-        );
-        return page(result.rows, limit);
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCareOperation(principal, query.operationId, selectedSiteId);
+          const limit = limitOf(query.limit);
+          const result = await sql.query<IntakeRow>(
+            `SELECT * FROM becomuna_auth.safeguarding_case_intake($1,$2,$3,$4,$5,$6)`,
+            [
+              principal.sessionId,
+              principal.digest,
+              query.operationId,
+              caseId,
+              limit + 1,
+              query.cursor ? decodeCursor(query.cursor) : null,
+            ],
+          );
+          return page(result.rows, limit);
+        },
+      );
     },
     transition(
       credential: string,
@@ -263,31 +279,40 @@ export function createSafeguardingIntakeService(database: Database) {
       body: TransitionInput,
       selectedSiteId?: string,
     ) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireCareOperation(principal, body.operationId, selectedSiteId);
-        const eventId = commandId(
-          principal.actorPersonId,
-          'case-transition',
-          body.idempotencyKey,
-        );
-        const result = await sql.query<{ state: string }>(
-          `SELECT becomuna_auth.advance_safeguarding_case($1,$2,$3,$4,$5,$6,$7,$8) AS state`,
-          [
-            principal.sessionId,
-            principal.digest,
-            body.operationId,
-            caseId,
-            eventId,
-            body.expectedState,
-            body.nextState,
-            body.reason,
-          ],
-        );
-        if (result.rows[0]?.state !== body.nextState) {
-          throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
-        }
-        return { caseId, eventId, state: body.nextState };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCareOperation(principal, body.operationId, selectedSiteId);
+          const eventId = commandId(
+            principal.actorPersonId,
+            'case-transition',
+            body.idempotencyKey,
+          );
+          const result = await sql.query<{ state: string }>(
+            `SELECT becomuna_auth.advance_safeguarding_case($1,$2,$3,$4,$5,$6,$7,$8) AS state`,
+            [
+              principal.sessionId,
+              principal.digest,
+              body.operationId,
+              caseId,
+              eventId,
+              body.expectedState,
+              body.nextState,
+              body.reason,
+            ],
+          );
+          if (result.rows[0]?.state !== body.nextState) {
+            throw new ApiError(
+              500,
+              'internal_error',
+              'An unexpected error occurred.',
+            );
+          }
+          return { caseId, eventId, state: body.nextState };
+        },
+      );
     },
   };
 }
