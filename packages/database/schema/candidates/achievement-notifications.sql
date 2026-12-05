@@ -3,9 +3,9 @@
 CREATE FUNCTION becomuna_auth.notify_achievement_change(
  p_person uuid,p_operation uuid,p_record uuid,p_source text,p_event text,p_guardian_purpose text
 ) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
-DECLARE recipient uuid; notification_id uuid; payload jsonb;
+DECLARE recipient uuid; v_notification_id uuid; v_payload jsonb;
 BEGIN
- IF p_source NOT IN ('report_card','learning_credential') OR p_event NOT IN ('published','corrected','issued','reissued','revoked')
+ IF p_source IS NULL OR p_event IS NULL OR p_guardian_purpose IS NULL OR p_source NOT IN ('report_card','learning_credential') OR p_event NOT IN ('published','corrected','issued','reissued','revoked')
  OR p_guardian_purpose NOT IN ('academic_records','credentials') OR p_person IS NULL OR p_operation IS NULL OR p_record IS NULL THEN
    RAISE EXCEPTION 'invalid achievement notification' USING ERRCODE='check_violation';
  END IF;
@@ -27,13 +27,13 @@ BEGIN
          AND becomuna_auth.scope_matches(ra.scope_id,p_operation,NULL,NULL)
      )
  LOOP
-   notification_id:=md5('achievement-notification:'||p_source||':'||p_event||':'||p_record::text||':'||recipient::text)::uuid;
-   payload:=jsonb_build_object('source',p_source,'event',p_event,'family',recipient<>p_person);
+   v_notification_id:=md5('achievement-notification:'||p_source||':'||p_event||':'||p_record::text||':'||recipient::text)::uuid;
+   v_payload:=jsonb_build_object('source',p_source,'event',p_event,'family',recipient<>p_person);
    INSERT INTO public.notifications(id,person_id,kind,payload,state)
-   VALUES(notification_id,recipient,'academic',payload,'unread')
+   VALUES(v_notification_id,recipient,'academic',v_payload,'unread')
    ON CONFLICT(id) DO NOTHING;
-   IF NOT EXISTS(SELECT 1 FROM public.notifications n WHERE n.id=notification_id
-      AND n.person_id=recipient AND n.kind='academic' AND n.payload=payload) THEN
+   IF NOT EXISTS(SELECT 1 FROM public.notifications n WHERE n.id=v_notification_id
+      AND n.person_id=recipient AND n.kind='academic' AND n.payload=v_payload) THEN
      RAISE EXCEPTION 'achievement notification conflict' USING ERRCODE='unique_violation';
    END IF;
  END LOOP;
