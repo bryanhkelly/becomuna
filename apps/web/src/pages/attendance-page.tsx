@@ -24,12 +24,7 @@ type AttendanceState =
 
 export function AttendancePage() {
   const { operationId, scopeKey } = useSession();
-  return (
-    <AttendanceWorkspace
-      key={scopeKey}
-      operationId={operationId}
-    />
-  );
+  return <AttendanceWorkspace key={scopeKey} operationId={operationId} />;
 }
 
 function AttendanceWorkspace({ operationId }: { operationId: string }) {
@@ -159,7 +154,11 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       ) : null}
       {operationId ? (
         <WorkspacePanel
-          title={correctionId ? 'Correct daily attendance' : 'Record daily attendance'}
+          title={
+            correctionId
+              ? 'Correct daily attendance'
+              : 'Record daily attendance'
+          }
           description="Select a current record above to correct it. The server validates evidence and supersession."
         >
           {correctionId ? (
@@ -189,7 +188,11 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
               fields={[
                 ...(!correction
                   ? [
-                      { name: 'enrollmentId', label: 'Enrollment ID', required: true },
+                      {
+                        name: 'enrollmentId',
+                        label: 'Enrollment ID',
+                        required: true,
+                      },
                       {
                         name: 'attendanceDate',
                         label: 'Attendance date (YYYY-MM-DD)',
@@ -226,12 +229,18 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
                   .map((item) => item.trim())
                   .filter(Boolean);
                 const needsPresence =
-                  state === 'present' || state === 'late' || state === 'partial';
+                  state === 'present' ||
+                  state === 'late' ||
+                  state === 'partial';
                 if (needsPresence && presenceIds.length === 0) {
-                  throw new Error('This attendance state requires presence evidence.');
+                  throw new Error(
+                    'This attendance state requires presence evidence.',
+                  );
                 }
                 if (!needsPresence && presenceIds.length > 0) {
-                  throw new Error('Absent and excused records cannot include presence evidence.');
+                  throw new Error(
+                    'Absent and excused records cannot include presence evidence.',
+                  );
                 }
                 if (new Set(presenceIds).size !== presenceIds.length) {
                   throw new Error('Presence evidence IDs must be unique.');
@@ -241,11 +250,15 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
                     headers,
                     body: {
                       enrollmentId:
-                        correction?.enrollmentId ?? formText(values['enrollmentId']).trim(),
+                        correction?.enrollmentId ??
+                        formText(values['enrollmentId']).trim(),
                       attendanceDate:
-                        correction?.attendanceDate ?? formText(values['attendanceDate']).trim(),
+                        correction?.attendanceDate ??
+                        formText(values['attendanceDate']).trim(),
                       state,
-                      ...(correction ? { priorAttendanceId: correction.id } : {}),
+                      ...(correction
+                        ? { priorAttendanceId: correction.id }
+                        : {}),
                       presenceIds,
                       idempotencyKey: formText(values['idempotencyKey']),
                     },
@@ -254,7 +267,9 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
               }}
               onSuccess={() => {
                 setConfirmation(
-                  correction ? 'Correction accepted by the server.' : 'Attendance accepted by the server.',
+                  correction
+                    ? 'Correction accepted by the server.'
+                    : 'Attendance accepted by the server.',
                 );
                 setCorrectionId(undefined);
                 void attendance.refetch();
