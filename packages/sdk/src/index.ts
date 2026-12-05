@@ -173,6 +173,7 @@ export async function loadMyLearning(
     return result.data;
   });
   const items = [];
+  let complete = classes.complete;
   for (const entry of classes.items) {
     const path = { classId: entry.id };
     const progress = await client.GET(
@@ -180,7 +181,14 @@ export async function loadMyLearning(
       { params: { header, path } },
     );
     if (!progress.data) {
-      items.push({ class: entry, progress: null });
+      complete = false;
+      items.push({
+        class: entry,
+        progress: null,
+        recentCompletions: [],
+        resumeActivity: null,
+        activitiesComplete: false,
+      });
       continue;
     }
     const activities = await iterateCollection(async (cursor) => {
@@ -200,19 +208,28 @@ export async function loadMyLearning(
     const completed = activities.items
       .filter((activity) => activity.completedAt !== null)
       .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
-    const next = activities.items.find((activity) => !activity.completedAt);
+    const ordered = [...activities.items].sort(
+      (a, b) =>
+        a.lessonPosition - b.lessonPosition ||
+        a.activityPosition - b.activityPosition ||
+        a.activityId.localeCompare(b.activityId),
+    );
+    const next = ordered.find((activity) => !activity.completedAt);
+    const singleUnit = new Set(ordered.map((item) => item.unitId)).size <= 1;
+    const canResume = activities.complete && singleUnit;
+    complete = complete && activities.complete;
     items.push({
       class: entry,
       progress: progress.data,
       recentCompletions: completed.slice(0, 5),
-      resumeActivity: activities.complete ? (next ?? null) : null,
+      resumeActivity: canResume ? (next ?? null) : null,
       activitiesComplete: activities.complete,
     });
   }
   if (options.accessToken?.() !== token) {
     throw new Error('Learning workspace changed');
   }
-  return { items, complete: classes.complete };
+  return { items, complete };
 }
 
 export type PersonalCalendarSource =
