@@ -71,7 +71,9 @@ export function MessageThreadPanel({
       onRefresh();
     } catch (cause) {
       setReadError(
-        cause instanceof Error ? cause.message : 'Message could not be marked read.',
+        cause instanceof Error
+          ? cause.message
+          : 'Message could not be marked read.',
       );
     } finally {
       setPendingRead(undefined);
@@ -91,8 +93,13 @@ export function MessageThreadPanel({
       ) : null}
       {onPost && replyTarget ? (
         <WorkspaceNotice tone="info">
-          Replying to {replyTarget.isOwn ? 'your message' : replyTarget.authorName}.
-          <Button type="button" variant="secondary" onClick={() => setReplyToId(undefined)}>
+          Replying to{' '}
+          {replyTarget.isOwn ? 'your message' : replyTarget.authorName}.
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setReplyToId(undefined)}
+          >
             Cancel reply
           </Button>
         </WorkspaceNotice>
@@ -141,14 +148,16 @@ export function MessageThreadPanel({
           {message.replyToId ? (
             <p>
               Reply to{' '}
-              {ordered.find((parent) => parent.id === message.replyToId)?.authorName ??
-                'an earlier message'}
+              {ordered.find((parent) => parent.id === message.replyToId)
+                ?.authorName ?? 'an earlier message'}
             </p>
           ) : null}
           <p>{message.body}</p>
-          {message.unread && !message.hidden ? <StatusBadge>Unread</StatusBadge> : null}
-          {((onRead && message.unread && !message.hidden) ||
-            (onPost && allowReplies && !message.hidden)) ? (
+          {message.unread && !message.hidden ? (
+            <StatusBadge>Unread</StatusBadge>
+          ) : null}
+          {(onRead && message.unread && !message.hidden) ||
+          (onPost && allowReplies && !message.hidden) ? (
             <div className="action-row">
               {onRead && message.unread && !message.hidden ? (
                 <Button
