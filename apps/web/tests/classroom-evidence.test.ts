@@ -70,10 +70,7 @@ void test('four-week selection respects calendar boundaries and site scope', () 
     classroomEvidenceSessions(rows, true, '2026-12-01', '')?.length,
     2,
   );
-  assert.equal(
-    classroomEvidenceSessions(rows, false, '2026-12-01', ''),
-    null,
-  );
+  assert.equal(classroomEvidenceSessions(rows, false, '2026-12-01', ''), null);
   assert.equal(
     classroomEvidenceSessions([session, session], true, '2026-12-01', ''),
     null,
@@ -126,7 +123,10 @@ void test('incomplete or inconsistent activity projections withhold counts', () 
     null,
   );
   assert.equal(
-    classroomRunEvidence(session, { ...state, activities: [activity, activity] }),
+    classroomRunEvidence(session, {
+      ...state,
+      activities: [activity, activity],
+    }),
     null,
   );
   assert.equal(
