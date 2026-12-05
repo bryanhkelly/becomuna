@@ -150,3 +150,69 @@ export async function iterateCollection<T>(
   }
   return { items, complete: false, nextCursor: cursor };
 }
+
+/** Learner workspace over the canonical authenticated learning APIs. */
+export async function loadMyLearning(
+  options: BecomunaClientOptions,
+  workspace: Readonly<{ organizationId: string; operationId?: string }>,
+) {
+  const token = options.accessToken?.();
+  if (!token) throw new Error('Learning workspace unavailable');
+  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const header = {
+    'x-becomuna-organization': workspace.organizationId,
+    ...(workspace.operationId
+      ? { 'x-becomuna-operation': workspace.operationId }
+      : {}),
+  };
+  const classes = await iterateCollection(async (cursor) => {
+    const result = await client.GET('/api/v1/learning-classes', {
+      params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+    });
+    if (!result.data) throw new Error('Learning workspace unavailable');
+    return result.data;
+  });
+  const items = [];
+  for (const entry of classes.items) {
+    const path = { classId: entry.id };
+    const progress = await client.GET(
+      '/api/v1/classes/{classId}/learning-progress',
+      { params: { header, path } },
+    );
+    if (!progress.data) {
+      items.push({ class: entry, progress: null });
+      continue;
+    }
+    const activities = await iterateCollection(async (cursor) => {
+      const result = await client.GET(
+        '/api/v1/classes/{classId}/curriculum/activities',
+        {
+          params: {
+            header,
+            path,
+            query: { limit: 50, ...(cursor ? { cursor } : {}) },
+          },
+        },
+      );
+      if (!result.data) throw new Error('Learning activities unavailable');
+      return result.data;
+    });
+    const completed = activities.items
+      .filter((activity) => activity.completedAt !== null)
+      .sort((a, b) =>
+        (b.completedAt ?? '').localeCompare(a.completedAt ?? ''),
+      );
+    const next = activities.items.find((activity) => !activity.completedAt);
+    items.push({
+      class: entry,
+      progress: progress.data,
+      recentCompletions: completed.slice(0, 5),
+      resumeActivity: activities.complete ? (next ?? null) : null,
+      activitiesComplete: activities.complete,
+    });
+  }
+  if (options.accessToken?.() !== token) {
+    throw new Error('Learning workspace changed');
+  }
+  return { items, complete: classes.complete };
+}
