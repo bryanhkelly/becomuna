@@ -220,6 +220,183 @@
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
       "security": "Owner and resource scope; deny by default; no implicit relationship access"
     },
+    "native_access_credentials": {
+      "domain": "01 Foundation",
+      "meaning": "Application-managed private access credential",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "accounts.id"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "credential_hash",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "algorithm",
+          "type": "text",
+          "nullable": false,
+          "default": "'scrypt'::text"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "disabled_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "account_id"
+        ],
+        [
+          "email"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "email",
+        "account_id"
+      ],
+      "verbs": "Create through verified invitation; authenticate and revoke through domain operations.",
+      "history": "Credential hash is replaceable; invitation and session events retain operational evidence",
+      "security": "Private credential record; executable only through narrow authentication commands",
+      "structured_constraints": [
+        {
+          "name": "native_access_credentials_email",
+          "kind": "check",
+          "expression": "email = lower(btrim(email)) AND email <> ''"
+        },
+        {
+          "name": "native_access_credentials_algorithm",
+          "kind": "check",
+          "expression": "algorithm = 'scrypt'"
+        }
+      ]
+    },
+    "native_access_invitations": {
+      "domain": "01 Foundation",
+      "meaning": "Expiring application-managed access invitation",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "accounts.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "token_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "created_by_person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "token_digest"
+        ]
+      ],
+      "constraints": [],
+      "index_candidates": [
+        "email",
+        "account_id",
+        "expires_at"
+      ],
+      "verbs": "Issue through authorized administrator; accept once; expire or revoke",
+      "history": "Invitation acceptance and expiration are retained as account-access evidence",
+      "security": "Token digest only; issued and accepted through narrow authentication commands",
+      "structured_constraints": [
+        {
+          "name": "native_access_invitations_email",
+          "kind": "check",
+          "expression": "email = lower(btrim(email)) AND email <> ''"
+        },
+        {
+          "name": "native_access_invitations_outcome",
+          "kind": "check",
+          "expression": "accepted_at IS NULL OR revoked_at IS NULL"
+        }
+      ]
+    },
     "native_login_attempts": {
       "domain": "01 Foundation",
       "meaning": "Bounded native authentication throttling record",

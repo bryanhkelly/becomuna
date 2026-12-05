@@ -464,7 +464,7 @@ WHERE extname = 'btree_gist';
     enabled = {name for name, (rls, _force) in tables.items() if rls in {"t", "true"}}
     if enabled != PROTECTED | PRIVATE_EVIDENCE:
         raise SystemExit(f"unexpected row-level security coverage: {sorted(enabled)}")
-    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE))
+    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE | {"native_access_credentials", "native_access_invitations", "native_login_attempts"}))
     exposed = run(
         "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
         f"AND relname IN ({private_names}) AND "

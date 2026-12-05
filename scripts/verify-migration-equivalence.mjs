@@ -147,7 +147,9 @@ if (
   !first.includes('applied 0041-resource-grants-meeting-launch') ||
   !first.includes('applied 0042-personal-event-participation') ||
   !first.includes('applied 0043-personal-calendar') ||
-  !first.includes('applied 0048-professional-profile-publication')
+  !first.includes('applied 0048-professional-profile-publication') ||
+  !first.includes('applied 0053-reporting-runtime') ||
+  !first.includes('applied 0054-native-access')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -196,7 +198,9 @@ if (
   !second.includes('skipped 0041-resource-grants-meeting-launch') ||
   !second.includes('skipped 0042-personal-event-participation') ||
   !second.includes('skipped 0043-personal-calendar') ||
-  !second.includes('skipped 0048-professional-profile-publication')
+  !second.includes('skipped 0048-professional-profile-publication') ||
+  !second.includes('skipped 0053-reporting-runtime') ||
+  !second.includes('skipped 0054-native-access')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -279,7 +283,9 @@ if (
   !upgrade.includes('applied 0041-resource-grants-meeting-launch') ||
   !upgrade.includes('applied 0042-personal-event-participation') ||
   !upgrade.includes('applied 0043-personal-calendar') ||
-  !upgrade.includes('applied 0048-professional-profile-publication')
+  !upgrade.includes('applied 0048-professional-profile-publication') ||
+  !upgrade.includes('applied 0053-reporting-runtime') ||
+  !upgrade.includes('applied 0054-native-access')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
