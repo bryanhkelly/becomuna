@@ -197,7 +197,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }
 
   async function openSession() {
-    if (!(await confirmation.ask('Open this scheduled instructional run?'))) return;
+    if (!(await confirmation.ask('Open this scheduled instructional run?')))
+      return;
     setPending('open');
     setError(undefined);
     try {
@@ -586,7 +587,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   />
                 </Field>
                 {promptKind === 'poll' && (
-                  <Field label="Options (2–8 unique choices, one per line)" required>
+                  <Field
+                    label="Options (2–8 unique choices, one per line)"
+                    required
+                  >
                     <Textarea
                       id={formId + '-options'}
                       disabled={Boolean(pending) || Boolean(releaseAttempt)}
