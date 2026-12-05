@@ -9,6 +9,7 @@ import {
   becomunaError,
   createBecomunaClient,
   credentialStore,
+  loadGuardianWorkspace,
   exportClassCalendar,
   iterateCollection,
 } from '../../../../packages/sdk/src/index.js';
@@ -249,10 +250,11 @@ void test(
     const apiPort = bound.port;
     const credentials = credentialStore();
     let workspaceOrganization: string | undefined;
-    const client = createBecomunaClient({
+    const sdkOptions = {
       baseUrl: `http://127.0.0.1:${apiPort}`,
       accessToken: credentials.accessToken,
-    });
+    };
+    const client = createBecomunaClient(sdkOptions);
     client.use({
       onRequest({ request }) {
         if (
@@ -1030,6 +1032,23 @@ void test(
         assert.ok(currentBooking);
         assert.equal(field(currentBooking, 'learnerId'), IDS.ada);
         assert.equal(field(currentBooking, 'state'), 'booked');
+        const family = await loadGuardianWorkspace(sdkOptions, IDS.harbor);
+        const dependent = family.items.find(
+          (item) => item.dependent.personId === IDS.ada,
+        );
+        assert.ok(dependent);
+        assert.deepEqual(
+          dependent.conferences.find((item) => item.id === bookingId),
+          currentBooking,
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM conference_bookings
+              WHERE id='${bookingId}' AND learner_id='${IDS.ada}'`,
+          ).trim(),
+          '1',
+        );
 
         await signIn('teacher-a');
         workspaceOrganization = IDS.harbor;
