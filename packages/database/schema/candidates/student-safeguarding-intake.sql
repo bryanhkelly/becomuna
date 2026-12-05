@@ -221,20 +221,29 @@ BEGIN
   IF v_report.case_id IS NOT NULL THEN
     IF v_report.case_id=p_case AND EXISTS(
       SELECT 1 FROM safeguarding_events e
+      JOIN safeguarding_case_access a ON a.case_id=e.case_id
+      JOIN safeguarding_cases c ON c.id=e.case_id
       WHERE e.id=p_event AND e.case_id=p_case AND e.actor_id=v_actor
+        AND c.case_owner_id=v_actor
         AND e.kind='triage' AND e.details=jsonb_build_object('reportId',p_report,'reason',btrim(p_reason))
+        AND a.id=p_access AND a.person_id=v_actor AND a.purpose='case_owner'
+        AND a.revoked_at IS NULL AND a.valid_from<=now()
+        AND (a.valid_to IS NULL OR a.valid_to>now())
     ) THEN RETURN p_case; END IF;
     RAISE EXCEPTION 'report already triaged' USING ERRCODE='unique_violation';
   END IF;
   v_subject := (v_report.report->>'subjectId')::uuid;
-  PERFORM becomuna_auth.open_safeguarding_case(
-    p_session,p_digest,p_case,p_access,p_operation,v_subject,
-    jsonb_build_object('intakeReportId',p_report,'category',v_report.report->>'category')
-  );
+  -- The original accepted intake is the authorization evidence for the
+  -- subject relationship at receipt. A later withdrawal must not prevent
+  -- investigation of that already-recorded concern.
+  INSERT INTO safeguarding_cases(id,operation_id,subject_id,case_owner_id,state,details)
+  VALUES(p_case,p_operation,v_subject,v_actor,'triaged',
+    jsonb_build_object('intakeReportId',p_report,'category',v_report.report->>'category'));
+  INSERT INTO safeguarding_case_access(id,case_id,person_id,granted_by,purpose,valid_from)
+  VALUES(p_access,p_case,v_actor,v_actor,'case_owner',now());
   INSERT INTO safeguarding_events(id,case_id,actor_id,kind,occurred_at,details)
   VALUES(p_event,p_case,v_actor,'triage',clock_timestamp(),
     jsonb_build_object('reportId',p_report,'reason',btrim(p_reason)));
-  UPDATE safeguarding_cases SET state='triaged' WHERE id=p_case;
   UPDATE safeguarding_reports SET case_id=p_case WHERE id=p_report;
   RETURN p_case;
 END $$;
@@ -318,3 +327,95 @@ REVOKE ALL ON FUNCTION becomuna_auth.safeguarding_case_intake(uuid,text,uuid,uui
 REVOKE ALL ON FUNCTION becomuna_auth.advance_safeguarding_case(uuid,text,uuid,uuid,uuid,text,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.safeguarding_case_intake(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.advance_safeguarding_case(uuid,text,uuid,uuid,uuid,text,text,text) TO becomuna_app;
+
+-- Close legacy restricted-record ownership bypass after case access revocation.
+CREATE OR REPLACE FUNCTION becomuna_auth.my_restricted_student_records(
+  p_operation uuid,
+  p_person uuid
+) RETURNS TABLE(record_type text, record_id uuid, state text, details jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT 'health_visit', visit.id, 'recorded', visit.details
+  FROM health_visits visit
+  WHERE visit.operation_id = p_operation AND visit.person_id = p_person
+    AND (
+      visit.person_id = becomuna_auth.actor()
+      OR becomuna_auth.effective_grant(
+        visit.person_id, visit.operation_id, NULL, NULL, 'read_student_health'
+      )
+      OR EXISTS (
+        SELECT 1 FROM guardian_authorities ga
+        WHERE ga.guardian_id = becomuna_auth.actor()
+          AND ga.dependent_id = visit.person_id
+          AND ga.scope @> '{"health":true}'::jsonb
+          AND ga.valid_from <= now()
+          AND (ga.valid_to IS NULL OR ga.valid_to > now())
+          AND ga.revoked_at IS NULL
+      )
+    )
+  UNION ALL
+  SELECT 'support_plan', plan.id, plan.state, plan.goals
+  FROM support_plans plan
+  WHERE plan.operation_id = p_operation AND plan.person_id = p_person
+    AND (
+      plan.person_id = becomuna_auth.actor()
+      OR plan.owner_id = becomuna_auth.actor()
+      OR becomuna_auth.effective_grant(
+        plan.person_id, plan.operation_id, NULL, NULL, 'read_student_support'
+      )
+      OR EXISTS (
+        SELECT 1 FROM guardian_authorities ga
+        WHERE ga.guardian_id = becomuna_auth.actor()
+          AND ga.dependent_id = plan.person_id
+          AND ga.scope @> '{"support":true}'::jsonb
+          AND ga.valid_from <= now()
+          AND (ga.valid_to IS NULL OR ga.valid_to > now())
+          AND ga.revoked_at IS NULL
+      )
+    )
+  UNION ALL
+  SELECT 'safeguarding_case', c.id, c.state, c.details
+  FROM safeguarding_cases c
+  WHERE c.operation_id = p_operation AND c.subject_id = p_person
+    AND EXISTS (
+      SELECT 1 FROM safeguarding_case_access access
+      WHERE access.case_id = c.id
+        AND access.person_id = becomuna_auth.actor()
+        AND access.purpose IN ('case_owner','investigator','reviewer')
+        AND access.valid_from <= now()
+        AND (access.valid_to IS NULL OR access.valid_to > now())
+        AND access.revoked_at IS NULL
+    )
+    AND EXISTS (
+      SELECT 1 FROM entity_refs ref
+      WHERE ref.kind='operation' AND ref.operation_id=c.operation_id
+        AND (becomuna_auth.actor_covers(ref.id,'read_safeguarding')
+          OR becomuna_auth.actor_covers(ref.id,'write_safeguarding'))
+    )
+  UNION ALL
+  SELECT 'custody_hold', hold.id, 'active',
+    jsonb_build_object('validFrom', hold.valid_from, 'validTo', hold.valid_to)
+  FROM custody_holds hold
+  WHERE hold.dependent_id = p_person
+    AND hold.valid_from <= now()
+    AND (hold.valid_to IS NULL OR hold.valid_to > now())
+    AND (
+      hold.dependent_id = becomuna_auth.actor()
+      OR EXISTS (
+        SELECT 1 FROM guardian_authorities ga
+        WHERE ga.guardian_id = becomuna_auth.actor()
+          AND ga.dependent_id = hold.dependent_id
+          AND ga.scope @> '{"custody":true}'::jsonb
+          AND ga.valid_from <= now()
+          AND (ga.valid_to IS NULL OR ga.valid_to > now())
+          AND ga.revoked_at IS NULL
+      )
+      OR EXISTS (
+        SELECT 1 FROM enrollments e
+        JOIN deployments d ON d.id = e.deployment_id
+        WHERE e.person_id = hold.dependent_id AND d.operation_id = p_operation
+          AND becomuna_auth.effective_grant(
+            e.person_id, p_operation, d.id, NULL, 'read_custody_status'
+          )
+      )
+    )
+$$;
