@@ -454,7 +454,10 @@ export function StaffClassWorkspacePage() {
             id: 'messages',
             label: 'Messages',
             content: (
-              <InternalMessagesPanel key={`${scopeKey}:${classId}`} classId={classId} />
+              <InternalMessagesPanel
+                key={`${scopeKey}:${classId}`}
+                classId={classId}
+              />
             ),
           },
           {
