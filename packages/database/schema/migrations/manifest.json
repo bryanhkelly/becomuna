@@ -508,6 +508,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0051-study-groups and recorded its artifact checksum",
       "skippedMessage": "skipped 0051-study-groups; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0052-study-groups-calendar-projections",
+      "sql": "0052-study-groups-calendar-projections.sql",
+      "modelSha256": "257adc6f9a4734fb71d72bad03b3a60578a3bf326a102f84eac7b57269ee63af",
+      "schemaSha256": "b649e10b47bee042ffcb06315aa63d669a5391e8f8ea025b790f026a97e02f99",
+      "artifact": "../forward/0052-study-groups-calendar-projections.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0052-study-groups-calendar-projections and recorded its artifact checksum",
+      "skippedMessage": "skipped 0052-study-groups-calendar-projections; recorded checksum matches the forward artifact"
     }
   ]
 }

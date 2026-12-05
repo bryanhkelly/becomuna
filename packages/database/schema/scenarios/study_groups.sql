@@ -263,4 +263,77 @@ DO $$ BEGIN
  OR NOT EXISTS(SELECT 1 FROM study_group_members WHERE id='d3000000-0000-4000-8000-000000000033' AND state='active')
  THEN RAISE EXCEPTION 'proposal persisted evidence missing'; END IF;
 END $$;
+-- Guardian queues, proposal detail and shared personal-calendar privacy.
+SET LOCAL ROLE becomuna_app;
+DO $$
+DECLARE f record;
+ cls uuid:='d3000000-0000-4000-8000-000000000002';
+ grp uuid:='d3000000-0000-4000-8000-000000000010';
+ req uuid:='d3000000-0000-4000-8000-000000000030';
+ race uuid:='d3000000-0000-4000-8000-000000000040';
+ learner_e uuid:='d3000000-0000-4000-8000-00000000000b';
+ adult_e uuid:='d3000000-0000-4000-8000-00000000000c';
+ cal_event uuid:='d3000000-0000-4000-8000-000000000051';
+ learner_m uuid:='d3000000-0000-4000-8000-000000000044';
+ adult_m uuid:='d3000000-0000-4000-8000-000000000046';
+BEGIN
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind='guardian';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_guardian_consents(f.session_id,f.digest,cls) q
+ WHERE q.group_id=grp AND q.enrollment_id=learner_e AND q.decision='revoked' AND NOT q.participation_allowed)
+ OR EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_guardian_consents(f.session_id,f.digest,cls) q WHERE q.enrollment_id=adult_e)
+ THEN RAISE EXCEPTION 'guardian queue privacy or consent head failed'; END IF;
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.get_study_group_creation_request(f.session_id,f.digest,cls,req) WHERE request_id=req AND state='approved')
+ OR EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_guardian_consents(f.session_id,f.digest,cls))
+ THEN RAISE EXCEPTION 'owner proposal or guardian queue boundary failed'; END IF;
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.get_study_group_creation_request(f.session_id,f.digest,cls,req))
+ THEN RAISE EXCEPTION 'peer proposal leaked'; END IF;
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.get_study_group_creation_request(f.session_id,f.digest,cls,req) WHERE request_id=req)
+ THEN RAISE EXCEPTION 'staff proposal detail unavailable'; END IF;
+ PERFORM becomuna_auth.create_class_study_group(f.session_id,f.digest,cls,race,'d3000000-0000-4000-8000-000000000041','One-seat group');
+ PERFORM becomuna_auth.update_study_group_settings(f.session_id,f.digest,cls,race,'d3000000-0000-4000-8000-000000000042',1,'One-seat group','Capacity fixture','peer_learning',1);
+ PERFORM becomuna_auth.bind_study_group_consent_scope(f.session_id,f.digest,cls,race,'d3000000-0000-4000-8000-000000000008','d3000000-0000-4000-8000-000000000043');
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,race,learner_e,learner_m,'d3000000-0000-4000-8000-000000000045','invite');
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,race,adult_e,adult_m,'d3000000-0000-4000-8000-000000000047','invite');
+ PERFORM becomuna_auth.schedule_study_group_session(f.session_id,f.digest,cls,race,'d3000000-0000-4000-8000-000000000007','d3000000-0000-4000-8000-000000000050',cal_event,'d3000000-0000-4000-8000-000000000052','One-seat group session',NULL,now()+interval '4 hours',now()+interval '5 hours');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_calendar_range(now(),now()+interval '1 day') WHERE event_id=cal_event AND source_kind='learning')
+ THEN RAISE EXCEPTION 'assigned teacher calendar missing event'; END IF;
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind='guardian';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ PERFORM becomuna_auth.record_study_group_guardian_consent(f.session_id,f.digest,cls,race,learner_e,'d3000000-0000-4000-8000-000000000048','d3000000-0000-4000-8000-00000000001a','fixture-policy-v1','granted');
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,race,learner_e,learner_m,'d3000000-0000-4000-8000-000000000049','accept');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_calendar_range(now(),now()+interval '1 day') WHERE event_id=cal_event AND source_kind='learning')
+ THEN RAISE EXCEPTION 'accepted member calendar missing event'; END IF;
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ BEGIN
+  PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,race,adult_e,adult_m,'d3000000-0000-4000-8000-00000000004a','accept');
+  RAISE EXCEPTION 'single seat overbooked';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ IF EXISTS(SELECT 1 FROM becomuna_auth.my_calendar_range(now(),now()+interval '1 day') WHERE event_id=cal_event)
+ THEN RAISE EXCEPTION 'nonmember calendar leaked group session'; END IF;
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind='guardian';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.my_calendar_range(now(),now()+interval '1 day') WHERE event_id=cal_event)
+ THEN RAISE EXCEPTION 'guardian self-calendar exposed dependent-only group'; END IF;
+ PERFORM becomuna_auth.record_study_group_guardian_consent(f.session_id,f.digest,cls,race,learner_e,'d3000000-0000-4000-8000-000000000053','d3000000-0000-4000-8000-000000000048','fixture-policy-v1','revoked');
+ SELECT * INTO STRICT f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.my_calendar_range(now(),now()+interval '1 day') WHERE event_id=cal_event)
+ THEN RAISE EXCEPTION 'revoked consent still exposes personal calendar'; END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+ IF (SELECT count(*) FROM study_group_members WHERE group_id='d3000000-0000-4000-8000-000000000040' AND state='active')<>1
+ OR (SELECT count(*) FROM study_group_members WHERE group_id='d3000000-0000-4000-8000-000000000040' AND state='invited')<>1
+ THEN RAISE EXCEPTION 'single-seat group persisted roster mismatch'; END IF;
+END $$;
 ROLLBACK;
