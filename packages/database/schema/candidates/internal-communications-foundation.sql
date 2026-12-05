@@ -41,6 +41,24 @@ $constraints$;
 
 COMMENT ON TABLE public.communication_threads IS 'Internal correspondence and collaboration thread';
 
+-- Lesson discussions follow the effective curriculum pin and withdrawal
+-- boundary. A retained historical adoption alone grants no current access.
+CREATE FUNCTION becomuna_auth.class_discussion_lesson(p_class uuid,p_lesson uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $
+ SELECT p_lesson IS NULL OR EXISTS(
+ SELECT 1 FROM classes c JOIN deployments d ON d.id=c.deployment_id
+ JOIN class_curriculum_adoptions cca ON cca.class_id=c.id
+ JOIN course_adoptions ca ON ca.id=cca.adoption_id AND ca.operation_id=d.operation_id
+ JOIN course_versions cv ON cv.id=ca.course_version_id AND cv.state='published'
+ JOIN course_units u ON u.course_version_id=cv.id JOIN lessons l ON l.unit_id=u.id
+ WHERE c.id=p_class AND l.id=p_lesson
+ AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now())
+ AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
+ AND NOT EXISTS(SELECT 1 FROM content_withdrawals w JOIN content_manifests m ON m.id=w.manifest_id
+  WHERE m.course_version_id=cv.id AND w.effective_at<=now()))
+$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_discussion_lesson(uuid,uuid) FROM PUBLIC,becomuna_app;
+
 -- Validate typed context against its authoritative owning Class. The
 -- reference registry remains shared; a caller cannot pair a group with
 -- an unrelated Class or bind a lesson to an organization-wide thread.
@@ -55,11 +73,7 @@ BEGIN
  IF NEW.study_group_id IS NOT NULL AND NOT EXISTS(
   SELECT 1 FROM study_groups g WHERE g.id=NEW.study_group_id AND g.class_id=scoped_class)
  THEN RAISE EXCEPTION 'study group thread scope mismatch' USING ERRCODE='check_violation'; END IF;
- IF NEW.lesson_id IS NOT NULL AND NOT EXISTS(
-  SELECT 1 FROM class_curriculum_adoptions cca JOIN course_adoptions ca ON ca.id=cca.adoption_id
-  JOIN course_units u ON u.course_version_id=ca.course_version_id JOIN lessons l ON l.unit_id=u.id
-  WHERE cca.class_id=scoped_class AND l.id=NEW.lesson_id
-   AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now()))
+ IF NEW.lesson_id IS NOT NULL AND NOT becomuna_auth.class_discussion_lesson(scoped_class,NEW.lesson_id)
  THEN RAISE EXCEPTION 'lesson thread scope mismatch' USING ERRCODE='check_violation'; END IF;
  RETURN NEW;
 END $$;
