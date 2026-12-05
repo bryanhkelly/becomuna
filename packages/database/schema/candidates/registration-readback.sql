@@ -28,7 +28,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
                  'reservationId', r.id, 'state', r.state,
                  'expiresAt', r.expires_at,
                  'classEnrollmentId', r.class_enrollment_id,
-                 'claimableHold', r.state = 'held' AND r.expires_at > now()
+                 'unexpiredHold', r.state = 'held' AND r.expires_at > now()
                ) ORDER BY r.created_at DESC, r.id)
                FROM public.seat_reservations r WHERE r.waitlist_id = e.id
              ), '[]'::jsonb)
