@@ -55,8 +55,6 @@ export function ClassroomDisplayPage() {
           ref={displayRef}
           aria-label="Classroom presentation"
           style={{
-            background: '#fff',
-            color: '#18212f',
             padding: 'clamp(1rem, 5vw, 4rem)',
             overflow: 'auto',
           }}
@@ -77,12 +75,9 @@ export function ClassroomDisplayPage() {
             />
           ) : activity ? (
             <>
-              <h2 style={{ fontSize: 'clamp(2rem, 5vw, 4rem)' }}>
-                {activity.title}
-              </h2>
+              <h2>{activity.title}</h2>
               <p
                 style={{
-                  fontSize: 'clamp(1.25rem, 3vw, 2.5rem)',
                   whiteSpace: 'pre-wrap',
                   overflowWrap: 'anywhere',
                 }}
@@ -90,7 +85,7 @@ export function ClassroomDisplayPage() {
                 {activity.body}
               </p>
               {activity.options.length > 0 && (
-                <ol style={{ fontSize: 'clamp(1.25rem, 3vw, 2.5rem)' }}>
+                <ol>
                   {activity.options.map((option) => (
                     <li key={option}>{option}</li>
                   ))}

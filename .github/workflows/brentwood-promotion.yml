@@ -1,0 +1,39 @@
+name: Promote approved Brentwood archive
+on:
+  push:
+    branches: [brentwood-zero-overrides]
+    paths: ['.github/workflows/brentwood-promotion.yml']
+permissions:
+  contents: write
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Retrieve exact public artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/brentwood-approved
+          if ! gh run download 47348366244 --repo bryanhkelly/brentwood --name integration-candidate --dir /tmp/brentwood-approved; then
+            curl --fail --location --retry 3 https://nightly.link/bryanhkelly/brentwood/actions/artifacts/15850006336.zip -o /tmp/brentwood-approved.zip
+            unzip -o /tmp/brentwood-approved.zip -d /tmp/brentwood-approved
+          fi
+      - name: Verify exact digest and promote
+        run: |
+          node scripts/promote-brentwood.mjs /tmp/brentwood-approved
+          npm run brentwood:check
+          npm ci --no-audit --no-fund
+          npm run build -w @becomuna/sdk
+          npm run typecheck -w @becomuna/web
+          npm run build -w @becomuna/web
+      - name: Commit verified artifact
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apps/web/vendor package-lock.json
+          git commit -m 'Promote verified Brentwood ff793e5 package'
+          git push origin HEAD:brentwood-zero-overrides
