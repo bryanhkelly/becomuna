@@ -19,7 +19,7 @@
     "test:pdf": "tsx --test tests/pdf/*.test.ts"
   },
   "dependencies": {
-    "@fastify/cors": "^11.2.0",
+    "@fastify/cors": "11.2.0",
     "@fastify/swagger": "9.9.5",
     "fastify": "5.12.8",
     "jose": "6.1.3",

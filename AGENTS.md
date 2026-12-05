@@ -9,6 +9,15 @@ The API foundation in `docs/api/foundation/` is the current backend standard. `d
 - WS-00 owns migration allocation and application to primary `becomuna_v1`. Verify on an approved isolated target first and use the existing migration runner with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`.
 - Disposable tests require `BECOMUNA_DISPOSABLE=1`.
 
+## Canonical architecture
+
+- Preserve dependency order: database, design system, canonical API and generated SDK, then application screens.
+- The logical model and authored migration bodies are authoritative; compile and verify generated schema. Never hand-edit generated OpenAPI or SDK artifacts.
+- Use native Classes and shared credit/noncredit enrollment and gradebook architecture. Do not introduce Sections, invented Class Versions, or competing legacy implementations.
+- Protected reads and writes use the verified actor within one restricted transaction: `becomuna_api_runtime`, then `SET LOCAL ROLE becomuna_app`. Do not query protected data directly on pooled connections.
+- Prove tenant isolation, authorized success, and denied operations using restricted non-owner roles. RLS alone is not evidence.
+- Continue independent work through documented blockers without bypassing authorization or inventing QA-only APIs.
+
 ## Integration and current-state discovery
 
 - Re-read current main, open and draft pull requests, relevant branches, and current acceptance evidence before beginning work. Historical instructions and counts are not current status.
@@ -16,6 +25,7 @@ The API foundation in `docs/api/foundation/` is the current backend standard. `d
 - Follow the assigned work scope and the existing serial integration owner. Historical phases govern their own acceptance, not unrelated separately authorized reporting or application work. Do not infer acceptance from source presence.
 - Work on a reconciled branch. Do not merge or push directly to main until both canonical CI jobs, `verify` and `browser-regression`, have passed on the same proposed integration revision. Confirm the post-merge main revision and deployment independently.
 - Do not weaken checks, bypass repository protections, or change a frozen migration. Record remaining blockers instead of claiming green. Primary migration application requires separate owner authorization.
+- This is the sole repository-wide agent instruction source; tool-specific entry points link here.
 - Keep this file limited to standing rules; record dated milestones, environment ledgers, and revision-specific verification in the relevant evidence files.
 
 ## Brentwood: mandatory application contract
