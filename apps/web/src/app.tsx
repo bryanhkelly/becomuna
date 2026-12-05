@@ -57,6 +57,7 @@ import { InstitutionalSettingsPage } from './pages/institutional-settings-page.j
 import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
 import { MyLearningPage } from './pages/my-learning-page.js';
 import { ClassroomConnectPage } from './pages/classroom-connect-page.js';
+import { classroomJoinPath } from './lib/classroom-code.js';
 import { LearnerRecordsPage } from './pages/learner-records-page.js';
 import { SurveyInvitationPage } from './pages/survey-invitation-page.js';
 import {
@@ -122,9 +123,12 @@ function SignInPage() {
       } else {
         await signIn(email, accessCode);
       }
-      await navigate(`${location.pathname}${location.search}`, {
-        replace: true,
-      });
+      const fragment =
+        location.pathname === classroomJoinPath ? location.hash : '';
+      await navigate(
+        `${location.pathname}${location.search}${fragment}`,
+        { replace: true },
+      );
     } finally {
       setPending(false);
     }
@@ -332,8 +336,9 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
     session.workspace.capabilities.includes('write_enrollment');
   const canWriteFinance =
     session.workspace.capabilities.includes('write_finance');
-  const canAdministerAccounts =
-    session.workspace.capabilities.includes('administer_accounts');
+  const canAdministerAccounts = session.workspace.capabilities.includes(
+    'administer_accounts',
+  );
   const canLearn = session.workspace.capabilities.includes('read_learner');
   const canViewPersonalActivity = isPersonalContext(session);
   const canTeach = session.workspace.roles.some((role) =>
