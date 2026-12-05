@@ -284,6 +284,7 @@ function RecordingRoster({
       </Field>
       <DirectoryTable
         label="Daily attendance roster"
+        caption="Current decisions and explicit recording choices for the selected day."
         rows={rows}
         columns={columns}
         rowKey={(row) => row.enrollmentId}
