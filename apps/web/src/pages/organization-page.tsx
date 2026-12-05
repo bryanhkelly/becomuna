@@ -208,6 +208,15 @@ export function OrganizationPage() {
                       Funding
                     </Link>
                   ) : null}
+                  {session?.workspace.capabilities.includes(
+                    'write_enrollment',
+                  ) ? (
+                    <Link
+                      to={`/organizations/${organizationId}/professional-services`}
+                    >
+                      Professional services
+                    </Link>
+                  ) : null}
                   <Link to={`/organizations/${organizationId}/settings`}>
                     Settings
                   </Link>

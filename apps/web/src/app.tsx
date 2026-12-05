@@ -67,6 +67,7 @@ import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
 import { WebsiteBrandPage } from './pages/website-brand-page.js';
 import { WebsiteTemplatesPage } from './pages/website-templates-page.js';
 import { NotFoundPage } from './pages/not-found-page.js';
+import { ProfessionalServicesPage } from './pages/professional-services-page.js';
 import { FundingWorkspacePage } from './pages/funding-workspace-page.js';
 import { InstitutionalPurchasingPage } from './pages/institutional-purchasing-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
@@ -320,6 +321,8 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   );
   const canReadFinance =
     session.workspace.capabilities.includes('read_finance');
+  const canRequestServices =
+    session.workspace.capabilities.includes('write_enrollment');
   const canWriteFinance =
     session.workspace.capabilities.includes('write_finance');
   const canAdministerAccounts =
@@ -473,6 +476,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   icon: <ProductIcon name="overview" />,
                   href: `/organizations/${session.workspace.organizationId}/funding`,
                   current: location.pathname.includes('/funding'),
+                },
+              ]
+            : []),
+          ...(canRequestServices && session.workspace.organizationId
+            ? [
+                {
+                  id: 'professional-services',
+                  label: 'Professional services',
+                  icon: <ProductIcon name="overview" />,
+                  href: `/organizations/${session.workspace.organizationId}/professional-services`,
+                  current: location.pathname.includes('/professional-services'),
                 },
               ]
             : []),
@@ -694,6 +708,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       canManageOrganizations,
       canReadFinance,
       canWriteFinance,
+      canRequestServices,
       canUseConferences,
       canUseCalendar,
       canUseFamily,
@@ -1062,6 +1077,10 @@ export function App() {
         <Route path="/completion" element={<CompletionPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
         <Route path="/platform/accounts" element={<PlatformAccountsPage />} />
+        <Route
+          path="/organizations/:organizationId/professional-services"
+          element={<ProfessionalServicesPage />}
+        />
         <Route
           path="/organizations/:organizationId/funding"
           element={<FundingWorkspacePage />}
