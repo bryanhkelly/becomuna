@@ -17,6 +17,7 @@ import {
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
+import { registerSafeguardingIntakeRoutes } from '../../src/modules/sis/safeguarding-intake-routes.js';
 
 const DATABASE = 'becomuna_test_api';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -250,6 +251,9 @@ void test(
       }),
       { database, resourceAccessKeys },
     );
+    // Exercise canonical route definitions on the disposable acceptance app.
+    // Production registration is gated on generated contracts and readiness.
+    registerSafeguardingIntakeRoutes(app, database);
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
     if (!bound || typeof bound === 'string') {
@@ -297,6 +301,170 @@ void test(
     };
 
     try {
+      await test('CARE-01 authenticated safeguarding receipt, triage and closure', async () => {
+        const learner = await signIn('learner-b');
+        assert.ok(learner?.credential);
+        const learnerHeaders = {
+          authorization: 'Bearer ' + learner.credential,
+        };
+        const body = {
+          operationId: IDS.fieldsOperation,
+          personId: IDS.milo,
+          contextKind: 'self',
+          contextId: null,
+          observedAt: new Date(Date.now() - 60_000).toISOString(),
+          category: 'bullying',
+          source: 'disclosed',
+          observation: 'Synthetic safeguarding intake acceptance.',
+          actionTaken: 'Synthetic staff contact.',
+          idempotencyKey: 'care-01-learner-report',
+        };
+        const submit = () =>
+          app.inject({
+            method: 'POST',
+            url: '/api/v1/safeguarding-reports',
+            headers: learnerHeaders,
+            payload: body,
+          });
+        const first = await submit();
+        assert.equal(first.statusCode, 200, first.body);
+        const receipt = first.json<{
+          reportId: string;
+          receivedAt: string;
+          state: string;
+        }>();
+        assert.equal(receipt.state, 'received');
+        assert.deepEqual(Object.keys(receipt).sort(), [
+          'receivedAt',
+          'reportId',
+          'state',
+        ]);
+        assert.equal(first.headers['cache-control'], 'private, no-store');
+        const replay = await submit();
+        assert.equal(replay.statusCode, 200, replay.body);
+        assert.deepEqual(replay.json(), receipt);
+        const changed = await app.inject({
+          method: 'POST',
+          url: '/api/v1/safeguarding-reports',
+          headers: learnerHeaders,
+          payload: { ...body, observation: 'Changed synthetic observation' },
+        });
+        assert.equal(changed.statusCode, 409);
+        const queueUrl =
+          '/api/v1/safeguarding-intake?operationId=' + IDS.fieldsOperation;
+        const deniedQueue = await app.inject({
+          method: 'GET',
+          url: queueUrl,
+          headers: learnerHeaders,
+        });
+        assert.ok([403, 404].includes(deniedQueue.statusCode));
+        const receiptUrl =
+          '/api/v1/safeguarding-reports/' + receipt.reportId + '/receipt';
+        const ownReceipt = await app.inject({
+          method: 'GET',
+          url: receiptUrl,
+          headers: learnerHeaders,
+        });
+        assert.equal(ownReceipt.statusCode, 200);
+        assert.deepEqual(ownReceipt.json(), receipt);
+        const outsider = await signIn('outsider');
+        assert.ok(outsider?.credential);
+        const deniedReceipt = await app.inject({
+          method: 'GET',
+          url: receiptUrl,
+          headers: { authorization: 'Bearer ' + outsider.credential },
+        });
+        assert.equal(deniedReceipt.statusCode, 404);
+
+        const responder = await signIn('teacher-b');
+        assert.ok(responder?.credential);
+        const responderHeaders = {
+          authorization: 'Bearer ' + responder.credential,
+          'x-becomuna-organization': IDS.fields,
+          'x-becomuna-operation': IDS.fieldsOperation,
+        };
+        const queue = await app.inject({
+          method: 'GET',
+          url: queueUrl,
+          headers: responderHeaders,
+        });
+        assert.equal(queue.statusCode, 200, queue.body);
+        assert.ok(
+          queue
+            .json<{ items: { reportId: string }[] }>()
+            .items.some((item) => item.reportId === receipt.reportId),
+        );
+        const triage = await app.inject({
+          method: 'POST',
+          url:
+            '/api/v1/safeguarding-reports/' + receipt.reportId + '/triage',
+          headers: responderHeaders,
+          payload: {
+            operationId: IDS.fieldsOperation,
+            reason: 'Synthetic authorized review.',
+            idempotencyKey: 'care-01-triage',
+          },
+        });
+        assert.equal(triage.statusCode, 200, triage.body);
+        const { caseId } = triage.json<{ caseId: string }>();
+        const caseUrl = '/api/v1/safeguarding-cases/' + caseId;
+        const intake = await app.inject({
+          method: 'GET',
+          url: caseUrl + '/intake?operationId=' + IDS.fieldsOperation,
+          headers: responderHeaders,
+        });
+        assert.equal(intake.statusCode, 200, intake.body);
+        assert.equal(
+          intake.json<{ items: { reportId: string }[] }>().items[0]?.reportId,
+          receipt.reportId,
+        );
+        const deniedIntake = await app.inject({
+          method: 'GET',
+          url: caseUrl + '/intake?operationId=' + IDS.fieldsOperation,
+          headers: learnerHeaders,
+        });
+        assert.ok([403, 404].includes(deniedIntake.statusCode));
+        for (const [expectedState, nextState] of [
+          ['triaged', 'investigating'],
+          ['investigating', 'resolved'],
+          ['resolved', 'closed'],
+        ]) {
+          const transition = await app.inject({
+            method: 'POST',
+            url: caseUrl + '/transitions',
+            headers: responderHeaders,
+            payload: {
+              operationId: IDS.fieldsOperation,
+              expectedState,
+              nextState,
+              reason: 'Synthetic lifecycle acceptance.',
+              idempotencyKey: 'care-01-' + nextState,
+            },
+          });
+          assert.equal(transition.statusCode, 200, transition.body);
+          assert.equal(transition.json<{ state: string }>().state, nextState);
+        }
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT c.state||'|'||count(e.id)::text
+             FROM safeguarding_cases c
+             JOIN safeguarding_reports r ON r.case_id=c.id
+             JOIN safeguarding_events e ON e.case_id=c.id
+             WHERE r.id='${receipt.reportId}' AND c.id='${caseId}'
+             GROUP BY c.state`,
+          ).trim(),
+          'closed|4',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM safeguarding_case_access
+             WHERE case_id='${caseId}' AND person_id='${IDS.milo}'`,
+          ).trim(),
+          '0',
+        );
+      });
       let submissionId = '';
       let evaluationId = '';
       let gradeRevision = '';
