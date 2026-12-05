@@ -9,6 +9,7 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
+import { SessionConversation } from '../components/internal-messages-panel.js';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
@@ -597,6 +598,12 @@ function ClassroomConnect() {
           ))}
         </div>
       )}
+      {state?.participantId && (connected || state.state === 'ended') ? (
+        <SessionConversation
+          runId={state.runId}
+          live={connected && contactConfirmed}
+        />
+      ) : null}
       <WorkspaceNotice tone="info">
         Device pairing is not attendance or enrollment. Activity receipts and
         connection status refresh from the server while this page is open.
