@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   classroomCodeFromFragment,
+  classroomCodeFromInput,
   classroomJoinPath,
   classroomJoinUrl,
   parseClassroomCode,
@@ -36,4 +37,24 @@ void test('join links keep the secret in a fragment, not the request path', () =
   assert.equal(classroomCodeFromFragment('#code=invalid'), '');
   assert.equal(classroomCodeFromFragment('#code=' + code + '&extra=1'), '');
   assert.throws(() => classroomJoinUrl('https://example.test', 'invalid'));
+});
+
+void test('pasted join links are restricted to the canonical same-origin route', () => {
+  const origin = 'https://example.test';
+  const link = classroomJoinUrl(origin, code);
+  assert.equal(classroomCodeFromInput(code, origin), code);
+  assert.equal(classroomCodeFromInput(` ${link} `, origin), code);
+  assert.equal(
+    classroomCodeFromInput(link.replace(origin, 'https://other.test'), origin),
+    '',
+  );
+  assert.equal(
+    classroomCodeFromInput(link.replace(classroomJoinPath, '/other'), origin),
+    '',
+  );
+  assert.equal(
+    classroomCodeFromInput(link.replace('#code=', '?code='), origin),
+    '',
+  );
+  assert.equal(classroomCodeFromInput('javascript:alert(1)', origin), '');
 });
