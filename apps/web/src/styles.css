@@ -78,10 +78,6 @@
   margin: 0;
 }
 
-.package-link:hover {
-  transform: translateY(-1px);
-}
-
 .package-cta {
   margin-top: auto;
 }

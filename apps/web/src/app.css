@@ -86,11 +86,6 @@
   list-style: none;
 }
 
-.curriculum-list button {
-  width: 100%;
-  text-align: left;
-}
-
 .meta-list {
   display: grid;
   gap: 0.5rem;
@@ -114,23 +109,6 @@
   gap: 0.9rem;
 }
 
-.form-stack label {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.form-stack textarea,
-.form-stack input,
-.form-stack select {
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.form-stack textarea {
-  min-height: 8rem;
-  resize: vertical;
-}
-
 .prompt-block,
 .response-block {
   max-width: 100%;
@@ -147,11 +125,6 @@
 
 .review-form {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-}
-
-.review-form label {
-  display: grid;
-  gap: 0.35rem;
 }
 
 .review-item pre,

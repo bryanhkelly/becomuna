@@ -761,8 +761,6 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 ref={displayRef}
                 aria-label="Classroom presentation"
                 style={{
-                  background: '#fff',
-                  color: '#18212f',
                   padding: 'clamp(1rem, 4vw, 3rem)',
                   overflow: 'auto',
                 }}
@@ -772,12 +770,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   <>
                     {releasedPrompt ? (
                       <div>
-                        <h3 style={{ fontSize: 'clamp(1.5rem, 4vw, 3rem)' }}>
+                        <h3>
                           {releasedPrompt.title}
                         </h3>
                         <p
                           style={{
-                            fontSize: 'clamp(1rem, 2.5vw, 2rem)',
                             whiteSpace: 'pre-wrap',
                             overflowWrap: 'anywhere',
                           }}
@@ -801,7 +798,6 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                         <code
                           style={{
                             overflowWrap: 'anywhere',
-                            userSelect: 'all',
                           }}
                         >
                           {joinCode}

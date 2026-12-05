@@ -1,6 +1,7 @@
 import {
   ActionFooter,
   Button,
+  Checkbox,
   Field,
   Input,
   Select,
@@ -141,9 +142,8 @@ export function OperationForm({
                   ))}
                 </Select>
               ) : field.type === 'checkbox' ? (
-                <input
+                <Checkbox
                   id={controlId}
-                  type="checkbox"
                   checked={Boolean(value)}
                   onChange={(event) => update(field.name, event.target.checked)}
                 />
