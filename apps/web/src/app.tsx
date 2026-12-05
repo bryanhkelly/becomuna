@@ -66,6 +66,7 @@ import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
 import { WebsiteBrandPage } from './pages/website-brand-page.js';
 import { WebsiteTemplatesPage } from './pages/website-templates-page.js';
 import { NotFoundPage } from './pages/not-found-page.js';
+import { InstitutionalPurchasingPage } from './pages/institutional-purchasing-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
 import { OverviewPage } from './pages/overview.js';
@@ -317,6 +318,8 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   );
   const canReadFinance =
     session.workspace.capabilities.includes('read_finance');
+  const canWriteFinance =
+    session.workspace.capabilities.includes('write_finance');
   const canAdministerAccounts =
     session.workspace.capabilities.includes('administer_accounts');
   const canLearn = session.workspace.capabilities.includes('read_learner');
@@ -456,6 +459,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   icon: <ProductIcon name="search" />,
                   href: '/discover',
                   current: location.pathname.startsWith('/discover'),
+                },
+              ]
+            : []),
+          ...(canWriteFinance && session.workspace.organizationId
+            ? [
+                {
+                  id: 'purchasing',
+                  label: 'Purchasing and licensing',
+                  icon: <ProductIcon name="overview" />,
+                  href: `/organizations/${session.workspace.organizationId}/purchasing`,
+                  current: location.pathname.includes('/purchasing'),
                 },
               ]
             : []),
@@ -665,6 +679,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       instructional,
       canManageOrganizations,
       canReadFinance,
+      canWriteFinance,
       canUseConferences,
       canUseCalendar,
       canUseFamily,
@@ -997,6 +1012,10 @@ export function App() {
         <Route path="/completion" element={<CompletionPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
         <Route path="/platform/accounts" element={<PlatformAccountsPage />} />
+        <Route
+          path="/organizations/:organizationId/purchasing"
+          element={<InstitutionalPurchasingPage />}
+        />
         <Route
           path="/organizations/:organizationId/billing"
           element={<OrganizationBillingPage />}

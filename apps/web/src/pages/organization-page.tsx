@@ -197,6 +197,11 @@ export function OrganizationPage() {
                       Billing
                     </Link>
                   ) : null}
+                  {session?.workspace.capabilities.includes('write_finance') ? (
+                    <Link to={`/organizations/${organizationId}/purchasing`}>
+                      Purchasing and licensing
+                    </Link>
+                  ) : null}
                   <Link to={`/organizations/${organizationId}/settings`}>
                     Settings
                   </Link>

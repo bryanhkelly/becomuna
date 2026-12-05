@@ -40,7 +40,7 @@ export function OrganizationBillingPage() {
 
 function BillingDirectory({ organizationId }: { organizationId: string }) {
   const { context } = useApiContext();
-  const { scopeKey } = useSession();
+  const { scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [cursor, setCursor] = useState<string>();
   const invoices = useSdkQuery(
@@ -64,7 +64,14 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
         title="Billing"
         subtitle="Authorized invoice records, payments allocated and outstanding balances."
       />
-      <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
+      <nav aria-label="Finance navigation" className="action-row">
+        <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
+        {session?.workspace.capabilities.includes('write_finance') ? (
+          <Link to={`/organizations/${organizationId}/purchasing`}>
+            Purchasing and licensing
+          </Link>
+        ) : null}
+      </nav>
       <WorkspacePanel title="Invoices">
         <QueryState
           loading={invoices.loading ? 'Loading invoices.' : undefined}
