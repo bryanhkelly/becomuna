@@ -487,7 +487,7 @@ export function createSisService(database: Database) {
     },
     attendanceExcuses(
       credential: string,
-      query: { operationId?: string; limit?: number; cursor?: string },
+      query: { learnerId?: string; operationId?: string; limit?: number; cursor?: string },
       personal: boolean,
     ) {
       const limit = limitOf(query.limit);
@@ -511,9 +511,17 @@ export function createSisService(database: Database) {
               );
             }
           }
+          if (
+            personal &&
+            query.learnerId &&
+            principal.grantKind !== 'self' &&
+            query.learnerId !== principal.representedPersonId
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
           const rows = await repository.attendanceExcuses(
             sql,
-            personal ? principal.representedPersonId : null,
+            personal ? query.learnerId ?? principal.representedPersonId : null,
             query.operationId ?? null,
             limit + 1,
             after,
@@ -544,7 +552,7 @@ export function createSisService(database: Database) {
     },
     personalAttendance(
       credential: string,
-      query: { operationId?: string; limit?: number; cursor?: string },
+      query: { learnerId?: string; operationId?: string; limit?: number; cursor?: string },
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
@@ -553,9 +561,16 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
+          if (
+            query.learnerId &&
+            principal.grantKind !== 'self' &&
+            query.learnerId !== principal.representedPersonId
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
           const result = await repository.personalAttendance(
             sql,
-            principal.representedPersonId,
+            query.learnerId ?? principal.representedPersonId,
             query.operationId ?? null,
             limit + 1,
             after,
