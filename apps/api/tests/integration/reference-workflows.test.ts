@@ -665,6 +665,170 @@ void test(
           '2',
         );
       });
+      await test('COM-02 live classroom chat follows the canonical delivery run', async () => {
+        const classId = IDS.writing;
+        const occurrenceId = 'f1000000-0000-4000-8000-0000000000e1';
+        const runId = 'f1000000-0000-4000-8000-0000000000e2';
+        const eventId = 'f1000000-0000-4000-8000-0000000000e3';
+        const headers = {
+          'x-becomuna-organization': IDS.harbor,
+          'x-becomuna-operation': IDS.harborOperation,
+        };
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+           VALUES('${eventId}','${IDS.harborCalendar}','Synthetic chat session','instruction',now()-interval '5 minutes',now()+interval '30 minutes','scheduled');
+           INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+           VALUES('${occurrenceId}','${classId}','online_live','${eventId}','scheduled');
+           INSERT INTO session_staff(id,session_id,person_id,role)
+           SELECT gen_random_uuid(),'${occurrenceId}',a.person_id,'teacher'
+           FROM class_staff_assignments a WHERE a.class_id='${classId}'
+            AND a.role IN ('teacher','instructor')
+            AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now());`,
+        );
+        await signIn('teacher-a');
+        const opened = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/open',
+          {
+            headers,
+            params: { path: { occurrenceId } },
+            body: { runId },
+          },
+        );
+        assert.equal(opened.response.status, 200, JSON.stringify(opened.error));
+        const inboxRequest = {
+          headers,
+          params: { query: { sessionRunId: runId } },
+        };
+        const inbox = await client.GET(
+          '/api/v1/me/communication-threads',
+          inboxRequest,
+        );
+        assert.equal(inbox.response.status, 200);
+        assert.equal(inbox.data?.items.length, 1);
+        const conversation = inbox.data?.items[0];
+        assert.ok(conversation);
+        assert.equal(conversation.threadKind, 'session_chat');
+        assert.equal(conversation.sessionRunId, runId);
+        assert.equal(conversation.canPost, true);
+        assert.equal(conversation.canModerate, true);
+        const threadId = conversation.threadId;
+        const path = { threadId };
+        const messageRequest = {
+          headers,
+          params: { path },
+          body: {
+            body: 'Synthetic live session prompt.',
+            idempotencyKey: 'com-02-prompt',
+          },
+        };
+        const prompt = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          messageRequest,
+        );
+        assert.equal(prompt.response.status, 200);
+        const promptId = prompt.data?.messageId;
+        assert.ok(promptId);
+        await signIn('learner-a');
+        const unjoined = await client.GET(
+          '/api/v1/me/communication-threads',
+          inboxRequest,
+        );
+        assert.equal(unjoined.response.status, 200);
+        assert.equal(unjoined.data?.items.length, 0);
+        // Synthetic joined-device evidence; device pairing has its own
+        // canonical delivery acceptance, not a second chat identity.
+        psql(
+          DATABASE,
+          `INSERT INTO session_device_connections(id,run_id,participant_id,client_id,connected_at)
+           SELECT gen_random_uuid(),'${runId}',sp.id,gen_random_uuid(),clock_timestamp()
+           FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
+           WHERE sp.session_id='${occurrenceId}' AND ce.person_id='${IDS.ada}';`,
+        );
+        const joined = await client.GET(
+          '/api/v1/me/communication-threads',
+          inboxRequest,
+        );
+        assert.equal(joined.response.status, 200);
+        assert.equal(joined.data?.items[0]?.threadId, threadId);
+        assert.equal(joined.data?.items[0]?.unreadCount, 1);
+        assert.equal(joined.data?.items[0]?.canModerate, false);
+        const read = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/read',
+          { headers, params: { path: { threadId, messageId: promptId } } },
+        );
+        assert.equal(read.response.status, 200);
+        const replyRequest = {
+          headers,
+          params: { path },
+          body: {
+            body: 'Synthetic live session reply.',
+            replyToId: promptId,
+            idempotencyKey: 'com-02-reply',
+          },
+        };
+        const reply = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          replyRequest,
+        );
+        assert.equal(reply.response.status, 200);
+        const replay = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          replyRequest,
+        );
+        assert.equal(replay.response.status, 200);
+        assert.equal(replay.data?.messageId, reply.data?.messageId);
+        await signIn('learner-b');
+        const denied = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path } },
+        );
+        assert.ok([403, 404].includes(denied.response.status));
+        await signIn('teacher-a');
+        const finished = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/finish',
+          {
+            headers,
+            params: { path: { occurrenceId } },
+            body: {
+              runId,
+              eventId: 'f1000000-0000-4000-8000-0000000000e4',
+              requestId: 'f1000000-0000-4000-8000-0000000000e5',
+            },
+          },
+        );
+        assert.equal(
+          finished.response.status,
+          200,
+          JSON.stringify(finished.error),
+        );
+        const closed = await client.GET(
+          '/api/v1/me/communication-threads',
+          inboxRequest,
+        );
+        assert.equal(closed.response.status, 200);
+        assert.equal(closed.data?.items[0]?.state, 'closed');
+        assert.equal(closed.data?.items[0]?.canPost, false);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM communication_messages m
+             JOIN communication_threads t ON t.id=m.thread_id
+             JOIN session_delivery_runs r ON r.id=t.session_run_id
+             WHERE t.id='${threadId}' AND r.id='${runId}'
+               AND r.state='ended' AND t.state='closed'`,
+          ).trim(),
+          '2',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM communication_read_states
+             WHERE message_id='${promptId}' AND person_id='${IDS.ada}'`,
+          ).trim(),
+          '1',
+        );
+      });
       await test('CARE-01 authenticated safeguarding receipt, triage and closure', async () => {
         const learner = await signIn('learner-b');
         assert.ok(learner?.credential);
