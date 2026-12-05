@@ -130,3 +130,64 @@ shared CI and migration remediation with the integration owner.
   Do not weaken gates or fabricate migration history. The latest revision still
   needs both jobs green, full authenticated business regression and integration
   review. Primary unchanged; PR #82 remains unmerged.
+
+## Fourth checkpoint — admissions queue and offer integrity
+
+- Applied the exact formatting corrections reported by CI run
+  [47550947694](https://github.com/bryanhkelly/becomuna/actions/runs/47550947694)
+  to the admission panel, applicant hook, evidence register and shared browser
+  script. The earlier browser job also failed on the missing native-access
+  migration. No verification step or authentication prerequisite was removed.
+- The canonical page query permits 1–99 items. Corrected invalid 100-item
+  requests in enrollment, applicant authority, discovery, family and registrar
+  consumers. Family and registrar placement history now follow SDK cursors and
+  disclose incomplete bounded reads. Registrar uses the selected operation,
+  and its existing personal/guardian placement projection is no longer
+  described as an operation-wide roster.
+- Added `registrar-admission-queue.sql`: operation-scoped admissions queue
+  with optional deployment filter, keyset pagination, current decision, offer,
+  and staff-only decision reason. Requires an operation-covering
+  `write_enrollment` grant; no public execution. On isolated Neon PostgreSQL
+  18.7 branch `br-shiny-resonance-bea4i6x9`, the committed rollback scenario
+  executed 10 statements successfully. Verified registrar access, correct
+  latest decision, expiry, cursor, deployment filter, denial for unrelated
+  operation, teacher, learner, guardian and anonymous actor, and independent
+  persisted counts. Zero ad530000 fixture applications remained after rollback.
+- Added typed Programs repository and service methods, response contracts and
+  `registerAdmissionReadRoutes` in `admission-routes.ts`. The proposed canonical
+  GET paths are `/api/v1/deployments/:deploymentId/applications/people/:personId`
+  and `/api/v1/operations/:operationId/applications`. The staff endpoint
+  requires an operation context and rejects explicit site selection. These
+  routes are deliberately not registered until the migration owner allocates
+  and applies the required read functions and generates the canonical OpenAPI
+  and SDK. No application code calls an unregistered endpoint.
+- Reproduced a stale-offer integrity defect against the original shared
+  eligibility helper: a pending offer tied to an earlier admit decision
+  remained usable after a newer denial. Added
+  `current-admission-offer-integrity.sql`, a forward candidate replacement of
+  the private common eligibility helper. It locks the application against
+  concurrent admission decisions and requires a pending offer's decision to
+  be current. Existing accepted admission is retained rather than silently
+  revoked; its formal withdrawal remains a separate lifecycle.
+- Installed the candidate in the same isolated core database. Executed the
+  committed `current-admission-offer-integrity-scenario.sql` in a transaction
+  with savepoint rollback (17 statements). Used the restricted
+  `becomuna_app` role and a reactivated synthetic self session, not HTTP.
+  Confirmed stale offer rejection for direct enrollment, join waitlist, hold
+  and claim after a new denial; expired offer rejection; current offer hold
+  and exact replay; one reservation and one waitlist row independently read
+  back; no denied enrollment or waitlist row; private helper not executable
+  by app role. After rollback zero ad540000 reservation records remained.
+  Multi-session concurrency and actual HTTP/browser verification are open.
+- Migration owner handoff: reconcile PR #72's existing registration readback
+  with current main and shared `useEnrollmentApplicants`; assign serial
+  migration identifiers for that candidate and the three admissions
+  candidates, integrate the canonical schema, activate read routes, run
+  contract/SDK generation, and wire personal history and registrar queue.
+  Current main manifest reaches 0052; no new migration number claimed here.
+  Full configurable intake and document/signature workflows remain open;
+  the existing requirement versions and evidence model needs an authorized
+  application-specific subject/pinning contract rather than a second engine.
+- No primary database change. No merge or deployment. Complete
+  authenticated end-to-end acceptance remains blocked by the missing
+  native-access migration and unreconciled consent/readback migration.
