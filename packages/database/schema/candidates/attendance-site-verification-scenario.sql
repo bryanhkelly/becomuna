@@ -120,7 +120,7 @@ BEGIN
  IF (SELECT count(*) FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
    WHERE r.participant_id IN(participant_a,participant_b))<>2
  OR NOT EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
-   WHERE r.participant_id=participant_a AND r.can_record AND r.revision_id=revision_a)
+   WHERE r.participant_id=participant_a AND r.can_record AND r.revision_id=revision_a AND r.run_id=run_a AND r.verification_closes_at>now())
  OR EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
    WHERE r.participant_id=participant_b AND r.can_record)
  THEN RAISE EXCEPTION 'site roster failed program/individual authority'; END IF;
@@ -131,29 +131,33 @@ BEGIN
    RAISE EXCEPTION 'facilitated verification bypassed via old signature';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN
-   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'');
+   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'',site);
    RAISE EXCEPTION 'missing explanation accepted';
  EXCEPTION WHEN check_violation THEN NULL; END;
  BEGIN
-   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_b,'Wrong run');
+   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_b,'Wrong run',site);
    RAISE EXCEPTION 'cross-run attendance accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN
-   PERFORM becomuna_auth.record_attendance(sid,digest,old_participant,gen_random_uuid(),NULL,'present',run_b,'Expired verification');
+   PERFORM becomuna_auth.record_attendance(sid,digest,old_participant,gen_random_uuid(),NULL,'present',run_b,'Expired verification',site);
    RAISE EXCEPTION 'expired window accepted';
  EXCEPTION WHEN check_violation THEN
    IF SQLERRM NOT LIKE '%verification window closed%' THEN RAISE; END IF;
  END;
+ BEGIN
+   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Wrong site',other_site);
+   RAISE EXCEPTION 'different-site attendance write accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  -- No paired device exists for this learner. The host makes an independent observation.
- IF becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Observed arrival after start')<>correction
- OR becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Observed arrival after start')<>correction
+ IF becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Observed arrival after start',site)<>correction
+ OR becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Observed arrival after start',site)<>correction
  THEN RAISE EXCEPTION 'facilitated correction replay failed'; END IF;
  BEGIN
-   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Changed explanation');
+   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Changed explanation',site);
    RAISE EXCEPTION 'modified verification replay accepted';
  EXCEPTION WHEN unique_violation THEN NULL; END;
  BEGIN
-   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,gen_random_uuid(),revision_a,'absent',run_a,'Stale revision');
+   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,gen_random_uuid(),revision_a,'absent',run_a,'Stale revision',site);
    RAISE EXCEPTION 'stale correction accepted';
  EXCEPTION WHEN serialization_failure THEN NULL; END;
  RESET ROLE;
@@ -172,7 +176,7 @@ BEGIN
  UPDATE individual_access_grants SET revoked_at=now(),revoked_by=a WHERE id=grant_a;
  SET LOCAL ROLE becomuna_app;
  BEGIN
-   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Observed arrival after start');
+   PERFORM becomuna_auth.record_attendance(sid,digest,participant_a,correction,revision_a,'late',run_a,'Observed arrival after start',site);
    RAISE EXCEPTION 'revoked individual authority replay accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  RESET ROLE;
