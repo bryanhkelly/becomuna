@@ -57,6 +57,7 @@ import { InstitutionalSettingsPage } from './pages/institutional-settings-page.j
 import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
 import { MyLearningPage } from './pages/my-learning-page.js';
 import { LearnerRecordsPage } from './pages/learner-records-page.js';
+import { SurveyInvitationPage } from './pages/survey-invitation-page.js';
 import {
   LearnerWorkPage,
   FamilyClassGradesPage,
@@ -1007,6 +1008,10 @@ export function App() {
           element={<CalendarEventPage />}
         />
         <Route path="/notifications" element={<NotificationsPage />} />
+        <Route
+          path="/surveys/:invitationId"
+          element={<SurveyInvitationPage />}
+        />
         <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
         <Route
           path="/organizations/:organizationId/operations/:operationId/sites/:siteId/website"
