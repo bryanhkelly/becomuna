@@ -515,14 +515,14 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       (!attendanceReady || !verificationReady || !selected?.state || selected.head !== currentHead || (needsExplanation && (!verification.data?.runId || !selected.explanation.trim() || selected.explanation.trim().length > 2000)))
     )
       return;
-    if (!attendanceAttempt && !selected?.state) return;
-    const attempt: AttendanceCommand & { participantId: string } = attendanceAttempt ?? {
+    const attempt = attendanceAttempt ?? (selected?.state ? {
       participantId,
       revisionId: requestId(),
       expectedHead: currentHead,
-      state: selected!.state!,
-      ...(needsExplanation ? { runId: verification.data?.runId ?? null, explanation: selected!.explanation.trim() } : {}),
-    };
+      state: selected.state,
+      ...(needsExplanation ? { runId: verification.data?.runId ?? null, explanation: selected.explanation.trim() } : {}),
+    } : undefined);
+    if (!attempt) return;
     setAttendanceAttempt(attempt);
     setPending(`attendance:${participantId}`);
     setError(undefined);
