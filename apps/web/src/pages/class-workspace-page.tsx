@@ -35,6 +35,7 @@ import {
   releasedGradeValue,
 } from '../lib/learner-rules.js';
 import { useSession } from '../lib/session.js';
+import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 type AssessmentItem =
   paths['/api/v1/assessment-attempts/{attemptId}/items']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -1100,6 +1101,7 @@ function SchedulePanel({ sessions }: { sessions: ScheduleSession[] }) {
               { label: 'Actual end', value: dateTime(session.actualEnd) },
             ]}
           />
+          <MeetingLaunchButton occurrenceId={session.id} />
         </WorkspacePanel>
       ))}
     </div>

@@ -15,6 +15,7 @@ import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -544,6 +545,7 @@ export function StaffClassWorkspacePage() {
                   {item.actualEnd ? (
                     <small>Actual end {dateTime(item.actualEnd)}</small>
                   ) : null}
+                  <MeetingLaunchButton occurrenceId={item.id} />
                 </li>
               ))}
             </ul>

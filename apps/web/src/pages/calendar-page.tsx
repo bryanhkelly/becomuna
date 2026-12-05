@@ -20,6 +20,7 @@ import {
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 export function calendarSources(
   capabilities: readonly string[],
@@ -271,6 +272,11 @@ export function CalendarEventPage() {
               <Button asChild>
                 <Link to={destination.href}>{destination.label}</Link>
               </Button>
+              {event.source === 'learning' ||
+              event.source === 'teaching' ||
+              event.source === 'facilitation' ? (
+                <MeetingLaunchButton key={event.id} occurrenceId={event.id} />
+              ) : null}
             </section>
           ) : null}
         </QueryState>

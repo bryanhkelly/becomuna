@@ -14,6 +14,7 @@ import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -266,6 +267,7 @@ export function FacilitatorSessionPage() {
               participation, completion, or a grade. Device pairing and
               synchronized playback are not inferred from this console.
             </WorkspaceNotice>
+            <MeetingLaunchButton occurrenceId={occurrenceId} />
             <RecordFacts
               columns={3}
               items={[
