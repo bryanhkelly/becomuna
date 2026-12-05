@@ -17,6 +17,7 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
+import { projectRestrictedRecords } from './restricted-records.js';
 
 function commandId(actorId: string, kind: string, key: string): string {
   return deterministicId(['ws05-sis', kind, actorId, key]);
@@ -703,12 +704,11 @@ export function createSisService(database: Database) {
           );
           return {
             personId,
-            records: result.rows.map((row) => ({
-              recordType: row.record_type,
-              recordId: row.record_id,
-              state: row.state,
-              details: row.details,
-            })),
+            records: projectRestrictedRecords(
+              principal,
+              personId,
+              result.rows,
+            ),
           };
         },
       );

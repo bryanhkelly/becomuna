@@ -786,7 +786,8 @@ export function registerSisRoutes(
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
       const query = request.query as { operationId: string; personId: string };
       return service.restrictedRecords(
         bearerCredential(request.headers.authorization),
