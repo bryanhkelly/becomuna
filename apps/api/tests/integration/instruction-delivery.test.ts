@@ -8,6 +8,8 @@ import {
   becomunaError,
   createBecomunaClient,
   credentialStore,
+  connectClassroomDevice,
+  loadClassroomConnect,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
@@ -183,10 +185,11 @@ void test(
     }
     const credentials = credentialStore();
     let workspaceOrganization: string | undefined;
-    const client = createBecomunaClient({
+    const sdkOptions = {
       baseUrl: `http://127.0.0.1:${bound.port}`,
       accessToken: credentials.accessToken,
-    });
+    };
+    const client = createBecomunaClient(sdkOptions);
     client.use({
       onRequest({ request }) {
         if (
@@ -546,20 +549,27 @@ void test(
       );
       assert.equal(unauthorizedResponse.response.status, 404);
       await signIn('learner-a');
-      const pairing = await client.POST(
-        '/api/v1/class-runs/{runId}/device-connections',
+      const pairing = await connectClassroomDevice(
+        sdkOptions,
+        IDS.organization,
+        runId,
         {
-          params: { path: { runId } },
-          body: {
-            participantId,
-            connectionId: 'f3000000-0000-4000-8000-000000000017',
-            clientId: 'f3000000-0000-4000-8000-000000000018',
-            deviceId: 'f3000000-0000-4000-8000-000000000010',
-            pairingToken: token,
-          },
+          participantId,
+          connectionId: 'f3000000-0000-4000-8000-000000000017',
+          clientId: 'f3000000-0000-4000-8000-000000000018',
+          deviceId: 'f3000000-0000-4000-8000-000000000010',
+          pairingToken: token,
         },
       );
-      assert.equal(pairing.response.status, 200);
+      assert.ok(pairing);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM session_device_connections
+            WHERE id='f3000000-0000-4000-8000-000000000017'`,
+        ).trim(),
+        '1',
+      );
       const selfPaced = await client.GET('/api/v1/classes/{classId}/schedule', {
         params: {
           path: { classId: IDS.selfPacedClass },
@@ -768,6 +778,16 @@ void test(
             item['id'] === occurrenceId && item['state'] === 'completed',
         ),
       );
+      const classroom = await loadClassroomConnect(
+        sdkOptions,
+        IDS.organization,
+      );
+      assert.ok(
+        classroom.items.some(
+          (item) => item.id === occurrenceId && item.state === 'completed',
+        ),
+      );
+      assert.ok(!classroom.active.some((item) => item.runId === runId));
       const duties = await client.GET('/api/v1/supervision-assignments', {
         params: { query: { limit: 10 } },
       });
