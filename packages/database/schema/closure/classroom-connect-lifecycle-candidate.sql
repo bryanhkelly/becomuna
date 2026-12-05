@@ -131,3 +131,109 @@ BEGIN
  VALUES(p_response_id,rel.id,sp.id,actor_id,p_submission,p_response,p_assisted,clock_timestamp());
  RETURN p_response_id;
 END $classroom$;
+
+-- Personal devices are browser connections, not institutional asset registrations.
+-- The current site policy is pinned without inventing a registered device or a
+-- physical-presence observation. Legacy unpinned connections remain readable.
+CREATE OR REPLACE FUNCTION public.guard_device_connection() RETURNS trigger
+LANGUAGE plpgsql SET search_path=public,pg_temp AS $classroom$
+DECLARE dr session_delivery_runs%ROWTYPE;
+BEGIN
+ SELECT * INTO dr FROM session_delivery_runs WHERE id=NEW.run_id FOR SHARE;
+ IF TG_OP='UPDATE' THEN
+  IF (to_jsonb(NEW)-'disconnected_at') IS DISTINCT FROM (to_jsonb(OLD)-'disconnected_at')
+   OR (OLD.disconnected_at IS NOT NULL AND NEW.disconnected_at IS DISTINCT FROM OLD.disconnected_at)
+   OR (NEW.disconnected_at IS NOT NULL AND NEW.disconnected_at<NEW.connected_at)
+   OR (dr.ended_at IS NOT NULL AND (NEW.disconnected_at IS NULL OR NEW.disconnected_at>dr.ended_at))
+  THEN RAISE EXCEPTION 'invalid device connection closure' USING ERRCODE='check_violation'; END IF;
+  RETURN NEW;
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM session_participants sp WHERE sp.id=NEW.participant_id AND sp.session_id=dr.session_id)
+  OR NEW.connected_at<dr.started_at OR (NEW.disconnected_at IS NOT NULL AND NEW.disconnected_at<NEW.connected_at)
+  OR dr.state<>'running'
+  OR (dr.ended_at IS NOT NULL AND (NEW.disconnected_at IS NULL OR NEW.disconnected_at>dr.ended_at))
+  OR (NEW.registered_device_id IS NOT NULL AND NOT EXISTS(
+   SELECT 1 FROM site_device_registrations dev JOIN site_device_policies pol ON pol.site_id=dev.site_id
+   JOIN class_sessions cs ON cs.id=dr.session_id JOIN classes c ON c.id=cs.class_id
+   JOIN deployments dp ON dp.id=c.deployment_id JOIN operation_sites os ON os.operation_id=dp.operation_id AND os.site_id=dev.site_id
+   WHERE dev.id=NEW.registered_device_id AND pol.id=NEW.device_policy_id AND dev.state='active'
+    AND pol.valid_from<=NEW.connected_at AND (pol.valid_to IS NULL OR pol.valid_to>NEW.connected_at)
+    AND os.valid_from<=NEW.connected_at AND (os.valid_to IS NULL OR os.valid_to>NEW.connected_at)
+    AND pol.allowed_categories ? dev.category
+  ))
+  OR (NEW.registered_device_id IS NULL AND NEW.device_policy_id IS NOT NULL AND NOT EXISTS(
+   SELECT 1 FROM site_device_policies pol JOIN class_sessions cs ON cs.id=dr.session_id
+   JOIN classes c ON c.id=cs.class_id JOIN deployments dp ON dp.id=c.deployment_id
+   JOIN operation_sites os ON os.operation_id=dp.operation_id AND os.site_id=pol.site_id
+   WHERE pol.id=NEW.device_policy_id AND NOT pol.shared_device_required AND NOT pol.managed_assessments_required
+    AND pol.valid_from<=NEW.connected_at AND (pol.valid_to IS NULL OR pol.valid_to>NEW.connected_at)
+    AND os.valid_from<=NEW.connected_at AND (os.valid_to IS NULL OR os.valid_to>NEW.connected_at)
+  ))
+ THEN RAISE EXCEPTION 'invalid delivery device connection' USING ERRCODE='check_violation'; END IF;
+ RETURN NEW;
+END $classroom$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_pair_personal_device(
+ p_session uuid,p_digest text,p_run uuid,p_participant uuid,p_connection uuid,
+ p_client uuid,p_site uuid,p_category text,p_pairing_digest text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $classroom$
+DECLARE actor_id uuid; r session_delivery_runs%ROWTYPE; s class_sessions%ROWTYPE;
+ sp session_participants%ROWTYPE; ce class_enrollments%ROWTYPE;
+ policy site_device_policies%ROWTYPE; prior session_device_connections%ROWTYPE;
+ at_time timestamptz:=clock_timestamp();
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO r FROM session_delivery_runs WHERE id=p_run FOR UPDATE;
+ SELECT * INTO s FROM class_sessions WHERE id=r.session_id;
+ SELECT * INTO sp FROM session_participants WHERE id=p_participant AND session_id=r.session_id;
+ SELECT * INTO ce FROM class_enrollments WHERE id=sp.class_enrollment_id;
+ IF r.id IS NULL OR r.state<>'running' OR s.state<>'in_progress' OR sp.id IS NULL
+  OR ce.id IS NULL OR ce.person_id<>actor_id OR ce.state<>'active' OR ce.starts_at>at_time
+  OR (ce.ends_at IS NOT NULL AND ce.ends_at<=at_time)
+  OR NOT EXISTS(SELECT 1 FROM enrollments e WHERE e.id=ce.enrollment_id AND e.state='active'
+   AND e.starts_at<=at_time AND (e.ends_at IS NULL OR e.ends_at>at_time))
+  OR r.pairing_digest IS DISTINCT FROM p_pairing_digest
+  OR r.pairing_expires_at IS NULL OR r.pairing_expires_at<=at_time
+  OR p_site IS NULL OR p_category IS NULL OR p_category NOT IN ('phone','tablet','laptop','desktop')
+ THEN RAISE EXCEPTION 'personal pairing not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
+ IF NOT EXISTS(
+  SELECT 1 FROM operation_sites os JOIN sites si ON si.id=os.site_id
+  WHERE os.operation_id=ce.operation_id AND os.site_id=p_site AND si.status='active' AND si.kind='physical'
+   AND os.valid_from<=at_time AND (os.valid_to IS NULL OR os.valid_to>at_time)
+ ) OR NOT (
+  EXISTS(SELECT 1 FROM spaces room JOIN resource_reservations rr ON rr.space_id=room.id
+   WHERE room.site_id=p_site AND room.status='active' AND room.kind<>'virtual' AND rr.event_id=s.event_id
+    AND rr.state='confirmed' AND rr.starts_at<=at_time AND rr.ends_at>at_time)
+  OR EXISTS(SELECT 1 FROM supervision_blocks b JOIN spaces room ON room.id=b.space_id
+   JOIN supervision_staff ss ON ss.block_id=b.id AND ss.role='primary'
+   JOIN staff_assignments sa ON sa.id=ss.staff_assignment_id AND sa.operation_id=b.operation_id AND sa.person_id=ss.person_id
+   WHERE b.event_id=s.event_id AND b.operation_id=ce.operation_id AND room.site_id=p_site AND room.status='active'
+    AND room.kind<>'virtual' AND ss.assigned_at<=at_time AND ss.released_at IS NULL
+    AND sa.valid_from<=at_time AND (sa.valid_to IS NULL OR sa.valid_to>at_time)
+    AND (SELECT de.kind FROM supervision_duty_events de WHERE de.supervision_staff_id=ss.id
+     AND de.occurred_at<=at_time ORDER BY de.occurred_at DESC,de.id DESC LIMIT 1)='check_in')
+ ) THEN RAISE EXCEPTION 'device site mismatch' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO policy FROM site_device_policies WHERE site_id=p_site AND valid_from<=at_time
+  AND (valid_to IS NULL OR valid_to>at_time) ORDER BY revision DESC LIMIT 1 FOR SHARE;
+ -- Unattested personal devices cannot satisfy managed or shared-device mandates.
+ IF policy.id IS NULL OR policy.shared_device_required OR policy.managed_assessments_required
+  OR NOT (policy.allowed_categories @> jsonb_build_array(p_category))
+ THEN RAISE EXCEPTION 'personal device policy rejected pairing' USING ERRCODE='check_violation'; END IF;
+ SELECT * INTO prior FROM session_device_connections WHERE id=p_connection;
+ IF prior.id IS NOT NULL THEN
+  IF prior.run_id=r.id AND prior.participant_id=sp.id AND prior.client_id=p_client
+   AND prior.registered_device_id IS NULL AND prior.device_policy_id=policy.id
+   AND prior.disconnected_at IS NULL THEN RETURN prior.id; END IF;
+  RAISE EXCEPTION 'device connection replay mismatch' USING ERRCODE='unique_violation';
+ END IF;
+ IF EXISTS(SELECT 1 FROM session_device_connections dc
+  WHERE dc.run_id=r.id AND dc.participant_id=sp.id AND dc.disconnected_at IS NULL)
+ THEN RAISE EXCEPTION 'participant already paired' USING ERRCODE='unique_violation'; END IF;
+ INSERT INTO session_device_connections(id,run_id,participant_id,client_id,connected_at,device_policy_id)
+ VALUES(p_connection,r.id,sp.id,p_client,at_time,policy.id);
+ RETURN p_connection;
+END $classroom$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.instruction_pair_personal_device(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_pair_personal_device(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text) TO becomuna_app;
