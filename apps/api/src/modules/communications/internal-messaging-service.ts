@@ -16,6 +16,7 @@ import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './internal-messaging-repository.js';
 
 export type Page = { limit?: number; cursor?: string };
+export type InboxPage = Page & { sessionRunId?: string };
 export type PostMessage = {
   body: string;
   replyToId?: string;
@@ -61,7 +62,7 @@ function receipt(rows: { id: string }[], messageId: string) {
 
 export function createInternalMessagingService(database: Database) {
   return {
-    threads(credential: string, query: Page) {
+    threads(credential: string, query: InboxPage) {
       return withActor(database, credential, true, async (sql, principal) => {
         const { limit, after } = pageInput(query);
         const result = await repository.listThreads(
@@ -69,6 +70,7 @@ export function createInternalMessagingService(database: Database) {
           context(principal),
           limit + 1,
           after,
+          query.sessionRunId ?? null,
         );
         return pageOf(
           result.rows.map((row) => ({
@@ -78,6 +80,7 @@ export function createInternalMessagingService(database: Database) {
             classId: row.class_id,
             lessonId: row.lesson_id,
             studyGroupId: row.study_group_id,
+            sessionRunId: row.session_run_id,
             state: row.state,
             lastMessageAt: row.last_message_at
               ? instant(row.last_message_at)
