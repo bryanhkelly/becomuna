@@ -14,11 +14,15 @@ import { requireSupportedMeetingUrl } from '../lib/meeting-navigation.js';
 import { formText, OperationForm } from '../components/operation-form';
 import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
+import { useSession } from '../lib/session.js';
 import { useApiQuery } from '../lib/use-api-query';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
   const { context, configured } = useApiContext();
+  const { session } = useSession();
+  const canRegisterMeeting =
+    session?.workspace.capabilities.includes('manage_organization') ?? false;
   const api = createApi(context);
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
@@ -480,13 +484,17 @@ export function ClassDetailPage() {
                       required: true,
                       type: 'datetime-local',
                     },
-                    {
-                      name: 'meetingUrl',
-                      label: 'Zoom, Teams, or Google Meet link (optional)',
-                      description:
-                        'Paste the existing meeting link. Becomuna does not create or host an external meeting. The owning organization must authorize its registration.',
-                      placeholder: 'https://zoom.us/j/12345678901?pwd=…',
-                    },
+                    ...(canRegisterMeeting
+                      ? [
+                          {
+                            name: 'meetingUrl',
+                            label: 'Zoom, Teams, or Google Meet link (optional)',
+                            description:
+                              'Paste an existing meeting URL. Setup requires organization-wide management authority. If association fails, retry this unchanged form to finish the saved Session.',
+                            placeholder: 'https://zoom.us/j/12345678901?pwd=…',
+                          },
+                        ]
+                      : []),
                   ]}
                   submitLabel="Schedule occurrence"
                   onSubmit={async (values) => {
@@ -500,6 +508,9 @@ export function ClassDetailPage() {
                       meetingScheduleRequests.current.set(key, ids);
                     }
                     const meetingUrl = formText(values['meetingUrl']).trim();
+                    if (meetingUrl && !canRegisterMeeting) {
+                      throw new Error('Organization management authority is required to attach a meeting.');
+                    }
                     if (meetingUrl) requireSupportedMeetingUrl(meetingUrl);
                     const session = unwrap(
                       await api.POST('/api/v1/classes/{classId}/sessions', {
