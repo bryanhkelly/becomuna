@@ -803,6 +803,16 @@ export interface ClassroomState {
   connectionId: string | null;
   openConnectionCount: number | null;
   pairingExpiresAt: string | null;
+  media: { assetId: string; title: string; contentType: string }[];
+  playback: {
+    assetId: string;
+    title: string;
+    positionSeconds: number;
+    sequence: number;
+    occurredAt: string;
+    serverTime: string;
+    playing: boolean;
+  } | null;
   connections: {
     id: string;
     participantId: string;
@@ -885,6 +895,37 @@ export function closeActivity(
       input.sessionId,
       input.digest,
       input.releaseId,
+      input.eventId,
+      input.requestId,
+    ],
+  );
+}
+
+export interface ClassroomPlaybackInput {
+  assetId: string;
+  command: 'play' | 'pause' | 'seek';
+  positionSeconds: number;
+  eventId: string;
+  requestId: string;
+}
+
+export function controlClassroomMedia(
+  sql: Sql,
+  input: ClassroomPlaybackInput & {
+    sessionId: string;
+    digest: string;
+    runId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.instruction_control_media($1,$2,$3,$4,$5,$6,$7,$8) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.assetId,
+      input.command,
+      input.positionSeconds,
       input.eventId,
       input.requestId,
     ],

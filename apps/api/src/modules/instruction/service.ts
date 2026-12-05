@@ -486,6 +486,33 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    controlClassroomMedia(
+      credential: string,
+      runId: string,
+      body: repository.ClassroomPlaybackInput,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'run',
+            runId,
+          );
+          const result = await repository.controlClassroomMedia(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            runId,
+            ...body,
+          });
+          return { eventId: requireReceipt(result.rows[0]?.id, body.eventId) };
+        },
+      );
+    },
     classroomState(credential: string, runId: string) {
       return withPrincipal(
         database,

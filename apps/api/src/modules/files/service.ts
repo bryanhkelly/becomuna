@@ -6,6 +6,7 @@ import {
   requireCommandAttribution,
   requireOperationWorkspace,
   requireTeacherWorkspace,
+  requireWorkspaceSelection,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
@@ -482,6 +483,62 @@ export function createFileUploadService(
         {
           organizationId: row.organization_id,
           assetId: row.asset_id,
+          contentType: row.content_type,
+          size: row.byte_size,
+          sha256: row.sha256,
+        },
+        60,
+      );
+      return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+    },
+
+    async downloadClassroomMedia(
+      credential: string,
+      runId: string,
+      assetId: string,
+    ) {
+      const row = await withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const scope = (await sql.query<{
+            organization_id: string;
+            operation_id: string;
+            site_id: string | null;
+          }>(
+            "SELECT * FROM becomuna_auth.instruction_resource_scope('run',$1)",
+            [runId],
+          )).rows[0];
+          if (
+            !scope ||
+            principal.workspace.state !== 'resolved' ||
+            !classInWorkspace(principal, scope) ||
+            (principal.workspace.siteId !== null &&
+              principal.workspace.siteId !== scope.site_id)
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const result = await sql.query<{
+            asset_id: string;
+            upload_id: string;
+            content_type: string;
+            byte_size: number;
+            organization_id: string;
+            sha256: string;
+          }>(
+            'SELECT * FROM becomuna_auth.instruction_classroom_media($1,$2)',
+            [runId, assetId],
+          );
+          return requireVisibleResult(result.rows);
+        },
+      );
+      const url = requireStorage().createDownload(
+        {
+          organizationId: row.organization_id,
+          assetId: row.upload_id,
           contentType: row.content_type,
           size: row.byte_size,
           sha256: row.sha256,

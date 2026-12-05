@@ -609,4 +609,42 @@ export function registerFileUploadRoutes(
       );
     },
   );
+
+  app.post<{ Params: { runId: string; assetId: string } }>(
+    '/api/v1/class-runs/:runId/media/:assetId/download',
+    {
+      schema: {
+        operationId: 'createClassroomMediaDownload',
+        tags: ['Files'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId', 'assetId'],
+          properties: { runId: uuidSchema, assetId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['assetId', 'url', 'expiresInSeconds'],
+            properties: {
+              assetId: uuidSchema,
+              url: { type: 'string' },
+              expiresInSeconds: { type: 'integer', const: 60 },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.downloadClassroomMedia(
+        bearerCredential(request.headers.authorization),
+        request.params.runId,
+        request.params.assetId,
+      );
+    },
+  );
 }

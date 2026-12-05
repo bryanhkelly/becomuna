@@ -25,6 +25,8 @@ const classroomStateSchema = {
     'sites',
     'connections',
     'activities',
+    'media',
+    'playback',
   ],
   properties: {
     runId: uuidSchema,
@@ -36,6 +38,42 @@ const classroomStateSchema = {
     connectionId: { ...uuidSchema, nullable: true },
     openConnectionCount: { type: 'integer', nullable: true },
     pairingExpiresAt: { type: 'string', nullable: true },
+    media: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['assetId', 'title', 'contentType'],
+        properties: {
+          assetId: uuidSchema,
+          title: { type: 'string' },
+          contentType: { type: 'string' },
+        },
+      },
+    },
+    playback: {
+      type: 'object',
+      nullable: true,
+      additionalProperties: false,
+      required: [
+        'assetId',
+        'title',
+        'positionSeconds',
+        'sequence',
+        'occurredAt',
+        'serverTime',
+        'playing',
+      ],
+      properties: {
+        assetId: uuidSchema,
+        title: { type: 'string' },
+        positionSeconds: { type: 'number' },
+        sequence: { type: 'integer' },
+        occurredAt: { type: 'string' },
+        serverTime: { type: 'string' },
+        playing: { type: 'boolean' },
+      },
+    },
     sites: {
       type: 'array',
       items: {
@@ -2053,6 +2091,70 @@ export function registerInstructionDeliveryRoutes(
         bearerCredential(request.headers.authorization),
         releaseId,
         request.body as { eventId: string; requestId: string },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-runs/:runId/media-control',
+    {
+      schema: {
+        operationId: 'controlInstructionClassroomMedia',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId'],
+          properties: { runId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'assetId',
+            'command',
+            'positionSeconds',
+            'eventId',
+            'requestId',
+          ],
+          properties: {
+            assetId: uuidSchema,
+            command: { type: 'string', enum: ['play', 'pause', 'seek'] },
+            positionSeconds: { type: 'number', minimum: 0, maximum: 86400 },
+            eventId: uuidSchema,
+            requestId: uuidSchema,
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['eventId'],
+            properties: { eventId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { runId } = request.params as { runId: string };
+      return service.controlClassroomMedia(
+        bearerCredential(request.headers.authorization),
+        runId,
+        request.body as {
+          assetId: string;
+          command: 'play' | 'pause' | 'seek';
+          positionSeconds: number;
+          eventId: string;
+          requestId: string;
+        },
       );
     },
   );
