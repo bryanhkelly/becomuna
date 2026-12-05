@@ -45,6 +45,35 @@ function isReviewState(value: unknown): value is ReviewState {
 
 export function createReportingService(database: Database) {
   return {
+    metricCatalog(credential: string, organizationId: string) {
+      return execute(database, credential, organizationId, true, async (sql, actor) => {
+        const result = await repository.metricCatalog(sql, actor);
+        return { items: result.rows.map(row => ({
+          metricVersionId: row.metric_version_id,
+          metricCode: row.metric_code,
+          revision: row.revision,
+          domain: row.domain,
+          unit: row.unit,
+          grain: row.grain,
+          aggregation: row.aggregation,
+          population: row.population,
+          timeBasis: row.time_basis,
+          historyKind: row.history_kind,
+        })) };
+      });
+    },
+    grantOptions(credential: string, organizationId: string, metricVersionId: string, after: string | null, limit: number) {
+      return execute(database, credential, organizationId, true, async (sql, actor) => {
+        // The database caps reads at 100; request one additional row for exact pagination.
+        const bounded = Math.max(1, Math.min(99, limit));
+        const result = await repository.grantOptions(sql, actor, metricVersionId, after, bounded + 1);
+        const items = result.rows.slice(0, bounded).map(row => ({
+          grantId: row.grant_id,
+          scopeId: row.scope_id,
+        }));
+        return { items, nextCursor: result.rows.length > bounded ? items.at(-1)?.grantId ?? null : null };
+      });
+    },
     capture(credential: string, organizationId: string, input: CaptureInput) {
       return execute(database, credential, organizationId, false, async (sql, actor) => {
         const result = await repository.capture(sql, actor, input);
