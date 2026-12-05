@@ -44,6 +44,7 @@ import { CompletionPage } from './pages/completion.js';
 import { ConferencesPage } from './pages/conferences-page.js';
 import { CurriculumPage } from './pages/curriculum.js';
 import { DashboardPage } from './pages/dashboard-page.js';
+import { canUseIntelligence, IntelligencePage } from './pages/intelligence-page.js';
 import { DeploymentDetailPage } from './pages/deployment-detail.js';
 import { DeploymentsPage } from './pages/deployments.js';
 import { DiscoveryPage } from './pages/discovery-page.js';
@@ -327,6 +328,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const navigate = useNavigate();
   if (!session) return null;
+  const canReport = canUseIntelligence(session);
   const canManageOrganizations = session.workspace.capabilities.includes(
     'manage_organization',
   );
@@ -395,6 +397,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             href: '/notifications',
             current: location.pathname === '/notifications',
           },
+          ...(canReport
+            ? [
+                {
+                  id: 'intelligence',
+                  label: 'Reporting and intelligence',
+                  icon: <ProductIcon name="evidence" />,
+                  href: '/intelligence',
+                  current: location.pathname.startsWith('/intelligence'),
+                },
+              ]
+            : []),
           ...(canViewPersonalActivity
             ? [
                 {
@@ -728,6 +741,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       canAdministerPrograms,
       canLearn,
       canViewPersonalActivity,
+      canReport,
       canTeach,
       canScore,
       instructional,
@@ -897,6 +911,27 @@ export function App() {
       <RouteFocus />
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
+        <Route
+          path="/intelligence"
+          element={<IntelligencePage view="executive" />}
+        />
+        <Route
+          path="/intelligence/geography"
+          element={<IntelligencePage view="geography" />}
+        />
+        <Route
+          path="/intelligence/partnerships"
+          element={<IntelligencePage view="partnerships" />}
+        />
+        <Route
+          path="/intelligence/impact"
+          element={<IntelligencePage view="impact" />}
+        />
+        <Route
+          path="/intelligence/engagement"
+          element={<IntelligencePage view="engagement" />}
+        />
+        <Route path="/reports" element={<Navigate to="/intelligence" replace />} />
         <Route path="/me/activity" element={<PersonalActivityPage />} />
         <Route
           path="/learning"
