@@ -13,7 +13,7 @@ import { apiHeaders, createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-import { MessageThreadPanel } from './message-thread-panel.js';
+import { StudyGroupConversation } from './internal-messages-panel.js';
 import {
   formText,
   OperationForm,
@@ -456,7 +456,7 @@ function GroupWorkspace({
   const query = useSdkQuery(
     `${scopeKey}:study-group-detail:${classId}:${groupId}`,
     async (signal) => {
-      const [detail, members, sessions, posts, calendars] = await Promise.all([
+      const [detail, members, sessions, calendars] = await Promise.all([
         client
           .GET('/api/v1/classes/{classId}/study-groups/{groupId}', {
             ...common,
@@ -497,23 +497,6 @@ function GroupWorkspace({
             ),
           { signal },
         ),
-        iterateCollection(
-          async (cursor) =>
-            unwrap(
-              await client.GET(
-                '/api/v1/classes/{classId}/study-groups/{groupId}/posts',
-                {
-                  ...common,
-                  signal,
-                  params: {
-                    ...common.params,
-                    query: { limit: 99, ...(cursor ? { cursor } : {}) },
-                  },
-                },
-              ),
-            ),
-          { signal },
-        ),
         group.canManage
           ? iterateCollection(
               async (cursor) =>
@@ -534,7 +517,7 @@ function GroupWorkspace({
             )
           : Promise.resolve({ items: [], complete: true }),
       ]);
-      return { detail, members, sessions, posts, calendars };
+      return { detail, members, sessions, calendars };
     },
   );
   const data = query.data;
@@ -851,50 +834,10 @@ function GroupWorkspace({
               </WorkspacePanel>
             ))}
           </WorkspacePanel>
-          <MessageThreadPanel
+          <StudyGroupConversation
             key={groupId}
-            title="Discussion"
-            description="Messages are visible only to authorized group participants and staff."
-            complete={data.posts.complete}
-            messages={data.posts.items.map((post) => ({
-              id: post.postId,
-              authorName: post.authorName,
-              isOwn: post.isOwn,
-              body: post.body,
-              sentAt: post.createdAt,
-              hidden: post.hidden,
-            }))}
-            {...(active
-              ? {
-                  onPost: async (body: string, idempotencyKey: string) =>
-                    unwrap(
-                      await client.POST(
-                        '/api/v1/classes/{classId}/study-groups/{groupId}/posts',
-                        { ...common, body: { body, idempotencyKey } },
-                      ),
-                    ),
-                }
-              : {})}
-            {...(manage
-              ? {
-                  onHide: async (
-                    postId: string,
-                    reason: string,
-                    idempotencyKey: string,
-                  ) =>
-                    unwrap(
-                      await client.POST(
-                        '/api/v1/classes/{classId}/study-groups/{groupId}/posts/{postId}/moderation',
-                        {
-                          headers,
-                          params: { path: { classId, groupId, postId } },
-                          body: { reason, idempotencyKey },
-                        },
-                      ),
-                    ),
-                }
-              : {})}
-            onRefresh={refresh}
+            classId={classId}
+            groupId={groupId}
           />
           {manage && active ? (
             <WorkspacePanel
