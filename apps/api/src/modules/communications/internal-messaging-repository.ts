@@ -6,7 +6,8 @@ type ThreadContext = readonly [string, string, string];
 export interface InboxThreadRow {
   thread_id: string;
   subject: string;
-  thread_kind: 'private' | 'class_discussion' | 'lesson_discussion' | 'study_group';
+  thread_kind:
+    'private' | 'class_discussion' | 'lesson_discussion' | 'study_group';
   class_id: string;
   lesson_id: string | null;
   study_group_id: string | null;
@@ -66,11 +67,7 @@ export function postMessage(
   );
 }
 
-export function markRead(
-  sql: Sql,
-  context: ThreadContext,
-  messageId: string,
-) {
+export function markRead(sql: Sql, context: ThreadContext, messageId: string) {
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.mark_internal_message_read($1,$2,$3,$4) AS id',
     [...context, messageId],
