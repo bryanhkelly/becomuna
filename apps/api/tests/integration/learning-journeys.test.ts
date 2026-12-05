@@ -576,11 +576,13 @@ void test(
         (row) => text(row, 'id') === submissionId,
       );
       assert.ok(visible);
-      const review = await loadTeacherReviewQueue(sdkOptions, {
+      const teacherQueue = await loadTeacherReviewQueue(sdkOptions, {
         organizationId: IDS.harbor,
         classId: IDS.classId,
       });
-      assert.ok(review.awaitingGrade.some((row) => row.id === submissionId));
+      assert.ok(
+        teacherQueue.awaitingGrade.some((row) => row.id === submissionId),
+      );
       const submissionRevisionId = text(resubmitted.data ?? {}, 'revisionId');
       const download = await client.POST(
         '/api/v1/classes/{classId}/submission-revisions/{revisionId}/files/{assetId}/download',
