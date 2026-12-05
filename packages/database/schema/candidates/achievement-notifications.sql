@@ -63,8 +63,8 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pub
 DECLARE operation_id uuid; kind text; event_name text;
 BEGIN
  SELECT v.award_kind,d.operation_id INTO kind,operation_id
- FROM public.credential_versions v JOIN public.classes c ON c.id=v.award_class_id
- JOIN public.deployments d ON d.id=c.deployment_id WHERE v.id=NEW.credential_version_id;
+ FROM public.credential_versions v LEFT JOIN public.classes c ON c.id=v.award_class_id
+ JOIN public.deployments d ON d.id=coalesce(v.award_deployment_id,c.deployment_id) WHERE v.id=NEW.credential_version_id;
  IF kind IS NULL OR operation_id IS NULL THEN RETURN NEW; END IF;
  IF TG_OP='INSERT' THEN
    event_name:=CASE WHEN NEW.supersedes_id IS NULL THEN 'issued' ELSE 'reissued' END;
