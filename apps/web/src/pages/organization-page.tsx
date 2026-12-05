@@ -109,7 +109,9 @@ export function OrganizationPage() {
         title: 'Site',
         render: (item) =>
           canManage ? (
-            <Link to={`/organizations/${organizationId}/sites/${item.id}/launch`}>
+            <Link
+              to={`/organizations/${organizationId}/sites/${item.id}/launch`}
+            >
               {item.name}
             </Link>
           ) : (

@@ -71,7 +71,9 @@ function LaunchEntry({
       <QueryState
         loading={operations.loading ? 'Loading operations.' : undefined}
         error={
-          operations.error instanceof Error ? operations.error.message : undefined
+          operations.error instanceof Error
+            ? operations.error.message
+            : undefined
         }
         onRetry={() => void operations.refetch()}
         isEmpty={!operations.loading && options.length === 0}
@@ -80,9 +82,9 @@ function LaunchEntry({
         {options.length ? (
           <>
             <WorkspaceNotice tone="info">
-              Select the operation that owns this site. The server validates
-              the complete organization, operation and site scope. Existing
-              launch discovery is not yet exposed by the API.
+              Select the operation that owns this site. The server validates the
+              complete organization, operation and site scope. Existing launch
+              discovery is not yet exposed by the API.
             </WorkspaceNotice>
             <WorkspacePanel title="Establish a launch">
               <OperationForm
@@ -341,9 +343,7 @@ function LaunchWorkspace({
                   type="button"
                   variant="outline"
                   disabled={!tasks.data?.nextCursor || tasks.loading}
-                  onClick={() =>
-                    setCursor(tasks.data?.nextCursor || undefined)
-                  }
+                  onClick={() => setCursor(tasks.data?.nextCursor || undefined)}
                 >
                   Next page
                 </Button>
