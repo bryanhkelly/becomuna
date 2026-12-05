@@ -801,6 +801,31 @@ export function registerLearningRoutes(
       ),
   );
 
+  app.get(
+    '/api/v1/organizations/:organizationId/operations/:operationId/learner-credential-grants',
+    {
+      schema: {
+        operationId: 'listLearnerCredentialGrants',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['organizationId', 'operationId'],
+          properties: { organizationId: uuidSchema, operationId: uuidSchema },
+        },
+        querystring: pageQuerySchema,
+        response: { 200: learningProjections.learnerCredentialGrants, ...awardErrors },
+      },
+    },
+    async (request) =>
+      service.listLearnerCredentialGrants(
+        bearerCredential(request.headers.authorization),
+        request.params as { organizationId: string; operationId: string },
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+
   app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/learner-credential-grants',
     {
