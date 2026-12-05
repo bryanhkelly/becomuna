@@ -413,6 +413,122 @@ export function createSisService(database: Database) {
         },
       );
     },
+    attendanceNoticeDays(
+      credential: string,
+      query: { learnerId?: string; from: string; to: string },
+    ) {
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        if (query.learnerId && principal.grantKind !== 'self' && query.learnerId !== principal.representedPersonId) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const rows = await repository.noticeDays(sql, query.learnerId ?? principal.representedPersonId, query.from, query.to);
+        return { items: rows.rows.map(row => ({
+          enrollmentId: row.enrollment_id,
+          operationId: row.operation_id,
+          operationName: row.operation_name,
+          programName: row.program_name,
+          attendanceDate: row.attendance_date,
+          occurrenceIds: row.occurrence_ids,
+        })) };
+      });
+    },
+    absenceNotices(
+      credential: string,
+      query: { learnerId?: string; operationId?: string; limit?: number; cursor?: string },
+      personal: boolean,
+    ) {
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        if (!personal) {
+          requireCommandAttribution(principal);
+          if (!query.operationId) throw new ApiError(400, 'validation_error', 'Select an operation.');
+          requireOperation(principal, query.operationId);
+          if (principal.workspace.siteId) throw new ApiError(403, 'forbidden', 'Operation-wide attendance authority is required.');
+        } else if (query.learnerId && principal.grantKind !== 'self' && query.learnerId !== principal.representedPersonId) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const limit = limitOf(query.limit);
+        const rows = await repository.absenceNotices(
+          sql, personal ? query.learnerId ?? principal.representedPersonId : null,
+          query.operationId ?? null, limit + 1, query.cursor ? decodeCursor(query.cursor) : null,
+        );
+        const page = pageOf(rows.rows, limit, row => row.notice_id);
+        return {
+          items: page.items.map(row => ({
+            noticeId: row.notice_id,
+            enrollmentId: row.enrollment_id,
+            learnerId: row.learner_id,
+            operationId: row.operation_id,
+            programName: row.program_name,
+            attendanceDate: row.attendance_date,
+            reportedBy: row.reported_by,
+            reason: row.reason,
+            state: row.state,
+            resolvedBy: row.resolved_by,
+            resolvedAt: instant(row.resolved_at),
+            createdAt: row.created_at.toISOString(),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    submitAbsenceNotice(
+      credential: string,
+      body: { enrollmentId: string; attendanceDate: string; reason: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const noticeId = commandId(principal.actorPersonId, 'absence-notice', body.idempotencyKey);
+        const result = await repository.submitAbsenceNotice(sql, {
+          sessionId: principal.sessionId, digest: principal.digest,
+          noticeId, enrollmentId: body.enrollmentId, date: body.attendanceDate, reason: body.reason,
+        });
+        receipt(result.rows[0]?.id, noticeId);
+        return { noticeId };
+      });
+    },
+    resolveAbsenceNotice(
+      credential: string,
+      noticeId: string,
+      body: { state: 'acknowledged' | 'withdrawn'; operationId?: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        if (body.state === 'acknowledged') {
+          if (!body.operationId) throw new ApiError(400, 'validation_error', 'Select an operation.');
+          requireOperation(principal, body.operationId);
+          if (principal.workspace.siteId) throw new ApiError(403, 'forbidden', 'Operation-wide attendance authority is required.');
+        }
+        const resolutionId = commandId(principal.actorPersonId, 'absence-notice-resolution', body.idempotencyKey);
+        const result = await repository.resolveAbsenceNotice(sql, {
+          sessionId: principal.sessionId, digest: principal.digest, noticeId, resolutionId,
+          state: body.state, operationId: body.state === 'acknowledged' ? body.operationId ?? null : null,
+        });
+        receipt(result.rows[0]?.id, resolutionId);
+        return { noticeId, resolutionId };
+      });
+    },
+    attendancePeriodSummary(
+      credential: string,
+      query: { operationId: string; from: string; to: string },
+    ) {
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, query.operationId);
+        if (principal.workspace.siteId) throw new ApiError(403, 'forbidden', 'Operation-wide attendance reporting authority is required.');
+        const rows = await repository.attendancePeriodSummary(sql, query.operationId, query.from, query.to);
+        return { items: rows.rows.map(row => ({
+          attendanceDate: row.attendance_date,
+          expected: row.expected,
+          marked: row.marked,
+          unmarked: row.unmarked,
+          present: row.present,
+          late: row.late,
+          partial: row.partial,
+          absent: row.absent,
+          excused: row.excused,
+        })) };
+      });
+    },
     submitAttendanceExcuse(
       credential: string,
       attendanceId: string,

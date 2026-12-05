@@ -1,8 +1,8 @@
 -- Unallocated attendance operations. Do not allocate a migration number
 -- until the serial integration owner reconciles all active candidates.
 -- A scheduled day is a projection of canonical occurrences, not a new fact.
-CREATE FUNCTION becomuna_auth.expected_daily_attendance(
- p_operation uuid,p_date date,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+CREATE FUNCTION becomuna_auth.expected_daily_attendance_rows(
+ p_operation uuid,p_date date
 ) RETURNS TABLE(
  enrollment_id uuid,learner_id uuid,given_name text,family_name text,
  deployment_id uuid,deployment_name text,site_ids uuid[],occurrence_ids uuid[],
@@ -57,7 +57,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
      ))
      AND becomuna_auth.require_workspace_operation(p_operation)=p_operation
      AND becomuna_auth.has_role_permission(p_operation,d.id,NULL,'read_attendance')
-     AND (p_after IS NULL OR e.id>p_after)
  ), days AS (
    SELECT en,array_agg(DISTINCT site_id ORDER BY site_id) AS sites,
      array_agg(DISTINCT occurrence ORDER BY occurrence) AS occurrences
@@ -68,7 +67,21 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  FROM days JOIN enrollments e ON e.id=days.en
  JOIN persons p ON p.id=e.person_id JOIN deployments d ON d.id=e.deployment_id
  LEFT JOIN daily_attendance a ON a.enrollment_id=e.id AND a.attendance_date=p_date AND a.is_current
- ORDER BY e.id LIMIT greatest(1,least(coalesce(p_limit,50),100))
+ ORDER BY e.id
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.expected_daily_attendance_rows(uuid,date) FROM PUBLIC;
+
+CREATE FUNCTION becomuna_auth.expected_daily_attendance(
+ p_operation uuid,p_date date,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+) RETURNS TABLE(
+ enrollment_id uuid,learner_id uuid,given_name text,family_name text,
+ deployment_id uuid,deployment_name text,site_ids uuid[],occurrence_ids uuid[],
+ attendance_id uuid,attendance_state text
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT r.* FROM becomuna_auth.expected_daily_attendance_rows(p_operation,p_date) r
+ WHERE p_after IS NULL OR r.enrollment_id>p_after
+ ORDER BY r.enrollment_id LIMIT greatest(1,least(coalesce(p_limit,50),100))
 $$;
 
 -- Record a selected batch atomically through the same single-day command.
@@ -142,3 +155,27 @@ REVOKE ALL ON FUNCTION becomuna_auth.expected_daily_attendance(uuid,date,integer
  becomuna_auth.record_daily_attendance_batch(uuid,text,uuid,date,uuid,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.expected_daily_attendance(uuid,date,integer,uuid),
  becomuna_auth.record_daily_attendance_batch(uuid,text,uuid,date,uuid,jsonb) TO becomuna_app;
+
+-- Aggregate the same uncapped, authorized learner-day rows used by the roster.
+-- Counts are not formal district attendance rates, and unmarked is not absent.
+CREATE FUNCTION becomuna_auth.attendance_period_summary(p_operation uuid,p_from date,p_to date)
+RETURNS TABLE(attendance_date date,expected bigint,marked bigint,unmarked bigint,
+ present bigint,late bigint,partial bigint,absent bigint,excused bigint)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+ IF p_from IS NULL OR p_to IS NULL OR p_to<p_from OR p_to-p_from>30 OR p_to>current_date
+ THEN RAISE EXCEPTION 'select at most 31 historical/current days' USING ERRCODE='check_violation'; END IF;
+ PERFORM becomuna_auth.require_workspace_operation(p_operation);
+ IF NOT becomuna_auth.has_role_permission(p_operation,NULL,NULL,'read_attendance')
+ THEN RAISE EXCEPTION 'operation-wide attendance reporting requires explicit authority' USING ERRCODE='insufficient_privilege'; END IF;
+ RETURN QUERY SELECT p_from+g.n,count(r.enrollment_id),count(r.attendance_id),
+  count(r.enrollment_id) FILTER(WHERE r.attendance_id IS NULL),
+  count(*) FILTER(WHERE r.attendance_state='present'),count(*) FILTER(WHERE r.attendance_state='late'),
+  count(*) FILTER(WHERE r.attendance_state='partial'),count(*) FILTER(WHERE r.attendance_state='absent'),
+  count(*) FILTER(WHERE r.attendance_state='excused')
+ FROM generate_series(0,p_to-p_from) g(n)
+ LEFT JOIN LATERAL becomuna_auth.expected_daily_attendance_rows(p_operation,p_from+g.n) r ON true
+ GROUP BY g.n ORDER BY g.n;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.attendance_period_summary(uuid,date,date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.attendance_period_summary(uuid,date,date) TO becomuna_app;

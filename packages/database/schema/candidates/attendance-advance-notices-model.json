@@ -1,0 +1,108 @@
+{
+  "target": "packages/database/model/logical-model.json",
+  "status": "unallocated model addition; integrate into canonical tables through serial owner",
+  "tables": {
+    "attendance_absence_notices": {
+      "domain": "06 SIS and student services",
+      "meaning": "Prospective learner or guardian absence notification independent of an official attendance determination",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "attendance_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "reported_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'submitted'",
+          "allowed_values": [
+            "submitted",
+            "acknowledged",
+            "withdrawn"
+          ]
+        },
+        {
+          "name": "resolution_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "resolved_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "resolution_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_notice_reason",
+          "kind": "check",
+          "expression": "length(btrim(reason)) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "attendance_notice_resolution",
+          "kind": "check",
+          "expression": "(state='submitted' AND num_nonnulls(resolution_id,resolved_by,resolved_at)=0) OR (state IN ('acknowledged','withdrawn') AND num_nonnulls(resolution_id,resolved_by,resolved_at)=3)"
+        },
+        {
+          "name": "attendance_notice_one_open_day",
+          "kind": "partial_unique",
+          "columns": [
+            "enrollment_id",
+            "attendance_date"
+          ],
+          "predicate": "state IN ('submitted','acknowledged')"
+        }
+      ],
+      "index_candidates": [
+        "enrollment_id,attendance_date"
+      ],
+      "constraints": [
+        "One unresolved or acknowledged notice per enrollment and date. A withdrawn notice permits a new notice. Only an upcoming noncancelled scheduled instructional day is eligible. Acknowledgement is not approval of an excuse and must not create an official attendance decision."
+      ],
+      "verbs": "Submit; withdraw by original authorized submitter; acknowledge by authorized operation attendance staff; read through restricted projections.",
+      "history": "Original content immutable; terminal acknowledgement/withdrawal audited with stable resolution id.",
+      "security": "Deny direct app table access; live self or purpose-limited guardian authority; exact operation staff permission; no sensitive narrative in notifications."
+    }
+  }
+}
