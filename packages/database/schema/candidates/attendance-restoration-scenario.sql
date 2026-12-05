@@ -119,6 +119,16 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM becomuna_auth.daily_attendance_recording_roster(op,day,100,NULL) r
       WHERE r.enrollment_id=en AND r.attendance_id=correction_id AND r.attendance_state='excused')
   THEN RAISE EXCEPTION 'roster does not reflect current corrected decision'; END IF;
+  -- Replaying a superseded original command returns its exact old revision.
+  PERFORM becomuna_auth.record_daily_attendance_decision(sess,('synthetic-attendance-regression-'||registrar::text),
+    first_id,en,day,'absent',NULL,ARRAY[]::uuid[]);
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.daily_attendance_receipt(sess,
+      ('synthetic-attendance-regression-'||registrar::text),first_id) r
+      WHERE r.attendance_id=first_id AND r.state='absent' AND NOT r.is_current)
+    OR NOT EXISTS(SELECT 1 FROM becomuna_auth.daily_attendance_receipt(sess,
+      ('synthetic-attendance-regression-'||registrar::text),correction_id) r
+      WHERE r.attendance_id=correction_id AND r.state='excused' AND r.is_current)
+  THEN RAISE EXCEPTION 'persisted replay receipt status failed'; END IF;
   -- A caller cannot substitute an operation outside the selected workspace.
   PERFORM set_config('becomuna.workspace_operation_ids',gen_random_uuid()::text,true);
   BEGIN
