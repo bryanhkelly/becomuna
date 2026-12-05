@@ -19366,17 +19366,23 @@
           "type": "uuid",
           "nullable": true,
           "references": "site_device_policies.id"
+        },
+        {
+          "name": "last_contact_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "constraints": [
         "Participant belongs to same session; connection is not attendance; revoke on run end.",
-        "Validate same session site and effective policy. Shared device clears participant context on disconnect/run end. No secrets or raw practice responses in device events."
+        "Validate same session site and effective policy. Shared device clears participant context on disconnect/run end. No secrets or raw practice responses in device events.",
+        "Last contact is an authenticated browser liveness signal only, never presence, attendance, or study time."
       ],
       "index_candidates": [
         "run_id",
         "participant_id"
       ],
-      "verbs": "pair, disconnect",
+      "verbs": "pair, heartbeat, disconnect",
       "history": "Stable record; audit consequential changes.",
       "security": "Restricted: explicit purpose and scoped access; audited reads; not available through general reporting.",
       "unique": [

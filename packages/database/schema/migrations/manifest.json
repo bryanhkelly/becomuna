@@ -478,6 +478,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0048-professional-profile-publication and recorded its artifact checksum",
       "skippedMessage": "skipped 0048-professional-profile-publication; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0049-classroom-heartbeat",
+      "sql": "0049-classroom-heartbeat.sql",
+      "modelSha256": "9cbea6cfa3a86e936de354dd981bbade119e5fcb4d83522f7c499701add789fc",
+      "schemaSha256": "2bfc095098360795359ac93ea5fcec6a3f3d02b0ef871dfff90fcc1eaae53b3c",
+      "artifact": "../forward/0049-classroom-heartbeat.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0049-classroom-heartbeat and recorded its artifact checksum",
+      "skippedMessage": "skipped 0049-classroom-heartbeat; recorded checksum matches the forward artifact"
     }
   ]
 }
