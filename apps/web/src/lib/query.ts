@@ -52,6 +52,33 @@ export function queryStateForKey<T>(
   return { key, data: undefined, error: undefined, loading: true };
 }
 
+/** Wait for the requested refresh (or a newer one), including a failed read.
+ * Cancellation settles callers without publishing results across scopes.
+ */
+export function createQueryRefreshQueue() {
+  let generation = 0;
+  const pending = new Map<number, () => void>();
+  return {
+    request() {
+      const id = ++generation;
+      const done = new Promise<void>((resolve) => pending.set(id, resolve));
+      return { id, done };
+    },
+    settle(id: number) {
+      for (const [generationId, resolve] of pending) {
+        if (generationId <= id) {
+          pending.delete(generationId);
+          resolve();
+        }
+      }
+    },
+    cancel() {
+      for (const resolve of pending.values()) resolve();
+      pending.clear();
+    },
+  };
+}
+
 export function useSdkQuery<T>(
   key: string,
   load: (signal: AbortSignal) => Promise<T>,
@@ -64,11 +91,24 @@ export function useSdkQuery<T>(
     queryStateForKey(stateKey),
   );
   const [refresh, setRefresh] = useState(0);
+  const queue = useRef(createQueryRefreshQueue());
+  const activeKey = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    activeKey.current = stateKey;
+    const currentQueue = queue.current;
+    return () => {
+      activeKey.current = undefined;
+      currentQueue.cancel();
+    };
+  }, [stateKey]);
 
   const refetch = useCallback(() => {
-    setRefresh((value) => value + 1);
-    return Promise.resolve();
-  }, []);
+    if (activeKey.current !== stateKey) return Promise.resolve();
+    const { id, done } = queue.current.request();
+    setRefresh(id);
+    return done;
+  }, [stateKey]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,6 +136,7 @@ export function useSdkQuery<T>(
           error: undefined,
           loading: false,
         });
+        queue.current.settle(refresh);
       })
       .catch((nextError: unknown) => {
         if (
@@ -111,6 +152,7 @@ export function useSdkQuery<T>(
           error: nextError,
           loading: false,
         });
+        queue.current.settle(refresh);
       });
 
     return () => {
