@@ -18,6 +18,7 @@ import { ClassroomVideo } from '../components/classroom-video.js';
 import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 import {
   classroomCodeFromFragment,
+  classroomCodeFromInput,
   isClassroomId,
   parseClassroomCode,
 } from '../lib/classroom-code.js';
@@ -178,7 +179,8 @@ function ClassroomConnect() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const parsed = parseClassroomCode(code);
+  const normalizedCode = classroomCodeFromInput(code, window.location.origin);
+  const parsed = parseClassroomCode(normalizedCode);
   const remembered = new URLSearchParams(location.search).get('run');
   const runId =
     parsed?.runId ??
@@ -279,7 +281,7 @@ function ClassroomConnect() {
     setError('');
     setNotice('');
     const identity = [
-      code.trim(),
+      normalizedCode,
       state.participantId,
       mode,
       mode === 'registered' ? device.trim() : selectedSite?.id,
@@ -422,7 +424,7 @@ function ClassroomConnect() {
               void connect();
             }}
           >
-            <Field label="Classroom join code">
+            <Field label="Classroom join link or code">
               <Input
                 id={fieldId + '-code'}
                 value={code}
@@ -432,6 +434,12 @@ function ClassroomConnect() {
                 onChange={(event) => setCode(event.target.value)}
               />
             </Field>
+            {code.trim() && !parsed && (
+              <WorkspaceNotice tone="attention">
+                Enter the complete classroom code or paste a join link from this
+                Becomuna website.
+              </WorkspaceNotice>
+            )}
             <Field label="Device type">
               <Select
                 id={fieldId + '-mode'}
