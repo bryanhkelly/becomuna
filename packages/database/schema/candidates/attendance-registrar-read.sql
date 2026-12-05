@@ -209,3 +209,119 @@ REVOKE ALL ON FUNCTION becomuna_auth.personal_daily_attendance(uuid,uuid,integer
   FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.personal_daily_attendance(uuid,uuid,integer,uuid)
   TO becomuna_app;
+
+-- Preserve the canonical command signature. A replay must be attributed to
+-- the same actor, and concurrent equal requests must resolve to one receipt.
+CREATE OR REPLACE FUNCTION becomuna_auth.record_daily_attendance_decision(
+  p_session uuid,
+  p_digest text,
+  p_attendance uuid,
+  p_enrollment uuid,
+  p_date date,
+  p_state text,
+  p_prior uuid,
+  p_presence uuid[]
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  enrollment enrollments%ROWTYPE;
+  deployment deployments%ROWTYPE;
+  prior daily_attendance%ROWTYPE;
+  existing daily_attendance%ROWTYPE;
+BEGIN
+  SELECT * INTO enrollment FROM enrollments WHERE id = p_enrollment;
+  SELECT * INTO deployment FROM deployments WHERE id = enrollment.deployment_id;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, deployment.operation_id, deployment.id, NULL, 'write_attendance'
+  );
+  IF enrollment.id IS NULL OR enrollment.state <> 'active'
+    OR p_attendance IS NULL OR p_date IS NULL OR p_state IS NULL
+    OR p_state NOT IN ('present', 'absent', 'late', 'excused', 'partial')
+    OR (p_state IN ('present', 'late', 'partial') AND coalesce(array_length(p_presence, 1), 0) = 0)
+    OR (p_state IN ('absent', 'excused') AND coalesce(array_length(p_presence, 1), 0) > 0)
+  THEN
+    RAISE EXCEPTION 'daily attendance is invalid' USING ERRCODE='check_violation';
+  END IF;
+  -- Serialize both identical command IDs and competing decisions for a day.
+  -- Separate namespaces avoid relying on a unique-index exception for replay.
+  PERFORM pg_advisory_xact_lock(hashtextextended('attendance-id:' || p_attendance::text,0));
+  PERFORM pg_advisory_xact_lock(hashtextextended('attendance-day:' || p_enrollment::text || ':' || p_date::text,0));
+  SELECT * INTO existing FROM daily_attendance WHERE id = p_attendance;
+  IF FOUND THEN
+    IF existing.recorded_by IS DISTINCT FROM actor_id
+      OR existing.enrollment_id IS DISTINCT FROM p_enrollment
+      OR existing.attendance_date IS DISTINCT FROM p_date
+      OR existing.state IS DISTINCT FROM p_state
+      OR existing.supersedes_id IS DISTINCT FROM p_prior
+    THEN
+      RAISE EXCEPTION 'attendance command payload conflict'
+        USING ERRCODE='unique_violation';
+    END IF;
+    IF (
+      SELECT coalesce(array_agg(pin.presence_id ORDER BY pin.presence_id), ARRAY[]::uuid[])
+      FROM daily_attendance_presence_pins pin
+      WHERE pin.attendance_id = p_attendance
+    ) IS DISTINCT FROM (
+      SELECT coalesce(array_agg(value ORDER BY value), ARRAY[]::uuid[])
+      FROM unnest(coalesce(p_presence, ARRAY[]::uuid[])) AS value
+    ) THEN
+      RAISE EXCEPTION 'attendance evidence payload conflict'
+        USING ERRCODE='unique_violation';
+    END IF;
+    RETURN existing.id;
+  END IF;
+
+  IF p_prior IS NULL AND EXISTS (
+    SELECT 1 FROM daily_attendance
+    WHERE enrollment_id = p_enrollment AND attendance_date = p_date AND is_current
+  ) THEN
+    RAISE EXCEPTION 'current attendance already exists' USING ERRCODE='check_violation';
+  END IF;
+  IF p_prior IS NOT NULL THEN
+    SELECT * INTO prior FROM daily_attendance
+    WHERE id = p_prior AND enrollment_id = p_enrollment AND attendance_date = p_date
+    FOR UPDATE;
+    IF prior.id IS NULL OR NOT prior.is_current THEN
+      RAISE EXCEPTION 'attendance correction source is unavailable'
+        USING ERRCODE='check_violation';
+    END IF;
+  END IF;
+  IF EXISTS (
+    SELECT 1
+    FROM unnest(coalesce(p_presence, ARRAY[]::uuid[])) AS requested(value)
+    WHERE NOT EXISTS (
+      SELECT 1 FROM physical_presence presence
+      WHERE presence.id = requested.value
+        AND presence.enrollment_id = p_enrollment
+        AND presence.person_id = enrollment.person_id
+        AND presence.arrived_at::date = p_date
+    )
+  ) THEN
+    RAISE EXCEPTION 'attendance presence evidence mismatch'
+      USING ERRCODE='check_violation';
+  END IF;
+
+  IF p_prior IS NOT NULL THEN
+    UPDATE daily_attendance SET is_current = false WHERE id = p_prior;
+  END IF;
+  INSERT INTO daily_attendance(
+    id, enrollment_id, attendance_date, state, recorded_by, supersedes_id, is_current
+  ) VALUES (
+    p_attendance, p_enrollment, p_date, p_state, actor_id, p_prior, true
+  );
+  INSERT INTO daily_attendance_presence_pins(
+    id, attendance_id, presence_id, enrollment_id, person_id
+  )
+  SELECT md5('attendance-pin:' || p_attendance::text || ':' || value::text)::uuid,
+    p_attendance, value, p_enrollment, enrollment.person_id
+  FROM unnest(coalesce(p_presence, ARRAY[]::uuid[])) AS value;
+  RETURN p_attendance;
+END
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.record_daily_attendance_decision(
+  uuid,text,uuid,uuid,date,text,uuid,uuid[]
+) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_daily_attendance_decision(
+  uuid,text,uuid,uuid,date,text,uuid,uuid[]
+) TO becomuna_app;
