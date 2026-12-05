@@ -9,7 +9,10 @@ import {
   type Principal,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
-import { bearerCredential, deterministicId } from '../../foundation/identity.js';
+import {
+  bearerCredential,
+  deterministicId,
+} from '../../foundation/identity.js';
 import {
   collectionSchemaOf,
   decodeCursor,
@@ -100,102 +103,151 @@ function receipt(rows: { id: string }[], groupId: string) {
 export function createStudyGroupService(database: Database) {
   return {
     list(credential: string, classId: string, page: Page) {
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        await assertClassContext(sql, principal, classId, false);
-        const limit = limitOf(page.limit);
-        const after = page.cursor ? decodeCursor(page.cursor) : null;
-        const result = await sql.query<GroupRow>(
-          'SELECT * FROM becomuna_auth.list_class_study_groups($1,$2,$3,$4,$5)',
-          [principal.sessionId, principal.digest, classId, limit + 1, after],
-        );
-        return pageOf(result.rows.map(project), limit, (row) => row.groupId);
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await assertClassContext(sql, principal, classId, false);
+          const limit = limitOf(page.limit);
+          const after = page.cursor ? decodeCursor(page.cursor) : null;
+          const result = await sql.query<GroupRow>(
+            'SELECT * FROM becomuna_auth.list_class_study_groups($1,$2,$3,$4,$5)',
+            [principal.sessionId, principal.digest, classId, limit + 1, after],
+          );
+          return pageOf(result.rows.map(project), limit, (row) => row.groupId);
+        },
+      );
     },
     create(credential: string, classId: string, body: Create) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        await assertClassContext(sql, principal, classId, true);
-        const parts = [principal.actorPersonId, classId, body.idempotencyKey];
-        const groupId = deterministicId(['study-group', ...parts]);
-        const eventId = deterministicId(['study-group-created', ...parts]);
-        const result = await sql.query<{ id: string }>(
-          'SELECT becomuna_auth.create_class_study_group($1,$2,$3,$4,$5,$6) AS id',
-          [principal.sessionId, principal.digest, classId, groupId, eventId, body.title],
-        );
-        return receipt(result.rows, groupId);
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await assertClassContext(sql, principal, classId, true);
+          const parts = [principal.actorPersonId, classId, body.idempotencyKey];
+          const groupId = deterministicId(['study-group', ...parts]);
+          const eventId = deterministicId(['study-group-created', ...parts]);
+          const result = await sql.query<{ id: string }>(
+            'SELECT becomuna_auth.create_class_study_group($1,$2,$3,$4,$5,$6) AS id',
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              groupId,
+              eventId,
+              body.title,
+            ],
+          );
+          return receipt(result.rows, groupId);
+        },
+      );
     },
     close(credential: string, classId: string, groupId: string, body: Close) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        await assertClassContext(sql, principal, classId, true);
-        const eventId = deterministicId([
-          'study-group-closed',
-          principal.actorPersonId,
-          classId,
-          groupId,
-          body.idempotencyKey,
-        ]);
-        const result = await sql.query<{ id: string }>(
-          'SELECT becomuna_auth.close_class_study_group($1,$2,$3,$4,$5,$6) AS id',
-          [principal.sessionId, principal.digest, classId, groupId, eventId, body.reason],
-        );
-        return receipt(result.rows, groupId);
-      });
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          await assertClassContext(sql, principal, classId, true);
+          const eventId = deterministicId([
+            'study-group-closed',
+            principal.actorPersonId,
+            classId,
+            groupId,
+            body.idempotencyKey,
+          ]);
+          const result = await sql.query<{ id: string }>(
+            'SELECT becomuna_auth.close_class_study_group($1,$2,$3,$4,$5,$6) AS id',
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              groupId,
+              eventId,
+              body.reason,
+            ],
+          );
+          return receipt(result.rows, groupId);
+        },
+      );
     },
   };
 }
 
-export function registerStudyGroupRoutes(app: FastifyInstance, database: Database): void {
+export function registerStudyGroupRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
   const service = createStudyGroupService(database);
-  app.get('/api/v1/classes/:classId/study-groups', {
-    schema: {
-      operationId: 'listClassStudyGroups',
-      tags: ['Learning'],
-      security: [{ bearerAuth: [] }],
-      params: classParams,
-      querystring: pageQuerySchema,
-      response: { 200: collectionSchemaOf(groupProjection), ...errors },
+  app.get(
+    '/api/v1/classes/:classId/study-groups',
+    {
+      schema: {
+        operationId: 'listClassStudyGroups',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: classParams,
+        querystring: pageQuerySchema,
+        response: { 200: collectionSchemaOf(groupProjection), ...errors },
+      },
     },
-  }, async (request) => service.list(
-    bearerCredential(request.headers.authorization),
-    (request.params as { classId: string }).classId,
-    request.query as Page,
-  ));
-  app.post('/api/v1/classes/:classId/study-groups', {
-    schema: {
-      operationId: 'createClassStudyGroup',
-      tags: ['Learning'],
-      security: [{ bearerAuth: [] }],
-      params: classParams,
-      body: recordSchemaOf({
-        title: { type: 'string', minLength: 1, maxLength: 160 },
-        idempotencyKey: idempotencyKeySchema,
-      }),
-      response: { 200: groupReceipt, ...errors },
+    async (request) =>
+      service.list(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as Page,
+      ),
+  );
+  app.post(
+    '/api/v1/classes/:classId/study-groups',
+    {
+      schema: {
+        operationId: 'createClassStudyGroup',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: classParams,
+        body: recordSchemaOf({
+          title: { type: 'string', minLength: 1, maxLength: 160 },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: groupReceipt, ...errors },
+      },
     },
-  }, async (request) => service.create(
-    bearerCredential(request.headers.authorization),
-    (request.params as { classId: string }).classId,
-    request.body as Create,
-  ));
-  app.post('/api/v1/classes/:classId/study-groups/:groupId/closure', {
-    schema: {
-      operationId: 'closeClassStudyGroup',
-      tags: ['Learning'],
-      security: [{ bearerAuth: [] }],
-      params: groupParams,
-      body: recordSchemaOf({
-        reason: { type: 'string', minLength: 1, maxLength: 1000 },
-        idempotencyKey: idempotencyKeySchema,
-      }),
-      response: { 200: groupReceipt, ...errors },
+    async (request) =>
+      service.create(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.body as Create,
+      ),
+  );
+  app.post(
+    '/api/v1/classes/:classId/study-groups/:groupId/closure',
+    {
+      schema: {
+        operationId: 'closeClassStudyGroup',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: groupParams,
+        body: recordSchemaOf({
+          reason: { type: 'string', minLength: 1, maxLength: 1000 },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: groupReceipt, ...errors },
+      },
     },
-  }, async (request) => {
-    const { classId, groupId } = request.params as { classId: string; groupId: string };
-    return service.close(
-      bearerCredential(request.headers.authorization),
-      classId,
-      groupId,
-      request.body as Close,
-    );
-  });
+    async (request) => {
+      const { classId, groupId } = request.params as {
+        classId: string;
+        groupId: string;
+      };
+      return service.close(
+        bearerCredential(request.headers.authorization),
+        classId,
+        groupId,
+        request.body as Close,
+      );
+    },
+  );
 }
