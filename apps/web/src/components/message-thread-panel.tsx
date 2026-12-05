@@ -62,10 +62,7 @@ export function MessageThreadPanel({
           ]}
           submitLabel="Post message"
           onSubmit={(values) =>
-            onPost(
-              formText(values['body']),
-              formText(values['idempotencyKey']),
-            )
+            onPost(formText(values['body']), formText(values['idempotencyKey']))
           }
           onSuccess={() => {
             setComposerRevision((revision) => revision + 1);
@@ -75,8 +72,8 @@ export function MessageThreadPanel({
       ) : null}
       {!complete ? (
         <WorkspaceNotice tone="info">
-          Only part of the discussion could be loaded. Earlier or later
-          messages may be missing.
+          Only part of the discussion could be loaded. Earlier or later messages
+          may be missing.
         </WorkspaceNotice>
       ) : ordered.length === 0 ? (
         <WorkspaceNotice tone="info">No messages yet.</WorkspaceNotice>
