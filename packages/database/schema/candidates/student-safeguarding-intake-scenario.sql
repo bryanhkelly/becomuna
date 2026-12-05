@@ -121,6 +121,8 @@ BEGIN
     PERFORM set_config('becomuna.actor_person_id',responder::text,true);
     SELECT count(*) INTO read_count FROM becomuna_auth.safeguarding_intake_queue((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,50,NULL) q WHERE q.report_id IN (v_report,parent_report,teacher_report,facilitator_report);
     IF read_count<>4 THEN RAISE EXCEPTION 'triage queue missing reports'; END IF;
+    UPDATE class_enrollments SET state='withdrawn',ends_at=now() WHERE id=class_enrollment;
+    UPDATE enrollments SET state='withdrawn',ends_at=now() WHERE id=en;
     PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
     PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
     IF NOT EXISTS(SELECT 1 FROM safeguarding_reports r JOIN safeguarding_cases c ON c.id=r.case_id JOIN safeguarding_events e ON e.case_id=c.id WHERE r.id=v_report AND c.id=v_case AND c.case_owner_id=responder AND c.state='triaged' AND e.id=v_event) THEN RAISE EXCEPTION 'triage linkage missing'; END IF;
@@ -152,7 +154,13 @@ BEGIN
     IF NOT EXISTS(SELECT 1 FROM safeguarding_cases c WHERE c.id=v_case AND c.state='closed') OR
       (SELECT count(*) FROM safeguarding_events e WHERE e.case_id=v_case AND e.id IN (review_event,resolution_event,closure_event))<>3
       THEN RAISE EXCEPTION 'case lifecycle evidence missing'; END IF;
+    IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_restricted_student_records(op,learner) r WHERE r.record_id=v_case) THEN RAISE EXCEPTION 'legacy owner read missing'; END IF;
     UPDATE safeguarding_case_access SET revoked_at=now() WHERE id=v_access;
+    IF EXISTS(SELECT 1 FROM becomuna_auth.my_restricted_student_records(op,learner) r WHERE r.record_id=v_case) THEN RAISE EXCEPTION 'legacy revoked owner read leaked'; END IF;
+    BEGIN
+      PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
+      RAISE EXCEPTION 'revoked triage replay accepted';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
     BEGIN
       PERFORM becomuna_auth.safeguarding_case_intake((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,50,NULL);
       RAISE EXCEPTION 'revoked case access accepted';
