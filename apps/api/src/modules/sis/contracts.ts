@@ -121,6 +121,24 @@ export const sisProjections = {
       supersedesId: nullableUuid,
     }),
   ),
+  reportCardPeriodPreview: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      learnerId: uuidSchema,
+      learnerName: text,
+      studentRecordId: nullableUuid,
+      outcomeId: nullableUuid,
+      priorGradeId: nullableUuid,
+      result: { type: 'object', additionalProperties: true, nullable: true },
+      state: { type: 'string', enum: ['student_record_missing', 'grade_not_finalized', 'published', 'correction_ready', 'ready'] },
+    }),
+  ),
+  reportCardPeriodPublication: recordSchemaOf({
+    published: {
+      type: 'array',
+      items: recordSchemaOf({ gradeId: uuidSchema, enrollmentId: uuidSchema }),
+    },
+  }),
   reportCardGrades: collectionSchemaOf(
     recordSchemaOf({
       id: uuidSchema,
