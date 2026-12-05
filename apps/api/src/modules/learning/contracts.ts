@@ -32,6 +32,26 @@ export const learningProjections = {
       approverId: nullableUuid,
     }),
   ),
+  deploymentAwardVersions: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      definitionId: uuidSchema,
+      title: text,
+      kind: awardKind,
+      revision: integer,
+      state: { type: 'string', enum: ['draft', 'published', 'retired'] },
+      authorId: uuidSchema,
+      approverId: nullableUuid,
+      requiredClassIds: { type: 'array', items: uuidSchema },
+      minimumVerifiedMinutes: nullableText,
+    }),
+  ),
+  deploymentAwardClasses: collectionSchemaOf(
+    recordSchemaOf({ id: uuidSchema, title: text }),
+  ),
+  deploymentAwardEligibleEnrollments: collectionSchemaOf(
+    recordSchemaOf({ id: uuidSchema, learnerId: uuidSchema, learnerName: text }),
+  ),
   awardEligibleOutcomes: collectionSchemaOf(
     recordSchemaOf({
       id: uuidSchema,
@@ -66,6 +86,9 @@ export const learningProjections = {
       issuerName: nullableText,
       classTitle: nullableText,
       recipientName: nullableText,
+      deploymentId: nullableUuid,
+      source: { type: 'string', enum: ['class_completion', 'program_completion', 'verified_activity_time'], nullable: true },
+      verifiedMinutes: nullableText,
       issuedAt: nullableInstant,
       expiresAt: nullableInstant,
       revokedAt: nullableInstant,
