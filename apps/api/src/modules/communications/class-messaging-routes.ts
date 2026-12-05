@@ -18,7 +18,6 @@ import {
 } from './class-messaging-service.js';
 
 const text = { type: 'string' } as const;
-const timestamp = { type: 'string', format: 'date-time' } as const;
 const boolean = { type: 'boolean' } as const;
 const classParams = recordSchemaOf({ classId: uuidSchema });
 const threadParams = recordSchemaOf({
