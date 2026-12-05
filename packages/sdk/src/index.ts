@@ -317,7 +317,8 @@ export async function loadPersonalCalendar(
     if (source === 'learning' || source === 'teaching') {
       for (const classId of classIds) {
         const schedule = await iterateCollection(async (cursor) => {
-          const result = await client.GET('/api/v1/classes/{classId}/schedule', {
+          const endpoint = '/api/v1/classes/{classId}/schedule';
+          const result = await client.GET(endpoint, {
             params: {
               header,
               path: { classId },
@@ -527,8 +528,10 @@ export async function loadClassroomConnect(
   };
 }
 
+type PairingOperation =
+  paths['/api/v1/class-runs/{runId}/device-connections']['post'];
 type PairingRequest =
-  paths['/api/v1/class-runs/{runId}/device-connections']['post']['requestBody']['content']['application/json'];
+  PairingOperation['requestBody']['content']['application/json'];
 
 /** Connect a device through the existing authorized pairing command. */
 export async function connectClassroomDevice(
@@ -540,16 +543,14 @@ export async function connectClassroomDevice(
   const token = options.accessToken?.();
   if (!token) throw new Error('Classroom unavailable');
   const client = createBecomunaClient({ ...options, accessToken: () => token });
-  const result = await client.POST(
-    '/api/v1/class-runs/{runId}/device-connections',
-    {
-      params: {
-        header: { 'x-becomuna-organization': organizationId },
-        path: { runId },
-      },
-      body,
+  const endpoint = '/api/v1/class-runs/{runId}/device-connections';
+  const result = await client.POST(endpoint, {
+    params: {
+      header: { 'x-becomuna-organization': organizationId },
+      path: { runId },
     },
-  );
+    body,
+  });
   if (!result.data) throw new Error('Device connection unavailable');
   if (options.accessToken?.() !== token) {
     throw new Error('Classroom workspace changed');
