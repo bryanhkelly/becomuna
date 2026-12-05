@@ -1494,6 +1494,53 @@ void test(
           records: [],
         });
 
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const students = await client.GET('/api/v1/academic-students', {
+          params: { query: { operationId: IDS.fieldsOperation } },
+        });
+        assert.equal(students.response.status, 200);
+        const studentProjection = students.data?.items.find(
+          (item) => item.id === studentRecordId,
+        );
+        assert.ok(studentProjection);
+        assert.equal(studentProjection.personId, IDS.milo);
+        assert.equal(studentProjection.studentNumber, 'FIELDS-2026-0001');
+
+        const attendanceRead = await client.GET('/api/v1/daily-attendance', {
+          params: { query: { operationId: IDS.fieldsOperation } },
+        });
+        assert.equal(attendanceRead.response.status, 200);
+        const currentAttendance = attendanceRead.data?.items.find(
+          (item) => item.enrollmentId === IDS.fieldsEnrollment && item.isCurrent,
+        );
+        assert.ok(currentAttendance);
+        assert.equal(currentAttendance.state, 'late');
+        assert.equal(currentAttendance.supersedesId, attendanceId);
+        assert.equal(currentAttendance.learnerId, IDS.milo);
+
+        const transcripts = await client.GET('/api/v1/academic-transcripts', {
+          params: { query: { operationId: IDS.fieldsOperation } },
+        });
+        assert.equal(transcripts.response.status, 200);
+        const correctedIssuanceId = field(
+          transcriptCorrection.data ?? {},
+          'issuanceId',
+        );
+        const issued = transcripts.data?.items.find(
+          (item) => item.id === correctedIssuanceId,
+        );
+        assert.ok(issued);
+        assert.equal(issued.studentRecordId, studentRecordId);
+        assert.equal(issued.learnerId, IDS.milo);
+        assert.equal(issued.supersedesId, issuanceId);
+        const persistedSnapshot = psql(
+          DATABASE,
+          `SELECT snapshot::text FROM academic_record_issuances
+             WHERE id='${correctedIssuanceId}'`,
+        ).trim();
+        assert.deepEqual(issued.snapshot, JSON.parse(persistedSnapshot));
+
         const formalRead = psql(
           DATABASE,
           `SELECT
