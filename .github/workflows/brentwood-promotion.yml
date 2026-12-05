@@ -30,19 +30,12 @@ jobs:
           npm run build -w @becomuna/sdk
           npm run typecheck -w @becomuna/web
           npm run build -w @becomuna/web
-          npx --no-install prettier --write $(git diff --name-only d4310d693316b58d921302d06e62c763ef1ebbe1 HEAD | grep -E '\.(tsx|css|mjs|json|md|yml)      - name: Commit verified artifact
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add apps/web/vendor package-lock.json apps/web/src scripts/check-brentwood.mjs scripts/promote-brentwood.mjs AGENTS.md .github/workflows/ci.yml .github/workflows/brentwood-promotion.yml package.json
-          git commit -m 'Promote verified Brentwood ff793e5 package'
-          git push origin HEAD:brentwood-zero-overrides
- | tr '\n' ' ') apps/web/src/app.tsx apps/web/src/pages/classroom-display-page.tsx scripts/check-brentwood.mjs scripts/promote-brentwood.mjs AGENTS.md .github/workflows/ci.yml package.json
+          npx --no-install prettier --write apps/web/src/app.css apps/web/src/styles.css apps/web/src/app.tsx apps/web/src/pages/classroom-display-page.tsx apps/web/src/pages/facilitator-session-page.tsx apps/web/src/components/operation-form.tsx scripts/check-brentwood.mjs scripts/promote-brentwood.mjs AGENTS.md .github/workflows/ci.yml package.json
           npm run brentwood:check
       - name: Commit verified artifact
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add apps/web/vendor package-lock.json
+          git add apps/web/vendor package-lock.json apps/web/src scripts/check-brentwood.mjs scripts/promote-brentwood.mjs AGENTS.md .github/workflows/ci.yml package.json
           git commit -m 'Promote verified Brentwood ff793e5 package'
           git push origin HEAD:brentwood-zero-overrides
