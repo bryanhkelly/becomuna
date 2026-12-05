@@ -49,7 +49,9 @@ void test('reporting governance routes require bearer authentication', async () 
         ...('payload' in entry ? { payload: entry.payload } : {}),
       });
       assert.equal(result.statusCode, 401, entry.suffix);
-      assert.equal(result.json().code, 'unauthenticated');
+      const response: unknown = result.json();
+      assert.ok(response && typeof response === 'object' && 'code' in response);
+      assert.equal(response.code, 'unauthenticated');
     }
   } finally {
     await app.close();
@@ -81,7 +83,9 @@ void test('reporting routes are registered in canonical OpenAPI', async () => {
   const app = await createApp(config);
   try {
     await app.ready();
-    const document = app.swagger();
+    const document = app.swagger() as {
+      paths?: Record<string, { get?: { security?: unknown }; post?: { security?: unknown } }>;
+    };
     const paths = document.paths ?? {};
     const operations = Object.entries(paths)
       .filter(([path]) => path.includes('/reporting/'))
