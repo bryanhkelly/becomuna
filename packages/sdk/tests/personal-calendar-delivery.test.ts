@@ -17,14 +17,17 @@ void test('personal calendar carries the Class delivery mode without meeting sec
         const path = new URL(request.url).pathname;
         paths.push(path);
         if (path === '/api/v1/learning-classes') {
-          return Promise.resolve(Response.json({
-            items: [{ id: classId }],
-            nextCursor: null,
-          }));
+          return Promise.resolve(
+            Response.json({
+              items: [{ id: classId }],
+              nextCursor: null,
+            }),
+          );
         }
         if (path === `/api/v1/classes/${classId}/schedule`) {
-          return Response.json({
-            items: [
+          return Promise.resolve(
+            Response.json({
+              items: [
               {
                 id: sessionId,
                 title: 'Learning workshop',
@@ -34,8 +37,9 @@ void test('personal calendar carries the Class delivery mode without meeting sec
                 endsAt: '2026-12-05T13:00:00.000Z',
               },
             ],
-            nextCursor: null,
-          });
+              nextCursor: null,
+            }),
+          );
         }
         return Promise.resolve(
           Response.json(
