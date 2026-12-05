@@ -121,6 +121,46 @@ async function assertWorkspace(page) {
 
 let browser;
 try {
+  const vite = fileURLToPath(
+    new URL('../node_modules/vite/bin/vite.js', import.meta.url),
+  );
+  const web = start(
+    [vite, 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'],
+    { ...process.env, VITE_API_BASE_URL: apiUrl },
+    'apps/web',
+  );
+  await ready(webUrl, web);
+  browser = await chromium.launch({ headless: true });
+
+  // Retain real production sign-in evidence even when backend readiness fails.
+  const anonymous = await browser.newContext();
+  try {
+    const page = await anonymous.newPage();
+    await page.goto(webUrl);
+    await page
+      .getByRole('heading', { name: 'Sign in to your workspace' })
+      .waitFor();
+    for (const width of [320, 390, 768, 1280, 1440]) {
+      await inspect(page, 'Native sign-in', width);
+      await page.screenshot({
+        path: evidence + '/sign-in-' + width + '.png',
+        fullPage: true,
+      });
+    }
+    await page
+      .getByRole('button', { name: 'Accept invitation', exact: true })
+      .click();
+    await page.getByLabel('Invitation code').waitFor();
+    await page.screenshot({
+      path: evidence + '/accept-invitation.png',
+      fullPage: true,
+    });
+    coverage.push({ persona: 'anonymous', destination: '/' });
+    process.stdout.write('Production sign-in layout checks passed.\n');
+  } finally {
+    await anonymous.close();
+  }
+
   fixture('scripts/bootstrap-synthetic-administrator.mjs');
   const api = start(
     ['apps/api/dist/index.js'],
@@ -148,17 +188,6 @@ try {
     ],
     { stdio: 'inherit' },
   );
-  const vite = fileURLToPath(
-    new URL('../node_modules/vite/bin/vite.js', import.meta.url),
-  );
-  const web = start(
-    [vite, 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'],
-    { ...process.env, VITE_API_BASE_URL: apiUrl },
-    'apps/web',
-  );
-  await ready(webUrl, web);
-  browser = await chromium.launch({ headless: true });
-
   const auth = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
@@ -168,14 +197,6 @@ try {
     await page
       .getByRole('heading', { name: 'Sign in to your workspace' })
       .waitFor();
-    for (const width of [320, 390, 768, 1280, 1440]) {
-      await inspect(page, 'Native sign-in', width);
-    }
-    await page
-      .getByRole('button', { name: 'Accept invitation', exact: true })
-      .click();
-    await page.getByLabel('Invitation code').waitFor();
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     const learner = syntheticNativePersonas[0];
     await page.getByLabel('Email').fill(syntheticNativeEmail(learner.personId));
     await page.getByLabel('Private access code').fill(accessCode);
