@@ -1,11 +1,15 @@
 import {
   Button,
+  Field,
+  Input,
   PageFrame,
   PageHeader,
+  Select,
+  Textarea,
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -42,6 +46,7 @@ function LearnerActivity({
   const { context } = useApiContext();
   const { headers } = useSession();
   const client = useMemo(() => createApi(context), [context]);
+  const answerId = useId();
   const [answer, setAnswer] = useState('');
   const [attempt, setAttempt] = useState<{
     responseId: string;
@@ -90,7 +95,7 @@ function LearnerActivity({
 
   return (
     <WorkspacePanel title={activity.title}>
-      <p style={{ whiteSpace: 'pre-wrap' }}>{activity.body}</p>
+      <p>{activity.body}</p>
       {activity.responseId || accepted ? (
         <WorkspaceNotice tone="success">Response recorded.</WorkspaceNotice>
       ) : activity.closedAt ? (
@@ -103,32 +108,33 @@ function LearnerActivity({
             void submit();
           }}
         >
-          {activity.options.length > 0 ? (
-            <fieldset disabled={Boolean(attempt) || !enabled}>
-              <legend>Choose one response</legend>
-              {activity.options.map((option) => (
-                <label key={option}>
-                  <input
-                    type="radio"
-                    name={activity.id}
-                    checked={answer === option}
-                    onChange={() => setAnswer(option)}
-                  />
-                  {option}
-                </label>
-              ))}
-            </fieldset>
-          ) : (
-            <label>
-              Your response
-              <textarea
+          <Field label="Your response" required>
+            {activity.options.length > 0 ? (
+              <Select
+                id={answerId}
+                value={answer}
+                required
+                disabled={Boolean(attempt) || !enabled || pending}
+                onChange={(event) => setAnswer(event.target.value)}
+              >
+                <option value="">Choose one response</option>
+                {activity.options.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </Select>
+            ) : (
+              <Textarea
+                id={answerId}
+                required
                 maxLength={4000}
                 value={answer}
-                readOnly={Boolean(attempt) || !enabled}
+                readOnly={Boolean(attempt) || !enabled || pending}
                 onChange={(event) => setAnswer(event.target.value)}
               />
-            </label>
-          )}
+            )}
+          </Field>
           <div>
             <Button
               type="submit"
@@ -150,6 +156,12 @@ function LearnerActivity({
 }
 
 export function ClassroomConnectPage() {
+  const { scopeKey } = useSession();
+  return <ClassroomConnect key={scopeKey} />;
+}
+
+function ClassroomConnect() {
+  const fieldId = useId();
   const { context } = useApiContext();
   const { headers } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -410,19 +422,19 @@ export function ClassroomConnectPage() {
               void connect();
             }}
           >
-            <label>
-              Classroom join code
-              <input
+            <Field label="Classroom join code">
+              <Input
+                id={fieldId + '-code'}
                 value={code}
                 autoComplete="off"
                 spellCheck={false}
                 disabled={pending}
                 onChange={(event) => setCode(event.target.value)}
               />
-            </label>
-            <label>
-              Device type
-              <select
+            </Field>
+            <Field label="Device type">
+              <Select
+                id={fieldId + '-mode'}
                 value={mode}
                 disabled={pending}
                 onChange={(event) =>
@@ -435,13 +447,13 @@ export function ClassroomConnectPage() {
               >
                 <option value="personal">My own device</option>
                 <option value="registered">Site-registered device</option>
-              </select>
-            </label>
+              </Select>
+            </Field>
             {mode === 'personal' ? (
               <>
-                <label>
-                  Learning location
-                  <select
+                <Field label="Learning location">
+                  <Select
+                    id={fieldId + '-site'}
                     value={selectedSite?.id ?? ''}
                     disabled={pending}
                     onChange={(event) => {
@@ -455,11 +467,11 @@ export function ClassroomConnectPage() {
                         {item.name}
                       </option>
                     ))}
-                  </select>
-                </label>
-                <label>
-                  Personal device
-                  <select
+                  </Select>
+                </Field>
+                <Field label="Personal device">
+                  <Select
+                    id={fieldId + '-category'}
                     value={selectedCategory ?? ''}
                     disabled={pending || !selectedSite}
                     onChange={(event) => setCategory(event.target.value)}
@@ -470,8 +482,8 @@ export function ClassroomConnectPage() {
                         {item}
                       </option>
                     ))}
-                  </select>
-                </label>
+                  </Select>
+                </Field>
                 {state && !sites?.length && (
                   <WorkspaceNotice tone="attention">
                     Personal devices are not authorized by the current room
@@ -480,16 +492,16 @@ export function ClassroomConnectPage() {
                 )}
               </>
             ) : (
-              <label>
-                Registered device ID
-                <input
+              <Field label="Registered device ID">
+                <Input
+                  id={fieldId + '-device'}
                   value={device}
                   autoComplete="off"
                   spellCheck={false}
                   disabled={pending}
                   onChange={(event) => setDevice(event.target.value)}
                 />
-              </label>
+              </Field>
             )}
             <div>
               <Button
