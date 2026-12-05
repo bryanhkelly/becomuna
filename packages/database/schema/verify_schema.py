@@ -89,6 +89,7 @@ PRIVATE_EVIDENCE = {
     "instruction_location_evidence",
 }
 EXPECTED_TRIGGERS = {
+    ("field_trip_participants", "field_trip_participants_pin_scope"),
     ("study_group_members", "study_group_members_pin_class"),
     ("study_group_attendance", "study_group_attendance_pin_group"),
     ("metric_definitions", "ws09a_freeze_metric_identity"),
@@ -558,6 +559,8 @@ WHERE extname = 'btree_gist';
                 expected_plain.append(signature(f"on {name} {candidate}"))
     # DB-01 measured composite calendar range and pagination index.
     expected_plain.append(signature("on calendar_events calendar_id starts_at id"))
+    # Forward 0039 owns the composite participant scope index.
+    expected_plain.append(signature("on field_trip_participants deployment_id operation_id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",
@@ -579,7 +582,7 @@ WHERE extname = 'btree_gist';
             raise SystemExit(f"unparsed index: {definition}")
         got_plain.append(signature(f"on {match.group(1)} {match.group(2)}"))
     if Counter(got_plain) != Counter(expected_plain):
-        raise SystemExit("ordinary indexes do not match index candidates")
+        raise SystemExit(f"ordinary index mismatch: missing={Counter(expected_plain)-Counter(got_plain)} extra={Counter(got_plain)-Counter(expected_plain)}")
 
     compare_check_expressions(database, model)
 
