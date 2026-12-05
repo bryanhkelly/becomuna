@@ -6,6 +6,7 @@ BEGIN;
 \ir study-group-membership-lifecycle.sql
 \ir study-group-guardian-consent.sql
 \ir study-group-collaboration.sql
+\ir study-group-creation-requests.sql
 
 CREATE TEMP TABLE sg_collaboration_fixture (
  kind text PRIMARY KEY, actor_id uuid, session_id uuid, digest text
@@ -203,5 +204,68 @@ DO $$ BEGIN
  OR NOT EXISTS(SELECT 1 FROM study_group_attendance WHERE id='d3000000-0000-4000-8000-000000000022' AND state='excused' AND revision=2)
  OR (SELECT count(*) FROM domain_events WHERE aggregate_type='study_group_attendance' AND aggregate_id='d3000000-0000-4000-8000-000000000022')<>2
  THEN RAISE EXCEPTION 'collaboration persistence failed'; END IF;
+END $$;
+-- Learner-created proposals use the native group and invitation lifecycle.
+SET LOCAL ROLE becomuna_app;
+DO $$
+DECLARE f record;
+ cls uuid:='d3000000-0000-4000-8000-000000000002';
+ adult_e uuid:='d3000000-0000-4000-8000-00000000000c';
+ req uuid:='d3000000-0000-4000-8000-000000000030';
+ req_event uuid:='d3000000-0000-4000-8000-000000000031';
+ grp uuid:='d3000000-0000-4000-8000-000000000032';
+ member uuid:='d3000000-0000-4000-8000-000000000033';
+ decision_event uuid:='d3000000-0000-4000-8000-000000000034';
+ create_event uuid:='d3000000-0000-4000-8000-000000000035';
+ invite_event uuid:='d3000000-0000-4000-8000-000000000036';
+ setting_event uuid:='d3000000-0000-4000-8000-000000000037';
+BEGIN
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ PERFORM becomuna_auth.request_study_group_creation(f.session_id,f.digest,cls,adult_e,req,req_event,'Peer practice','Work on examples together','peer_learning',1);
+ PERFORM becomuna_auth.request_study_group_creation(f.session_id,f.digest,cls,adult_e,req,req_event,'Peer practice','Work on examples together','peer_learning',1);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_creation_requests(f.session_id,f.digest,cls)
+  WHERE request_id=req AND state='requested' AND group_id IS NULL) THEN RAISE EXCEPTION 'proposal missing'; END IF;
+ BEGIN
+  PERFORM becomuna_auth.decide_study_group_creation(f.session_id,f.digest,cls,req,decision_event,'approve','Unauthorized',grp,create_event,member,invite_event);
+  RAISE EXCEPTION 'learner self-approved group';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_creation_requests(f.session_id,f.digest,cls) WHERE request_id=req)
+ THEN RAISE EXCEPTION 'peer proposal leaked'; END IF;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ PERFORM becomuna_auth.decide_study_group_creation(f.session_id,f.digest,cls,req,decision_event,'approve','Approved for practice',grp,create_event,member,invite_event);
+ PERFORM becomuna_auth.decide_study_group_creation(f.session_id,f.digest,cls,req,decision_event,'approve','Approved for practice',grp,create_event,member,invite_event);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.get_study_group_detail(f.session_id,f.digest,cls,grp)
+  WHERE group_kind='peer_learning' AND capacity=1 AND active_members=0)
+ THEN RAISE EXCEPTION 'approved group settings not retained'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_study_group_calendars(f.session_id,f.digest,cls)
+  WHERE calendar_id='d3000000-0000-4000-8000-000000000007') THEN RAISE EXCEPTION 'group calendar unavailable'; END IF;
+ PERFORM becomuna_auth.update_study_group_settings(f.session_id,f.digest,cls,grp,setting_event,1,'Peer practice revised','Updated examples','peer_learning',2);
+ PERFORM becomuna_auth.update_study_group_settings(f.session_id,f.digest,cls,grp,setting_event,1,'Peer practice revised','Updated examples','peer_learning',2);
+ BEGIN
+  PERFORM becomuna_auth.update_study_group_settings(f.session_id,f.digest,cls,grp,gen_random_uuid(),1,'Stale','Stale','study_circle',3);
+  RAISE EXCEPTION 'stale group settings accepted';
+ EXCEPTION WHEN serialization_failure THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_my_study_group_invitations(f.session_id,f.digest,cls)
+  WHERE group_id=grp AND member_id=member) THEN RAISE EXCEPTION 'proposal invitation missing'; END IF;
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_class_study_groups(f.session_id,f.digest,cls) WHERE group_id=grp)
+ THEN RAISE EXCEPTION 'approval auto-enrolled learner'; END IF;
+ PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,adult_e,member,gen_random_uuid(),'accept');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.get_study_group_detail(f.session_id,f.digest,cls,grp)
+  WHERE settings_revision=2 AND active_members=1 AND capacity=2 AND title='Peer practice revised')
+ THEN RAISE EXCEPTION 'accepted learner group unavailable'; END IF;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM study_group_creation_requests WHERE id='d3000000-0000-4000-8000-000000000030'
+  AND state='approved' AND group_id='d3000000-0000-4000-8000-000000000032')
+ OR (SELECT count(*) FROM domain_events WHERE id='d3000000-0000-4000-8000-000000000034')<>1
+ OR NOT EXISTS(SELECT 1 FROM study_group_members WHERE id='d3000000-0000-4000-8000-000000000033' AND state='active')
+ THEN RAISE EXCEPTION 'proposal persisted evidence missing'; END IF;
 END $$;
 ROLLBACK;
