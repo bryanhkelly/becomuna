@@ -48,6 +48,112 @@ export function registerLearningRoutes(
     properties: { issuanceId: uuidSchema },
   } as const;
 
+  app.get(
+    '/api/v1/classes/:classId/credential-versions',
+    {
+      schema: {
+        operationId: 'listClassAwardVersions',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardClassParams,
+        querystring: {
+          ...pageQuerySchema,
+          required: ['permission'],
+          properties: {
+            ...pageQuerySchema.properties,
+            permission: {
+              type: 'string',
+              enum: [
+                'author_learning_credential',
+                'approve_learning_credential',
+                'issue_learning_credential',
+                'revoke_learning_credential',
+              ],
+            },
+          },
+        },
+        response: { 200: learningProjections.awardVersions, ...awardErrors },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.awardVersions(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.query as {
+          permission:
+            | 'author_learning_credential'
+            | 'approve_learning_credential'
+            | 'issue_learning_credential'
+            | 'revoke_learning_credential';
+          limit?: number;
+          cursor?: string;
+        },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/credential-eligible-outcomes',
+    {
+      schema: {
+        operationId: 'listClassAwardEligibleOutcomes',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardClassParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: learningProjections.awardEligibleOutcomes,
+          ...awardErrors,
+        },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.awardEligibleOutcomes(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/classes/:classId/credential-issuances',
+    {
+      schema: {
+        operationId: 'listClassAwardIssuances',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardClassParams,
+        querystring: {
+          ...pageQuerySchema,
+          required: ['permission'],
+          properties: {
+            ...pageQuerySchema.properties,
+            permission: {
+              type: 'string',
+              enum: ['issue_learning_credential', 'revoke_learning_credential'],
+            },
+          },
+        },
+        response: { 200: learningProjections.awardIssuances, ...awardErrors },
+      },
+    },
+    async (request) => {
+      const { classId } = request.params as { classId: string };
+      return service.awardIssuances(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.query as {
+          permission: 'issue_learning_credential' | 'revoke_learning_credential';
+          limit?: number;
+          cursor?: string;
+        },
+      );
+    },
+  );
+
   app.post(
     '/api/v1/classes/:classId/credential-versions',
     {
