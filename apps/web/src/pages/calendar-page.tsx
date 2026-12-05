@@ -275,7 +275,11 @@ export function CalendarEventPage() {
               {event.source === 'learning' ||
               event.source === 'teaching' ||
               event.source === 'facilitation' ? (
-                <MeetingLaunchButton key={event.id} occurrenceId={event.id} />
+                <MeetingLaunchButton
+                  key={event.id}
+                  occurrenceId={event.id}
+                  schedule={event}
+                />
               ) : null}
             </section>
           ) : null}

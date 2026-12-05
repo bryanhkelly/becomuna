@@ -1,5 +1,6 @@
 import { Button, WorkspaceNotice } from '@becomuna/brentwood';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { meetingAvailability, type MeetingSchedule } from '../lib/meeting-availability.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { safeMeetingUrl } from '../lib/meeting-navigation.js';
@@ -7,20 +8,30 @@ import { useSession } from '../lib/session.js';
 
 export function MeetingLaunchButton({
   occurrenceId,
+  schedule,
 }: {
   occurrenceId: string;
+  schedule?: MeetingSchedule;
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [pending, setPending] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const availability = schedule ? meetingAvailability(schedule, now) : null;
   const [error, setError] = useState<string>();
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
     return () => active.current?.abort();
   }, [occurrenceId, scopeKey]);
+  useEffect(() => {
+    if (!schedule) return;
+    const interval = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(interval);
+  }, [schedule]);
 
   async function join() {
+    if (availability && !availability.canJoin) return;
     if (active.current && !active.current.signal.aborted) return;
     const tab = window.open('about:blank', '_blank');
     if (!tab) {
@@ -50,7 +61,7 @@ export function MeetingLaunchButton({
       if (result.occurrenceId !== occurrenceId) {
         throw new Error('The meeting could not be verified for this session.');
       }
-      tab.location.replace(safeMeetingUrl(result.url));
+      tab.location.replace(safeMeetingUrl(result.url, result.provider));
     } catch {
       tab.close();
       if (!controller.signal.aborted) {
@@ -66,6 +77,7 @@ export function MeetingLaunchButton({
     }
   }
 
+  if (availability?.status === 'not_online') return null;
   return (
     <div className="page-stack">
       <div className="action-row">
@@ -73,12 +85,17 @@ export function MeetingLaunchButton({
           type="button"
           variant="outline"
           loading={pending}
-          disabled={pending}
+          disabled={pending || (availability !== null && !availability.canJoin)}
           onClick={() => void join()}
         >
           Join online meeting
         </Button>
       </div>
+      {availability?.message ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {availability.message}
+        </p>
+      ) : null}
       {error ? (
         <WorkspaceNotice tone="danger" announcement="assertive">
           {error}

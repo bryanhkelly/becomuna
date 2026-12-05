@@ -17,3 +17,18 @@ void test('meeting launch rejects insecure or credential-bearing URLs', () => {
     assert.throws(() => safeMeetingUrl(value));
   }
 });
+
+void test('meeting navigation permits only recognized conferencing hosts', () => {
+  assert.equal(
+    safeMeetingUrl('https://teams.microsoft.com/l/meetup-join/abc/0?context=secret', 'teams'),
+    'https://teams.microsoft.com/l/meetup-join/abc/0?context=secret',
+  );
+  assert.equal(safeMeetingUrl('https://church.zoom.us/j/123', 'zoom'), 'https://church.zoom.us/j/123');
+  for (const value of [
+    'https://zoom.us.evil.example/j/123',
+    'https://example.com/something',
+  ]) {
+    assert.throws(() => safeMeetingUrl(value));
+  }
+  assert.throws(() => safeMeetingUrl('https://zoom.us/j/123', 'teams'));
+});

@@ -545,7 +545,7 @@ export function StaffClassWorkspacePage() {
                   {item.actualEnd ? (
                     <small>Actual end {dateTime(item.actualEnd)}</small>
                   ) : null}
-                  <MeetingLaunchButton occurrenceId={item.id} />
+                  <MeetingLaunchButton occurrenceId={item.id} schedule={item} />
                 </li>
               ))}
             </ul>

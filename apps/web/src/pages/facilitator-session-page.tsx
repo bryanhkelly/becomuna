@@ -359,7 +359,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               local display, not synchronized playback or a device-status
               monitor.
             </WorkspaceNotice>
-            <MeetingLaunchButton occurrenceId={occurrenceId} />
+            <MeetingLaunchButton occurrenceId={occurrenceId} schedule={session} />
             <RecordFacts
               columns={3}
               items={[
