@@ -5,6 +5,8 @@ import {
   PageHeader,
   QueryState,
   WorkspaceNotice,
+  Select,
+  Field,
 } from '@becomuna/brentwood';
 import {
   loadPersonalCalendar,
@@ -130,9 +132,8 @@ export function CalendarPage() {
               All events
             </Button>
           </div>
-          <label>
-            Event type
-            <select
+          <Field label="Event type">
+            <Select
               value={source}
               onChange={(event) => {
                 const next = event.target.value;
@@ -153,8 +154,8 @@ export function CalendarPage() {
               <option value="conference">Conferences</option>
               <option value="supervision">Supervision</option>
               <option value="facilitation">Facilitation</option>
-            </select>
-          </label>
+            </Select>
+          </Field>
           {calendar.data && !calendar.data.complete ? (
             <WorkspaceNotice tone="attention">
               This calendar read is incomplete. Additional events may exist.

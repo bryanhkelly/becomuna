@@ -6,6 +6,10 @@ import {
   QueryState,
   WorkspaceNotice,
   WorkspacePanel,
+  Checkbox,
+  Input,
+  Select,
+  Textarea,
 } from '@becomuna/brentwood';
 import {
   decodeUuidPathParam,
@@ -44,14 +48,14 @@ function SurveyField({
         {field.required ? ' (required)' : ''}
       </legend>
       {field.kind === 'text' ? (
-        <textarea
+        <Textarea
           aria-label={field.prompt}
           maxLength={4000}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value || undefined)}
         />
       ) : field.kind === 'number' || field.kind === 'rating' ? (
-        <input
+        <Input
           aria-label={field.prompt}
           type="number"
           min={field.min}
@@ -67,7 +71,7 @@ function SurveyField({
           }
         />
       ) : field.kind === 'boolean' ? (
-        <select
+        <Select
           aria-label={field.prompt}
           value={typeof value === 'boolean' ? String(value) : ''}
           onChange={(event) =>
@@ -81,9 +85,9 @@ function SurveyField({
           <option value="">Select an answer</option>
           <option value="true">Yes</option>
           <option value="false">No</option>
-        </select>
+        </Select>
       ) : field.kind === 'single_choice' ? (
-        <select
+        <Select
           aria-label={field.prompt}
           value={typeof value === 'string' ? value : ''}
           onChange={(event) => onChange(event.target.value || undefined)}
@@ -94,15 +98,14 @@ function SurveyField({
               {option}
             </option>
           ))}
-        </select>
+        </Select>
       ) : (
         <div className="page-stack">
           {field.options?.map((option) => {
             const selected = Array.isArray(value) ? value : [];
             return (
               <label key={option}>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={selected.includes(option)}
                   onChange={(event) => {
                     const next = event.target.checked

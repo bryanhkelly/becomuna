@@ -7,6 +7,8 @@ import {
   QueryState,
   WorkspaceNotice,
   WorkspacePanel,
+  Input,
+  Field,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -97,14 +99,13 @@ function ScoringItem({
       >
         <pre className="prompt-block">{jsonOf(scoringKey)}</pre>
       </WorkspacePanel>
-      <label>
-        Awarded points
-        <input
+      <Field label="Awarded points">
+        <Input
           inputMode="decimal"
           value={points}
           onChange={(event) => setPoints(event.target.value)}
         />
-      </label>
+      </Field>
       <Button
         type="button"
         onClick={() => void score()}

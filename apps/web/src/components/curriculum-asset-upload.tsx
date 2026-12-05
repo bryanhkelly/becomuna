@@ -1,4 +1,8 @@
-import { Button, WorkspaceNotice } from '@becomuna/brentwood';
+import {
+  Button,
+  WorkspaceNotice,
+  FileSelectionField,
+} from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
 import { apiHeaders, createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -109,20 +113,18 @@ export function CurriculumAssetUpload({
 
   return (
     <div className="record-stack">
-      <label>
-        Curriculum file
-        <input
-          type="file"
-          disabled={pending}
-          onChange={(event) => {
-            setFile(event.target.files?.[0]);
-            command.current = '';
-            setAssetId('');
-            setError('');
-            setStatus('');
-          }}
-        />
-      </label>
+      <FileSelectionField
+        label="Curriculum file"
+        file={file ?? null}
+        disabled={pending}
+        onChange={(selected) => {
+          setFile(selected ?? undefined);
+          command.current = '';
+          setAssetId('');
+          setError('');
+          setStatus('');
+        }}
+      />
       <Button
         type="button"
         disabled={!file || !context.operationId || pending || Boolean(assetId)}

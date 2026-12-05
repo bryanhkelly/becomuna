@@ -5,6 +5,8 @@ import {
   PageHeader,
   QueryState,
   WorkspaceNotice,
+  Select,
+  Field,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
@@ -99,9 +101,8 @@ function PersonalCalendarAgenda() {
           Refresh
         </Button>
       </div>
-      <label>
-        Activity type
-        <select
+      <Field label="Activity type">
+        <Select
           value={source}
           onChange={(event) => {
             const value = event.target.value;
@@ -113,8 +114,8 @@ function PersonalCalendarAgenda() {
           <option value="all">All activities</option>
           <option value="learning">Class sessions</option>
           <option value="event">Community events</option>
-        </select>
-      </label>
+        </Select>
+      </Field>
       {calendar.data && !calendar.data.complete ? (
         <WorkspaceNotice tone="attention">
           This calendar range is incomplete. Additional activities may exist.

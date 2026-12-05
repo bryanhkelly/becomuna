@@ -9,6 +9,9 @@ import {
   RecordFacts,
   WorkspaceNotice,
   WorkspacePanel,
+  Input,
+  Textarea,
+  Field,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -146,36 +149,32 @@ function AssignmentAuthoringPanel({
       description="Create, revise, and explicitly publish one exact assignment revision. Files remain available only through the canonical upload lifecycle."
     >
       <div className="form-stack">
-        <label>
-          Title
-          <input
+        <Field label="Title">
+          <Input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
-        </label>
-        <label>
-          Instructions
-          <textarea
+        </Field>
+        <Field label="Instructions">
+          <Textarea
             value={instructions}
             onChange={(event) => setInstructions(event.target.value)}
           />
-        </label>
-        <label>
-          Due date and time
-          <input
+        </Field>
+        <Field label="Due date and time">
+          <Input
             type="datetime-local"
             value={dueAt}
             onChange={(event) => setDueAt(event.target.value)}
           />
-        </label>
-        <label>
-          Maximum points
-          <input
+        </Field>
+        <Field label="Maximum points">
+          <Input
             inputMode="decimal"
             value={maxPoints}
             onChange={(event) => setMaxPoints(event.target.value)}
           />
-        </label>
+        </Field>
         <div className="action-row">
           <Button
             type="button"
@@ -299,21 +298,19 @@ function SubmissionReviewItem({
         {revision}
       </small>
       <div className="review-form">
-        <label>
-          Points
-          <input
+        <Field label="Points">
+          <Input
             inputMode="decimal"
             value={nextPoints}
             onChange={(event) => setNextPoints(event.target.value)}
           />
-        </label>
-        <label>
-          Feedback
-          <textarea
+        </Field>
+        <Field label="Feedback">
+          <Textarea
             value={feedback}
             onChange={(event) => setFeedback(event.target.value)}
           />
-        </label>
+        </Field>
       </div>
       <div className="action-row">
         <Button
