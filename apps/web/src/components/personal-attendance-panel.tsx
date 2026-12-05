@@ -10,6 +10,7 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
+import { PersonalAdvanceAttendance } from './advance-attendance-panel.js';
 import { OperationForm, formText } from './operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -197,6 +198,7 @@ function PersonalHistory({
     !excuses.error;
   return (
     <div className="page-stack">
+      <PersonalAdvanceAttendance learnerId={learnerId} canSubmit={canSubmit} />
       <WorkspacePanel title="Current official attendance">
         <QueryState
           loading={records.loading ? 'Loading attendance.' : undefined}
