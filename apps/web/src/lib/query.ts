@@ -90,7 +90,12 @@ export function useSdkQuery<T>(
         ) {
           return;
         }
-        setState({ key: stateKey, data: next, error: undefined, loading: false });
+        setState({
+          key: stateKey,
+          data: next,
+          error: undefined,
+          loading: false,
+        });
       })
       .catch((nextError: unknown) => {
         if (
