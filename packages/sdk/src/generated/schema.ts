@@ -42229,7 +42229,6 @@ export interface operations {
             query: {
                 limit?: number;
                 cursor?: string;
-                /** @enum {string} */
                 direction: "issued" | "received";
             };
             header?: {
