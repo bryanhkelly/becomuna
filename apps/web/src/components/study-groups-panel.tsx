@@ -287,7 +287,9 @@ export function StudyGroupsPanel({
                             enrollmentId: invite.enrollmentId,
                             memberId: invite.memberId,
                             action:
-                              values['action'] === 'accept' ? 'accept' : 'decline',
+                              values['action'] === 'accept'
+                                ? 'accept'
+                                : 'decline',
                             idempotencyKey: formText(values['idempotencyKey']),
                           },
                         },
@@ -813,7 +815,9 @@ function GroupWorkspace({
                               action,
                               expectedHead: item.headEventId,
                               reason: formText(values['reason']),
-                              idempotencyKey: formText(values['idempotencyKey']),
+                              idempotencyKey: formText(
+                                values['idempotencyKey'],
+                              ),
                               ...(action === 'reschedule'
                                 ? {
                                     startsAt: iso(values['start']),
@@ -909,7 +913,9 @@ function GroupWorkspace({
                             },
                             body: {
                               reason: formText(values['reason']),
-                              idempotencyKey: formText(values['idempotencyKey']),
+                              idempotencyKey: formText(
+                                values['idempotencyKey'],
+                              ),
                             },
                           },
                         ),

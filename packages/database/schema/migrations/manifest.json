@@ -528,6 +528,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0053-reporting-runtime and recorded its artifact checksum",
       "skippedMessage": "skipped 0053-reporting-runtime; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0054-native-access",
+      "sql": "0054-native-access.sql",
+      "modelSha256": "11f10dffc0ac7cbd87f2081b11060e2d38f78d92429639ca0843847cae301290",
+      "schemaSha256": "743b4bd49edef0e1378eebcf0e2b45962244b824fa44bf4093d30e7e7a2ff34b",
+      "artifact": "../forward/0054-native-access.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0054-native-access and recorded its artifact checksum",
+      "skippedMessage": "skipped 0054-native-access; recorded checksum matches the forward artifact"
     }
   ]
 }
