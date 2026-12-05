@@ -6,6 +6,10 @@ DECLARE
   pr uuid:=gen_random_uuid(); pv uuid:=gen_random_uuid(); off uuid:=gen_random_uuid(); ov uuid:=gen_random_uuid();
   dep uuid:=gen_random_uuid(); cl uuid:=gen_random_uuid(); en uuid:=gen_random_uuid();
   learner uuid:=gen_random_uuid(); guardian uuid:=gen_random_uuid(); teacher uuid:=gen_random_uuid(); responder uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
+  facilitator uuid:=gen_random_uuid(); site_a uuid:=gen_random_uuid(); site_b uuid:=gen_random_uuid();
+  room_a uuid:=gen_random_uuid(); calendar_key uuid:=gen_random_uuid(); occurrence_id uuid:=gen_random_uuid(); event_key uuid:=gen_random_uuid();
+  site_ref uuid:=gen_random_uuid(); other_site_ref uuid:=gen_random_uuid(); facilitator_role uuid; facilitator_assignment uuid:=gen_random_uuid();
+  facilitator_report uuid:=gen_random_uuid(); class_enrollment uuid:=gen_random_uuid();
   person uuid; acct uuid; gr uuid; sid uuid; sessions jsonb:='{}';
   v_report uuid:=gen_random_uuid(); parent_report uuid:=gen_random_uuid(); teacher_report uuid:=gen_random_uuid();
   v_case uuid:=gen_random_uuid(); v_access uuid:=gen_random_uuid(); v_event uuid:=gen_random_uuid();
@@ -16,7 +20,7 @@ BEGIN
   BEGIN
     SELECT o.id,o.operator_id INTO STRICT op,org FROM operations o WHERE o.status='active' ORDER BY o.id LIMIT 1;
     SELECT e.id INTO STRICT scope_ref FROM entity_refs e WHERE e.operation_id=op AND e.kind='operation' LIMIT 1;
-    FOR person IN SELECT unnest(ARRAY[learner,guardian,teacher,responder,outsider]) LOOP
+    FOR person IN SELECT unnest(ARRAY[learner,guardian,teacher,responder,outsider,facilitator]) LOOP
       acct:=gen_random_uuid(); gr:=gen_random_uuid(); sid:=gen_random_uuid();
       INSERT INTO persons(id,given_name,family_name,status) VALUES(person,'Synthetic','Care fixture','active');
       INSERT INTO accounts(id,status) VALUES(acct,'active');
@@ -36,7 +40,7 @@ BEGIN
     INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at) VALUES(cl,dep,'Synthetic care class','active','online_live',at_time);
     INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at) VALUES(en,learner,dep,'active',at_time);
     INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
-      VALUES(gen_random_uuid(),cl,en,learner,'active','noncredit',at_time,dep,op);
+      VALUES(class_enrollment,cl,en,learner,'active','noncredit',at_time,dep,op);
     INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
       VALUES(gen_random_uuid(),guardian,learner,'{"support":true}',responder,at_time);
     SELECT id INTO STRICT teacher_role FROM roles WHERE code='teacher';
@@ -46,6 +50,26 @@ BEGIN
     INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
       VALUES(gen_random_uuid(),teacher,teacher_role,scope_ref,at_time),(gen_random_uuid(),responder,responder_role,scope_ref,at_time);
     INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from) VALUES(gen_random_uuid(),cl,teacher,'teacher',at_time);
+
+    INSERT INTO sites(id,name,kind,timezone,status,owner_id)
+      VALUES(site_a,'Synthetic care site A','physical','UTC','active',org),
+            (site_b,'Synthetic care site B','physical','UTC','active',org);
+    INSERT INTO operation_sites(id,operation_id,site_id,valid_from)
+      VALUES(gen_random_uuid(),op,site_a,at_time),(gen_random_uuid(),op,site_b,at_time);
+    INSERT INTO entity_refs(id,site_id,kind) VALUES(site_ref,site_a,'site'),(other_site_ref,site_b,'site');
+    INSERT INTO spaces(id,site_id,name,kind,status) VALUES(room_a,site_a,'Synthetic care room','classroom','active');
+    INSERT INTO calendars(id,operation_id,name,timezone) VALUES(calendar_key,op,'Synthetic care calendar','UTC');
+    INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+      VALUES(event_key,calendar_key,'Synthetic care occurrence','instruction',at_time,now()+interval '1 hour','scheduled');
+    INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+      VALUES(occurrence_id,cl,'online_live',event_key,'scheduled');
+    INSERT INTO resource_reservations(id,event_id,space_id,starts_at,ends_at,state)
+      VALUES(gen_random_uuid(),event_key,room_a,at_time,now()+interval '1 hour','confirmed');
+    INSERT INTO session_staff(id,session_id,person_id,role) VALUES(gen_random_uuid(),occurrence_id,facilitator,'facilitator');
+    INSERT INTO session_participants(id,session_id,class_enrollment_id) VALUES(gen_random_uuid(),occurrence_id,class_enrollment);
+    SELECT id INTO STRICT facilitator_role FROM roles WHERE code='room_facilitator';
+    INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+      VALUES(facilitator_assignment,facilitator,facilitator_role,site_ref,at_time);
 
     PERFORM set_config('becomuna.actor_person_id',learner::text,true);
     PERFORM set_config('becomuna.workspace_organization_id',org::text,true);
@@ -80,10 +104,22 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN NULL; END;
     PERFORM set_config('becomuna.actor_person_id',teacher::text,true);
     PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>teacher::text)::uuid,'synthetic-care-'||teacher,teacher_report,op,learner,'class',cl,NULL,at_time,'bullying','observed','Synthetic teacher concern','Separated learners');
-    IF EXISTS(SELECT 1 FROM safeguarding_case_access a WHERE a.person_id IN (learner,guardian,teacher)) THEN RAISE EXCEPTION 'reporter acquired case access'; END IF;
+    PERFORM set_config('becomuna.actor_person_id',facilitator::text,true);
+    PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>facilitator::text)::uuid,'synthetic-care-'||facilitator,facilitator_report,op,learner,'session',occurrence_id,site_a,at_time,'bullying','observed','Synthetic room concern','Contacted staff');
+    BEGIN
+      PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>facilitator::text)::uuid,'synthetic-care-'||facilitator,gen_random_uuid(),op,learner,'session',occurrence_id,site_b,at_time,'bullying','observed','Synthetic','No action');
+      RAISE EXCEPTION 'wrong site accepted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    UPDATE role_assignments SET scope_id=other_site_ref WHERE id=facilitator_assignment;
+    BEGIN
+      PERFORM becomuna_auth.submit_safeguarding_observation((sessions->>facilitator::text)::uuid,'synthetic-care-'||facilitator,gen_random_uuid(),op,learner,'session',occurrence_id,NULL,at_time,'bullying','observed','Synthetic','No action');
+      RAISE EXCEPTION 'other site role accepted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    IF NOT EXISTS(SELECT 1 FROM safeguarding_reports sr WHERE sr.id=facilitator_report AND sr.report->>'siteId'=site_a::text) THEN RAISE EXCEPTION 'site not derived'; END IF;
+    IF EXISTS(SELECT 1 FROM safeguarding_case_access a WHERE a.person_id IN (learner,guardian,teacher,facilitator)) THEN RAISE EXCEPTION 'reporter acquired case access'; END IF;
     PERFORM set_config('becomuna.actor_person_id',responder::text,true);
-    SELECT count(*) INTO read_count FROM becomuna_auth.safeguarding_intake_queue((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,50,NULL) q WHERE q.report_id IN (v_report,parent_report,teacher_report);
-    IF read_count<>3 THEN RAISE EXCEPTION 'triage queue missing reports'; END IF;
+    SELECT count(*) INTO read_count FROM becomuna_auth.safeguarding_intake_queue((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,50,NULL) q WHERE q.report_id IN (v_report,parent_report,teacher_report,facilitator_report);
+    IF read_count<>4 THEN RAISE EXCEPTION 'triage queue missing reports'; END IF;
     PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
     PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
     IF NOT EXISTS(SELECT 1 FROM safeguarding_reports r JOIN safeguarding_cases c ON c.id=r.case_id JOIN safeguarding_events e ON e.case_id=c.id WHERE r.id=v_report AND c.id=v_case AND c.case_owner_id=responder AND c.state='triaged' AND e.id=v_event) THEN RAISE EXCEPTION 'triage linkage missing'; END IF;
