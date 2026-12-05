@@ -180,7 +180,9 @@ export function TeachingDashboardPage({
       <ReportingLinks
         reportKeys={[
           'teaching-assignments',
+          'instructor-review',
           'facilitated-sessions',
+          'facilitator-period',
           'supervision-duties',
         ]}
       />
