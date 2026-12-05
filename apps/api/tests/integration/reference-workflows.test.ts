@@ -9,6 +9,7 @@ import {
   becomunaError,
   createBecomunaClient,
   credentialStore,
+  exportClassCalendar,
   iterateCollection,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
@@ -232,6 +233,13 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
+      {
+        resourceAccessKeys: {
+          keyId: 'fixture-key',
+          encryptionKey: Buffer.alloc(32, 1),
+          fingerprintKey: Buffer.alloc(32, 2),
+        },
+      },
     );
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
@@ -408,6 +416,26 @@ void test(
           },
         );
         assert.equal(otherClass.response.status, 404);
+
+        const calendarOptions = {
+          baseUrl: `http://127.0.0.1:${apiPort}`,
+          accessToken: credentials.accessToken,
+        };
+        const calendar = await exportClassCalendar(calendarOptions, {
+          classId: IDS.writing,
+        });
+        assert.equal(calendar.occurrenceCount, 2);
+        assert.ok(calendar.content.includes('SUMMARY:Writing session'));
+        assert.ok(
+          calendar.content.includes(
+            'UID:f1000000-0000-4000-8000-000000000047@becomuna',
+          ),
+        );
+        await assert.rejects(
+          exportClassCalendar(calendarOptions, {
+            classId: IDS.composition,
+          }),
+        );
 
         const assignments = await client.GET(
           '/api/v1/classes/{classId}/assignments',
@@ -923,6 +951,7 @@ void test(
         });
         assert.equal(created.response.status, 201);
         const seriesId = field(created.data ?? {}, 'seriesId');
+        assert.deepEqual(created.data, { seriesId, state: 'draft' });
         const startsAt = new Date(Date.now() + 86_400_000).toISOString();
         const endsAt = new Date(Date.now() + 87_600_000).toISOString();
         const slot = await client.POST(
@@ -941,11 +970,33 @@ void test(
         );
         assert.equal(slot.response.status, 201);
         const slotId = field(slot.data ?? {}, 'slotId');
+        assert.deepEqual(slot.data, {
+          slotId,
+          eventId: field(slot.data ?? {}, 'eventId'),
+          seriesId,
+          startsAt,
+          endsAt,
+          capacity: 1,
+        });
         const published = await client.POST(
           '/api/v1/conference-series/{seriesId}/publication',
           { params: { path: { seriesId } } },
         );
         assert.equal(published.response.status, 200);
+        assert.deepEqual(published.data, { seriesId, state: 'published' });
+        const series = await client.GET('/api/v1/conference-series', {
+          params: { query: { operationId: IDS.harborOperation } },
+        });
+        assert.equal(series.response.status, 200);
+        const publishedSeries = series.data?.items.find(
+          (item) => field(item, 'id') === seriesId,
+        );
+        assert.ok(publishedSeries);
+        assert.equal(field(publishedSeries, 'state'), 'published');
+        assert.equal(
+          field(publishedSeries, 'operationId'),
+          IDS.harborOperation,
+        );
 
         await signIn('guardian-a');
         const discovered = await client.GET('/api/v1/conference-slots', {
@@ -965,6 +1016,20 @@ void test(
         });
         assert.equal(booked.response.status, 201);
         const bookingId = field(booked.data ?? {}, 'bookingId');
+        assert.deepEqual(booked.data, {
+          bookingId,
+          slotId,
+          learnerId: IDS.ada,
+          state: 'booked',
+        });
+        const bookings = await client.GET('/api/v1/conference-bookings');
+        assert.equal(bookings.response.status, 200);
+        const currentBooking = bookings.data?.items.find(
+          (item) => field(item, 'id') === bookingId,
+        );
+        assert.ok(currentBooking);
+        assert.equal(field(currentBooking, 'learnerId'), IDS.ada);
+        assert.equal(field(currentBooking, 'state'), 'booked');
 
         await signIn('teacher-a');
         workspaceOrganization = IDS.harbor;
@@ -980,6 +1045,12 @@ void test(
           },
         );
         assert.equal(prepared.response.status, 200);
+        assert.deepEqual(prepared.data, {
+          bookingId,
+          noteId: field(prepared.data ?? {}, 'noteId'),
+          visibility: 'staff_private',
+          state: 'prepared',
+        });
         const completed = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/completion',
           {
@@ -994,6 +1065,13 @@ void test(
           },
         );
         assert.equal(completed.response.status, 200);
+        assert.deepEqual(completed.data, {
+          bookingId,
+          noteId: field(completed.data ?? {}, 'noteId'),
+          outcome: 'held',
+          state: 'completed',
+          visibility: 'authorized_participants',
+        });
         const exactCompletionReplay = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/completion',
           {
@@ -1008,6 +1086,7 @@ void test(
           },
         );
         assert.equal(exactCompletionReplay.response.status, 200);
+        assert.deepEqual(exactCompletionReplay.data, completed.data);
         const changedCompletionReplay = await client.POST(
           '/api/v1/conference-bookings/{bookingId}/completion',
           {
@@ -1029,6 +1108,11 @@ void test(
         );
         assert.equal(notes.response.status, 200);
         assert.equal(notes.data?.items.length, 1);
+        assert.equal(
+          field(notes.data?.items[0] ?? {}, 'body'),
+          'Send the next-step learning plan to the guardian.',
+        );
+        assert.equal(field(notes.data?.items[0] ?? {}, 'bookingId'), bookingId);
         assert.equal(
           field(notes.data?.items[0] ?? {}, 'visibility'),
           'authorized_participants',
@@ -1137,6 +1221,7 @@ void test(
         });
         assert.equal(year.response.status, 200);
         const yearId = field(year.data ?? {}, 'academicYearId');
+        assert.deepEqual(year.data, { academicYearId: yearId });
         const term = await client.POST('/api/v1/academic-terms', {
           body: {
             academicYearId: yearId,
@@ -1148,6 +1233,10 @@ void test(
         });
         assert.equal(term.response.status, 200);
         const termId = field(term.data ?? {}, 'academicTermId');
+        assert.deepEqual(term.data, {
+          academicTermId: termId,
+          academicYearId: yearId,
+        });
         const student = await client.POST('/api/v1/academic-students', {
           body: {
             operationId: IDS.fieldsOperation,
@@ -1158,6 +1247,7 @@ void test(
         });
         assert.equal(student.response.status, 200);
         const studentRecordId = field(student.data ?? {}, 'studentRecordId');
+        assert.deepEqual(student.data, { studentRecordId, status: 'active' });
         const placement = await client.POST('/api/v1/academic-placements', {
           body: {
             studentRecordId,
@@ -1169,6 +1259,13 @@ void test(
           },
         });
         assert.equal(placement.response.status, 200);
+        assert.deepEqual(placement.data, {
+          academicPlacementId: field(
+            placement.data ?? {},
+            'academicPlacementId',
+          ),
+          studentRecordId,
+        });
 
         const attendanceDate = psql(
           DATABASE,
@@ -1186,6 +1283,11 @@ void test(
         });
         assert.equal(attendance.response.status, 200);
         const attendanceId = field(attendance.data ?? {}, 'attendanceId');
+        assert.deepEqual(attendance.data, {
+          attendanceId,
+          state: 'present',
+          isCurrent: true,
+        });
         const correctedAttendance = await client.POST(
           '/api/v1/daily-attendance',
           {
@@ -1215,6 +1317,10 @@ void test(
         });
         assert.equal(adopted.response.status, 200);
         const gradeId = field(adopted.data ?? {}, 'officialGradeId');
+        assert.deepEqual(adopted.data, {
+          officialGradeId: gradeId,
+          isCurrent: true,
+        });
         const credit = await client.POST('/api/v1/academic-credit-awards', {
           body: {
             officialGradeId: gradeId,
@@ -1225,6 +1331,11 @@ void test(
         });
         assert.equal(credit.response.status, 200);
         const creditAwardId = field(credit.data ?? {}, 'creditAwardId');
+        assert.deepEqual(credit.data, {
+          creditAwardId,
+          credits: '1',
+          officialGradeId: gradeId,
+        });
         const transcript = await client.POST('/api/v1/academic-transcripts', {
           body: {
             studentRecordId,
@@ -1234,6 +1345,12 @@ void test(
         });
         assert.equal(transcript.response.status, 200);
         const issuanceId = field(transcript.data ?? {}, 'issuanceId');
+        assert.deepEqual(transcript.data, {
+          issuanceId,
+          studentRecordId,
+          kind: 'transcript',
+          supersedesId: null,
+        });
 
         psql(
           DATABASE,
@@ -1274,6 +1391,12 @@ void test(
           },
         );
         assert.equal(transcriptCorrection.response.status, 200);
+        assert.deepEqual(transcriptCorrection.data, {
+          issuanceId: field(transcriptCorrection.data ?? {}, 'issuanceId'),
+          studentRecordId,
+          kind: 'transcript',
+          supersedesId: issuanceId,
+        });
 
         psql(
           DATABASE,
@@ -1312,6 +1435,14 @@ void test(
           },
         });
         assert.equal(graduation.response.status, 200);
+        assert.deepEqual(graduation.data, {
+          graduationDecisionId: field(
+            graduation.data ?? {},
+            'graduationDecisionId',
+          ),
+          decision: 'approved',
+          isCurrent: true,
+        });
 
         const sensitive = await client.POST(
           '/api/v1/student-safeguarding-cases',
@@ -1325,6 +1456,10 @@ void test(
           },
         );
         assert.equal(sensitive.response.status, 200);
+        assert.deepEqual(sensitive.data, {
+          safeguardingCaseId: field(sensitive.data ?? {}, 'safeguardingCaseId'),
+          state: 'open',
+        });
         const custody = await client.POST('/api/v1/student-custody-holds', {
           body: {
             operationId: IDS.fieldsOperation,
@@ -1335,6 +1470,10 @@ void test(
           },
         });
         assert.equal(custody.response.status, 200);
+        assert.deepEqual(custody.data, {
+          custodyHoldId: field(custody.data ?? {}, 'custodyHoldId'),
+          state: 'active',
+        });
 
         await signIn('teacher-a');
         workspaceOrganization = IDS.fields;
@@ -1350,11 +1489,10 @@ void test(
           },
         );
         assert.equal(deniedSensitiveRead.response.status, 200);
-        const deniedRecords = deniedSensitiveRead.data?.['records'];
-        assert.equal(
-          Array.isArray(deniedRecords) ? deniedRecords.length : -1,
-          0,
-        );
+        assert.deepEqual(deniedSensitiveRead.data, {
+          personId: IDS.milo,
+          records: [],
+        });
 
         const formalRead = psql(
           DATABASE,
@@ -1424,7 +1562,10 @@ void test(
           },
         });
         assert.equal(pickup.response.status, 200);
-        assert.equal(field(pickup.data ?? {}, 'decision'), 'denied');
+        assert.deepEqual(pickup.data, {
+          pickupId: field(pickup.data ?? {}, 'pickupId'),
+          decision: 'denied',
+        });
         const facilitatorWorkspace = await client.GET('/api/v1/workspaces/me');
         assert.equal(facilitatorWorkspace.response.status, 200);
         await signIn('guardian-a');
@@ -1632,6 +1773,119 @@ void test(
         const after = await client.GET('/api/v1/auth/sessions/current');
         assert.equal(after.response.status, 401);
         assert.equal(nullable({ releasedAt: null }, 'releasedAt'), null);
+      });
+      await test('REF-07 resource recognition, meeting association, and scope', async () => {
+        const path = { organizationId: IDS.harbor };
+        const body = {
+          url: 'https://zoom.us/j/12345678901?pwd=synthetic-secret',
+          idempotencyKey: 'resource-reference-01',
+        };
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const registered = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources',
+          { params: { path }, body },
+        );
+        assert.equal(registered.response.status, 200);
+        const resourceId = registered.data?.resourceId;
+        const versionId = registered.data?.versionId;
+        assert.ok(resourceId && versionId);
+        const replay = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources',
+          { params: { path }, body },
+        );
+        assert.deepEqual(replay.data, registered.data);
+        const conflict = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources',
+          {
+            params: { path },
+            body: { ...body, url: body.url + '-changed' },
+          },
+        );
+        assert.equal(conflict.response.status, 409);
+        const resourcePath = { ...path, resourceId };
+        const detail = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}',
+          { params: { path: resourcePath } },
+        );
+        assert.equal(detail.response.status, 200);
+        assert.equal(detail.data?.versionId, versionId);
+        assert.equal(detail.data?.provider, 'zoom');
+        assert.equal(detail.data?.access, 'unknown');
+        assert.equal(
+          detail.data?.canonicalUrl,
+          'https://zoom.us/j/12345678901',
+        );
+        assert.equal(
+          JSON.stringify(detail.data).includes('synthetic-secret'),
+          false,
+        );
+        assert.equal(Object.hasOwn(detail.data ?? {}, 'accessEnvelope'), false);
+        const meeting = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/virtual-meetings',
+          {
+            params: { path: resourcePath },
+            body: { idempotencyKey: 'meeting-reference-01' },
+          },
+        );
+        assert.equal(meeting.response.status, 200);
+        const meetingId = meeting.data?.meetingId;
+        assert.ok(meetingId);
+        const eventId = 'f1000000-0000-4000-8000-000000000042';
+        const attachPath = { ...path, eventId };
+        const attachBody = {
+          meetingId,
+          versionId,
+          grantId: null,
+          idempotencyKey: 'association-reference-01',
+        };
+        const narrowed = await client.POST(
+          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
+          {
+            params: { path: attachPath },
+            headers: { 'x-becomuna-operation': IDS.harborOperation },
+            body: attachBody,
+          },
+        );
+        assert.equal(narrowed.response.status, 403);
+        const attached = await client.POST(
+          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
+          { params: { path: attachPath }, body: attachBody },
+        );
+        assert.equal(attached.response.status, 200);
+        assert.ok(attached.data?.associationId);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM event_virtual_meetings
+              WHERE event_id='${eventId}' AND meeting_id='${meetingId}'
+                AND resource_version_id='${versionId}'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM external_resource_versions
+              WHERE resource_id='${resourceId}' AND access_envelope LIKE 'v1.%'
+                AND access_fingerprint IS NOT NULL
+                AND access_envelope NOT LIKE '%synthetic-secret%'`,
+          ).trim(),
+          '1',
+        );
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const foreign = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}',
+          { params: { path: resourcePath } },
+        );
+        assert.equal(foreign.response.status, 404);
+        await signIn('learner-a');
+        const learner = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}',
+          { params: { path: resourcePath } },
+        );
+        assert.equal(learner.response.status, 404);
       });
     } finally {
       await app.close();

@@ -9,6 +9,7 @@ import {
   becomunaError,
   createBecomunaClient,
   credentialStore,
+  discoverWorkspace,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
@@ -1291,6 +1292,24 @@ void test(
           (named.data?.items ?? []).map((row) => text(row, 'personId')),
           [northTeacher],
         );
+        const discovery = await discoverWorkspace(client, {
+          organizationId: IDS.org,
+          query: 'Tess',
+          kinds: ['person'],
+        });
+        assert.deepEqual(
+          discovery.items.map((hit) => hit.id),
+          [northTeacher],
+        );
+        assert.deepEqual(discovery.sources, [
+          { kind: 'person', state: 'complete' },
+        ]);
+        const foreignDiscovery = await discoverWorkspace(client, {
+          organizationId: IDS.org,
+          query: 'Eden',
+          kinds: ['person'],
+        });
+        assert.deepEqual(foreignDiscovery.items, []);
         // DATA-02: deterministic filtered pages preserve registrar scope.
         const query = { roleCode: 'registrar', limit: 1 };
         const westRegistrars = await client.GET(

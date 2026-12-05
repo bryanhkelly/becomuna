@@ -26,7 +26,7 @@ const IDS = {
   ada: 'f1000000-0000-4000-8000-000000000020',
   grace: 'f1000000-0000-4000-8000-000000000021',
   ruth: 'f1000000-0000-4000-8000-000000000022',
-  guardianAuthority: 'f1000000-0000-4000-8000-000000000054',
+  guardianAuthority: 'd4000000-0000-4000-8000-000000000015',
   teacherRole: 'f1000000-0000-4000-8000-000000000073',
   readGradebookPermission: 'f1000000-0000-4000-8000-000000000076',
   learnerEnrollment: 'f1000000-0000-4000-8000-000000000033',
@@ -127,6 +127,9 @@ function resetDatabase(): void {
        'f1000000-0000-4000-8000-000000000084',now()-interval '1 day',
        now()+interval '30 days'
      );
+     INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+       VALUES('${IDS.guardianAuthority}','${IDS.ruth}','${IDS.ada}',
+              '{"gradebook":true}'::jsonb,'${IDS.grace}',now()-interval '1 day');
      INSERT INTO roles(id,code,name)
        VALUES('d4000000-0000-4000-8000-000000000006','guardian','Guardian');
      INSERT INTO role_permissions(id,role_id,permission_id)

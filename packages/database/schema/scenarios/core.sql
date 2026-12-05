@@ -361,7 +361,7 @@ INSERT INTO guardian_authorities (
   id, guardian_id, dependent_id, scope, verified_by, valid_from
 ) VALUES (
   '00000000-0000-4000-8000-000000000040', '00000000-0000-4000-8000-00000000000e',
-  '00000000-0000-4000-8000-00000000000b', '{"kind":"care"}',
+  '00000000-0000-4000-8000-00000000000b', '{"kind":"care","instruction":true,"conference":true}',
   '00000000-0000-4000-8000-00000000000c', '2026-01-01 00:00:00+00'
 );
 

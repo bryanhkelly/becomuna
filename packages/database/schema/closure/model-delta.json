@@ -1,0 +1,825 @@
+{
+  "base": "92f7544b546f9800d3808421dd341fa12f791b09",
+  "base_model_blob": "5e2ce1ffde5749addf6ef1dadb86115da7d45f8f",
+  "status": "unallocated_model_delta",
+  "tables": {
+    "institution_lifecycle_events": {
+      "domain": "01 Foundation",
+      "meaning": "Recorded institutional lifecycle transitions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "prior_status",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "actor_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "organization_id",
+        "operation_id",
+        "site_id",
+        "owner_id",
+        "actor_context_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Recorded state only; no historical ownership reconstruction.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "institution_lifecycle_events_check",
+          "kind": "check",
+          "expression": "(num_nonnulls(organization_id, operation_id, site_id) = 1)"
+        },
+        {
+          "name": "institution_lifecycle_events_check1",
+          "kind": "check",
+          "expression": "((organization_id IS NULL) OR (organization_id = owner_id))"
+        },
+        {
+          "name": "institution_lifecycle_events_check2",
+          "kind": "check",
+          "expression": "(((event_kind = 'transition'::text) AND (prior_status IS NOT NULL) AND (prior_status <> status) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (prior_status IS NULL) AND (revision = 1)))"
+        },
+        {
+          "name": "institution_lifecycle_events_check3",
+          "kind": "check",
+          "expression": "(((organization_id IS NOT NULL) AND (status = ANY (ARRAY['draft'::text, 'active'::text, 'suspended'::text, 'retired'::text]))) OR ((operation_id IS NOT NULL) AND (status = ANY (ARRAY['proposed'::text, 'authorized'::text, 'active'::text, 'suspended'::text, 'closed'::text]))) OR ((site_id IS NOT NULL) AND (status = ANY (ARRAY['draft'::text, 'active'::text, 'suspended'::text, 'closed'::text]))))"
+        },
+        {
+          "name": "institution_lifecycle_events_event_kind_check",
+          "kind": "check",
+          "expression": "(event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'transition'::text]))"
+        },
+        {
+          "name": "institution_lifecycle_events_revision_check",
+          "kind": "check",
+          "expression": "(revision > 0)"
+        },
+        {
+          "name": "institution_lifecycle_operation_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id",
+            "revision"
+          ],
+          "predicate": "operation_id IS NOT NULL"
+        },
+        {
+          "name": "institution_lifecycle_organization_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "organization_id",
+            "revision"
+          ],
+          "predicate": "organization_id IS NOT NULL"
+        },
+        {
+          "name": "institution_lifecycle_site_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "site_id",
+            "revision"
+          ],
+          "predicate": "site_id IS NOT NULL"
+        }
+      ]
+    },
+    "enrollment_lifecycle_events": {
+      "domain": "03 LMS and participation",
+      "meaning": "Recorded program and Class enrollment transitions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "classes.id"
+        },
+        {
+          "name": "previous_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "previous_class_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "admission_offer_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "admission_offers.id"
+        },
+        {
+          "name": "consent_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "consents.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "credit_mode",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "actor_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "enrollment_id",
+        "class_enrollment_id",
+        "person_id",
+        "deployment_id",
+        "operation_id",
+        "owner_id",
+        "class_id",
+        "previous_enrollment_id",
+        "previous_class_enrollment_id",
+        "admission_offer_id",
+        "consent_id",
+        "actor_context_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Preserve separate program and Class grains and predecessor identity.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "enrollment_lifecycle_events_check",
+          "kind": "check",
+          "expression": "(((event_kind = 'changed'::text) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (revision = 1)))"
+        },
+        {
+          "name": "enrollment_lifecycle_events_check1",
+          "kind": "check",
+          "expression": "(((class_enrollment_id IS NULL) AND (class_id IS NULL) AND (credit_mode IS NULL) AND (previous_class_enrollment_id IS NULL) AND (consent_id IS NULL)) OR ((class_enrollment_id IS NOT NULL) AND (class_id IS NOT NULL) AND (credit_mode IS NOT NULL) AND (previous_enrollment_id IS NULL) AND (admission_offer_id IS NULL)))"
+        },
+        {
+          "name": "enrollment_lifecycle_events_credit_mode_check",
+          "kind": "check",
+          "expression": "(credit_mode = ANY (ARRAY['credit'::text, 'noncredit'::text, 'audit'::text]))"
+        },
+        {
+          "name": "enrollment_lifecycle_events_event_kind_check",
+          "kind": "check",
+          "expression": "(event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'changed'::text]))"
+        },
+        {
+          "name": "enrollment_lifecycle_events_revision_check",
+          "kind": "check",
+          "expression": "(revision > 0)"
+        },
+        {
+          "name": "enrollment_lifecycle_events_state_check",
+          "kind": "check",
+          "expression": "(state = ANY (ARRAY['pending'::text, 'active'::text, 'withdrawn'::text, 'transferred'::text, 'completed'::text, 'cancelled'::text]))"
+        },
+        {
+          "name": "enrollment_lifecycle_class_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "class_enrollment_id",
+            "revision"
+          ],
+          "predicate": "class_enrollment_id IS NOT NULL"
+        },
+        {
+          "name": "enrollment_lifecycle_program_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "enrollment_id",
+            "revision"
+          ],
+          "predicate": "class_enrollment_id IS NULL"
+        }
+      ]
+    },
+    "relationship_lifecycle_events": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Recorded formal relationship state transitions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationships.id"
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "target_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "type_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationship_types.id"
+        },
+        {
+          "name": "proposed_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "accepted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "actor_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "relationship_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "relationship_id",
+        "source_id",
+        "target_id",
+        "type_id",
+        "proposed_by",
+        "accepted_by",
+        "actor_context_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Preserve proposed, accepted and revoked evidence; not an access grant.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "relationship_lifecycle_events_check",
+          "kind": "check",
+          "expression": "(source_id <> target_id)"
+        },
+        {
+          "name": "relationship_lifecycle_events_check1",
+          "kind": "check",
+          "expression": "((state <> 'accepted'::text) OR (accepted_by IS NOT NULL))"
+        },
+        {
+          "name": "relationship_lifecycle_events_check2",
+          "kind": "check",
+          "expression": "(((event_kind = 'changed'::text) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (revision = 1)))"
+        },
+        {
+          "name": "relationship_lifecycle_events_event_kind_check",
+          "kind": "check",
+          "expression": "(event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'changed'::text]))"
+        },
+        {
+          "name": "relationship_lifecycle_events_revision_check",
+          "kind": "check",
+          "expression": "(revision > 0)"
+        },
+        {
+          "name": "relationship_lifecycle_events_state_check",
+          "kind": "check",
+          "expression": "(state = ANY (ARRAY['proposed'::text, 'accepted'::text, 'rejected'::text, 'expired'::text, 'revoked'::text]))"
+        }
+      ]
+    },
+    "tag_assignment_events": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Recorded operational tag assignment and removal",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "tag_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "tags.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "actor_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "assignment_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "entity_id",
+        "tag_id",
+        "owner_id",
+        "actor_context_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Preserve assignment evidence; tags confer no access.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "tag_assignment_events_check",
+          "kind": "check",
+          "expression": "((event_kind <> 'baseline'::text) OR (revision = 1))"
+        },
+        {
+          "name": "tag_assignment_events_check1",
+          "kind": "check",
+          "expression": "((event_kind <> 'removed'::text) OR (revision > 1))"
+        },
+        {
+          "name": "tag_assignment_events_event_kind_check",
+          "kind": "check",
+          "expression": "(event_kind = ANY (ARRAY['baseline'::text, 'assigned'::text, 'removed'::text]))"
+        },
+        {
+          "name": "tag_assignment_events_revision_check",
+          "kind": "check",
+          "expression": "(revision > 0)"
+        }
+      ]
+    },
+    "instruction_location_evidence": {
+      "domain": "03 LMS and participation",
+      "meaning": "Recorded instructional location evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "evidence_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "physical_presence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "physical_presence.id"
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_device_connections.id"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_delivery_runs.id"
+        },
+        {
+          "name": "duty_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "supervision_duty_events.id"
+        },
+        {
+          "name": "participant_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_participants.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "operator_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "sites.id"
+        },
+        {
+          "name": "site_owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "space_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "spaces.id"
+        },
+        {
+          "name": "block_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "supervision_blocks.id"
+        },
+        {
+          "name": "registered_device_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "site_device_registrations.id"
+        },
+        {
+          "name": "device_policy_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "site_device_policies.id"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "physical_presence_id",
+        "connection_id",
+        "run_id",
+        "duty_event_id",
+        "participant_id",
+        "enrollment_id",
+        "person_id",
+        "operation_id",
+        "operator_id",
+        "site_id",
+        "site_owner_id",
+        "space_id",
+        "block_id",
+        "registered_device_id",
+        "device_policy_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Separate observed room presence, facilitator check-in and registered device association from attendance.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "instruction_location_evidence_check",
+          "kind": "check",
+          "expression": "(((evidence_kind = ANY (ARRAY['room_arrival'::text, 'room_departure'::text])) AND (physical_presence_id IS NOT NULL) AND (enrollment_id IS NOT NULL) AND (block_id IS NOT NULL) AND (space_id IS NOT NULL) AND (connection_id IS NULL) AND (run_id IS NULL) AND (duty_event_id IS NULL) AND (participant_id IS NULL) AND (registered_device_id IS NULL) AND (device_policy_id IS NULL)) OR ((evidence_kind = 'registered_device_connection'::text) AND (physical_presence_id IS NULL) AND (connection_id IS NOT NULL) AND (run_id IS NOT NULL) AND (participant_id IS NOT NULL) AND (enrollment_id IS NOT NULL) AND (registered_device_id IS NOT NULL) AND (device_policy_id IS NOT NULL) AND (duty_event_id IS NULL) AND (block_id IS NULL) AND (space_id IS NULL)) OR ((evidence_kind = 'facilitator_check_in_at_run_start'::text) AND (physical_presence_id IS NULL) AND (connection_id IS NULL) AND (run_id IS NOT NULL) AND (duty_event_id IS NOT NULL) AND (block_id IS NOT NULL) AND (space_id IS NOT NULL) AND (participant_id IS NULL) AND (enrollment_id IS NULL) AND (registered_device_id IS NULL) AND (device_policy_id IS NULL)))"
+        },
+        {
+          "name": "instruction_location_evidence_evidence_kind_check",
+          "kind": "check",
+          "expression": "(evidence_kind = ANY (ARRAY['room_arrival'::text, 'room_departure'::text, 'registered_device_connection'::text, 'facilitator_check_in_at_run_start'::text]))"
+        },
+        {
+          "name": "instruction_location_connection",
+          "kind": "partial_unique",
+          "columns": [
+            "connection_id"
+          ],
+          "predicate": "connection_id IS NOT NULL"
+        },
+        {
+          "name": "instruction_location_facilitator",
+          "kind": "partial_unique",
+          "columns": [
+            "run_id",
+            "block_id"
+          ],
+          "predicate": "duty_event_id IS NOT NULL"
+        },
+        {
+          "name": "instruction_location_room_event",
+          "kind": "partial_unique",
+          "columns": [
+            "physical_presence_id",
+            "evidence_kind"
+          ],
+          "predicate": "physical_presence_id IS NOT NULL"
+        }
+      ]
+    }
+  },
+  "add_columns": {
+    "purchase_order_lines": [
+      {
+        "name": "requested_deployment_id",
+        "type": "uuid",
+        "nullable": true,
+        "references": "deployments.id"
+      }
+    ]
+  },
+  "add_constraints": {
+    "class_completion_policies": [
+      {
+        "name": "class_completion_policy_nonoverlap",
+        "kind": "exclusion",
+        "requires_extension": "btree_gist",
+        "method": "gist",
+        "elements": [
+          {
+            "expression": "class_id",
+            "operator": "="
+          },
+          {
+            "expression": "tstzrange(valid_from, valid_to, '[)'::text)",
+            "operator": "&&"
+          }
+        ]
+      },
+      {
+        "name": "class_completion_policy_positive_interval",
+        "kind": "check",
+        "expression": "((valid_to IS NULL) OR (valid_to > valid_from))"
+      }
+    ],
+    "funding_awards": [
+      {
+        "name": "funding_award_positive_amount",
+        "kind": "check",
+        "expression": "(amount > (0)::numeric)"
+      }
+    ],
+    "funding_disbursements": [
+      {
+        "name": "funding_disbursement_positive_amount",
+        "kind": "check",
+        "expression": "(amount > (0)::numeric)"
+      }
+    ],
+    "guardian_authorities": [
+      {
+        "name": "guardian_authority_distinct_parties",
+        "kind": "check",
+        "expression": "(guardian_id <> dependent_id)"
+      },
+      {
+        "name": "guardian_authority_valid_interval",
+        "kind": "check",
+        "expression": "((valid_to IS NULL) OR (valid_to > valid_from))"
+      }
+    ]
+  },
+  "add_index_candidates": {
+    "purchase_order_lines": [
+      "requested_deployment_id"
+    ]
+  }
+}

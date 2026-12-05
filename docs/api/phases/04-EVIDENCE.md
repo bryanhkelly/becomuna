@@ -86,3 +86,48 @@ output schemas.
 - Migration `0027-operation-staff-placement` preserves campaign eligibility migration 0026. On isolated Neon, all 26 predecessor ledger records matched the manifest before application; the forward artifact SHA-256 was `642f9045131522b25bcc5f2c70bfa5736069e6f9195c3578154cd88ef1115077`. The exact forward SQL was applied in one transaction with advisory lock 847300, full predecessor and checksum guards, and atomic ledger insertion. Independent readback confirmed 27 migration records, four restricted staffing commands executable by becomuna_app but not PUBLIC, and the internal manager helper executable by neither.
 - SDK acceptance verifies authorized staff placement, replay and changed-payload conflict, foreign-tenant and self-placement denial, bounded termination, unresolved coverage rejection, audited lineage, class staff placement, assignment publication and learner submission. It explicitly denies grade recording without separate individual learner access authority. Issue #26 is closed; #34 remains open.
 - Primary `becomuna_v1` remains through 0022. Migrations 0023–0027 are merged and isolated-verified but not primary-applied. No new migration allocation is made by this evidence entry; PR #36 owns the tentative 0028 campaign message revision candidate. No Phase 04 exit is claimed.
+
+## December 4 integrated checkpoint and response-contract inventory
+
+- Main `2b17dad9d64ff92e635da6726ba85f12754f867e` passed [verify 47412468903](https://github.com/bryanhkelly/becomuna/actions/runs/47412468903), including lint, format, typecheck, database verification and scenarios, fresh/upgrade equivalence, generated contract checks, unit tests, authenticated API workflows, architecture, foundation and smoke. This is a verified intermediate checkpoint, not an aligned baseline.
+- Independent read-only Neon ledger comparison against the exact checkpoint manifest: primary `br-quiet-surf-bedh51zp` has 22 records through `0022`; isolated `br-cool-salad-begljlym` has all 31 through `0031`. Both have zero version/model/schema digest mismatches. No primary mutation, migration allocation or provider execution was performed.
+- Durable dispatch and receipt migrations `0030` and `0031` are merged; controlled CI acceptance is not live transport activation. URL management, external resources, Go Links and related integration are reserved for the designated implementation owner.
+
+### Remaining success-response schema candidates
+
+A read-only scan of the generated OpenAPI at the checkpoint inspected all 287 operations, their 2xx content schemas, local schema references, nested properties, array items and composition branches. It flagged object schemas without declared properties and with unrestricted or unspecified additional properties. There are 39 operations with matches under this explicit definition. The earlier 96 count used a historical scan; a comparable reduction is not established without rerunning that method. This is a candidate inventory, not a completed security or input-schema audit.
+
+**Stable business DTO candidates (28 operations; type from authorized readback):**
+
+- Identity: `listDependents`.
+- Conferences: `listConferenceSlots`, `listConferenceBookings`, `createConferenceBooking`, `replaceConferenceBooking`, `cancelConferenceBooking`, `listConferenceSeries`, `createConferenceSeries`, `publishConferenceSeries`, `createConferenceSlot`, `prepareConference`, `completeConference`, `listConferenceNotes`.
+- SIS: `createAcademicYear`, `createAcademicTerm`, `createAcademicStudent`, `placeAcademicStudent`, `recordDailyAttendance`, `adoptOfficialAcademicGrade`, `awardAcademicCredit`, `issueAcademicTranscript`, `recordGraduationDecision`, `recordStudentCustodyHold`, `recordStudentHealthVisit`, `createStudentSupportPlan`, `openStudentSafeguardingCase`, `recordPickupDecision`, `listRestrictedStudentRecords`.
+
+Sensitive SIS projections require explicit field allowlists and negative access assertions; do not expose additional private records merely to improve typing.
+
+**Nested flexible-payload candidates (11 operations; disposition requires owner review):**
+
+- Guardian authority scope: `listGuardianAuthorities`, `establishGuardianAuthority`, `getMyWorkspace`.
+- Versioned transcript snapshot: `listAcademicTranscripts`.
+- Notification payload: `listMyNotifications`.
+- Survey question configuration: `getMySurveyInvitationForm`.
+- Task-history details: `listLaunchTaskHistory`.
+- Website content, template contract or brand tokens: `listWebsitePublicationHistory`, `listWebsiteTemplates`, `resolveWebsitePreview`, `resolvePublicWebsite`.
+
+Review the latter website projections with the URL/resource owner before editing shared boundaries. Flexible payloads are not automatically defects; document versioning, constraints and authorized exposure before retaining them. No generated artifacts were hand-edited and no contract change was made by this inventory.
+
+Outstanding: response/input dispositions, shared-mechanism and source-lineage gaps, integrated URL owner handoff, full final regression, approved primary migration and persistent ecosystem acceptance. Do not issue the aligned baseline tag until the complete exit gate is met.
+
+## Conference, SIS and Commerce contract closure
+
+- PR #43 candidate `1bd0993` passed [verify 47416420994](https://github.com/bryanhkelly/becomuna/actions/runs/47416420994), merged at `a8d5f67` and passed [post-merge verify 47419567929](https://github.com/bryanhkelly/becomuna/actions/runs/47419567929). The actual canonical generators and formatter passed in run 47416107292; all four output blob hashes matched the committed artifacts. Exactly 28 stable success-response envelopes changed, with 287/287 operations retained and no unrelated contract changes. SIS restricted record details remain intentionally domain-specific and owner-authorized; no new confidential fields or permissions.
+- PR #46 candidate `ca573ba` passed [verify 47420708160](https://github.com/bryanhkelly/becomuna/actions/runs/47420708160), merged at `3cb8f59` and passed [post-merge verify 47421952397](https://github.com/bryanhkelly/becomuna/actions/runs/47421952397). The eight UUID-only Commerce idempotency patterns now accept the canonical 8–128 character key alphabet, including all previously accepted UUIDs. The generated OpenAPI blob matched run 47419808235; generated SDK unchanged. Existing authenticated tests verified non-UUID purchase and free fulfillment, same-key replay, changed-price conflict, malformed key rejection and existing UUID callers. No SQL, migration, URL, reporting or screen changes.
+- Read-only isolated 0031 catalog/function inspection confirmed purchase deployment replay binding (#48) and completion-policy, adoption and result replay binding (#49) remain incomplete. Coordinated both findings with operational database closure PR #47. Do not infer original deployment or policy effective dates from current state; no independently allocated migration or primary changes.
+
+### Revised flexible-schema inventory
+
+At `3cb8f59`, the earlier open-object-only scan flags 12 success-response operations and 18 input operations. A broader scan also detects literally empty schema objects (`{}`) that lack a declared type: three additional response operations and two additional input operations. The combined inventory is 34 distinct operations (15 response, 20 input, with establishGuardianAuthority counted in both). This is a structural inventory, not a finding that all flexible fields are unsafe or that every JSON schema form has been audited.
+
+Additional response candidates: listClassCurriculumActivities configuration, listAssessmentScoringResponses response/prompt/scoringKey, listFixedAssessmentItems prompt/response. Additional input candidates: releaseInstructionActivity prompt and recordInstructionActivityResponse response. Review each with the relevant owner for actual kind-specific payload and disclosure requirements, not a blanket ban. Website fields remain coordinated with PRs #41/#42; survey configuration with PR #44; operational completion payload and authority issues with PR #47.
+
+PR #50 adds focused regression tests to the existing API test suite for the 28 aligned response contracts, eight aligned Commerce key schemas, duplicate operation IDs and negative stable-schema fixtures. The test permits documented nested domain payloads and does not replace canonical generation or authenticated scenario acceptance. Full candidate CI remains required before integration. No Phase 04 acceptance or aligned baseline tag.

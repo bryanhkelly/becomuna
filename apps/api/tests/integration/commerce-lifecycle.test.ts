@@ -133,10 +133,10 @@ function resetDatabase(): void {
   );
   psql(
     DATABASE,
-    `UPDATE guardian_authorities
-     SET scope = scope || '{"purchase":true}'::jsonb
-     WHERE guardian_id='f1000000-0000-4000-8000-000000000022'
-       AND dependent_id='${IDS.ada}'`,
+    `INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+     SELECT gen_random_uuid(),guardian_id,dependent_id,'{"purchase":true}'::jsonb,verified_by,now()
+     FROM guardian_authorities
+     WHERE id='f1000000-0000-4000-8000-000000000054'`,
   );
 }
 
@@ -279,7 +279,7 @@ void test(
       const requestBody = {
         deploymentId: IDS.harborDeployment,
         priceId: IDS.paidPrice,
-        idempotencyKey: 'f8000000-0000-4000-8000-000000000030',
+        idempotencyKey: 'purchase:learner-a-paid-030',
       };
       const purchase = await client.POST('/api/v1/purchases', {
         body: requestBody,
@@ -294,6 +294,15 @@ void test(
       });
       assert.equal(replay.response.status, 200);
       assert.equal(value(replay.data, 'orderId'), orderId);
+      assert.equal(value(replay.data, 'lineId'), lineId);
+      const conflict = await client.POST('/api/v1/purchases', {
+        body: { ...requestBody, priceId: IDS.freePrice },
+      });
+      assert.equal(conflict.response.status, 409);
+      const invalidKey = await client.POST('/api/v1/purchases', {
+        body: { ...requestBody, idempotencyKey: 'short' },
+      });
+      assert.equal(invalidKey.response.status, 400);
 
       const invoice = await client.POST('/api/v1/purchases/{orderId}/invoice', {
         params: { path: { orderId } },
@@ -477,7 +486,7 @@ void test(
         {
           params: { path: { orderId: freeOrderId } },
           body: {
-            idempotencyKey: 'f8000000-0000-4000-8000-000000000071',
+            idempotencyKey: 'fulfill:learner-a-free-071',
           },
         },
       );

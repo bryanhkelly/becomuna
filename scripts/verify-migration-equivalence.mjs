@@ -134,7 +134,11 @@ if (
   !first.includes('applied 0028-campaign-message-versions') ||
   !first.includes('applied 0029-learner-gradebook-access') ||
   !first.includes('applied 0030-campaign-dispatch') ||
-  !first.includes('applied 0031-campaign-delivery-receipts')
+  !first.includes('applied 0031-campaign-delivery-receipts') ||
+  !first.includes('applied 0032-external-resources-meetings') ||
+  !first.includes('applied 0033-protected-resource-access') ||
+  !first.includes('applied 0034-shared-foundation-structure') ||
+  !first.includes('applied 0035-operational-closure')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -170,7 +174,11 @@ if (
   !second.includes('skipped 0028-campaign-message-versions') ||
   !second.includes('skipped 0029-learner-gradebook-access') ||
   !second.includes('skipped 0030-campaign-dispatch') ||
-  !second.includes('skipped 0031-campaign-delivery-receipts')
+  !second.includes('skipped 0031-campaign-delivery-receipts') ||
+  !second.includes('skipped 0032-external-resources-meetings') ||
+  !second.includes('skipped 0033-protected-resource-access') ||
+  !second.includes('skipped 0034-shared-foundation-structure') ||
+  !second.includes('skipped 0035-operational-closure')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -240,7 +248,11 @@ if (
   !upgrade.includes('applied 0028-campaign-message-versions') ||
   !upgrade.includes('applied 0029-learner-gradebook-access') ||
   !upgrade.includes('applied 0030-campaign-dispatch') ||
-  !upgrade.includes('applied 0031-campaign-delivery-receipts')
+  !upgrade.includes('applied 0031-campaign-delivery-receipts') ||
+  !upgrade.includes('applied 0032-external-resources-meetings') ||
+  !upgrade.includes('applied 0033-protected-resource-access') ||
+  !upgrade.includes('applied 0034-shared-foundation-structure') ||
+  !upgrade.includes('applied 0035-operational-closure')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
@@ -268,6 +280,48 @@ if (
   fileBaseline !== fileCatalog(compiled)
 ) {
   throw new Error('Fresh, upgraded and compiled file platform columns differ.');
+}
+
+const sharedCatalog = (name) =>
+  psql(name, [
+    '-At',
+    '-c',
+    `SELECT 'column|' || table_name || '|' || ordinal_position || '|' ||
+          column_name || '|' || data_type || '|' || is_nullable || '|' ||
+          coalesce(column_default,'')
+       FROM information_schema.columns
+       WHERE table_schema='public' AND table_name='asset_derivatives'
+     UNION ALL
+     SELECT 'constraint|' || conrelid::regclass::text || '|' || conname || '|' ||
+          pg_get_constraintdef(oid)
+       FROM pg_constraint
+       WHERE conrelid IN ('public.asset_derivatives'::regclass,
+                          'public.site_geographic_assignments'::regclass)
+     UNION ALL
+     SELECT 'index|' || indexdef FROM pg_indexes
+       WHERE schemaname='public' AND indexname LIKE 'shared_search_%'
+     UNION ALL
+     SELECT 'trigger|' || pg_get_triggerdef(t.oid)
+       FROM pg_trigger t
+       WHERE t.tgrelid='public.asset_derivatives'::regclass AND NOT t.tgisinternal
+     UNION ALL
+     SELECT 'privacy|' || relrowsecurity || '|' || relforcerowsecurity || '|' ||
+          has_table_privilege('becomuna_app',oid,'SELECT,INSERT,UPDATE,DELETE') || '|' ||
+          EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='becomuna_api_runtime'
+            AND has_table_privilege(r.oid,pg_class.oid,'SELECT,INSERT,UPDATE,DELETE'))
+       FROM pg_class WHERE oid='public.asset_derivatives'::regclass
+     ORDER BY 1`,
+  ]).trim();
+const sharedBaseline = sharedCatalog(fresh);
+if (
+  !sharedBaseline.includes('site_geo_assignment_no_overlap') ||
+  !sharedBaseline.includes('privacy|true|false|false|false') ||
+  sharedBaseline !== sharedCatalog(upgraded) ||
+  sharedBaseline !== sharedCatalog(compiled)
+) {
+  throw new Error(
+    'Shared foundation fresh, upgrade and compiled catalogs differ.',
+  );
 }
 
 const freshCatalog = catalog(fresh);
