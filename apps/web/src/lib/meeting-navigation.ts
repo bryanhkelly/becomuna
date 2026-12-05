@@ -59,8 +59,12 @@ export function detectMeetingProvider(
   try {
     const url = new URL(requireSupportedMeetingUrl(value));
     const host = url.hostname;
-    if (host === 'zoom.us' || host === 'zoomgov.com' ||
-        host.endsWith('.zoom.us') || host.endsWith('.zoomgov.com')) {
+    if (
+      host === 'zoom.us' ||
+      host === 'zoomgov.com' ||
+      host.endsWith('.zoom.us') ||
+      host.endsWith('.zoomgov.com')
+    ) {
       return { provider: 'zoom', label: 'Zoom' };
     }
     if (host === 'teams.microsoft.com' || host === 'teams.live.com') {

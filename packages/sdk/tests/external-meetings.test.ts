@@ -15,7 +15,11 @@ const associationId = '66666666-6666-4666-8666-666666666666';
 const url = 'https://zoom.us/j/12345678901?pwd=synthetic-only';
 
 function fixture(options: { failAssociation?: boolean } = {}) {
-  const calls: { path: string; body: Record<string, unknown>; authorization: string | null }[] = [];
+  const calls: {
+    path: string;
+    body: Record<string, unknown>;
+    authorization: string | null;
+  }[] = [];
   let fail = options.failAssociation ?? false;
   const client = createBecomunaClient({
     baseUrl: 'https://api.example.org',
@@ -23,19 +27,37 @@ function fixture(options: { failAssociation?: boolean } = {}) {
     fetch: async (input, init) => {
       const request = new Request(input, init);
       const path = new URL(request.url).pathname;
-      const body: Record<string, unknown> = await request.json() as Record<string, unknown>;
-      calls.push({ path, body, authorization: request.headers.get('authorization') });
-      if (path.endsWith('/virtual-meetings') && path.includes('/calendar-events/') && fail) {
+      const body: Record<string, unknown> = (await request.json()) as Record<
+        string,
+        unknown
+      >;
+      calls.push({
+        path,
+        body,
+        authorization: request.headers.get('authorization'),
+      });
+      if (
+        path.endsWith('/virtual-meetings') &&
+        path.includes('/calendar-events/') &&
+        fail
+      ) {
         fail = false;
         return Response.json(
-          { code: 'conflict', message: 'Conflicting resource', correlationId: 'c-test' },
+          {
+            code: 'conflict',
+            message: 'Conflicting resource',
+            correlationId: 'c-test',
+          },
           { status: 409 },
         );
       }
       if (path.endsWith('/external-resources')) {
         return Response.json({ resourceId, versionId });
       }
-      if (path.includes('/external-resources/') && path.endsWith('/virtual-meetings')) {
+      if (
+        path.includes('/external-resources/') &&
+        path.endsWith('/virtual-meetings')
+      ) {
         return Response.json({ resourceId, meetingId });
       }
       return Response.json({ associationId, eventId, meetingId });
@@ -53,21 +75,39 @@ void test('uses existing canonical resource, meeting, and association APIs', asy
     idempotencyKey: 'stable-meeting-request',
   };
   const receipt = await attachExternalMeetingToEvent(client, input);
-  assert.deepEqual(receipt, { eventId, resourceId, versionId, meetingId, associationId });
+  assert.deepEqual(receipt, {
+    eventId,
+    resourceId,
+    versionId,
+    meetingId,
+    associationId,
+  });
   assert.equal(calls.length, 3);
   assert.ok(calls[0]?.path.endsWith('/external-resources'));
   assert.ok(calls[1]?.path.endsWith('/virtual-meetings'));
   assert.ok(calls[2]?.path.includes('/calendar-events/'));
   assert.equal(calls[0]?.body['url'], url);
-  assert.equal(calls[1]?.body['idempotencyKey'], input.idempotencyKey + ':meeting');
+  assert.equal(
+    calls[1]?.body['idempotencyKey'],
+    input.idempotencyKey + ':meeting',
+  );
   assert.equal(calls[2]?.body['grantId'], null);
-  assert.ok(calls.every((call) => call.authorization === 'Bearer fake-session-credential'));
+  assert.ok(
+    calls.every(
+      (call) => call.authorization === 'Bearer fake-session-credential',
+    ),
+  );
   assert.ok(!JSON.stringify(receipt).includes('synthetic-only'));
 });
 
 void test('association failure preserves replay keys for an unchanged retry', async () => {
   const { client, calls } = fixture({ failAssociation: true });
-  const input = { organizationId, eventId, url, idempotencyKey: 'stable-meeting-request' };
+  const input = {
+    organizationId,
+    eventId,
+    url,
+    idempotencyKey: 'stable-meeting-request',
+  };
   await assert.rejects(
     () => attachExternalMeetingToEvent(client, input),
     (error: unknown) =>

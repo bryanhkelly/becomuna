@@ -490,7 +490,8 @@ export function ClassDetailPage() {
                       ? [
                           {
                             name: 'meetingUrl',
-                            label: 'Zoom, Teams, or Google Meet link (optional)',
+                            label:
+                              'Zoom, Teams, or Google Meet link (optional)',
                             description:
                               'Paste an existing meeting URL. Setup requires organization-wide management authority. If association fails, retry this unchanged form to finish the saved Session.',
                             placeholder: 'https://zoom.us/j/12345678901?pwd=…',
@@ -519,7 +520,9 @@ export function ClassDetailPage() {
                     }
                     const meetingUrl = formText(values['meetingUrl']).trim();
                     if (meetingUrl && !canRegisterMeeting) {
-                      throw new Error('Organization management authority is required to attach a meeting.');
+                      throw new Error(
+                        'Organization management authority is required to attach a meeting.',
+                      );
                     }
                     if (meetingUrl) requireSupportedMeetingUrl(meetingUrl);
                     const session = unwrap(

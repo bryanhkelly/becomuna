@@ -17,9 +17,7 @@ export interface ExternalMeetingAttachmentReceipt {
 }
 
 export type ExternalMeetingAttachmentStage =
-  | 'resource'
-  | 'meeting'
-  | 'association';
+  'resource' | 'meeting' | 'association';
 
 export class ExternalMeetingAttachmentError extends Error {
   constructor(
@@ -40,7 +38,10 @@ function requireReceipt<T>(
 ): T {
   if (result.data) return result.data;
   const details = becomunaError(result.error);
-  throw new ExternalMeetingAttachmentError(stage, details?.correlationId ?? null);
+  throw new ExternalMeetingAttachmentError(
+    stage,
+    details?.correlationId ?? null,
+  );
 }
 
 /**
@@ -101,7 +102,10 @@ export async function attachExternalMeetingToEvent(
     ),
     'association',
   );
-  if (association.eventId !== eventId || association.meetingId !== meeting.meetingId) {
+  if (
+    association.eventId !== eventId ||
+    association.meetingId !== meeting.meetingId
+  ) {
     throw new ExternalMeetingAttachmentError('association', null);
   }
   return {
