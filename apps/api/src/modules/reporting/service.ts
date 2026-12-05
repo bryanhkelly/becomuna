@@ -45,6 +45,30 @@ function isReviewState(value: unknown): value is ReviewState {
 
 export function createReportingService(database: Database) {
   return {
+    observationStatus(credential: string, organizationId: string, observationId: string) {
+      return execute(database, credential, organizationId, true, async (sql, actor) => {
+        const result = await repository.observationStatus(sql, actor, observationId);
+        const row = result.rows[0];
+        if (!row) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        if (row.disclosure_state !== 'withheld' ||
+            (row.review_state !== 'not_prepared' && !isReviewState(row.review_state))) {
+          throw new ApiError(503, 'unavailable', 'The reporting observation could not be verified.');
+        }
+        return {
+          observationId: row.observation_id,
+          metricVersionId: row.metric_version_id,
+          scopeId: row.scope_id,
+          periodStart: row.period_start,
+          periodEndExclusive: row.period_end_exclusive,
+          capturedAt: row.captured_at.toISOString(),
+          reviewId: row.review_id,
+          reviewState: row.review_state,
+          disclosureState: 'withheld' as const,
+        };
+      });
+    },
     metricCatalog(credential: string, organizationId: string) {
       return execute(database, credential, organizationId, true, async (sql, actor) => {
         const result = await repository.metricCatalog(sql, actor);
