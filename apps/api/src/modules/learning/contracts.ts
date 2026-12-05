@@ -15,6 +15,22 @@ const nullableInstant = {
 const nullableText = { ...text, nullable: true } as const;
 
 export const learningProjections = {
+  sourceBackedCredentials: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      credentialVersionId: uuidSchema,
+      personId: uuidSchema,
+      issuerId: uuidSchema,
+      issuedAt: nullableInstant,
+      expiresAt: nullableInstant,
+      revokedAt: nullableInstant,
+      supersedesId: nullableUuid,
+      status: {
+        type: 'string',
+        enum: ['current', 'expired', 'revoked', 'superseded', 'source_invalid'],
+      },
+    }),
+  ),
   curriculumActivities: collectionSchemaOf(
     recordSchemaOf({
       activityId: uuidSchema,
