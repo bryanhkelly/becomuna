@@ -121,6 +121,17 @@ export const sisProjections = {
       supersedesId: nullableUuid,
     }),
   ),
+  reportCardPeriods: collectionSchemaOf(recordSchemaOf({
+    id: uuidSchema, termId: uuidSchema, termName: text, yearName: text, code: text, title: text,
+    startsOn: { type: 'string', format: 'date' }, endsOn: { type: 'string', format: 'date' },
+    postingOpensAt: nullableInstant, postingClosesAt: nullableInstant,
+  })),
+  reportCardCheckpoints: collectionSchemaOf(recordSchemaOf({
+    id: uuidSchema, periodId: uuidSchema, periodTitle: text, title: text, kind: { type: 'string', enum: ['interim','final'] },
+    windowStart: nullableInstant, windowEnd: nullableInstant, postingOpensAt: nullableInstant, postingClosesAt: nullableInstant,
+  })),
+  createReportCardPeriod: recordSchemaOf({ periodId: uuidSchema }),
+  createReportCardCheckpoint: recordSchemaOf({ checkpointId: uuidSchema }),
   reportCardPeriodPreview: collectionSchemaOf(
     recordSchemaOf({
       id: uuidSchema,
