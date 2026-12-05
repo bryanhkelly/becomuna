@@ -612,3 +612,64 @@ export function attendanceExcuses(
     [subjectId, operationId, limit, after],
   );
 }
+
+export interface ExpectedAttendanceRow extends QueryResultRow {
+  enrollment_id: string;
+  learner_id: string;
+  given_name: string;
+  family_name: string;
+  deployment_id: string;
+  deployment_name: string;
+  site_ids: string[];
+  occurrence_ids: string[];
+  attendance_id: string | null;
+  attendance_state: string | null;
+}
+
+export function expectedAttendance(
+  sql: Sql,
+  operationId: string,
+  date: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ExpectedAttendanceRow>(
+    `SELECT enrollment_id, learner_id, given_name, family_name,
+            deployment_id, deployment_name, site_ids, occurrence_ids,
+            attendance_id, attendance_state
+     FROM becomuna_auth.expected_daily_attendance($1,$2,$3,$4)`,
+    [operationId, date, limit, after],
+  );
+}
+
+export interface AttendanceBatchEntry {
+  enrollmentId: string;
+  attendanceId: string;
+  state: string;
+  priorAttendanceId?: string | null;
+  presenceIds: string[];
+}
+
+export function recordAttendanceBatch(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    operationId: string;
+    date: string;
+    batchId: string;
+    entries: AttendanceBatchEntry[];
+  },
+) {
+  return sql.query<{ ids: string[] }>(
+    'SELECT becomuna_auth.record_daily_attendance_batch($1,$2,$3,$4,$5,$6::jsonb) AS ids',
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.date,
+      input.batchId,
+      JSON.stringify(input.entries),
+    ],
+  );
+}
