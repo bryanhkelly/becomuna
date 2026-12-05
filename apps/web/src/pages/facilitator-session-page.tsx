@@ -929,10 +929,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     <Button asChild variant="secondary">
                       <Link
                         to={classroomDisplayPath(
-                           activeRunId,
-                           joinCode,
-                           pairingExpiry,
-                         )}
+                          activeRunId,
+                          joinCode,
+                          pairingExpiry,
+                        )}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
