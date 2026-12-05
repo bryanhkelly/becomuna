@@ -67,7 +67,9 @@ void test('detects provider type without extracting or displaying meeting secret
     { provider: 'zoom', label: 'Zoom' },
   );
   assert.deepEqual(
-    detectMeetingProvider('https://teams.microsoft.com/l/meetup-join/abc/0?context=sensitive'),
+    detectMeetingProvider(
+      'https://teams.microsoft.com/l/meetup-join/abc/0?context=sensitive',
+    ),
     { provider: 'teams', label: 'Microsoft Teams' },
   );
   assert.deepEqual(
