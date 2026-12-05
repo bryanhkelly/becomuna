@@ -225,3 +225,37 @@ REVOKE ALL ON FUNCTION becomuna_auth.bind_study_group_consent_scope(uuid,text,uu
  becomuna_auth.record_study_group_guardian_consent(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.bind_study_group_consent_scope(uuid,text,uuid,uuid,uuid,uuid),
  becomuna_auth.record_study_group_guardian_consent(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text) TO becomuna_app;
+
+-- Guardian self-context queue: only active, explicitly authorized dependents
+-- with a group invitation or membership; no peer roster or post disclosure.
+CREATE FUNCTION becomuna_auth.list_study_group_guardian_consents(
+ p_session uuid,p_digest text,p_class uuid,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+) RETURNS TABLE(member_id uuid,group_id uuid,enrollment_id uuid,dependent_id uuid,
+ group_title text,policy_version text,consent_id uuid,decision text,participation_allowed boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid:=becomuna_auth.require_command_actor(p_session,p_digest); op_id uuid;
+BEGIN
+ SELECT d.operation_id INTO op_id FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id=p_class;
+ IF op_id IS NULL THEN RETURN; END IF;
+ PERFORM becomuna_auth.require_workspace_operation(op_id);
+ RETURN QUERY SELECT m.id,g.id,ce.id,ce.person_id,g.title,cs.policy_version,head.id,head.decision,
+  becomuna_auth.study_group_participation_allowed(g.id,ce.id)
+ FROM study_group_members m JOIN study_groups g ON g.id=m.group_id
+ JOIN class_enrollments ce ON ce.id=m.class_enrollment_id
+ JOIN enrollments e ON e.id=ce.enrollment_id
+ JOIN consent_scopes cs ON cs.id=g.guardian_consent_scope_id
+ JOIN entity_refs er ON er.id=cs.scope_id AND er.kind='class' AND er.class_id=g.class_id
+ JOIN operations op ON op.id=ce.operation_id AND op.operator_id=cs.controller_id
+ LEFT JOIN consents head ON head.subject_id=ce.person_id AND head.consent_scope_id=cs.id AND head.is_current
+ WHERE g.class_id=p_class AND g.state='active' AND m.state IN ('active','invited')
+ AND cs.purpose='study_group_participation' AND (cs.recipient_id IS NULL OR cs.recipient_id=op.operator_id)
+ AND ce.state='active' AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+ AND e.state='active' AND e.starts_at<=now() AND (e.ends_at IS NULL OR e.ends_at>now())
+ AND EXISTS(SELECT 1 FROM guardian_authorities ga WHERE ga.guardian_id=actor_id AND ga.dependent_id=ce.person_id
+  AND ga.scope @> '{"instruction":true}'::jsonb AND ga.valid_from<=now()
+  AND (ga.valid_to IS NULL OR ga.valid_to>now()) AND ga.revoked_at IS NULL)
+ AND (p_after IS NULL OR m.id>p_after)
+ ORDER BY m.id LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.list_study_group_guardian_consents(uuid,text,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_study_group_guardian_consents(uuid,text,uuid,integer,uuid) TO becomuna_app;
