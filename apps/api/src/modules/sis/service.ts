@@ -475,6 +475,7 @@ export function createSisService(database: Database) {
             digest: principal.digest,
             requestId,
             reviewId,
+            operationId: body.operationId,
             decision: body.decision,
             reason: body.reason,
             correctionId,
