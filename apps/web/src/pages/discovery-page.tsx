@@ -26,7 +26,7 @@ export function DiscoveryPage() {
         client.GET('/api/v1/programs', {
           headers,
           signal,
-          params: { query: { limit: 100 } },
+          params: { query: { limit: 99 } },
         }),
         loadDeployments({ api: context, client }, signal),
       ]);
