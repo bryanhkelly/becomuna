@@ -1878,6 +1878,21 @@ void test(
           supersedesId: null,
         });
 
+        const originalSnapshot = psql(
+          DATABASE,
+          `SELECT snapshot::text FROM academic_record_issuances
+             WHERE id='${issuanceId}'`,
+        ).trim();
+        const replay = await client.POST('/api/v1/academic-transcripts', {
+          body: {
+            studentRecordId,
+            operationId: IDS.fieldsOperation,
+            idempotencyKey: 'milo-transcript-1',
+          },
+        });
+        assert.equal(replay.response.status, 200);
+        assert.deepEqual(replay.data, transcript.data);
+
         psql(
           DATABASE,
           `UPDATE class_outcomes SET is_current=false
@@ -1923,6 +1938,40 @@ void test(
           kind: 'transcript',
           supersedesId: issuanceId,
         });
+
+        const correctionReplay = await client.POST(
+          '/api/v1/academic-transcripts',
+          {
+            body: {
+              studentRecordId,
+              operationId: IDS.fieldsOperation,
+              priorIssuanceId: issuanceId,
+              idempotencyKey: 'milo-transcript-2',
+            },
+          },
+        );
+        assert.equal(correctionReplay.response.status, 200);
+        assert.deepEqual(correctionReplay.data, transcriptCorrection.data);
+        const staleCorrection = await client.POST(
+          '/api/v1/academic-transcripts',
+          {
+            body: {
+              studentRecordId,
+              operationId: IDS.fieldsOperation,
+              priorIssuanceId: issuanceId,
+              idempotencyKey: 'milo-transcript-stale',
+            },
+          },
+        );
+        assert.ok([400, 409, 422].includes(staleCorrection.response.status));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT snapshot::text FROM academic_record_issuances
+               WHERE id='${issuanceId}'`,
+          ).trim(),
+          originalSnapshot,
+        );
 
         psql(
           DATABASE,
