@@ -5,13 +5,16 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSession } from '../lib/session.js';
-
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import {
+  classroomCodeFromFragment,
+  isClassroomId,
+  parseClassroomCode,
+} from '../lib/classroom-code.js';
 
 type PairingAttempt = {
   code: string;
@@ -22,26 +25,15 @@ type PairingAttempt = {
   clientId: string;
 };
 
-/** A join code is only a locator and short-lived pairing secret, not authority. */
-export function parseClassroomCode(value: string) {
-  const parts = value.trim().split('.');
-  const [occurrenceId, runId, pairingToken] = parts;
-  if (
-    parts.length !== 3 ||
-    !occurrenceId ||
-    !runId ||
-    !pairingToken ||
-    !parts.every((part) => uuid.test(part))
-  )
-    return undefined;
-  return { occurrenceId, runId, pairingToken };
-}
-
 export function ClassroomConnectPage() {
   const { context } = useApiContext();
   const { session, headers } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  const [code, setCode] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [code, setCode] = useState(() =>
+    classroomCodeFromFragment(location.hash),
+  );
   const [device, setDevice] = useState('');
   const [attempt, setAttempt] = useState<PairingAttempt>();
   const [receipt, setReceipt] = useState<{
@@ -53,8 +45,15 @@ export function ClassroomConnectPage() {
   const [notice, setNotice] = useState('');
   const parsed = parseClassroomCode(code);
 
+  useEffect(() => {
+    if (!location.hash) return;
+    const incoming = classroomCodeFromFragment(location.hash);
+    if (incoming) setCode(incoming);
+    void navigate(location.pathname + location.search, { replace: true });
+  }, [location.hash, location.pathname, location.search, navigate]);
+
   async function connect() {
-    if (!parsed || !uuid.test(device.trim()) || !session || pending) return;
+    if (!parsed || !isClassroomId(device.trim()) || !session || pending) return;
     setPending(true);
     setError('');
     setNotice('');
@@ -207,15 +206,15 @@ export function ClassroomConnectPage() {
               />
             </label>
             <p>
-              Ask your site facilitator for the join code and the approved
-              device ID. Use your own signed-in learner account in the Class's
-              organization.
+              Open the classroom join link or enter the code provided by your
+              facilitator. Use your own signed-in learner account and an
+              approved registered device in the Class's organization.
             </p>
             <div>
               <Button
                 type="submit"
                 loading={pending}
-                disabled={pending || !parsed || !uuid.test(device.trim())}
+                disabled={pending || !parsed || !isClassroomId(device.trim())}
               >
                 Connect device
               </Button>
