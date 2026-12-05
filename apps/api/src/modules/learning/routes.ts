@@ -328,6 +328,328 @@ export function registerLearningRoutes(
     },
   );
 
+  const awardDeploymentParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['deploymentId'],
+    properties: { deploymentId: uuidSchema },
+  } as const;
+
+  app.get(
+    '/api/v1/deployments/:deploymentId/credential-versions',
+    {
+      schema: {
+        operationId: 'listDeploymentAwardVersions',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardDeploymentParams,
+        querystring: {
+          ...pageQuerySchema,
+          required: ['permission'],
+          properties: {
+            ...pageQuerySchema.properties,
+            permission: {
+              type: 'string',
+              enum: [
+                'author_learning_credential',
+                'approve_learning_credential',
+                'issue_learning_credential',
+                'revoke_learning_credential',
+              ],
+            },
+          },
+        },
+        response: { 200: learningProjections.deploymentAwardVersions, ...awardErrors },
+      },
+    },
+    async (request) => {
+      const { deploymentId } = request.params as { deploymentId: string };
+      return service.deploymentAwardVersions(
+        bearerCredential(request.headers.authorization),
+        deploymentId,
+        request.query as {
+          permission:
+            | 'author_learning_credential'
+            | 'approve_learning_credential'
+            | 'issue_learning_credential'
+            | 'revoke_learning_credential';
+          limit?: number;
+          cursor?: string;
+        },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/deployments/:deploymentId/credential-classes',
+    {
+      schema: {
+        operationId: 'listDeploymentAwardClasses',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardDeploymentParams,
+        querystring: {
+          ...pageQuerySchema,
+          required: ['permission'],
+          properties: {
+            ...pageQuerySchema.properties,
+            permission: { type: 'string', enum: [
+              'author_learning_credential', 'approve_learning_credential',
+              'issue_learning_credential', 'revoke_learning_credential',
+            ] },
+          },
+        },
+        response: { 200: learningProjections.deploymentAwardClasses, ...awardErrors },
+      },
+    },
+    async (request) => {
+      const { deploymentId } = request.params as { deploymentId: string };
+      return service.deploymentAwardClasses(
+        bearerCredential(request.headers.authorization), deploymentId,
+        request.query as Parameters<typeof service.deploymentAwardClasses>[2],
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/deployments/:deploymentId/credential-eligible-enrollments',
+    {
+      schema: {
+        operationId: 'listDeploymentAwardEligibleEnrollments',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardDeploymentParams,
+        querystring: {
+          ...pageQuerySchema,
+          required: ['versionId'],
+          properties: { ...pageQuerySchema.properties, versionId: uuidSchema },
+        },
+        response: { 200: learningProjections.deploymentAwardEligibleEnrollments, ...awardErrors },
+      },
+    },
+    async (request) => {
+      const { deploymentId } = request.params as { deploymentId: string };
+      return service.deploymentAwardEligibleEnrollments(
+        bearerCredential(request.headers.authorization), deploymentId,
+        request.query as { versionId: string; limit?: number; cursor?: string },
+      );
+    },
+  );
+
+  app.get(
+    '/api/v1/deployments/:deploymentId/credential-issuances',
+    {
+      schema: {
+        operationId: 'listDeploymentAwardIssuances',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardDeploymentParams,
+        querystring: {
+          ...pageQuerySchema,
+          required: ['permission'],
+          properties: {
+            ...pageQuerySchema.properties,
+            permission: {
+              type: 'string',
+              enum: ['issue_learning_credential', 'revoke_learning_credential'],
+            },
+          },
+        },
+        response: { 200: learningProjections.awardIssuances, ...awardErrors },
+      },
+    },
+    async (request) => {
+      const { deploymentId } = request.params as { deploymentId: string };
+      return service.deploymentAwardIssuances(
+        bearerCredential(request.headers.authorization),
+        deploymentId,
+        request.query as {
+          permission: 'issue_learning_credential' | 'revoke_learning_credential';
+          limit?: number;
+          cursor?: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/deployments/:deploymentId/credential-versions',
+    {
+      schema: {
+        operationId: 'createDeploymentAwardDraft',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardDeploymentParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['revision', 'title', 'kind', 'requiredClassIds', 'idempotencyKey'],
+          properties: {
+            definitionId: uuidSchema,
+            requiredClassIds: { type: 'array', items: uuidSchema, minItems: 1, maxItems: 200, uniqueItems: true },
+            minimumVerifiedMinutes: { type: 'number', exclusiveMinimum: 0, maximum: 1000000, nullable: true },
+            revision: { type: 'integer', minimum: 1, maximum: 2147483647 },
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            kind: {
+              type: 'string',
+              enum: ['completion_certificate', 'digital_badge'],
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['definitionId', 'versionId'],
+            properties: { definitionId: uuidSchema, versionId: uuidSchema },
+          },
+          ...awardErrors,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { deploymentId } = request.params as { deploymentId: string };
+      const body = request.body as {
+        definitionId?: string;
+        requiredClassIds: string[];
+        minimumVerifiedMinutes?: number | null;
+        revision: number;
+        title: string;
+        kind: 'completion_certificate' | 'digital_badge';
+        idempotencyKey: string;
+      };
+      const result = await service.createDeploymentAwardDraft(
+        bearerCredential(request.headers.authorization),
+        deploymentId,
+        body,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/deployments/:deploymentId/credential-versions/:versionId/transition',
+    {
+      schema: {
+        operationId: 'transitionDeploymentAwardVersion',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['deploymentId', 'versionId'],
+          properties: { deploymentId: uuidSchema, versionId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['state'],
+          properties: { state: awardStates },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['versionId', 'state'],
+            properties: { versionId: uuidSchema, state: awardStates },
+          },
+          ...awardErrors,
+        },
+      },
+    },
+    async (request) => {
+      const { deploymentId, versionId } = request.params as {
+        deploymentId: string;
+        versionId: string;
+      };
+      const { state } = request.body as { state: 'published' | 'retired' };
+      return service.transitionDeploymentAwardVersion(
+        bearerCredential(request.headers.authorization),
+        deploymentId,
+        versionId,
+        state,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/deployments/:deploymentId/credential-issuances',
+    {
+      schema: {
+        operationId: 'issueDeploymentAward',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardDeploymentParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['versionId', 'enrollmentId', 'idempotencyKey'],
+          properties: {
+            versionId: uuidSchema,
+            enrollmentId: uuidSchema,
+            priorIssuanceId: { ...uuidSchema, nullable: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: { 201: issuanceReceipt, ...awardErrors },
+      },
+    },
+    async (request, reply) => {
+      const { deploymentId } = request.params as { deploymentId: string };
+      const result = await service.issueDeploymentAward(
+        bearerCredential(request.headers.authorization),
+        deploymentId,
+        request.body as {
+          versionId: string;
+          enrollmentId: string;
+          priorIssuanceId?: string | null;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/deployments/:deploymentId/credential-issuances/:issuanceId/revoke',
+    {
+      schema: {
+        operationId: 'revokeDeploymentAward',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['deploymentId', 'issuanceId'],
+          properties: { deploymentId: uuidSchema, issuanceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reason'],
+          properties: {
+            reason: { type: 'string', minLength: 1, maxLength: 1000 },
+          },
+        },
+        response: { 200: issuanceReceipt, ...awardErrors },
+      },
+    },
+    async (request) => {
+      const { deploymentId, issuanceId } = request.params as {
+        deploymentId: string;
+        issuanceId: string;
+      };
+      const { reason } = request.body as { reason: string };
+      return service.revokeDeploymentAward(
+        bearerCredential(request.headers.authorization),
+        deploymentId,
+        issuanceId,
+        reason,
+      );
+    },
+  );
+
   app.get(
     '/api/v1/my-learning/credentials',
     {
