@@ -1,4 +1,5 @@
 import {
+  ActionDialog,
   Button,
   EmptyState,
   Field,
@@ -18,6 +19,7 @@ import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
 import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
@@ -52,6 +54,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
+  const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
@@ -182,7 +185,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }
 
   async function openSession() {
-    if (!window.confirm('Open this scheduled instructional run?')) return;
+    if (!(await confirmation.ask('Open this scheduled instructional run?'))) return;
     setPending('open');
     setError(undefined);
     try {
@@ -207,9 +210,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   async function finishSession() {
     if (!activeRunId) return;
     if (
-      !window.confirm(
+      !(await confirmation.ask(
         'Finish this instructional run? This does not mark attendance or grades.',
-      )
+      ))
     ) {
       return;
     }
@@ -850,6 +853,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
           </div>
         ) : null}
       </QueryState>
+      <ActionDialog {...confirmation.dialog} />
     </PageFrame>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  ActionDialog,
   Button,
   EmptyState,
   PageFrame,
@@ -13,6 +14,7 @@ import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 
 function jsonOf(value: unknown): string {
   try {
@@ -128,6 +130,7 @@ export function AssessmentScoringPage() {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
+  const confirmation = useBrentwoodConfirmation();
   const [pendingAttempt, setPendingAttempt] = useState<string>();
   const [result, setResult] = useState<string>();
   const [error, setError] = useState<string>();
@@ -153,7 +156,7 @@ export function AssessmentScoringPage() {
   );
 
   async function finalize(attemptId: string) {
-    if (!window.confirm('Finalize this exact assessment attempt result?'))
+    if (!(await confirmation.ask('Finalize this exact assessment attempt result?')))
       return;
     setPendingAttempt(attemptId);
     setError(undefined);
@@ -255,6 +258,7 @@ export function AssessmentScoringPage() {
           {error}
         </WorkspaceNotice>
       ) : null}
+      <ActionDialog {...confirmation.dialog} />
     </PageFrame>
   );
 }

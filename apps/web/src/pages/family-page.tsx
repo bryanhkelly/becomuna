@@ -1,4 +1,5 @@
 import {
+  ActionDialog,
   Button,
   DirectoryTable,
   EmptyState,
@@ -18,6 +19,7 @@ import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 
 type Dependent = {
   id: string;
@@ -97,6 +99,7 @@ export function FamilyPage() {
   const { context } = useApiContext();
   const { session, headers, organizationHeaders, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
+  const confirmation = useBrentwoodConfirmation();
   const [revokingId, setRevokingId] = useState<string>();
   const [commandError, setCommandError] = useState<string>();
   const dependents = useSdkQuery(
@@ -216,9 +219,9 @@ export function FamilyPage() {
   async function revokeAuthority(authorityId: string) {
     if (revokingId) return;
     if (
-      !window.confirm(
+      !(await confirmation.ask(
         'Revoke this guardian authority? The server will re-evaluate the represented context immediately.',
-      )
+      ))
     ) {
       return;
     }
@@ -415,6 +418,7 @@ export function FamilyPage() {
           </p>
         </WorkspacePanel>
       </div>
+      <ActionDialog {...confirmation.dialog} />
     </PageFrame>
   );
 }

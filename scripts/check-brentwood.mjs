@@ -156,6 +156,10 @@ for (const path of walk('apps/web/src')) {
         fail(path + ': duplicate Brentwood stylesheet import');
     }
     if (/<style\b/.test(source)) fail(path + ': embedded stylesheet');
+    if (/\b(?:window|globalThis)\.(?:confirm|alert|prompt)\s*\(/.test(source))
+      fail(path + ': use Brentwood ActionDialog instead of browser dialogs');
+    if (/className\s*=\s*['"][^'"]*\b(?:status-pill|button-link)\b/.test(source))
+      fail(path + ': use Brentwood StatusBadge or Button instead of local primitives');
     for (const style of source.matchAll(
       /style\s*=\s*\{\s*\{([\s\S]*?)\}\s*\}/g,
     )) {

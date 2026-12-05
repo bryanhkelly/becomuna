@@ -86,18 +86,6 @@
   margin-top: 1rem;
 }
 
-.status-pill {
-  display: inline-flex;
-  padding: 0.18rem 0.42rem;
-}
-
-.button-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.25rem;
-  padding: 0 0.8rem;
-}
-
 .result-json {
   max-width: 100%;
   overflow: auto;

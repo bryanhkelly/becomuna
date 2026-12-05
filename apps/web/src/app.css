@@ -55,7 +55,6 @@
   align-items: center;
 }
 
-.status-pill,
 .tag {
   display: inline-flex;
   padding: 0.15rem 0.55rem;

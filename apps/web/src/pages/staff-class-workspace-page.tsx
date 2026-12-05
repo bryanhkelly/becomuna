@@ -1,4 +1,5 @@
 import {
+  ActionDialog,
   Button,
   ContentTabs,
   EmptyState,
@@ -15,6 +16,7 @@ import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 
@@ -47,6 +49,7 @@ function AssignmentAuthoringPanel({
   const [draft, setDraft] = useState<
     { assignmentId: string; revisionId: string; revision: number } | undefined
   >();
+  const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
@@ -104,7 +107,7 @@ function AssignmentAuthoringPanel({
 
   async function publish() {
     if (!draft || !maxPoints.trim()) return;
-    if (!window.confirm('Publish this exact draft assignment revision?'))
+    if (!(await confirmation.ask('Publish this exact draft assignment revision?')))
       return;
     setPending(true);
     setError(undefined);
@@ -199,6 +202,7 @@ function AssignmentAuthoringPanel({
           </WorkspaceNotice>
         ) : null}
       </div>
+      <ActionDialog {...confirmation.dialog} />
     </WorkspacePanel>
   );
 }
@@ -226,6 +230,7 @@ function SubmissionReviewItem({
   const [nextPoints, setNextPoints] = useState(points || '');
   const [feedback, setFeedback] = useState('');
   const [revisionId, setRevisionId] = useState<string>();
+  const confirmation = useBrentwoodConfirmation();
   const [pending, setPending] = useState<'grade' | 'release'>();
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
@@ -259,9 +264,9 @@ function SubmissionReviewItem({
   async function release() {
     if (!revisionId) return;
     if (
-      !window.confirm(
+      !(await confirmation.ask(
         'Release this exact grade revision to authorized readers?',
-      )
+      ))
     ) {
       return;
     }
@@ -337,6 +342,7 @@ function SubmissionReviewItem({
           {error}
         </WorkspaceNotice>
       ) : null}
+      <ActionDialog {...confirmation.dialog} />
     </li>
   );
 }
