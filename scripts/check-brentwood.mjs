@@ -135,7 +135,7 @@ const localClasses = new Set(
 // Inspect the approved archive itself, before dependency installation.
 function archiveStyles() {
   const tar = gunzipSync(bytes);
-  for (let offset = 0; offset + 512 <= tar.length; ) {
+  for (let offset = 0; offset + 512 <= tar.length;) {
     const name = tar
       .subarray(offset, offset + 100)
       .toString()

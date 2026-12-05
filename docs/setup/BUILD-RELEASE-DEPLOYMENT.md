@@ -19,13 +19,13 @@ environments use `npm run doctor`. Keep credentials outside Git.
 
 ## Provider settings
 
-| Setting           | Netlify             | Cloudflare                           |
-| ----------------- | ------------------- | ------------------------------------ |
-| Base directory    | Repository root     | Repository root                      |
-| Package directory | apps/web            | Not applicable                       |
-| Build             | npm run build:web   | npm run build:web                    |
-| Publish/deploy    | apps/web/dist       | cd apps/web && npx wrangler deploy   |
-| Production branch | main                | main                                 |
+| Setting           | Netlify           | Cloudflare                         |
+| ----------------- | ----------------- | ---------------------------------- |
+| Base directory    | Repository root   | Repository root                    |
+| Package directory | apps/web          | Not applicable                     |
+| Build             | npm run build:web | npm run build:web                  |
+| Publish/deploy    | apps/web/dist     | cd apps/web && npx wrangler deploy |
+| Production branch | main              | main                               |
 
 Confirm the Netlify package directory and Cloudflare dashboard settings.
 The Worker name must match the existing project. Set VITE_API_BASE_URL to
