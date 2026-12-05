@@ -6,7 +6,7 @@ const organizationId = '11111111-1111-4111-8111-111111111111';
 const classId = '22222222-2222-4222-8222-222222222222';
 const sessionId = '33333333-3333-4333-8333-333333333333';
 
-void test('personal calendar carries the Class delivery mode without meeting secrets', async () => {
+void test('personal calendar retains Class delivery mode', async () => {
   const paths: string[] = [];
   const result = await loadPersonalCalendar(
     {
@@ -28,15 +28,15 @@ void test('personal calendar carries the Class delivery mode without meeting sec
           return Promise.resolve(
             Response.json({
               items: [
-              {
-                id: sessionId,
-                title: 'Learning workshop',
-                state: 'scheduled',
-                deliveryMode: 'facilitated',
-                startsAt: '2026-12-05T12:00:00.000Z',
-                endsAt: '2026-12-05T13:00:00.000Z',
-              },
-            ],
+                {
+                  id: sessionId,
+                  title: 'Learning workshop',
+                  state: 'scheduled',
+                  deliveryMode: 'facilitated',
+                  startsAt: '2026-12-05T12:00:00.000Z',
+                  endsAt: '2026-12-05T13:00:00.000Z',
+                },
+              ],
               nextCursor: null,
             }),
           );
