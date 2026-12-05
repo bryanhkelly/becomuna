@@ -1,11 +1,13 @@
-import { QRCodePanel } from '@becomuna/brentwood';
+import { WorkspaceNotice, WorkspacePanel } from '@becomuna/brentwood';
 import qrcode from 'qrcode-generator';
-import { useMemo, type ComponentProps } from 'react';
+import { useMemo } from 'react';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
 
 /** Render the join secret locally. No QR service, fetch, or persistent cache. */
 export function ClassroomJoinQr({ code }: { code: string }) {
-  const state = useMemo<ComponentProps<typeof QRCodePanel>['state']>(() => {
+  const state = useMemo<
+    { kind: 'ready'; imageSrc: string } | { kind: 'unavailable'; detail: string }
+  >(() => {
     try {
       const qr = qrcode(0, 'M');
       qr.addData(classroomJoinUrl(window.location.origin, code), 'Byte');
@@ -41,5 +43,19 @@ export function ClassroomJoinQr({ code }: { code: string }) {
     }
   }, [code]);
 
-  return <QRCodePanel title="Classroom join link" allowed state={state} />;
+  return (
+    <WorkspacePanel title="Classroom join link">
+      {state.kind === 'ready' ? (
+        <img
+          src={state.imageSrc}
+          alt="Scan to open Classroom Connect"
+          width={240}
+          height={240}
+          style={{ maxWidth: '100%', height: 'auto' }}
+        />
+      ) : (
+        <WorkspaceNotice tone="attention">{state.detail}</WorkspaceNotice>
+      )}
+    </WorkspacePanel>
+  );
 }
