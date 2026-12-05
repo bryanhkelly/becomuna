@@ -67,3 +67,12 @@ void test('rejects unsafe URL forms and does not trust lookalike hosts', () => {
   const fake = resolveResourceUrl('https://zoom.us.evil.org/j/12345678901');
   assert.equal(fake.descriptor.provider, 'web');
 });
+
+void test('recognizes Zoom personal meeting links without exposing join secrets', () => {
+  const url = 'https://church.zoom.us/my/training.room?pwd=private';
+  const meeting = resolveResourceUrl(url);
+  assert.equal(meeting.descriptor.provider, 'zoom');
+  assert.equal(meeting.descriptor.kind, 'meeting');
+  assert.equal(meeting.descriptor.canonicalUrl, 'https://church.zoom.us/my/training.room');
+  assert.ok(!JSON.stringify(meeting.descriptor).includes('private'));
+});

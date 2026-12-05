@@ -11,7 +11,10 @@ export function safeMeetingUrl(value: string, provider?: string): string {
     google_meet: ['meet.google.com'],
   };
   const allowed = provider ? domains[provider] : Object.values(domains).flat();
-  if (!allowed || !allowed.some((domain) => host === domain || host.endsWith('.' + domain))) {
+  if (
+    !allowed ||
+    !allowed.some((domain) => host === domain || host.endsWith('.' + domain))
+  ) {
     throw new Error('The meeting returned an unrecognized provider destination.');
   }
   return url.href;

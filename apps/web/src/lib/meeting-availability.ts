@@ -6,7 +6,13 @@ export interface MeetingSchedule {
 }
 
 export interface MeetingAvailability {
-  status: 'eligible' | 'upcoming' | 'ended' | 'cancelled' | 'not_online' | 'unscheduled';
+  status:
+    | 'eligible'
+    | 'upcoming'
+    | 'ended'
+    | 'cancelled'
+    | 'not_online'
+    | 'unscheduled';
   canJoin: boolean;
   message: string | null;
 }
@@ -16,15 +22,28 @@ export function meetingAvailability(
   meeting: MeetingSchedule,
   at: number,
 ): MeetingAvailability {
-  if (meeting.deliveryMode &&
-      !['online_live', 'blended', 'facilitated'].includes(meeting.deliveryMode)) {
+  if (
+    meeting.deliveryMode &&
+    !['online_live', 'blended', 'facilitated'].includes(meeting.deliveryMode)
+  ) {
     return { status: 'not_online', canJoin: false, message: null };
   }
   if (meeting.state && ['cancelled', 'canceled'].includes(meeting.state)) {
-    return { status: 'cancelled', canJoin: false, message: 'This session was cancelled.' };
+    return {
+      status: 'cancelled',
+      canJoin: false,
+      message: 'This session was cancelled.',
+    };
   }
-  if (meeting.state && ['completed', 'finished', 'closed'].includes(meeting.state)) {
-    return { status: 'ended', canJoin: false, message: 'This session has ended.' };
+  if (
+    meeting.state &&
+    ['completed', 'finished', 'closed'].includes(meeting.state)
+  ) {
+    return {
+      status: 'ended',
+      canJoin: false,
+      message: 'This session has ended.',
+    };
   }
   if (!meeting.startsAt || !meeting.endsAt) {
     return {
@@ -35,7 +54,11 @@ export function meetingAvailability(
   }
   const startsAt = Date.parse(meeting.startsAt);
   const endsAt = Date.parse(meeting.endsAt);
-  if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) || endsAt <= startsAt) {
+  if (
+    !Number.isFinite(startsAt) ||
+    !Number.isFinite(endsAt) ||
+    endsAt <= startsAt
+  ) {
     return {
       status: 'unscheduled',
       canJoin: false,
@@ -50,7 +73,11 @@ export function meetingAvailability(
     };
   }
   if (at >= endsAt) {
-    return { status: 'ended', canJoin: false, message: 'This session has ended.' };
+    return {
+      status: 'ended',
+      canJoin: false,
+      message: 'This session has ended.',
+    };
   }
   return { status: 'eligible', canJoin: true, message: null };
 }

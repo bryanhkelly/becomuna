@@ -1,6 +1,9 @@
 import { Button, WorkspaceNotice } from '@becomuna/brentwood';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { meetingAvailability, type MeetingSchedule } from '../lib/meeting-availability.js';
+import {
+  meetingAvailability,
+  type MeetingSchedule,
+} from '../lib/meeting-availability.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { safeMeetingUrl } from '../lib/meeting-navigation.js';
