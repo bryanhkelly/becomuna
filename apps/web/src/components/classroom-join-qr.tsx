@@ -6,7 +6,8 @@ import { classroomJoinUrl } from '../lib/classroom-code.js';
 /** Render the join secret locally. No QR service, fetch, or persistent cache. */
 export function ClassroomJoinQr({ code }: { code: string }) {
   const state = useMemo<
-    { kind: 'ready'; imageSrc: string } | { kind: 'unavailable'; detail: string }
+    | { kind: 'ready'; imageSrc: string }
+    | { kind: 'unavailable'; detail: string }
   >(() => {
     try {
       const qr = qrcode(0, 'M');
