@@ -1075,6 +1075,128 @@ void test(
       );
       assert.equal(website.response.status, 200);
       const websiteId = text(website.data, 'id');
+      // A professional's private profile is independent of institutional roles.
+      await signIn('teacher-a');
+      const emptyProfessional = await client.GET(
+        '/api/v1/me/professional-profile',
+      );
+      assert.equal(emptyProfessional.response.status, 200);
+      assert.equal(emptyProfessional.data?.profile, null);
+      const profileBody = {
+        expectedVersionId: null,
+        displayName: 'Jordan Lee',
+        title: 'Leadership educator',
+        biography: 'Facilitates leadership development.',
+        expertise: ['Leadership'],
+        idempotencyKey: 'ws06-professional-profile-save',
+      };
+      const professional = await client.POST(
+        '/api/v1/me/professional-profile/versions',
+        { body: profileBody },
+      );
+      assert.equal(
+        professional.response.status,
+        200,
+        JSON.stringify(professional.error),
+      );
+      const profileVersionId = text(professional.data, 'id');
+      const profileReplay = await client.POST(
+        '/api/v1/me/professional-profile/versions',
+        { body: profileBody },
+      );
+      assert.equal(profileReplay.response.status, 200);
+      assert.deepEqual(profileReplay.data, professional.data);
+      const changedReplay = await client.POST(
+        '/api/v1/me/professional-profile/versions',
+        { body: { ...profileBody, biography: 'Changed payload' } },
+      );
+      assert.equal(changedReplay.response.status, 409);
+      const ownProfessional = await client.GET(
+        '/api/v1/me/professional-profile',
+      );
+      assert.deepEqual(ownProfessional.data?.profile, {
+        id: profileVersionId,
+        revision: 1,
+        displayName: profileBody.displayName,
+        title: profileBody.title,
+        biography: profileBody.biography,
+        expertise: profileBody.expertise,
+      });
+      const publicationGrantBody = {
+        websiteId,
+        profileVersionId,
+        expectedConsentId: null,
+        accepted: true as const,
+        idempotencyKey: 'ws06-professional-publication-grant',
+      };
+      const profileGrant = await client.POST(
+        '/api/v1/me/professional-profile/publication-grants',
+        { body: publicationGrantBody },
+      );
+      assert.equal(
+        profileGrant.response.status,
+        200,
+        JSON.stringify(profileGrant.error),
+      );
+      const professionalConsentId = text(profileGrant.data, 'id');
+      const profileGrantReplay = await client.POST(
+        '/api/v1/me/professional-profile/publication-grants',
+        { body: publicationGrantBody },
+      );
+      assert.equal(profileGrantReplay.response.status, 200);
+      assert.deepEqual(profileGrantReplay.data, profileGrant.data);
+      assert.equal(
+        scalar(
+          `SELECT person_id FROM professional_profile_versions WHERE id='${profileVersionId}'`,
+        ),
+        IDS.teacher,
+      );
+      assert.equal(
+        scalar(
+          `SELECT profile_version_id FROM professional_profile_publication_releases
+           WHERE consent_id='${professionalConsentId}'`,
+        ),
+        profileVersionId,
+      );
+
+      await signIn('outsider');
+      const outsiderProfile = await client.GET(
+        '/api/v1/me/professional-profile',
+      );
+      assert.equal(outsiderProfile.response.status, 200);
+      assert.equal(outsiderProfile.data?.profile, null);
+      const foreignRelease = await client.POST(
+        '/api/v1/me/professional-profile/publication-grants',
+        { body: publicationGrantBody },
+      );
+      assert.ok([403, 404].includes(foreignRelease.response.status));
+      const contributorsPath =
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/professional-profiles';
+      const foreignContributors = await client.GET(contributorsPath, {
+        params: { path: { ...path, websiteId } },
+        headers: harborHeaders,
+      });
+      assert.ok([403, 404].includes(foreignContributors.response.status));
+
+      await signIn('staff-a');
+      const contributors = await client.GET(contributorsPath, {
+        params: { path: { ...path, websiteId } },
+        headers: harborHeaders,
+      });
+      assert.equal(contributors.response.status, 200);
+      const released = contributors.data?.items.find(
+        (item) => item.consentId === professionalConsentId,
+      );
+      assert.ok(released);
+      assert.equal(released.profileVersionId, profileVersionId);
+      const featuredProfileSelections = [
+        {
+          consentId: professionalConsentId,
+          profileVersionId,
+          role: 'faculty',
+        },
+      ];
+      const featuredPeople = [{ ...released.profile, role: 'faculty' }];
       const revision = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
         {
@@ -1090,6 +1212,7 @@ void test(
               audiences: ['adults', 'older-adults', 'families'],
               contact: 'hello@harbor.example.test',
               actions: ['/apply/community'],
+              featuredProfileSelections,
               siteStory: {
                 title: 'A place to begin',
                 consentId: IDS.siteStoryConsent,
@@ -1139,13 +1262,17 @@ void test(
       };
       assert.deepEqual(pinnedContent, {
         ...publicContent,
+        featuredProfileSelections,
         siteStory: {
           title: 'A place to begin',
           consentId: IDS.siteStoryConsent,
           subjectId: IDS.outsider,
         },
       });
-      assert.deepEqual(previewRead.data?.content, publicContent);
+      assert.deepEqual(previewRead.data?.content, {
+        ...publicContent,
+        featuredPeople,
+      });
       assert.deepEqual(previewRead.data?.templateContract, template.contract);
       assert.deepEqual(previewRead.data?.brandTokens, brandBody.tokens);
       assert.equal(
@@ -1386,7 +1513,10 @@ void test(
         'no-store',
       );
       assert.equal(publishedMedia.data?.revisionId, revisionId);
-      assert.deepEqual(publishedMedia.data?.content, publicContent);
+      assert.deepEqual(publishedMedia.data?.content, {
+        ...publicContent,
+        featuredPeople,
+      });
       assert.deepEqual(
         publishedMedia.data?.templateContract,
         template.contract,
@@ -1423,6 +1553,49 @@ void test(
         url: '/api/v1/public/websites/harbor-launch.example.test',
       });
       assert.equal(anonymousWebsite.statusCode, 200);
+
+      // Self-service withdrawal must remove the profile without changing the
+      // historical website revision or unrelated site-story consent.
+      await signIn('teacher-a');
+      const revokeBody = {
+        idempotencyKey: 'ws06-professional-publication-withdrawal',
+      };
+      const revokeParams = { path: { consentId: professionalConsentId } };
+      const revokeProfile = await client.POST(
+        '/api/v1/me/professional-profile/publication-grants/{consentId}/revocation',
+        { params: revokeParams, body: revokeBody },
+      );
+      assert.equal(revokeProfile.response.status, 200);
+      const revokeProfileReplay = await client.POST(
+        '/api/v1/me/professional-profile/publication-grants/{consentId}/revocation',
+        { params: revokeParams, body: revokeBody },
+      );
+      assert.equal(revokeProfileReplay.response.status, 200);
+      assert.deepEqual(revokeProfileReplay.data, revokeProfile.data);
+      const afterProfessionalWithdrawal = await client.GET(
+        '/api/v1/public/websites/{hostname}',
+        { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      );
+      assert.equal(afterProfessionalWithdrawal.response.status, 200);
+      assert.deepEqual(afterProfessionalWithdrawal.data?.content, publicContent);
+      assert.equal(
+        scalar(
+          `SELECT decision FROM consents WHERE supersedes_id='${professionalConsentId}'
+           AND is_current`,
+        ),
+        'revoked',
+      );
+      await signIn('staff-a');
+      const afterReleaseWithdrawal = await client.GET(contributorsPath, {
+        params: { path: { ...path, websiteId } },
+        headers: harborHeaders,
+      });
+      assert.equal(afterReleaseWithdrawal.response.status, 200);
+      assert.ok(
+        !afterReleaseWithdrawal.data?.items.some(
+          (item) => item.consentId === professionalConsentId,
+        ),
+      );
 
       // Withdrawal must affect the next public read without rewriting history.
       scalar(

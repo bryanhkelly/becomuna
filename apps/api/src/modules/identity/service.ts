@@ -426,9 +426,8 @@ export function createIdentityService(
         true,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          const row = (
-            await repository.readProfessionalProfile(sql, principal)
-          ).rows[0];
+          const row = (await repository.readProfessionalProfile(sql, principal))
+            .rows[0];
           return {
             profile: row
               ? {
@@ -504,7 +503,11 @@ export function createIdentityService(
       );
     },
 
-    revokeProfessionalProfilePublication(credential, consentId, idempotencyKey) {
+    revokeProfessionalProfilePublication(
+      credential,
+      consentId,
+      idempotencyKey,
+    ) {
       return withPrincipal(
         database,
         credential,
