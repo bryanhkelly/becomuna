@@ -185,6 +185,52 @@ export function ClassroomConnectPage() {
       ? selectedSite.allowedCategories[0]
       : undefined;
   const connected = Boolean(state?.connectionId && state.state === 'running');
+  const connectionId = connected ? state?.connectionId : undefined;
+  const [heartbeat, setHeartbeat] = useState<{
+    connectionId: string;
+    confirmed: boolean;
+  }>();
+  const contactConfirmed =
+    Boolean(connectionId) &&
+    heartbeat?.connectionId === connectionId &&
+    heartbeat.confirmed;
+
+  useEffect(() => {
+    if (!connectionId) return;
+    const controller = new AbortController();
+    let timer: number | undefined;
+    async function ping() {
+      if (!connectionId || controller.signal.aborted) return;
+      try {
+        unwrap(
+          await client.POST(
+            '/api/v1/session-device-connections/{connectionId}/heartbeat',
+            {
+              headers,
+              signal: controller.signal,
+              params: { path: { connectionId } },
+            },
+          ),
+        );
+        if (!controller.signal.aborted) {
+          setHeartbeat({ connectionId, confirmed: true });
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setHeartbeat({ connectionId, confirmed: false });
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          timer = window.setTimeout(() => void ping(), 15000);
+        }
+      }
+    }
+    void ping();
+    return () => {
+      controller.abort();
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [client, connectionId, headers]);
   const ready =
     Boolean(parsed && state?.participantId && state.state === 'running') &&
     parsed?.occurrenceId === state?.occurrenceId &&
@@ -330,6 +376,11 @@ export function ClassroomConnectPage() {
             <WorkspaceNotice tone="success">
               Your classroom connection is recorded by the server.
             </WorkspaceNotice>
+            <p>
+              {contactConfirmed
+                ? 'Recent device contact confirmed.'
+                : 'Checking device contact and policy. Activities are paused until confirmed.'}
+            </p>
             <Button
               type="button"
               variant="secondary"
@@ -447,7 +498,7 @@ export function ClassroomConnectPage() {
           {error}
         </WorkspaceNotice>
       )}
-      {connected && state?.playback &&
+      {connected && contactConfirmed && state?.playback &&
         classroomMediaInFocus(
           state.playback,
           state.activities.find((activity) => !activity.closedAt),
@@ -465,7 +516,12 @@ export function ClassroomConnectPage() {
               key={activity.id}
               activity={activity}
               participantId={state.participantId!}
-              enabled={connected && !activity.closedAt && !classroom.error}
+              enabled={
+                connected &&
+                contactConfirmed &&
+                !activity.closedAt &&
+                !classroom.error
+              }
               onAccepted={() => void classroom.refetch()}
             />
           ))}

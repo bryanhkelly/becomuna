@@ -548,6 +548,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     Recorded open connections:{' '}
                     {state.openConnectionCount ?? 'Unavailable'}
                   </p>
+                  <p>
+                    Recent device contacts:{' '}
+                    {state.connections.filter((item) => item.recentlySeen).length}
+                  </p>
                   <ul className="workspace-list">
                     {state.activities.map((activity) => (
                       <li key={activity.id}>
@@ -615,10 +619,16 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                         <small>
                           {state.connections.some(
                             (connection) =>
-                              connection.participantId === participant.id,
+                              connection.participantId === participant.id &&
+                              connection.recentlySeen,
                           )
-                            ? 'Device connection recorded'
-                            : 'No open device connection recorded'}
+                            ? 'Recent device contact'
+                            : state.connections.some(
+                                  (connection) =>
+                                    connection.participantId === participant.id,
+                                )
+                              ? 'Open connection; contact unconfirmed'
+                              : 'No open device connection recorded'}
                         </small>
                       )}
                       <Link
