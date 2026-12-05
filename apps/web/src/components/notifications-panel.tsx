@@ -7,6 +7,7 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -19,6 +20,20 @@ type Notification = {
   payload: Record<string, unknown>;
   createdAt: string;
 };
+
+function achievementNotice(item: Notification): { label: string; destination: string } | null {
+  if (item.kind !== 'academic') return null;
+  const { source, event, family } = item.payload;
+  if (source === 'report_card' && (event === 'published' || event === 'corrected')) {
+    return { label: event === 'corrected' ? 'Academic grade corrected' : 'Academic grade published',
+      destination: family === true ? '/family/report-cards' : '/learning/report-cards' };
+  }
+  if (source === 'learning_credential' && (event === 'issued' || event === 'reissued' || event === 'revoked')) {
+    return { label: event === 'issued' ? 'Credential issued' : event === 'reissued' ? 'Credential replaced' : 'Credential revoked',
+      destination: family === true ? '/family/credentials' : '/learning/credentials' };
+  }
+  return null;
+}
 
 export function NotificationsPanel() {
   const { scopeKey } = useSession();
@@ -68,7 +83,11 @@ function ScopedNotificationsPanel() {
   }
 
   const columns: DirectoryColumn<Notification>[] = [
-    { id: 'kind', title: 'Kind', render: (item) => item.kind },
+    {
+      id: 'kind',
+      title: 'Notification',
+      render: (item) => achievementNotice(item)?.label ?? item.kind,
+    },
     {
       id: 'created',
       title: 'Created',
@@ -79,6 +98,12 @@ function ScopedNotificationsPanel() {
       id: 'action',
       title: 'Action',
       render: (item) => (
+        <div className="action-row">
+          {achievementNotice(item) ? (
+            <Button asChild variant="ghost" size="sm">
+              <Link to={achievementNotice(item)!.destination}>View records</Link>
+            </Button>
+          ) : null}
         <Button
           type="button"
           variant="ghost"
@@ -89,6 +114,7 @@ function ScopedNotificationsPanel() {
         >
           Mark read
         </Button>
+        </div>
       ),
     },
   ];
