@@ -13,6 +13,7 @@ import { apiHeaders, createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { MessageThreadPanel } from './message-thread-panel.js';
 import {
   formText,
   OperationForm,
@@ -846,95 +847,51 @@ function GroupWorkspace({
               </WorkspacePanel>
             ))}
           </WorkspacePanel>
-          <WorkspacePanel
+          <MessageThreadPanel
+            key={groupId}
             title="Discussion"
             description="Messages are visible only to authorized group participants and staff."
-          >
-            {active ? (
-              <OperationForm
-                compact
-                fields={[
-                  {
-                    name: 'body',
-                    label: 'Message',
-                    type: 'textarea',
-                    required: true,
-                  },
-                ]}
-                submitLabel="Post message"
-                onSubmit={async (values) =>
-                  unwrap(
-                    await client.POST(
-                      '/api/v1/classes/{classId}/study-groups/{groupId}/posts',
-                      {
-                        ...common,
-                        body: {
-                          body: formText(values['body']),
-                          idempotencyKey: formText(values['idempotencyKey']),
-                        },
-                      },
+            complete={data.posts.complete}
+            messages={data.posts.items.map((post) => ({
+              id: post.postId,
+              authorName: post.authorName,
+              isOwn: post.isOwn,
+              body: post.body,
+              sentAt: post.createdAt,
+              hidden: post.hidden,
+            }))}
+            {...(active
+              ? {
+                  onPost: async (body: string, idempotencyKey: string) =>
+                    unwrap(
+                      await client.POST(
+                        '/api/v1/classes/{classId}/study-groups/{groupId}/posts',
+                        { ...common, body: { body, idempotencyKey } },
+                      ),
                     ),
-                  )
                 }
-                onSuccess={refresh}
-              />
-            ) : null}
-            {!data.posts.complete ? (
-              <WorkspaceNotice tone="info">
-                Only part of the discussion could be loaded. Earlier or later
-                messages may be missing.
-              </WorkspaceNotice>
-            ) : data.posts.items.length === 0 ? (
-              <WorkspaceNotice tone="info">No messages yet.</WorkspaceNotice>
-            ) : null}
-            {[...data.posts.items]
-              .sort(
-                (a, b) =>
-                  Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
-                  a.postId.localeCompare(b.postId),
-              )
-              .map((post) => (
-                <WorkspacePanel
-                  key={post.postId}
-                  title={post.isOwn ? 'You' : post.authorName}
-                  description={`${dateTime(post.createdAt)}${post.hidden ? ' · Hidden by moderation' : ''}`}
-                >
-                  <p>{post.body}</p>
-                  {manage && !post.hidden ? (
-                    <OperationForm
-                      compact
-                      fields={[
+              : {})}
+            {...(manage
+              ? {
+                  onHide: async (
+                    postId: string,
+                    reason: string,
+                    idempotencyKey: string,
+                  ) =>
+                    unwrap(
+                      await client.POST(
+                        '/api/v1/classes/{classId}/study-groups/{groupId}/posts/{postId}/moderation',
                         {
-                          name: 'reason',
-                          label: 'Moderation reason',
-                          required: true,
+                          headers,
+                          params: { path: { classId, groupId, postId } },
+                          body: { reason, idempotencyKey },
                         },
-                      ]}
-                      submitLabel="Hide message"
-                      submitTone="danger"
-                      onSubmit={async (values) =>
-                        unwrap(
-                          await client.POST(
-                            '/api/v1/classes/{classId}/study-groups/{groupId}/posts/{postId}/moderation',
-                            {
-                              headers,
-                              params: {
-                                path: { classId, groupId, postId: post.postId },
-                              },
-                              body: {
-                                reason: formText(values['reason']),
-                                idempotencyKey: formText(values['idempotencyKey']),
-                              },
-                            },
-                          ),
-                        )
-                      }
-                      onSuccess={refresh}
-                    />
-                  ) : null}
-                </WorkspacePanel>
-              ))}
-          </WorkspacePanel>
+                      ),
+                    ),
+                }
+              : {})}
+            onRefresh={refresh}
+          />
           {manage && active ? (
             <WorkspacePanel
               title="Close group"
