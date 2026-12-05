@@ -306,8 +306,10 @@ export function reportingAudiences(session: ReportingContext): Set<Audience> {
 
 export function relevantReports(session: ReportingContext): ReportDefinition[] {
   const audiences = reportingAudiences(session);
-  return reportCatalog.filter((report) =>
-    report.audiences.some((audience) => audiences.has(audience)),
+  return reportCatalog.filter(
+    (report) =>
+      report.audiences.some((audience) => audiences.has(audience)) &&
+      (report.reader !== 'dependents' || audiences.has('personal')),
   );
 }
 
@@ -318,4 +320,33 @@ export function reportingLevel(session: ReportingContext): string {
   if (session.workspace.operationId) return 'Operation workspace';
   if (session.workspace.organizationId) return 'Organization workspace';
   return 'Personal account';
+}
+
+/** Role relevance is not an authorization decision or hierarchical rank. */
+export function primaryReportingDomains(session: ReportingContext): Domain[] {
+  const audiences = reportingAudiences(session);
+  const domains = new Set<Domain>();
+  if (audiences.has('platform')) {
+    domains.add('quality');
+    domains.add('executive');
+  }
+  if (audiences.has('institution')) {
+    domains.add('executive');
+    domains.add('network');
+    domains.add('impact');
+    domains.add('geography');
+    domains.add('partnerships');
+  }
+  if (audiences.has('finance')) domains.add('finance');
+  if (audiences.has('program') || audiences.has('registrar'))
+    domains.add('enrollment');
+  if (audiences.has('teacher') || audiences.has('facilitator'))
+    domains.add('instruction');
+  if (audiences.has('support')) domains.add('support');
+  if (audiences.has('family')) domains.add('family');
+  if (audiences.has('learner') || audiences.has('family'))
+    domains.add('learning');
+  if (audiences.has('personal')) domains.add('personal');
+  const available = new Set(relevantReports(session).map((report) => report.domain));
+  return [...domains].filter((domain) => available.has(domain));
 }
