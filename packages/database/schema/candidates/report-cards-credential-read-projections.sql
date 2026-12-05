@@ -33,7 +33,8 @@ SET search_path=pg_catalog,public,pg_temp AS $report_cards$
     AND p_operation IS NOT NULL AND p_learner IS NOT NULL
     AND g.operation_id=p_operation AND sr.person_id=p_learner
     AND g.is_current AND g.finalized_at<=transaction_timestamp()
-    AND becomuna_auth.can_read_student_record(sr.id,g.operation_id)
+    AND (becomuna_auth.can_read_student_record(sr.id,g.operation_id)
+      OR becomuna_auth.can_guardian_read_achievement(sr.person_id,g.operation_id,'academic_records'))
     AND (p_after IS NULL OR g.id>p_after)
   ORDER BY g.id
   LIMIT greatest(1,least(coalesce(p_limit,50),101))
@@ -46,7 +47,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.my_report_card_grades(uuid,uuid,integer,
 -- external credentials and untyped award formats require separate disposition.
 CREATE FUNCTION becomuna_auth.my_source_backed_credentials(
   p_issuer uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL,
-  p_issuance uuid DEFAULT NULL
+  p_issuance uuid DEFAULT NULL,p_recipient uuid DEFAULT NULL,p_operation uuid DEFAULT NULL
 ) RETURNS TABLE(
   issuance_id uuid, credential_version_id uuid, person_id uuid,
   issuer_id uuid, issued_at timestamptz, expires_at timestamptz,
@@ -119,7 +120,17 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
   JOIN public.credential_versions v ON v.id=i.credential_version_id
   JOIN public.credential_definitions d ON d.id=v.definition_id
   WHERE becomuna_auth.actor() IS NOT NULL
-    AND i.person_id=becomuna_auth.actor()
+    AND i.person_id=coalesce(p_recipient,becomuna_auth.actor())
+    AND (i.person_id=becomuna_auth.actor() OR (
+      v.award_kind IS NOT NULL AND p_operation IS NOT NULL
+      AND EXISTS (SELECT 1 FROM public.classes cl JOIN public.deployments dp ON dp.id=cl.deployment_id
+        WHERE cl.id=v.award_class_id AND dp.operation_id=p_operation)
+      AND becomuna_auth.can_guardian_read_achievement(i.person_id,p_operation,'credentials')
+    ))
+    AND (p_operation IS NULL OR EXISTS (
+      SELECT 1 FROM public.classes cl JOIN public.deployments dp ON dp.id=cl.deployment_id
+      WHERE cl.id=v.award_class_id AND dp.operation_id=p_operation
+    ))
     AND i.issuer_id=p_issuer AND i.issued_at<=transaction_timestamp()
     AND (v.requires_completion OR v.minimum_verified_minutes IS NOT NULL)
     AND (p_after IS NULL OR i.id>p_after)
@@ -127,5 +138,5 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
   ORDER BY i.id
   LIMIT greatest(1,least(coalesce(p_limit,50),101))
 $credential_status$;
-REVOKE ALL ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid,uuid) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid,uuid,uuid,uuid) TO becomuna_app;
