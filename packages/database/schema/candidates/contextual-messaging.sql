@@ -1,0 +1,182 @@
+-- Candidate: relationship-authorized private Class correspondence.
+-- Reuses the canonical communication tables. Not allocated or deployed.
+-- Existing unmanaged threads are not implicitly promoted to this protocol.
+
+CREATE FUNCTION becomuna_auth.class_message_relationship(
+ p_class uuid,p_first uuid,p_second uuid
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT p_first IS NOT NULL AND p_second IS NOT NULL AND p_first<>p_second AND EXISTS(
+  SELECT 1 FROM classes c JOIN deployments d ON d.id=c.deployment_id
+  JOIN operations o ON o.id=d.operation_id
+  JOIN class_staff_assignments s ON s.class_id=c.id
+  JOIN class_enrollments ce ON ce.class_id=c.id
+  JOIN enrollments e ON e.id=ce.enrollment_id
+  WHERE c.id=p_class AND c.state='active' AND d.state='active' AND o.status='active'
+   AND (c.starts_at IS NULL OR c.starts_at<=now()) AND (c.ends_at IS NULL OR c.ends_at>now())
+   AND (d.starts_at IS NULL OR d.starts_at<=now()) AND (d.ends_at IS NULL OR d.ends_at>now())
+   AND s.role IN ('teacher','instructor')
+   AND s.valid_from<=now() AND (s.valid_to IS NULL OR s.valid_to>now())
+   AND ce.state='active' AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
+   AND e.state='active' AND e.starts_at<=now() AND (e.ends_at IS NULL OR e.ends_at>now())
+   AND EXISTS(SELECT 1 FROM persons p WHERE p.id=s.person_id AND p.status='active')
+   AND EXISTS(SELECT 1 FROM persons p WHERE p.id=ce.person_id AND p.status='active')
+   AND ((s.person_id=p_first AND ce.person_id=p_second)
+     OR (s.person_id=p_second AND ce.person_id=p_first))
+ )
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_message_relationship(uuid,uuid,uuid) FROM PUBLIC,becomuna_app;
+
+CREATE FUNCTION becomuna_auth.class_message_actor(p_session uuid,p_digest text,p_class uuid)
+RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid; op uuid;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT d.operation_id INTO op FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id=p_class;
+ IF op IS NULL THEN RAISE EXCEPTION 'class correspondence unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_workspace_operation(op);
+ RETURN actor_id;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_message_actor(uuid,text,uuid) FROM PUBLIC,becomuna_app;
+
+CREATE FUNCTION becomuna_auth.class_message_contacts(
+ p_session uuid,p_digest text,p_class uuid,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+) RETURNS TABLE(person_id uuid,display_name text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_class);
+BEGIN
+ RETURN QUERY SELECT p.id,coalesce(prof.display_name,p.given_name||' '||p.family_name)
+ FROM persons p JOIN classes c ON c.id=p_class JOIN deployments d ON d.id=c.deployment_id
+ LEFT JOIN person_operation_profiles prof ON prof.person_id=p.id AND prof.operation_id=d.operation_id
+ WHERE becomuna_auth.class_message_relationship(c.id,actor_id,p.id)
+ AND (p_after IS NULL OR p.id>p_after)
+ ORDER BY p.id LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+
+-- Restrict access to an explicitly created private thread with exactly two
+-- participants. Membership alone never survives loss of the Class relationship.
+CREATE FUNCTION becomuna_auth.class_message_peer(
+ p_session uuid,p_digest text,p_class uuid,p_thread uuid
+) RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_class);
+ peer_id uuid;
+BEGIN
+ SELECT cp.person_id INTO peer_id
+ FROM communication_threads t JOIN entity_refs er ON er.id=t.scope_id AND er.class_id=p_class
+ JOIN communication_participants cp ON cp.thread_id=t.id AND cp.person_id<>actor_id
+ WHERE t.id=p_thread
+ AND EXISTS(SELECT 1 FROM communication_participants own WHERE own.thread_id=t.id AND own.person_id=actor_id)
+ AND (SELECT count(*) FROM communication_participants member WHERE member.thread_id=t.id)=2
+ AND EXISTS(SELECT 1 FROM domain_events de WHERE de.aggregate_type='communication_thread'
+  AND de.aggregate_id=t.id AND de.event_kind='private_class_thread_created');
+ IF peer_id IS NULL OR NOT becomuna_auth.class_message_relationship(p_class,actor_id,peer_id)
+ THEN RAISE EXCEPTION 'private correspondence unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ RETURN peer_id;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_message_peer(uuid,text,uuid,uuid) FROM PUBLIC,becomuna_app;
+
+CREATE FUNCTION becomuna_auth.start_private_class_thread(
+ p_session uuid,p_digest text,p_class uuid,p_recipient uuid,p_thread uuid,p_message uuid,
+ p_actor_member uuid,p_peer_member uuid,p_event uuid,p_subject text,p_body text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_class);
+ ref_id uuid; prior domain_events%ROWTYPE; payload jsonb;
+BEGIN
+ PERFORM 1 FROM classes WHERE id=p_class FOR UPDATE;
+ IF NOT becomuna_auth.class_message_relationship(p_class,actor_id,p_recipient)
+ THEN RAISE EXCEPTION 'recipient unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ IF p_thread IS NULL OR p_message IS NULL OR p_actor_member IS NULL OR p_peer_member IS NULL OR p_event IS NULL
+ OR p_subject IS NULL OR char_length(btrim(p_subject)) NOT BETWEEN 1 AND 120
+ OR p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND 4000
+ THEN RAISE EXCEPTION 'invalid correspondence' USING ERRCODE='check_violation'; END IF;
+ payload:=jsonb_build_object('classId',p_class,'actorId',actor_id,'recipientId',p_recipient,'messageId',p_message);
+ SELECT * INTO prior FROM domain_events WHERE id=p_event;
+ IF prior.id IS NOT NULL THEN
+  IF prior.aggregate_type='communication_thread' AND prior.aggregate_id=p_thread
+   AND prior.event_kind='private_class_thread_created' AND prior.payload=payload
+   AND EXISTS(SELECT 1 FROM communication_threads t JOIN communication_messages m ON m.thread_id=t.id
+    WHERE t.id=p_thread AND t.subject=btrim(p_subject) AND m.id=p_message AND m.sender_id=actor_id AND m.body=btrim(p_body))
+  THEN PERFORM becomuna_auth.class_message_peer(p_session,p_digest,p_class,p_thread); RETURN p_thread; END IF;
+  RAISE EXCEPTION 'thread replay mismatch' USING ERRCODE='unique_violation';
+ END IF;
+ SELECT er.id INTO ref_id FROM entity_refs er WHERE er.class_id=p_class AND er.kind='class';
+ IF ref_id IS NULL THEN
+  INSERT INTO entity_refs(id,class_id,kind) VALUES(gen_random_uuid(),p_class,'class') RETURNING id INTO ref_id;
+ END IF;
+ INSERT INTO communication_threads(id,scope_id,subject) VALUES(p_thread,ref_id,btrim(p_subject));
+ INSERT INTO communication_participants(id,thread_id,person_id)
+ VALUES(p_actor_member,p_thread,actor_id),(p_peer_member,p_thread,p_recipient);
+ INSERT INTO communication_messages(id,thread_id,sender_id,body,sent_at)
+ VALUES(p_message,p_thread,actor_id,btrim(p_body),clock_timestamp());
+ INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+ VALUES(p_event,'private_class_thread_created','communication_thread',p_thread,clock_timestamp(),payload);
+ RETURN p_thread;
+END $$;
+
+CREATE FUNCTION becomuna_auth.reply_private_class_thread(
+ p_session uuid,p_digest text,p_class uuid,p_thread uuid,p_message uuid,p_event uuid,p_body text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_class);
+ prior domain_events%ROWTYPE; payload jsonb;
+BEGIN
+ PERFORM 1 FROM communication_threads WHERE id=p_thread FOR UPDATE;
+ PERFORM becomuna_auth.class_message_peer(p_session,p_digest,p_class,p_thread);
+ IF p_message IS NULL OR p_event IS NULL OR p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND 4000
+ THEN RAISE EXCEPTION 'invalid message' USING ERRCODE='check_violation'; END IF;
+ payload:=jsonb_build_object('classId',p_class,'actorId',actor_id,'threadId',p_thread);
+ SELECT * INTO prior FROM domain_events WHERE id=p_event;
+ IF prior.id IS NOT NULL THEN
+  IF prior.aggregate_type='communication_message' AND prior.aggregate_id=p_message
+   AND prior.event_kind='private_class_message_sent' AND prior.payload=payload
+   AND EXISTS(SELECT 1 FROM communication_messages m WHERE m.id=p_message AND m.thread_id=p_thread
+    AND m.sender_id=actor_id AND m.body=btrim(p_body)) THEN RETURN p_message; END IF;
+  RAISE EXCEPTION 'message replay mismatch' USING ERRCODE='unique_violation';
+ END IF;
+ INSERT INTO communication_messages(id,thread_id,sender_id,body,sent_at)
+ VALUES(p_message,p_thread,actor_id,btrim(p_body),clock_timestamp());
+ INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+ VALUES(p_event,'private_class_message_sent','communication_message',p_message,clock_timestamp(),payload);
+ RETURN p_message;
+END $$;
+
+CREATE FUNCTION becomuna_auth.list_private_class_threads(
+ p_session uuid,p_digest text,p_class uuid,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+) RETURNS TABLE(thread_id uuid,subject text,peer_id uuid,last_message_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_class);
+BEGIN
+ RETURN QUERY SELECT t.id,t.subject,cp.person_id,
+  (SELECT max(m.sent_at) FROM communication_messages m WHERE m.thread_id=t.id)
+ FROM communication_threads t JOIN entity_refs er ON er.id=t.scope_id AND er.class_id=p_class
+ JOIN communication_participants cp ON cp.thread_id=t.id AND cp.person_id<>actor_id
+ WHERE EXISTS(SELECT 1 FROM communication_participants own WHERE own.thread_id=t.id AND own.person_id=actor_id)
+ AND (SELECT count(*) FROM communication_participants member WHERE member.thread_id=t.id)=2
+ AND EXISTS(SELECT 1 FROM domain_events de WHERE de.aggregate_type='communication_thread'
+  AND de.aggregate_id=t.id AND de.event_kind='private_class_thread_created')
+ AND becomuna_auth.class_message_relationship(p_class,actor_id,cp.person_id)
+ AND (p_after IS NULL OR t.id>p_after)
+ ORDER BY t.id LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+
+CREATE FUNCTION becomuna_auth.list_private_class_messages(
+ p_session uuid,p_digest text,p_class uuid,p_thread uuid,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+) RETURNS TABLE(message_id uuid,sender_id uuid,is_own boolean,body text,sent_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_auth.class_message_peer(p_session,p_digest,p_class,p_thread);
+ RETURN QUERY SELECT m.id,m.sender_id,m.sender_id=becomuna_auth.actor(),m.body,m.sent_at
+ FROM communication_messages m WHERE m.thread_id=p_thread AND (p_after IS NULL OR m.id>p_after)
+ ORDER BY m.id LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+
+REVOKE ALL ON FUNCTION
+ becomuna_auth.class_message_contacts(uuid,text,uuid,integer,uuid),
+ becomuna_auth.start_private_class_thread(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,text),
+ becomuna_auth.reply_private_class_thread(uuid,text,uuid,uuid,uuid,uuid,text),
+ becomuna_auth.list_private_class_threads(uuid,text,uuid,integer,uuid),
+ becomuna_auth.list_private_class_messages(uuid,text,uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION
+ becomuna_auth.class_message_contacts(uuid,text,uuid,integer,uuid),
+ becomuna_auth.start_private_class_thread(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,text),
+ becomuna_auth.reply_private_class_thread(uuid,text,uuid,uuid,uuid,uuid,text),
+ becomuna_auth.list_private_class_threads(uuid,text,uuid,integer,uuid),
+ becomuna_auth.list_private_class_messages(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
