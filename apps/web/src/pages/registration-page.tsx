@@ -55,7 +55,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
       (authorities.data || [])
         .filter(
           (item) =>
-            item.scope.enrollment === true &&
+            item.scope['enrollment'] === true &&
             (!item.validFrom || Date.parse(item.validFrom) <= now) &&
             (!item.validTo || Date.parse(item.validTo) > now),
         )
@@ -66,7 +66,10 @@ function RegistrationJourney({ classId }: { classId: string }) {
   const authorizedSelection = Boolean(
     personId &&
       (!selectedPerson ||
-        dependents.some((item) => item.personId === selectedPerson)),
+        (canRepresent &&
+          !authorities.loading &&
+          !authorities.error &&
+          dependents.some((item) => item.personId === selectedPerson))),
   );
   const [creditMode, setCreditMode] = useState<CreditMode>('noncredit');
   const [reservationId, setReservationId] = useState<string>();
@@ -159,9 +162,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
         }),
       );
       setReservationId(result.reservationId);
-      setMessage(
-        `Seat reservation is ${result.state}.`,
-      );
+      setMessage(`Seat reservation is ${result.state}.`);
       await registration.refetch();
     } catch (cause) {
       setError(
@@ -173,7 +174,8 @@ function RegistrationJourney({ classId }: { classId: string }) {
   }
 
   async function joinWaitlist() {
-    if (!session || !personId || !authorizedSelection || !begin('waitlist')) return;
+    if (!session || !personId || !authorizedSelection || !begin('waitlist'))
+      return;
     try {
       const result = unwrap(
         await client.POST('/api/v1/waitlist-entries', {
@@ -225,7 +227,14 @@ function RegistrationJourney({ classId }: { classId: string }) {
   }
 
   async function claimSeat() {
-    if (!session || !personId || !authorizedSelection || !reservationId || !begin('claim')) return;
+    if (
+      !session ||
+      !personId ||
+      !authorizedSelection ||
+      !reservationId ||
+      !begin('claim')
+    )
+      return;
     try {
       const result = unwrap(
         await client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
@@ -240,7 +249,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
       );
       setReservationId(undefined);
       setConfirmed(true);
-      setMessage('Registration confirmed.');
+      setMessage(`Registration confirmed (${result.creditMode}).`);
       await registration.refetch();
     } catch (cause) {
       setError(
