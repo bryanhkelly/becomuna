@@ -15,6 +15,7 @@ import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
+import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -608,6 +609,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     {joinCode && (
                       <div>
                         <h3>Join Classroom Connect</h3>
+                        <ClassroomJoinQr code={joinCode} />
                         <p>
                           Open My Learning → Classroom Connect on your
                           registered device.

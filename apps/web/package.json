@@ -12,6 +12,7 @@
   "dependencies": {
     "@becomuna/brentwood": "file:vendor/becomuna-brentwood-1.0.0-alpha.1.tgz",
     "@becomuna/sdk": "0.0.0",
+    "qrcode-generator": "1.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router-dom": "7.13.1"
