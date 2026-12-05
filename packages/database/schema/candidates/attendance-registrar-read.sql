@@ -106,7 +106,8 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.daily_attendance_recording_roster(uuid,d
 CREATE OR REPLACE FUNCTION becomuna_auth.session_attendance_history(
   p_occurrence uuid,
   p_limit integer DEFAULT 50,
-  p_after uuid DEFAULT NULL
+  p_after uuid DEFAULT NULL,
+  p_subject uuid DEFAULT NULL
 ) RETURNS TABLE(
   revision_id uuid,
   participant_id uuid,
@@ -124,6 +125,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   JOIN session_participants sp ON sp.id=a.participant_id
   JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
   WHERE sp.session_id=p_occurrence
+    AND (p_subject IS NULL OR ce.person_id=p_subject)
     AND becomuna_auth.require_workspace_operation(ce.operation_id)=ce.operation_id
     AND (
       ce.person_id=becomuna_auth.actor()
@@ -154,7 +156,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
   ORDER BY a.id
   LIMIT greatest(1,least(coalesce(p_limit,50),100))
 $$;
-REVOKE ALL ON FUNCTION becomuna_auth.session_attendance_history(uuid,integer,uuid)
+REVOKE ALL ON FUNCTION becomuna_auth.session_attendance_history(uuid,integer,uuid,uuid)
   FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.session_attendance_history(uuid,integer,uuid)
+GRANT EXECUTE ON FUNCTION becomuna_auth.session_attendance_history(uuid,integer,uuid,uuid)
   TO becomuna_app;
