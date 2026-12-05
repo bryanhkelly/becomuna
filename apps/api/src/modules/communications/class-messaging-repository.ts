@@ -13,6 +13,7 @@ export interface PrivateThreadRow {
   subject: string;
   peer_id: string;
   last_message_at: Date;
+  unread_count: number;
 }
 
 export interface PrivateMessageRow {
@@ -206,5 +207,16 @@ export function hideDiscussionMessage(
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.hide_class_discussion_message($1,$2,$3,$4,$5,$6,$7) AS id',
     [...context, messageId, eventId, reason],
+  );
+}
+
+export function markPrivateRead(
+  sql: Sql,
+  context: ThreadContext,
+  messageId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.mark_private_class_message_read($1,$2,$3,$4,$5) AS id',
+    [...context, messageId],
   );
 }
