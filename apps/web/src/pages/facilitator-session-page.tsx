@@ -535,7 +535,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             params: { path: { participantId } },
             body: {
               revisionId: attempt.revisionId,
-              expectedHead: attempt.expectedHead,
+              expectedHead: attempt.expectedHead ?? null,
               state: attempt.state,
               ...(attempt.runId ? { runId: attempt.runId, explanation: attempt.explanation ?? null } : {}),
             },
