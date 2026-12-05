@@ -17,7 +17,13 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import {
+  matchPath,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { useAuthentication, useSession } from './lib/session.js';
 import { AttendancePage } from './pages/attendance-page.js';
 import { AssessmentScoringPage } from './pages/assessment-scoring-page.js';
@@ -52,6 +58,7 @@ import { NotFoundPage } from './pages/not-found-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
 import { OverviewPage } from './pages/overview.js';
+import { PublicWebsitePage } from './pages/public-website-page.js';
 import { RegistrationPage } from './pages/registration-page.js';
 import { RegistrarPage } from './pages/registrar-page.js';
 import { StaffClassWorkspacePage } from './pages/staff-class-workspace-page.js';
@@ -603,6 +610,15 @@ function SharedClassPage() {
 
 export function App() {
   const { session, restoring, scopeKey } = useSession();
+  const location = useLocation();
+
+  if (matchPath('/public/websites/:hostname', location.pathname)) {
+    return (
+      <Routes>
+        <Route path="/public/websites/:hostname" element={<PublicWebsitePage />} />
+      </Routes>
+    );
+  }
 
   if (restoring) {
     return (
