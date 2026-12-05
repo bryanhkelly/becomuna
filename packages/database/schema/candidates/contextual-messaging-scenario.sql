@@ -51,6 +51,10 @@ BEGIN
  IF orgref IS NULL THEN
   orgref:=gen_random_uuid(); INSERT INTO entity_refs(id,organization_id,kind) VALUES(orgref,org,'organization');
  END IF;
+ -- Curriculum withdrawal resolves the operation through its canonical scope reference.
+ IF NOT EXISTS(SELECT 1 FROM entity_refs WHERE kind='operation' AND operation_id=op) THEN
+  INSERT INTO entity_refs(id,operation_id,kind) VALUES(gen_random_uuid(),op,'operation');
+ END IF;
  INSERT INTO roles(id,code,name) VALUES(rid,'sg_collaboration_'||rid,'Study group acceptance fixture');
  FOREACH perm IN ARRAY ARRAY['manage_delivery','manage_organization','write_catalog'] LOOP
   INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),perm) ON CONFLICT(code) DO NOTHING;
