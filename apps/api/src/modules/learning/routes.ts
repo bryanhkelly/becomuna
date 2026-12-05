@@ -37,6 +37,40 @@ export function registerLearningRoutes(
     required: ['classId'],
     properties: { classId: uuidSchema },
   } as const;
+  const teacherCheckpointParams = {
+    type: 'object', additionalProperties: false, required: ['classId','checkpointId'],
+    properties: { classId: uuidSchema, checkpointId: uuidSchema },
+  } as const;
+  app.get('/api/v1/classes/:classId/teacher-grade-checkpoints', {
+    schema: { operationId: 'listTeacherGradeCheckpoints', tags: ['Learning'], security: [{ bearerAuth: [] }],
+      params: awardClassParams, querystring: pageQuerySchema,
+      response: { 200: learningProjections.teacherPeriodCheckpoints, ...awardErrors } },
+  }, async (request) => service.teacherPeriodCheckpoints(bearerCredential(request.headers.authorization),
+    (request.params as { classId: string }).classId, request.query as {limit?: number; cursor?: string}));
+  app.get('/api/v1/classes/:classId/teacher-grade-checkpoints/:checkpointId/preview', {
+    schema: { operationId: 'previewTeacherPeriodGrades', tags: ['Learning'], security: [{ bearerAuth: [] }],
+      params: teacherCheckpointParams, querystring: pageQuerySchema,
+      response: { 200: learningProjections.teacherPeriodPreview, ...awardErrors } },
+  }, async (request) => {
+    const path = request.params as { classId: string; checkpointId: string };
+    return service.teacherPeriodPreview(bearerCredential(request.headers.authorization), path.classId, path.checkpointId,
+      request.query as {limit?: number; cursor?: string});
+  });
+  app.post('/api/v1/classes/:classId/teacher-grade-checkpoints/:checkpointId/finalization', {
+    schema: { operationId: 'finalizeTeacherPeriodGrades', tags: ['Learning'], security: [{ bearerAuth: [] }],
+      params: teacherCheckpointParams, body: {
+        type: 'object', additionalProperties: false, required: ['rows','idempotencyKey'],
+        properties: { idempotencyKey: idempotency, rows: { type: 'array', minItems: 1, maxItems: 100,
+          items: { type: 'object', additionalProperties: false, required: ['enrollmentId','previewToken'],
+            properties: { enrollmentId: uuidSchema, previewToken: {type:'string',pattern:'^[a-f0-9]{32}$'},
+              reason: {type:'string',nullable:true,maxLength:1000} } } } },
+      }, response: { 200: learningProjections.teacherPeriodFinalization, ...awardErrors, 503: errorSchema } },
+  }, async (request) => {
+    const path = request.params as { classId: string; checkpointId: string };
+    return service.finalizeTeacherPeriodGrades(bearerCredential(request.headers.authorization), path.classId, path.checkpointId,
+      request.body as Parameters<typeof service.finalizeTeacherPeriodGrades>[3]);
+  });
+
   const awardStates = {
     type: 'string',
     enum: ['published', 'retired'],
