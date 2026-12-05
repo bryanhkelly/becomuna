@@ -1516,7 +1516,9 @@ void test(
           correctedAttendance.data ?? {},
           'attendanceId',
         );
-        const current = daily.data?.items.find((item) => item.id === correctedId);
+        const current = daily.data?.items.find(
+          (item) => item.id === correctedId,
+        );
         assert.ok(current);
         assert.equal(current.enrollmentId, IDS.fieldsEnrollment);
         assert.equal(current.isCurrent, true);
