@@ -879,47 +879,61 @@ function GroupWorkspace({
                 onSuccess={refresh}
               />
             ) : null}
-            {data.posts.items.map((post) => (
-              <WorkspacePanel
-                key={post.postId}
-                title={post.isOwn ? 'You' : post.authorName}
-                description={`${dateTime(post.createdAt)}${post.hidden ? ' · Hidden by moderation' : ''}`}
-              >
-                <p>{post.body}</p>
-                {manage && !post.hidden ? (
-                  <OperationForm
-                    compact
-                    fields={[
-                      {
-                        name: 'reason',
-                        label: 'Moderation reason',
-                        required: true,
-                      },
-                    ]}
-                    submitLabel="Hide message"
-                    submitTone="danger"
-                    onSubmit={async (values) =>
-                      unwrap(
-                        await client.POST(
-                          '/api/v1/classes/{classId}/study-groups/{groupId}/posts/{postId}/moderation',
-                          {
-                            headers,
-                            params: {
-                              path: { classId, groupId, postId: post.postId },
+            {!data.posts.complete ? (
+              <WorkspaceNotice tone="info">
+                Only part of the discussion could be loaded. Earlier or later
+                messages may be missing.
+              </WorkspaceNotice>
+            ) : data.posts.items.length === 0 ? (
+              <WorkspaceNotice tone="info">No messages yet.</WorkspaceNotice>
+            ) : null}
+            {[...data.posts.items]
+              .sort(
+                (a, b) =>
+                  Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+                  a.postId.localeCompare(b.postId),
+              )
+              .map((post) => (
+                <WorkspacePanel
+                  key={post.postId}
+                  title={post.isOwn ? 'You' : post.authorName}
+                  description={`${dateTime(post.createdAt)}${post.hidden ? ' · Hidden by moderation' : ''}`}
+                >
+                  <p>{post.body}</p>
+                  {manage && !post.hidden ? (
+                    <OperationForm
+                      compact
+                      fields={[
+                        {
+                          name: 'reason',
+                          label: 'Moderation reason',
+                          required: true,
+                        },
+                      ]}
+                      submitLabel="Hide message"
+                      submitTone="danger"
+                      onSubmit={async (values) =>
+                        unwrap(
+                          await client.POST(
+                            '/api/v1/classes/{classId}/study-groups/{groupId}/posts/{postId}/moderation',
+                            {
+                              headers,
+                              params: {
+                                path: { classId, groupId, postId: post.postId },
+                              },
+                              body: {
+                                reason: formText(values.reason),
+                                idempotencyKey: formText(values.idempotencyKey),
+                              },
                             },
-                            body: {
-                              reason: formText(values.reason),
-                              idempotencyKey: formText(values.idempotencyKey),
-                            },
-                          },
-                        ),
-                      )
-                    }
-                    onSuccess={refresh}
-                  />
-                ) : null}
-              </WorkspacePanel>
-            ))}
+                          ),
+                        )
+                      }
+                      onSuccess={refresh}
+                    />
+                  ) : null}
+                </WorkspacePanel>
+              ))}
           </WorkspacePanel>
           {manage && active ? (
             <WorkspacePanel
