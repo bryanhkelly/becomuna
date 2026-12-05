@@ -209,8 +209,7 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM communication_messages m WHERE m.id=p_message
   AND m.thread_id=p_thread AND m.sender_id<>actor_id)
  THEN RAISE EXCEPTION 'message unavailable' USING ERRCODE='insufficient_privilege'; END IF;
- INSERT INTO communication_read_states(message_id,person_id) VALUES(p_message,actor_id)
- ON CONFLICT(message_id,person_id) DO NOTHING;
+ PERFORM becomuna_auth.record_internal_message_read(p_message,actor_id);
  RETURN p_message;
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.mark_private_class_message_read(uuid,text,uuid,uuid,uuid) FROM PUBLIC;
