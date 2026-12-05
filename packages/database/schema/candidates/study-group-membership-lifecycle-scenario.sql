@@ -59,7 +59,7 @@ BEGIN
  INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
  VALUES(gen_random_uuid(),'00000000-0000-4000-8000-000000000014','00000000-0000-4000-8000-000000000004','Bea','2000-01-01')
  ON CONFLICT(person_id,operation_id) DO UPDATE SET birth_date=excluded.birth_date;
-END $;
+END $$;
 
 
 SET LOCAL ROLE becomuna_app;
