@@ -133,3 +133,16 @@ export function classroomDisplayPairing(
   }
   return { code, expiresAt };
 }
+
+/** Preserve only valid classroom fragments across native sign-in. */
+export function classroomFragmentAfterSignIn(
+  pathname: string,
+  fragment: string,
+  now = Date.now(),
+): string {
+  if (pathname === classroomJoinPath) {
+    return classroomCodeFromFragment(fragment) ? fragment : '';
+  }
+  const runId = /^\/classroom\/display\/([^/]+)$/.exec(pathname)?.[1];
+  return runId && classroomDisplayPairing(fragment, runId, now) ? fragment : '';
+}
