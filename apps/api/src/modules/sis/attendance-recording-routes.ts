@@ -4,12 +4,47 @@ import type { Database } from '../../foundation/database.js';
 import {
   collectionSchemaOf,
   errorSchema,
+  idempotencyKeySchema,
   pageQuerySchema,
   recordSchemaOf,
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { createSisService } from './service.js';
+
+const excuseDecision = {
+  type: 'string',
+  enum: ['approved', 'denied'],
+} as const;
+const nullableId = { ...uuidSchema, nullable: true } as const;
+const reason = { type: 'string', minLength: 1, maxLength: 2000 } as const;
+const excuseHistory = collectionSchemaOf(
+  recordSchemaOf({
+    requestId: uuidSchema,
+    attendanceId: uuidSchema,
+    enrollmentId: uuidSchema,
+    learnerId: uuidSchema,
+    operationId: uuidSchema,
+    attendanceDate: { type: 'string', format: 'date' },
+    requestActorId: uuidSchema,
+    requestReason: { type: 'string' },
+    reviewId: nullableId,
+    decision: { type: 'string', enum: ['pending', 'approved', 'denied'] },
+    reviewReason: { type: 'string', nullable: true },
+    reviewActorId: nullableId,
+    reviewable: { type: 'boolean' },
+    requestedAt: { type: 'string', format: 'date-time' },
+    reviewedAt: { type: 'string', format: 'date-time', nullable: true },
+  }),
+);
+const excuseErrors = {
+  400: errorSchema,
+  401: errorSchema,
+  403: errorSchema,
+  404: errorSchema,
+  409: errorSchema,
+  422: errorSchema,
+} as const;
 
 const personalHistory = collectionSchemaOf(
   recordSchemaOf({
@@ -119,6 +154,127 @@ export function registerAttendanceRecordingRoutes(
           cursor?: string;
         },
         readRequestSelection(request.headers).siteId,
+      );
+    },
+  );
+  app.post(
+    '/api/v1/daily-attendance/:attendanceId/excuse-requests',
+    {
+      schema: {
+        operationId: 'submitAttendanceExcuse',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({ attendanceId: uuidSchema }),
+        body: recordSchemaOf({ reason, idempotencyKey: idempotencyKeySchema }),
+        response: {
+          200: recordSchemaOf({
+            requestId: uuidSchema,
+            decision: { type: 'string', enum: ['pending'] },
+          }),
+          ...excuseErrors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.submitAttendanceExcuse(
+        bearerCredential(request.headers.authorization),
+        (request.params as { attendanceId: string }).attendanceId,
+        request.body as { reason: string; idempotencyKey: string },
+      );
+    },
+  );
+  app.post(
+    '/api/v1/attendance-excuses/:requestId/review',
+    {
+      schema: {
+        operationId: 'reviewAttendanceExcuse',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({ requestId: uuidSchema }),
+        body: recordSchemaOf({
+          operationId: uuidSchema,
+          decision: excuseDecision,
+          reason,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: {
+          200: recordSchemaOf({
+            requestId: uuidSchema,
+            reviewId: uuidSchema,
+            decision: excuseDecision,
+            correctionId: nullableId,
+          }),
+          ...excuseErrors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.reviewAttendanceExcuse(
+        bearerCredential(request.headers.authorization),
+        (request.params as { requestId: string }).requestId,
+        request.body as {
+          operationId: string;
+          decision: 'approved' | 'denied';
+          reason: string;
+          idempotencyKey: string;
+        },
+      );
+    },
+  );
+  app.get(
+    '/api/v1/me/attendance-excuses',
+    {
+      schema: {
+        operationId: 'listMyAttendanceExcuses',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          properties: { ...pageQuerySchema.properties, operationId: uuidSchema },
+        },
+        response: { 200: excuseHistory, ...excuseErrors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.attendanceExcuses(
+        bearerCredential(request.headers.authorization),
+        request.query as {
+          operationId?: string;
+          limit?: number;
+          cursor?: string;
+        },
+        true,
+      );
+    },
+  );
+  app.get(
+    '/api/v1/attendance-excuses',
+    {
+      schema: {
+        operationId: 'listAttendanceExcuses',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          required: ['operationId'],
+          properties: { ...pageQuerySchema.properties, operationId: uuidSchema },
+        },
+        response: { 200: excuseHistory, ...excuseErrors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.attendanceExcuses(
+        bearerCredential(request.headers.authorization),
+        request.query as {
+          operationId: string;
+          limit?: number;
+          cursor?: string;
+        },
+        false,
       );
     },
   );
