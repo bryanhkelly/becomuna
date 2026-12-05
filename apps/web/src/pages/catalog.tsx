@@ -2,38 +2,59 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
-  QueryState,
   WorkspacePanel,
   WorkspaceShell,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
 import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { useApiQuery } from '../lib/use-api-query';
+import { useSdkQuery } from '../lib/query.js';
+import { useSession } from '../lib/session.js';
 
 export function CatalogPage() {
   const { context, configured } = useApiContext();
   const api = createApi(context);
-  const query = useApiQuery(
-    `catalog:${context.organizationId}:${context.operationId}`,
-    async () => {
-      const [programs, offerings] = await Promise.all([
-        api.GET('/api/v1/programs', {
-          params: { query: { limit: 100 } },
+  const { scopeKey } = useSession();
+  const [programCursor, setProgramCursor] = useState<string>();
+  const [offeringCursor, setOfferingCursor] = useState<string>();
+  const programs = useSdkQuery(
+    `${scopeKey}:catalog:programs:${programCursor || 'first'}`,
+    async (signal) =>
+      unwrap(
+        await api.GET('/api/v1/programs', {
+          params: {
+            query: {
+              limit: 50,
+              ...(programCursor ? { cursor: programCursor } : {}),
+            },
+          },
           headers: apiHeaders(context),
+          signal,
         }),
-        api.GET('/api/v1/offerings', {
-          params: { query: { limit: 100 } },
-          headers: apiHeaders(context),
-        }),
-      ]);
-      return {
-        programs: unwrap(programs),
-        offerings: unwrap(offerings),
-      };
-    },
+      ),
   );
+  const offerings = useSdkQuery(
+    `${scopeKey}:catalog:offerings:${offeringCursor || 'first'}`,
+    async (signal) =>
+      unwrap(
+        await api.GET('/api/v1/offerings', {
+          params: {
+            query: {
+              limit: 50,
+              ...(offeringCursor ? { cursor: offeringCursor } : {}),
+            },
+          },
+          headers: apiHeaders(context),
+          signal,
+        }),
+      ),
+  );
+  function refresh() {
+    void programs.refetch();
+    void offerings.refetch();
+  }
 
   return (
     <WorkspaceShell
@@ -42,7 +63,7 @@ export function CatalogPage() {
       subtitle="Published institutional selections, immutable offering versions, and deployment-ready availability."
       width="wide"
       actions={
-        <Button type="button" variant="secondary" onClick={query.refresh}>
+        <Button type="button" variant="secondary" onClick={refresh}>
           Refresh
         </Button>
       }
@@ -53,170 +74,214 @@ export function CatalogPage() {
           description="Set an API base URL and verified access credential in Session settings to load scoped catalog records."
         />
       ) : (
-        <QueryState
-          loading={query.loading ? 'Loading the scoped catalog...' : undefined}
-          error={query.error instanceof Error ? query.error.message : undefined}
-          onRetry={query.refresh}
-        >
-          <div className="catalog-stack">
-            <WorkspacePanel
-              title="Published programs"
-              description={`${query.data?.programs.items.length ?? 0} authorized records`}
-            >
-              <DirectoryTable
-                label="Program catalog"
-                caption="Programs visible to the current actor and operation scope."
-                rows={query.data?.programs.items ?? []}
-                rowKey={(row) => row.id}
-                columns={[
-                  {
-                    id: 'title',
-                    title: 'Program',
-                    render: (row) => <strong>{row.title}</strong>,
-                  },
-                  {
-                    id: 'status',
-                    title: 'Status',
-                    render: (row) => (
-                      <span className="status-pill">{row.status}</span>
-                    ),
-                  },
-                  {
-                    id: 'publisher',
-                    title: 'Publisher',
-                    render: (row) => <code>{row.publisherId}</code>,
-                  },
-                ]}
-                empty={
-                  <EmptyState
-                    title="No programs in scope"
-                    description="Published programs will appear only after authorization and current scope permit them."
-                  />
-                }
-              />
-            </WorkspacePanel>
+        <div className="catalog-stack">
+          <WorkspacePanel
+            title="Published programs"
+            description={`${programs.data?.items.length ?? 0} authorized records`}
+          >
+            <DirectoryTable
+              label="Program catalog"
+              caption="Programs visible to the current actor and operation scope."
+              rows={programs.data?.items ?? []}
+              loading={programs.loading ? 'Loading programs.' : false}
+              {...(programs.error instanceof Error
+                ? { error: programs.error.message }
+                : {})}
+              onRetry={() => void programs.refetch()}
+              rowKey={(row) => row.id}
+              columns={[
+                {
+                  id: 'title',
+                  title: 'Program',
+                  render: (row) => <strong>{row.title}</strong>,
+                },
+                {
+                  id: 'status',
+                  title: 'Status',
+                  render: (row) => (
+                    <span className="status-pill">{row.status}</span>
+                  ),
+                },
+                {
+                  id: 'publisher',
+                  title: 'Publisher',
+                  render: (row) => <code>{row.publisherId}</code>,
+                },
+              ]}
+              empty={
+                <EmptyState
+                  title="No programs in scope"
+                  description="Published programs will appear only after authorization and current scope permit them."
+                />
+              }
+            />
+            <div className="action-row" aria-label="program pagination">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!programCursor || programs.loading}
+                onClick={() => setProgramCursor(undefined)}
+              >
+                First page
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!programs.data?.nextCursor || programs.loading}
+                onClick={() => setProgramCursor(programs.data?.nextCursor || undefined)}
+              >
+                Next page
+              </Button>
+            </div>
+          </WorkspacePanel>
 
-            <WorkspacePanel
-              title="Offering versions"
-              description="The catalog does not imply local operating authority."
-            >
-              <DirectoryTable
-                label="Offering versions"
-                caption="Published and draft offering versions visible in the current context."
-                rows={query.data?.offerings.items ?? []}
-                rowKey={(row) => row.offeringVersionId}
-                columns={[
-                  {
-                    id: 'title',
-                    title: 'Offering',
-                    render: (row) => <strong>{row.title}</strong>,
-                  },
-                  {
-                    id: 'version',
-                    title: 'Version',
-                    render: (row) => (
-                      <>
-                        r{row.revision} /{' '}
-                        <span className="status-pill">{row.versionState}</span>
-                      </>
-                    ),
-                  },
-                  {
-                    id: 'mode',
-                    title: 'Participation',
-                    render: (row) =>
-                      row.creditEligible ? 'Credit eligible' : 'Noncredit',
-                  },
-                  {
-                    id: 'program',
-                    title: 'Program',
-                    render: (row) => <code>{row.programId}</code>,
-                  },
-                  {
-                    id: 'open',
-                    title: 'Next',
-                    render: (row) => (
-                      <Link
-                        className="text-link"
-                        to={`/deployments?offering=${encodeURIComponent(row.offeringVersionId)}`}
-                      >
-                        Deploy
-                      </Link>
-                    ),
-                  },
-                ]}
-                empty={
-                  <EmptyState
-                    title="No offering versions in scope"
-                    description="Publish an offering with verified authority or adjust the institutional context."
-                  />
-                }
-              />
-            </WorkspacePanel>
+          <WorkspacePanel
+            title="Offering versions"
+            description="The catalog does not imply local operating authority."
+          >
+            <DirectoryTable
+              label="Offering versions"
+              caption="Published and draft offering versions visible in the current context."
+              rows={offerings.data?.items ?? []}
+              loading={offerings.loading ? 'Loading offerings.' : false}
+              {...(offerings.error instanceof Error
+                ? { error: offerings.error.message }
+                : {})}
+              onRetry={() => void offerings.refetch()}
+              rowKey={(row) => row.offeringVersionId}
+              columns={[
+                {
+                  id: 'title',
+                  title: 'Offering',
+                  render: (row) => <strong>{row.title}</strong>,
+                },
+                {
+                  id: 'version',
+                  title: 'Version',
+                  render: (row) => (
+                    <>
+                      r{row.revision} /{' '}
+                      <span className="status-pill">{row.versionState}</span>
+                    </>
+                  ),
+                },
+                {
+                  id: 'mode',
+                  title: 'Participation',
+                  render: (row) =>
+                    row.creditEligible ? 'Credit eligible' : 'Noncredit',
+                },
+                {
+                  id: 'program',
+                  title: 'Program',
+                  render: (row) => <code>{row.programId}</code>,
+                },
+                {
+                  id: 'open',
+                  title: 'Next',
+                  render: (row) => (
+                    <Link
+                      className="text-link"
+                      to={`/deployments?offering=${encodeURIComponent(row.offeringVersionId)}`}
+                    >
+                      Deploy
+                    </Link>
+                  ),
+                },
+              ]}
+              empty={
+                <EmptyState
+                  title="No offering versions in scope"
+                  description="Publish an offering with verified authority or adjust the institutional context."
+                />
+              }
+            />
+            <div className="action-row" aria-label="offering pagination">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!offeringCursor || offerings.loading}
+                onClick={() => setOfferingCursor(undefined)}
+              >
+                First page
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!offerings.data?.nextCursor || offerings.loading}
+                onClick={() => setOfferingCursor(offerings.data?.nextCursor || undefined)}
+              >
+                Next page
+              </Button>
+            </div>
+          </WorkspacePanel>
 
-            <WorkspacePanel
-              title="Publish offering"
-              description="Creates the authoritative program and offering version. Existing Classes keep their prior pins."
-            >
-              <OperationForm
-                fields={[
-                  {
-                    name: 'operationId',
-                    label: 'Operation ID',
-                    required: true,
-                    initialValue: context.operationId,
-                  },
-                  {
-                    name: 'programTitle',
-                    label: 'Program title',
-                    required: true,
-                  },
-                  {
-                    name: 'offeringTitle',
-                    label: 'Offering title',
-                    required: true,
-                  },
-                  {
-                    name: 'description',
-                    label: 'Description',
-                    required: true,
-                    type: 'textarea',
-                  },
-                  {
-                    name: 'revision',
-                    label: 'Revision',
-                    required: true,
-                    type: 'number',
-                    initialValue: 1,
-                  },
-                  {
-                    name: 'creditEligible',
-                    label: 'Credit eligible',
-                    type: 'checkbox',
-                  },
-                ]}
-                submitLabel="Publish offering"
-                onSubmit={async (values) =>
-                  unwrap(
-                    await api.POST('/api/v1/offerings/publications', {
-                      headers: apiHeaders(context),
-                      body: {
-                        operationId: String(values['operationId']),
-                        programTitle: String(values['programTitle']),
-                        offeringTitle: String(values['offeringTitle']),
-                        description: String(values['description']),
-                        revision: Number(values['revision']),
-                        creditEligible: Boolean(values['creditEligible']),
-                        idempotencyKey: String(values['idempotencyKey']),
-                      },
-                    }),
-                  )
-                }
-                onSuccess={query.refresh}
-              />
-            </WorkspacePanel>
-          </div>
-        </QueryState>
+          <WorkspacePanel
+            title="Publish offering"
+            description="Creates the authoritative program and offering version. Existing Classes keep their prior pins."
+          >
+            <OperationForm
+              fields={[
+                {
+                  name: 'operationId',
+                  label: 'Operation ID',
+                  required: true,
+                  initialValue: context.operationId,
+                },
+                {
+                  name: 'programTitle',
+                  label: 'Program title',
+                  required: true,
+                },
+                {
+                  name: 'offeringTitle',
+                  label: 'Offering title',
+                  required: true,
+                },
+                {
+                  name: 'description',
+                  label: 'Description',
+                  required: true,
+                  type: 'textarea',
+                },
+                {
+                  name: 'revision',
+                  label: 'Revision',
+                  required: true,
+                  type: 'number',
+                  initialValue: 1,
+                },
+                {
+                  name: 'creditEligible',
+                  label: 'Credit eligible',
+                  type: 'checkbox',
+                },
+              ]}
+              submitLabel="Publish offering"
+              onSubmit={async (values) =>
+                unwrap(
+                  await api.POST('/api/v1/offerings/publications', {
+                    headers: apiHeaders(context),
+                    body: {
+                      operationId: String(values['operationId']),
+                      programTitle: String(values['programTitle']),
+                      offeringTitle: String(values['offeringTitle']),
+                      description: String(values['description']),
+                      revision: Number(values['revision']),
+                      creditEligible: Boolean(values['creditEligible']),
+                      idempotencyKey: String(values['idempotencyKey']),
+                    },
+                  }),
+                )
+              }
+              onSuccess={() => {
+                setProgramCursor(undefined);
+                setOfferingCursor(undefined);
+                refresh();
+              }}
+            />
+          </WorkspacePanel>
+        </div>
       )}
     </WorkspaceShell>
   );
