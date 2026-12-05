@@ -105,6 +105,17 @@ jobs:
           BECOMUNA_DISPOSABLE: '1'
           BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: npm run test:integration
+      - name: Authenticated Brentwood browser regression
+        env:
+          MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration
+        run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brentwood-browser-${{ github.sha }}
+          path: /tmp/becomuna-brentwood-browser
+          if-no-files-found: ignore
+          retention-days: 14
       - run: npm run architecture:check
       - run: npm run foundation:accept
       - run: npm run smoke

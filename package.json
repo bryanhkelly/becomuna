@@ -38,6 +38,7 @@
     "foundation:accept": "node --test scripts/operation-access.test.mjs && node scripts/check-foundation-registry.mjs --acceptance",
     "test:integration": "npm run test:integration -w @becomuna/api",
     "smoke": "node scripts/smoke.mjs",
+    "test:browser": "node scripts/web-browser-regression.mjs",
     "check": "npm run lint && npm run format && npm run build -w @becomuna/sdk && npm run typecheck && npm run architecture:check && npm run brentwood:check && npm run foundation:check && npm run db:verify && npm run build && npm test && npm run smoke",
     "brentwood:check": "node scripts/check-brentwood.mjs",
     "init": "node scripts/release.mjs doctor --full",
