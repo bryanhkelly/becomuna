@@ -13,6 +13,7 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
+import { SiteSessionAttendancePage } from '../components/site-session-attendance-panel.js';
 import { AttendanceOperationsPanel } from '../components/attendance-operations-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
@@ -27,7 +28,10 @@ type AttendanceState =
   paths['/api/v1/daily-attendance']['post']['requestBody']['content']['application/json']['state'];
 
 export function AttendancePage() {
-  const { operationId, scopeKey } = useSession();
+  const { operationId, scopeKey, session } = useSession();
+  if (session?.workspace.siteId) {
+    return <SiteSessionAttendancePage key={scopeKey} operationId={operationId} siteId={session.workspace.siteId} />;
+  }
   return <AttendanceWorkspace key={scopeKey} operationId={operationId} />;
 }
 
