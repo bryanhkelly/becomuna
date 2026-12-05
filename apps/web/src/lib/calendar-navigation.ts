@@ -1,7 +1,4 @@
-import {
-  decodeUuidPathParam,
-  type PersonalCalendarEvent,
-} from '@becomuna/sdk';
+import { decodeUuidPathParam, type PersonalCalendarEvent } from '@becomuna/sdk';
 
 export function calendarEventPath(event: PersonalCalendarEvent): string {
   return '/calendar/' + event.source + '/' + encodeURIComponent(event.id);
