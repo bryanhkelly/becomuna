@@ -10,9 +10,14 @@ import {
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  AcademicTranscriptRecord,
+  type AcademicTranscript,
+} from '../components/academic-transcript-record.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
+import { returnedSupersededTranscripts } from '../lib/learner-records.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -31,15 +36,6 @@ type AcademicStudent = {
   institutionId: string;
   studentNumber: string;
   status: string;
-};
-
-type AcademicTranscript = {
-  id: string;
-  studentRecordId: string;
-  learnerId: string;
-  snapshot: Record<string, unknown>;
-  issuedAt: string | null;
-  supersedesId: string | null;
 };
 
 export function RegistrarPage() {
@@ -114,6 +110,10 @@ export function RegistrarPage() {
     ],
     [],
   );
+  const superseded = useMemo(
+    () => returnedSupersededTranscripts(transcripts.data?.items ?? []),
+    [transcripts.data],
+  );
   const transcriptColumns = useMemo<DirectoryColumn<AcademicTranscript>[]>(
     () => [
       {
@@ -125,7 +125,7 @@ export function RegistrarPage() {
       {
         id: 'student',
         title: 'Academic student',
-        render: (item) => item.studentRecordId,
+        render: (item) => item.snapshot.student_number,
       },
       {
         id: 'revision',
@@ -138,14 +138,15 @@ export function RegistrarPage() {
         render: (item) => (
           <details>
             <summary>View server-issued snapshot</summary>
-            <pre className="result-json">
-              {JSON.stringify(item.snapshot, null, 2)}
-            </pre>
+            <AcademicTranscriptRecord
+              transcript={item}
+              superseded={superseded.has(item.id)}
+            />
           </details>
         ),
       },
     ],
-    [],
+    [superseded],
   );
 
   return (
