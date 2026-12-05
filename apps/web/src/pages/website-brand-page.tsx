@@ -290,10 +290,7 @@ function WebsiteRevision({
                 name: 'featuredProfileSelections',
                 label: 'Featured faculty and contributors',
                 renderControl: (props) => (
-                  <ReleasedContributorPicker
-                    {...props}
-                    scope={path}
-                  />
+                  <ReleasedContributorPicker {...props} scope={path} />
                 ),
               },
               { name: 'contact', label: 'Public contact', required: true },
@@ -323,10 +320,9 @@ function WebsiteRevision({
                         about: formText(values['about']),
                         programs: textList(values['programs']),
                         audiences: textList(values['audiences']),
-                        featuredProfileSelections:
-                          websiteContributorReferences(
-                            values['featuredProfileSelections'],
-                          ),
+                        featuredProfileSelections: websiteContributorReferences(
+                          values['featuredProfileSelections'],
+                        ),
                         contact: formText(values['contact']),
                         actions,
                       },

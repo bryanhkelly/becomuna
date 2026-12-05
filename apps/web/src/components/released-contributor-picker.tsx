@@ -115,12 +115,14 @@ export function ReleasedContributorPicker({
   return (
     <Stack id={id} gap="standard">
       <WorkspaceNotice tone="info">
-        Only profiles released to this website can be featured. These
-        selections do not assign teaching authority. Withdrawn permissions
-        are checked again when the draft is created or published.
+        Only profiles released to this website can be featured. These selections
+        do not assign teaching authority. Withdrawn permissions are checked
+        again when the draft is created or published.
       </WorkspaceNotice>
       <QueryState
-        loading={approved.loading ? 'Loading approved contributors.' : undefined}
+        loading={
+          approved.loading ? 'Loading approved contributors.' : undefined
+        }
         error={
           approved.error instanceof Error ? approved.error.message : undefined
         }
