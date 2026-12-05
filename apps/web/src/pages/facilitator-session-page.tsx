@@ -15,6 +15,7 @@ import {
   WorkspacePanel,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { SessionConversation } from '../components/internal-messages-panel.js';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
@@ -911,6 +912,13 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 outcome.
               </WorkspaceNotice>
             </WorkspacePanel>
+            {state?.role === 'facilitator' &&
+            (state.state === 'running' || state.state === 'ended') ? (
+              <SessionConversation
+                runId={state.runId}
+                live={state.state === 'running'}
+              />
+            ) : null}
             <WorkspacePanel
               title="Classroom display"
               description="Project the accepted prompt and current join code without exposing the roster or staff controls."

@@ -24,6 +24,8 @@ import {
   loadResendReceiptTarget,
   type ResendReceiptTarget,
 } from './modules/communications/receipt-route.js';
+import { registerClassMessagingRoutes } from './modules/communications/class-messaging-routes.js';
+import { registerInternalMessagingRoutes } from './modules/communications/internal-messaging-routes.js';
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
@@ -402,6 +404,8 @@ export async function createApp(
   registerWorkspaceRoutes(app, database);
   registerCommerceRoutes(app, database);
   registerCommunicationsRoutes(app, database);
+  registerClassMessagingRoutes(app, database);
+  registerInternalMessagingRoutes(app, database);
   const receiptTarget =
     overrides.resendReceiptTarget ?? loadResendReceiptTarget(process.env);
   await registerResendReceiptRoute(app, receiptTarget);

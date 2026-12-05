@@ -24,6 +24,7 @@ import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
+import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -449,6 +450,16 @@ export function StaffClassWorkspacePage() {
   const tabs = [
     ...(canTeach
       ? [
+          {
+            id: 'messages',
+            label: 'Messages',
+            content: (
+              <InternalMessagesPanel
+                key={`${scopeKey}:${classId}`}
+                classId={classId}
+              />
+            ),
+          },
           {
             id: 'study-groups',
             label: 'Study groups',

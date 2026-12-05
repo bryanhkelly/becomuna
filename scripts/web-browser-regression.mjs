@@ -310,6 +310,17 @@ try {
           await page
             .getByText('Browser instructor discussion prompt.', { exact: true })
             .waitFor();
+          await page.getByText('Unread', { exact: true }).waitFor();
+          await page
+            .getByRole('button', { name: 'Mark read', exact: true })
+            .click();
+          await page
+            .getByText('Unread', { exact: true })
+            .waitFor({ state: 'hidden' });
+          await page
+            .getByRole('button', { name: 'Reply', exact: true })
+            .click();
+          await page.getByText('Replying to', { exact: false }).waitFor();
           await page
             .getByLabel('Message', { exact: true })
             .fill('Browser collaboration acceptance.');
@@ -388,10 +399,21 @@ try {
       '-At',
       '-c',
       `SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
-        JOIN study_group_posts p ON p.group_id=g.id
+        JOIN communication_threads t ON t.study_group_id=g.id
+        JOIN communication_messages p ON p.thread_id=t.id
         WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
           AND g.title='Browser peer study' AND m.state='active'
-          AND p.body IN ('Browser instructor discussion prompt.', 'Browser collaboration acceptance.')`,
+          AND (
+            (p.body='Browser instructor discussion prompt.' AND EXISTS(
+              SELECT 1 FROM communication_read_states rs JOIN class_enrollments ce ON ce.person_id=rs.person_id
+              WHERE rs.message_id=p.id AND ce.id=m.class_enrollment_id
+            ))
+            OR (p.body='Browser collaboration acceptance.' AND EXISTS(
+              SELECT 1 FROM communication_messages parent
+              WHERE parent.id=p.reply_to_id AND parent.thread_id=p.thread_id
+                AND parent.body='Browser instructor discussion prompt.'
+            ))
+          )`,
     ],
     { encoding: 'utf8' },
   ).trim();

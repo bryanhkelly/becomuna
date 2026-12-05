@@ -256,6 +256,11 @@ const FamilyClassGradesPage = lazy(() =>
     default: module.FamilyClassGradesPage,
   })),
 );
+const InternalMessagesPage = lazy(() =>
+  import('./pages/internal-messages-page.js').then((module) => ({
+    default: module.InternalMessagesPage,
+  })),
+);
 const NotificationsPage = lazy(() =>
   import('./pages/notifications-page.js').then((module) => ({
     default: module.NotificationsPage,
@@ -655,6 +660,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             href: '/',
             current: location.pathname === '/',
           },
+          ...(canViewPersonalActivity && session.workspace.organizationId
+            ? [
+                {
+                  id: 'messages',
+                  label: 'Messages',
+                  icon: <ProductIcon name="overview" />,
+                  href: '/messages',
+                  current: location.pathname === '/messages',
+                },
+              ]
+            : []),
           {
             id: 'notifications',
             label: 'Notifications',
@@ -1377,6 +1393,7 @@ export function App() {
             path="/calendar/:source/:eventId"
             element={<CalendarEventPage />}
           />
+          <Route path="/messages" element={<InternalMessagesPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route
             path="/surveys/:invitationId"
