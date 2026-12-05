@@ -453,6 +453,10 @@ export function createSisService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
+          requireOperation(principal, operationId);
+          if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== operationId)) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
           const result = await repository.reportCardGrades(
             sql,
             operationId,
