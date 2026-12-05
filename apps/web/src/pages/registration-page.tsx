@@ -279,8 +279,12 @@ function RegistrationJourney({ classId }: { classId: string }) {
         }),
       );
       setReservationId(undefined);
-      if (result.reservationState === 'claimed') markConfirmed(personId);
-      setMessage(`Reservation ${result.reservationState} (${result.creditMode}).`);
+      if (result.reservationState === 'consumed') markConfirmed(personId);
+      setMessage(
+        result.reservationState === 'consumed'
+          ? `Enrollment confirmed (${result.creditMode}).`
+          : `Reservation ${result.reservationState}.`,
+      );
       await registration.refetch();
     } catch (cause) {
       setError(
@@ -373,14 +377,15 @@ function RegistrationJourney({ classId }: { classId: string }) {
         ) : null}
         <WorkspaceNotice tone="attention">
           Registration is subject to the current eligibility and consent rules.
-          If required consent has not been recorded, registration cannot proceed.
-          Online consent collection is not yet available here.
+          If required consent has not been recorded, registration cannot
+          proceed. Online consent collection is not yet available here.
         </WorkspaceNotice>
         {registration.data?.entitlementRequired ? (
           <WorkspaceNotice tone="attention">
             This offering requires an existing valid entitlement. If you have
             already been sponsored or paid, you can request registration. The
-            server verifies your entitlement. Online checkout is not yet available here.
+            server verifies your entitlement. Online checkout is not yet
+            available here.
           </WorkspaceNotice>
         ) : null}
         <WorkspacePanel title="Register for this Class">
