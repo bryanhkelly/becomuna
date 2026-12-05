@@ -7,7 +7,7 @@ import {
   WorkspacePanel,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -25,6 +25,7 @@ const threadLabels: Record<Thread['threadKind'], string> = {
   class_discussion: 'Class discussion',
   lesson_discussion: 'Lesson discussion',
   study_group: 'Study group',
+  session_chat: 'Live classroom chat',
 };
 
 function errorMessage(error: unknown): string | undefined {
@@ -338,10 +339,12 @@ function ThreadHistory({
   thread,
   refreshInbox,
   title,
+  live = false,
 }: {
   thread: Thread;
   refreshInbox: () => void;
   title?: string;
+  live?: boolean;
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
@@ -368,6 +371,7 @@ function ThreadHistory({
         { signal },
       ),
   );
+  useConversationPolling(live && thread.state === 'open', history);
   function refresh() {
     void history.refetch();
     refreshInbox();
@@ -376,7 +380,9 @@ function ThreadHistory({
     <div className="page-stack">
       <QueryState
         loading={
-          history.loading ? 'Loading authorized conversation.' : undefined
+          history.loading && !history.data
+            ? 'Loading authorized conversation.'
+            : undefined
         }
         error={errorMessage(history.error)}
         onRetry={() => void history.refetch()}
@@ -463,18 +469,57 @@ function ThreadHistory({
   );
 }
 
-function useInternalInbox() {
+function useConversationPolling(
+  enabled: boolean,
+  query: { loading: boolean; error: unknown; refetch: () => Promise<void> },
+) {
+  const { loading, error, refetch } = query;
+  useEffect(() => {
+    if (!enabled || loading) return;
+    let timer: number | undefined;
+    function schedule() {
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (!navigator.onLine) return;
+      const delay = error || document.hidden ? 15000 : 3000;
+      timer = window.setTimeout(() => void refetch(), delay);
+    }
+    function resume() {
+      if (!document.hidden && navigator.onLine) {
+        if (timer !== undefined) window.clearTimeout(timer);
+        void refetch();
+      } else {
+        schedule();
+      }
+    }
+    schedule();
+    window.addEventListener('online', resume);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      window.removeEventListener('online', resume);
+      document.removeEventListener('visibilitychange', resume);
+    };
+  }, [enabled, loading, error, refetch]);
+}
+
+function useInternalInbox(sessionRunId?: string) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  return useSdkQuery(`${scopeKey}:internal-inbox`, (signal) =>
+  return useSdkQuery(`${scopeKey}:internal-inbox:${sessionRunId ?? 'all'}`, (signal) =>
     iterateCollection(
       async (cursor) =>
         unwrap(
           await client.GET('/api/v1/me/communication-threads', {
             headers,
             signal,
-            params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+            params: {
+              query: {
+                limit: 50,
+                ...(cursor ? { cursor } : {}),
+                ...(sessionRunId ? { sessionRunId } : {}),
+              },
+            },
           }),
         ),
       { signal },
@@ -527,6 +572,76 @@ export function StudyGroupConversation({
         </WorkspacePanel>
       ) : null}
     </QueryState>
+  );
+}
+
+function AuthorizedSessionConversation({
+  runId,
+  live,
+}: {
+  runId: string;
+  live: boolean;
+}) {
+  const { scopeKey } = useSession();
+  const inbox = useInternalInbox(runId);
+  useConversationPolling(live, inbox);
+  const thread = inbox.data?.items.find(
+    (item) => item.threadKind === 'session_chat' && item.sessionRunId === runId,
+  );
+  return (
+    <QueryState
+      loading={
+        inbox.loading && !inbox.data ? 'Loading classroom chat.' : undefined
+      }
+      error={errorMessage(inbox.error)}
+      onRetry={() => void inbox.refetch()}
+    >
+      {thread ? (
+        <ThreadHistory
+          key={`${scopeKey}:${thread.threadId}`}
+          thread={thread}
+          title="Classroom chat"
+          live={live}
+          refreshInbox={() => void inbox.refetch()}
+        />
+      ) : inbox.data ? (
+        <WorkspacePanel title="Classroom chat">
+          <WorkspaceNotice tone="info">
+            Chat becomes available after an authorized classroom connection.
+            {inbox.data.complete
+              ? ''
+              : ' The conversation list is incomplete.'}
+          </WorkspaceNotice>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void inbox.refetch()}
+          >
+            Refresh classroom chat
+          </Button>
+        </WorkspacePanel>
+      ) : null}
+    </QueryState>
+  );
+}
+
+export function SessionConversation({
+  runId,
+  live,
+}: {
+  runId: string;
+  live: boolean;
+}) {
+  const { scopeKey, session } = useSession();
+  if (!isPersonalContext(session) || !session?.workspace.organizationId) {
+    return null;
+  }
+  return (
+    <AuthorizedSessionConversation
+      key={`${scopeKey}:${runId}`}
+      runId={runId}
+      live={live}
+    />
   );
 }
 
