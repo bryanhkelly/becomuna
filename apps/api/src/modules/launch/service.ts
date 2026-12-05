@@ -1,6 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
+  requireOrganizationLevelSelection,
   requireWorkspaceSelection,
   withPrincipal,
   type Principal,
@@ -990,6 +991,130 @@ export function createLaunchService(
         publishedAt: row.published_at.toISOString(),
         media: deliverMedia(row.media),
       };
+    },
+    createManagedGoLink(
+      credential: string,
+      organizationId: string,
+      body: repository.ManagedGoLinkInput & { idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOrganizationLevelSelection(principal, organizationId);
+          const id = deterministicId([
+            'managed-go-link',
+            principal.actorPersonId,
+            organizationId,
+            body.idempotencyKey,
+          ]);
+          return one(
+            (
+              await repository.createManagedGoLink(
+                sql,
+                {
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                  organizationId,
+                },
+                id,
+                body,
+              )
+            ).rows,
+          );
+        },
+      );
+    },
+    transitionManagedGoLink(
+      credential: string,
+      organizationId: string,
+      id: string,
+      action: 'pause' | 'resume' | 'revoke',
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOrganizationLevelSelection(principal, organizationId);
+          const row = one(
+            (
+              await repository.transitionManagedGoLink(
+                sql,
+                {
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                  organizationId,
+                },
+                id,
+                action,
+              )
+            ).rows,
+          );
+          return { id, state: row.state };
+        },
+      );
+    },
+    listManagedGoLinks(
+      credential: string,
+      organizationId: string,
+      query: { limit?: number; cursor?: string; search?: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOrganizationLevelSelection(principal, organizationId);
+          const limit = limitOf(query.limit);
+          const result = await repository.listManagedGoLinks(
+            sql,
+            {
+              sessionId: principal.sessionId,
+              digest: principal.digest,
+              organizationId,
+            },
+            limit + 1,
+            query.cursor ? decodeCursor(query.cursor) : null,
+            query.search ?? null,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              code: row.code,
+              title: row.title,
+              kind: row.kind,
+              siteId: row.site_id,
+              classId: row.class_id,
+              state: row.state,
+              startsAt: row.starts_at.toISOString(),
+              expiresAt: row.expires_at?.toISOString() ?? null,
+              revokedAt: row.revoked_at?.toISOString() ?? null,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    resolveGoLinkDestination(code: string) {
+      return database.run({ readOnly: false }, async (sql) => {
+        const row = onePublic(
+          (await repository.resolveGoLinkDestination(sql, code)).rows,
+        );
+        return {
+          id: row.id,
+          kind: row.kind,
+          websiteId: row.website_id,
+          destination: row.destination,
+          siteId: row.site_id,
+          classId: row.class_id,
+        };
+      });
     },
     createGoLink(
       credential: string,

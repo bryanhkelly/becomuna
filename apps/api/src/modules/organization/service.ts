@@ -1,6 +1,8 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
+  requireOrganizationLevelSelection,
+  type RequestSelection,
   withPrincipal,
 } from '../../foundation/context.js';
 import {
@@ -237,6 +239,75 @@ export function createOrganizationService(
             timezone: row.timezone,
             status: row.status,
             entityRefId: row.entity_ref_id,
+          };
+        },
+      );
+    },
+
+    claimFriendlySiteIdentity(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      body: { organizationSlug: string; siteSlug: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOrganizationLevelSelection(principal, organizationId);
+          const row = one(
+            (
+              await repository.claimFriendlySiteIdentity(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                siteId,
+                ...body,
+              })
+            ).rows,
+          );
+          return {
+            organizationId: row.organization_id,
+            siteId: row.site_id,
+            organizationSlug: row.organization_slug,
+            siteSlug: row.site_slug,
+          };
+        },
+      );
+    },
+
+    resolveFriendlySiteIdentity(
+      credential: string,
+      organizationSlug: string,
+      siteSlug: string,
+      selection: RequestSelection,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const row = one(
+            (
+              await repository.resolveFriendlySiteIdentity(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationSlug,
+                siteSlug,
+                organizationId: selection.organizationId ?? null,
+                operationId: selection.operationId ?? null,
+                siteId: selection.siteId ?? null,
+              })
+            ).rows,
+          );
+          return {
+            organizationId: row.organization_id,
+            siteId: row.site_id,
+            organizationSlug: row.organization_slug,
+            siteSlug: row.site_slug,
           };
         },
       );
