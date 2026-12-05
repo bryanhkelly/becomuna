@@ -52,7 +52,8 @@ CREATE FUNCTION becomuna_auth.my_source_backed_credentials(
   issuance_id uuid, credential_version_id uuid, person_id uuid,
   issuer_id uuid, issued_at timestamptz, expires_at timestamptz,
   revoked_at timestamptz, supersedes_id uuid, status text,
-  award_kind text, title text, class_id uuid, issuer_name text, class_title text, recipient_name text
+  award_kind text, title text, class_id uuid, issuer_name text, class_title text, recipient_name text,
+  deployment_id uuid, award_source text, verified_minutes text
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $credential_status$
@@ -76,6 +77,42 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
           AND (v.award_class_id IS NULL OR ce.class_id=v.award_class_id)
           AND o.is_current AND o.completion_policy_version_id IS NOT NULL
           AND ce.state='completed' AND o.decided_at<=i.issued_at
+      ) THEN 'source_invalid'
+      WHEN v.award_deployment_id IS NOT NULL AND (
+        NOT EXISTS (SELECT 1 FROM public.enrollments e WHERE e.id=i.award_enrollment_id
+          AND e.person_id=i.person_id AND e.deployment_id=v.award_deployment_id
+          AND e.state IN ('active','completed'))
+        OR NOT EXISTS(SELECT 1 FROM public.credential_version_class_requirements r WHERE r.credential_version_id=v.id)
+        OR (v.requires_completion AND EXISTS (
+          SELECT 1 FROM public.credential_version_class_requirements r
+          WHERE r.credential_version_id=v.id AND NOT EXISTS (
+            SELECT 1 FROM public.credential_outcome_evidence pin
+            JOIN public.class_outcomes o ON o.id=pin.outcome_id
+            JOIN public.class_enrollments ce ON ce.id=o.class_enrollment_id
+            WHERE pin.issuance_id=i.id AND ce.enrollment_id=i.award_enrollment_id
+              AND ce.class_id=r.class_id AND ce.state='completed' AND o.kind='completion'
+              AND o.is_current AND o.completion_policy_version_id IS NOT NULL
+              AND o.decided_at<=i.issued_at
+          )
+        ))
+        OR EXISTS (SELECT 1 FROM public.credential_outcome_evidence pin
+          JOIN public.class_outcomes o ON o.id=pin.outcome_id
+          JOIN public.class_enrollments ce ON ce.id=o.class_enrollment_id
+          WHERE pin.issuance_id=i.id AND (
+            NOT v.requires_completion OR ce.enrollment_id IS DISTINCT FROM i.award_enrollment_id
+            OR NOT EXISTS (SELECT 1 FROM public.credential_version_class_requirements r
+              WHERE r.credential_version_id=v.id AND r.class_id=ce.class_id)
+          ))
+        OR EXISTS (SELECT 1 FROM public.credential_time_pins pin
+          JOIN public.verified_learning_time vt ON vt.id=pin.verified_time_id
+          WHERE pin.issuance_id=i.id AND (
+            v.requires_completion OR vt.enrollment_id IS DISTINCT FROM i.award_enrollment_id
+            OR vt.verified_by IN (i.issued_by,i.person_id)
+            OR NOT EXISTS (SELECT 1 FROM public.class_enrollments ce
+              JOIN public.credential_version_class_requirements r ON r.class_id=ce.class_id
+              WHERE ce.id=vt.class_enrollment_id AND r.credential_version_id=v.id
+                AND ce.enrollment_id=i.award_enrollment_id)
+          ))
       ) THEN 'source_invalid'
       WHEN v.award_kind IS NOT NULL AND (i.snapshot->>'kind' IS DISTINCT FROM v.award_kind
         OR nullif(i.snapshot->>'title','') IS NULL OR nullif(i.snapshot->>'issuerName','') IS NULL
@@ -115,7 +152,12 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
       ELSE 'current'
     END,
     v.award_kind, i.snapshot->>'title', v.award_class_id,
-    i.snapshot->>'issuerName', i.snapshot->>'classTitle', i.snapshot->>'recipientName'
+    i.snapshot->>'issuerName', i.snapshot->>'classTitle', i.snapshot->>'recipientName',
+    v.award_deployment_id,
+    CASE WHEN v.award_class_id IS NOT NULL THEN 'class_completion'
+         WHEN v.award_deployment_id IS NOT NULL AND v.requires_completion THEN 'program_completion'
+         WHEN v.award_deployment_id IS NOT NULL THEN 'verified_activity_time' END,
+    i.snapshot->>'verifiedMinutes'
   FROM public.credential_issuances i
   JOIN public.credential_versions v ON v.id=i.credential_version_id
   JOIN public.credential_definitions d ON d.id=v.definition_id
@@ -123,13 +165,13 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
     AND i.person_id=coalesce(p_recipient,becomuna_auth.actor())
     AND (i.person_id=becomuna_auth.actor() OR (
       v.award_kind IS NOT NULL AND p_operation IS NOT NULL
-      AND EXISTS (SELECT 1 FROM public.classes cl JOIN public.deployments dp ON dp.id=cl.deployment_id
-        WHERE cl.id=v.award_class_id AND dp.operation_id=p_operation)
+      AND EXISTS (SELECT 1 FROM public.deployments dp WHERE dp.operation_id=p_operation
+          AND (dp.id=v.award_deployment_id OR EXISTS (SELECT 1 FROM public.classes cl WHERE cl.id=v.award_class_id AND cl.deployment_id=dp.id)))
       AND becomuna_auth.can_guardian_read_achievement(i.person_id,p_operation,'credentials')
     ))
     AND (p_operation IS NULL OR EXISTS (
-      SELECT 1 FROM public.classes cl JOIN public.deployments dp ON dp.id=cl.deployment_id
-      WHERE cl.id=v.award_class_id AND dp.operation_id=p_operation
+      SELECT 1 FROM public.deployments dp WHERE dp.operation_id=p_operation
+        AND (dp.id=v.award_deployment_id OR EXISTS (SELECT 1 FROM public.classes cl WHERE cl.id=v.award_class_id AND cl.deployment_id=dp.id))
     ))
     AND i.issuer_id=p_issuer AND i.issued_at<=transaction_timestamp()
     AND (v.requires_completion OR v.minimum_verified_minutes IS NOT NULL)
