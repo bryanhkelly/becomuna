@@ -10,8 +10,18 @@ export function InternalMessagesPage() {
       <PageHeader
         eyebrow="Workspace"
         title="Messages and discussions"
-        subtitle={classId ? 'Authorized correspondence and collaboration for this Class.' : 'Your authorized internal conversations.'}
-        actions={classId ? <Button asChild variant="secondary"><Link to="/messages">All conversations</Link></Button> : undefined}
+        subtitle={
+          classId
+            ? 'Authorized correspondence and collaboration for this Class.'
+            : 'Your authorized internal conversations.'
+        }
+        actions={
+          classId ? (
+            <Button asChild variant="secondary">
+              <Link to="/messages">All conversations</Link>
+            </Button>
+          ) : undefined
+        }
       />
       <InternalMessagesPanel {...(classId ? { classId } : {})} />
     </PageFrame>
