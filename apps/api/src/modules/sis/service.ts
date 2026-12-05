@@ -441,6 +441,50 @@ export function createSisService(database: Database) {
         },
       );
     },
+    listReportCardPeriods(credential: string, query: { operationId: string; limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, query.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== query.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const result = await repository.listReportCardPeriods(sql, { sessionId: principal.sessionId, digest: principal.digest, operationId: query.operationId }, limit + 1, query.cursor ? decodeCursor(query.cursor) : null);
+        const page = pageOf(result.rows, limit, (row) => row.period_id);
+        return { items: page.items.map((row) => ({ id: row.period_id, termId: row.term_id, termName: row.term_name, yearName: row.year_name, code: row.code, title: row.title, startsOn: row.starts_on, endsOn: row.ends_on, postingOpensAt: instant(row.posting_opens_at), postingClosesAt: instant(row.posting_closes_at) })), nextCursor: page.nextCursor };
+      });
+    },
+    createReportCardPeriod(credential: string, body: repository.GradingPeriodInput & { operationId: string }) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, body.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== body.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const periodId = commandId(principal.actorPersonId, 'grading-period', body.idempotencyKey);
+        const result = await repository.createReportCardPeriod(sql, { sessionId: principal.sessionId, digest: principal.digest, operationId: body.operationId }, periodId, body);
+        receipt(result.rows[0]?.id, periodId);
+        return { periodId };
+      });
+    },
+    listReportCardCheckpoints(credential: string, classId: string, query: { operationId: string; limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, query.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== query.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const result = await repository.listReportCardCheckpoints(sql, { sessionId: principal.sessionId, digest: principal.digest, operationId: query.operationId }, classId, limit + 1, query.cursor ? decodeCursor(query.cursor) : null);
+        const page = pageOf(result.rows, limit, (row) => row.checkpoint_id);
+        return { items: page.items.map((row) => ({ id: row.checkpoint_id, periodId: row.period_id, periodTitle: row.period_title, title: row.title, kind: row.kind, windowStart: instant(row.window_start), windowEnd: instant(row.window_end), postingOpensAt: instant(row.posting_opens_at), postingClosesAt: instant(row.posting_closes_at) })), nextCursor: page.nextCursor };
+      });
+    },
+    createReportCardCheckpoint(credential: string, classId: string, body: repository.GradeCheckpointInput & { operationId: string }) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, body.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== body.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const checkpointId = commandId(principal.actorPersonId, 'grade-checkpoint', body.idempotencyKey);
+        const result = await repository.createReportCardCheckpoint(sql, { sessionId: principal.sessionId, digest: principal.digest, operationId: body.operationId }, classId, checkpointId, body);
+        receipt(result.rows[0]?.id, checkpointId);
+        return { checkpointId };
+      });
+    },
     reportCardPeriodPreview(
       credential: string,
       path: { classId: string; checkpointId: string },
