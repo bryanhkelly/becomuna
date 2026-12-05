@@ -31,7 +31,11 @@ function keys(session: ReportingContext): string[] {
 }
 
 void test('personal reports are available without an institutional role', () => {
-  assert.deepEqual(keys(context()), ['my-participation', 'my-events']);
+  assert.deepEqual(keys(context()), [
+    'my-participation',
+    'my-events',
+    'my-calendar-period',
+  ]);
   assert.equal(reportingLevel(context()), 'Personal account');
 });
 
@@ -65,6 +69,7 @@ void test('delegated context does not inherit personal or staff reporting', () =
   session.context = { grantKind: 'guardian', representedPersonId: 'child' };
   assert.ok(keys(session).includes('learning-progress'));
   assert.ok(!keys(session).includes('my-participation'));
+  assert.ok(!keys(session).includes('my-calendar-period'));
   assert.ok(!keys(session).includes('family-contexts'));
   assert.ok(!keys(session).includes('executive-scorecard'));
   assert.ok(!keys(session).includes('financial-performance'));
