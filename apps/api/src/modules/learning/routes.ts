@@ -341,6 +341,7 @@ export function registerLearningRoutes(
           properties: {
             ...pageQuerySchema.properties,
             issuerId: uuidSchema,
+            operationId: uuidSchema,
           },
         },
         response: {
@@ -355,6 +356,7 @@ export function registerLearningRoutes(
     async (request) => {
       const query = request.query as {
         issuerId: string;
+        operationId?: string;
         limit?: number;
         cursor?: string;
       };
