@@ -8,7 +8,9 @@ import {
   RecordLayout,
   WorkspacePanel,
 } from '@becomuna/brentwood';
+import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { safeMeetingUrl } from '../lib/meeting-navigation.js';
 import { formText, OperationForm } from '../components/operation-form';
 import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -18,6 +20,12 @@ export function ClassDetailPage() {
   const { classId = '' } = useParams();
   const { context, configured } = useApiContext();
   const api = createApi(context);
+  const meetingScheduleRequests = useRef(
+    new Map<
+      string,
+      { occurrenceId: string; eventId: string }
+    >(),
+  );
   const query = useApiQuery(
     `class:${classId}:${context.operationId}:${context.organizationId}`,
     async () => {
@@ -452,7 +460,7 @@ export function ClassDetailPage() {
               </WorkspacePanel>
               <WorkspacePanel
                 title="Schedule a Class occurrence"
-                description="Calendar identity is supplied by the accepted scheduling owner. Conflicts are resolved by the API."
+                description="Schedule an authorized Class Session. Organization managers may optionally attach an existing Zoom, Teams, or Google Meet link without creating a separate Class or enrollment."
               >
                 <OperationForm
                   compact
@@ -475,16 +483,32 @@ export function ClassDetailPage() {
                       required: true,
                       type: 'datetime-local',
                     },
+                    {
+                      name: 'meetingUrl',
+                      label: 'Zoom, Teams, or Google Meet link (optional)',
+                      description:
+                        'Paste the existing meeting link. Becomuna does not create or host an external meeting. The owning organization must authorize its registration.',
+                      placeholder: 'https://zoom.us/j/12345678901?pwd=…',
+                    },
                   ]}
                   submitLabel="Schedule occurrence"
-                  onSubmit={async (values) =>
-                    unwrap(
+                  onSubmit={async (values) => {
+                    const key = formText(values['idempotencyKey']);
+                    const previous = meetingScheduleRequests.current.get(key);
+                    const ids = previous ?? {
+                      occurrenceId: requestId(),
+                      eventId: requestId(),
+                    };
+                    if (!previous) meetingScheduleRequests.current.set(key, ids);
+                    const meetingUrl = formText(values['meetingUrl']).trim();
+                    if (meetingUrl) safeMeetingUrl(meetingUrl);
+                    const session = unwrap(
                       await api.POST('/api/v1/classes/{classId}/sessions', {
                         params: { path: { classId } },
                         headers: apiHeaders(context),
                         body: {
-                          occurrenceId: requestId(),
-                          eventId: requestId(),
+                          occurrenceId: ids.occurrenceId,
+                          eventId: ids.eventId,
                           calendarId: String(values['calendarId']),
                           title: String(values['title']),
                           startsAt: new Date(
@@ -495,8 +519,77 @@ export function ClassDetailPage() {
                           ).toISOString(),
                         },
                       }),
-                    )
-                  }
+                    );
+                    if (meetingUrl) {
+                      const organizationId = context.organizationId;
+                      const organizationHeaders = {
+                        'x-becomuna-organization': organizationId,
+                      };
+                      // All operations use the canonical SDK and restricted
+                      // database commands; no direct meeting URL is persisted
+                      // in the Class or calendar projection.
+                      const resource = unwrap(
+                        await api.POST(
+                          '/api/v1/organizations/{organizationId}/external-resources',
+                          {
+                            headers: organizationHeaders,
+                            params: { path: { organizationId } },
+                            body: {
+                              url: meetingUrl,
+                              idempotencyKey: key + ':resource',
+                            },
+                          },
+                        ),
+                      );
+                      const meeting = unwrap(
+                        await api.POST(
+                          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/virtual-meetings',
+                          {
+                            headers: organizationHeaders,
+                            params: {
+                              path: {
+                                organizationId,
+                                resourceId: resource.resourceId,
+                              },
+                            },
+                            body: { idempotencyKey: key + ':meeting' },
+                          },
+                        ),
+                      );
+                      unwrap(
+                        await api.POST(
+                          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
+                          {
+                            headers: organizationHeaders,
+                            params: {
+                              path: { organizationId, eventId: ids.eventId },
+                            },
+                            body: {
+                              meetingId: meeting.meetingId,
+                              versionId: resource.versionId,
+                              grantId: null,
+                              idempotencyKey: key + ':association',
+                            },
+                          },
+                        ),
+                      );
+                    }
+                    meetingScheduleRequests.current.delete(key);
+                    return {
+                      ...session,
+                      meetingAttached: Boolean(meetingUrl),
+                    };
+                  }}
+                  renderResult={(result) => (
+                    <p>
+                      {
+                        (result as { meetingAttached?: boolean })
+                          .meetingAttached
+                          ? 'Class Session scheduled and external meeting attached.'
+                          : 'Class Session scheduled without an external meeting.'
+                      }
+                    </p>
+                  )}
                   onSuccess={query.refresh}
                 />
               </WorkspacePanel>
