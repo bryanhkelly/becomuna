@@ -98,7 +98,7 @@ BEGIN
 END $$;
 
 CREATE FUNCTION becomuna_auth.transition_class_award_version(
-  p_session uuid,p_digest text,p_version uuid,p_next text
+  p_session uuid,p_digest text,p_version uuid,p_next text,p_expected_class uuid DEFAULT NULL
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE actor_id uuid; ver public.credential_versions%ROWTYPE; def public.credential_definitions%ROWTYPE;
@@ -107,7 +107,7 @@ BEGIN
   SELECT * INTO ver FROM public.credential_versions WHERE id=p_version;
   SELECT * INTO cls FROM public.classes WHERE id=ver.award_class_id;
   SELECT * INTO dep FROM public.deployments WHERE id=cls.deployment_id;
-  IF ver.award_kind IS NULL OR dep.id IS NULL THEN
+  IF ver.award_kind IS NULL OR dep.id IS NULL OR (p_expected_class IS NOT NULL AND ver.award_class_id IS DISTINCT FROM p_expected_class) THEN
     RAISE EXCEPTION 'award not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
   actor_id:=becomuna_auth.require_operation_actor(p_session,p_digest,dep.operation_id,dep.id,cls.id,'approve_learning_credential');
@@ -136,7 +136,8 @@ BEGIN
 END $$;
 
 CREATE FUNCTION becomuna_auth.issue_class_completion_award(
-  p_session uuid,p_digest text,p_version uuid,p_outcome uuid,p_issuance uuid,p_prior uuid DEFAULT NULL
+  p_session uuid,p_digest text,p_version uuid,p_outcome uuid,p_issuance uuid,p_prior uuid DEFAULT NULL,
+  p_expected_class uuid DEFAULT NULL
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE actor_id uuid; ver public.credential_versions%ROWTYPE; def public.credential_definitions%ROWTYPE;
@@ -147,7 +148,8 @@ BEGIN
   SELECT * INTO ver FROM public.credential_versions WHERE id=p_version;
   SELECT * INTO outcome FROM public.class_outcomes WHERE id=p_outcome;
   SELECT * INTO ce FROM public.class_enrollments WHERE id=outcome.class_enrollment_id;
-  IF ver.award_kind IS NULL OR ce.id IS NULL OR ver.award_class_id IS DISTINCT FROM ce.class_id THEN
+  IF ver.award_kind IS NULL OR ce.id IS NULL OR ver.award_class_id IS DISTINCT FROM ce.class_id
+     OR (p_expected_class IS NOT NULL AND ce.class_id IS DISTINCT FROM p_expected_class) THEN
     RAISE EXCEPTION 'award not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
   actor_id:=becomuna_auth.require_operation_actor(p_session,p_digest,ce.operation_id,ce.deployment_id,ce.class_id,'issue_learning_credential');
@@ -200,7 +202,10 @@ BEGIN
   INSERT INTO public.credential_issuances(id,credential_version_id,person_id,issued_by,issued_at,snapshot,
     issuer_id,verification_code,supersedes_id)
   VALUES(p_issuance,p_version,ce.person_id,actor_id,issued,
-    jsonb_build_object('kind',ver.award_kind,'title',def.title,'classId',ce.class_id,'outcomeId',p_outcome),
+    jsonb_build_object('kind',ver.award_kind,'title',def.title,'classId',ce.class_id,'outcomeId',p_outcome,
+      'issuerName',(SELECT name FROM public.organizations WHERE id=def.issuer_id),
+      'classTitle',(SELECT title FROM public.classes WHERE id=ce.class_id),
+      'recipientName',(SELECT concat_ws(' ',given_name,family_name) FROM public.persons WHERE id=ce.person_id)),
     def.issuer_id,gen_random_uuid()::text,p_prior);
   INSERT INTO public.credential_outcome_evidence(id,issuance_id,outcome_id)
   VALUES(gen_random_uuid(),p_issuance,p_outcome);
@@ -210,7 +215,7 @@ BEGIN
 END $$;
 
 CREATE FUNCTION becomuna_auth.revoke_class_completion_award(
-  p_session uuid,p_digest text,p_issuance uuid,p_reason text
+  p_session uuid,p_digest text,p_issuance uuid,p_reason text,p_expected_class uuid DEFAULT NULL
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $$
 DECLARE actor_id uuid; award public.credential_issuances%ROWTYPE; ver public.credential_versions%ROWTYPE;
@@ -220,7 +225,8 @@ BEGIN
   SELECT * INTO ver FROM public.credential_versions WHERE id=award.credential_version_id;
   SELECT * INTO cls FROM public.classes WHERE id=ver.award_class_id;
   SELECT * INTO dep FROM public.deployments WHERE id=cls.deployment_id;
-  IF award.id IS NULL OR ver.award_kind IS NULL OR dep.id IS NULL THEN
+  IF award.id IS NULL OR ver.award_kind IS NULL OR dep.id IS NULL
+     OR (p_expected_class IS NOT NULL AND ver.award_class_id IS DISTINCT FROM p_expected_class) THEN
     RAISE EXCEPTION 'award not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
   actor_id:=becomuna_auth.require_operation_actor(p_session,p_digest,dep.operation_id,dep.id,cls.id,'revoke_learning_credential');
@@ -248,14 +254,14 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.guard_class_award_version(),
   becomuna_auth.create_class_award_draft(uuid,text,uuid,uuid,uuid,integer,text,text),
-  becomuna_auth.transition_class_award_version(uuid,text,uuid,text),
-  becomuna_auth.issue_class_completion_award(uuid,text,uuid,uuid,uuid,uuid),
-  becomuna_auth.revoke_class_completion_award(uuid,text,uuid,text) FROM PUBLIC;
+  becomuna_auth.transition_class_award_version(uuid,text,uuid,text,uuid),
+  becomuna_auth.issue_class_completion_award(uuid,text,uuid,uuid,uuid,uuid,uuid),
+  becomuna_auth.revoke_class_completion_award(uuid,text,uuid,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION
   becomuna_auth.create_class_award_draft(uuid,text,uuid,uuid,uuid,integer,text,text),
-  becomuna_auth.transition_class_award_version(uuid,text,uuid,text),
-  becomuna_auth.issue_class_completion_award(uuid,text,uuid,uuid,uuid,uuid),
-  becomuna_auth.revoke_class_completion_award(uuid,text,uuid,text) TO becomuna_app;
+  becomuna_auth.transition_class_award_version(uuid,text,uuid,text,uuid),
+  becomuna_auth.issue_class_completion_award(uuid,text,uuid,uuid,uuid,uuid,uuid),
+  becomuna_auth.revoke_class_completion_award(uuid,text,uuid,text,uuid) TO becomuna_app;
 
 -- Preserve issued snapshots and evidence lineage independently of application code.
 CREATE FUNCTION becomuna_auth.guard_class_award_issuance()
@@ -307,3 +313,23 @@ CREATE TRIGGER class_award_time_pin_guard BEFORE UPDATE OR DELETE ON public.cred
 FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_class_award_pin();
 REVOKE ALL ON FUNCTION becomuna_auth.guard_class_award_issuance(),becomuna_auth.guard_class_award_pin()
 FROM PUBLIC,becomuna_app;
+
+-- Explicit workspace preflight for the canonical HTTP commands. The commands
+-- themselves independently check authorization and bind the path Class.
+CREATE FUNCTION becomuna_auth.class_award_command_scope(
+  p_session uuid,p_digest text,p_class uuid,p_permission text
+) RETURNS TABLE(organization_id uuid,operation_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE dep public.deployments%ROWTYPE;
+BEGIN
+  IF p_permission IS NULL OR p_permission NOT IN ('author_learning_credential','approve_learning_credential',
+    'issue_learning_credential','revoke_learning_credential') THEN
+    RAISE EXCEPTION 'award scope unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT d.* INTO dep FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id WHERE c.id=p_class;
+  IF dep.id IS NULL THEN RAISE EXCEPTION 'award scope unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+  PERFORM becomuna_auth.require_operation_actor(p_session,p_digest,dep.operation_id,dep.id,p_class,p_permission);
+  RETURN QUERY SELECT o.operator_id,o.id FROM public.operations o WHERE o.id=dep.operation_id;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_award_command_scope(uuid,text,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.class_award_command_scope(uuid,text,uuid,text) TO becomuna_app;
