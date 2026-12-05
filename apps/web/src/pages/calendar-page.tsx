@@ -272,12 +272,16 @@ export function CalendarEventPage() {
               <Button asChild>
                 <Link to={destination.href}>{destination.label}</Link>
               </Button>
-              {event.source === 'teaching' ||
+              {(event.source === 'learning' &&
+                (event.deliveryMode === 'online_live' ||
+                  event.deliveryMode === 'blended')) ||
+              event.source === 'teaching' ||
               event.source === 'facilitation' ? (
                 <MeetingLaunchButton
                   key={event.id}
                   occurrenceId={event.id}
                   schedule={event}
+                  audience={event.source === 'learning' ? 'learner' : 'staff'}
                 />
               ) : null}
             </section>

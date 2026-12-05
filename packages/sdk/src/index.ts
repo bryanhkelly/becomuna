@@ -244,6 +244,7 @@ export interface PersonalCalendarEvent {
   endsAt: string;
   source: PersonalCalendarSource;
   classId?: string;
+  deliveryMode?: string;
 }
 
 export async function loadPersonalCalendar(
@@ -271,6 +272,7 @@ export async function loadPersonalCalendar(
       state: string;
       startsAt: string | null;
       endsAt: string | null;
+      deliveryMode?: string | null;
     },
     classId?: string,
   ) {
@@ -299,6 +301,7 @@ export async function loadPersonalCalendar(
       endsAt: row.endsAt,
       source,
       ...(classId ? { classId } : {}),
+      ...(row.deliveryMode ? { deliveryMode: row.deliveryMode } : {}),
     });
   }
   for (const source of new Set(sources)) {
