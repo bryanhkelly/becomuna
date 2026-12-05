@@ -44,6 +44,7 @@ Only the API-issued session credential is held in APP-00 `sessionStorage`. Acces
 
 - Identity, account status, actor, represented person, roles, permissions, organization, operation, site, and expiry come from the API session projection.
 - Organization and account-context changes require a successful replacement session before UI state changes.
+- The session exposes authorized operation choices. APP-00 may select only one of those server-returned choices and updates the canonical scope/cache; it does not enumerate or infer operation authority in feature code.
 - Shared query cache keys include actor and workspace scope. Context changes clear stale data and abort outstanding work.
 - Protected reads and commands continue through the generated SDK and database transaction boundary with the verified actor.
 - Tenant isolation remains explicit. Platform authority does not grant unrelated tenant visibility.

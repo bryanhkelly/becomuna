@@ -18,18 +18,29 @@ export type SessionData =
 export type AuthContext =
   paths['/api/v1/auth/contexts']['get']['responses'][200]['content']['application/json']['items'][number];
 
+export interface OperationChoice {
+  id: string;
+  name: string;
+}
+
 export interface SessionValue {
   session: SessionData | undefined;
   contexts: AuthContext[];
+  operations: OperationChoice[];
   restoring: boolean;
   contextPending: boolean;
   error: Error | undefined;
   selectContext: (grantId: string) => Promise<void>;
   selectOrganization: (organizationId: string) => Promise<void>;
+  selectOperation: (operationId: string) => void;
+  operationId: string;
   signOut: () => Promise<void>;
   reload: () => Promise<void>;
   scopeKey: string;
   headers: ReturnType<typeof apiHeaders>;
+  organizationHeaders: {
+    'x-becomuna-organization'?: string;
+  };
 }
 
 export interface AuthenticationValue {
@@ -56,27 +67,65 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const headers = useMemo(() => apiHeaders(context), [context]);
   const [session, setSession] = useState<SessionData>();
   const [contexts, setContexts] = useState<AuthContext[]>([]);
+  const [operations, setOperations] = useState<OperationChoice[]>([]);
   const [restoring, setRestoring] = useState(Boolean(context.accessToken));
   const [contextPending, setContextPending] = useState(false);
   const [error, setError] = useState<Error>();
 
+  const loadOperations = useCallback(
+    async (next: SessionData, credential: string) => {
+      const organizationId = next.workspace.organizationId;
+      if (!organizationId) return [];
+      try {
+        const scopedClient = createApi({
+          ...context,
+          accessToken: credential,
+          organizationId,
+          operationId: '',
+          siteId: '',
+        });
+        const response = await scopedClient.GET(
+          '/api/v1/organizations/{organizationId}/operations',
+          {
+            headers: { 'x-becomuna-organization': organizationId },
+            params: { path: { organizationId }, query: { limit: 100 } },
+          },
+        );
+        return unwrap(response).items.map((item) => ({
+          id: item.id,
+          name: item.name,
+        }));
+      } catch {
+        return [];
+      }
+    },
+    [context],
+  );
+
   const acceptSession = useCallback(
-    (next: SessionData) => {
+    async (next: SessionData) => {
       if (!next.credential) {
         throw new Error('The session was not issued an API credential.');
       }
       const organizationId = next.workspace.organizationId || '';
+      const availableOperations = await loadOperations(next, next.credential);
+      const operationId =
+        next.workspace.operationId ||
+        (availableOperations.length === 1
+          ? (availableOperations[0]?.id ?? '')
+          : '');
       update({
         accessToken: next.credential,
         organizationId,
-        operationId: next.workspace.operationId || '',
+        operationId,
         siteId: next.workspace.siteId || '',
       });
       clearQueryCache();
+      setOperations(availableOperations);
       setSession(next);
       return next;
     },
-    [update],
+    [loadOperations, update],
   );
 
   const reload = useCallback(async () => {
@@ -93,6 +142,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         headers,
       });
       const next = unwrap(response);
+      const availableOperations = await loadOperations(next, context.accessToken);
+      const operationId =
+        next.workspace.operationId ||
+        (availableOperations.length === 1
+          ? (availableOperations[0]?.id ?? '')
+          : context.operationId);
+      setOperations(availableOperations);
+      if (operationId !== context.operationId) {
+        update({ operationId, siteId: next.workspace.siteId || '' });
+      }
       setSession(next);
       const resolved = await client.GET('/api/v1/auth/contexts', { headers });
       setContexts(unwrap(resolved).items);
@@ -104,11 +163,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       update({ accessToken: '', operationId: '', siteId: '' });
       setSession(undefined);
       setContexts([]);
+      setOperations([]);
       setError(nextError);
     } finally {
       setRestoring(false);
     }
-  }, [client, context.accessToken, headers, update]);
+  }, [
+    client,
+    context.accessToken,
+    context.operationId,
+    headers,
+    update,
+  ]);
 
   useEffect(() => {
     void reload();
@@ -143,7 +209,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           headers,
           body: { idToken: providerCredential },
         });
-        return acceptSession(unwrap(response));
+        return await acceptSession(unwrap(response));
       } catch (cause) {
         const nextError =
           cause instanceof Error
@@ -167,7 +233,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           headers,
           body: { email, accessCode },
         });
-        return acceptSession(unwrap(response));
+        return await acceptSession(unwrap(response));
       } catch (cause) {
         const nextError =
           cause instanceof Error
@@ -191,7 +257,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           headers,
           body: { email, invitationCode, accessCode },
         });
-        return acceptSession(unwrap(response));
+        return await acceptSession(unwrap(response));
       } catch (cause) {
         const nextError =
           cause instanceof Error
@@ -215,7 +281,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           headers,
           body: { grantId },
         });
-        acceptSession(unwrap(response));
+        await acceptSession(unwrap(response));
       } catch (cause) {
         const nextError =
           cause instanceof Error
@@ -240,7 +306,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           headers: { ...headers, 'x-becomuna-organization': organizationId },
           body: { grantId: session.context.grantId },
         });
-        acceptSession(unwrap(response));
+        await acceptSession(unwrap(response));
       } catch (cause) {
         const nextError =
           cause instanceof Error
@@ -253,6 +319,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
     },
     [acceptSession, client, headers, session],
+  );
+
+  const selectOperation = useCallback(
+    (operationId: string) => {
+      if (!operations.some((operation) => operation.id === operationId)) {
+        throw new Error('The selected operation is not in this workspace.');
+      }
+      update({ operationId, siteId: '' });
+      clearQueryCache();
+    },
+    [operations, update],
   );
 
   const signOut = useCallback(async () => {
@@ -268,33 +345,48 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     clearQueryCache();
     setSession(undefined);
     setContexts([]);
+    setOperations([]);
   }, [client, context.accessToken, headers, update]);
 
   const value = useMemo<SessionValue>(
     () => ({
       session,
       contexts,
+      operations,
       restoring,
       contextPending,
       error,
       selectContext,
       selectOrganization,
+      selectOperation,
+      operationId: context.operationId,
       signOut,
       reload,
-      scopeKey: namedScope(session, context.organizationId),
+      scopeKey: namedScope(
+        session,
+        context.organizationId,
+        context.operationId,
+        context.siteId,
+      ),
       headers,
+      organizationHeaders: context.organizationId
+        ? { 'x-becomuna-organization': context.organizationId }
+        : {},
     }),
     [
       context.organizationId,
       contextPending,
       contexts,
+      operations,
       error,
       headers,
       reload,
       restoring,
       selectContext,
       selectOrganization,
+      selectOperation,
       session,
+      context.operationId,
       signOut,
     ],
   );

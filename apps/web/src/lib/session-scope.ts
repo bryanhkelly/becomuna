@@ -10,12 +10,14 @@ export interface SessionScopeData {
 export function namedScope(
   session: SessionScopeData | undefined,
   organizationId: string,
+  operationId = session?.workspace.operationId || '',
+  siteId = session?.workspace.siteId || '',
 ): string {
   return [
     session?.actor.personId || 'anonymous',
     session?.context.grantId || 'no-grant',
     organizationId || 'no-organization',
-    session?.workspace.operationId || 'no-operation',
-    session?.workspace.siteId || 'no-site',
+    operationId || 'no-operation',
+    siteId || 'no-site',
   ].join(':');
 }

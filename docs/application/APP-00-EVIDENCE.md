@@ -31,7 +31,7 @@ The lockfile contains the exact Brentwood file package, exact `@becomuna/sdk` wo
 
 The real Vite application was served with only `VITE_API_BASE_URL`; native email/access-code sign-in and invitation acceptance render without any OIDC client endpoint. The optional callback is registered only in the APP-00 root manifest and no provider state is consumed by downstream routes. No API response is mocked.
 
-On the disposable localhost runtime, the fixture Platform Super Administrator signed in natively, restored the canonical session, selected Harbor Learning Center through the shared APP-00 workspace switcher, and rendered real authorized teaching-class data. Sam's roles resolved as `registrar`, `teacher`, `organization_administrator`, and `platform_operator` from the server projection.
+On the disposable localhost runtime, the fixture Platform Super Administrator signed in natively, restored the canonical session, selected Harbor Learning Center through the shared APP-00 workspace switcher, and rendered real authorized teaching-class data. The session roles and operations came from the server projection, and the operation switcher did not infer local authority.
 
 At 320, 390, 768, 1280, and 1440 CSS pixels, the document reported:
 

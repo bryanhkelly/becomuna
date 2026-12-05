@@ -26,3 +26,10 @@ void test('query scope remains distinct across tenant workspaces', () => {
     namedScope(session('grant-a'), 'organization-2'),
   );
 });
+
+void test('query scope follows the selected authorized operation', () => {
+  assert.notEqual(
+    namedScope(session('grant-a'), 'organization-1', 'operation-1'),
+    namedScope(session('grant-a'), 'organization-1', 'operation-2'),
+  );
+});

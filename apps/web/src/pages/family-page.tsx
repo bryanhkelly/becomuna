@@ -97,7 +97,7 @@ function ReleasedGradebookResult({ result }: { result: unknown }) {
 
 export function FamilyPage() {
   const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
+  const { session, headers, organizationHeaders, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [revokingId, setRevokingId] = useState<string>();
   const [readingNotificationId, setReadingNotificationId] = useState<string>();
@@ -106,7 +106,7 @@ export function FamilyPage() {
     `${scopeKey}:family:dependents`,
     async (signal) => {
       const response = await client.GET('/api/v1/dependents', {
-        headers,
+        headers: organizationHeaders,
         signal,
         params: { query: { limit: 50 } },
       });
@@ -117,7 +117,7 @@ export function FamilyPage() {
     `${scopeKey}:family:guardian-authorities`,
     async (signal) => {
       const response = await client.GET('/api/v1/guardian-authorities', {
-        headers,
+        headers: organizationHeaders,
         signal,
         params: { query: { limit: 50 } },
       });
@@ -128,7 +128,7 @@ export function FamilyPage() {
     `${scopeKey}:family:notifications`,
     async (signal) => {
       const response = await client.GET('/api/v1/me/notifications', {
-        headers,
+        headers: organizationHeaders,
         signal,
         params: { query: { limit: 50 } },
       });
@@ -261,7 +261,10 @@ export function FamilyPage() {
     try {
       const response = await client.POST(
         '/api/v1/me/notifications/{notificationId}/read',
-        { headers, params: { path: { notificationId } } },
+        {
+          headers: organizationHeaders,
+          params: { path: { notificationId } },
+        },
       );
       unwrap(response);
       await notifications.refetch();
@@ -291,7 +294,7 @@ export function FamilyPage() {
       const response = await client.POST(
         '/api/v1/guardian-authorities/{authorityId}/revocation',
         {
-          headers,
+          headers: organizationHeaders,
           params: { path: { authorityId } },
         },
       );

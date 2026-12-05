@@ -163,7 +163,7 @@ export function projectWorkspace(
       .filter((row) => row.operation_id)
       .map((row) => ({
         operationId: row.operation_id as string,
-        name: row.operation_name,
+        name: row.operation_name || 'Operation',
       })),
     'operationId',
   );
@@ -201,7 +201,7 @@ export function projectWorkspace(
       .filter((row) => row.operation_id)
       .map((row) => ({
         operationId: row.operation_id as string,
-        name: row.operation_name,
+        name: row.operation_name || 'Operation',
       })),
     'operationId',
   );

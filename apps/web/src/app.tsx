@@ -176,9 +176,12 @@ function ContextControls() {
   const {
     session,
     contexts,
+    operations,
     contextPending,
     selectContext,
     selectOrganization,
+    selectOperation,
+    operationId,
     error,
   } = useSession();
   const navigate = useNavigate();
@@ -223,6 +226,33 @@ function ContextControls() {
           }
         }}
       />
+      {operations.length ? (
+        <ProductContextSwitcher
+          label="Operation"
+          kind="workspace"
+          options={operations.map((item) => ({
+            id: item.id,
+            label: item.name,
+          }))}
+          value={operationId}
+          disabled={contextPending || operations.length < 2}
+          state={contextPending ? { kind: 'pending' } : { kind: 'idle' }}
+          onChange={(id) => {
+            const option = operations.find((item) => item.id === id);
+            if (option) {
+              if (
+                !window.confirm(
+                  `Switch to ${option.name}? Unfinished work on this page will be left behind.`,
+                )
+              ) {
+                return;
+              }
+              selectOperation(id);
+              void navigate('/', { replace: true });
+            }
+          }}
+        />
+      ) : null}
       <ProductContextSwitcher
         label="Account context"
         kind="account"
