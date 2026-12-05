@@ -583,7 +583,7 @@ function SharedClassPage() {
 }
 
 export function App() {
-  const { session, restoring } = useSession();
+  const { session, restoring, scopeKey } = useSession();
 
   if (restoring) {
     return (
@@ -602,7 +602,7 @@ export function App() {
   }
 
   return (
-    <AuthenticatedShell>
+    <AuthenticatedShell key={scopeKey}>
       <RouteFocus />
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
