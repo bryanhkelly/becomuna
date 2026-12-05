@@ -353,6 +353,7 @@ export function FamilyPage() {
         <Link to="/family/support">Support and wellbeing</Link>
         <Link to="/family/attendance">Attendance</Link>
         <Link to="/family/records">Issued academic records</Link>
+        <Link to="/family/report-cards">Report cards</Link>
         <Link to="/calendar">Family calendar</Link>
         <Link to="/conferences">Parent-teacher conferences</Link>
         <Link to="/notifications">Notifications</Link>
