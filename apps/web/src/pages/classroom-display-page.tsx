@@ -8,6 +8,8 @@ import {
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useClassroomState } from '../lib/classroom-state.js';
+import { ClassroomVideo } from '../components/classroom-video.js';
+import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 
 export function ClassroomDisplayPage() {
   const { runId } = useParams();
@@ -67,6 +69,12 @@ export function ClassroomDisplayPage() {
             <p>Checking classroom…</p>
           ) : state.state !== 'running' ? (
             <h2>This instructional session has ended.</h2>
+          ) : state.playback && classroomMediaInFocus(state.playback, activity) ? (
+            <ClassroomVideo
+              key={state.playback.assetId}
+              runId={state.runId}
+              playback={state.playback}
+            />
           ) : activity ? (
             <>
               <h2 style={{ fontSize: 'clamp(2rem, 5vw, 4rem)' }}>

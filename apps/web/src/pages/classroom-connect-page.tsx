@@ -10,6 +10,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSession } from '../lib/session.js';
+import { ClassroomVideo } from '../components/classroom-video.js';
+import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 import {
   classroomCodeFromFragment,
   isClassroomId,
@@ -445,6 +447,17 @@ export function ClassroomConnectPage() {
           {error}
         </WorkspaceNotice>
       )}
+      {connected && state?.playback &&
+        classroomMediaInFocus(
+          state.playback,
+          state.activities.find((activity) => !activity.closedAt),
+        ) && (
+          <ClassroomVideo
+            key={state.playback.assetId}
+            runId={state.runId}
+            playback={state.playback}
+          />
+        )}
       {state?.participantId && (
         <div className="page-stack">
           {state.activities.map((activity) => (

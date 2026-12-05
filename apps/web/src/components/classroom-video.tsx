@@ -1,0 +1,114 @@
+import { Button, WorkspaceNotice, WorkspacePanel } from '@becomuna/brentwood';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createApi, unwrap } from '../lib/api.js';
+import { useApiContext } from '../lib/api-context.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useSession } from '../lib/session.js';
+import { type Playback, projectedPosition } from '../lib/classroom-playback.js';
+
+export function ClassroomVideo({
+  runId,
+  playback,
+}: {
+  runId: string;
+  playback: Playback;
+}) {
+  const { context } = useApiContext();
+  const { headers, scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [blocked, setBlocked] = useState(false);
+  const [mediaError, setMediaError] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const assetId = playback.assetId;
+  const source = useSdkQuery(
+    `${scopeKey}:classroom-media:${runId}:${assetId}`,
+    async (signal) => {
+      const result = unwrap(
+        await client.POST('/api/v1/class-runs/{runId}/media/{assetId}/download', {
+          headers,
+          signal,
+          params: { path: { runId, assetId } },
+        }),
+      );
+      if (result.assetId !== assetId || new URL(result.url).protocol !== 'https:') {
+        throw new Error('Media authorization unavailable.');
+      }
+      return result.url;
+    },
+  );
+
+  function synchronize() {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration)) return;
+    const target = Math.min(video.duration, projectedPosition(playback));
+    if (Math.abs(video.currentTime - target) > 1.25 || !playback.playing) {
+      video.currentTime = target;
+    }
+    if (playback.playing && target < video.duration) {
+      void video.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+    } else {
+      video.pause();
+    }
+  }
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(video.duration)) return;
+    const target = Math.min(video.duration, projectedPosition(playback));
+    if (Math.abs(video.currentTime - target) > 1.25 || !playback.playing) {
+      video.currentTime = target;
+    }
+    if (playback.playing && target < video.duration) {
+      void video.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+    } else {
+      video.pause();
+    }
+  }, [playback, source.data]);
+
+  return (
+    <WorkspacePanel title={playback.title}>
+      {source.error || mediaError ? (
+        <WorkspaceNotice tone="attention">
+          Video unavailable. Request a fresh authorized video link.
+        </WorkspaceNotice>
+      ) : null}
+      {source.data && !mediaError ? (
+        <video
+          ref={videoRef}
+          src={source.data}
+          aria-label={playback.title}
+          muted={muted}
+          playsInline
+          preload="metadata"
+          onLoadedMetadata={synchronize}
+          onError={() => setMediaError(true)}
+          style={{ width: '100%', maxHeight: '70vh' }}
+        />
+      ) : null}
+      <div className="action-row">
+        <Button type="button" variant="secondary" onClick={() => setMuted((value) => !value)}>
+          {muted ? 'Enable sound' : 'Mute sound'}
+        </Button>
+        {blocked && (
+          <Button type="button" onClick={synchronize}>
+            Enable playback
+          </Button>
+        )}
+        {(source.error || mediaError) && (
+          <Button
+            type="button"
+            onClick={() => {
+              setMediaError(false);
+              source.setData(undefined);
+              void source.refetch();
+            }}
+          >
+            Retry video
+          </Button>
+        )}
+      </div>
+      <p>{playback.playing ? 'Following classroom playback' : 'Paused by facilitator'}</p>
+    </WorkspacePanel>
+  );
+}

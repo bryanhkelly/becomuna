@@ -16,6 +16,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
 import { useClassroomState } from '../lib/classroom-state.js';
+import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
@@ -465,6 +466,13 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 reservation.
               </p>
             </WorkspacePanel>
+            {state && running && (
+              <ClassroomMediaControls
+                key={state.runId}
+                state={state}
+                onAccepted={() => void classroom.refetch()}
+              />
+            )}
             <WorkspacePanel
               title="Release instructional activity"
               description="The prompt is submitted as an explicit, accepted release. Learner responses remain a separate record type."
