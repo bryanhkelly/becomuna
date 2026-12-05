@@ -1,3 +1,4 @@
+import { iterateCollection } from '@becomuna/sdk';
 import {
   ActionDialog,
   Button,
@@ -106,23 +107,36 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const sessions = useSdkQuery(
     `${scopeKey}:facilitated-session:${occurrenceId}`,
     async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/facilitated-sessions', {
-          headers,
-          signal,
-          params: { query: { limit: 99 } },
-        }),
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/facilitated-sessions', {
+              headers,
+              signal,
+              params: {
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { signal, maxPages: 50 },
       ),
   );
   const participants = useSdkQuery(
     `${scopeKey}:session-participants:${occurrenceId}`,
     async (signal) =>
-      unwrap(
-        await client.GET('/api/v1/class-sessions/{occurrenceId}/participants', {
-          headers,
-          signal,
-          params: { path: { occurrenceId }, query: { limit: 99 } },
-        }),
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/class-sessions/{occurrenceId}/participants', {
+              headers,
+              signal,
+              params: {
+                path: { occurrenceId },
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { signal, maxPages: 50 },
       ),
   );
   const session = sessions.data?.items.find((item) => item.id === occurrenceId);
@@ -188,6 +202,21 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setNotice('Classroom join link copied.');
     } catch {
       setError('Copy was not available. Share the join code manually.');
+    }
+  }
+
+  async function copyClassroomEntry() {
+    if (!running || !activeRunId) return;
+    try {
+      await navigator.clipboard.writeText(
+        new URL(
+          classroomJoinPathForRun(activeRunId),
+          window.location.origin,
+        ).toString(),
+      );
+      setNotice('Classroom entry link copied. Share the pairing code separately.');
+    } catch {
+      setError('The entry link could not be copied. Use the full join link.');
     }
   }
 
@@ -708,6 +737,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               title="Participants"
               description="Physical presence, session participation, and official attendance are separate actions with separate receipts."
             >
+              {participants.data && !participants.data.complete && (
+                <WorkspaceNotice tone="attention">
+                  The roster is incomplete. Do not use it to determine total
+                  attendance or participation.
+                </WorkspaceNotice>
+              )}
               <QueryState
                 loading={
                   participants.loading
@@ -831,10 +866,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   <code>{pairingToken?.match(/.{1,4}/g)?.join(' ')}</code>
                   <p>Open this classroom before entering the pairing code.</p>
                   {activeRunId && (
-                    <Button asChild variant="secondary">
-                      <Link to={classroomJoinPathForRun(activeRunId)}>
-                        Classroom entry page
-                      </Link>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void copyClassroomEntry()}
+                    >
+                      Copy classroom entry link
                     </Button>
                   )}
                   <small>Expires in {pairingRemaining} seconds.</small>
@@ -929,8 +966,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                         <h3>Join Classroom Connect</h3>
                         <ClassroomJoinQr code={joinCode} />
                         <p>
-                          Open My Learning → Classroom Connect on your eligible
-                          device.
+                          Scan the QR code or open the classroom entry link on
+                          your eligible device before entering the code.
                         </p>
                         <code
                           style={{
