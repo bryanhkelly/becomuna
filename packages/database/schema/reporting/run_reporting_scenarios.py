@@ -101,9 +101,10 @@ def migrate(name: str, through_0035: bool = False) -> None:
         shutil.copytree(SCHEMA, copied_schema)
         manifest_path = copied_schema / "migrations" / "manifest.json"
         manifest = json.loads(manifest_path.read_text())
-        assert manifest["migrations"][-1]["version"] == "0036-reporting-foundation"
-        manifest["migrations"].pop()
-        assert manifest["migrations"][-1]["version"] == "0035-operational-closure"
+        versions = [migration["version"] for migration in manifest["migrations"]]
+        predecessor = versions.index("0035-operational-closure")
+        assert versions[predecessor + 1] == "0036-reporting-foundation"
+        manifest["migrations"] = manifest["migrations"][:predecessor + 1]
         manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
         subprocess.run(["node", str(scripts / runner.name)], check=True, env=env)
 
