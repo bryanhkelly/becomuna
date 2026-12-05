@@ -1,0 +1,79 @@
+import type { FastifyInstance } from 'fastify';
+import type { Database } from '../../foundation/database.js';
+import { bearerCredential } from '../../foundation/identity.js';
+import { errorSchema, uuidSchema } from '../../foundation/http.js';
+import { createReportingService } from './service.js';
+import type { CaptureInput, CoverageInput } from './repository.js';
+
+const errors = { 400: errorSchema, 401: errorSchema, 403: errorSchema,
+  404: errorSchema, 409: errorSchema, 422: errorSchema, 503: errorSchema } as const;
+const object = (properties: Record<string, object>) => ({
+  type: 'object', additionalProperties: false, properties,
+  required: Object.keys(properties),
+});
+const nullableUuid = { anyOf: [uuidSchema, { type: 'null' }] };
+const decision = { type: 'string', enum: ['approved', 'rejected'] };
+const date = { type: 'string', format: 'date' };
+const ownerParams = object({ organizationId: uuidSchema });
+const resourceParams = object({ organizationId: uuidSchema, id: uuidSchema });
+const status = { type: 'string', enum: [
+  'ineligible', 'revoked', 'superseded', 'awaiting_review', 'rejected',
+  'stale', 'suppressed', 'coverage_required', 'approved_internal_only',
+] };
+const prefix = '/api/v1/organizations/:organizationId/reporting';
+const schema = (operationId: string, params: object, outcome: object, body?: object) => ({
+  operationId, tags: ['Reporting'], security: [{ bearerAuth: [] }],
+  params, ...(body ? { body } : {}), response: { 200: outcome, ...errors },
+});
+
+export function registerReportingRoutes(app: FastifyInstance, database: Database): void {
+  const service = createReportingService(database);
+  app.post<{ Params: { organizationId: string }; Body: CaptureInput }>(
+    prefix + '/observations', { schema: schema('captureReportingObservation', ownerParams,
+      object({ observationId: uuidSchema }), object({
+        scopeId: nullableUuid, metricVersionId: uuidSchema, start: date, end: date,
+        grantIds: { type: 'array', items: uuidSchema, uniqueItems: true, maxItems: 100 },
+        currency: { anyOf: [{ type: 'string', pattern: '^[A-Z]{3}$' }, { type: 'null' }] },
+        predecessorId: nullableUuid,
+        filters: { type: 'object', additionalProperties: false,
+          properties: Object.fromEntries(['operation','class','program','site','area','tag','network','relationship'].map(key => [key, uuidSchema])) },
+      })) },
+    request => service.capture(bearerCredential(request.headers.authorization), request.params.organizationId, request.body),
+  );
+  app.post<{ Params: { organizationId: string }; Body: CoverageInput }>(
+    prefix + '/coverage-proposals', { schema: schema('proposeReportingCoverage', ownerParams,
+      object({ proposalId: uuidSchema }), object({
+        observationId: uuidSchema, scopeId: uuidSchema,
+        state: { type: 'string', enum: ['partial', 'complete'] },
+        coveredThrough: { type: 'string', format: 'date-time' },
+        evidenceVersionId: uuidSchema, evidenceDigest: { type: 'string', minLength: 1, maxLength: 256 },
+        predecessorId: nullableUuid,
+      })) },
+    request => service.proposeCoverage(bearerCredential(request.headers.authorization), request.params.organizationId, request.body),
+  );
+  app.post<{ Params: { organizationId: string; id: string }; Body: { decision: 'approved' | 'rejected' } }>(
+    prefix + '/coverage-proposals/:id/decision', { schema: schema('decideReportingCoverage', resourceParams,
+      object({ proposalId: uuidSchema, decision, attestationId: nullableUuid }), object({ decision })) },
+    request => service.decideCoverage(bearerCredential(request.headers.authorization), request.params.organizationId, request.params.id, request.body.decision),
+  );
+  app.post<{ Params: { organizationId: string }; Body: { observationId: string } }>(
+    prefix + '/reviews', { schema: schema('prepareReportingReview', ownerParams,
+      object({ reviewId: uuidSchema }), object({ observationId: uuidSchema })) },
+    request => service.prepareReview(bearerCredential(request.headers.authorization), request.params.organizationId, request.body.observationId),
+  );
+  app.post<{ Params: { organizationId: string; id: string }; Body: { decision: 'approved' | 'rejected' } }>(
+    prefix + '/reviews/:id/decision', { schema: schema('decideReportingReview', resourceParams,
+      object({ reviewId: uuidSchema, decision }), object({ decision })) },
+    request => service.decideReview(bearerCredential(request.headers.authorization), request.params.organizationId, request.params.id, request.body.decision),
+  );
+  app.post<{ Params: { organizationId: string; id: string } }>(
+    prefix + '/reviews/:id/revoke', { schema: schema('revokeReportingReview', resourceParams,
+      object({ reviewId: uuidSchema, state: { type: 'string', enum: ['revoked'] } })) },
+    request => service.revokeReview(bearerCredential(request.headers.authorization), request.params.organizationId, request.params.id),
+  );
+  app.get<{ Params: { organizationId: string; id: string } }>(
+    prefix + '/reviews/:id', { schema: schema('getReportingReviewStatus', resourceParams,
+      object({ reviewId: uuidSchema, state: status })) },
+    request => service.reviewStatus(bearerCredential(request.headers.authorization), request.params.organizationId, request.params.id),
+  );
+}
