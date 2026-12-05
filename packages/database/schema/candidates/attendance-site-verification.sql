@@ -35,12 +35,13 @@ CREATE OR REPLACE FUNCTION becomuna_auth.site_session_attendance_roster(
  participant_id uuid,occurrence_id uuid,class_id uuid,class_title text,
  enrollment_id uuid,learner_id uuid,given_name text,family_name text,
  starts_at timestamptz,ends_at timestamptz,session_state text,
- revision_id uuid,attendance_state text,can_record boolean
+ revision_id uuid,attendance_state text,run_id uuid,verification_closes_at timestamptz,can_record boolean
 )
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT sp.id,cs.id,c.id,c.title,e.id,e.person_id,p.given_name,p.family_name,
-   ev.starts_at,ev.ends_at,cs.state,a.id,a.state,
+   ev.starts_at,ev.ends_at,cs.state,a.id,a.state,run.id,run.closes_at,
    (cs.state IN ('in_progress','completed')
+    AND (cs.delivery_mode<>'facilitated' OR (run.id IS NOT NULL AND now()<run.closes_at AND now()>=run.started_at))
     AND becomuna_auth.site_attendance_authorized(p_operation,p_site,d.id,c.id,e.person_id,'write_attendance')
     AND becomuna_auth.effective_grant(e.person_id,p_operation,d.id,c.id,'write_attendance')
     AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=cs.id
@@ -56,6 +57,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  JOIN calendars cal ON cal.id=ev.calendar_id AND cal.operation_id=p_operation
  JOIN sites site ON site.id=p_site
  LEFT JOIN session_attendance a ON a.participant_id=sp.id AND a.is_current
+ LEFT JOIN LATERAL (
+   SELECT r.id,r.started_at,
+     least(coalesce(r.ended_at,r.started_at+interval '8 hours'),r.started_at+interval '8 hours')+interval '48 hours' AS closes_at
+   FROM session_delivery_runs r
+   WHERE r.session_id=cs.id AND r.delivery_mode='facilitated'
+     AND r.facilitator_id=becomuna_auth.actor() AND r.state IN ('running','ended') AND r.started_at IS NOT NULL
+   ORDER BY r.started_at DESC,r.id LIMIT 1
+ ) run ON true
  WHERE d.operation_id=p_operation AND p_date IS NOT NULL
    AND cs.delivery_mode IN ('onsite','facilitated')
    AND cs.state IN ('scheduled','in_progress','completed')
@@ -83,7 +92,7 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.site_session_attendance_roster(uuid,uuid
 -- Pairing, device contact and playback never authorize or synthesize a mark.
 CREATE OR REPLACE FUNCTION becomuna_auth.record_attendance(
  p_session uuid,p_token_digest text,p_participant uuid,p_revision uuid,
- p_expected_head uuid,p_state text,p_run uuid,p_reason text
+ p_expected_head uuid,p_state text,p_run uuid,p_reason text,p_site uuid
 ) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE
@@ -105,6 +114,13 @@ BEGIN
      AND ss.person_id=v_actor AND ss.role IN ('teacher','instructor','facilitator'))
  THEN RAISE EXCEPTION 'attendance command not authorized' USING ERRCODE='insufficient_privilege'; END IF;
  PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
+ IF p_site IS NOT NULL AND (
+   NOT becomuna_auth.site_attendance_authorized(ce.operation_id,p_site,ce.deployment_id,ce.class_id,ce.person_id,'write_attendance')
+   OR NOT EXISTS(SELECT 1 FROM resource_reservations rr JOIN spaces s ON s.id=rr.space_id
+     WHERE rr.event_id=cs.event_id AND rr.state IN ('confirmed','released') AND s.site_id=p_site AND s.kind<>'virtual')
+   OR EXISTS(SELECT 1 FROM resource_reservations rr JOIN spaces s ON s.id=rr.space_id
+     WHERE rr.event_id=cs.event_id AND rr.state IN ('confirmed','released') AND s.site_id<>p_site)
+ ) THEN RAISE EXCEPTION 'attendance outside authorized site' USING ERRCODE='insufficient_privilege'; END IF;
  IF cs.delivery_mode='facilitated' OR p_run IS NOT NULL THEN
    SELECT * INTO r FROM session_delivery_runs WHERE id=p_run AND session_id=cs.id FOR SHARE;
    IF r.id IS NULL OR r.delivery_mode<>'facilitated' OR r.facilitator_id<>v_actor
@@ -155,7 +171,7 @@ CREATE OR REPLACE FUNCTION becomuna_auth.record_attendance(
  p_session uuid,p_token_digest text,p_participant uuid,p_revision uuid,p_expected_head uuid,p_state text
 ) RETURNS uuid
 LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$
- SELECT becomuna_auth.record_attendance(p_session,p_token_digest,p_participant,p_revision,p_expected_head,p_state,NULL::uuid,NULL::text)
+ SELECT becomuna_auth.record_attendance(p_session,p_token_digest,p_participant,p_revision,p_expected_head,p_state,NULL::uuid,NULL::text,NULL::uuid)
 $$;
-REVOKE ALL ON FUNCTION becomuna_auth.record_attendance(uuid,text,uuid,uuid,uuid,text,uuid,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.record_attendance(uuid,text,uuid,uuid,uuid,text,uuid,text) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.record_attendance(uuid,text,uuid,uuid,uuid,text,uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.record_attendance(uuid,text,uuid,uuid,uuid,text,uuid,text,uuid) TO becomuna_app;
