@@ -1863,7 +1863,7 @@ void test(
           },
         });
         assert.equal(staleCorrection.response.status, 422);
-        const attendanceRows = JSON.parse(
+        const attendanceRows: unknown = JSON.parse(
           psql(
             DATABASE,
             `SELECT json_agg(json_build_object(
