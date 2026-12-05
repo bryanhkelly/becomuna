@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Exercise the unallocated reporting candidate in the canonical PostgreSQL CI service.
+"""Exercise canonical reporting on fresh and populated upgrade databases.
 
-The existing compiled 0035 baseline remains unchanged. Compile the staged model
-in a temporary filesystem copy and compare with a populated 0035 upgrade.
+Use the existing migration runner through 0035, populate operational facts,
+then execute the full canonical migration runner. Compare against compiled schema.
 No production migration or primary database access.
 """
 from __future__ import annotations
 
 import difflib
+import json
 import os
 import shutil
 import subprocess
@@ -22,7 +23,7 @@ from verify_schema import assert_disposable, psql_file, run  # noqa: E402
 
 UPGRADE = "becomuna_test_reporting_upgrade"
 FRESH = "becomuna_test_reporting_fresh"
-CANDIDATE = REPORTING / "consolidated-forward-candidate.sql"
+ROOT = SCHEMA.parents[2]
 ORDER = (
     "capture", "capture-integrity", "dimension", "filtered-capture",
     "union", "union-capture", "quality", "quality-union",
@@ -82,18 +83,29 @@ def create_database(name: str) -> None:
     run(f"CREATE DATABASE {name};", "postgres")
 
 
-def compile_candidate(directory: Path) -> Path:
-    target = directory / "database"
-    shutil.copytree(SCHEMA.parent, target)
-    model = target / "model" / "logical-model.json"
-    staged = model.with_name("reporting-model.json")
-    subprocess.run([sys.executable, str(REPORTING / "stage_model_delta.py"),
-                    str(model), str(staged)], check=True)
-    staged.replace(model)
-    shutil.copyfile(CANDIDATE, target / "schema" / "forward" / "0036-reporting-candidate.sql")
-    subprocess.run([sys.executable, str(target / "schema" / "compile_schema.py"), "--write"],
-                   check=True)
-    return target / "schema" / "schema.sql"
+def migrate(name: str, through_0035: bool = False) -> None:
+    env = dict(os.environ, MIGRATION_DATABASE_URL=f"postgresql://postgres:postgres@localhost:5432/{name}",
+               BECOMUNA_ALLOW_DATABASE_MIGRATION="1")
+    runner = ROOT / "scripts" / "db-migrate.mjs"
+    if not through_0035:
+        subprocess.run(["node", str(runner)], check=True, env=env)
+        return
+    # The canonical runner is unchanged; a disposable manifest copy stops at
+    # the actual frozen predecessor, not an invented migration history.
+    with tempfile.TemporaryDirectory(prefix="becomuna-reporting-upgrade-") as directory:
+        target = Path(directory)
+        scripts = target / "scripts"
+        scripts.mkdir()
+        shutil.copyfile(runner, scripts / runner.name)
+        copied_schema = target / "packages" / "database" / "schema"
+        shutil.copytree(SCHEMA, copied_schema)
+        manifest_path = copied_schema / "migrations" / "manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        assert manifest["migrations"][-1]["version"] == "0036-reporting-foundation"
+        manifest["migrations"].pop()
+        assert manifest["migrations"][-1]["version"] == "0035-operational-closure"
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n")
+        subprocess.run(["node", str(scripts / runner.name)], check=True, env=env)
 
 
 def core(name: str) -> None:
@@ -105,11 +117,10 @@ def core(name: str) -> None:
 def main() -> None:
     create_database(UPGRADE)
     create_database(FRESH)
-    psql_file(SCHEMA / "schema.sql", UPGRADE)
+    migrate(UPGRADE, through_0035=True)
     core(UPGRADE)
-    run("BEGIN;\n" + CANDIDATE.read_text() + "\nCOMMIT;", UPGRADE)
-    with tempfile.TemporaryDirectory(prefix="becomuna-reporting-") as directory:
-        psql_file(compile_candidate(Path(directory)), FRESH)
+    migrate(UPGRADE)
+    psql_file(SCHEMA / "schema.sql", FRESH)
     core(FRESH)
     catalog_mismatch = False
     for query in (PUBLIC_CATALOG, (REPORTING / "catalog-fingerprints.sql").read_text()):
@@ -148,7 +159,7 @@ ORDER BY c.relname,k.conname,k.contype,pg_get_constraintdef(k.oid);
             print(f"{name}: {scenario} passed", flush=True)
     if catalog_mismatch:
         raise SystemExit("reporting catalog mismatch: scenario execution does not waive equivalence")
-    print("Reporting staged fresh and populated upgrade acceptance passed", flush=True)
+    print("Reporting canonical fresh and populated upgrade acceptance passed", flush=True)
 
 
 if __name__ == "__main__":

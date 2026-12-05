@@ -16693,7 +16693,7 @@
         {
           "name": "value",
           "type": "numeric(18,6)",
-          "nullable": false
+          "nullable": true
         },
         {
           "name": "period_start",
@@ -16730,6 +16730,65 @@
           "name": "input_digest",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "capture_contract",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "capture_state",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "capture_fact_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "capture_owner_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "capture_currency",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "capture_key",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "metric_observations.id"
+        },
+        {
+          "name": "capture_filters",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        {
+          "name": "capture_grant_ids",
+          "type": "uuid[]",
+          "nullable": false,
+          "default": "'{}'::uuid[]"
+        },
+        {
+          "name": "capture_grant_evidence",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "capture_disclosure_floor",
+          "type": "integer",
+          "nullable": true
         }
       ],
       "constraints": [
@@ -16748,6 +16807,12 @@
         [
           "id",
           "metric_version_id"
+        ],
+        [
+          "capture_key"
+        ],
+        [
+          "supersedes_id"
         ]
       ],
       "structured_constraints": [
@@ -16765,6 +16830,27 @@
           "name": "metric_observations_period",
           "kind": "check",
           "expression": "period_end >= period_start"
+        },
+        {
+          "name": "metric_observations_capture_context",
+          "kind": "check",
+          "expression": "(capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL AND capture_state IS NULL AND capture_fact_count IS NULL AND value IS NOT NULL) OR (capture_contract IS NOT NULL AND capture_contract = 'ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND capture_state IS NOT NULL AND capture_fact_count IS NOT NULL AND capture_fact_count >= 0 AND (supersedes_id IS NULL OR supersedes_id <> id) AND ((capture_state = 'available' AND value IS NOT NULL AND capture_fact_count > 0) OR (capture_state = 'unavailable' AND value IS NULL AND capture_fact_count = 0 AND population_count = 0)))"
+        },
+        {
+          "name": "ws09a_one_union_aware_capture_root",
+          "kind": "partial_unique",
+          "columns": [
+            "capture_owner_id",
+            "scope_id",
+            "metric_version_id",
+            "period_start",
+            "period_end",
+            "capture_currency",
+            "capture_filters",
+            "capture_grant_ids"
+          ],
+          "nulls_not_distinct": true,
+          "predicate": "capture_contract='ws09a-v1' AND supersedes_id IS NULL"
         }
       ]
     },
@@ -23965,6 +24051,102 @@
           "name": "deduplication_namespace",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "verified_learning_time_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "verified_learning_time.id"
+        },
+        {
+          "name": "assessment_result_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assessment_results.id"
+        },
+        {
+          "name": "credit_award_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "credit_awards.id"
+        },
+        {
+          "name": "official_grade_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "official_academic_grades.id"
+        },
+        {
+          "name": "class_session_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_sessions.id"
+        },
+        {
+          "name": "launch_workflow_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "launch_workflows.id"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "relationships.id"
+        },
+        {
+          "name": "funding_award_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "payments.id"
+        },
+        {
+          "name": "refund_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "refunds.id"
+        },
+        {
+          "name": "campaign_recipient_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "campaign_recipients.id"
+        },
+        {
+          "name": "campaign_delivery_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "campaign_deliveries.id"
         }
       ],
       "constraints": [
@@ -23978,7 +24160,23 @@
         "session_attendance_id",
         "outcome_id",
         "survey_response_id",
-        "funding_disbursement_id"
+        "funding_disbursement_id",
+        "organization_id",
+        "site_id",
+        "operation_id",
+        "class_enrollment_id",
+        "verified_learning_time_id",
+        "assessment_result_id",
+        "credit_award_id",
+        "official_grade_id",
+        "class_session_id",
+        "launch_workflow_id",
+        "relationship_id",
+        "funding_award_id",
+        "payment_id",
+        "refund_id",
+        "campaign_recipient_id",
+        "campaign_delivery_id"
       ],
       "verbs": "pin",
       "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
@@ -24003,13 +24201,77 @@
         [
           "observation_id",
           "funding_disbursement_id"
+        ],
+        [
+          "observation_id",
+          "organization_id"
+        ],
+        [
+          "observation_id",
+          "site_id"
+        ],
+        [
+          "observation_id",
+          "operation_id"
+        ],
+        [
+          "observation_id",
+          "class_enrollment_id"
+        ],
+        [
+          "observation_id",
+          "verified_learning_time_id"
+        ],
+        [
+          "observation_id",
+          "assessment_result_id"
+        ],
+        [
+          "observation_id",
+          "credit_award_id"
+        ],
+        [
+          "observation_id",
+          "official_grade_id"
+        ],
+        [
+          "observation_id",
+          "class_session_id"
+        ],
+        [
+          "observation_id",
+          "launch_workflow_id"
+        ],
+        [
+          "observation_id",
+          "relationship_id"
+        ],
+        [
+          "observation_id",
+          "funding_award_id"
+        ],
+        [
+          "observation_id",
+          "payment_id"
+        ],
+        [
+          "observation_id",
+          "refund_id"
+        ],
+        [
+          "observation_id",
+          "campaign_recipient_id"
+        ],
+        [
+          "observation_id",
+          "campaign_delivery_id"
         ]
       ],
       "structured_constraints": [
         {
           "name": "metric_observation_sources_exactly_one",
           "kind": "check",
-          "expression": "num_nonnulls(enrollment_id,session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id) = 1"
+          "expression": "num_nonnulls(enrollment_id,session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id,organization_id,site_id,operation_id,class_enrollment_id,verified_learning_time_id,assessment_result_id,credit_award_id,official_grade_id,class_session_id,launch_workflow_id,relationship_id,funding_award_id,payment_id,refund_id,campaign_recipient_id,campaign_delivery_id) = 1"
         }
       ]
     },

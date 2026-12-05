@@ -89,6 +89,15 @@ PRIVATE_EVIDENCE = {
     "instruction_location_evidence",
 }
 EXPECTED_TRIGGERS = {
+    ("metric_definitions", "ws09a_freeze_metric_identity"),
+    ("metric_observation_sources", "ws09a_no_pin_conversion"),
+    ("metric_observation_sources", "ws09a_protect_source_pin"),
+    ("metric_observation_sources", "ws09a_seal_pins"),
+    ("metric_observations", "ws09a_check_predecessor"),
+    ("metric_observations", "ws09a_complete_capture"),
+    ("metric_observations", "ws09a_no_capture_conversion"),
+    ("metric_observations", "ws09a_protect_observation"),
+    ("metric_versions", "ws09a_freeze_metric_version"),
     ("asset_derivatives", "asset_derivatives_guard"),
     ("institution_lifecycle_events", "institution_lifecycle_immutable"),
     ("organizations", "organizations_capture_lifecycle"),
