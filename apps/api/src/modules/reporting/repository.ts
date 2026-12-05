@@ -137,3 +137,21 @@ export function observationStatus(sql: Sql, actor: ReportingActor, observationId
     [...actorArgs(actor), observationId],
   );
 }
+
+export interface ExecutiveScorecardRow {
+  metric_code: string;
+  metric_version_id: string;
+  unit: string;
+  population: string;
+  observation_id: string | null;
+  value_text: string | null;
+  state: string;
+  captured_at: Date | null;
+}
+
+export function executiveScorecard(sql: Sql, actor: ReportingActor, start: string, end: string, currency: string) {
+  return sql.query<ExecutiveScorecardRow>(
+    'SELECT * FROM becomuna_auth.reporting_executive_scorecard($1,$2,$3,$4::date,$5::date,$6)',
+    [...actorArgs(actor), start, end, currency],
+  );
+}
