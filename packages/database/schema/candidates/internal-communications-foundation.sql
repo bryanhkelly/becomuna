@@ -15,6 +15,34 @@ ALTER TABLE public.communication_threads
  ADD CONSTRAINT communication_thread_group_context CHECK ((thread_kind='study_group')=(study_group_id IS NOT NULL)),
  ADD CONSTRAINT communication_thread_group_unique UNIQUE(study_group_id);
 
+-- Validate typed context against its authoritative owning Class. The
+-- reference registry remains shared; a caller cannot pair a group with
+-- an unrelated Class or bind a lesson to an organization-wide thread.
+CREATE FUNCTION becomuna_auth.validate_internal_thread_context()
+RETURNS trigger LANGUAGE plpgsql SET search_path=public,pg_temp AS $$
+DECLARE scoped_class uuid;
+BEGIN
+ IF NEW.thread_kind='legacy' THEN RETURN NEW; END IF;
+ SELECT er.class_id INTO scoped_class FROM entity_refs er WHERE er.id=NEW.scope_id;
+ IF NEW.thread_kind IN ('class_discussion','lesson_discussion','study_group') AND scoped_class IS NULL
+ THEN RAISE EXCEPTION 'Class thread requires Class scope' USING ERRCODE='check_violation'; END IF;
+ IF NEW.study_group_id IS NOT NULL AND NOT EXISTS(
+  SELECT 1 FROM study_groups g WHERE g.id=NEW.study_group_id AND g.class_id=scoped_class)
+ THEN RAISE EXCEPTION 'study group thread scope mismatch' USING ERRCODE='check_violation'; END IF;
+ IF NEW.lesson_id IS NOT NULL AND NOT EXISTS(
+  SELECT 1 FROM class_curriculum_adoptions cca JOIN course_adoptions ca ON ca.id=cca.adoption_id
+  JOIN course_units u ON u.course_version_id=ca.course_version_id JOIN lessons l ON l.unit_id=u.id
+  WHERE cca.class_id=scoped_class AND l.id=NEW.lesson_id
+   AND cca.valid_from<=now() AND (cca.valid_to IS NULL OR cca.valid_to>now()))
+ THEN RAISE EXCEPTION 'lesson thread scope mismatch' USING ERRCODE='check_violation'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.validate_internal_thread_context() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER communication_thread_context_guard
+ BEFORE INSERT OR UPDATE OF thread_kind,scope_id,lesson_id,study_group_id
+ ON public.communication_threads FOR EACH ROW
+ EXECUTE FUNCTION becomuna_auth.validate_internal_thread_context();
+
 ALTER TABLE public.communication_participants
  ADD COLUMN valid_from timestamptz NOT NULL DEFAULT now(),
  ADD COLUMN revoked_at timestamptz,
@@ -44,6 +72,16 @@ CREATE TABLE public.communication_read_states (
 CREATE INDEX ix_communication_read_states_person_id ON public.communication_read_states(person_id);
 CREATE INDEX ix_communication_messages_thread_time ON public.communication_messages(thread_id,sent_at,id);
 REVOKE ALL ON public.communication_read_states FROM PUBLIC,becomuna_app;
+
+-- Read state is per message and actual person, independent of channel alerts.
+-- Call only after the owning domain has authorized this exact message.
+CREATE FUNCTION becomuna_auth.record_internal_message_read(p_message uuid,p_person uuid)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ INSERT INTO communication_read_states(message_id,person_id)
+ VALUES(p_message,p_person) ON CONFLICT(message_id,person_id) DO NOTHING
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.record_internal_message_read(uuid,uuid) FROM PUBLIC,becomuna_app;
+
 
 -- The source domain still owns access, including current consent, membership
 -- and revocation. This helper is not exposed to the runtime role.
