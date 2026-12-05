@@ -69,3 +69,38 @@ void test('delegated representation cannot submit as another person', () => {
     ),
   );
 });
+
+void test('personal enrollment and guardian intake may use no staff workspace', () => {
+  const personal: Principal = {
+    ...principal,
+    organizations: [],
+    workspace: {
+      state: 'none',
+      organizationId: null,
+      organizationName: null,
+      operationId: null,
+      operationName: null,
+      siteId: null,
+      siteName: null,
+      roles: [],
+      capabilities: [],
+      operationIds: [],
+      organizationWide: false,
+    },
+  };
+  assert.equal(
+    requireCareOperation(personal, 'operation', undefined, 'self'),
+    null,
+  );
+  assert.equal(
+    requireCareOperation(personal, 'operation', undefined, 'guardian'),
+    null,
+  );
+  assert.throws(() =>
+    requireCareOperation(personal, 'operation', undefined, 'session'),
+  );
+  assert.throws(() => requireCareOperation(personal, 'operation', undefined));
+  assert.throws(() =>
+    requireCareOperation(personal, 'operation', 'site', 'self'),
+  );
+});
