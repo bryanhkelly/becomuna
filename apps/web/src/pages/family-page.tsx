@@ -205,8 +205,12 @@ export function FamilyPage() {
         title: 'Learning results',
         render: (item) => (
           <div className="page-stack">
-            <Link to={`/family/classes/${item.classId}/grades`}>View released grades</Link>
-            <Link to={`/family/classes/${item.classId}/study-groups`}>Study group permissions</Link>
+            <Link to={`/family/classes/${item.classId}/grades`}>
+              View released grades
+            </Link>
+            <Link to={`/family/classes/${item.classId}/study-groups`}>
+              Study group permissions
+            </Link>
           </div>
         ),
       },
