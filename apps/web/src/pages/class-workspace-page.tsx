@@ -1389,7 +1389,13 @@ export function ClassWorkspacePage() {
         {
           id: 'study-groups',
           label: 'Study groups',
-          content: <StudyGroupsPanel key={`${scopeKey}:${classId}`} classId={classId} enrollmentId={workspace.data.progress.classEnrollmentId} />,
+          content: (
+            <StudyGroupsPanel
+              key={`${scopeKey}:${classId}`}
+              classId={classId}
+              enrollmentId={workspace.data.progress.classEnrollmentId}
+            />
+          ),
         },
         {
           id: 'tracks',

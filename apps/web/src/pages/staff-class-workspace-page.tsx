@@ -447,11 +447,22 @@ export function StaffClassWorkspacePage() {
   );
 
   const tabs = [
-    ...(canTeach ? [{
-      id: 'study-groups',
-      label: 'Study groups',
-      content: <StudyGroupsPanel key={`${scopeKey}:${classId}`} classId={classId} staff roster={roster.data?.items ?? []} />,
-    }] : []),
+    ...(canTeach
+      ? [
+          {
+            id: 'study-groups',
+            label: 'Study groups',
+            content: (
+              <StudyGroupsPanel
+                key={`${scopeKey}:${classId}`}
+                classId={classId}
+                staff
+                roster={roster.data?.items ?? []}
+              />
+            ),
+          },
+        ]
+      : []),
     {
       id: 'overview',
       label: 'Overview',
