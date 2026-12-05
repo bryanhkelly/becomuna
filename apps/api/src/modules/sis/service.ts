@@ -441,6 +441,33 @@ export function createSisService(database: Database) {
         },
       );
     },
+    classPeriodPolicies(credential: string, classId: string, query: { operationId: string; limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, query.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== query.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const result = await repository.classPeriodPolicies(sql, {sessionId: principal.sessionId, digest: principal.digest, operationId: query.operationId}, classId, limit+1, query.cursor ? decodeCursor(query.cursor) : null);
+        const page = pageOf(result.rows, limit, (row) => row.binding_id);
+        return { items: page.items.map((row) => ({ id: row.binding_id, policyVersionId: row.policy_version_id, name: row.name,
+          validFrom: instant(row.valid_from), validTo: instant(row.valid_to), method: row.method,
+          bands: Array.isArray(row.bands) ? row.bands.filter((band): band is {label:string;minPercent:number} =>
+            Boolean(band && typeof band === 'object' && typeof band.label === 'string' && typeof band.minPercent === 'number'))
+            .map((band) => ({label:band.label,minPercent:band.minPercent})) : [] })), nextCursor: page.nextCursor };
+      });
+    },
+    configureClassPeriodPolicy(credential: string, classId: string, body: repository.ClassPeriodPolicyInput) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, body.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== body.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const id = (kind: string) => deterministicId(['class-period-policy', principal.actorPersonId, body.operationId, classId, body.idempotencyKey, kind]);
+        const ids = {binding:id('binding'),policy:id('policy'),policyVersion:id('policy-version'),scale:id('scale'),scaleVersion:id('scale-version')};
+        const result = await repository.configureClassPeriodPolicy(sql, {sessionId:principal.sessionId,digest:principal.digest,operationId:body.operationId}, classId, ids, body);
+        receipt(result.rows[0]?.id, ids.binding);
+        return { bindingId: ids.binding };
+      }, undefined, 'serializable');
+    },
     listReportCardPeriods(credential: string, query: { operationId: string; limit?: number; cursor?: string }) {
       const limit = limitOf(query.limit);
       return withPrincipal(database, credential, true, async (sql, principal) => {
