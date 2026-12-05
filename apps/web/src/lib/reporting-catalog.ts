@@ -147,7 +147,11 @@ export const reportCatalog: readonly ReportDefinition[] = [
     'executive',
     'Reach, learning, funding and strategic performance in the granted scope.',
     ['institution', 'platform'],
-    ['unique_enrolled_learners', 'verified_minutes', 'funding_reconciled_receipts'],
+    [
+      'unique_enrolled_learners',
+      'verified_minutes',
+      'funding_reconciled_receipts',
+    ],
   ),
   definition(
     'geographic-reach',
