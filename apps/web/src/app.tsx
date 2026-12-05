@@ -61,6 +61,7 @@ import { InstitutionalSettingsPage } from './pages/institutional-settings-page.j
 import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
 import { MyLearningPage } from './pages/my-learning-page.js';
 import { ClassroomConnectPage } from './pages/classroom-connect-page.js';
+import { ClassroomDisplayPage } from './pages/classroom-display-page.js';
 import { classroomJoinPath } from './lib/classroom-code.js';
 import { LearnerRecordsPage } from './pages/learner-records-page.js';
 import { SurveyInvitationPage } from './pages/survey-invitation-page.js';
@@ -920,6 +921,21 @@ export function App() {
       <Routes>
         <Route path="/auth/callback" element={<AuthCallbackPage />} />
         <Route path="*" element={<SignInPage />} />
+      </Routes>
+    );
+  }
+
+  if (matchPath('/classroom/display/:runId', location.pathname)) {
+    return (
+      <Routes key={scopeKey}>
+        <Route
+          path="/classroom/display/:runId"
+          element={
+            <RoleWorkspaceRoute kind="instructional">
+              <ClassroomDisplayPage />
+            </RoleWorkspaceRoute>
+          }
+        />
       </Routes>
     );
   }
