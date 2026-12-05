@@ -748,10 +748,10 @@ export function App() {
         <Route path="/learning/grades" element={<RoleWorkspaceRoute kind="learner"><LearnerWorkPage view="grades" /></RoleWorkspaceRoute>} />
         <Route path="/learning/classes/:classId" element={<RoleWorkspaceRoute kind="learner"><ClassWorkspacePage /></RoleWorkspaceRoute>} />
         <Route path="/family/classes/:classId/grades" element={<RoleWorkspaceRoute kind="family"><FamilyClassGradesPage /></RoleWorkspaceRoute>} />
-        <Route path="/teaching" element={<RoleWorkspaceRoute kind="teacher"><TeachingDashboardPage /></RoleWorkspaceRoute>} />
-        <Route path="/teaching/gradebook" element={<RoleWorkspaceRoute kind="scorer"><TeachingDashboardPage /></RoleWorkspaceRoute>} />
+        <Route path="/teaching" element={<RoleWorkspaceRoute kind="teacher"><TeachingDashboardPage view="classes" /></RoleWorkspaceRoute>} />
+        <Route path="/teaching/gradebook" element={<RoleWorkspaceRoute kind="scorer"><TeachingDashboardPage view="grades" /></RoleWorkspaceRoute>} />
         <Route path="/teaching/classes/:classId" element={<RoleWorkspaceRoute kind="instructional"><StaffClassWorkspacePage /></RoleWorkspaceRoute>} />
-        <Route path="/facilitation" element={<RoleWorkspaceRoute kind="instructional"><TeachingDashboardPage /></RoleWorkspaceRoute>} />
+        <Route path="/facilitation" element={<RoleWorkspaceRoute kind="instructional"><TeachingDashboardPage view="sessions" /></RoleWorkspaceRoute>} />
         <Route path="/student" element={<Navigate to="/" replace />} />
         <Route path="/student/courses" element={<Navigate to="/learning" replace />} />
         <Route path="/student/assignments" element={<Navigate to="/learning/assignments" replace />} />

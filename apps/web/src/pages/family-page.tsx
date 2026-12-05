@@ -199,9 +199,9 @@ export function FamilyPage() {
     () => [
       {
         id: 'class',
-        title: 'Native Class',
+        title: 'Learning results',
         render: (item) => (
-          <Link to={`/classes/${item.classId}`}>{item.classId}</Link>
+          <Link to={`/family/classes/${item.classId}/grades`}>View released grades</Link>
         ),
       },
       { id: 'state', title: 'State', render: (item) => item.state },
@@ -331,6 +331,11 @@ export function FamilyPage() {
           }
         />
       </WorkspacePanel>
+      <div className="action-row">
+        <Link to="/calendar">Family calendar</Link>
+        <Link to="/conferences">Parent-teacher conferences</Link>
+        <Link to="/notifications">Notifications</Link>
+      </div>
       <NotificationsPanel />
       <div className="operations-grid">
         <WorkspacePanel

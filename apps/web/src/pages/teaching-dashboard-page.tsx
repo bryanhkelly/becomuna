@@ -111,7 +111,7 @@ function SupervisionAssignmentItem({
   );
 }
 
-export function TeachingDashboardPage() {
+export function TeachingDashboardPage({ view = 'home' }: { view?: 'home' | 'classes' | 'grades' | 'sessions' }) {
   const { context } = useApiContext();
   const { session, headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -161,12 +161,12 @@ export function TeachingDashboardPage() {
     <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
       <PageHeader
         eyebrow="Teaching workspace"
-        title={`${session?.actor.givenName || 'Staff'}'s teaching day`}
+        title={view === 'classes' ? 'Teaching Classes' : view === 'grades' ? 'Gradebook' : view === 'sessions' ? 'Sessions and room duties' : `${session?.actor.givenName || 'Staff'}'s teaching day`}
         subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
       />
       <div className="dashboard-grid">
-        <WorkspacePanel
-          title="Teaching Classes"
+        {view !== 'sessions' && <WorkspacePanel
+          title={view === 'grades' ? 'Class gradebooks' : 'Teaching Classes'}
           description="Native Classes where this actor has accepted teaching authority."
         >
           <QueryState
@@ -180,10 +180,16 @@ export function TeachingDashboardPage() {
               {teaching.data?.items.map((item) => (
                 <li key={item.id}>
                   <span className="status-label">{item.state}</span>
-                  <Link to={`/classes/${item.id}`}>
+                  <Link to={`/teaching/classes/${item.id}${view === 'grades' ? '?view=grades' : ''}`}>
                     <strong>{item.title}</strong>
                   </Link>
                   <small>{item.deliveryMode}</small>
+                  <div className="action-row">
+                    {session?.workspace.roles.some((role) => /teacher|instructor|educator/i.test(role)) ? <Link to={`/teaching/classes/${item.id}?view=assignments`}>Assignments and submissions</Link> : null}
+                    {session?.workspace.roles.some((role) => /teacher|scorer|assessor/i.test(role)) ? <Link to={`/teaching/classes/${item.id}?view=grades`}>Gradebook</Link> : null}
+                    <Link to={`/teaching/classes/${item.id}?view=roster`}>Roster</Link>
+                    <Link to={`/teaching/classes/${item.id}?view=schedule`}>Schedule</Link>
+                  </div>
                   <small>
                     {item.startsAt ? dateTime(item.startsAt) : 'No start time'}
                   </small>
@@ -191,8 +197,8 @@ export function TeachingDashboardPage() {
               ))}
             </ul>
           </QueryState>
-        </WorkspacePanel>
-        <WorkspacePanel
+        </WorkspacePanel>}
+        {(view === 'home' || view === 'sessions') && <WorkspacePanel
           title="Facilitated sessions"
           description="Scheduled and active runs where this actor has facilitation authority."
         >
@@ -213,13 +219,13 @@ export function TeachingDashboardPage() {
                     <strong>{item.title}</strong>
                   </Link>
                   <small>{dateTime(item.startsAt)}</small>
-                  <small>Class {item.classId}</small>
+                  <Link to={`/teaching/classes/${item.classId}?view=schedule`}>Open Class schedule</Link>
                 </li>
               ))}
             </ul>
           </QueryState>
-        </WorkspacePanel>
-        <WorkspacePanel
+        </WorkspacePanel>}
+        {(view === 'home' || view === 'sessions') && <WorkspacePanel
           title="Room supervision"
           description="Scheduled room assignments. Duty or handoff acceptance is recorded separately."
         >
@@ -248,8 +254,8 @@ export function TeachingDashboardPage() {
               ))}
             </ul>
           </QueryState>
-        </WorkspacePanel>
-        <WorkspacePanel
+        </WorkspacePanel>}
+        {view === 'home' && <WorkspacePanel
           title="Authorized highlights"
           description="Real workspace highlights returned for the current staff context."
         >
@@ -269,7 +275,7 @@ export function TeachingDashboardPage() {
               ))}
             </ul>
           </QueryState>
-        </WorkspacePanel>
+        </WorkspacePanel>}
       </div>
     </PageFrame>
   );

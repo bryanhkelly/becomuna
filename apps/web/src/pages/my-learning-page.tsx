@@ -81,8 +81,13 @@ export function MyLearningPage() {
                 {item.endsAt ? ` to ${formatDate(item.endsAt)}` : ''}
               </p>
               <Button asChild variant="default">
-                <Link to={`/classes/${item.id}`}>Open Class</Link>
+                <Link to={`/learning/classes/${item.id}`}>Open Class</Link>
               </Button>
+              <div className="action-row">
+                <Link to={`/learning/classes/${item.id}?view=assignments`}>Assignments</Link>
+                <Link to={`/learning/classes/${item.id}?view=grades`}>Released grades</Link>
+                <Link to={`/learning/classes/${item.id}?view=schedule`}>Schedule</Link>
+              </div>
             </article>
           ))}
         </div>

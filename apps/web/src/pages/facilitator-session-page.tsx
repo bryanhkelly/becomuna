@@ -241,7 +241,7 @@ export function FacilitatorSessionPage() {
         subtitle="Open and finish a run, release explicit activities, and record distinct participation and attendance evidence."
         actions={
           <Button asChild variant="secondary">
-            <Link to="/">Back to workspace</Link>
+            <Link to="/facilitation">Back to sessions and room duties</Link>
           </Button>
         }
       />

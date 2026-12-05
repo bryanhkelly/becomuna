@@ -87,7 +87,7 @@ export function DashboardPage() {
                 {learningClasses.map((item) => (
                   <li key={item.id}>
                     <span className="status-label">{item.state}</span>
-                    <Link to={`/classes/${item.details.classId}`}>
+                    <Link to={`/learning/classes/${item.details.classId}`}>
                       <strong>{item.title}</strong>
                     </Link>
                     <small>{item.details.creditMode}</small>
