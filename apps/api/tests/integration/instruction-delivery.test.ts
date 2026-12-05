@@ -878,6 +878,97 @@ void test(
       );
       assert.equal(disconnectedHeartbeat.response.status, 404);
       await signIn('staff-a', true);
+      const assistedReleaseId = 'f3000000-0000-4000-8000-000000000060';
+      const assistedRelease = await client.POST(
+        '/api/v1/class-runs/{runId}/activities',
+        {
+          params: { path: { runId } },
+          body: {
+            releaseId: assistedReleaseId,
+            eventId: 'f3000000-0000-4000-8000-000000000061',
+            requestId: 'f3000000-0000-4000-8000-000000000062',
+            prompt: {
+              kind: 'poll',
+              title: 'No-device participation',
+              body: 'Which approach did you choose?',
+              options: ['Independent', 'With guidance'],
+            },
+          },
+        },
+      );
+      assert.equal(assistedRelease.response.status, 200);
+      const assistedBody = {
+        participantId,
+        responseId: 'f3000000-0000-4000-8000-000000000063',
+        submissionId: 'f3000000-0000-4000-8000-000000000064',
+        response: { answer: 'With guidance' },
+        assisted: true,
+      };
+      await signIn('learner-a');
+      const deniedAssisted = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        {
+          params: { path: { releaseId: assistedReleaseId } },
+          body: assistedBody,
+        },
+      );
+      assert.equal(deniedAssisted.response.status, 404);
+      await signIn('staff-a', true);
+      const assisted = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        {
+          params: { path: { releaseId: assistedReleaseId } },
+          body: assistedBody,
+        },
+      );
+      assert.equal(assisted.response.status, 200, JSON.stringify(assisted.error));
+      const assistedReplay = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        {
+          params: { path: { releaseId: assistedReleaseId } },
+          body: assistedBody,
+        },
+      );
+      assert.equal(assistedReplay.response.status, 200);
+      assert.deepEqual(assistedReplay.data, assisted.data);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM session_activity_responses
+           WHERE id='${assistedBody.responseId}'
+             AND participant_id='${participantId}' AND assisted
+             AND response->>'answer'='With guidance'
+             AND recorded_by<>'${IDS.learner}'
+             AND NOT EXISTS (
+               SELECT 1 FROM session_device_connections
+               WHERE run_id='${runId}' AND participant_id='${participantId}'
+                 AND disconnected_at IS NULL
+             )`,
+        ).trim(),
+        '1',
+      );
+      const assistedReadback = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(
+        assistedReadback.data?.activities.find(
+          (item) => item.id === assistedReleaseId,
+        )?.responseCount,
+        1,
+      );
+      await signIn('learner-a');
+      const learnerReceipt = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(
+        learnerReceipt.data?.activities.find(
+          (item) => item.id === assistedReleaseId,
+        )?.responseId,
+        assistedBody.responseId,
+      );
+      await signIn('staff-a', true);
       assert.equal(
         (
           await client.POST(
