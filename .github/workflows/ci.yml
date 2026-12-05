@@ -51,6 +51,8 @@ jobs:
       - run: npm run db:verify
       - run: npm run db:apply
       - run: npm run db:scenarios
+      - name: Reporting candidate fresh and upgrade acceptance
+        run: python packages/database/schema/reporting/run_reporting_scenarios.py
       - name: Apply and verify the initial migration
         env:
           MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration

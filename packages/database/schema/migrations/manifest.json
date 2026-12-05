@@ -348,6 +348,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0035-operational-closure and recorded its artifact checksum",
       "skippedMessage": "skipped 0035-operational-closure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0036-reporting-foundation",
+      "sql": "0036-reporting-foundation.sql",
+      "modelSha256": "da1f0282fe7d51cdbab9c7957eb1b915c71313dec20cb73fcef08d512394f004",
+      "schemaSha256": "33ee273deeecbe16df6b2e58736ea537c2178b336f52de26e3377687e8bb7311",
+      "artifact": "../forward/0036-reporting-foundation.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0036-reporting-foundation and recorded its artifact checksum",
+      "skippedMessage": "skipped 0036-reporting-foundation; recorded checksum matches the forward artifact"
     }
   ]
 }

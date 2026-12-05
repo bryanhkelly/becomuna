@@ -18,6 +18,7 @@ SQL_PATH = ROOT / "schema" / "schema.sql"
 
 TYPE_SQL = {
     "uuid": "uuid",
+    "uuid[]": "uuid[]",
     "timestamptz": "timestamptz",
     "text": "text",
     "jsonb": "jsonb",
@@ -178,9 +179,10 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
                 if any(column not in known for column in constraint["columns"]):
                     raise SystemExit(f"{cname} indexes a missing column")
                 cols = ", ".join(q(column) for column in constraint["columns"])
+                nulls = "NULLS NOT DISTINCT " if constraint.get("nulls_not_distinct") else ""
                 partials.append(
                     f"CREATE UNIQUE INDEX {q(cname)} ON {q(name)} ({cols}) "
-                    f"WHERE ({constraint['predicate']});"
+                    f"{nulls}WHERE ({constraint['predicate']});"
                 )
             else:
                 raise SystemExit(f"unknown constraint kind {kind}")

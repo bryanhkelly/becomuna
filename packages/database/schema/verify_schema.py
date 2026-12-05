@@ -25,6 +25,7 @@ from compile_schema import MODEL_PATH, SQL_PATH, compile_sql  # noqa: E402
 
 TYPE_SQL = {
     "uuid": "uuid",
+    "uuid[]": "uuid[]",
     "timestamptz": "timestamp with time zone",
     "text": "text",
     "jsonb": "jsonb",
@@ -88,6 +89,15 @@ PRIVATE_EVIDENCE = {
     "instruction_location_evidence",
 }
 EXPECTED_TRIGGERS = {
+    ("metric_definitions", "ws09a_freeze_metric_identity"),
+    ("metric_observation_sources", "ws09a_no_pin_conversion"),
+    ("metric_observation_sources", "ws09a_protect_source_pin"),
+    ("metric_observation_sources", "ws09a_seal_pins"),
+    ("metric_observations", "ws09a_check_predecessor"),
+    ("metric_observations", "ws09a_complete_capture"),
+    ("metric_observations", "ws09a_no_capture_conversion"),
+    ("metric_observations", "ws09a_protect_observation"),
+    ("metric_versions", "ws09a_freeze_metric_version"),
     ("asset_derivatives", "asset_derivatives_guard"),
     ("institution_lifecycle_events", "institution_lifecycle_immutable"),
     ("organizations", "organizations_capture_lifecycle"),
@@ -206,6 +216,7 @@ def signature(text: str) -> tuple[str, ...]:
 
     text = re.sub(r"'(?:''|[^'])*'", hold, text)
     text = re.sub(r"[(),]", " ", text)
+    text = re.sub(r"\s*(<>|!=|<=|>=|->>|->|=|<|>)\s*", r" \1 ", text)
     text = re.sub(r"\s+", " ", text).strip()
     tokens = []
     for token in text.split():
@@ -523,7 +534,8 @@ WHERE extname = 'btree_gist';
         for constraint in table.get("structured_constraints") or []:
             if constraint["kind"] == "partial_unique":
                 cols = " ".join(constraint["columns"])
-                expected_partials.append(signature(f"on {name} {cols} where {constraint['predicate']}"))
+                nulls = " nulls not distinct" if constraint.get("nulls_not_distinct") else ""
+                expected_partials.append(signature(f"on {name} {cols}{nulls} where {constraint['predicate']}"))
     # Forward 0031 owns an expression-based unique index, rather than a
     # model column-list constraint. Require its full key and predicate;
     # do not exempt arbitrary partial indexes from catalog verification.
