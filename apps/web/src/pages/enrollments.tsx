@@ -37,7 +37,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
     async (signal) =>
       unwrap(
         await api.GET('/api/v1/enrollments', {
-          params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } },
+          params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
           headers: apiHeaders(context),
           signal,
         }),
