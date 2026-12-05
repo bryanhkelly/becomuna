@@ -1507,9 +1507,10 @@ void test(
         assert.equal(studentProjection.personId, IDS.milo);
         assert.equal(studentProjection.studentNumber, 'FIELDS-2026-0001');
 
-        const attendanceRead = await client.GET('/api/v1/daily-attendance', {
-          params: { query: { operationId: IDS.fieldsOperation } },
-        });
+        const attendanceRead = await client.GET(
+          '/api/v1/daily-attendance',
+          { params: { query: { operationId: IDS.fieldsOperation } } },
+        );
         assert.equal(attendanceRead.response.status, 200);
         const currentAttendance = attendanceRead.data?.items.find(
           (item) => item.enrollmentId === IDS.fieldsEnrollment && item.isCurrent,
@@ -1519,9 +1520,10 @@ void test(
         assert.equal(currentAttendance.supersedesId, attendanceId);
         assert.equal(currentAttendance.learnerId, IDS.milo);
 
-        const transcripts = await client.GET('/api/v1/academic-transcripts', {
-          params: { query: { operationId: IDS.fieldsOperation } },
-        });
+        const transcripts = await client.GET(
+          '/api/v1/academic-transcripts',
+          { params: { query: { operationId: IDS.fieldsOperation } } },
+        );
         assert.equal(transcripts.response.status, 200);
         const correctedIssuanceId = field(
           transcriptCorrection.data ?? {},
