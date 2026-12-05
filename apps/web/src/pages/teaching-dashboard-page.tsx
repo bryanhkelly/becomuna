@@ -13,6 +13,7 @@ import { ReportingLinks } from '../components/reporting-links.js';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
+import { isPersonalContext } from '../lib/personal-context.js';
 import { useSession } from '../lib/session.js';
 
 function messageOf(error: unknown): string | undefined {
@@ -177,6 +178,16 @@ export function TeachingDashboardPage({
         }
         subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
       />
+      {isPersonalContext(session) ? (
+        <WorkspacePanel
+          title="Professional profile"
+          description="Maintain your biography and areas of expertise for approved institutional use."
+        >
+          <Link to="/me/professional-profile">
+            Manage my professional profile
+          </Link>
+        </WorkspacePanel>
+      ) : null}
       <ReportingLinks
         reportKeys={[
           'teaching-assignments',

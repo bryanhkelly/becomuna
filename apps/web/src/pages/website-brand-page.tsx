@@ -9,6 +9,10 @@ import {
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
+import {
+  ReleasedContributorPicker,
+  websiteContributorReferences,
+} from '../components/released-contributor-picker.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -282,6 +286,16 @@ function WebsiteRevision({
                 label: 'Audiences (one per line)',
                 type: 'textarea',
               },
+              {
+                name: 'featuredProfileSelections',
+                label: 'Featured faculty and contributors',
+                renderControl: (props) => (
+                  <ReleasedContributorPicker
+                    {...props}
+                    scope={path}
+                  />
+                ),
+              },
               { name: 'contact', label: 'Public contact', required: true },
               {
                 name: 'actions',
@@ -309,6 +323,10 @@ function WebsiteRevision({
                         about: formText(values['about']),
                         programs: textList(values['programs']),
                         audiences: textList(values['audiences']),
+                        featuredProfileSelections:
+                          websiteContributorReferences(
+                            values['featuredProfileSelections'],
+                          ),
                         contact: formText(values['contact']),
                         actions,
                       },

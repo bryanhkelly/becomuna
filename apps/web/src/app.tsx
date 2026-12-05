@@ -99,6 +99,7 @@ import { TeachingDashboardPage } from './pages/teaching-dashboard-page.js';
 import { PersonalActivityPage } from './pages/personal-activity-page.js';
 import { PersonalEventsPage } from './pages/personal-events-page.js';
 import { PersonalCalendarPage } from './pages/personal-calendar-page.js';
+import { ProfessionalProfilePage } from './pages/professional-profile-page.js';
 import { isPersonalContext } from './lib/personal-context.js';
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -418,6 +419,13 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
           },
           ...(canViewPersonalActivity
             ? [
+                {
+                  id: 'professional-profile',
+                  label: 'My professional profile',
+                  icon: <ProductIcon name="overview" />,
+                  href: '/me/professional-profile',
+                  current: location.pathname === '/me/professional-profile',
+                },
                 {
                   id: 'personal-activity',
                   label: 'My Activity',
@@ -951,6 +959,10 @@ export function App() {
         <Route path="/intelligence/:domain" element={<IntelligencePage />} />
         <Route path="/reports" element={<ReportCenterPage />} />
         <Route path="/reports/:reportKey" element={<StandardReportPage />} />
+        <Route
+          path="/me/professional-profile"
+          element={<ProfessionalProfilePage />}
+        />
         <Route path="/me/activity" element={<PersonalActivityPage />} />
         <Route path="/me/events" element={<PersonalEventsPage />} />
         <Route path="/me/calendar" element={<PersonalCalendarPage />} />

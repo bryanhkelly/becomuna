@@ -91,9 +91,11 @@ implemented until the corresponding scenario and UI are verified.
 ## HTTP integration status
 
 Identity and Launch repository adapters, domain services and route definitions
-are implemented for self read, version save, explicit grant, withdrawal and
-website-scoped released-profile discovery. Route registration remains gated on
-running the existing OpenAPI and SDK generators. No hand-edited generated
-contract or alternative HTTP client is permitted. The teacher and Launch
-editors require the generated operations, plus a server-projected destination
-and current-consent readback before a user is asked to authorize publication.
+are registered for self read, version save, explicit grant, withdrawal and
+website-scoped released-profile discovery. The canonical OpenAPI and SDK
+generators completed on isolated generation run 47515443592; their exact
+outputs were checksum-verified and integrated with route registration.
+The personal profile editor and Launch website contributor selector use the
+generated SDK. The consent grant and withdrawal UI still require a
+server-projected destination and current-consent readback; the program-level
+contributor contract and approved portrait workflow remain outstanding.

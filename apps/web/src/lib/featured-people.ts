@@ -22,6 +22,10 @@ export interface FeaturedPerson {
   role: FeaturedRole;
 }
 
+export const featuredRoleOptions = (
+  Object.keys(roles) as FeaturedRole[]
+).map((value) => ({ value, label: roles[value] }));
+
 export function featuredRoleLabel(role: FeaturedRole): string {
   return roles[role];
 }
