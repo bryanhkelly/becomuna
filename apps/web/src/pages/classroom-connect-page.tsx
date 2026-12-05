@@ -217,8 +217,17 @@ function ClassroomConnect() {
     const controller = new AbortController();
     let timer: number | undefined;
     let expiry: number | undefined;
+    let pingPending = false;
     async function ping() {
-      if (!connectionId || controller.signal.aborted) return;
+      if (
+        !connectionId ||
+        controller.signal.aborted ||
+        pingPending ||
+        !navigator.onLine
+      )
+        return;
+      pingPending = true;
+      if (timer !== undefined) window.clearTimeout(timer);
       try {
         unwrap(
           await client.POST(
@@ -233,7 +242,7 @@ function ClassroomConnect() {
             },
           ),
         );
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && navigator.onLine) {
           setHeartbeat({ connectionId, confirmed: true });
           if (expiry !== undefined) window.clearTimeout(expiry);
           expiry = window.setTimeout(() => {
@@ -247,16 +256,30 @@ function ClassroomConnect() {
           setHeartbeat({ connectionId, confirmed: false });
         }
       } finally {
-        if (!controller.signal.aborted) {
+        pingPending = false;
+        if (!controller.signal.aborted && navigator.onLine) {
           timer = window.setTimeout(() => void ping(), 15000);
         }
       }
     }
+    function recover() {
+      if (!document.hidden) void ping();
+    }
+    function offline() {
+      if (timer !== undefined) window.clearTimeout(timer);
+      if (connectionId) setHeartbeat({ connectionId, confirmed: false });
+    }
+    window.addEventListener('online', recover);
+    window.addEventListener('offline', offline);
+    document.addEventListener('visibilitychange', recover);
     void ping();
     return () => {
       controller.abort();
       if (timer !== undefined) window.clearTimeout(timer);
       if (expiry !== undefined) window.clearTimeout(expiry);
+      window.removeEventListener('online', recover);
+      window.removeEventListener('offline', offline);
+      document.removeEventListener('visibilitychange', recover);
     };
   }, [client, connectionId, headers]);
   const ready =
