@@ -52,7 +52,7 @@ BEGIN
   orgref:=gen_random_uuid(); INSERT INTO entity_refs(id,organization_id,kind) VALUES(orgref,org,'organization');
  END IF;
  INSERT INTO roles(id,code,name) VALUES(rid,'sg_collaboration_'||rid,'Study group acceptance fixture');
- FOREACH perm IN ARRAY ARRAY['manage_delivery','manage_organization'] LOOP
+ FOREACH perm IN ARRAY ARRAY['manage_delivery','manage_organization','write_catalog'] LOOP
   INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),perm) ON CONFLICT(code) DO NOTHING;
   SELECT id INTO pid FROM permissions WHERE code=perm;
   INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),rid,pid);
@@ -64,6 +64,21 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'canonical registrar role absent'; END IF;
  INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from)
  VALUES(gen_random_uuid(),cls,teacher,'teacher',now()-interval '1 hour');
+ -- Synthetic published curriculum and current native Class pin.
+ INSERT INTO courses(id,publisher_id,title)
+ VALUES('d3000000-0000-4000-8000-000000000070',org,'Discussion curriculum');
+ INSERT INTO course_versions(id,course_id,revision,title,state,published_at)
+ VALUES('d3000000-0000-4000-8000-000000000071','d3000000-0000-4000-8000-000000000070',1,'Discussion curriculum','published',now()-interval '1 day');
+ INSERT INTO course_units(id,course_version_id,title,position)
+ VALUES('d3000000-0000-4000-8000-000000000072','d3000000-0000-4000-8000-000000000071','Practice unit',1);
+ INSERT INTO lessons(id,unit_id,title,position)
+ VALUES('d3000000-0000-4000-8000-000000000073','d3000000-0000-4000-8000-000000000072','Discussion lesson',1);
+ INSERT INTO content_manifests(id,course_version_id,digest,approved_by,published_at)
+ VALUES('d3000000-0000-4000-8000-000000000074','d3000000-0000-4000-8000-000000000071','e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',teacher,now()-interval '1 day');
+ INSERT INTO course_adoptions(id,operation_id,course_version_id,approved_by,valid_from)
+ VALUES('d3000000-0000-4000-8000-000000000075',op,'d3000000-0000-4000-8000-000000000071',teacher,now()-interval '1 hour');
+ INSERT INTO class_curriculum_adoptions(id,class_id,adoption_id,valid_from)
+ VALUES('d3000000-0000-4000-8000-000000000076',cls,'d3000000-0000-4000-8000-000000000075',now()-interval '1 hour');
  INSERT INTO calendars(id,operation_id,name,timezone) VALUES(cal,op,'Study Groups fixture calendar','UTC');
  INSERT INTO consent_scopes(id,controller_id,scope_id,purpose,policy_version)
  VALUES(policy,org,clref,'study_group_participation','fixture-policy-v1');
@@ -120,6 +135,9 @@ DECLARE f record;
  author_member uuid:=gen_random_uuid(); peer_member uuid:=gen_random_uuid();
  discussion uuid:=gen_random_uuid(); prompt uuid:=gen_random_uuid(); discussion_event uuid:=gen_random_uuid();
  discussion_reply uuid:=gen_random_uuid(); discussion_reply_event uuid:=gen_random_uuid();
+ lesson uuid:='d3000000-0000-4000-8000-000000000073';
+ lesson_thread uuid:=gen_random_uuid(); lesson_prompt uuid:=gen_random_uuid(); lesson_event uuid:=gen_random_uuid();
+ lesson_reply uuid:=gen_random_uuid(); lesson_reply_event uuid:=gen_random_uuid();
  lock_event uuid:=gen_random_uuid(); moderation_event uuid:=gen_random_uuid();
  grp uuid:='d3000000-0000-4000-8000-000000000040';
  group_post uuid:=gen_random_uuid(); group_event uuid:=gen_random_uuid(); group_member uuid:=gen_random_uuid();
@@ -250,6 +268,8 @@ BEGIN
  THEN RAISE EXCEPTION 'shared moderation or reply projection mismatch'; END IF;
  PERFORM becomuna_auth.hide_study_group_post(f.session_id,f.digest,cls,grp,group_post,gen_random_uuid(),'Unified moderation');
  PERFORM becomuna_auth.create_class_discussion(f.session_id,f.digest,cls,NULL,discussion,prompt,discussion_event,'Shared prompt','Explain your reasoning.');
+ PERFORM becomuna_auth.create_class_discussion(f.session_id,f.digest,cls,lesson,lesson_thread,lesson_prompt,lesson_event,'Pinned lesson','Explain this lesson.');
+ PERFORM becomuna_auth.create_class_discussion(f.session_id,f.digest,cls,lesson,lesson_thread,lesson_prompt,lesson_event,'Pinned lesson','Explain this lesson.');
  BEGIN
   PERFORM becomuna_auth.create_class_discussion(f.session_id,f.digest,cls,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Invalid lesson','Unrelated lesson prompt');
   RAISE EXCEPTION 'unrelated lesson accepted';
@@ -260,6 +280,13 @@ BEGIN
  OR EXISTS(SELECT 1 FROM becomuna_auth.list_class_discussions(f.session_id,f.digest,cls) WHERE thread_id=thread)
  THEN RAISE EXCEPTION 'public/private discussion isolation failed'; END IF;
  PERFORM becomuna_auth.post_class_discussion(f.session_id,f.digest,cls,discussion,discussion_reply,discussion_reply_event,'Noncredit learner response');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) t
+  WHERE t.thread_id=lesson_thread AND t.lesson_id=lesson AND t.thread_kind='lesson_discussion')
+ THEN RAISE EXCEPTION 'pinned lesson discussion absent'; END IF;
+ PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,lesson_thread,lesson_reply,lesson_reply_event,'Lesson response',lesson_prompt);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,lesson_thread)
+  WHERE message_id=lesson_reply AND reply_to_id=lesson_prompt)
+ THEN RAISE EXCEPTION 'lesson reply missing'; END IF;
  BEGIN
   PERFORM becomuna_auth.set_class_discussion_lock(f.session_id,f.digest,cls,discussion,gen_random_uuid(),discussion_event,true);
   RAISE EXCEPTION 'learner moderation accepted';
@@ -341,6 +368,28 @@ BEGIN
  IF EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) WHERE thread_id=learner_office_thread)
  THEN RAISE EXCEPTION 'revoked registrar assignment retained correspondence'; END IF;
  RESET ROLE;
+
+ IF (SELECT count(*) FROM communication_messages m WHERE m.thread_id=lesson_thread)<>2
+ THEN RAISE EXCEPTION 'lesson message replay/persistence mismatch'; END IF;
+ SET LOCAL ROLE becomuna_app;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',teacher::text,true);
+ PERFORM becomuna_auth.withdraw_curriculum(f.session_id,f.digest,'d3000000-0000-4000-8000-000000000071',gen_random_uuid(),'Synthetic curriculum withdrawal');
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',adult::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) WHERE thread_id=lesson_thread)
+ THEN RAISE EXCEPTION 'withdrawn lesson visible in inbox'; END IF;
+ BEGIN
+  PERFORM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,lesson_thread);
+  RAISE EXCEPTION 'withdrawn lesson history exposed';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN
+  PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,lesson_thread,gen_random_uuid(),gen_random_uuid(),'Withdrawn lesson reply');
+  RAISE EXCEPTION 'withdrawn lesson accepted message';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ IF (SELECT count(*) FROM communication_messages m WHERE m.thread_id=lesson_thread)<>2
+ THEN RAISE EXCEPTION 'withdrawal discarded retained discussion evidence'; END IF;
  UPDATE class_staff_assignments SET valid_to=now() WHERE class_id=cls AND person_id=teacher;
  SET LOCAL ROLE becomuna_app;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
