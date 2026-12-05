@@ -80,6 +80,13 @@ BEGIN
  INSERT INTO class_curriculum_adoptions(id,class_id,adoption_id,valid_from)
  VALUES('d3000000-0000-4000-8000-000000000076',cls,'d3000000-0000-4000-8000-000000000075',now()-interval '1 hour');
  INSERT INTO calendars(id,operation_id,name,timezone) VALUES(cal,op,'Study Groups fixture calendar','UTC');
+ INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+ VALUES('d3000000-0000-4000-8000-000000000080',cal,'Live chat session','instruction',now()-interval '10 minutes',now()+interval '1 hour','scheduled');
+ INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+ VALUES('d3000000-0000-4000-8000-000000000081',cls,'online_live','d3000000-0000-4000-8000-000000000080','scheduled');
+ INSERT INTO session_staff(id,session_id,person_id,role)
+ VALUES(gen_random_uuid(),'d3000000-0000-4000-8000-000000000081',teacher,'teacher');
+
  INSERT INTO consent_scopes(id,controller_id,scope_id,purpose,policy_version)
  VALUES(policy,org,clref,'study_group_participation','fixture-policy-v1');
  FOR k,p IN SELECT * FROM (VALUES ('teacher',teacher),('learner',learner),('guardian',guardian),('adult',adult),('registrar',registrar)) f LOOP
@@ -139,6 +146,12 @@ DECLARE f record;
  lesson uuid:='d3000000-0000-4000-8000-000000000073';
  lesson_thread uuid:=gen_random_uuid(); lesson_prompt uuid:=gen_random_uuid(); lesson_event uuid:=gen_random_uuid();
  lesson_reply uuid:=gen_random_uuid(); lesson_reply_event uuid:=gen_random_uuid();
+ live_occurrence uuid:='d3000000-0000-4000-8000-000000000081';
+ live_run uuid:='d3000000-0000-4000-8000-000000000082';
+ live_connection uuid:=gen_random_uuid(); chat_thread uuid; chat_prompt uuid:=gen_random_uuid();
+ chat_reply uuid:=gen_random_uuid(); chat_event uuid:=gen_random_uuid(); chat_reply_event uuid:=gen_random_uuid();
+ chat_hide_event uuid:=gen_random_uuid(); close_event uuid:=gen_random_uuid(); close_request uuid:=gen_random_uuid();
+
  lock_event uuid:=gen_random_uuid(); moderation_event uuid:=gen_random_uuid();
  grp uuid:='d3000000-0000-4000-8000-000000000040';
  group_post uuid:=gen_random_uuid(); group_event uuid:=gen_random_uuid(); group_member uuid:=gen_random_uuid();
@@ -391,6 +404,86 @@ BEGIN
  RESET ROLE;
  IF (SELECT count(*) FROM communication_messages m WHERE m.thread_id=lesson_thread)<>2
  THEN RAISE EXCEPTION 'withdrawal discarded retained discussion evidence'; END IF;
+
+ SET LOCAL ROLE becomuna_app;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',teacher::text,true);
+ PERFORM becomuna_auth.open_instructional_session(f.session_id,f.digest,live_occurrence,live_run);
+ PERFORM becomuna_auth.open_instructional_session(f.session_id,f.digest,live_occurrence,live_run);
+ SELECT thread_id INTO chat_thread FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest,50,NULL,live_run)
+ WHERE thread_kind='session_chat' AND can_post AND can_moderate;
+ IF chat_thread IS NULL THEN RAISE EXCEPTION 'running classroom chat missing'; END IF;
+ PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,chat_thread,chat_prompt,chat_event,'Live session prompt');
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+ BEGIN
+  PERFORM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,chat_thread);
+  RAISE EXCEPTION 'unjoined roster member read chat';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ -- Synthetic connection evidence; the classroom domain tests authorized device pairing separately.
+ INSERT INTO session_device_connections(id,run_id,participant_id,client_id,connected_at)
+ SELECT live_connection,live_run,sp.id,gen_random_uuid(),clock_timestamp()
+ FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
+ WHERE sp.session_id=live_occurrence AND ce.person_id=learner;
+ SET LOCAL ROLE becomuna_app;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest,50,NULL,live_run)
+ WHERE thread_id=chat_thread AND unread_count=1 AND can_post AND NOT can_moderate)
+ THEN RAISE EXCEPTION 'joined learner live chat projection mismatch'; END IF;
+ PERFORM becomuna_auth.mark_internal_message_read(f.session_id,f.digest,chat_thread,chat_prompt);
+ PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,chat_thread,chat_reply,chat_reply_event,'Live session reply',chat_prompt);
+ PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,chat_thread,chat_reply,chat_reply_event,'Live session reply',chat_prompt);
+ BEGIN
+  PERFORM becomuna_auth.hide_internal_thread_message(f.session_id,f.digest,chat_thread,chat_prompt,gen_random_uuid(),'Not a moderator');
+  RAISE EXCEPTION 'learner moderated live chat';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='adult';
+ PERFORM set_config('becomuna.actor_person_id',adult::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest,50,NULL,live_run))
+ THEN RAISE EXCEPTION 'unjoined class member received live chat'; END IF;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='guardian';
+ PERFORM set_config('becomuna.actor_person_id',guardian::text,true);
+ BEGIN
+  PERFORM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,chat_thread);
+  RAISE EXCEPTION 'guardian inherited live chat';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ UPDATE session_device_connections SET disconnected_at=clock_timestamp() WHERE id=live_connection;
+ SET LOCAL ROLE becomuna_app;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest,50,NULL,live_run)
+ WHERE thread_id=chat_thread AND NOT can_post)
+ THEN RAISE EXCEPTION 'disconnect did not remove live posting'; END IF;
+ BEGIN
+  PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,chat_thread,gen_random_uuid(),gen_random_uuid(),'Disconnected reply');
+  RAISE EXCEPTION 'disconnected device accepted live message';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',teacher::text,true);
+ PERFORM becomuna_auth.hide_internal_thread_message(f.session_id,f.digest,chat_thread,chat_reply,chat_hide_event,'Synthetic moderation');
+ PERFORM becomuna_auth.finish_instructional_session(f.session_id,f.digest,live_run,close_event,close_request);
+ PERFORM becomuna_auth.finish_instructional_session(f.session_id,f.digest,live_run,close_event,close_request);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest,50,NULL,live_run)
+ WHERE thread_id=chat_thread AND state='closed' AND NOT can_post AND can_moderate)
+ THEN RAISE EXCEPTION 'finished run did not close live conversation'; END IF;
+ BEGIN
+  PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,chat_thread,gen_random_uuid(),gen_random_uuid(),'Closed run reply');
+  RAISE EXCEPTION 'finished run accepted new chat message';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,chat_thread) WHERE message_id=chat_prompt AND NOT unread)
+ OR EXISTS(SELECT 1 FROM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,chat_thread) WHERE message_id=chat_reply)
+ THEN RAISE EXCEPTION 'closed session history or moderation mismatch'; END IF;
+ RESET ROLE;
+ IF (SELECT count(*) FROM communication_threads t WHERE t.session_run_id=live_run)<>1
+ OR (SELECT count(*) FROM communication_messages m WHERE m.thread_id=chat_thread)<>2
+ OR NOT EXISTS(SELECT 1 FROM communication_messages m WHERE m.id=chat_reply AND m.reply_to_id=chat_prompt AND m.hidden_by=teacher)
+ OR NOT EXISTS(SELECT 1 FROM communication_read_states rs WHERE rs.message_id=chat_prompt AND rs.person_id=learner)
+ THEN RAISE EXCEPTION 'session chat independent persistence mismatch'; END IF;
  UPDATE class_staff_assignments SET valid_to=now() WHERE class_id=cls AND person_id=teacher;
  SET LOCAL ROLE becomuna_app;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
