@@ -45,7 +45,8 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.my_report_card_grades(uuid,uuid,integer,
 -- verification endpoint or a grant to read arbitrary recipients. Generic
 -- external credentials and untyped award formats require separate disposition.
 CREATE FUNCTION becomuna_auth.my_source_backed_credentials(
-  p_issuer uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL
+  p_issuer uuid, p_limit integer DEFAULT 50, p_after uuid DEFAULT NULL,
+  p_issuance uuid DEFAULT NULL
 ) RETURNS TABLE(
   issuance_id uuid, credential_version_id uuid, person_id uuid,
   issuer_id uuid, issued_at timestamptz, expires_at timestamptz,
@@ -122,8 +123,9 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
     AND i.issuer_id=p_issuer AND i.issued_at<=transaction_timestamp()
     AND (v.requires_completion OR v.minimum_verified_minutes IS NOT NULL)
     AND (p_after IS NULL OR i.id>p_after)
+    AND (p_issuance IS NULL OR i.id=p_issuance)
   ORDER BY i.id
   LIMIT greatest(1,least(coalesce(p_limit,50),101))
 $credential_status$;
-REVOKE ALL ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid) TO becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_source_backed_credentials(uuid,integer,uuid,uuid) TO becomuna_app;
