@@ -79,7 +79,7 @@ export function EnrollmentsPage() {
                   id: 'class',
                   title: 'Class placement',
                   render: (row) => (
-                    <Link className="text-link" to={`/classes/${row.classId}`}>
+                    <Link to={`/classes/${row.classId}`}>
                       <code>{row.classEnrollmentId}</code>
                     </Link>
                   ),

@@ -122,6 +122,13 @@ function walk(path) {
       : [join(path, entry.name).replaceAll('\\', '/')],
   );
 }
+const localClasses = new Set(
+  ['apps/web/src/app.css', 'apps/web/src/styles.css'].flatMap((path) =>
+    [...read(path).toString().matchAll(/\.([a-zA-Z][\w-]*)\b/g)].map(
+      (match) => match[1],
+    ),
+  ),
+);
 for (const path of walk('apps/web/src')) {
   const source = read(path).toString();
   if (/\.(css|scss|sass|less)$/.test(path)) {
@@ -156,6 +163,18 @@ for (const path of walk('apps/web/src')) {
         fail(path + ': duplicate Brentwood stylesheet import');
     }
     if (/<style\b/.test(source)) fail(path + ': embedded stylesheet');
+    for (const match of source.matchAll(/className\s*=\s*["']([^"']+)["']/g)) {
+      for (const name of match[1].split(/\s+/)) {
+        if (name && !localClasses.has(name))
+          fail(path + ': unknown or visual utility class ' + name);
+      }
+    }
+    if (/<(?:button|input|select|textarea)\b/.test(source))
+      fail(path + ': use canonical Brentwood form controls');
+    if (/\bstyle\s*=\s*\{(?!\s*\{)/.test(source))
+      fail(path + ': dynamic inline styles are not permitted');
+    if (/\bstyle\s*=\s*["']/.test(source))
+      fail(path + ': inline style strings are not permitted');
     if (/\b(?:window|globalThis)\.(?:confirm|alert|prompt)\s*\(/.test(source))
       fail(path + ': use Brentwood ActionDialog instead of browser dialogs');
     if (
@@ -168,6 +187,8 @@ for (const path of walk('apps/web/src')) {
     for (const style of source.matchAll(
       /style\s*=\s*\{\s*\{([\s\S]*?)\}\s*\}/g,
     )) {
+      if (/\.\.\.|\[[^\]]+\]\s*:/.test(style[1]))
+        fail(path + ': dynamic inline style properties are not permitted');
       for (const property of style[1].matchAll(/(?:^|,|\n)\s*([\w-]+)\s*:/g)) {
         const cssName = property[1].replace(
           /[A-Z]/g,

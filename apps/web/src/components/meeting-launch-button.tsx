@@ -1,8 +1,4 @@
-import {
-  Button,
-  WorkspaceNotice,
-  Typography,
-} from '@becomuna/brentwood';
+import { Button, WorkspaceNotice, Typography } from '@becomuna/brentwood';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   meetingAvailability,

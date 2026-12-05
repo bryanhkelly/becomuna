@@ -83,7 +83,7 @@ export function DeploymentDetailPage() {
                     id: 'title',
                     title: 'Class',
                     render: (row) => (
-                      <Link className="text-link" to={`/classes/${row.id}`}>
+                      <Link to={`/classes/${row.id}`}>
                         <strong>{row.title}</strong>
                       </Link>
                     ),
@@ -167,7 +167,7 @@ export function DeploymentDetailPage() {
               </WorkspacePanel>
               <WorkspacePanel title="Owned destinations">
                 <Link
-                  className="text-link"
+                 
                   to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
                 >
                   Manage native Classes

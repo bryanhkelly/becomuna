@@ -182,7 +182,7 @@ export function CatalogPage() {
                   title: 'Next',
                   render: (row) => (
                     <Link
-                      className="text-link"
+                     
                       to={`/deployments?offering=${encodeURIComponent(row.offeringVersionId)}`}
                     >
                       Deploy

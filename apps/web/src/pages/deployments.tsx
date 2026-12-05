@@ -103,7 +103,7 @@ function DeploymentWorkspace() {
                   id: 'name',
                   title: 'Deployment',
                   render: (row) => (
-                    <Link className="text-link" to={`/deployments/${row.id}`}>
+                    <Link to={`/deployments/${row.id}`}>
                       <strong>{row.name}</strong>
                     </Link>
                   ),
@@ -128,7 +128,7 @@ function DeploymentWorkspace() {
                   title: 'Classes',
                   render: (row) => (
                     <Link
-                      className="text-link"
+                     
                       to={`/classes?deployment=${encodeURIComponent(row.id)}`}
                     >
                       Open directory
