@@ -52,6 +52,8 @@ export function MyLearningPage() {
         <Link to="/learning/support">Support and wellbeing</Link>
         <Link to="/learning/attendance">Attendance</Link>
         <Link to="/learning/records">Issued academic records</Link>
+        <Link to="/learning/report-cards">Report cards</Link>
+        <Link to="/learning/credentials">Certificates and badges</Link>
       </div>
       <WorkspaceNotice tone="info">
         Resume means the next incomplete curriculum activity. The server does
