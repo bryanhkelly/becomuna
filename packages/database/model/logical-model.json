@@ -8600,6 +8600,12 @@
           "kind": "check",
           "expression": "state IN ('active', 'closed')"
         }
+      ],
+      "unique": [
+        [
+          "id",
+          "class_id"
+        ]
       ]
     },
     "study_group_members": {
@@ -8629,12 +8635,21 @@
           "type": "uuid",
           "nullable": false,
           "references": "class_enrollments.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false
         }
       ],
       "unique": [
         [
           "group_id",
           "class_enrollment_id"
+        ],
+        [
+          "id",
+          "group_id"
         ]
       ],
       "constraints": [],
@@ -8644,7 +8659,35 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "study_group_members_group_class",
+          "kind": "foreign_key",
+          "columns": [
+            "group_id",
+            "class_id"
+          ],
+          "target_table": "study_groups",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        },
+        {
+          "name": "study_group_members_enrollment_class",
+          "kind": "foreign_key",
+          "columns": [
+            "class_enrollment_id",
+            "class_id"
+          ],
+          "target_table": "class_enrollments",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        }
+      ]
     },
     "study_group_posts": {
       "domain": "03 LMS and participation",
@@ -9846,6 +9889,11 @@
           "name": "calendar_events_state_allowed",
           "kind": "check",
           "expression": "state IN ('scheduled', 'cancelled', 'completed')"
+        },
+        {
+          "name": "calendar_events_positive_interval",
+          "kind": "check",
+          "expression": "ends_at>starts_at"
         }
       ]
     },
@@ -13807,6 +13855,13 @@
           "task_id",
           "prerequisite_id"
         ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "work_task_dependencies_distinct_tasks",
+          "kind": "check",
+          "expression": "task_id<>prerequisite_id"
+        }
       ]
     },
     "jurisdictions": {
@@ -25998,6 +26053,10 @@
       "unique": [
         [
           "event_id"
+        ],
+        [
+          "id",
+          "group_id"
         ]
       ]
     },
@@ -26044,6 +26103,11 @@
             "absent",
             "excused"
           ]
+        },
+        {
+          "name": "group_id",
+          "type": "uuid",
+          "nullable": false
         }
       ],
       "constraints": [
@@ -26068,6 +26132,32 @@
           "name": "study_group_attendance_state_allowed",
           "kind": "check",
           "expression": "state IN ('present', 'absent', 'excused')"
+        },
+        {
+          "name": "study_group_attendance_session_group",
+          "kind": "foreign_key",
+          "columns": [
+            "session_id",
+            "group_id"
+          ],
+          "target_table": "study_group_sessions",
+          "target_columns": [
+            "id",
+            "group_id"
+          ]
+        },
+        {
+          "name": "study_group_attendance_member_group",
+          "kind": "foreign_key",
+          "columns": [
+            "member_id",
+            "group_id"
+          ],
+          "target_table": "study_group_members",
+          "target_columns": [
+            "id",
+            "group_id"
+          ]
         }
       ]
     },

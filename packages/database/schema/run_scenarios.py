@@ -15,6 +15,7 @@ from concurrency_scenarios import run_concurrency  # noqa: E402
 
 SCENARIOS = [
     ROOT / "schema" / "scenarios" / "core.sql",
+    ROOT / "schema" / "scenarios" / "db01_structural_integrity.sql",
     ROOT / "schema" / "scenarios" / "sessions.sql",
     ROOT / "schema" / "scenarios" / "session_completion.sql",
     ROOT / "schema" / "scenarios" / "cross_domain.sql",
