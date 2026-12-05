@@ -1686,7 +1686,39 @@
                           },
                           "scope": {
                             "type": "object",
-                            "additionalProperties": true
+                            "additionalProperties": false,
+                            "properties": {
+                              "attendance": {
+                                "type": "boolean"
+                              },
+                              "conference": {
+                                "type": "boolean"
+                              },
+                              "custody": {
+                                "type": "boolean"
+                              },
+                              "enrollment": {
+                                "type": "boolean"
+                              },
+                              "gradebook": {
+                                "type": "boolean"
+                              },
+                              "health": {
+                                "type": "boolean"
+                              },
+                              "instruction": {
+                                "type": "boolean"
+                              },
+                              "learning": {
+                                "type": "boolean"
+                              },
+                              "purchase": {
+                                "type": "boolean"
+                              },
+                              "support": {
+                                "type": "boolean"
+                              }
+                            }
                           },
                           "verifiedBy": {
                             "type": "string",
@@ -12483,7 +12515,39 @@
                   },
                   "scope": {
                     "type": "object",
-                    "additionalProperties": true
+                    "additionalProperties": false,
+                    "properties": {
+                      "attendance": {
+                        "type": "boolean"
+                      },
+                      "conference": {
+                        "type": "boolean"
+                      },
+                      "custody": {
+                        "type": "boolean"
+                      },
+                      "enrollment": {
+                        "type": "boolean"
+                      },
+                      "gradebook": {
+                        "type": "boolean"
+                      },
+                      "health": {
+                        "type": "boolean"
+                      },
+                      "instruction": {
+                        "type": "boolean"
+                      },
+                      "learning": {
+                        "type": "boolean"
+                      },
+                      "purchase": {
+                        "type": "boolean"
+                      },
+                      "support": {
+                        "type": "boolean"
+                      }
+                    }
                   }
                 }
               }
@@ -12562,7 +12626,39 @@
                     },
                     "scope": {
                       "type": "object",
-                      "additionalProperties": true
+                      "additionalProperties": false,
+                      "properties": {
+                        "attendance": {
+                          "type": "boolean"
+                        },
+                        "conference": {
+                          "type": "boolean"
+                        },
+                        "custody": {
+                          "type": "boolean"
+                        },
+                        "enrollment": {
+                          "type": "boolean"
+                        },
+                        "gradebook": {
+                          "type": "boolean"
+                        },
+                        "health": {
+                          "type": "boolean"
+                        },
+                        "instruction": {
+                          "type": "boolean"
+                        },
+                        "learning": {
+                          "type": "boolean"
+                        },
+                        "purchase": {
+                          "type": "boolean"
+                        },
+                        "support": {
+                          "type": "boolean"
+                        }
+                      }
                     }
                   }
                 }
@@ -48605,7 +48701,43 @@
                           },
                           "snapshot": {
                             "type": "object",
-                            "additionalProperties": true
+                            "additionalProperties": false,
+                            "required": [
+                              "student_number",
+                              "grades"
+                            ],
+                            "properties": {
+                              "student_number": {
+                                "type": "string"
+                              },
+                              "grades": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "grade_id",
+                                    "class_id",
+                                    "result",
+                                    "credits"
+                                  ],
+                                  "properties": {
+                                    "grade_id": {
+                                      "type": "string",
+                                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                                    },
+                                    "class_id": {
+                                      "type": "string",
+                                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                                    },
+                                    "result": {},
+                                    "credits": {
+                                      "type": "number"
+                                    }
+                                  }
+                                }
+                              }
+                            }
                           },
                           "issuedAt": {
                             "type": [
@@ -51418,7 +51550,39 @@
                                   },
                                   "scope": {
                                     "type": "object",
-                                    "additionalProperties": true
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attendance": {
+                                        "type": "boolean"
+                                      },
+                                      "conference": {
+                                        "type": "boolean"
+                                      },
+                                      "custody": {
+                                        "type": "boolean"
+                                      },
+                                      "enrollment": {
+                                        "type": "boolean"
+                                      },
+                                      "gradebook": {
+                                        "type": "boolean"
+                                      },
+                                      "health": {
+                                        "type": "boolean"
+                                      },
+                                      "instruction": {
+                                        "type": "boolean"
+                                      },
+                                      "learning": {
+                                        "type": "boolean"
+                                      },
+                                      "purchase": {
+                                        "type": "boolean"
+                                      },
+                                      "support": {
+                                        "type": "boolean"
+                                      }
+                                    }
                                   }
                                 }
                               }

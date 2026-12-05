@@ -1350,9 +1350,10 @@ export function registerOrganizationRoutes(
   app.post(
     '/api/v1/organizations/:organizationId/guardian-authorities',
     {
-      preValidation: async (request) => {
+      preValidation: (request, _reply, done) => {
         const body = request.body as { scope?: unknown } | undefined;
         assertGuardianAuthorityScope(body?.scope);
+        done();
       },
       schema: {
         operationId: 'establishGuardianAuthority',
