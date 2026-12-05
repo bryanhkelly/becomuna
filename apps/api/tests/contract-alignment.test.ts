@@ -422,4 +422,28 @@ void test('transcript snapshot types the stable identity and credit envelope', (
   );
   assert.equal(schemaShape.parse(grade.properties?.['credits']).type, 'number');
   assert.deepEqual(grade.properties?.['result'], {});
+  const identity = closedRecord(
+    snapshot['metadata'],
+    'version student_name issuer_id issuer_name operation_id',
+    'versioned transcript identity',
+  );
+  assert.equal(schemaShape.parse(identity['version']).type, 'integer');
+  const detail = closedRecord(
+    grade.properties?.['metadata'],
+    'class_title checkpoint_title checkpoint_kind term_id term_name year_name recorded_credit_units credit_awards',
+    'versioned transcript coursework',
+  );
+  const awards = schemaShape.parse(detail['credit_awards']);
+  assert.equal(awards.type, 'array');
+  closedRecord(
+    awards.items,
+    'award_id grade_id subject credit_units',
+    'transcript credit provenance',
+  );
+  assert.ok(
+    !schemaShape
+      .parse(record.properties?.['snapshot'])
+      .required?.includes('metadata'),
+  );
+  assert.ok(!grade.required?.includes('metadata'));
 });

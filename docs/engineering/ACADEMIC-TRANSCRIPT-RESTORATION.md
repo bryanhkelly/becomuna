@@ -65,3 +65,27 @@ regression stopped during synthetic native bootstrap because the ledger lacked
 0038-native-access. Authentication/migration and browser regression owners must
 reconcile the missing canonical migration and formatting; no bypass or test
 weakening is included. Direct checkout remains unavailable (GitHub DNS).
+
+## Third implementation increment: immutable snapshot v2
+
+The report-card and credential restoration branch already owns noncredit
+credential storage and institutional report-card read projections. Do not
+duplicate those mechanisms. Academic transcript issuance remains in the
+existing SIS command and academic_record_issuances table.
+
+Added unallocated SQL candidate
+`packages/database/schema/candidates/academic-transcript-snapshot-v2.sql`.
+New issuances pin names, course and checkpoint titles, academic terms, issuer,
+and scoped credit award identities with exact decimal strings. Prior snapshots
+are unchanged. Old snapshots keep their original required fields; new metadata
+is optional at the HTTP boundary. Coursework credit is not a graduation
+calculation or total of recognition-only awards.
+
+Canonical API response schema, alignment test and Brentwood consumer updated.
+The integration owner must allocate a migration against the current manifest
+(main observed through 0052), apply to a disposable database, regenerate
+OpenAPI/SDK using the existing generator and run the complete gate. No
+migration number allocated here because parallel credential, attendance,
+messaging and reporting candidates are being integrated by the designated
+owner. Prior CI 47531707359 remained blocked at formatting and native
+bootstrap; no acceptance claimed.

@@ -126,18 +126,49 @@ export const sisProjections = {
       id: uuidSchema,
       studentRecordId: uuidSchema,
       learnerId: uuidSchema,
-      snapshot: recordSchemaOf({
-        student_number: text,
-        grades: {
-          type: 'array',
-          items: recordSchemaOf({
-            grade_id: uuidSchema,
-            class_id: uuidSchema,
-            result: {},
-            credits: { type: 'number' },
+      snapshot: {
+        ...recordSchemaOf({
+          student_number: text,
+          grades: {
+            type: 'array',
+            items: {
+              ...recordSchemaOf({
+                grade_id: uuidSchema,
+                class_id: uuidSchema,
+                result: {},
+                credits: { type: 'number' },
+                metadata: recordSchemaOf({
+                  class_title: text,
+                  checkpoint_title: text,
+                  checkpoint_kind: text,
+                  term_id: nullableUuid,
+                  term_name: { ...text, nullable: true },
+                  year_name: { ...text, nullable: true },
+                  recorded_credit_units: { ...text, nullable: true },
+                  credit_awards: {
+                    type: 'array',
+                    items: recordSchemaOf({
+                      award_id: uuidSchema,
+                      grade_id: uuidSchema,
+                      subject: text,
+                      credit_units: text,
+                    }),
+                  },
+                }),
+              }),
+              required: ['grade_id', 'class_id', 'result', 'credits'],
+            },
+          },
+          metadata: recordSchemaOf({
+            version: { type: 'integer', enum: [2] },
+            student_name: text,
+            issuer_id: uuidSchema,
+            issuer_name: text,
+            operation_id: uuidSchema,
           }),
-        },
-      }),
+        }),
+        required: ['student_number', 'grades'],
+      },
       issuedAt: nullableInstant,
       supersedesId: nullableUuid,
     }),

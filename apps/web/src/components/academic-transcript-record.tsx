@@ -16,8 +16,21 @@ type TranscriptGrade = AcademicTranscript['snapshot']['grades'][number];
 const columns: DirectoryColumn<TranscriptGrade>[] = [
   {
     id: 'class',
-    title: 'Class reference',
-    render: (row) => row.class_id,
+    title: 'Class',
+    render: (row) => row.metadata?.class_title ?? row.class_id,
+  },
+  {
+    id: 'term',
+    title: 'Academic term',
+    render: (row) =>
+      [row.metadata?.year_name, row.metadata?.term_name]
+        .filter(Boolean)
+        .join(' / ') || 'Not recorded',
+  },
+  {
+    id: 'checkpoint',
+    title: 'Grade checkpoint',
+    render: (row) => row.metadata?.checkpoint_title ?? 'Not recorded',
   },
   {
     id: 'grade',
@@ -27,7 +40,26 @@ const columns: DirectoryColumn<TranscriptGrade>[] = [
   {
     id: 'credits',
     title: 'Recorded credit units',
-    render: (row) => row.credits,
+    render: (row) =>
+      row.metadata
+        ? (row.metadata.recorded_credit_units ?? 'Not recorded')
+        : row.credits,
+  },
+  {
+    id: 'credit-source',
+    title: 'Credit evidence',
+    render: (row) =>
+      row.metadata?.credit_awards.length ? (
+        <ul>
+          {row.metadata.credit_awards.map((award) => (
+            <li key={award.award_id}>
+              {award.subject}: {award.credit_units}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        'Not recorded'
+      ),
   },
 ];
 
@@ -48,6 +80,14 @@ export function AcademicTranscriptRecord({
   }
   return (
     <div className="page-stack">
+      {snapshot.metadata ? (
+        <>
+          <p>
+            Student: <strong>{snapshot.metadata.student_name}</strong>
+          </p>
+          <p>Issuing institution: {snapshot.metadata.issuer_name}</p>
+        </>
+      ) : null}
       <p>
         Student number: <strong>{snapshot.student_number}</strong>
       </p>
@@ -73,9 +113,9 @@ export function AcademicTranscriptRecord({
       />
       <WorkspaceNotice tone="info">
         This is a view of the issued snapshot, not a certified document or
-        graduation decision. Class titles are not included in this snapshot.
-        Zero credit units do not distinguish an unrecorded award from zero
-        awarded credits.
+        graduation decision. Coursework credits exclude recognition-only
+        awards. Historical snapshots may lack course, term, institution or
+        credit provenance; missing historical information is not inferred.
       </WorkspaceNotice>
     </div>
   );
