@@ -34,6 +34,7 @@ BEGIN
  SELECT d.operation_id INTO op FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id=p_class;
  IF op IS NULL THEN RAISE EXCEPTION 'class correspondence unavailable' USING ERRCODE='insufficient_privilege'; END IF;
  PERFORM becomuna_auth.require_workspace_operation(op);
+ PERFORM becomuna_auth.study_group_class_context(p_session,p_digest,p_class,false);
  RETURN actor_id;
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.class_message_actor(uuid,text,uuid) FROM PUBLIC,becomuna_app;
