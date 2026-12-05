@@ -25,6 +25,7 @@ import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import {
   classroomJoinPathForRun,
   classroomJoinUrl,
+  classroomDisplayPath,
   createClassroomPairingToken,
 } from '../lib/classroom-code.js';
 import { useClassroomState } from '../lib/classroom-state.js';
@@ -927,7 +928,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   {running && activeRunId && (
                     <Button asChild variant="secondary">
                       <Link
-                        to={`/classroom/display/${activeRunId}`}
+                        to={classroomDisplayPath(
+                           activeRunId,
+                           joinCode,
+                           pairingExpiry,
+                         )}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
