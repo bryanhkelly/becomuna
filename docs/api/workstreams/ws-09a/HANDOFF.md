@@ -1,7 +1,14 @@
-# WS-09A reporting database candidate — API and integration handoff
+# WS-09A reporting database foundation — API and integration handoff
 
-Status: DEVELOPMENT CANDIDATE, NOT MERGE/RELEASE ACCEPTED. 2026-12-04.
-Canonical baseline: 2b17dad9d64ff92e635da6726ba85f12754f867e; compiled schema blob 49c4c4c74eddb349e8820740213532f8b49e1c3a. Phase 04 observed ledger through 0031-campaign-delivery-receipts; allocation remains with integration owner.
+Status: MERGED AND MIGRATED (December 4, 2026). Internal database foundation only; not an external disclosure or runtime release.
+
+Canonical migration: `0036-reporting-foundation`. [PR #45](https://github.com/bryanhkelly/becomuna/pull/45) merged as `8803abaed242486e1cd89b9d3df9ac591f5357d3` after full verify run [47467309920](https://github.com/bryanhkelly/becomuna/actions/runs/47467309920) passed. The compiler, logical model, forward artifact, migration wrapper and manifest are canonical. The numbered migration is the only supported deployment path; do not replay the historical candidate scripts.
+
+Primary `becomuna_v1` was migrated at 02:31:35 UTC on December 5 (6:31 PM Pacific on December 4). Primary and isolated acceptance both have 36/36 matching ledger rows. Independent readback confirms matching fingerprints across five public metric and eight private reporting catalog categories, and no application or API runtime access to the private schema or four public metric tables. The primary catalog contains 22 metric definitions and 22 versions, seven private tables, and 18 currently reportable source facts. There were no persisted observations at readback. No synthetic reporting scenarios were run against primary. Post-merge main CI run [47468031152](https://github.com/bryanhkelly/becomuna/actions/runs/47468031152) was in progress at readback.
+
+Reporting application/API/SDK/UI wiring, approved disclosure and differencing controls, concurrency and scalability qualification, broader metric reconciliation, and historical attribution policies are not certified by this migration. The JIT-disabled rerun of the isolated dimension scenario passed after an initial memory exhaustion; the full PR verification subsequently passed.
+
+The sections below retain the historical candidate design and execution record. Their earlier status, unallocated migration instructions and pending compiler gates are superseded by this acceptance record; semantic and release limitations remain in force.
 
 ## Design and execution
 

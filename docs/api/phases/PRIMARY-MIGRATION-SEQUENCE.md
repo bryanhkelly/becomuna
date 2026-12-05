@@ -74,3 +74,11 @@ complete its own canonical model, numbered migration and acceptance before
 reporting deployment. At the recorded baseline, the next unused migration
 slot is `0036`; allocation must be coordinated with the reporting integration
 owner.
+
+## Reporting foundation migration evidence
+
+After full PR verification run [47467309920](https://github.com/bryanhkelly/becomuna/actions/runs/47467309920) passed, PR #45 merged as `8803abaed242486e1cd89b9d3df9ac591f5357d3`. The merge differed from the verified PR head only in migration evidence documentation. Primary `becomuna_v1` advanced from `0035` to `0036-reporting-foundation` at 02:31:35 UTC on December 5, 2026 (6:31 PM Pacific on December 4).
+
+The 117 forward statements ran in one Neon transaction, with the canonical predecessor guard, server-side artifact SHA-256 verification, advisory transaction lock and ledger readback. All prior 35 ledger rows were preserved; primary and isolated acceptance now match all 36 manifest entries. Five public metric catalog fingerprints and eight private reporting catalog fingerprints match between databases. Both application and API runtime roles have no access to the reporting schema or four public metric tables. The primary readback confirmed 22 definitions and versions, seven private tables, 18 current source facts and zero captured observations. No reporting test fixtures were written to primary.
+
+This is database foundation acceptance only, not reporting API or external disclosure acceptance. The post-merge main verify run [47468031152](https://github.com/bryanhkelly/becomuna/actions/runs/47468031152) was still in progress at readback. The next unused migration ID is `0037`; coordinate allocation before use.
