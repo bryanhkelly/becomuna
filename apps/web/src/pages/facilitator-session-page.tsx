@@ -34,7 +34,13 @@ function dateTime(value: string): string {
 
 export function FacilitatorSessionPage() {
   const { occurrenceId = '' } = useParams();
-  return <FacilitatorSession occurrenceId={occurrenceId} key={occurrenceId} />;
+  const { scopeKey } = useSession();
+  return (
+    <FacilitatorSession
+      occurrenceId={occurrenceId}
+      key={scopeKey + ':' + occurrenceId}
+    />
+  );
 }
 
 function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
