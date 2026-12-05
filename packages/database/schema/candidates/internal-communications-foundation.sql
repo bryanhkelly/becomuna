@@ -7,7 +7,8 @@ ALTER TABLE public.communication_threads
  ADD COLUMN IF NOT EXISTS state text NOT NULL DEFAULT 'open',
  ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES public.persons(id),
  ADD COLUMN IF NOT EXISTS lesson_id uuid REFERENCES public.lessons(id),
- ADD COLUMN IF NOT EXISTS study_group_id uuid REFERENCES public.study_groups(id);
+ ADD COLUMN IF NOT EXISTS study_group_id uuid REFERENCES public.study_groups(id),
+ ADD COLUMN IF NOT EXISTS guardian_authority_id uuid REFERENCES public.guardian_authorities(id);
 
 DO $constraints$
 BEGIN
@@ -25,6 +26,15 @@ BEGIN
  END IF;
  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_threads'::regclass AND conname='communication_threads_study_group_id_key') THEN
   ALTER TABLE public.communication_threads ADD CONSTRAINT communication_threads_study_group_id_key UNIQUE(study_group_id);
+ END IF;
+END
+$constraints$;
+
+DO $constraints$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.communication_threads'::regclass AND conname='communication_thread_guardian_context') THEN
+  ALTER TABLE public.communication_threads ADD CONSTRAINT communication_thread_guardian_context
+   CHECK (guardian_authority_id IS NULL OR thread_kind='private');
  END IF;
 END
 $constraints$;
