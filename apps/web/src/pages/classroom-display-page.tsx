@@ -5,20 +5,59 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomVideo } from '../components/classroom-video.js';
+import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
+import {
+  classroomDisplayPairing,
+  parseClassroomCode,
+} from '../lib/classroom-code.js';
+import { useSession } from '../lib/session.js';
 import { classroomMediaInFocus } from '../lib/classroom-playback.js';
 
 export function ClassroomDisplayPage() {
   const { runId } = useParams();
+  const { scopeKey } = useSession();
+  return <ClassroomDisplay key={`${scopeKey}:${runId ?? ''}`} runId={runId} />;
+}
+
+function ClassroomDisplay({ runId }: { runId: string | undefined }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [pairing, setPairing] = useState(() =>
+    classroomDisplayPairing(location.hash, runId ?? ''),
+  );
+  useEffect(() => {
+    if (!location.hash) return;
+    setPairing(classroomDisplayPairing(location.hash, runId ?? ''));
+    void navigate(location.pathname + location.search, { replace: true });
+  }, [location.hash, location.pathname, location.search, navigate, runId]);
+
+  useEffect(() => {
+    if (!pairing) return;
+    const timer = window.setTimeout(
+      () => setPairing(undefined),
+      Math.max(0, pairing.expiresAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [pairing]);
+
   const classroom = useClassroomState(runId);
   const displayRef = useRef<HTMLElement>(null);
   const [fullscreenError, setFullscreenError] = useState(false);
   const state =
     classroom.data?.role === 'facilitator' ? classroom.data : undefined;
   const activity = state?.activities.find((item) => !item.closedAt);
+  const pairingCode = pairing && parseClassroomCode(pairing.code);
+  const showPairing =
+    !classroom.error &&
+    state?.state === 'running' &&
+    pairing &&
+    pairing.expiresAt > Date.now() &&
+    pairingCode &&
+    pairingCode.occurrenceId === state.occurrenceId;
 
   async function fullscreen() {
     try {
@@ -95,6 +134,13 @@ export function ClassroomDisplayPage() {
             </>
           ) : (
             <h2>Ready for the next activity</h2>
+          )}
+          {showPairing && (
+            <div>
+              <ClassroomJoinQr code={pairing.code} />
+              <p>Pairing code: {pairingCode.pairingToken}</p>
+              <p>Ask the facilitator for a new code if pairing expires.</p>
+            </div>
           )}
         </section>
       </WorkspacePanel>
