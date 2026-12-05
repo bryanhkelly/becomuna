@@ -48,7 +48,12 @@ export type LiveReader =
   | 'progress'
   | 'teaching'
   | 'facilitation'
-  | 'dependents';
+  | 'dependents'
+  | 'assignments'
+  | 'grades'
+  | 'attendance-records'
+  | 'transcripts'
+  | 'supervision';
 
 export type ReportDefinition = {
   key: string;
@@ -140,6 +145,54 @@ export const reportCatalog: readonly ReportDefinition[] = [
     ['facilitator'],
     [],
     { reader: 'facilitation', source: 'GET /api/v1/facilitated-sessions' },
+  ),
+  definition(
+    'class-assignments',
+    'Published Class assignments',
+    'learning',
+    'Published assignments and due dates for an authorized Class.',
+    ['learner'],
+    [],
+    { reader: 'assignments', source: 'GET /api/v1/classes/{classId}/assignments' },
+  ),
+  definition(
+    'released-grades',
+    'Released assessment results',
+    'learning',
+    'Released points, maximum points and feedback for the represented learner.',
+    ['learner', 'family'],
+    [],
+    {
+      reader: 'grades',
+      source: 'GET /api/v1/learners/{learnerId}/classes/{classId}/gradebook',
+    },
+  ),
+  definition(
+    'daily-attendance-records',
+    'Daily attendance history',
+    'learning',
+    'Current daily attendance records for the represented learner in the selected operation.',
+    ['learner', 'family'],
+    [],
+    { reader: 'attendance-records', source: 'GET /api/v1/daily-attendance' },
+  ),
+  definition(
+    'issued-transcripts',
+    'Issued academic transcripts',
+    'learning',
+    'Server-issued transcript history for the represented learner in the selected operation.',
+    ['learner', 'family'],
+    [],
+    { reader: 'transcripts', source: 'GET /api/v1/academic-transcripts' },
+  ),
+  definition(
+    'supervision-duties',
+    'My supervision duties',
+    'instruction',
+    'Assigned supervision spaces, roles, duty periods and release timestamps.',
+    ['facilitator'],
+    [],
+    { reader: 'supervision', source: 'GET /api/v1/supervision-assignments' },
   ),
   definition(
     'executive-scorecard',
