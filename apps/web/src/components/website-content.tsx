@@ -31,8 +31,7 @@ export function WebsiteContent({ content, media }: WebsiteContentProps) {
   const programs = plainList(content['programs']);
   const audiences = plainList(content['audiences']);
   const images = media.filter(
-    (item) =>
-      item.contentType.startsWith('image/') && httpsImage(item.url),
+    (item) => item.contentType.startsWith('image/') && httpsImage(item.url),
   );
   return (
     <div className="record-stack">
@@ -66,7 +65,9 @@ export function WebsiteContent({ content, media }: WebsiteContentProps) {
           </ul>
         </WorkspacePanel>
       ) : null}
-      {contact ? <WorkspacePanel title="Contact">{contact}</WorkspacePanel> : null}
+      {contact ? (
+        <WorkspacePanel title="Contact">{contact}</WorkspacePanel>
+      ) : null}
     </div>
   );
 }

@@ -312,8 +312,10 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         capability,
       ),
   );
-  const canUseCalendar = Boolean(session.workspace.organizationId) &&
-    calendarSources(session.workspace.capabilities, session.workspace.roles).length > 0;
+  const canUseCalendar =
+    Boolean(session.workspace.organizationId) &&
+    calendarSources(session.workspace.capabilities, session.workspace.roles)
+      .length > 0;
   const groups = useMemo<ProductNavigationGroup[]>(
     () => [
       {

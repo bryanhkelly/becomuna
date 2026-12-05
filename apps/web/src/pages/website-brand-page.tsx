@@ -515,7 +515,9 @@ function WebsitePreview({
       );
       setPreview(record);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Preview unavailable.');
+      setError(
+        caught instanceof Error ? caught.message : 'Preview unavailable.',
+      );
     } finally {
       setLoading(false);
     }
@@ -564,7 +566,10 @@ function WebsitePreview({
         submitLabel="Create preview grant"
         onSubmit={async (values) => {
           const expiration = new Date(formText(values['expiresAt']));
-          if (!Number.isFinite(expiration.getTime()) || expiration.getTime() <= Date.now()) {
+          if (
+            !Number.isFinite(expiration.getTime()) ||
+            expiration.getTime() <= Date.now()
+          ) {
             throw new Error('Choose a future expiration.');
           }
           const record = unwrap(
@@ -573,7 +578,10 @@ function WebsitePreview({
               {
                 headers,
                 params: {
-                  path: { ...path, revisionId: formText(values['revisionId']).trim() },
+                  path: {
+                    ...path,
+                    revisionId: formText(values['revisionId']).trim(),
+                  },
                 },
                 body: {
                   expiresAt: expiration.toISOString(),
@@ -589,10 +597,20 @@ function WebsitePreview({
       />
       {grant ? (
         <div className="action-row">
-          <Button type="button" variant="outline" disabled={loading} onClick={() => void readPreview(grant)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={loading}
+            onClick={() => void readPreview(grant)}
+          >
             Refresh private preview
           </Button>
-          <Button type="button" variant="destructive" disabled={loading} onClick={() => void revoke()}>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={loading}
+            onClick={() => void revoke()}
+          >
             Revoke preview
           </Button>
         </div>
@@ -626,9 +644,7 @@ function WebsiteDistribution({
         description="Request a hostname. Registration does not establish ownership, DNS configuration, TLS, or domain activation."
       >
         <OperationForm
-          fields={[
-            { name: 'hostname', label: 'Hostname', required: true },
-          ]}
+          fields={[{ name: 'hostname', label: 'Hostname', required: true }]}
           submitLabel="Request domain"
           onSubmit={async (values) =>
             unwrap(
@@ -674,10 +690,18 @@ function WebsiteDistribution({
             if (!/^[A-Za-z0-9_-]{6,80}$/.test(code)) {
               throw new Error('Use a 6–80 character link code.');
             }
-            if (!/^\/(learn|apply|events)\/[A-Za-z0-9/_-]+$/.test(destination)) {
-              throw new Error('Use a local learning, application, or event path.');
+            if (
+              !/^\/(learn|apply|events)\/[A-Za-z0-9/_-]+$/.test(destination)
+            ) {
+              throw new Error(
+                'Use a local learning, application, or event path.',
+              );
             }
-            if (expiration && (!Number.isFinite(expiration.getTime()) || expiration.getTime() <= Date.now())) {
+            if (
+              expiration &&
+              (!Number.isFinite(expiration.getTime()) ||
+                expiration.getTime() <= Date.now())
+            ) {
               throw new Error('Choose a future expiration.');
             }
             const record = unwrap(
@@ -719,14 +743,18 @@ function WebsiteDistribution({
           submitTone="danger"
           submitLabel="Revoke Go Link"
           onSubmit={async (values) => {
-            if (!values['confirmed']) throw new Error('Confirm revocation first.');
+            if (!values['confirmed'])
+              throw new Error('Confirm revocation first.');
             return unwrap(
               await client.DELETE(
                 '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links/{linkId}',
                 {
                   headers,
                   params: {
-                    path: { ...path, linkId: formText(values['linkId']).trim() },
+                    path: {
+                      ...path,
+                      linkId: formText(values['linkId']).trim(),
+                    },
                   },
                 },
               ),

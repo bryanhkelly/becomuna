@@ -6,7 +6,10 @@ import {
   QueryState,
   WorkspaceNotice,
 } from '@becomuna/brentwood';
-import { loadPersonalCalendar, type PersonalCalendarSource } from '@becomuna/sdk';
+import {
+  loadPersonalCalendar,
+  type PersonalCalendarSource,
+} from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApiContext } from '../lib/api-context.js';
@@ -19,15 +22,20 @@ export function calendarSources(
 ): PersonalCalendarSource[] {
   const sources: PersonalCalendarSource[] = [];
   if (capabilities.includes('read_learner')) sources.push('learning');
-  if (roles.some((role) =>
-    /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(role),
-  )) {
+  if (
+    roles.some((role) =>
+      /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
+        role,
+      ),
+    )
+  ) {
     sources.push('teaching', 'facilitation', 'supervision');
   }
   if (
     capabilities.includes('guardian_relationship') ||
     capabilities.includes('write_conference')
-  ) sources.push('conference');
+  )
+    sources.push('conference');
   return sources;
 }
 
@@ -73,7 +81,11 @@ export function CalendarPage() {
         title="Calendar"
         subtitle="Your authorized learning, teaching, conference and room schedules in local time."
         actions={
-          <Button type="button" variant="secondary" onClick={() => void calendar.refetch()}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void calendar.refetch()}
+          >
             Refresh
           </Button>
         }
@@ -86,10 +98,18 @@ export function CalendarPage() {
       ) : (
         <>
           <div className="action-row" aria-label="Calendar range">
-            <Button type="button" variant={filter === 'upcoming' ? 'outline-selected' : 'outline'} onClick={() => setFilter('upcoming')}>
+            <Button
+              type="button"
+              variant={filter === 'upcoming' ? 'outline-selected' : 'outline'}
+              onClick={() => setFilter('upcoming')}
+            >
               Upcoming
             </Button>
-            <Button type="button" variant={filter === 'all' ? 'outline-selected' : 'outline'} onClick={() => setFilter('all')}>
+            <Button
+              type="button"
+              variant={filter === 'all' ? 'outline-selected' : 'outline'}
+              onClick={() => setFilter('all')}
+            >
               All events
             </Button>
           </div>
@@ -99,8 +119,14 @@ export function CalendarPage() {
             </WorkspaceNotice>
           ) : null}
           <QueryState
-            loading={calendar.loading ? 'Loading your authorized calendar.' : undefined}
-            error={calendar.error instanceof Error ? calendar.error.message : undefined}
+            loading={
+              calendar.loading ? 'Loading your authorized calendar.' : undefined
+            }
+            error={
+              calendar.error instanceof Error
+                ? calendar.error.message
+                : undefined
+            }
             onRetry={() => void calendar.refetch()}
             isEmpty={!calendar.loading && events.length === 0}
             empty={<EmptyState title="No events in this range" />}
@@ -108,11 +134,20 @@ export function CalendarPage() {
             <ul className="workspace-list">
               {events.map((event) => (
                 <li key={`${event.source}:${event.id}`}>
-                  <span className="status-label">{event.state.replaceAll('_', ' ')}</span>
+                  <span className="status-label">
+                    {event.state.replaceAll('_', ' ')}
+                  </span>
                   <strong>{event.title}</strong>
                   <small>{event.source}</small>
-                  <time dateTime={event.startsAt}>{format.format(new Date(event.startsAt))}</time>
-                  <small>Ends <time dateTime={event.endsAt}>{format.format(new Date(event.endsAt))}</time></small>
+                  <time dateTime={event.startsAt}>
+                    {format.format(new Date(event.startsAt))}
+                  </time>
+                  <small>
+                    Ends{' '}
+                    <time dateTime={event.endsAt}>
+                      {format.format(new Date(event.endsAt))}
+                    </time>
+                  </small>
                   {event.source === 'facilitation' ? (
                     <Link to={`/sessions/${event.id}`}>Open session</Link>
                   ) : event.source === 'conference' ? (
