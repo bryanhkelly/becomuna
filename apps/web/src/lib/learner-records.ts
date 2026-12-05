@@ -50,3 +50,40 @@ export function returnedSupersededTranscripts(
   }
   return superseded;
 }
+
+/** Search only the institution-scoped records returned by the server. */
+export function matchingAcademicStudents<T extends { studentNumber: string }>(
+  students: readonly T[],
+  query: string,
+): T[] {
+  const needle = query.trim().toLowerCase();
+  return students
+    .filter((student) => student.studentNumber.toLowerCase().includes(needle))
+    .sort((a, b) => a.studentNumber.localeCompare(b.studentNumber));
+}
+
+/** Never offer a known superseded or other-student issuance as a correction. */
+export function transcriptCorrectionOptions<
+  T extends {
+    id: string;
+    learnerId: string;
+    studentRecordId: string;
+    supersedesId: string | null;
+    issuedAt: string | null;
+  },
+>(
+  records: readonly T[],
+  studentRecordId: string,
+  learnerId: string,
+): (T & { issuedAt: string })[] {
+  const issued = records.filter(
+    (row): row is T & { issuedAt: string } =>
+      row.studentRecordId === studentRecordId &&
+      row.learnerId === learnerId &&
+      Boolean(row.issuedAt),
+  );
+  const superseded = returnedSupersededTranscripts(issued);
+  return issued
+    .filter((row) => !superseded.has(row.id))
+    .sort((a, b) => b.issuedAt.localeCompare(a.issuedAt));
+}

@@ -47,3 +47,21 @@ the execution environment. No local build, isolated migration, full regression
 or browser verification has been executed. Primary and deployment unchanged.
 Merge only after the designated integration owner verifies the applicable
 gates. Do not mark the capability complete from this partial restoration.
+
+## Second implementation increment
+
+Registrar issuance now selects an academic student by returned student number
+rather than requiring a manually entered UUID, uses bounded SDK pagination,
+and only offers issued, non-superseded corrections for the selected student.
+Incomplete collections disable issuance rather than implying eligibility from
+a partial list. The restricted issuance command remains authoritative. The
+existing API-E2E-07 scenario now includes exact replay, stale correction
+denial, and independent comparison of the original persisted snapshot after
+correction. These tests are added, not yet executed.
+
+CI run 47530864361 failed on the first increment: the verify job reported
+formatting in the pre-existing scripts/web-browser-regression.mjs; browser
+regression stopped during synthetic native bootstrap because the ledger lacked
+0038-native-access. Authentication/migration and browser regression owners must
+reconcile the missing canonical migration and formatting; no bypass or test
+weakening is included. Direct checkout remains unavailable (GitHub DNS).

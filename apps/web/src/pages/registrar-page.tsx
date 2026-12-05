@@ -8,6 +8,7 @@ import {
   WorkspacePanel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
+import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -15,6 +16,7 @@ import {
   type AcademicTranscript,
 } from '../components/academic-transcript-record.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { TranscriptIssuanceForm } from '../components/transcript-issuance-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { returnedSupersededTranscripts } from '../lib/learner-records.js';
@@ -30,13 +32,8 @@ type EnrollmentPlacement = {
   creditMode: string;
 };
 
-type AcademicStudent = {
-  id: string;
-  personId: string;
-  institutionId: string;
-  studentNumber: string;
-  status: string;
-};
+type AcademicStudent =
+  paths['/api/v1/academic-students']['get']['responses'][200]['content']['application/json']['items'][number];
 
 export function RegistrarPage() {
   const { context } = useApiContext();
@@ -58,24 +55,46 @@ export function RegistrarPage() {
     `${scopeKey}:registrar:academic-students`,
     async (signal) => {
       if (!operationId) throw new Error('Select an operation workspace first.');
-      const response = await client.GET('/api/v1/academic-students', {
-        headers,
-        signal,
-        params: { query: { operationId, limit: 100 } },
-      });
-      return unwrap(response);
+      return iterateCollection<AcademicStudent>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/academic-students', {
+              headers,
+              signal,
+              params: {
+                query: {
+                  operationId,
+                  limit: 100,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { maxPages: 10, signal },
+      );
     },
   );
   const transcripts = useSdkQuery(
     `${scopeKey}:registrar:academic-transcripts`,
     async (signal) => {
       if (!operationId) throw new Error('Select an operation workspace first.');
-      const response = await client.GET('/api/v1/academic-transcripts', {
-        headers,
-        signal,
-        params: { query: { operationId, limit: 100 } },
-      });
-      return unwrap(response);
+      return iterateCollection<AcademicTranscript>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/academic-transcripts', {
+              headers,
+              signal,
+              params: {
+                query: {
+                  operationId,
+                  limit: 100,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { maxPages: 10, signal },
+      );
     },
   );
 
@@ -238,6 +257,46 @@ export function RegistrarPage() {
           onRetry={() => void transcripts.refetch()}
           empty={<EmptyState title="No issued transcripts" kind="records" />}
         />
+      </WorkspacePanel>
+      <WorkspacePanel
+        title="Issue academic transcript"
+        description="Choose an authorized academic student and, for a correction, an existing issuance. The server determines whether coursework and issuer authority permit issuance."
+      >
+        {students.data?.complete === false ||
+        transcripts.data?.complete === false ? (
+          <WorkspaceNotice tone="attention">
+            The returned academic records exceed the current search bound.
+            Issuance selection is unavailable until a complete scoped search is
+            supported.
+          </WorkspaceNotice>
+        ) : (students.loading && !students.data) ||
+          (transcripts.loading && !transcripts.data) ? (
+          <WorkspaceNotice tone="info">
+            Loading authorized academic records.
+          </WorkspaceNotice>
+        ) : students.error || transcripts.error ? (
+          <WorkspaceNotice tone="danger">
+            Academic records could not be loaded. Retry the tables above before
+            issuing a transcript.
+          </WorkspaceNotice>
+        ) : operationId && students.data && transcripts.data ? (
+          <TranscriptIssuanceForm
+            key={scopeKey}
+            students={students.data.items}
+            transcripts={transcripts.data.items}
+            refreshing={students.loading || transcripts.loading}
+            onIssue={async (values) => {
+              const receipt = unwrap(
+                await client.POST('/api/v1/academic-transcripts', {
+                  headers,
+                  body: { operationId, ...values },
+                }),
+              );
+              void transcripts.refetch();
+              return receipt;
+            }}
+          />
+        ) : null}
       </WorkspacePanel>
       <div className="operations-grid">
         <WorkspacePanel title="Create academic year">
@@ -444,40 +503,6 @@ export function RegistrarPage() {
                 }),
               )
             }
-          />
-        </WorkspacePanel>
-        <WorkspacePanel title="Issue academic transcript">
-          <OperationForm
-            compact
-            fields={[
-              {
-                name: 'studentRecordId',
-                label: 'Academic student ID',
-                required: true,
-              },
-              { name: 'priorIssuanceId', label: 'Prior transcript ID' },
-            ]}
-            submitLabel="Issue transcript"
-            onSubmit={async (values) =>
-              unwrap(
-                await client.POST('/api/v1/academic-transcripts', {
-                  headers,
-                  body: {
-                    studentRecordId: formText(values['studentRecordId']).trim(),
-                    operationId,
-                    ...(formText(values['priorIssuanceId']).trim()
-                      ? {
-                          priorIssuanceId: formText(
-                            values['priorIssuanceId'],
-                          ).trim(),
-                        }
-                      : {}),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                }),
-              )
-            }
-            onSuccess={() => void transcripts.refetch()}
           />
         </WorkspacePanel>
         <WorkspacePanel title="Check graduation eligibility">
