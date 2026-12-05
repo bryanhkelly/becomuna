@@ -29,6 +29,32 @@ export function ClassDetailPage() {
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
   );
+  const grantedMeetings = useApiQuery(
+    `class-meeting-grants:${context.organizationId}:${canRegisterMeeting}`,
+    async () => {
+      if (!canRegisterMeeting || !context.organizationId) {
+        return { items: [], nextCursor: null };
+      }
+      return unwrap(
+        await api.GET(
+          '/api/v1/organizations/{organizationId}/external-resource-grants',
+          {
+            headers: { 'x-becomuna-organization': context.organizationId },
+            params: {
+              path: { organizationId: context.organizationId },
+              query: { direction: 'received', limit: 99 },
+            },
+          },
+        ),
+      );
+    },
+  );
+  const sharedMeetings = (grantedMeetings.data?.items ?? []).filter(
+    (item) =>
+      item.purpose === 'meeting' &&
+      item.state === 'active' &&
+      item.meetingId !== null,
+  );
   const query = useApiQuery(
     `class:${classId}:${context.operationId}:${context.organizationId}`,
     async () => {
@@ -495,7 +521,17 @@ export function ClassDetailPage() {
                             description:
                               'Paste an existing meeting URL. Setup requires organization-wide management authority. If association fails, retry this unchanged form to finish the saved Session.',
                             placeholder: 'https://zoom.us/j/12345678901?pwd=…',
-                            renderControl: ({ id, value, onChange, disabled }: { id: string; value: unknown; onChange: (next: unknown) => void; disabled: boolean }) => (
+                            renderControl: ({
+                              id,
+                              value,
+                              onChange,
+                              disabled,
+                            }: {
+                              id: string;
+                              value: unknown;
+                              onChange: (next: unknown) => void;
+                              disabled: boolean;
+                            }) => (
                               <MeetingLinkField
                                 id={id}
                                 value={formText(value)}
@@ -504,6 +540,21 @@ export function ClassDetailPage() {
                               />
                             ),
                           },
+                          ...(sharedMeetings.length
+                            ? [
+                                {
+                                  name: 'sharedGrantId',
+                                  label: 'Or use an authorized shared meeting',
+                                  description:
+                                    'Select a meeting provided to this organization by a national or partner organization. Do not also paste a meeting URL.',
+                                  type: 'select' as const,
+                                  options: sharedMeetings.map((grant) => ({
+                                    value: grant.grantId,
+                                    label: `${grant.provider.toUpperCase()} · ${grant.title || 'Partner meeting'}`,
+                                  })),
+                                },
+                              ]
+                            : []),
                         ]
                       : []),
                   ]}
@@ -525,6 +576,22 @@ export function ClassDetailPage() {
                       );
                     }
                     if (meetingUrl) requireSupportedMeetingUrl(meetingUrl);
+                    const requestedGrantId = formText(values['sharedGrantId']);
+                    const grantedMeeting = requestedGrantId
+                      ? sharedMeetings.find(
+                          (grant) => grant.grantId === requestedGrantId,
+                        )
+                      : undefined;
+                    if (meetingUrl && requestedGrantId) {
+                      throw new Error(
+                        'Choose either a meeting link or a shared meeting, not both.',
+                      );
+                    }
+                    if (requestedGrantId && !grantedMeeting?.meetingId) {
+                      throw new Error(
+                        'This shared meeting is no longer available. Refresh and select an authorized meeting.',
+                      );
+                    }
                     const session = unwrap(
                       await api.POST('/api/v1/classes/{classId}/sessions', {
                         params: { path: { classId } },
@@ -554,10 +621,36 @@ export function ClassDetailPage() {
                         idempotencyKey: key,
                       });
                     }
+                    if (grantedMeeting?.meetingId) {
+                      // The existing cross-organization grant command governs
+                      // this reference. It never discloses the owner join URL.
+                      unwrap(
+                        await api.POST(
+                          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
+                          {
+                            headers: {
+                              'x-becomuna-organization': context.organizationId,
+                            },
+                            params: {
+                              path: {
+                                organizationId: context.organizationId,
+                                eventId: ids.eventId,
+                              },
+                            },
+                            body: {
+                              meetingId: grantedMeeting.meetingId,
+                              versionId: grantedMeeting.versionId,
+                              grantId: grantedMeeting.grantId,
+                              idempotencyKey: key + ':grant-association',
+                            },
+                          },
+                        ),
+                      );
+                    }
                     meetingScheduleRequests.current.delete(key);
                     return {
                       ...session,
-                      meetingAttached: Boolean(meetingUrl),
+                      meetingAttached: Boolean(meetingUrl || grantedMeeting),
                     };
                   }}
                   renderResult={(result) => (
