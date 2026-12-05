@@ -45,3 +45,39 @@ candidate function was absent afterward and zero synthetic Care fixture
 persons remained. New branch creation was refused by Neon (branch limit).
 No durable schema or production changes were made. This is not current-head
 migration, concurrency, facilitator, cross-site, HTTP or browser acceptance.
+
+## Extended isolated acceptance (December 5, 2026)
+
+Re-executed the complete rollback-only scenario against PostgreSQL 18 on
+`br-odd-paper-bezg6tnb` (0020 ledger). Added successful checks for:
+
+- Site-scoped room facilitator with a real session assignment and participant;
+  site derived from actual physical room reservations and supervision blocks.
+- Caller-selected wrong site and another site's role both rejected.
+- Linked intake accessible only to named, currently authorized case staff.
+- Triage after withdrawal preserves the accepted report and investigation.
+- Case state transitions through review, resolution and closure; duplicate
+  event replay, changed-payload conflict, stale revision and invalid skip.
+- Revoked case owner cannot read linked intake, replay triage or advance state.
+  The legacy restricted-record projection now also requires a live case grant.
+
+The candidate SQL and fixture were again rolled back. Primary schema untouched.
+The scenario does not claim concurrency or current-head migration acceptance.
+
+## Prepared canonical API
+
+`apps/api/src/modules/sis/safeguarding-intake-service.ts` and
+`safeguarding-intake-routes.ts` implement six canonical Fastify route definitions
+over the candidate commands: submit, own receipt, intake queue, triage,
+case-linked intake, and case transition. Operation and explicit site selection
+are checked before SQL invocation; mutations require actor self context,
+deterministic IDs, and verified receipts. Sensitive responses are private/no-store.
+Scope unit tests are in `apps/api/tests/safeguarding-intake-scope.test.ts`.
+
+These route definitions are **not registered** and are not generated into the
+SDK yet. Promote the candidate through a coordinated forward migration and
+current-head acceptance, register the routes, regenerate and verify OpenAPI and
+SDK, and run authenticated HTTP/browser workflows. Do not enable intake for
+real students until designated responder coverage and non-app reporting paths
+are operationally approved and verified. A receipt remains a stored observation,
+not evidence of staff acknowledgment, dispatch, or outside reporting.
