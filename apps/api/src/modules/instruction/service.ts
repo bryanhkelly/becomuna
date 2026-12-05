@@ -891,6 +891,46 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    sessionAttendanceHistory(
+      credential: string,
+      occurrenceId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        if (principal.workspace.state !== 'none') {
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'occurrence',
+            occurrenceId,
+          );
+        }
+        const rows = await repository.sessionAttendanceHistory(
+          sql,
+          occurrenceId,
+          limit + 1,
+          query.cursor ? decodeCursor(query.cursor) : null,
+          principal.grantKind === 'self'
+            ? null
+            : principal.representedPersonId,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.revision_id);
+        return {
+          items: page.items.map((row) => ({
+            revisionId: row.revision_id,
+            participantId: row.participant_id,
+            learnerId: row.learner_id,
+            state: row.state,
+            recordedBy: row.recorded_by,
+            observedAt: row.observed_at.toISOString(),
+            isCurrent: row.is_current,
+            supersedesId: row.supersedes_id,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
     recordAttendance(
       credential: string,
       participantId: string,
