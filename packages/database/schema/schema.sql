@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 7db0c82776fc2c9c3de598db749c5922da6bb5be443d9460b7757343c3acd05b
+-- SHA256: 276d67d76a365529639176b197faa685d906f31b9e557f001b5031a4fae6be80
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -89,6 +89,7 @@ CREATE TABLE "geographic_relationships" (
   "valid_to" timestamptz,
   CONSTRAINT "geographic_relationships_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "geographic_relationships_kind_allowed" CHECK (kind IN ('contains', 'overlaps', 'belongs_to')),
+  CONSTRAINT "geographic_relationships_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "geographic_relationships_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "geographic_areas" ("id"),
   CONSTRAINT "geographic_relationships_target_id_fkey" FOREIGN KEY ("target_id") REFERENCES "geographic_areas" ("id")
 );
@@ -183,6 +184,7 @@ CREATE TABLE "academic_framework_versions" (
   CONSTRAINT "academic_framework_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "academic_framework_versions_framework_id_revision_key" UNIQUE ("framework_id", "revision"),
   CONSTRAINT "academic_framework_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "academic_framework_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "academic_framework_versions_framework_id_fkey" FOREIGN KEY ("framework_id") REFERENCES "academic_frameworks" ("id")
 );
 COMMENT ON TABLE "academic_framework_versions" IS 'Published standards release';
@@ -222,6 +224,7 @@ CREATE TABLE "assessment_versions" (
   CONSTRAINT "assessment_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "assessment_versions_assessment_id_revision_key" UNIQUE ("assessment_id", "revision"),
   CONSTRAINT "assessment_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "assessment_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "assessment_versions_assessment_id_fkey" FOREIGN KEY ("assessment_id") REFERENCES "assessments" ("id")
 );
 COMMENT ON TABLE "assessment_versions" IS 'Published assessment definition';
@@ -300,6 +303,7 @@ CREATE TABLE "brand_versions" (
   CONSTRAINT "brand_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "brand_versions_brand_id_revision_key" UNIQUE ("brand_id", "revision"),
   CONSTRAINT "brand_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "brand_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "brand_versions_brand_id_fkey" FOREIGN KEY ("brand_id") REFERENCES "brands" ("id"),
   CONSTRAINT "brand_versions_parent_version_id_fkey" FOREIGN KEY ("parent_version_id") REFERENCES "brand_versions" ("id")
 );
@@ -349,6 +353,7 @@ CREATE TABLE "competency_versions" (
   CONSTRAINT "competency_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "competency_versions_competency_id_revision_key" UNIQUE ("competency_id", "revision"),
   CONSTRAINT "competency_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "competency_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "competency_versions_competency_id_fkey" FOREIGN KEY ("competency_id") REFERENCES "competencies" ("id")
 );
 COMMENT ON TABLE "competency_versions" IS 'Published objective criteria';
@@ -380,6 +385,7 @@ CREATE TABLE "completion_policy_versions" (
   CONSTRAINT "completion_policy_versions_owner_id_code_revision_key" UNIQUE ("owner_id", "code", "revision"),
   CONSTRAINT "completion_policy_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
   CONSTRAINT "completion_policy_versions_time" CHECK ((requires_verified_time = true AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes >= 0) OR (requires_verified_time = false AND minimum_verified_minutes IS NULL)),
+  CONSTRAINT "completion_policy_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "completion_policy_versions_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id")
 );
 COMMENT ON TABLE "completion_policy_versions" IS 'Published completion and participation criteria independent of grade/credit';
@@ -421,6 +427,7 @@ CREATE TABLE "course_versions" (
   CONSTRAINT "course_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "course_versions_course_id_revision_key" UNIQUE ("course_id", "revision"),
   CONSTRAINT "course_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "course_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "course_versions_course_id_fkey" FOREIGN KEY ("course_id") REFERENCES "courses" ("id")
 );
 COMMENT ON TABLE "course_versions" IS 'Published instructional definition';
@@ -457,6 +464,7 @@ CREATE TABLE "content_licenses" (
   "status" text NOT NULL,
   CONSTRAINT "content_licenses_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "content_licenses_status_allowed" CHECK (status IN ('pending', 'active', 'expired', 'revoked')),
+  CONSTRAINT "content_licenses_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "content_licenses_course_version_id_fkey" FOREIGN KEY ("course_version_id") REFERENCES "course_versions" ("id"),
   CONSTRAINT "content_licenses_licensee_id_fkey" FOREIGN KEY ("licensee_id") REFERENCES "organizations" ("id")
 );
@@ -470,6 +478,7 @@ CREATE TABLE "course_units" (
   "position" integer NOT NULL,
   CONSTRAINT "course_units_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "course_units_course_version_id_position_key" UNIQUE ("course_version_id", "position"),
+  CONSTRAINT "course_units_position_minimum" CHECK (position >= 1),
   CONSTRAINT "course_units_course_version_id_fkey" FOREIGN KEY ("course_version_id") REFERENCES "course_versions" ("id")
 );
 COMMENT ON TABLE "course_units" IS 'Ordered unit';
@@ -497,6 +506,7 @@ CREATE TABLE "credential_versions" (
   CONSTRAINT "credential_versions_definition_id_revision_key" UNIQUE ("definition_id", "revision"),
   CONSTRAINT "credential_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
   CONSTRAINT "credential_versions_minutes_nonnegative" CHECK (minimum_verified_minutes IS NULL OR minimum_verified_minutes >= 0),
+  CONSTRAINT "credential_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "credential_versions_definition_id_fkey" FOREIGN KEY ("definition_id") REFERENCES "credential_definitions" ("id")
 );
 COMMENT ON TABLE "credential_versions" IS 'Published credential requirements';
@@ -553,6 +563,7 @@ CREATE TABLE "deployment_blueprint_versions" (
   CONSTRAINT "deployment_blueprint_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "deployment_blueprint_versions_blueprint_id_revision_key" UNIQUE ("blueprint_id", "revision"),
   CONSTRAINT "deployment_blueprint_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "deployment_blueprint_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "deployment_blueprint_versions_blueprint_id_fkey" FOREIGN KEY ("blueprint_id") REFERENCES "deployment_blueprints" ("id")
 );
 COMMENT ON TABLE "deployment_blueprint_versions" IS 'Published setup plan for offerings, requirements and launch tasks';
@@ -577,6 +588,7 @@ CREATE TABLE "document_versions" (
   "digest" text NOT NULL,
   CONSTRAINT "document_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "document_versions_document_id_revision_key" UNIQUE ("document_id", "revision"),
+  CONSTRAINT "document_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "document_versions_document_id_fkey" FOREIGN KEY ("document_id") REFERENCES "documents" ("id"),
   CONSTRAINT "document_versions_asset_id_fkey" FOREIGN KEY ("asset_id") REFERENCES "assets" ("id")
 );
@@ -764,6 +776,7 @@ CREATE TABLE "grading_scale_versions" (
   CONSTRAINT "grading_scale_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "grading_scale_versions_scale_id_revision_key" UNIQUE ("scale_id", "revision"),
   CONSTRAINT "grading_scale_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "grading_scale_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "grading_scale_versions_scale_id_fkey" FOREIGN KEY ("scale_id") REFERENCES "grading_scales" ("id")
 );
 COMMENT ON TABLE "grading_scale_versions" IS 'Immutable interpretation rules';
@@ -779,6 +792,7 @@ CREATE TABLE "grading_policy_versions" (
   CONSTRAINT "grading_policy_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "grading_policy_versions_policy_id_revision_key" UNIQUE ("policy_id", "revision"),
   CONSTRAINT "grading_policy_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "grading_policy_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "grading_policy_versions_policy_id_fkey" FOREIGN KEY ("policy_id") REFERENCES "grading_policies" ("id"),
   CONSTRAINT "grading_policy_versions_scale_version_id_fkey" FOREIGN KEY ("scale_version_id") REFERENCES "grading_scale_versions" ("id")
 );
@@ -810,6 +824,7 @@ CREATE TABLE "funding_applications" (
   CONSTRAINT "funding_applications_id_opportunity_id_key" UNIQUE ("id", "opportunity_id"),
   CONSTRAINT "funding_applications_id_applicant_id_currency_key" UNIQUE ("id", "applicant_id", "currency"),
   CONSTRAINT "funding_applications_state_allowed" CHECK (state IN ('draft', 'submitted', 'approved', 'denied', 'withdrawn')),
+  CONSTRAINT "funding_applications_amount_nonnegative" CHECK (amount >= 0),
   CONSTRAINT "funding_applications_opportunity_id_fkey" FOREIGN KEY ("opportunity_id") REFERENCES "funding_opportunities" ("id"),
   CONSTRAINT "funding_applications_applicant_id_fkey" FOREIGN KEY ("applicant_id") REFERENCES "organizations" ("id"),
   CONSTRAINT "funding_applications_initiative_id_fkey" FOREIGN KEY ("initiative_id") REFERENCES "initiatives" ("id"),
@@ -837,6 +852,7 @@ CREATE TABLE "funding_awards" (
   CONSTRAINT "funding_awards_program_version" FOREIGN KEY ("program_version_id", "program_id") REFERENCES "funding_program_versions" ("id", "program_id"),
   CONSTRAINT "funding_awards_application_context" FOREIGN KEY ("application_id", "recipient_id", "currency") REFERENCES "funding_applications" ("id", "applicant_id", "currency"),
   CONSTRAINT "funding_award_positive_amount" CHECK ((amount > (0)::numeric)),
+  CONSTRAINT "funding_awards_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "funding_awards_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "funding_programs" ("id"),
   CONSTRAINT "funding_awards_recipient_id_fkey" FOREIGN KEY ("recipient_id") REFERENCES "organizations" ("id"),
   CONSTRAINT "funding_awards_currency_fkey" FOREIGN KEY ("currency") REFERENCES "currencies" ("code"),
@@ -877,6 +893,8 @@ CREATE TABLE "item_versions" (
   CONSTRAINT "item_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "item_versions_item_id_revision_key" UNIQUE ("item_id", "revision"),
   CONSTRAINT "item_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "item_versions_max_points_nonnegative" CHECK (max_points >= 0),
+  CONSTRAINT "item_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "item_versions_item_id_fkey" FOREIGN KEY ("item_id") REFERENCES "assessment_items" ("id")
 );
 COMMENT ON TABLE "item_versions" IS 'Versioned prompt and maximum score';
@@ -891,6 +909,7 @@ CREATE TABLE "assessment_version_items" (
   CONSTRAINT "assessment_version_items_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "assessment_version_items_assessment_version_id_position_key" UNIQUE ("assessment_version_id", "position"),
   CONSTRAINT "assessment_version_items_group_same_version" FOREIGN KEY ("assessment_version_id", "group_id") REFERENCES "assessment_form_groups" ("assessment_version_id", "id"),
+  CONSTRAINT "assessment_version_items_position_minimum" CHECK (position >= 1),
   CONSTRAINT "assessment_version_items_assessment_version_id_fkey" FOREIGN KEY ("assessment_version_id") REFERENCES "assessment_versions" ("id"),
   CONSTRAINT "assessment_version_items_item_version_id_fkey" FOREIGN KEY ("item_version_id") REFERENCES "item_versions" ("id"),
   CONSTRAINT "assessment_version_items_group_id_fkey" FOREIGN KEY ("group_id") REFERENCES "assessment_form_groups" ("id")
@@ -916,6 +935,7 @@ CREATE TABLE "lessons" (
   "position" integer NOT NULL,
   CONSTRAINT "lessons_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "lessons_unit_id_position_key" UNIQUE ("unit_id", "position"),
+  CONSTRAINT "lessons_position_minimum" CHECK (position >= 1),
   CONSTRAINT "lessons_unit_id_fkey" FOREIGN KEY ("unit_id") REFERENCES "course_units" ("id")
 );
 COMMENT ON TABLE "lessons" IS 'Ordered lesson';
@@ -931,6 +951,7 @@ CREATE TABLE "activities" (
   CONSTRAINT "activities_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "activities_lesson_id_position_key" UNIQUE ("lesson_id", "position"),
   CONSTRAINT "activities_kind_allowed" CHECK (kind IN ('reading', 'video', 'exercise', 'discussion', 'project', 'practice', 'other')),
+  CONSTRAINT "activities_position_minimum" CHECK (position >= 1),
   CONSTRAINT "activities_lesson_id_fkey" FOREIGN KEY ("lesson_id") REFERENCES "lessons" ("id")
 );
 COMMENT ON TABLE "activities" IS 'Learning task definition';
@@ -942,6 +963,7 @@ CREATE TABLE "activity_assets" (
   "asset_id" uuid NOT NULL,
   "position" integer NOT NULL,
   CONSTRAINT "activity_assets_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "activity_assets_position_minimum" CHECK (position >= 1),
   CONSTRAINT "activity_assets_activity_id_fkey" FOREIGN KEY ("activity_id") REFERENCES "activities" ("id"),
   CONSTRAINT "activity_assets_asset_id_fkey" FOREIGN KEY ("asset_id") REFERENCES "assets" ("id")
 );
@@ -1067,6 +1089,7 @@ CREATE TABLE "graduation_requirements" (
   CONSTRAINT "graduation_requirements_operation_id_revision_key" UNIQUE ("operation_id", "revision"),
   CONSTRAINT "graduation_requirements_id_operation_id_key" UNIQUE ("id", "operation_id"),
   CONSTRAINT "graduation_requirements_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "graduation_requirements_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "graduation_requirements_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id")
 );
 COMMENT ON TABLE "graduation_requirements" IS 'Versioned graduation policy';
@@ -1080,6 +1103,7 @@ CREATE TABLE "operation_authorities" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "operation_authorities_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "operation_authorities_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "operation_authorities_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
   CONSTRAINT "operation_authorities_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id")
 );
@@ -1199,6 +1223,7 @@ CREATE TABLE "accommodations" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "accommodations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "accommodations_positive_validity" CHECK (valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "accommodations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
   CONSTRAINT "accommodations_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id")
 );
@@ -1253,6 +1278,7 @@ CREATE TABLE "availability_windows" (
   "starts_at" timestamptz NOT NULL,
   "ends_at" timestamptz NOT NULL,
   CONSTRAINT "availability_windows_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "availability_windows_positive_duration" CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at),
   CONSTRAINT "availability_windows_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "availability_windows" IS 'Staff availability';
@@ -1296,6 +1322,7 @@ CREATE TABLE "course_adoptions" (
   "valid_to" timestamptz,
   CONSTRAINT "course_adoptions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "course_adoptions_same_key_no_overlap" EXCLUDE USING gist ("operation_id" WITH =, "course_version_id" WITH =, tstzrange(valid_from, valid_to, '[)') WITH &&),
+  CONSTRAINT "course_adoptions_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "course_adoptions_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
   CONSTRAINT "course_adoptions_course_version_id_fkey" FOREIGN KEY ("course_version_id") REFERENCES "course_versions" ("id"),
   CONSTRAINT "course_adoptions_license_id_fkey" FOREIGN KEY ("license_id") REFERENCES "content_licenses" ("id"),
@@ -1324,6 +1351,7 @@ CREATE TABLE "credential_issuances" (
   CONSTRAINT "credential_issuances_revocation_evidence" CHECK ((revoked_at IS NULL AND revoked_by IS NULL AND revocation_reason IS NULL) OR (revoked_at IS NOT NULL AND revoked_by IS NOT NULL AND revocation_reason IS NOT NULL)),
   CONSTRAINT "credential_issuances_expiry_order" CHECK (expires_at IS NULL OR expires_at > issued_at),
   CONSTRAINT "credential_issuances_no_self" CHECK (supersedes_id IS NULL OR supersedes_id <> id),
+  CONSTRAINT "credential_issuances_revocation_order" CHECK (revoked_at IS NULL OR revoked_at>=issued_at),
   CONSTRAINT "credential_issuances_credential_version_id_fkey" FOREIGN KEY ("credential_version_id") REFERENCES "credential_versions" ("id"),
   CONSTRAINT "credential_issuances_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
   CONSTRAINT "credential_issuances_issued_by_fkey" FOREIGN KEY ("issued_by") REFERENCES "persons" ("id"),
@@ -1356,6 +1384,7 @@ CREATE TABLE "curriculum_pack_versions" (
   CONSTRAINT "curriculum_pack_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "curriculum_pack_versions_pack_id_revision_key" UNIQUE ("pack_id", "revision"),
   CONSTRAINT "curriculum_pack_versions_state_allowed" CHECK (state IN ('draft', 'in_review', 'published', 'retired')),
+  CONSTRAINT "curriculum_pack_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "curriculum_pack_versions_pack_id_fkey" FOREIGN KEY ("pack_id") REFERENCES "curriculum_packs" ("id"),
   CONSTRAINT "curriculum_pack_versions_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id")
 );
@@ -1387,6 +1416,7 @@ CREATE TABLE "curriculum_pack_courses" (
   CONSTRAINT "curriculum_pack_courses_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "curriculum_pack_courses_pack_version_id_course_version_id_key" UNIQUE ("pack_version_id", "course_version_id"),
   CONSTRAINT "curriculum_pack_courses_pack_version_id_position_key" UNIQUE ("pack_version_id", "position"),
+  CONSTRAINT "curriculum_pack_courses_position_minimum" CHECK (position >= 1),
   CONSTRAINT "curriculum_pack_courses_pack_version_id_fkey" FOREIGN KEY ("pack_version_id") REFERENCES "curriculum_pack_versions" ("id"),
   CONSTRAINT "curriculum_pack_courses_course_version_id_fkey" FOREIGN KEY ("course_version_id") REFERENCES "course_versions" ("id")
 );
@@ -1401,6 +1431,7 @@ CREATE TABLE "custody_holds" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "custody_holds_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "custody_holds_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "custody_holds_dependent_id_fkey" FOREIGN KEY ("dependent_id") REFERENCES "persons" ("id"),
   CONSTRAINT "custody_holds_recorded_by_fkey" FOREIGN KEY ("recorded_by") REFERENCES "persons" ("id")
 );
@@ -1432,6 +1463,7 @@ CREATE TABLE "funding_budget_versions" (
   CONSTRAINT "funding_budget_versions_award_id_revision_key" UNIQUE ("award_id", "revision"),
   CONSTRAINT "funding_budget_versions_id_award_id_key" UNIQUE ("id", "award_id"),
   CONSTRAINT "funding_budget_versions_state_allowed" CHECK (state IN ('draft', 'approved', 'superseded')),
+  CONSTRAINT "funding_budget_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "funding_budget_versions_award_id_fkey" FOREIGN KEY ("award_id") REFERENCES "funding_awards" ("id"),
   CONSTRAINT "funding_budget_versions_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id")
 );
@@ -1447,6 +1479,7 @@ CREATE TABLE "funding_budget_lines" (
   CONSTRAINT "funding_budget_lines_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "funding_budget_lines_budget_version_id_category_key" UNIQUE ("budget_version_id", "category"),
   CONSTRAINT "funding_budget_lines_id_budget_version_id_key" UNIQUE ("id", "budget_version_id"),
+  CONSTRAINT "funding_budget_lines_limit_amount_nonnegative" CHECK (limit_amount >= 0),
   CONSTRAINT "funding_budget_lines_budget_version_id_fkey" FOREIGN KEY ("budget_version_id") REFERENCES "funding_budget_versions" ("id"),
   CONSTRAINT "funding_budget_lines_cost_group_fkey" FOREIGN KEY ("cost_group") REFERENCES "funding_cost_groups" ("code")
 );
@@ -1559,6 +1592,7 @@ CREATE TABLE "household_memberships" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "household_memberships_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "household_memberships_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "household_memberships_household_id_fkey" FOREIGN KEY ("household_id") REFERENCES "households" ("id"),
   CONSTRAINT "household_memberships_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id")
 );
@@ -1675,6 +1709,7 @@ CREATE TABLE "instructional_track_versions" (
   CONSTRAINT "instructional_track_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "instructional_track_versions_track_id_revision_key" UNIQUE ("track_id", "revision"),
   CONSTRAINT "instructional_track_versions_state_allowed" CHECK (state IN ('draft', 'in_review', 'published', 'retired')),
+  CONSTRAINT "instructional_track_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "instructional_track_versions_track_id_fkey" FOREIGN KEY ("track_id") REFERENCES "instructional_tracks" ("id"),
   CONSTRAINT "instructional_track_versions_course_version_id_fkey" FOREIGN KEY ("course_version_id") REFERENCES "course_versions" ("id"),
   CONSTRAINT "instructional_track_versions_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id")
@@ -1894,6 +1929,7 @@ CREATE TABLE "person_relationships" (
   "valid_to" timestamptz,
   CONSTRAINT "person_relationships_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "person_relationships_kind_allowed" CHECK (kind IN ('parent', 'guardian', 'sibling', 'spouse', 'dependent', 'emergency_contact', 'other')),
+  CONSTRAINT "person_relationships_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "person_relationships_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
   CONSTRAINT "person_relationships_related_person_id_fkey" FOREIGN KEY ("related_person_id") REFERENCES "persons" ("id")
 );
@@ -1910,6 +1946,7 @@ CREATE TABLE "pickup_authorizations" (
   "revoked_at" timestamptz,
   CONSTRAINT "pickup_authorizations_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "pickup_authorizations_id_collector_id_dependent_id_key" UNIQUE ("id", "collector_id", "dependent_id"),
+  CONSTRAINT "pickup_authorizations_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "pickup_authorizations_dependent_id_fkey" FOREIGN KEY ("dependent_id") REFERENCES "persons" ("id"),
   CONSTRAINT "pickup_authorizations_collector_id_fkey" FOREIGN KEY ("collector_id") REFERENCES "persons" ("id"),
   CONSTRAINT "pickup_authorizations_guardian_authority_id_fkey" FOREIGN KEY ("guardian_authority_id") REFERENCES "guardian_authorities" ("id")
@@ -1926,6 +1963,7 @@ CREATE TABLE "presentation_approvals" (
   "valid_to" timestamptz,
   CONSTRAINT "presentation_approvals_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "presentation_approvals_same_key_no_overlap" EXCLUDE USING gist ("adoption_id" WITH =, "presentation_id" WITH =, tstzrange(valid_from, valid_to, '[)') WITH &&),
+  CONSTRAINT "presentation_approvals_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "presentation_approvals_adoption_id_fkey" FOREIGN KEY ("adoption_id") REFERENCES "course_adoptions" ("id"),
   CONSTRAINT "presentation_approvals_presentation_id_fkey" FOREIGN KEY ("presentation_id") REFERENCES "instructional_presentations" ("id"),
   CONSTRAINT "presentation_approvals_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id")
@@ -1944,6 +1982,7 @@ CREATE TABLE "professional_qualifications" (
   CONSTRAINT "professional_qualifications_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "professional_qualifications_kind_allowed" CHECK (kind IN ('license', 'certification', 'degree', 'clearance', 'training', 'other')),
   CONSTRAINT "professional_qualifications_state_allowed" CHECK (state IN ('pending', 'verified', 'rejected', 'expired', 'revoked')),
+  CONSTRAINT "professional_qualifications_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "professional_qualifications_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "professional_qualifications" IS 'Verified professional credential';
@@ -1976,6 +2015,7 @@ CREATE TABLE "professional_compensation_terms" (
   "valid_to" timestamptz,
   CONSTRAINT "professional_compensation_terms_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "professional_compensation_terms_basis_allowed" CHECK (basis IN ('hour', 'session', 'engagement', 'learner')),
+  CONSTRAINT "professional_compensation_terms_rate_nonnegative" CHECK (rate >= 0),
   CONSTRAINT "professional_compensation_terms_service_id_fkey" FOREIGN KEY ("service_id") REFERENCES "professional_service_offerings" ("id"),
   CONSTRAINT "professional_compensation_terms_payer_id_fkey" FOREIGN KEY ("payer_id") REFERENCES "organizations" ("id"),
   CONSTRAINT "professional_compensation_terms_currency_fkey" FOREIGN KEY ("currency") REFERENCES "currencies" ("code")
@@ -2018,6 +2058,7 @@ CREATE TABLE "program_versions" (
   CONSTRAINT "program_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "program_versions_program_id_revision_key" UNIQUE ("program_id", "revision"),
   CONSTRAINT "program_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "program_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "program_versions_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "programs" ("id")
 );
 COMMENT ON TABLE "program_versions" IS 'Released program definition';
@@ -2034,6 +2075,7 @@ CREATE TABLE "offering_versions" (
   CONSTRAINT "offering_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "offering_versions_offering_id_revision_key" UNIQUE ("offering_id", "revision"),
   CONSTRAINT "offering_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "offering_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "offering_versions_offering_id_fkey" FOREIGN KEY ("offering_id") REFERENCES "offerings" ("id"),
   CONSTRAINT "offering_versions_program_version_id_fkey" FOREIGN KEY ("program_version_id") REFERENCES "program_versions" ("id")
 );
@@ -2063,6 +2105,7 @@ CREATE TABLE "deployments" (
   CONSTRAINT "deployments_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "deployments_id_operation_id_key" UNIQUE ("id", "operation_id"),
   CONSTRAINT "deployments_state_allowed" CHECK (state IN ('planned', 'active', 'completed', 'cancelled')),
+  CONSTRAINT "deployments_positive_duration" CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at),
   CONSTRAINT "deployments_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
   CONSTRAINT "deployments_offering_version_id_fkey" FOREIGN KEY ("offering_version_id") REFERENCES "offering_versions" ("id")
 );
@@ -2124,6 +2167,8 @@ CREATE TABLE "classes" (
   CONSTRAINT "classes_id_delivery_mode_key" UNIQUE ("id", "delivery_mode"),
   CONSTRAINT "classes_state_allowed" CHECK (state IN ('planned', 'active', 'completed', 'cancelled')),
   CONSTRAINT "classes_delivery_mode_allowed" CHECK (delivery_mode IN ('onsite', 'online_live', 'self_paced', 'blended', 'facilitated')),
+  CONSTRAINT "classes_capacity_minimum" CHECK (capacity >= 0),
+  CONSTRAINT "classes_positive_duration" CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at),
   CONSTRAINT "classes_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id")
 );
 COMMENT ON TABLE "classes" IS 'Stable instructional group, no version';
@@ -2178,6 +2223,7 @@ CREATE TABLE "assignment_revisions" (
   "published_at" timestamptz,
   CONSTRAINT "assignment_revisions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "assignment_revisions_assignment_id_revision_key" UNIQUE ("assignment_id", "revision"),
+  CONSTRAINT "assignment_revisions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "assignment_revisions_assignment_id_fkey" FOREIGN KEY ("assignment_id") REFERENCES "assignments" ("id")
 );
 COMMENT ON TABLE "assignment_revisions" IS 'Published instructions and deadline';
@@ -2222,6 +2268,7 @@ CREATE TABLE "class_curriculum_adoptions" (
   CONSTRAINT "class_curriculum_adoptions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "class_curriculum_adoptions_id_class_id_adoption_id_key" UNIQUE ("id", "class_id", "adoption_id"),
   CONSTRAINT "class_curriculum_adoptions_same_key_no_overlap" EXCLUDE USING gist ("class_id" WITH =, "adoption_id" WITH =, tstzrange(valid_from, valid_to, '[)') WITH &&),
+  CONSTRAINT "class_curriculum_adoptions_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "class_curriculum_adoptions_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
   CONSTRAINT "class_curriculum_adoptions_adoption_id_fkey" FOREIGN KEY ("adoption_id") REFERENCES "course_adoptions" ("id")
 );
@@ -2256,6 +2303,7 @@ CREATE TABLE "class_grading_policies" (
   "valid_to" timestamptz,
   CONSTRAINT "class_grading_policies_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "class_grading_policies_no_overlap" EXCLUDE USING gist ("class_id" WITH =, tstzrange(valid_from, valid_to, '[)') WITH &&),
+  CONSTRAINT "class_grading_policies_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "class_grading_policies_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
   CONSTRAINT "class_grading_policies_policy_version_id_fkey" FOREIGN KEY ("policy_version_id") REFERENCES "grading_policy_versions" ("id")
 );
@@ -2273,6 +2321,7 @@ CREATE TABLE "class_staff_assignments" (
   CONSTRAINT "class_staff_assignments_id_person_id_key" UNIQUE ("id", "person_id"),
   CONSTRAINT "class_staff_assignments_same_key_no_overlap" EXCLUDE USING gist ("class_id" WITH =, "person_id" WITH =, "role" WITH =, tstzrange(valid_from, valid_to, '[)') WITH &&),
   CONSTRAINT "class_staff_assignments_role_allowed" CHECK (role IN ('teacher', 'instructor', 'facilitator', 'tutor', 'assistant', 'grader')),
+  CONSTRAINT "class_staff_assignments_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "class_staff_assignments_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
   CONSTRAINT "class_staff_assignments_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id")
 );
@@ -2369,6 +2418,7 @@ CREATE TABLE "curriculum_supplement_revisions" (
   CONSTRAINT "curriculum_supplement_revisions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "curriculum_supplement_revisions_supplement_id_revision_key" UNIQUE ("supplement_id", "revision"),
   CONSTRAINT "curriculum_supplement_revisions_state_allowed" CHECK (state IN ('draft', 'in_review', 'published', 'retired')),
+  CONSTRAINT "curriculum_supplement_revisions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "curriculum_supplement_revisions_supplement_id_fkey" FOREIGN KEY ("supplement_id") REFERENCES "curriculum_supplements" ("id"),
   CONSTRAINT "curriculum_supplement_revisions_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id"),
   CONSTRAINT "curriculum_supplement_revisions_track_version_id_fkey" FOREIGN KEY ("track_version_id") REFERENCES "instructional_track_versions" ("id")
@@ -2466,6 +2516,7 @@ CREATE TABLE "distribution_agreements" (
   "state" text NOT NULL,
   CONSTRAINT "distribution_agreements_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "distribution_agreements_state_allowed" CHECK (state IN ('draft', 'active', 'expired', 'terminated')),
+  CONSTRAINT "distribution_agreements_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "distribution_agreements_offering_version_id_fkey" FOREIGN KEY ("offering_version_id") REFERENCES "offering_versions" ("id"),
   CONSTRAINT "distribution_agreements_distributor_id_fkey" FOREIGN KEY ("distributor_id") REFERENCES "organizations" ("id")
 );
@@ -2503,6 +2554,7 @@ CREATE TABLE "academic_placements" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "academic_placements_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "academic_placements_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "academic_placements_student_record_id_fkey" FOREIGN KEY ("student_record_id") REFERENCES "academic_student_records" ("id"),
   CONSTRAINT "academic_placements_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
   CONSTRAINT "academic_placements_year_id_fkey" FOREIGN KEY ("year_id") REFERENCES "academic_years" ("id")
@@ -2645,6 +2697,7 @@ CREATE TABLE "funding_allocations" (
   "amount" numeric(18,6) NOT NULL,
   CONSTRAINT "funding_allocations_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "funding_allocations_id_award_id_deployment_id_key" UNIQUE ("id", "award_id", "deployment_id"),
+  CONSTRAINT "funding_allocations_amount_nonnegative" CHECK (amount >= 0),
   CONSTRAINT "funding_allocations_award_id_fkey" FOREIGN KEY ("award_id") REFERENCES "funding_awards" ("id"),
   CONSTRAINT "funding_allocations_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id")
 );
@@ -2828,6 +2881,7 @@ CREATE TABLE "offering_courses" (
   "position" integer NOT NULL,
   CONSTRAINT "offering_courses_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "offering_courses_offering_version_id_course_version_id_key" UNIQUE ("offering_version_id", "course_version_id"),
+  CONSTRAINT "offering_courses_position_minimum" CHECK (position >= 1),
   CONSTRAINT "offering_courses_offering_version_id_fkey" FOREIGN KEY ("offering_version_id") REFERENCES "offering_versions" ("id"),
   CONSTRAINT "offering_courses_course_version_id_fkey" FOREIGN KEY ("course_version_id") REFERENCES "course_versions" ("id")
 );
@@ -3181,6 +3235,7 @@ CREATE TABLE "registration_windows" (
   CONSTRAINT "registration_windows_state_allowed" CHECK (state IN ('draft', 'open', 'closed', 'cancelled')),
   CONSTRAINT "registration_windows_audience_allowed" CHECK (audience IN ('enrolled', 'invited', 'open')),
   CONSTRAINT "registration_windows_consent_pair" CHECK ((consent_version IS NULL AND consent_text IS NULL AND consent_digest IS NULL) OR (consent_version IS NOT NULL AND btrim(consent_version) <> '' AND consent_text IS NOT NULL AND char_length(btrim(consent_text)) >= 25 AND consent_digest IS NOT NULL AND consent_digest ~ '^[a-f0-9]{64}$')),
+  CONSTRAINT "registration_windows_capacity_minimum" CHECK (capacity >= 0),
   CONSTRAINT "registration_windows_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id"),
   CONSTRAINT "registration_windows_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id")
 );
@@ -3224,6 +3279,7 @@ CREATE TABLE "requirement_versions" (
   CONSTRAINT "requirement_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "requirement_versions_requirement_id_revision_key" UNIQUE ("requirement_id", "revision"),
   CONSTRAINT "requirement_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "requirement_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "requirement_versions_requirement_id_fkey" FOREIGN KEY ("requirement_id") REFERENCES "requirements" ("id")
 );
 COMMENT ON TABLE "requirement_versions" IS 'Published requirements';
@@ -3391,6 +3447,7 @@ CREATE TABLE "rubric_versions" (
   CONSTRAINT "rubric_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "rubric_versions_rubric_id_revision_key" UNIQUE ("rubric_id", "revision"),
   CONSTRAINT "rubric_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "rubric_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "rubric_versions_rubric_id_fkey" FOREIGN KEY ("rubric_id") REFERENCES "rubrics" ("id")
 );
 COMMENT ON TABLE "rubric_versions" IS 'Pinned rubric release';
@@ -3415,6 +3472,8 @@ CREATE TABLE "gradebook_items" (
   CONSTRAINT "gradebook_items_administration_purpose_allowed" CHECK (administration_purpose IS NULL OR administration_purpose = 'assessed'),
   CONSTRAINT "gradebook_items_administration_key" CHECK ((administration_id IS NULL AND administration_purpose IS NULL AND administration_key = 'none') OR (administration_id IS NOT NULL AND administration_purpose = 'assessed' AND administration_key = administration_id::text)),
   CONSTRAINT "gradebook_items_assessed_administration" FOREIGN KEY ("administration_id", "class_id", "administration_purpose") REFERENCES "assessment_administrations" ("id", "class_id", "purpose"),
+  CONSTRAINT "gradebook_items_max_points_minimum" CHECK (max_points >= 0),
+  CONSTRAINT "gradebook_items_weight_minimum" CHECK (weight >= 0),
   CONSTRAINT "gradebook_items_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
   CONSTRAINT "gradebook_items_assignment_id_fkey" FOREIGN KEY ("assignment_id") REFERENCES "assignments" ("id"),
   CONSTRAINT "gradebook_items_administration_id_fkey" FOREIGN KEY ("administration_id") REFERENCES "assessment_administrations" ("id"),
@@ -3431,6 +3490,8 @@ CREATE TABLE "rubric_criteria" (
   "max_points" numeric(18,6) NOT NULL,
   "position" integer NOT NULL,
   CONSTRAINT "rubric_criteria_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "rubric_criteria_position_minimum" CHECK (position >= 1),
+  CONSTRAINT "rubric_criteria_max_points_nonnegative" CHECK (max_points >= 0),
   CONSTRAINT "rubric_criteria_rubric_version_id_fkey" FOREIGN KEY ("rubric_version_id") REFERENCES "rubric_versions" ("id")
 );
 COMMENT ON TABLE "rubric_criteria" IS 'Criteria within rubric release';
@@ -3636,6 +3697,7 @@ CREATE TABLE "conference_slots" (
   "event_id" uuid NOT NULL,
   "capacity" integer NOT NULL,
   CONSTRAINT "conference_slots_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "conference_slots_capacity_nonnegative" CHECK (capacity >= 0),
   CONSTRAINT "conference_slots_series_id_fkey" FOREIGN KEY ("series_id") REFERENCES "conference_series" ("id"),
   CONSTRAINT "conference_slots_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "calendar_events" ("id")
 );
@@ -3824,6 +3886,7 @@ CREATE TABLE "session_activities" (
   "activity_id" uuid NOT NULL,
   "position" integer NOT NULL,
   CONSTRAINT "session_activities_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "session_activities_position_minimum" CHECK (position >= 1),
   CONSTRAINT "session_activities_session_id_fkey" FOREIGN KEY ("session_id") REFERENCES "class_sessions" ("id"),
   CONSTRAINT "session_activities_activity_id_fkey" FOREIGN KEY ("activity_id") REFERENCES "activities" ("id")
 );
@@ -4263,6 +4326,7 @@ CREATE TABLE "credential_outcome_evidence" (
   "issuance_id" uuid NOT NULL,
   "outcome_id" uuid NOT NULL,
   CONSTRAINT "credential_outcome_evidence_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "credential_outcome_evidence_issuance_outcome_key" UNIQUE ("issuance_id", "outcome_id"),
   CONSTRAINT "credential_outcome_evidence_issuance_id_fkey" FOREIGN KEY ("issuance_id") REFERENCES "credential_issuances" ("id"),
   CONSTRAINT "credential_outcome_evidence_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
 );
@@ -4609,6 +4673,7 @@ CREATE TABLE "marketing_package_releases" (
   CONSTRAINT "marketing_package_releases_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "marketing_package_releases_package_id_revision_key" UNIQUE ("package_id", "revision"),
   CONSTRAINT "marketing_package_releases_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "marketing_package_releases_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "marketing_package_releases_package_id_fkey" FOREIGN KEY ("package_id") REFERENCES "marketing_packages" ("id"),
   CONSTRAINT "marketing_package_releases_brand_version_id_fkey" FOREIGN KEY ("brand_version_id") REFERENCES "brand_versions" ("id"),
   CONSTRAINT "marketing_package_releases_approved_by_fkey" FOREIGN KEY ("approved_by") REFERENCES "persons" ("id")
@@ -4638,6 +4703,7 @@ CREATE TABLE "media_releases" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "media_releases_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "media_releases_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "media_releases_asset_id_fkey" FOREIGN KEY ("asset_id") REFERENCES "assets" ("id"),
   CONSTRAINT "media_releases_consent_id_fkey" FOREIGN KEY ("consent_id") REFERENCES "consents" ("id")
 );
@@ -4652,6 +4718,7 @@ CREATE TABLE "medication_authorizations" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "medication_authorizations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "medication_authorizations_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "medication_authorizations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
   CONSTRAINT "medication_authorizations_consent_id_fkey" FOREIGN KEY ("consent_id") REFERENCES "consents" ("id")
 );
@@ -4781,6 +4848,7 @@ CREATE TABLE "credit_awards" (
   CONSTRAINT "credit_awards_capability" CHECK (capability_code = 'institutional_academic_record' AND capability_enabled = true),
   CONSTRAINT "credit_awards_capability_fk" FOREIGN KEY ("operation_capability_id", "operation_id", "capability_code", "capability_enabled") REFERENCES "operation_capabilities" ("id", "operation_id", "capability_code", "enabled"),
   CONSTRAINT "credit_awards_issuer_operator" FOREIGN KEY ("operation_id", "issuer_id") REFERENCES "operations" ("id", "operator_id"),
+  CONSTRAINT "credit_awards_credits_nonnegative" CHECK (credits >= 0),
   CONSTRAINT "credit_awards_student_record_id_fkey" FOREIGN KEY ("student_record_id") REFERENCES "academic_student_records" ("id"),
   CONSTRAINT "credit_awards_grade_id_fkey" FOREIGN KEY ("grade_id") REFERENCES "official_academic_grades" ("id"),
   CONSTRAINT "credit_awards_issuer_id_fkey" FOREIGN KEY ("issuer_id") REFERENCES "organizations" ("id"),
@@ -4817,6 +4885,7 @@ CREATE TABLE "operation_sites" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "operation_sites_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "operation_sites_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "operation_sites_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
   CONSTRAINT "operation_sites_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id")
 );
@@ -4878,6 +4947,7 @@ CREATE TABLE "relationships" (
   CONSTRAINT "relationships_distinct_endpoints" CHECK (source_id <> target_id),
   CONSTRAINT "relationships_accepted_actor" CHECK (state <> 'accepted' OR accepted_by IS NOT NULL),
   CONSTRAINT "relationships_state_allowed" CHECK (state IN ('proposed', 'accepted', 'rejected', 'expired', 'revoked')),
+  CONSTRAINT "relationships_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "relationships_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "entity_refs" ("id"),
   CONSTRAINT "relationships_target_id_fkey" FOREIGN KEY ("target_id") REFERENCES "entity_refs" ("id"),
   CONSTRAINT "relationships_type_id_fkey" FOREIGN KEY ("type_id") REFERENCES "relationship_types" ("id"),
@@ -4897,6 +4967,8 @@ CREATE TABLE "attribution_rules" (
   CONSTRAINT "attribution_rules_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "attribution_rules_relationship_id_revision_key" UNIQUE ("relationship_id", "revision"),
   CONSTRAINT "attribution_rules_id_relationship_id_key" UNIQUE ("id", "relationship_id"),
+  CONSTRAINT "attribution_rules_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT "attribution_rules_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "attribution_rules_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id")
 );
 COMMENT ON TABLE "attribution_rules" IS 'Effective attribution terms';
@@ -4912,6 +4984,7 @@ CREATE TABLE "authority_grants" (
   "valid_to" timestamptz,
   "revoked_at" timestamptz,
   CONSTRAINT "authority_grants_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "authority_grants_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "authority_grants_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id"),
   CONSTRAINT "authority_grants_grantee_id_fkey" FOREIGN KEY ("grantee_id") REFERENCES "organizations" ("id"),
   CONSTRAINT "authority_grants_permission_id_fkey" FOREIGN KEY ("permission_id") REFERENCES "permissions" ("id"),
@@ -4946,6 +5019,7 @@ CREATE TABLE "relationship_agreements" (
   "accepted_by" uuid NOT NULL,
   CONSTRAINT "relationship_agreements_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "relationship_agreements_relationship_id_revision_key" UNIQUE ("relationship_id", "revision"),
+  CONSTRAINT "relationship_agreements_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "relationship_agreements_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id"),
   CONSTRAINT "relationship_agreements_accepted_by_fkey" FOREIGN KEY ("accepted_by") REFERENCES "persons" ("id")
 );
@@ -5138,6 +5212,8 @@ CREATE TABLE "revenue_share_agreements" (
   "valid_to" timestamptz,
   CONSTRAINT "revenue_share_agreements_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "revenue_share_agreements_relationship_id_revision_key" UNIQUE ("relationship_id", "revision"),
+  CONSTRAINT "revenue_share_agreements_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT "revenue_share_agreements_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "revenue_share_agreements_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id")
 );
 COMMENT ON TABLE "revenue_share_agreements" IS 'Partner share terms';
@@ -5153,6 +5229,7 @@ CREATE TABLE "partner_payables" (
   "state" text NOT NULL,
   CONSTRAINT "partner_payables_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "partner_payables_state_allowed" CHECK (state IN ('pending', 'approved', 'paid', 'cancelled')),
+  CONSTRAINT "partner_payables_amount_nonnegative" CHECK (amount >= 0),
   CONSTRAINT "partner_payables_agreement_id_fkey" FOREIGN KEY ("agreement_id") REFERENCES "revenue_share_agreements" ("id"),
   CONSTRAINT "partner_payables_payment_id_fkey" FOREIGN KEY ("payment_id") REFERENCES "payments" ("id"),
   CONSTRAINT "partner_payables_payee_id_fkey" FOREIGN KEY ("payee_id") REFERENCES "organizations" ("id"),
@@ -5171,6 +5248,7 @@ CREATE TABLE "role_assignments" (
   "revoked_at" timestamptz,
   CONSTRAINT "role_assignments_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "role_assignments_id_person_id_key" UNIQUE ("id", "person_id"),
+  CONSTRAINT "role_assignments_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "role_assignments_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
   CONSTRAINT "role_assignments_role_id_fkey" FOREIGN KEY ("role_id") REFERENCES "roles" ("id"),
   CONSTRAINT "role_assignments_scope_id_fkey" FOREIGN KEY ("scope_id") REFERENCES "entity_refs" ("id")
@@ -5581,6 +5659,7 @@ CREATE TABLE "site_organizations" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "site_organizations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "site_organizations_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "site_organizations_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id"),
   CONSTRAINT "site_organizations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id")
 );
@@ -5597,6 +5676,7 @@ CREATE TABLE "spaces" (
   CONSTRAINT "spaces_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "spaces_kind_allowed" CHECK (kind IN ('classroom', 'hall', 'lab', 'office', 'outdoor', 'virtual', 'other')),
   CONSTRAINT "spaces_status_allowed" CHECK (status IN ('active', 'unavailable', 'retired')),
+  CONSTRAINT "spaces_capacity_minimum" CHECK (capacity >= 0),
   CONSTRAINT "spaces_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id")
 );
 COMMENT ON TABLE "spaces" IS 'Physical facility resource';
@@ -5611,6 +5691,7 @@ CREATE TABLE "resource_reservations" (
   "state" text NOT NULL,
   CONSTRAINT "resource_reservations_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "resource_reservations_state_allowed" CHECK (state IN ('held', 'confirmed', 'released', 'cancelled')),
+  CONSTRAINT "resource_reservations_positive_duration" CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at),
   CONSTRAINT "resource_reservations_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "calendar_events" ("id"),
   CONSTRAINT "resource_reservations_space_id_fkey" FOREIGN KEY ("space_id") REFERENCES "spaces" ("id")
 );
@@ -5626,6 +5707,7 @@ CREATE TABLE "staff_assignments" (
   "valid_to" timestamptz,
   CONSTRAINT "staff_assignments_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "staff_assignments_id_person_id_operation_id_key" UNIQUE ("id", "person_id", "operation_id"),
+  CONSTRAINT "staff_assignments_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "staff_assignments_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
   CONSTRAINT "staff_assignments_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id")
 );
@@ -5760,6 +5842,7 @@ CREATE TABLE "submissions" (
   CONSTRAINT "submissions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "submissions_recipient_id_attempt_no_key" UNIQUE ("recipient_id", "attempt_no"),
   CONSTRAINT "submissions_state_allowed" CHECK (state IN ('draft', 'submitted', 'returned', 'reviewed', 'withdrawn')),
+  CONSTRAINT "submissions_attempt_no_minimum" CHECK (attempt_no >= 1),
   CONSTRAINT "submissions_recipient_id_fkey" FOREIGN KEY ("recipient_id") REFERENCES "assignment_recipients" ("id")
 );
 COMMENT ON TABLE "submissions" IS 'Learner work attempt';
@@ -5773,6 +5856,7 @@ CREATE TABLE "submission_revisions" (
   "submitted_at" timestamptz,
   CONSTRAINT "submission_revisions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "submission_revisions_submission_id_revision_key" UNIQUE ("submission_id", "revision"),
+  CONSTRAINT "submission_revisions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "submission_revisions_submission_id_fkey" FOREIGN KEY ("submission_id") REFERENCES "submissions" ("id")
 );
 COMMENT ON TABLE "submission_revisions" IS 'Submitted work evidence';
@@ -5875,6 +5959,7 @@ CREATE TABLE "physical_presence" (
   CONSTRAINT "physical_presence_id_person_id_key" UNIQUE ("id", "person_id"),
   CONSTRAINT "physical_presence_id_enrollment_id_person_id_key" UNIQUE ("id", "enrollment_id", "person_id"),
   CONSTRAINT "physical_presence_person" FOREIGN KEY ("enrollment_id", "person_id") REFERENCES "enrollments" ("id", "person_id"),
+  CONSTRAINT "physical_presence_positive_duration" CHECK (departed_at IS NULL OR arrived_at IS NULL OR departed_at > arrived_at),
   CONSTRAINT "physical_presence_block_id_fkey" FOREIGN KEY ("block_id") REFERENCES "supervision_blocks" ("id"),
   CONSTRAINT "physical_presence_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
   CONSTRAINT "physical_presence_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
@@ -6207,6 +6292,7 @@ CREATE TABLE "support_plans" (
   "state" text NOT NULL,
   "goals" jsonb NOT NULL,
   CONSTRAINT "support_plans_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "support_plans_id_person_operation_key" UNIQUE ("id", "person_id", "operation_id"),
   CONSTRAINT "support_plans_state_allowed" CHECK (state IN ('draft', 'active', 'completed', 'closed')),
   CONSTRAINT "support_plans_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
   CONSTRAINT "support_plans_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
@@ -6241,6 +6327,7 @@ CREATE TABLE "support_referrals" (
   "reason" text NOT NULL,
   CONSTRAINT "support_referrals_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "support_referrals_state_allowed" CHECK (state IN ('open', 'accepted', 'in_progress', 'completed', 'declined', 'closed')),
+  CONSTRAINT "support_referrals_plan_subject_operation" FOREIGN KEY ("plan_id", "person_id", "operation_id") REFERENCES "support_plans" ("id", "person_id", "operation_id"),
   CONSTRAINT "support_referrals_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
   CONSTRAINT "support_referrals_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
   CONSTRAINT "support_referrals_plan_id_fkey" FOREIGN KEY ("plan_id") REFERENCES "support_plans" ("id"),
@@ -6274,6 +6361,7 @@ CREATE TABLE "survey_versions" (
   CONSTRAINT "survey_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "survey_versions_survey_id_revision_key" UNIQUE ("survey_id", "revision"),
   CONSTRAINT "survey_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "survey_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "survey_versions_survey_id_fkey" FOREIGN KEY ("survey_id") REFERENCES "survey_definitions" ("id")
 );
 COMMENT ON TABLE "survey_versions" IS 'Immutable published questionnaire';
@@ -6290,6 +6378,7 @@ CREATE TABLE "qualification_versions" (
   CONSTRAINT "qualification_versions_definition_id_revision_key" UNIQUE ("definition_id", "revision"),
   CONSTRAINT "qualification_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
   CONSTRAINT "qualification_versions_purpose_allowed" CHECK (purpose IN ('base', 'program_fit')),
+  CONSTRAINT "qualification_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "qualification_versions_definition_id_fkey" FOREIGN KEY ("definition_id") REFERENCES "qualification_definitions" ("id"),
   CONSTRAINT "qualification_versions_survey_version_id_fkey" FOREIGN KEY ("survey_version_id") REFERENCES "survey_versions" ("id")
 );
@@ -6455,6 +6544,7 @@ CREATE TABLE "operating_authorizations" (
   CONSTRAINT "operating_authorizations_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "operating_authorizations_kind_allowed" CHECK (kind IN ('institutional', 'regulatory', 'facility', 'program', 'other')),
   CONSTRAINT "operating_authorizations_state_allowed" CHECK (state IN ('pending', 'approved', 'denied', 'suspended', 'expired', 'revoked')),
+  CONSTRAINT "operating_authorizations_positive_validity" CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from),
   CONSTRAINT "operating_authorizations_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
   CONSTRAINT "operating_authorizations_issuer_id_fkey" FOREIGN KEY ("issuer_id") REFERENCES "organizations" ("id"),
   CONSTRAINT "operating_authorizations_jurisdiction_id_fkey" FOREIGN KEY ("jurisdiction_id") REFERENCES "jurisdictions" ("id"),
@@ -6729,6 +6819,7 @@ CREATE TABLE "assessment_responses" (
   CONSTRAINT "assessment_responses_attempt_item_id_revision_key" UNIQUE ("attempt_item_id", "revision"),
   CONSTRAINT "assessment_responses_id_attempt_id_attempt_item_id_key" UNIQUE ("id", "attempt_id", "attempt_item_id"),
   CONSTRAINT "assessment_responses_item_attempt" FOREIGN KEY ("attempt_item_id", "attempt_id") REFERENCES "assessment_attempt_items" ("id", "attempt_id"),
+  CONSTRAINT "assessment_responses_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "assessment_responses_attempt_id_fkey" FOREIGN KEY ("attempt_id") REFERENCES "assessment_attempts" ("id"),
   CONSTRAINT "assessment_responses_attempt_item_id_fkey" FOREIGN KEY ("attempt_item_id") REFERENCES "assessment_attempt_items" ("id")
 );
@@ -6751,6 +6842,8 @@ CREATE TABLE "assessment_item_scores" (
   CONSTRAINT "assessment_item_scores_appointed_scorer" FOREIGN KEY ("scoring_assignment_id", "evaluator_id") REFERENCES "assessment_scoring_assignments" ("id", "scorer_id"),
   CONSTRAINT "assessment_item_scores_appointment_actor" CHECK (scoring_assignment_id IS NULL OR evaluator_id IS NOT NULL),
   CONSTRAINT "assessment_item_scores_response_attempt" FOREIGN KEY ("response_id", "attempt_id", "attempt_item_id") REFERENCES "assessment_responses" ("id", "attempt_id", "attempt_item_id"),
+  CONSTRAINT "assessment_item_scores_points_nonnegative" CHECK (points >= 0),
+  CONSTRAINT "assessment_item_scores_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "assessment_item_scores_response_id_fkey" FOREIGN KEY ("response_id") REFERENCES "assessment_responses" ("id"),
   CONSTRAINT "assessment_item_scores_attempt_id_fkey" FOREIGN KEY ("attempt_id") REFERENCES "assessment_attempts" ("id"),
   CONSTRAINT "assessment_item_scores_attempt_item_id_fkey" FOREIGN KEY ("attempt_item_id") REFERENCES "assessment_attempt_items" ("id"),
@@ -6771,6 +6864,9 @@ CREATE TABLE "assessment_results" (
   CONSTRAINT "assessment_results_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "assessment_results_attempt_id_revision_key" UNIQUE ("attempt_id", "revision"),
   CONSTRAINT "assessment_results_id_attempt_id_key" UNIQUE ("id", "attempt_id"),
+  CONSTRAINT "assessment_results_max_points_nonnegative" CHECK (max_points >= 0),
+  CONSTRAINT "assessment_results_points_nonnegative" CHECK (points >= 0),
+  CONSTRAINT "assessment_results_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "assessment_results_attempt_id_fkey" FOREIGN KEY ("attempt_id") REFERENCES "assessment_attempts" ("id"),
   CONSTRAINT "assessment_results_evaluator_id_fkey" FOREIGN KEY ("evaluator_id") REFERENCES "persons" ("id")
 );
@@ -6855,6 +6951,8 @@ CREATE TABLE "evaluation_revisions" (
   CONSTRAINT "evaluation_revisions_accepted_review" FOREIGN KEY ("review_id", "assessment_result_id", "review_decision") REFERENCES "assessment_result_reviews" ("id", "result_id", "decision"),
   CONSTRAINT "evaluation_revisions_administration_key_tie" CHECK ((administration_id IS NULL AND administration_key = 'none') OR (administration_id IS NOT NULL AND administration_key = administration_id::text)),
   CONSTRAINT "evaluation_revisions_attempt_administration" FOREIGN KEY ("assessment_attempt_id", "administration_id") REFERENCES "assessment_attempts" ("id", "administration_id"),
+  CONSTRAINT "evaluation_revisions_points_minimum" CHECK (points >= 0),
+  CONSTRAINT "evaluation_revisions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "evaluation_revisions_evaluation_id_fkey" FOREIGN KEY ("evaluation_id") REFERENCES "evaluations" ("id"),
   CONSTRAINT "evaluation_revisions_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
   CONSTRAINT "evaluation_revisions_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
@@ -6942,6 +7040,7 @@ CREATE TABLE "rubric_scores" (
   "feedback" text,
   CONSTRAINT "rubric_scores_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "rubric_scores_evaluation_revision_id_criterion_id_key" UNIQUE ("evaluation_revision_id", "criterion_id"),
+  CONSTRAINT "rubric_scores_points_nonnegative" CHECK (points >= 0),
   CONSTRAINT "rubric_scores_evaluation_revision_id_fkey" FOREIGN KEY ("evaluation_revision_id") REFERENCES "evaluation_revisions" ("id"),
   CONSTRAINT "rubric_scores_criterion_id_fkey" FOREIGN KEY ("criterion_id") REFERENCES "rubric_criteria" ("id")
 );
@@ -7204,6 +7303,7 @@ CREATE TABLE "website_template_versions" (
   CONSTRAINT "website_template_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "website_template_versions_template_id_revision_key" UNIQUE ("template_id", "revision"),
   CONSTRAINT "website_template_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "website_template_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "website_template_versions_template_id_fkey" FOREIGN KEY ("template_id") REFERENCES "website_templates" ("id")
 );
 COMMENT ON TABLE "website_template_versions" IS 'Template contract reference only, no design work';
@@ -7270,6 +7370,7 @@ CREATE TABLE "website_form_versions" (
   CONSTRAINT "website_form_versions_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "website_form_versions_form_id_revision_key" UNIQUE ("form_id", "revision"),
   CONSTRAINT "website_form_versions_state_allowed" CHECK (state IN ('draft', 'published', 'retired')),
+  CONSTRAINT "website_form_versions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "website_form_versions_form_id_fkey" FOREIGN KEY ("form_id") REFERENCES "website_forms" ("id")
 );
 COMMENT ON TABLE "website_form_versions" IS 'Pinned question and consent text for public form';
@@ -7319,6 +7420,7 @@ CREATE TABLE "website_revisions" (
   CONSTRAINT "website_revisions_website_id_revision_key" UNIQUE ("website_id", "revision"),
   CONSTRAINT "website_revisions_website_id_id_key" UNIQUE ("website_id", "id"),
   CONSTRAINT "website_revisions_state_allowed" CHECK (state IN ('draft', 'approved', 'published', 'retired')),
+  CONSTRAINT "website_revisions_positive_revision" CHECK (revision >= 1),
   CONSTRAINT "website_revisions_website_id_fkey" FOREIGN KEY ("website_id") REFERENCES "websites" ("id"),
   CONSTRAINT "website_revisions_template_version_id_fkey" FOREIGN KEY ("template_version_id") REFERENCES "website_template_versions" ("id"),
   CONSTRAINT "website_revisions_brand_version_id_fkey" FOREIGN KEY ("brand_version_id") REFERENCES "brand_versions" ("id")
@@ -34805,128 +34907,638 @@ CREATE INDEX IF NOT EXISTS ix_calendar_events_calendar_start_id ON public.calend
 -- forward/0038-db01-candidate-integrity.sql
 -- DB-01 unallocated structural candidate. Integrate with canonical model/compiler.
 -- Existing invalid intervals cause validation failure; no historical backfill.
-ALTER TABLE public.accommodations ADD CONSTRAINT accommodations_positive_validity
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.accommodations'::regclass AND conname='accommodations_positive_validity') THEN
+    ALTER TABLE public.accommodations ADD CONSTRAINT accommodations_positive_validity
  CHECK (valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
 
 -- Unallocated candidate; existing nullability and stricter constraints retained.
-ALTER TABLE public.spaces ADD CONSTRAINT spaces_capacity_minimum CHECK (capacity >= 0);
-ALTER TABLE public.course_units ADD CONSTRAINT course_units_position_minimum CHECK (position >= 1);
-ALTER TABLE public.lessons ADD CONSTRAINT lessons_position_minimum CHECK (position >= 1);
-ALTER TABLE public.activities ADD CONSTRAINT activities_position_minimum CHECK (position >= 1);
-ALTER TABLE public.offering_courses ADD CONSTRAINT offering_courses_position_minimum CHECK (position >= 1);
-ALTER TABLE public.activity_assets ADD CONSTRAINT activity_assets_position_minimum CHECK (position >= 1);
-ALTER TABLE public.classes ADD CONSTRAINT classes_capacity_minimum CHECK (capacity >= 0);
-ALTER TABLE public.session_activities ADD CONSTRAINT session_activities_position_minimum CHECK (position >= 1);
-ALTER TABLE public.submissions ADD CONSTRAINT submissions_attempt_no_minimum CHECK (attempt_no >= 1);
-ALTER TABLE public.assessment_version_items ADD CONSTRAINT assessment_version_items_position_minimum CHECK (position >= 1);
-ALTER TABLE public.rubric_criteria ADD CONSTRAINT rubric_criteria_position_minimum CHECK (position >= 1);
-ALTER TABLE public.gradebook_items ADD CONSTRAINT gradebook_items_max_points_minimum CHECK (max_points >= 0);
-ALTER TABLE public.gradebook_items ADD CONSTRAINT gradebook_items_weight_minimum CHECK (weight >= 0);
-ALTER TABLE public.evaluation_revisions ADD CONSTRAINT evaluation_revisions_points_minimum CHECK (points >= 0);
-ALTER TABLE public.registration_windows ADD CONSTRAINT registration_windows_capacity_minimum CHECK (capacity >= 0);
-ALTER TABLE public.curriculum_pack_courses ADD CONSTRAINT curriculum_pack_courses_position_minimum CHECK (position >= 1);
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.spaces'::regclass AND conname='spaces_capacity_minimum') THEN
+    ALTER TABLE public.spaces ADD CONSTRAINT spaces_capacity_minimum CHECK (capacity >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.course_units'::regclass AND conname='course_units_position_minimum') THEN
+    ALTER TABLE public.course_units ADD CONSTRAINT course_units_position_minimum CHECK (position >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.lessons'::regclass AND conname='lessons_position_minimum') THEN
+    ALTER TABLE public.lessons ADD CONSTRAINT lessons_position_minimum CHECK (position >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.activities'::regclass AND conname='activities_position_minimum') THEN
+    ALTER TABLE public.activities ADD CONSTRAINT activities_position_minimum CHECK (position >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.offering_courses'::regclass AND conname='offering_courses_position_minimum') THEN
+    ALTER TABLE public.offering_courses ADD CONSTRAINT offering_courses_position_minimum CHECK (position >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.activity_assets'::regclass AND conname='activity_assets_position_minimum') THEN
+    ALTER TABLE public.activity_assets ADD CONSTRAINT activity_assets_position_minimum CHECK (position >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.classes'::regclass AND conname='classes_capacity_minimum') THEN
+    ALTER TABLE public.classes ADD CONSTRAINT classes_capacity_minimum CHECK (capacity >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.session_activities'::regclass AND conname='session_activities_position_minimum') THEN
+    ALTER TABLE public.session_activities ADD CONSTRAINT session_activities_position_minimum CHECK (position >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.submissions'::regclass AND conname='submissions_attempt_no_minimum') THEN
+    ALTER TABLE public.submissions ADD CONSTRAINT submissions_attempt_no_minimum CHECK (attempt_no >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.assessment_version_items'::regclass AND conname='assessment_version_items_position_minimum') THEN
+    ALTER TABLE public.assessment_version_items ADD CONSTRAINT assessment_version_items_position_minimum CHECK (position >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.rubric_criteria'::regclass AND conname='rubric_criteria_position_minimum') THEN
+    ALTER TABLE public.rubric_criteria ADD CONSTRAINT rubric_criteria_position_minimum CHECK (position >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.gradebook_items'::regclass AND conname='gradebook_items_max_points_minimum') THEN
+    ALTER TABLE public.gradebook_items ADD CONSTRAINT gradebook_items_max_points_minimum CHECK (max_points >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.gradebook_items'::regclass AND conname='gradebook_items_weight_minimum') THEN
+    ALTER TABLE public.gradebook_items ADD CONSTRAINT gradebook_items_weight_minimum CHECK (weight >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.evaluation_revisions'::regclass AND conname='evaluation_revisions_points_minimum') THEN
+    ALTER TABLE public.evaluation_revisions ADD CONSTRAINT evaluation_revisions_points_minimum CHECK (points >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.registration_windows'::regclass AND conname='registration_windows_capacity_minimum') THEN
+    ALTER TABLE public.registration_windows ADD CONSTRAINT registration_windows_capacity_minimum CHECK (capacity >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.curriculum_pack_courses'::regclass AND conname='curriculum_pack_courses_position_minimum') THEN
+    ALTER TABLE public.curriculum_pack_courses ADD CONSTRAINT curriculum_pack_courses_position_minimum CHECK (position >= 1);
+  END IF;
+END $constraint$;
 
 -- Unallocated DB-01 candidate; existing violations require explicit correction.
-ALTER TABLE public.credential_outcome_evidence ADD CONSTRAINT credential_outcome_evidence_issuance_outcome_key UNIQUE (issuance_id,outcome_id);
-ALTER TABLE public.credential_issuances ADD CONSTRAINT credential_issuances_revocation_order CHECK (revoked_at IS NULL OR revoked_at>=issued_at);
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.credential_outcome_evidence'::regclass AND conname='credential_outcome_evidence_issuance_outcome_key') THEN
+    ALTER TABLE public.credential_outcome_evidence ADD CONSTRAINT credential_outcome_evidence_issuance_outcome_key UNIQUE (issuance_id,outcome_id);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.credential_issuances'::regclass AND conname='credential_issuances_revocation_order') THEN
+    ALTER TABLE public.credential_issuances ADD CONSTRAINT credential_issuances_revocation_order CHECK (revoked_at IS NULL OR revoked_at>=issued_at);
+  END IF;
+END $constraint$;
 
 -- Unallocated candidate; enrollment and actual session chronology require command compatibility review.
-ALTER TABLE public.deployments ADD CONSTRAINT deployments_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
-ALTER TABLE public.classes ADD CONSTRAINT classes_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
-ALTER TABLE public.availability_windows ADD CONSTRAINT availability_windows_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
-ALTER TABLE public.resource_reservations ADD CONSTRAINT resource_reservations_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
-ALTER TABLE public.physical_presence ADD CONSTRAINT physical_presence_positive_duration CHECK (departed_at IS NULL OR arrived_at IS NULL OR departed_at > arrived_at);
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.deployments'::regclass AND conname='deployments_positive_duration') THEN
+    ALTER TABLE public.deployments ADD CONSTRAINT deployments_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.classes'::regclass AND conname='classes_positive_duration') THEN
+    ALTER TABLE public.classes ADD CONSTRAINT classes_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.availability_windows'::regclass AND conname='availability_windows_positive_duration') THEN
+    ALTER TABLE public.availability_windows ADD CONSTRAINT availability_windows_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.resource_reservations'::regclass AND conname='resource_reservations_positive_duration') THEN
+    ALTER TABLE public.resource_reservations ADD CONSTRAINT resource_reservations_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.physical_presence'::regclass AND conname='physical_presence_positive_duration') THEN
+    ALTER TABLE public.physical_presence ADD CONSTRAINT physical_presence_positive_duration CHECK (departed_at IS NULL OR arrived_at IS NULL OR departed_at > arrived_at);
+  END IF;
+END $constraint$;
 
 -- Unallocated candidate. Does not alter award caps, currency, or compensation lifecycle.
-ALTER TABLE public.funding_applications ADD CONSTRAINT funding_applications_amount_nonnegative CHECK (amount >= 0);
-ALTER TABLE public.funding_budget_lines ADD CONSTRAINT funding_budget_lines_limit_amount_nonnegative CHECK (limit_amount >= 0);
-ALTER TABLE public.professional_compensation_terms ADD CONSTRAINT professional_compensation_terms_rate_nonnegative CHECK (rate >= 0);
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.funding_applications'::regclass AND conname='funding_applications_amount_nonnegative') THEN
+    ALTER TABLE public.funding_applications ADD CONSTRAINT funding_applications_amount_nonnegative CHECK (amount >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.funding_budget_lines'::regclass AND conname='funding_budget_lines_limit_amount_nonnegative') THEN
+    ALTER TABLE public.funding_budget_lines ADD CONSTRAINT funding_budget_lines_limit_amount_nonnegative CHECK (limit_amount >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.professional_compensation_terms'::regclass AND conname='professional_compensation_terms_rate_nonnegative') THEN
+    ALTER TABLE public.professional_compensation_terms ADD CONSTRAINT professional_compensation_terms_rate_nonnegative CHECK (rate >= 0);
+  END IF;
+END $constraint$;
 
 -- Unallocated candidate; retain stricter existing positive checks and extra-credit semantics.
-ALTER TABLE public.item_versions ADD CONSTRAINT item_versions_max_points_nonnegative CHECK (max_points >= 0);
-ALTER TABLE public.assessment_item_scores ADD CONSTRAINT assessment_item_scores_points_nonnegative CHECK (points >= 0);
-ALTER TABLE public.assessment_results ADD CONSTRAINT assessment_results_max_points_nonnegative CHECK (max_points >= 0);
-ALTER TABLE public.assessment_results ADD CONSTRAINT assessment_results_points_nonnegative CHECK (points >= 0);
-ALTER TABLE public.rubric_criteria ADD CONSTRAINT rubric_criteria_max_points_nonnegative CHECK (max_points >= 0);
-ALTER TABLE public.rubric_scores ADD CONSTRAINT rubric_scores_points_nonnegative CHECK (points >= 0);
-ALTER TABLE public.credit_awards ADD CONSTRAINT credit_awards_credits_nonnegative CHECK (credits >= 0);
-ALTER TABLE public.conference_slots ADD CONSTRAINT conference_slots_capacity_nonnegative CHECK (capacity >= 0);
-ALTER TABLE public.partner_payables ADD CONSTRAINT partner_payables_amount_nonnegative CHECK (amount >= 0);
-ALTER TABLE public.funding_allocations ADD CONSTRAINT funding_allocations_amount_nonnegative CHECK (amount >= 0);
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.item_versions'::regclass AND conname='item_versions_max_points_nonnegative') THEN
+    ALTER TABLE public.item_versions ADD CONSTRAINT item_versions_max_points_nonnegative CHECK (max_points >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.assessment_item_scores'::regclass AND conname='assessment_item_scores_points_nonnegative') THEN
+    ALTER TABLE public.assessment_item_scores ADD CONSTRAINT assessment_item_scores_points_nonnegative CHECK (points >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.assessment_results'::regclass AND conname='assessment_results_max_points_nonnegative') THEN
+    ALTER TABLE public.assessment_results ADD CONSTRAINT assessment_results_max_points_nonnegative CHECK (max_points >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.assessment_results'::regclass AND conname='assessment_results_points_nonnegative') THEN
+    ALTER TABLE public.assessment_results ADD CONSTRAINT assessment_results_points_nonnegative CHECK (points >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.rubric_criteria'::regclass AND conname='rubric_criteria_max_points_nonnegative') THEN
+    ALTER TABLE public.rubric_criteria ADD CONSTRAINT rubric_criteria_max_points_nonnegative CHECK (max_points >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.rubric_scores'::regclass AND conname='rubric_scores_points_nonnegative') THEN
+    ALTER TABLE public.rubric_scores ADD CONSTRAINT rubric_scores_points_nonnegative CHECK (points >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.credit_awards'::regclass AND conname='credit_awards_credits_nonnegative') THEN
+    ALTER TABLE public.credit_awards ADD CONSTRAINT credit_awards_credits_nonnegative CHECK (credits >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.conference_slots'::regclass AND conname='conference_slots_capacity_nonnegative') THEN
+    ALTER TABLE public.conference_slots ADD CONSTRAINT conference_slots_capacity_nonnegative CHECK (capacity >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.partner_payables'::regclass AND conname='partner_payables_amount_nonnegative') THEN
+    ALTER TABLE public.partner_payables ADD CONSTRAINT partner_payables_amount_nonnegative CHECK (amount >= 0);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.funding_allocations'::regclass AND conname='funding_allocations_amount_nonnegative') THEN
+    ALTER TABLE public.funding_allocations ADD CONSTRAINT funding_allocations_amount_nonnegative CHECK (amount >= 0);
+  END IF;
+END $constraint$;
 
 -- Unallocated candidate implementing canonical model revision >= 1 invariants.
-ALTER TABLE public.deployment_blueprint_versions ADD CONSTRAINT deployment_blueprint_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.credential_versions ADD CONSTRAINT credential_versions_positive_revision CHECK (revision >= 1);
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.deployment_blueprint_versions'::regclass AND conname='deployment_blueprint_versions_positive_revision') THEN
+    ALTER TABLE public.deployment_blueprint_versions ADD CONSTRAINT deployment_blueprint_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.credential_versions'::regclass AND conname='credential_versions_positive_revision') THEN
+    ALTER TABLE public.credential_versions ADD CONSTRAINT credential_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
 
 -- Unallocated DB-01 candidate; coordinate with JOINT-03 support owner.
-ALTER TABLE public.support_plans ADD CONSTRAINT support_plans_id_person_operation_key UNIQUE (id,person_id,operation_id);
-ALTER TABLE public.support_referrals ADD CONSTRAINT support_referrals_plan_subject_operation FOREIGN KEY (plan_id,person_id,operation_id) REFERENCES public.support_plans(id,person_id,operation_id);
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.support_plans'::regclass AND conname='support_plans_id_person_operation_key') THEN
+    ALTER TABLE public.support_plans ADD CONSTRAINT support_plans_id_person_operation_key UNIQUE (id,person_id,operation_id);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.support_referrals'::regclass AND conname='support_referrals_plan_subject_operation') THEN
+    ALTER TABLE public.support_referrals ADD CONSTRAINT support_referrals_plan_subject_operation FOREIGN KEY (plan_id,person_id,operation_id) REFERENCES public.support_plans(id,person_id,operation_id);
+  END IF;
+END $constraint$;
 
 -- Unallocated candidate; reporting_grants reserved for WS-09A reconciliation.
 -- Preserve null bounds and reject invalid existing intervals without rewriting history.
-ALTER TABLE public.household_memberships ADD CONSTRAINT household_memberships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.person_relationships ADD CONSTRAINT person_relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.site_organizations ADD CONSTRAINT site_organizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.operation_sites ADD CONSTRAINT operation_sites_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.operation_authorities ADD CONSTRAINT operation_authorities_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.relationships ADD CONSTRAINT relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.role_assignments ADD CONSTRAINT role_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.authority_grants ADD CONSTRAINT authority_grants_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.content_licenses ADD CONSTRAINT content_licenses_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.course_adoptions ADD CONSTRAINT course_adoptions_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.presentation_approvals ADD CONSTRAINT presentation_approvals_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.distribution_agreements ADD CONSTRAINT distribution_agreements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.class_curriculum_adoptions ADD CONSTRAINT class_curriculum_adoptions_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.class_staff_assignments ADD CONSTRAINT class_staff_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.class_grading_policies ADD CONSTRAINT class_grading_policies_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.academic_placements ADD CONSTRAINT academic_placements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.professional_qualifications ADD CONSTRAINT professional_qualifications_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.staff_assignments ADD CONSTRAINT staff_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.pickup_authorizations ADD CONSTRAINT pickup_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.custody_holds ADD CONSTRAINT custody_holds_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.medication_authorizations ADD CONSTRAINT medication_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.media_releases ADD CONSTRAINT media_releases_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.operating_authorizations ADD CONSTRAINT operating_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.revenue_share_agreements ADD CONSTRAINT revenue_share_agreements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.funding_awards ADD CONSTRAINT funding_awards_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.geographic_relationships ADD CONSTRAINT geographic_relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
-ALTER TABLE public.attribution_rules ADD CONSTRAINT attribution_rules_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.household_memberships'::regclass AND conname='household_memberships_positive_validity') THEN
+    ALTER TABLE public.household_memberships ADD CONSTRAINT household_memberships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.person_relationships'::regclass AND conname='person_relationships_positive_validity') THEN
+    ALTER TABLE public.person_relationships ADD CONSTRAINT person_relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.site_organizations'::regclass AND conname='site_organizations_positive_validity') THEN
+    ALTER TABLE public.site_organizations ADD CONSTRAINT site_organizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.operation_sites'::regclass AND conname='operation_sites_positive_validity') THEN
+    ALTER TABLE public.operation_sites ADD CONSTRAINT operation_sites_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.operation_authorities'::regclass AND conname='operation_authorities_positive_validity') THEN
+    ALTER TABLE public.operation_authorities ADD CONSTRAINT operation_authorities_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.relationships'::regclass AND conname='relationships_positive_validity') THEN
+    ALTER TABLE public.relationships ADD CONSTRAINT relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.role_assignments'::regclass AND conname='role_assignments_positive_validity') THEN
+    ALTER TABLE public.role_assignments ADD CONSTRAINT role_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.authority_grants'::regclass AND conname='authority_grants_positive_validity') THEN
+    ALTER TABLE public.authority_grants ADD CONSTRAINT authority_grants_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.content_licenses'::regclass AND conname='content_licenses_positive_validity') THEN
+    ALTER TABLE public.content_licenses ADD CONSTRAINT content_licenses_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.course_adoptions'::regclass AND conname='course_adoptions_positive_validity') THEN
+    ALTER TABLE public.course_adoptions ADD CONSTRAINT course_adoptions_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.presentation_approvals'::regclass AND conname='presentation_approvals_positive_validity') THEN
+    ALTER TABLE public.presentation_approvals ADD CONSTRAINT presentation_approvals_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.distribution_agreements'::regclass AND conname='distribution_agreements_positive_validity') THEN
+    ALTER TABLE public.distribution_agreements ADD CONSTRAINT distribution_agreements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.class_curriculum_adoptions'::regclass AND conname='class_curriculum_adoptions_positive_validity') THEN
+    ALTER TABLE public.class_curriculum_adoptions ADD CONSTRAINT class_curriculum_adoptions_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.class_staff_assignments'::regclass AND conname='class_staff_assignments_positive_validity') THEN
+    ALTER TABLE public.class_staff_assignments ADD CONSTRAINT class_staff_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.class_grading_policies'::regclass AND conname='class_grading_policies_positive_validity') THEN
+    ALTER TABLE public.class_grading_policies ADD CONSTRAINT class_grading_policies_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.academic_placements'::regclass AND conname='academic_placements_positive_validity') THEN
+    ALTER TABLE public.academic_placements ADD CONSTRAINT academic_placements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.professional_qualifications'::regclass AND conname='professional_qualifications_positive_validity') THEN
+    ALTER TABLE public.professional_qualifications ADD CONSTRAINT professional_qualifications_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.staff_assignments'::regclass AND conname='staff_assignments_positive_validity') THEN
+    ALTER TABLE public.staff_assignments ADD CONSTRAINT staff_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.pickup_authorizations'::regclass AND conname='pickup_authorizations_positive_validity') THEN
+    ALTER TABLE public.pickup_authorizations ADD CONSTRAINT pickup_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.custody_holds'::regclass AND conname='custody_holds_positive_validity') THEN
+    ALTER TABLE public.custody_holds ADD CONSTRAINT custody_holds_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.medication_authorizations'::regclass AND conname='medication_authorizations_positive_validity') THEN
+    ALTER TABLE public.medication_authorizations ADD CONSTRAINT medication_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.media_releases'::regclass AND conname='media_releases_positive_validity') THEN
+    ALTER TABLE public.media_releases ADD CONSTRAINT media_releases_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.operating_authorizations'::regclass AND conname='operating_authorizations_positive_validity') THEN
+    ALTER TABLE public.operating_authorizations ADD CONSTRAINT operating_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.revenue_share_agreements'::regclass AND conname='revenue_share_agreements_positive_validity') THEN
+    ALTER TABLE public.revenue_share_agreements ADD CONSTRAINT revenue_share_agreements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.funding_awards'::regclass AND conname='funding_awards_positive_validity') THEN
+    ALTER TABLE public.funding_awards ADD CONSTRAINT funding_awards_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.geographic_relationships'::regclass AND conname='geographic_relationships_positive_validity') THEN
+    ALTER TABLE public.geographic_relationships ADD CONSTRAINT geographic_relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.attribution_rules'::regclass AND conname='attribution_rules_positive_validity') THEN
+    ALTER TABLE public.attribution_rules ADD CONSTRAINT attribution_rules_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+END $constraint$;
 
 -- Unallocated candidate. Existing model explicitly requires revision >= 1 for each listed table.
 -- Reporting metric_versions excluded pending WS-09A owner reconciliation.
-ALTER TABLE public.relationship_agreements ADD CONSTRAINT relationship_agreements_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.program_versions ADD CONSTRAINT program_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.offering_versions ADD CONSTRAINT offering_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.course_versions ADD CONSTRAINT course_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.competency_versions ADD CONSTRAINT competency_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.assignment_revisions ADD CONSTRAINT assignment_revisions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.submission_revisions ADD CONSTRAINT submission_revisions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.item_versions ADD CONSTRAINT item_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.assessment_versions ADD CONSTRAINT assessment_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.assessment_responses ADD CONSTRAINT assessment_responses_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.assessment_item_scores ADD CONSTRAINT assessment_item_scores_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.assessment_results ADD CONSTRAINT assessment_results_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.grading_scale_versions ADD CONSTRAINT grading_scale_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.grading_policy_versions ADD CONSTRAINT grading_policy_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.rubric_versions ADD CONSTRAINT rubric_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.evaluation_revisions ADD CONSTRAINT evaluation_revisions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.graduation_requirements ADD CONSTRAINT graduation_requirements_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.brand_versions ADD CONSTRAINT brand_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.website_template_versions ADD CONSTRAINT website_template_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.website_revisions ADD CONSTRAINT website_revisions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.requirement_versions ADD CONSTRAINT requirement_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.revenue_share_agreements ADD CONSTRAINT revenue_share_agreements_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.attribution_rules ADD CONSTRAINT attribution_rules_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.document_versions ADD CONSTRAINT document_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.instructional_track_versions ADD CONSTRAINT instructional_track_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.curriculum_pack_versions ADD CONSTRAINT curriculum_pack_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.curriculum_supplement_revisions ADD CONSTRAINT curriculum_supplement_revisions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.academic_framework_versions ADD CONSTRAINT academic_framework_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.survey_versions ADD CONSTRAINT survey_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.qualification_versions ADD CONSTRAINT qualification_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.marketing_package_releases ADD CONSTRAINT marketing_package_releases_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.funding_budget_versions ADD CONSTRAINT funding_budget_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.website_form_versions ADD CONSTRAINT website_form_versions_positive_revision CHECK (revision >= 1);
-ALTER TABLE public.completion_policy_versions ADD CONSTRAINT completion_policy_versions_positive_revision CHECK (revision >= 1);
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.relationship_agreements'::regclass AND conname='relationship_agreements_positive_revision') THEN
+    ALTER TABLE public.relationship_agreements ADD CONSTRAINT relationship_agreements_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.program_versions'::regclass AND conname='program_versions_positive_revision') THEN
+    ALTER TABLE public.program_versions ADD CONSTRAINT program_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.offering_versions'::regclass AND conname='offering_versions_positive_revision') THEN
+    ALTER TABLE public.offering_versions ADD CONSTRAINT offering_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.course_versions'::regclass AND conname='course_versions_positive_revision') THEN
+    ALTER TABLE public.course_versions ADD CONSTRAINT course_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.competency_versions'::regclass AND conname='competency_versions_positive_revision') THEN
+    ALTER TABLE public.competency_versions ADD CONSTRAINT competency_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.assignment_revisions'::regclass AND conname='assignment_revisions_positive_revision') THEN
+    ALTER TABLE public.assignment_revisions ADD CONSTRAINT assignment_revisions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.submission_revisions'::regclass AND conname='submission_revisions_positive_revision') THEN
+    ALTER TABLE public.submission_revisions ADD CONSTRAINT submission_revisions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.item_versions'::regclass AND conname='item_versions_positive_revision') THEN
+    ALTER TABLE public.item_versions ADD CONSTRAINT item_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.assessment_versions'::regclass AND conname='assessment_versions_positive_revision') THEN
+    ALTER TABLE public.assessment_versions ADD CONSTRAINT assessment_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.assessment_responses'::regclass AND conname='assessment_responses_positive_revision') THEN
+    ALTER TABLE public.assessment_responses ADD CONSTRAINT assessment_responses_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.assessment_item_scores'::regclass AND conname='assessment_item_scores_positive_revision') THEN
+    ALTER TABLE public.assessment_item_scores ADD CONSTRAINT assessment_item_scores_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.assessment_results'::regclass AND conname='assessment_results_positive_revision') THEN
+    ALTER TABLE public.assessment_results ADD CONSTRAINT assessment_results_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.grading_scale_versions'::regclass AND conname='grading_scale_versions_positive_revision') THEN
+    ALTER TABLE public.grading_scale_versions ADD CONSTRAINT grading_scale_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.grading_policy_versions'::regclass AND conname='grading_policy_versions_positive_revision') THEN
+    ALTER TABLE public.grading_policy_versions ADD CONSTRAINT grading_policy_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.rubric_versions'::regclass AND conname='rubric_versions_positive_revision') THEN
+    ALTER TABLE public.rubric_versions ADD CONSTRAINT rubric_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.evaluation_revisions'::regclass AND conname='evaluation_revisions_positive_revision') THEN
+    ALTER TABLE public.evaluation_revisions ADD CONSTRAINT evaluation_revisions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.graduation_requirements'::regclass AND conname='graduation_requirements_positive_revision') THEN
+    ALTER TABLE public.graduation_requirements ADD CONSTRAINT graduation_requirements_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.brand_versions'::regclass AND conname='brand_versions_positive_revision') THEN
+    ALTER TABLE public.brand_versions ADD CONSTRAINT brand_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.website_template_versions'::regclass AND conname='website_template_versions_positive_revision') THEN
+    ALTER TABLE public.website_template_versions ADD CONSTRAINT website_template_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.website_revisions'::regclass AND conname='website_revisions_positive_revision') THEN
+    ALTER TABLE public.website_revisions ADD CONSTRAINT website_revisions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.requirement_versions'::regclass AND conname='requirement_versions_positive_revision') THEN
+    ALTER TABLE public.requirement_versions ADD CONSTRAINT requirement_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.revenue_share_agreements'::regclass AND conname='revenue_share_agreements_positive_revision') THEN
+    ALTER TABLE public.revenue_share_agreements ADD CONSTRAINT revenue_share_agreements_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.attribution_rules'::regclass AND conname='attribution_rules_positive_revision') THEN
+    ALTER TABLE public.attribution_rules ADD CONSTRAINT attribution_rules_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.document_versions'::regclass AND conname='document_versions_positive_revision') THEN
+    ALTER TABLE public.document_versions ADD CONSTRAINT document_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.instructional_track_versions'::regclass AND conname='instructional_track_versions_positive_revision') THEN
+    ALTER TABLE public.instructional_track_versions ADD CONSTRAINT instructional_track_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.curriculum_pack_versions'::regclass AND conname='curriculum_pack_versions_positive_revision') THEN
+    ALTER TABLE public.curriculum_pack_versions ADD CONSTRAINT curriculum_pack_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.curriculum_supplement_revisions'::regclass AND conname='curriculum_supplement_revisions_positive_revision') THEN
+    ALTER TABLE public.curriculum_supplement_revisions ADD CONSTRAINT curriculum_supplement_revisions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.academic_framework_versions'::regclass AND conname='academic_framework_versions_positive_revision') THEN
+    ALTER TABLE public.academic_framework_versions ADD CONSTRAINT academic_framework_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.survey_versions'::regclass AND conname='survey_versions_positive_revision') THEN
+    ALTER TABLE public.survey_versions ADD CONSTRAINT survey_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.qualification_versions'::regclass AND conname='qualification_versions_positive_revision') THEN
+    ALTER TABLE public.qualification_versions ADD CONSTRAINT qualification_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.marketing_package_releases'::regclass AND conname='marketing_package_releases_positive_revision') THEN
+    ALTER TABLE public.marketing_package_releases ADD CONSTRAINT marketing_package_releases_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.funding_budget_versions'::regclass AND conname='funding_budget_versions_positive_revision') THEN
+    ALTER TABLE public.funding_budget_versions ADD CONSTRAINT funding_budget_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.website_form_versions'::regclass AND conname='website_form_versions_positive_revision') THEN
+    ALTER TABLE public.website_form_versions ADD CONSTRAINT website_form_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
+DO $constraint$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.completion_policy_versions'::regclass AND conname='completion_policy_versions_positive_revision') THEN
+    ALTER TABLE public.completion_policy_versions ADD CONSTRAINT completion_policy_versions_positive_revision CHECK (revision >= 1);
+  END IF;
+END $constraint$;
 
 COMMIT;

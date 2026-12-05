@@ -372,8 +372,8 @@
     {
       "version": "0038-db01-candidate-integrity",
       "sql": "0038-db01-candidate-integrity.sql",
-      "modelSha256": "7db0c82776fc2c9c3de598db749c5922da6bb5be443d9460b7757343c3acd05b",
-      "schemaSha256": "fa47f80ea8cd624953847bc8a3ec0b7900e1217131c42ec41fa9c10262df5431",
+      "modelSha256": "276d67d76a365529639176b197faa685d906f31b9e557f001b5031a4fae6be80",
+      "schemaSha256": "97a8e3315cafad67016ac281a72529190140a14abf3f614f8923fec0aab98b77",
       "artifact": "../forward/0038-db01-candidate-integrity.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0038-db01-candidate-integrity and recorded its artifact checksum",
