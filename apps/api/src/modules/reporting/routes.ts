@@ -29,6 +29,22 @@ const schema = (operationId: string, params: object, outcome: object, body?: obj
 export function registerReportingRoutes(app: FastifyInstance, database: Database): void {
   const service = createReportingService(database);
   const string = { type: 'string' };
+  app.get<{ Params: { organizationId: string; id: string } }>(
+    prefix + '/observations/:id', {
+      schema: schema('getReportingObservationStatus', resourceParams, object({
+        observationId: uuidSchema,
+        metricVersionId: uuidSchema,
+        scopeId: uuidSchema,
+        periodStart: date,
+        periodEndExclusive: date,
+        capturedAt: { type: 'string', format: 'date-time' },
+        reviewId: nullableUuid,
+        reviewState: { type: 'string', enum: [...status.enum, 'not_prepared'] },
+        disclosureState: { type: 'string', enum: ['withheld'] },
+      })),
+    },
+    request => service.observationStatus(bearerCredential(request.headers.authorization), request.params.organizationId, request.params.id),
+  );
   app.get<{ Params: { organizationId: string } }>(
     prefix + '/metrics', {
       schema: schema('listReportingMetrics', ownerParams, object({
