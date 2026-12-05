@@ -732,9 +732,14 @@ export function StaffClassWorkspacePage() {
         title="Teaching and facilitation workspace"
         subtitle="Authorized curriculum, schedule, roster, assignment review, and scoring views for this Class."
         actions={
+          <>
           <Button asChild variant="secondary">
             <Link to="/">Back to workspace</Link>
           </Button>
+          <Button asChild variant="secondary">
+            <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
+          </Button>
+          </>
         }
       />
       {canTeach &&
