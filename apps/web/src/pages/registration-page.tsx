@@ -514,8 +514,8 @@ function RegistrationJourney({ classId }: { classId: string }) {
             ) : null}
             {waitlisted && !confirmed ? (
               <WorkspaceNotice tone="info">
-                A waitlist request was recorded during this visit. Promotion
-                is determined by the server.
+                A waitlist request was recorded during this visit. Promotion is
+                determined by the server.
               </WorkspaceNotice>
             ) : null}
             {confirmed ? (
