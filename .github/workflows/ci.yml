@@ -203,17 +203,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Compile canonical reporting migration and manifest
+      - name: Compile canonical native-access migration and manifest
         run: |
           python - <<'PY'
           import hashlib, json
           from pathlib import Path
           root = Path("packages/database")
-          version = "0053-reporting-runtime"
+          version = "0054-native-access"
           manifest = root / "schema/migrations/manifest.json"
           data = json.loads(manifest.read_text())
           artifact = root / f"schema/forward/{version}.sql"
-          assert data["migrations"][-1]["version"] == "0052-study-groups-calendar-projections"
+          assert data["migrations"][-1]["version"] == "0053-reporting-runtime"
           data["migrations"].append({
               "version": version,
               "sql": f"{version}.sql",
@@ -230,7 +230,7 @@ jobs:
           npm run db:verify
       - name: Format reporting integration source
         run: |
-          npx --no-install prettier --write apps/api/src/app.ts apps/api/src/modules/reporting/repository.ts apps/api/src/modules/reporting/routes.ts apps/api/src/modules/reporting/service.ts apps/api/tests/reporting-routes.test.ts apps/web/src/pages/executive-scorecard.tsx apps/web/src/pages/intelligence-page.tsx scripts/web-browser-regression.mjs packages/database/schema/migrations/manifest.json
+          npx --no-install prettier --write apps/api/src/app.ts apps/api/src/modules/reporting/repository.ts apps/api/src/modules/reporting/routes.ts apps/api/src/modules/reporting/service.ts apps/api/tests/reporting-routes.test.ts apps/web/src/pages/executive-scorecard.tsx apps/web/src/pages/intelligence-page.tsx scripts/web-browser-regression.mjs packages/database/schema/migrations/manifest.json packages/database/model/logical-model.json scripts/bootstrap-synthetic-administrator.mjs scripts/accept-synthetic-administrator.mjs scripts/verify-migration-equivalence.mjs apps/web/src/components/study-groups-panel.tsx apps/web/src/pages/study-group-guardian-page.tsx
       - name: Generate canonical contracts and SDK
         run: |
           npm run build:api
@@ -243,9 +243,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts packages/database/schema/schema.sql packages/database/schema/migrations/manifest.json apps/api/src/app.ts apps/api/src/modules/reporting apps/api/tests/reporting-routes.test.ts apps/web/src/pages/executive-scorecard.tsx apps/web/src/pages/intelligence-page.tsx scripts/web-browser-regression.mjs
+          git add packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts packages/database/schema/schema.sql packages/database/schema/migrations/manifest.json apps/api/src/app.ts apps/api/src/modules/reporting apps/api/tests/reporting-routes.test.ts apps/web/src/pages/executive-scorecard.tsx apps/web/src/pages/intelligence-page.tsx scripts/web-browser-regression.mjs packages/database/model/logical-model.json scripts/bootstrap-synthetic-administrator.mjs scripts/accept-synthetic-administrator.mjs scripts/verify-migration-equivalence.mjs apps/web/src/components/study-groups-panel.tsx apps/web/src/pages/study-group-guardian-page.tsx
           if ! git diff --cached --quiet; then
-            git commit -m "Compile reporting runtime migration and synchronize generated artifacts and formatting"
+            git commit -m "Compile reconciled native access migration and canonical schema"
             git push origin HEAD:refs/heads/fix/green-baseline-generation
           fi
       - name: Build regenerated web and SDK
@@ -256,3 +256,5 @@ jobs:
           npm run lint
           npm run typecheck
           npm test
+      - name: Audit production dependency vulnerabilities
+        run: npm audit --omit=dev --audit-level=high

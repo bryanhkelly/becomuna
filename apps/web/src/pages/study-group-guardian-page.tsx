@@ -164,7 +164,7 @@ function GuardianQueue({ classId }: { classId: string }) {
                   ]}
                   submitLabel="Grant permission"
                   onSubmit={async (values) => {
-                    if (!values.reviewed)
+                    if (!values['reviewed'])
                       throw new Error(
                         'Review the approved policy before granting permission.',
                       );
@@ -181,7 +181,7 @@ function GuardianQueue({ classId }: { classId: string }) {
                             ...(item.consentId
                               ? { expectedHead: item.consentId }
                               : {}),
-                            idempotencyKey: formText(values.idempotencyKey),
+                            idempotencyKey: formText(values['idempotencyKey']),
                           },
                         },
                       ),
@@ -203,7 +203,7 @@ function GuardianQueue({ classId }: { classId: string }) {
                   submitLabel="Withdraw permission"
                   submitTone="danger"
                   onSubmit={async (values) => {
-                    if (!values.confirmed || !item.consentId)
+                    if (!values['confirmed'] || !item.consentId)
                       throw new Error(
                         'Confirm withdrawal of the current permission.',
                       );
@@ -218,7 +218,7 @@ function GuardianQueue({ classId }: { classId: string }) {
                             policyVersion: item.policyVersion,
                             decision: 'revoked',
                             expectedHead: item.consentId,
-                            idempotencyKey: formText(values.idempotencyKey),
+                            idempotencyKey: formText(values['idempotencyKey']),
                           },
                         },
                       ),

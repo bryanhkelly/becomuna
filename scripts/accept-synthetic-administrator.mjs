@@ -65,7 +65,7 @@ await db.connect();
 
 try {
   const migration = await db.query(
-    "SELECT 1 FROM becomuna_migration_history WHERE version='0038-native-access'",
+    "SELECT 1 FROM becomuna_migration_history WHERE version='0054-native-access'",
   );
   assert.equal(
     migration.rowCount,
