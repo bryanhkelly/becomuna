@@ -45,7 +45,7 @@ BEGIN
 END $$;
 
 CREATE FUNCTION becomuna_auth.review_attendance_excuse(
- p_session uuid,p_digest text,p_request uuid,p_review uuid,
+ p_session uuid,p_digest text,p_request uuid,p_review uuid,p_operation uuid,
  p_decision text,p_reason text,p_correction uuid
 ) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
@@ -64,7 +64,7 @@ BEGIN
  SELECT * INTO e FROM enrollments WHERE id=a.enrollment_id;
  SELECT * INTO d FROM deployments WHERE id=e.deployment_id;
  v_actor:=becomuna_auth.require_operation_actor(p_session,p_digest,d.operation_id,d.id,NULL,'write_attendance');
- IF request_row.id IS NULL OR request_row.actor_id=v_actor THEN
+ IF request_row.id IS NULL OR request_row.actor_id=v_actor OR d.operation_id IS DISTINCT FROM p_operation THEN
    RAISE EXCEPTION 'excuse review not authorized' USING ERRCODE='insufficient_privilege';
  END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('attendance-excuse-id:'||p_review::text,0));
@@ -144,8 +144,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  ORDER BY x.id LIMIT greatest(1,least(coalesce(p_limit,50),100))
 $$;
 REVOKE ALL ON FUNCTION becomuna_auth.submit_attendance_excuse(uuid,text,uuid,uuid,text),
- becomuna_auth.review_attendance_excuse(uuid,text,uuid,uuid,text,text,uuid),
+ becomuna_auth.review_attendance_excuse(uuid,text,uuid,uuid,uuid,text,text,uuid),
  becomuna_auth.list_attendance_excuse_requests(uuid,uuid,integer,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.submit_attendance_excuse(uuid,text,uuid,uuid,text),
- becomuna_auth.review_attendance_excuse(uuid,text,uuid,uuid,text,text,uuid),
+ becomuna_auth.review_attendance_excuse(uuid,text,uuid,uuid,uuid,text,text,uuid),
  becomuna_auth.list_attendance_excuse_requests(uuid,uuid,integer,uuid) TO becomuna_app;
