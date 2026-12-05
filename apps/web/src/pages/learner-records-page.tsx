@@ -11,7 +11,10 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
-import { currentAttendance, representedRecords } from '../lib/learner-records.js';
+import {
+  currentAttendance,
+  representedRecords,
+} from '../lib/learner-records.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -57,7 +60,11 @@ function AttendanceRecords({
       loading={records.loading ? 'Loading attendance.' : undefined}
       error={records.error instanceof Error ? records.error.message : undefined}
       onRetry={() => void records.refetch()}
-      isEmpty={!records.loading && items.length === 0 && records.data?.complete === true}
+      isEmpty={
+        !records.loading &&
+        items.length === 0 &&
+        records.data?.complete === true
+      }
       empty={<EmptyState title="No current daily attendance records" />}
     >
       {records.data && !records.data.complete ? (
@@ -118,7 +125,11 @@ function TranscriptRecords({
       loading={records.loading ? 'Loading issued transcripts.' : undefined}
       error={records.error instanceof Error ? records.error.message : undefined}
       onRetry={() => void records.refetch()}
-      isEmpty={!records.loading && items.length === 0 && records.data?.complete === true}
+      isEmpty={
+        !records.loading &&
+        items.length === 0 &&
+        records.data?.complete === true
+      }
       empty={<EmptyState title="No issued transcripts returned" />}
     >
       {records.data && !records.data.complete ? (
@@ -131,9 +142,15 @@ function TranscriptRecords({
           <WorkspacePanel
             key={item.id}
             title="Official transcript"
-            description={item.issuedAt ? new Date(item.issuedAt).toLocaleString() : undefined}
+            description={
+              item.issuedAt
+                ? new Date(item.issuedAt).toLocaleString()
+                : undefined
+            }
           >
-            <p>{item.supersedesId ? 'Corrected issuance' : 'Initial issuance'}</p>
+            <p>
+              {item.supersedesId ? 'Corrected issuance' : 'Initial issuance'}
+            </p>
             <details>
               <summary>View issued record</summary>
               <pre className="result-json">

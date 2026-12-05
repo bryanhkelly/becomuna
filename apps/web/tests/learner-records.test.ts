@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { currentAttendance, representedRecords } from '../src/lib/learner-records.js';
+import {
+  currentAttendance,
+  representedRecords,
+} from '../src/lib/learner-records.js';
 
 void test('academic records retain only the selected subject', () => {
   assert.deepEqual(
