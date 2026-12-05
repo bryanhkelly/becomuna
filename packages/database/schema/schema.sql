@@ -34849,306 +34849,131 @@ CREATE TRIGGER study_group_attendance_pin_group BEFORE INSERT OR UPDATE ON publi
 -- Measured calendar range and pagination index.
 CREATE INDEX IF NOT EXISTS ix_calendar_events_calendar_start_id ON public.calendar_events (calendar_id, starts_at, id);
 
--- forward/0038-native-access.sql
--- Native application authentication. Apply through the canonical migration runner.
-CREATE TABLE IF NOT EXISTS public.native_access_credentials (
-  id uuid PRIMARY KEY,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now(),
-  account_id uuid NOT NULL UNIQUE REFERENCES public.accounts(id),
-  email text NOT NULL UNIQUE,
-  credential_hash text NOT NULL,
-  algorithm text NOT NULL DEFAULT 'scrypt',
-  expires_at timestamptz,
-  disabled_at timestamptz,
-  CONSTRAINT native_access_credentials_email CHECK (email = lower(btrim(email)) AND email <> ''),
-  CONSTRAINT native_access_credentials_algorithm CHECK (algorithm = 'scrypt')
-);
-CREATE TABLE IF NOT EXISTS public.native_access_invitations (
-  id uuid PRIMARY KEY,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  account_id uuid NOT NULL REFERENCES public.accounts(id),
-  person_id uuid NOT NULL REFERENCES public.persons(id),
-  organization_id uuid NOT NULL REFERENCES public.organizations(id),
-  email text NOT NULL,
-  token_digest text NOT NULL UNIQUE,
-  expires_at timestamptz NOT NULL,
-  accepted_at timestamptz,
-  revoked_at timestamptz,
-  created_by_person_id uuid NOT NULL REFERENCES public.persons(id),
-  CONSTRAINT native_access_invitations_email CHECK (email = lower(btrim(email)) AND email <> ''),
-  CONSTRAINT native_access_invitations_outcome CHECK (accepted_at IS NULL OR revoked_at IS NULL)
-);
-CREATE TABLE IF NOT EXISTS public.native_login_attempts (
-  id uuid PRIMARY KEY,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  expires_at timestamptz NOT NULL,
-  scope_digest text NOT NULL,
-  CONSTRAINT native_login_attempts_expiry CHECK (expires_at > created_at)
-);
-CREATE INDEX IF NOT EXISTS ix_native_access_credentials_email ON public.native_access_credentials(email);
-CREATE INDEX IF NOT EXISTS ix_native_access_credentials_account_id ON public.native_access_credentials(account_id);
-CREATE INDEX IF NOT EXISTS ix_native_access_invitations_email ON public.native_access_invitations(email);
-CREATE INDEX IF NOT EXISTS ix_native_access_invitations_account_id ON public.native_access_invitations(account_id);
-CREATE INDEX IF NOT EXISTS ix_native_access_invitations_expires_at ON public.native_access_invitations(expires_at);
-CREATE INDEX IF NOT EXISTS ix_native_login_attempts_scope_digest ON public.native_login_attempts(scope_digest);
-CREATE INDEX IF NOT EXISTS ix_native_login_attempts_expires_at ON public.native_login_attempts(expires_at);
+-- forward/0038-db01-candidate-integrity.sql
+-- DB-01 unallocated structural candidate. Integrate with canonical model/compiler.
+-- Existing invalid intervals cause validation failure; no historical backfill.
+ALTER TABLE public.accommodations ADD CONSTRAINT accommodations_positive_validity
+ CHECK (valid_to IS NULL OR valid_to > valid_from);
 
-CREATE OR REPLACE FUNCTION becomuna_auth.claim_native_login_attempt(
-  p_attempt uuid,
-  p_scope text,
-  p_limit integer,
-  p_window integer
-) RETURNS boolean
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
-DECLARE
-  recent_count integer;
-BEGIN
-  IF p_attempt IS NULL OR p_scope IS NULL OR length(p_scope) <> 64
-     OR p_limit < 1 OR p_limit > 100 OR p_window < 1 OR p_window > 3600 THEN
-    RAISE EXCEPTION 'authentication request invalid' USING ERRCODE='check_violation';
-  END IF;
-  PERFORM pg_advisory_xact_lock(hashtextextended(p_scope, 0));
-  DELETE FROM native_login_attempts WHERE expires_at <= clock_timestamp();
-  SELECT count(*)::integer INTO recent_count
-    FROM native_login_attempts
-   WHERE scope_digest = p_scope AND expires_at > clock_timestamp();
-  IF recent_count >= p_limit THEN
-    RETURN false;
-  END IF;
-  INSERT INTO native_login_attempts(id, expires_at, scope_digest)
-  VALUES (p_attempt, clock_timestamp() + make_interval(secs => p_window), p_scope);
-  RETURN true;
-END $$;
+-- Unallocated candidate; existing nullability and stricter constraints retained.
+ALTER TABLE public.spaces ADD CONSTRAINT spaces_capacity_minimum CHECK (capacity >= 0);
+ALTER TABLE public.course_units ADD CONSTRAINT course_units_position_minimum CHECK (position >= 1);
+ALTER TABLE public.lessons ADD CONSTRAINT lessons_position_minimum CHECK (position >= 1);
+ALTER TABLE public.activities ADD CONSTRAINT activities_position_minimum CHECK (position >= 1);
+ALTER TABLE public.offering_courses ADD CONSTRAINT offering_courses_position_minimum CHECK (position >= 1);
+ALTER TABLE public.activity_assets ADD CONSTRAINT activity_assets_position_minimum CHECK (position >= 1);
+ALTER TABLE public.classes ADD CONSTRAINT classes_capacity_minimum CHECK (capacity >= 0);
+ALTER TABLE public.session_activities ADD CONSTRAINT session_activities_position_minimum CHECK (position >= 1);
+ALTER TABLE public.submissions ADD CONSTRAINT submissions_attempt_no_minimum CHECK (attempt_no >= 1);
+ALTER TABLE public.assessment_version_items ADD CONSTRAINT assessment_version_items_position_minimum CHECK (position >= 1);
+ALTER TABLE public.rubric_criteria ADD CONSTRAINT rubric_criteria_position_minimum CHECK (position >= 1);
+ALTER TABLE public.gradebook_items ADD CONSTRAINT gradebook_items_max_points_minimum CHECK (max_points >= 0);
+ALTER TABLE public.gradebook_items ADD CONSTRAINT gradebook_items_weight_minimum CHECK (weight >= 0);
+ALTER TABLE public.evaluation_revisions ADD CONSTRAINT evaluation_revisions_points_minimum CHECK (points >= 0);
+ALTER TABLE public.registration_windows ADD CONSTRAINT registration_windows_capacity_minimum CHECK (capacity >= 0);
+ALTER TABLE public.curriculum_pack_courses ADD CONSTRAINT curriculum_pack_courses_position_minimum CHECK (position >= 1);
 
-CREATE OR REPLACE FUNCTION becomuna_auth.release_native_login_attempt(p_attempt uuid)
-RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
-BEGIN
-  DELETE FROM native_login_attempts WHERE id = p_attempt;
-END $$;
+-- Unallocated DB-01 candidate; existing violations require explicit correction.
+ALTER TABLE public.credential_outcome_evidence ADD CONSTRAINT credential_outcome_evidence_issuance_outcome_key UNIQUE (issuance_id,outcome_id);
+ALTER TABLE public.credential_issuances ADD CONSTRAINT credential_issuances_revocation_order CHECK (revoked_at IS NULL OR revoked_at>=issued_at);
 
-CREATE OR REPLACE FUNCTION becomuna_auth.open_native_session(
-  p_issuer text,
-  p_subject text,
-  p_token_digest text,
-  p_expires_at timestamptz,
-  p_session uuid,
-  p_context uuid
-) RETURNS TABLE (
-  session_id uuid,
-  account_id uuid,
-  person_id uuid,
-  given_name text,
-  family_name text,
-  grant_id uuid,
-  expires_at timestamptz
-)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
-BEGIN
-  RETURN QUERY
-  SELECT * FROM becomuna_auth.open_oidc_session(
-    p_issuer, p_subject, p_token_digest, p_expires_at, p_session, p_context
-  );
-  UPDATE auth_sessions
-     SET authentication_method = 'password'
-   WHERE id = p_session;
-END $$;
+-- Unallocated candidate; enrollment and actual session chronology require command compatibility review.
+ALTER TABLE public.deployments ADD CONSTRAINT deployments_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
+ALTER TABLE public.classes ADD CONSTRAINT classes_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
+ALTER TABLE public.availability_windows ADD CONSTRAINT availability_windows_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
+ALTER TABLE public.resource_reservations ADD CONSTRAINT resource_reservations_positive_duration CHECK (ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at);
+ALTER TABLE public.physical_presence ADD CONSTRAINT physical_presence_positive_duration CHECK (departed_at IS NULL OR arrived_at IS NULL OR departed_at > arrived_at);
 
-CREATE OR REPLACE FUNCTION becomuna_auth.find_native_access_credential(p_email text)
-RETURNS TABLE (
-  account_id uuid,
-  credential_hash text,
-  expires_at timestamptz,
-  disabled_at timestamptz,
-  account_status text
-)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
-DECLARE
-  normalized text;
-BEGIN
-  normalized := lower(btrim(p_email));
-  IF normalized = '' OR length(normalized) > 320 THEN
-    RETURN;
-  END IF;
-  RETURN QUERY
-  SELECT c.account_id, c.credential_hash, c.expires_at, c.disabled_at, a.status
-    FROM native_access_credentials c
-    JOIN accounts a ON a.id = c.account_id
-   WHERE c.email = normalized;
-END $$;
+-- Unallocated candidate. Does not alter award caps, currency, or compensation lifecycle.
+ALTER TABLE public.funding_applications ADD CONSTRAINT funding_applications_amount_nonnegative CHECK (amount >= 0);
+ALTER TABLE public.funding_budget_lines ADD CONSTRAINT funding_budget_lines_limit_amount_nonnegative CHECK (limit_amount >= 0);
+ALTER TABLE public.professional_compensation_terms ADD CONSTRAINT professional_compensation_terms_rate_nonnegative CHECK (rate >= 0);
 
-CREATE OR REPLACE FUNCTION becomuna_auth.issue_native_access_invitation(
-  p_session uuid,
-  p_digest text,
-  p_invitation uuid,
-  p_organization uuid,
-  p_person uuid,
-  p_email text,
-  p_token_digest text,
-  p_expires_at timestamptz
-) RETURNS TABLE (
-  invitation_id uuid,
-  account_id uuid,
-  person_id uuid,
-  email text,
-  expires_at timestamptz
-)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
-DECLARE
-  actor_id uuid;
-  target_account accounts%ROWTYPE;
-  existing native_access_invitations%ROWTYPE;
-  normalized text;
-BEGIN
-  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
-  normalized := lower(btrim(p_email));
-  IF p_invitation IS NULL OR p_organization IS NULL OR p_person IS NULL
-     OR normalized = '' OR length(normalized) > 320
-     OR p_token_digest IS NULL OR length(p_token_digest) <> 64
-     OR p_expires_at <= clock_timestamp() OR p_expires_at > clock_timestamp() + interval '30 days' THEN
-    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='check_violation';
-  END IF;
-  SELECT a.* INTO target_account
-    FROM accounts a
-    JOIN account_person_grants g ON g.account_id = a.id
-   WHERE g.person_id = p_person AND g.grant_kind = 'self' AND g.revoked_at IS NULL
-   ORDER BY g.valid_from DESC
-   LIMIT 1
-   FOR UPDATE OF a;
-  IF target_account.id IS NULL THEN
-    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM role_assignments ra
-    WHERE ra.person_id = p_person
-      AND ra.revoked_at IS NULL
-      AND (ra.valid_from <= now() OR ra.valid_from = 'infinity'::timestamptz)
-      AND (ra.valid_to IS NULL OR ra.valid_to > now())
-      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
-      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
-  ) THEN
-    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM person_contacts c
-    WHERE c.person_id = p_person AND c.kind = 'email' AND lower(btrim(c.value)) = normalized
-  ) THEN
-    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
-  END IF;
-  SELECT * INTO existing FROM native_access_invitations WHERE id = p_invitation FOR UPDATE;
-  IF FOUND THEN
-    IF existing.account_id IS DISTINCT FROM target_account.id
-       OR existing.organization_id IS DISTINCT FROM p_organization
-       OR existing.person_id IS DISTINCT FROM p_person
-       OR existing.email IS DISTINCT FROM normalized
-       OR existing.token_digest IS DISTINCT FROM p_token_digest
-       OR existing.expires_at IS DISTINCT FROM p_expires_at
-       OR existing.accepted_at IS NOT NULL OR existing.revoked_at IS NOT NULL THEN
-      RAISE EXCEPTION 'invitation conflict' USING ERRCODE='unique_violation';
-    END IF;
-    invitation_id := existing.id;
-    account_id := existing.account_id;
-    person_id := existing.person_id;
-    email := existing.email;
-    expires_at := existing.expires_at;
-    RETURN NEXT;
-    RETURN;
-  END IF;
-  IF EXISTS (SELECT 1 FROM native_access_credentials WHERE native_access_credentials.account_id = target_account.id) THEN
-    RAISE EXCEPTION 'account already has native access' USING ERRCODE='check_violation';
-  END IF;
-  UPDATE native_access_invitations SET revoked_at = clock_timestamp()
-   WHERE native_access_invitations.account_id = target_account.id
-     AND accepted_at IS NULL AND revoked_at IS NULL;
-  INSERT INTO native_access_invitations(
-    id, account_id, person_id, organization_id, email, token_digest,
-    expires_at, created_by_person_id
-  ) VALUES (
-    p_invitation, target_account.id, p_person, p_organization, normalized,
-    p_token_digest, p_expires_at, actor_id
-  );
-  invitation_id := p_invitation;
-  account_id := target_account.id;
-  person_id := p_person;
-  email := normalized;
-  expires_at := p_expires_at;
-  RETURN NEXT;
-END $$;
+-- Unallocated candidate; retain stricter existing positive checks and extra-credit semantics.
+ALTER TABLE public.item_versions ADD CONSTRAINT item_versions_max_points_nonnegative CHECK (max_points >= 0);
+ALTER TABLE public.assessment_item_scores ADD CONSTRAINT assessment_item_scores_points_nonnegative CHECK (points >= 0);
+ALTER TABLE public.assessment_results ADD CONSTRAINT assessment_results_max_points_nonnegative CHECK (max_points >= 0);
+ALTER TABLE public.assessment_results ADD CONSTRAINT assessment_results_points_nonnegative CHECK (points >= 0);
+ALTER TABLE public.rubric_criteria ADD CONSTRAINT rubric_criteria_max_points_nonnegative CHECK (max_points >= 0);
+ALTER TABLE public.rubric_scores ADD CONSTRAINT rubric_scores_points_nonnegative CHECK (points >= 0);
+ALTER TABLE public.credit_awards ADD CONSTRAINT credit_awards_credits_nonnegative CHECK (credits >= 0);
+ALTER TABLE public.conference_slots ADD CONSTRAINT conference_slots_capacity_nonnegative CHECK (capacity >= 0);
+ALTER TABLE public.partner_payables ADD CONSTRAINT partner_payables_amount_nonnegative CHECK (amount >= 0);
+ALTER TABLE public.funding_allocations ADD CONSTRAINT funding_allocations_amount_nonnegative CHECK (amount >= 0);
 
-CREATE OR REPLACE FUNCTION becomuna_auth.accept_native_access_invitation(
-  p_email text,
-  p_token_digest text,
-  p_credential uuid,
-  p_identity uuid,
-  p_credential_hash text
-) RETURNS TABLE (
-  account_id uuid,
-  person_id uuid,
-  issuer text,
-  subject text
-)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
-DECLARE
-  invitation_row native_access_invitations%ROWTYPE;
-  account_row accounts%ROWTYPE;
-  normalized text;
-BEGIN
-  normalized := lower(btrim(p_email));
-  IF normalized = '' OR length(normalized) > 320
-     OR p_token_digest IS NULL OR length(p_token_digest) <> 64
-     OR p_credential IS NULL OR p_identity IS NULL
-     OR p_credential_hash IS NULL OR length(p_credential_hash) > 512 THEN
-    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='check_violation';
-  END IF;
-  SELECT i.* INTO invitation_row
-    FROM native_access_invitations i
-   WHERE i.email = normalized AND i.token_digest = p_token_digest
-     AND i.accepted_at IS NULL AND i.revoked_at IS NULL
-   FOR UPDATE;
-  IF NOT FOUND OR invitation_row.expires_at <= clock_timestamp() THEN
-    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='insufficient_privilege';
-  END IF;
-  SELECT * INTO account_row FROM accounts WHERE id = invitation_row.account_id FOR UPDATE;
-  IF account_row.status IS DISTINCT FROM 'pending' THEN
-    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='insufficient_privilege';
-  END IF;
-  IF EXISTS (SELECT 1 FROM native_access_credentials c WHERE c.email = normalized OR c.account_id = account_row.id) THEN
-    RAISE EXCEPTION 'invitation conflict' USING ERRCODE='unique_violation';
-  END IF;
-  INSERT INTO native_access_credentials(
-    id, account_id, email, credential_hash, expires_at
-  ) VALUES (
-    p_credential, account_row.id, normalized, p_credential_hash, clock_timestamp() + interval '365 days'
-  );
-  INSERT INTO auth_identities(id, account_id, issuer, subject)
-  VALUES (p_identity, account_row.id, 'urn:becomuna:native', normalized);
-  UPDATE native_access_invitations SET accepted_at = clock_timestamp() WHERE id = invitation_row.id;
-  UPDATE accounts SET status = 'active' WHERE id = account_row.id;
-  UPDATE person_contacts SET verified_at = clock_timestamp()
-   WHERE person_contacts.person_id = invitation_row.person_id
-     AND person_contacts.kind = 'email'
-     AND lower(btrim(person_contacts.value)) = normalized
-     AND person_contacts.verified_at IS NULL;
-  account_id := account_row.id;
-  person_id := invitation_row.person_id;
-  issuer := 'urn:becomuna:native';
-  subject := normalized;
-  RETURN NEXT;
-END $$;
+-- Unallocated candidate implementing canonical model revision >= 1 invariants.
+ALTER TABLE public.deployment_blueprint_versions ADD CONSTRAINT deployment_blueprint_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.credential_versions ADD CONSTRAINT credential_versions_positive_revision CHECK (revision >= 1);
 
-REVOKE ALL ON TABLE public.native_access_credentials, public.native_access_invitations, public.native_login_attempts FROM PUBLIC, becomuna_app;
-REVOKE ALL ON FUNCTION becomuna_auth.claim_native_login_attempt(uuid, text, integer, integer) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.release_native_login_attempt(uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.open_native_session(text, text, text, timestamptz, uuid, uuid) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.find_native_access_credential(text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, text, text, timestamptz) FROM PUBLIC;
-REVOKE ALL ON FUNCTION becomuna_auth.accept_native_access_invitation(text, text, uuid, uuid, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION becomuna_auth.claim_native_login_attempt(uuid, text, integer, integer) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.release_native_login_attempt(uuid) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.open_native_session(text, text, text, timestamptz, uuid, uuid) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.find_native_access_credential(text) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, text, text, timestamptz) TO becomuna_app;
-GRANT EXECUTE ON FUNCTION becomuna_auth.accept_native_access_invitation(text, text, uuid, uuid, text) TO becomuna_app;
+-- Unallocated DB-01 candidate; coordinate with JOINT-03 support owner.
+ALTER TABLE public.support_plans ADD CONSTRAINT support_plans_id_person_operation_key UNIQUE (id,person_id,operation_id);
+ALTER TABLE public.support_referrals ADD CONSTRAINT support_referrals_plan_subject_operation FOREIGN KEY (plan_id,person_id,operation_id) REFERENCES public.support_plans(id,person_id,operation_id);
+
+-- Unallocated candidate; reporting_grants reserved for WS-09A reconciliation.
+-- Preserve null bounds and reject invalid existing intervals without rewriting history.
+ALTER TABLE public.household_memberships ADD CONSTRAINT household_memberships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.person_relationships ADD CONSTRAINT person_relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.site_organizations ADD CONSTRAINT site_organizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.operation_sites ADD CONSTRAINT operation_sites_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.operation_authorities ADD CONSTRAINT operation_authorities_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.relationships ADD CONSTRAINT relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.role_assignments ADD CONSTRAINT role_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.authority_grants ADD CONSTRAINT authority_grants_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.content_licenses ADD CONSTRAINT content_licenses_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.course_adoptions ADD CONSTRAINT course_adoptions_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.presentation_approvals ADD CONSTRAINT presentation_approvals_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.distribution_agreements ADD CONSTRAINT distribution_agreements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.class_curriculum_adoptions ADD CONSTRAINT class_curriculum_adoptions_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.class_staff_assignments ADD CONSTRAINT class_staff_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.class_grading_policies ADD CONSTRAINT class_grading_policies_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.academic_placements ADD CONSTRAINT academic_placements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.professional_qualifications ADD CONSTRAINT professional_qualifications_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.staff_assignments ADD CONSTRAINT staff_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.pickup_authorizations ADD CONSTRAINT pickup_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.custody_holds ADD CONSTRAINT custody_holds_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.medication_authorizations ADD CONSTRAINT medication_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.media_releases ADD CONSTRAINT media_releases_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.operating_authorizations ADD CONSTRAINT operating_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.revenue_share_agreements ADD CONSTRAINT revenue_share_agreements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.funding_awards ADD CONSTRAINT funding_awards_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.geographic_relationships ADD CONSTRAINT geographic_relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.attribution_rules ADD CONSTRAINT attribution_rules_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+
+-- Unallocated candidate. Existing model explicitly requires revision >= 1 for each listed table.
+-- Reporting metric_versions excluded pending WS-09A owner reconciliation.
+ALTER TABLE public.relationship_agreements ADD CONSTRAINT relationship_agreements_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.program_versions ADD CONSTRAINT program_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.offering_versions ADD CONSTRAINT offering_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.course_versions ADD CONSTRAINT course_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.competency_versions ADD CONSTRAINT competency_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.assignment_revisions ADD CONSTRAINT assignment_revisions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.submission_revisions ADD CONSTRAINT submission_revisions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.item_versions ADD CONSTRAINT item_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.assessment_versions ADD CONSTRAINT assessment_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.assessment_responses ADD CONSTRAINT assessment_responses_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.assessment_item_scores ADD CONSTRAINT assessment_item_scores_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.assessment_results ADD CONSTRAINT assessment_results_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.grading_scale_versions ADD CONSTRAINT grading_scale_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.grading_policy_versions ADD CONSTRAINT grading_policy_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.rubric_versions ADD CONSTRAINT rubric_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.evaluation_revisions ADD CONSTRAINT evaluation_revisions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.graduation_requirements ADD CONSTRAINT graduation_requirements_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.brand_versions ADD CONSTRAINT brand_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.website_template_versions ADD CONSTRAINT website_template_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.website_revisions ADD CONSTRAINT website_revisions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.requirement_versions ADD CONSTRAINT requirement_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.revenue_share_agreements ADD CONSTRAINT revenue_share_agreements_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.attribution_rules ADD CONSTRAINT attribution_rules_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.document_versions ADD CONSTRAINT document_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.instructional_track_versions ADD CONSTRAINT instructional_track_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.curriculum_pack_versions ADD CONSTRAINT curriculum_pack_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.curriculum_supplement_revisions ADD CONSTRAINT curriculum_supplement_revisions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.academic_framework_versions ADD CONSTRAINT academic_framework_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.survey_versions ADD CONSTRAINT survey_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.qualification_versions ADD CONSTRAINT qualification_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.marketing_package_releases ADD CONSTRAINT marketing_package_releases_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.funding_budget_versions ADD CONSTRAINT funding_budget_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.website_form_versions ADD CONSTRAINT website_form_versions_positive_revision CHECK (revision >= 1);
+ALTER TABLE public.completion_policy_versions ADD CONSTRAINT completion_policy_versions_positive_revision CHECK (revision >= 1);
 
 COMMIT;
