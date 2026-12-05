@@ -12,6 +12,7 @@ import {
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -386,7 +387,11 @@ export function InstitutionalPeoplePage() {
                         | 'learner'
                         | 'guardian'
                         | 'partner_administrator'
-                        | 'organization_administrator',
+                        | 'organization_administrator'
+                        | 'credential_author'
+                        | 'credential_approver'
+                        | 'credential_issuer'
+                        | 'credential_revoker',
                       scopeKind: formText(values['scopeKind']) as
                         | 'organization'
                         | 'operation'
@@ -403,6 +408,7 @@ export function InstitutionalPeoplePage() {
               }}
             />
           </WorkspacePanel>
+          <CredentialGrantAdministration organizationId={organizationId} />
           <WorkspacePanel title="Accept role assignment">
             <OperationForm
               fields={[
