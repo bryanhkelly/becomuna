@@ -115,3 +115,25 @@ export function grantOptions(
     [...actorArgs(actor), metricVersionId, after, limit],
   );
 }
+
+export interface ObservationStatusRow {
+  observation_id: string;
+  metric_version_id: string;
+  scope_id: string;
+  period_start: string;
+  period_end_exclusive: string;
+  captured_at: Date;
+  review_id: string | null;
+  review_state: string;
+  disclosure_state: string;
+}
+
+export function observationStatus(sql: Sql, actor: ReportingActor, observationId: string) {
+  return sql.query<ObservationStatusRow>(
+    `SELECT observation_id, metric_version_id, scope_id,
+       period_start::text, period_end_exclusive::text, captured_at,
+       review_id, review_state, disclosure_state
+       FROM becomuna_auth.reporting_observation_status($1,$2,$3,$4)`,
+    [...actorArgs(actor), observationId],
+  );
+}
