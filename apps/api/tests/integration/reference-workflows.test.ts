@@ -474,7 +474,9 @@ void test(
           { headers, params: { path: { threadId: thread.threadId } } },
         );
         assert.equal(history.response.status, 200);
-        assert.ok(history.data?.items.some((item) => item.messageId === postId));
+        assert.ok(
+          history.data?.items.some((item) => item.messageId === postId),
+        );
         const moderation = {
           headers,
           params: { path: { classId, groupId, postId } },
@@ -581,7 +583,11 @@ void test(
           '/api/v1/classes/{classId}/private-threads',
           request,
         );
-        assert.equal(created.response.status, 200, JSON.stringify(created.error));
+        assert.equal(
+          created.response.status,
+          200,
+          JSON.stringify(created.error),
+        );
         const threadId = created.data?.threadId;
         assert.ok(threadId);
         const replay = await client.POST(
@@ -612,7 +618,10 @@ void test(
         assert.ok(first?.unread);
         const read = await client.POST(
           '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/read',
-          { headers, params: { path: { threadId, messageId: first.messageId } } },
+          {
+            headers,
+            params: { path: { threadId, messageId: first.messageId } },
+          },
         );
         assert.equal(read.response.status, 200);
         const reply = await client.POST(
