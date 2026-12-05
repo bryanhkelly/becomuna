@@ -486,6 +486,11 @@ WHERE extname = 'btree_gist';
             if notnull != (not column["nullable"]):
                 raise SystemExit(f"nullability mismatch {name}.{column['name']}")
             expected_default = column.get("default", "")
+            # PostgreSQL deparses a bare text literal with an explicit ::text
+            # cast. Compare its canonical representation without accepting
+            # different literal values, expressions, types or nullability.
+            if column["type"] == "text" and re.fullmatch(r"'(?:[^']|'')*'", expected_default):
+                expected_default += "::text"
             if default != expected_default:
                 raise SystemExit(f"default mismatch {name}.{column['name']}: {default!r} != {expected_default!r}")
 
