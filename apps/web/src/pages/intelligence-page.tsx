@@ -58,7 +58,9 @@ function ReportCards({ reports }: { reports: readonly ReportDefinition[] }) {
           title={report.title}
           description={report.description}
         >
-          <p>{report.reader ? 'Connected source' : 'Governed service pending'}</p>
+          <p>
+            {report.reader ? 'Connected source' : 'Governed service pending'}
+          </p>
           <Button asChild variant="outline">
             <Link to={`/reports/${report.key}`}>
               {report.reader ? 'Open report' : 'View report definition'}
@@ -94,10 +96,16 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
+  const connected = filtered.filter(
+    (report) =>
+      report.reader &&
+      (priorities[0] === 'personal' || report.domain !== priorities[0]),
+  );
   const level = reportingLevel(session);
   const scope = [
     session.workspace.organizationName,
-    session.workspace.operationName || (operationId ? 'Selected operation' : ''),
+    session.workspace.operationName ||
+      (operationId ? 'Selected operation' : ''),
     session.workspace.siteName,
   ]
     .filter(Boolean)
@@ -107,9 +115,7 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
       <PageHeader
         eyebrow={level}
         title={
-          catalog
-            ? 'My reports'
-            : (selectedDomain?.title ?? 'My intelligence')
+          catalog ? 'My reports' : (selectedDomain?.title ?? 'My intelligence')
         }
         subtitle={scope || 'Current account context'}
       />
@@ -122,9 +128,7 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
           Represented person: {session.context.givenName}{' '}
           {session.context.familyName}
         </p>
-        <p>
-          Roles: {session.workspace.roles.join(', ') || 'Personal account'}
-        </p>
+        <p>Roles: {session.workspace.roles.join(', ') || 'Personal account'}</p>
         <p>
           Change your account or workspace using the existing context switcher.
           Reporting access is always rechecked by the source API.
@@ -175,12 +179,8 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
                 title="Ready to use"
                 description="Reports connected to canonical source reads."
               >
-                {filtered.some((report) => report.reader && (priorities[0] === 'personal' || report.domain !== priorities[0])) ? (
-                  <ReportCards
-                    reports={filtered.filter(
-                      (report) => report.reader && (priorities[0] === 'personal' || report.domain !== priorities[0]),
-                    )}
-                  />
+                {connected.length ? (
+                  <ReportCards reports={connected} />
                 ) : (
                   <EmptyState title="No connected reports for this context yet" />
                 )}
@@ -233,7 +233,8 @@ function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
       const params = { query: { limit: 25, ...(cursor ? { cursor } : {}) } };
       switch (reader) {
         case 'participation': {
-          if (!isPersonalContext(session)) throw new Error('Select your own account.');
+          if (!isPersonalContext(session))
+            throw new Error('Select your own account.');
           const result = unwrap(
             await client.GET('/api/v1/me/participation', { signal, params }),
           );
@@ -248,7 +249,8 @@ function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
           };
         }
         case 'events': {
-          if (!isPersonalContext(session)) throw new Error('Select your own account.');
+          if (!isPersonalContext(session))
+            throw new Error('Select your own account.');
           const result = unwrap(
             await client.GET('/api/v1/me/events', { signal, params }),
           );
@@ -264,7 +266,11 @@ function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
         }
         case 'teaching': {
           const result = unwrap(
-            await client.GET('/api/v1/teaching-classes', { headers, signal, params }),
+            await client.GET('/api/v1/teaching-classes', {
+              headers,
+              signal,
+              params,
+            }),
           );
           return {
             nextCursor: result.nextCursor,
@@ -279,7 +285,11 @@ function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
         }
         case 'facilitation': {
           const result = unwrap(
-            await client.GET('/api/v1/facilitated-sessions', { headers, signal, params }),
+            await client.GET('/api/v1/facilitated-sessions', {
+              headers,
+              signal,
+              params,
+            }),
           );
           return {
             nextCursor: result.nextCursor,
@@ -293,7 +303,8 @@ function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
           };
         }
         case 'dependents': {
-          if (!isPersonalContext(session)) throw new Error('Select your own account.');
+          if (!isPersonalContext(session))
+            throw new Error('Select your own account.');
           const result = unwrap(
             await client.GET('/api/v1/dependents', { headers, signal, params }),
           );
@@ -332,9 +343,10 @@ function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
         loading={query.loading ? 'Loading report evidence.' : false}
         {...(query.error
           ? {
-              error: query.error instanceof Error
-                ? query.error.message
-                : 'Report unavailable.',
+              error:
+                query.error instanceof Error
+                  ? query.error.message
+                  : 'Report unavailable.',
             }
           : {})}
         onRetry={() => void query.refetch()}
@@ -353,16 +365,27 @@ function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
         <Button
           type="button"
           variant="outline"
-          disabled={query.loading || !data?.nextCursor || cursors.includes(data.nextCursor)}
+          disabled={
+            query.loading ||
+            !data?.nextCursor ||
+            cursors.includes(data.nextCursor)
+          }
           onClick={() => {
             if (data?.nextCursor && !cursors.includes(data.nextCursor)) {
-              setCursors((current) => [...current, data.nextCursor ?? undefined]);
+              setCursors((current) => [
+                ...current,
+                data.nextCursor ?? undefined,
+              ]);
             }
           }}
         >
           Next
         </Button>
-        <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => void query.refetch()}
+        >
           Refresh
         </Button>
       </div>
@@ -391,13 +414,20 @@ function ClassProgress({ classId }: { classId: string }) {
   return (
     <WorkspacePanel title="Class learning progress">
       <QueryState
-        loading={progress.loading ? 'Loading verified learning progress.' : undefined}
-        error={progress.error instanceof Error ? progress.error.message : undefined}
+        loading={
+          progress.loading ? 'Loading verified learning progress.' : undefined
+        }
+        error={
+          progress.error instanceof Error ? progress.error.message : undefined
+        }
         onRetry={() => void progress.refetch()}
       >
         {data ? (
           <>
-            <p>Current Class enrollment progress. Read at {timestamp(data.readAt)}.</p>
+            <p>
+              Current Class enrollment progress. Read at{' '}
+              {timestamp(data.readAt)}.
+            </p>
             <div className="dashboard-grid">
               <StatCard
                 label="Completed activities"
@@ -439,7 +469,9 @@ function ProgressReport() {
       <WorkspacePanel title="Select a Class">
         <QueryState
           loading={classes.loading ? 'Loading authorized Classes.' : undefined}
-          error={classes.error instanceof Error ? classes.error.message : undefined}
+          error={
+            classes.error instanceof Error ? classes.error.message : undefined
+          }
           onRetry={() => void classes.refetch()}
           isEmpty={data?.complete === true && data.items.length === 0}
           empty={<EmptyState title="No authorized Classes" />}
@@ -498,7 +530,10 @@ export function StandardReportPage() {
           {report.reader === 'progress' ? (
             <ProgressReport key={scopeKey} />
           ) : report.reader ? (
-            <SourceReport key={`${scopeKey}:${report.key}`} reader={report.reader} />
+            <SourceReport
+              key={`${scopeKey}:${report.key}`}
+              reader={report.reader}
+            />
           ) : (
             <WorkspaceNotice tone="info">
               Governed reporting execution is not yet available. No substitute
