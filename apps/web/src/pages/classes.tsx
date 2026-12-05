@@ -8,7 +8,7 @@ import {
 } from '@becomuna/brentwood';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formText, OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useApiQuery } from '../lib/use-api-query';
 
@@ -215,7 +215,7 @@ export function ClassesPage() {
                       endsAt: formText(values['endsAt'])
                         ? new Date(formText(values['endsAt'])).toISOString()
                         : null,
-                      idempotencyKey: requestId(),
+                      idempotencyKey: String(values['idempotencyKey']),
                     },
                   }),
                 )

@@ -369,7 +369,7 @@ export function ClassDetailPage() {
                           open: Boolean(values['open']),
                           audience: String(values['audience']) as
                             'enrolled' | 'invited' | 'open',
-                          idempotencyKey: requestId(),
+                          idempotencyKey: String(values['idempotencyKey']),
                         },
                       }),
                     )
@@ -692,7 +692,7 @@ export function ClassDetailPage() {
                             consentVersion: String(values['consentVersion']),
                             consentText: String(values['consentText']),
                             consentDigest: String(values['consentDigest']),
-                            idempotencyKey: requestId(),
+                            idempotencyKey: String(values['idempotencyKey']),
                           },
                         },
                       ),
@@ -732,7 +732,7 @@ export function ClassDetailPage() {
                             switchingEnabled: Boolean(
                               values['switchingEnabled'],
                             ),
-                            idempotencyKey: requestId(),
+                            idempotencyKey: String(values['idempotencyKey']),
                           },
                         },
                       ),

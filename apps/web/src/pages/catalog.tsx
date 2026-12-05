@@ -8,7 +8,7 @@ import {
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useApiQuery } from '../lib/use-api-query';
 
@@ -207,7 +207,7 @@ export function CatalogPage() {
                         description: String(values['description']),
                         revision: Number(values['revision']),
                         creditEligible: Boolean(values['creditEligible']),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )

@@ -8,7 +8,7 @@ import {
 } from '@becomuna/brentwood';
 import { Link, useSearchParams } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useApiQuery } from '../lib/use-api-query';
 
@@ -164,7 +164,7 @@ export function DeploymentsPage() {
                         String(values['startsAt']),
                       ).toISOString(),
                       endsAt: new Date(String(values['endsAt'])).toISOString(),
-                      idempotencyKey: requestId(),
+                      idempotencyKey: String(values['idempotencyKey']),
                     },
                   }),
                 )

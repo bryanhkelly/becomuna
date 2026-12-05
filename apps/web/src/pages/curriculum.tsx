@@ -5,7 +5,7 @@ import {
   WorkspaceShell,
 } from '@becomuna/brentwood';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 
 export function CurriculumPage() {
@@ -60,7 +60,7 @@ export function CurriculumPage() {
                     storageKey: String(values['storageKey']),
                     mimeType: String(values['mimeType']),
                     digest: String(values['digest']),
-                    idempotencyKey: requestId(),
+                    idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
               )
@@ -88,7 +88,7 @@ export function CurriculumPage() {
                   body: {
                     operationId: String(values['operationId']),
                     assetId: String(values['assetId']),
-                    idempotencyKey: requestId(),
+                    idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
               )
@@ -141,7 +141,7 @@ export function CurriculumPage() {
                     code: String(values['code']),
                     revision: Number(values['revision']),
                     units,
-                    idempotencyKey: requestId(),
+                    idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
               );
@@ -185,7 +185,7 @@ export function CurriculumPage() {
                     courseVersionId: String(values['courseVersionId']),
                     decision: String(values['decision']) as
                       'approved' | 'rejected',
-                    idempotencyKey: requestId(),
+                    idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
               )
@@ -220,7 +220,7 @@ export function CurriculumPage() {
                   body: {
                     operationId: String(values['operationId']),
                     courseVersionId: String(values['courseVersionId']),
-                    idempotencyKey: requestId(),
+                    idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
               )
@@ -252,7 +252,7 @@ export function CurriculumPage() {
                     headers: apiHeaders(context),
                     body: {
                       courseVersionId: String(values['courseVersionId']),
-                      idempotencyKey: requestId(),
+                      idempotencyKey: String(values['idempotencyKey']),
                     },
                   },
                 ),
@@ -289,7 +289,7 @@ export function CurriculumPage() {
                   body: {
                     courseVersionId: String(values['courseVersionId']),
                     reason: String(values['reason']),
-                    idempotencyKey: requestId(),
+                    idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
               )
@@ -321,7 +321,7 @@ export function CurriculumPage() {
                     classId: String(values['classId']),
                     courseVersionId: String(values['courseVersionId']),
                     title: String(values['title']),
-                    idempotencyKey: requestId(),
+                    idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
               )
