@@ -106,6 +106,19 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.study_group_communication_thread(uuid) FROM PUBLIC,becomuna_app;
 
+-- A new group has a conversation immediately, even before the first post.
+-- No participant snapshot is created; the group owns current membership.
+CREATE FUNCTION becomuna_auth.create_study_group_communication_thread()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_auth.study_group_communication_thread(NEW.id);
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.create_study_group_communication_thread() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER study_group_communication_thread_create
+ AFTER INSERT ON public.study_groups FOR EACH ROW
+ EXECUTE FUNCTION becomuna_auth.create_study_group_communication_thread();
+
 -- Membership remains dynamic in the Study Groups domain. A retained thread
 -- follows its group's lifecycle and display name without a separate workflow.
 CREATE FUNCTION becomuna_auth.sync_study_group_communication_thread()
@@ -127,7 +140,7 @@ CREATE TRIGGER study_group_communication_thread_sync
 DO $backfill$
 DECLARE g record; thread_id uuid;
 BEGIN
- FOR g IN SELECT DISTINCT group_id FROM study_group_posts ORDER BY group_id LOOP
+ FOR g IN SELECT id AS group_id FROM study_groups ORDER BY id LOOP
   thread_id:=becomuna_auth.study_group_communication_thread(g.group_id);
   INSERT INTO communication_messages(id,created_at,thread_id,sender_id,body,sent_at,hidden_at,hidden_by,hidden_reason)
   SELECT p.id,p.created_at,thread_id,p.author_id,p.body,p.created_at,p.hidden_at,p.hidden_by,p.hidden_reason
