@@ -122,19 +122,19 @@ export function ReportCardsPage({ family = false }: { family?: boolean }) {
   );
 }
 
-function CredentialResults({ issuerId }: { issuerId: string }) {
+function CredentialResults({ issuerId, operationId }: { issuerId: string; operationId?: string }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const records = useSdkQuery(
-    `${scopeKey}:credentials:${issuerId}`,
+    `${scopeKey}:credentials:${issuerId}:${operationId ?? ''}`,
     (signal) =>
       iterateCollection<Credential>(
         async (cursor) =>
           unwrap(await client.GET('/api/v1/my-learning/credentials', {
             headers,
             signal,
-            params: { query: { issuerId, limit: 50, ...(cursor ? { cursor } : {}) } },
+            params: { query: { issuerId, ...(operationId ? { operationId } : {}), limit: 50, ...(cursor ? { cursor } : {}) } },
           })),
         { maxPages: 20, signal },
       ),
@@ -150,7 +150,7 @@ function CredentialResults({ issuerId }: { issuerId: string }) {
     try {
       const artifact = unwrap(await client.GET(
         '/api/v1/issuers/{issuerId}/credentials/{issuanceId}/artifact',
-        { headers, params: { path: { issuerId, issuanceId: item.id } } },
+        { headers, params: { path: { issuerId, issuanceId: item.id }, query: operationId ? { operationId } : {} } },
       ));
       if (artifact.issuanceId !== item.id) throw new Error('Credential artifact mismatch.');
       const bytes = Uint8Array.from(atob(artifact.contentBase64), (char) => char.charCodeAt(0));
@@ -209,19 +209,19 @@ function CredentialResults({ issuerId }: { issuerId: string }) {
   );
 }
 
-export function CredentialWalletPage() {
-  const { session, scopeKey } = useSession();
+export function CredentialWalletPage({ family = false }: { family?: boolean }) {
+  const { session, scopeKey, operationId } = useSession();
   const issuerId = session?.workspace.organizationId;
   const self = session && session.actor.personId === session.context.representedPersonId;
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
-      <PageHeader eyebrow="My Learning" title="Certificates and badges" subtitle="Your private issuer-scoped achievement history." />
-      <Link to="/learning">Back to My Learning</Link>
+      <PageHeader eyebrow={family ? "Family" : "My Learning"} title="Certificates and badges" subtitle={family ? "Authorized dependent achievement history." : "Your private issuer-scoped achievement history."} />
+      <Link to={family ? "/family" : "/learning"}>Back to workspace</Link>
       <WorkspaceNotice tone="info">Certificates and badges recognize verified learning outcomes. They do not by themselves award academic credit.</WorkspaceNotice>
-      {!issuerId || !self ? (
-        <WorkspaceNotice tone="info">Select your own learner context and an authorized issuer organization.</WorkspaceNotice>
+      {!issuerId || (family ? self || !operationId : !self) ? (
+        <WorkspaceNotice tone="info">Select an authorized issuer and learner context. Family access also requires explicit credential authority.</WorkspaceNotice>
       ) : (
-        <CredentialResults key={scopeKey} issuerId={issuerId} />
+        <CredentialResults key={scopeKey} issuerId={issuerId} {...(operationId ? { operationId } : {})} />
       )}
     </PageFrame>
   );
