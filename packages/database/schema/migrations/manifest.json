@@ -428,6 +428,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0043-personal-calendar and recorded its artifact checksum",
       "skippedMessage": "skipped 0043-personal-calendar; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0044-classroom-connect-lifecycle",
+      "sql": "0044-classroom-connect-lifecycle.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "cd12054da04aec2a539ad5720bd08770c15b9ff0e35564ee7c77edae70d6a31a",
+      "artifact": "../forward/0044-classroom-connect-lifecycle.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0044-classroom-connect-lifecycle and recorded its artifact checksum",
+      "skippedMessage": "skipped 0044-classroom-connect-lifecycle; recorded checksum matches the forward artifact"
     }
   ]
 }
