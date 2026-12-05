@@ -1,11 +1,11 @@
-import { QRCodePanel, type QRCodeState } from '@becomuna/brentwood';
+import { QRCodePanel } from '@becomuna/brentwood';
 import qrcode from 'qrcode-generator';
-import { useMemo } from 'react';
+import { useMemo, type ComponentProps } from 'react';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
 
 /** Render the join secret locally. No QR service, fetch, or persistent cache. */
 export function ClassroomJoinQr({ code }: { code: string }) {
-  const state = useMemo<QRCodeState>(() => {
+  const state = useMemo<ComponentProps<typeof QRCodePanel>['state']>(() => {
     try {
       const qr = qrcode(0, 'M');
       qr.addData(classroomJoinUrl(window.location.origin, code), 'Byte');
