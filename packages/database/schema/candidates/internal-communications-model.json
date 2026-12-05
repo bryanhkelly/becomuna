@@ -79,6 +79,12 @@
           "type": "uuid",
           "nullable": true,
           "references": "guardian_authorities.id"
+        },
+        {
+          "name": "session_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_delivery_runs.id"
         }
       ],
       "constraints": [],
@@ -91,6 +97,9 @@
       "unique": [
         [
           "study_group_id"
+        ],
+        [
+          "session_run_id"
         ]
       ],
       "structured_constraints": [
@@ -118,6 +127,11 @@
           "name": "communication_thread_guardian_context",
           "kind": "check",
           "expression": "guardian_authority_id IS NULL OR thread_kind='private'"
+        },
+        {
+          "name": "communication_thread_session_context",
+          "kind": "check",
+          "expression": "(thread_kind='session_chat')=(session_run_id IS NOT NULL)"
         }
       ]
     },
