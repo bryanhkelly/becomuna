@@ -507,6 +507,30 @@ void test(
       assert.equal(becomunaError(stale.error)?.code, 'conflict_revision');
 
       await signIn('learner-a');
+      const learnerClassroom = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(learnerClassroom.response.status, 200);
+      assert.equal(learnerClassroom.data?.role, 'learner');
+      assert.equal(learnerClassroom.data?.participantId, participantId);
+      assert.equal(learnerClassroom.data?.openConnectionCount, null);
+      assert.equal(learnerClassroom.data?.activities.length, 0);
+      const deniedPersonalPairing = await client.POST(
+        '/api/v1/class-runs/{runId}/personal-device-connections',
+        {
+          params: { path: { runId } },
+          body: {
+            participantId,
+            connectionId: 'f3000000-0000-4000-8000-000000000040',
+            clientId: 'f3000000-0000-4000-8000-000000000041',
+            siteId: IDS.site,
+            category: 'tablet',
+            pairingToken: token,
+          },
+        },
+      );
+      assert.equal(deniedPersonalPairing.response.status, 422);
       const responseBody = {
         participantId,
         responseId: 'f3000000-0000-4000-8000-000000000015',
@@ -543,6 +567,11 @@ void test(
       );
       assert.equal(changedResponse.response.status, 409);
       await signIn('outsider');
+      const unauthorizedClassroom = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(unauthorizedClassroom.response.status, 404);
       const unauthorizedResponse = await client.POST(
         '/api/v1/activity-releases/{releaseId}/responses',
         { params: { path: { releaseId } }, body: responseBody },
@@ -562,6 +591,20 @@ void test(
         },
       );
       assert.ok(pairing);
+      const connectedClassroom = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(connectedClassroom.response.status, 200);
+      assert.equal(
+        connectedClassroom.data?.connectionId,
+        'f3000000-0000-4000-8000-000000000017',
+      );
+      assert.equal(
+        connectedClassroom.data?.activities[0]?.responseId,
+        responseBody.responseId,
+      );
+      assert.equal(connectedClassroom.data?.activities[0]?.responseCount, null);
       assert.equal(
         psql(
           DATABASE,
@@ -579,6 +622,49 @@ void test(
       assert.equal(selfPaced.response.status, 200);
       assert.deepEqual(selfPaced.data?.items, []);
 
+      await signIn('staff-a', true);
+      const facilitatorClassroom = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(facilitatorClassroom.response.status, 200);
+      assert.equal(facilitatorClassroom.data?.role, 'facilitator');
+      assert.equal(facilitatorClassroom.data?.openConnectionCount, 1);
+      assert.equal(facilitatorClassroom.data?.activities[0]?.responseCount, 1);
+      assert.equal(facilitatorClassroom.data?.activities[0]?.responseId, null);
+      const closeBody = {
+        eventId: 'f3000000-0000-4000-8000-000000000042',
+        requestId: 'f3000000-0000-4000-8000-000000000043',
+      };
+      const close = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/close',
+        { params: { path: { releaseId } }, body: closeBody },
+      );
+      assert.equal(close.response.status, 200);
+      const closeReplay = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/close',
+        { params: { path: { releaseId } }, body: closeBody },
+      );
+      assert.equal(closeReplay.response.status, 200);
+      assert.deepEqual(closeReplay.data, close.data);
+      await signIn('learner-a');
+      const afterClose = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        {
+          params: { path: { releaseId } },
+          body: {
+            ...responseBody,
+            responseId: 'f3000000-0000-4000-8000-000000000044',
+            submissionId: 'f3000000-0000-4000-8000-000000000045',
+          },
+        },
+      );
+      assert.ok(afterClose.response.status >= 400);
+      const closedClassroom = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.ok(closedClassroom.data?.activities[0]?.closedAt);
       await signIn('staff-a', true);
       assert.equal(
         (
