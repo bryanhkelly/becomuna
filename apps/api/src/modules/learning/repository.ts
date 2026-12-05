@@ -1356,3 +1356,32 @@ export function revokeDeploymentAward(
     [command.sessionId, command.digest, deploymentId, issuanceId, reason],
   );
 }
+
+export interface LearnerCredentialGrantRow extends QueryResultRow {
+  grant_id: string;
+  learner_id: string;
+  learner_name: string;
+  grantee_id: string;
+  grantee_name: string;
+  class_id: string;
+  class_title: string;
+  permission: 'issue_learning_credential' | 'revoke_learning_credential';
+  role_assignment_id: string;
+  evidence_version_id: string;
+  valid_from: Date;
+  valid_to: Date;
+  revoked_at: Date | null;
+  state: 'active' | 'pending' | 'expired' | 'revoked' | 'inactive';
+}
+
+export function listLearnerCredentialGrants(
+  sql: Sql,
+  scope: GrantScope,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<LearnerCredentialGrantRow>(
+    'SELECT * FROM becomuna_auth.list_learner_credential_grants($1,$2,$3,$4,$5,$6)',
+    [scope.sessionId, scope.digest, scope.organizationId, scope.operationId, limit, after],
+  );
+}
