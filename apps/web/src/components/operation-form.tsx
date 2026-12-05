@@ -20,6 +20,12 @@ export interface OperationField {
   options?: readonly { value: string; label: string }[];
   placeholder?: string;
   initialValue?: string | number | boolean;
+  renderControl?: (props: {
+    id: string;
+    value: unknown;
+    onChange: (value: unknown) => void;
+    disabled: boolean;
+  }) => ReactNode;
 }
 
 export function formText(value: unknown): string {
@@ -106,7 +112,14 @@ export function OperationForm({
               {...(field.description ? { description: field.description } : {})}
               {...(field.required ? { required: true } : {})}
             >
-              {field.type === 'textarea' ? (
+              {field.renderControl ? (
+                field.renderControl({
+                  id: controlId,
+                  value,
+                  onChange: (next) => update(field.name, next),
+                  disabled: pending,
+                })
+              ) : field.type === 'textarea' ? (
                 <Textarea
                   id={controlId}
                   required={field.required}

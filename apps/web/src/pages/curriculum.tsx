@@ -5,6 +5,7 @@ import {
   WorkspaceShell,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { CurriculumStructureEditor } from '../components/curriculum-structure-editor.js';
 import { parseCurriculumUnits } from '../lib/curriculum-input.js';
 import { OperationForm } from '../components/operation-form';
 import { apiHeaders, createApi, unwrap } from '../lib/api';
@@ -134,9 +135,16 @@ export function CurriculumPage() {
               },
               {
                 name: 'units',
-                label: 'Units JSON',
+                label: 'Curriculum structure',
                 required: true,
-                type: 'textarea',
+                renderControl: ({ id, value, onChange, disabled }) => (
+                  <CurriculumStructureEditor
+                    id={id}
+                    value={String(value)}
+                    onChange={onChange}
+                    disabled={disabled}
+                  />
+                ),
                 initialValue: JSON.stringify(
                   [
                     {
@@ -155,7 +163,7 @@ export function CurriculumPage() {
                   2,
                 ),
                 description:
-                  'Each unit contains lessons, each lesson contains activities. An activity may reference an authorized asset ID.',
+                  'Build units, lessons and activities. Optional asset references must have authorized content rights.',
               },
             ]}
             submitLabel="Create draft"
