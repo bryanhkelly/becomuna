@@ -3,7 +3,10 @@ import test from 'node:test';
 import { normalizePublicHostname } from '../src/lib/public-website.js';
 
 void test('public website hostnames are normalized without changing authority', () => {
-  assert.equal(normalizePublicHostname(' School.Example.org '), 'school.example.org');
+  assert.equal(
+    normalizePublicHostname(' School.Example.org '),
+    'school.example.org',
+  );
 });
 
 void test('public website lookup rejects URL syntax and malformed hostnames', () => {

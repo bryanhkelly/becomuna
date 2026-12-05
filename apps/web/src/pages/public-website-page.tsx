@@ -1,9 +1,5 @@
 import { createBecomunaClient } from '@becomuna/sdk';
-import {
-  EmptyState,
-  PageFrame,
-  QueryState,
-} from '@becomuna/brentwood';
+import { EmptyState, PageFrame, QueryState } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { WebsiteContent } from '../components/website-content.js';
@@ -43,7 +39,9 @@ function PublicWebsite({ hostname }: { hostname: string }) {
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <QueryState
         loading={website.loading ? 'Loading published website.' : undefined}
-        error={website.error ? 'This published website is unavailable.' : undefined}
+        error={
+          website.error ? 'This published website is unavailable.' : undefined
+        }
         onRetry={() => void website.refetch()}
         isEmpty={!website.loading && !website.data}
         empty={<EmptyState title="Website unavailable" kind="records" />}

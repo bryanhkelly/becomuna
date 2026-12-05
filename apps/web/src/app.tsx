@@ -630,7 +630,10 @@ export function App() {
   if (matchPath('/public/websites/:hostname', location.pathname)) {
     return (
       <Routes>
-        <Route path="/public/websites/:hostname" element={<PublicWebsitePage />} />
+        <Route
+          path="/public/websites/:hostname"
+          element={<PublicWebsitePage />}
+        />
       </Routes>
     );
   }
