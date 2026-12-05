@@ -506,3 +506,24 @@ export function attendanceRecordingRoster(
     [operationId, date, limit, after],
   );
 }
+
+export interface PersonalAttendanceRow extends AttendanceRow {
+  operation_id: string;
+  operation_name: string;
+}
+
+export function personalAttendance(
+  sql: Sql,
+  subjectId: string,
+  operationId: string | null,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<PersonalAttendanceRow>(
+    `SELECT attendance_id AS id, enrollment_id, learner_id, operation_id,
+            operation_name, attendance_date::text, state, recorded_by,
+            is_current, supersedes_id
+     FROM becomuna_auth.personal_daily_attendance($1,$2,$3,$4)`,
+    [subjectId, operationId, limit, after],
+  );
+}
