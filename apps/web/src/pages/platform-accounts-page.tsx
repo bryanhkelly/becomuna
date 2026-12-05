@@ -16,7 +16,10 @@ export function PlatformAccountsPage() {
   if (!session?.workspace.capabilities.includes('administer_accounts')) {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
-        <EmptyState title="Platform administration unavailable" kind="records" />
+        <EmptyState
+          title="Platform administration unavailable"
+          kind="records"
+        />
       </PageFrame>
     );
   }
@@ -71,13 +74,18 @@ function PlatformAccountCommands() {
               throw new Error('Select a valid account status.');
             }
             if (personId === session?.actor.personId && status === 'disabled') {
-              throw new Error('Use another platform administrator to disable your account.');
+              throw new Error(
+                'Use another platform administrator to disable your account.',
+              );
             }
             return unwrap(
-              await client.POST('/api/v1/account-administration/{personId}/status', {
-                params: { path: { personId } },
-                body: { status },
-              }),
+              await client.POST(
+                '/api/v1/account-administration/{personId}/status',
+                {
+                  params: { path: { personId } },
+                  body: { status },
+                },
+              ),
             );
           }}
         />

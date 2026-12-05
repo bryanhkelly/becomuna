@@ -309,7 +309,8 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   const canManageOrganizations = session.workspace.capabilities.includes(
     'manage_organization',
   );
-  const canReadFinance = session.workspace.capabilities.includes('read_finance');
+  const canReadFinance =
+    session.workspace.capabilities.includes('read_finance');
   const canAdministerAccounts =
     session.workspace.capabilities.includes('administer_accounts');
   const canLearn = session.workspace.capabilities.includes('read_learner');

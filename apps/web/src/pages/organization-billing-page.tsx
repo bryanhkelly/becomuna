@@ -69,9 +69,7 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
         <QueryState
           loading={invoices.loading ? 'Loading invoices.' : undefined}
           error={
-            invoices.error instanceof Error
-              ? invoices.error.message
-              : undefined
+            invoices.error instanceof Error ? invoices.error.message : undefined
           }
           onRetry={() => void invoices.refetch()}
           isEmpty={!invoices.loading && invoices.data?.items.length === 0}
@@ -178,7 +176,9 @@ function InvoiceDetail({
       </Link>
       <QueryState
         loading={invoice.loading ? 'Loading invoice.' : undefined}
-        error={invoice.error instanceof Error ? invoice.error.message : undefined}
+        error={
+          invoice.error instanceof Error ? invoice.error.message : undefined
+        }
         onRetry={() => void invoice.refetch()}
       >
         {record ? (
@@ -186,9 +186,15 @@ function InvoiceDetail({
             <WorkspacePanel title={record.issuerName}>
               <p>State: {record.state}</p>
               <p>Invoice reference: {record.id}</p>
-              <p>Total: {record.currency} {record.total}</p>
-              <p>Allocated: {record.currency} {record.allocated}</p>
-              <p>Outstanding: {record.currency} {record.outstanding}</p>
+              <p>
+                Total: {record.currency} {record.total}
+              </p>
+              <p>
+                Allocated: {record.currency} {record.allocated}
+              </p>
+              <p>
+                Outstanding: {record.currency} {record.outstanding}
+              </p>
             </WorkspacePanel>
             <WorkspacePanel title="Invoice lines">
               {record.lines.length ? (
@@ -196,9 +202,24 @@ function InvoiceDetail({
                   {record.lines.map((line) => (
                     <li key={line.id}>
                       <strong>{line.description || 'Invoice line'}</strong>
-                      <p>Amount: {line.amount === null ? 'Unavailable' : record.currency + ' ' + line.amount}</p>
-                      <p>Allocated: {line.allocated === null ? 'Unavailable' : record.currency + ' ' + line.allocated}</p>
-                      <p>Outstanding: {line.outstanding === null ? 'Unavailable' : record.currency + ' ' + line.outstanding}</p>
+                      <p>
+                        Amount:{' '}
+                        {line.amount === null
+                          ? 'Unavailable'
+                          : record.currency + ' ' + line.amount}
+                      </p>
+                      <p>
+                        Allocated:{' '}
+                        {line.allocated === null
+                          ? 'Unavailable'
+                          : record.currency + ' ' + line.allocated}
+                      </p>
+                      <p>
+                        Outstanding:{' '}
+                        {line.outstanding === null
+                          ? 'Unavailable'
+                          : record.currency + ' ' + line.outstanding}
+                      </p>
                     </li>
                   ))}
                 </ul>
