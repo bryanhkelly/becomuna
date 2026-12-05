@@ -80,9 +80,9 @@ function settingsFields(initial?: {
 function settingsBody(
   values: Record<string, unknown>,
 ): Omit<Settings, 'expectedRevision'> {
-  const capacity = Number(values.capacity);
+  const capacity = Number(values['capacity']);
   const groupKind = kinds.find(
-    (item) => item.value === values.groupKind,
+    (item) => item.value === values['groupKind'],
   )?.value;
   if (
     !groupKind ||
@@ -95,11 +95,11 @@ function settingsBody(
     );
   }
   return {
-    title: formText(values.title),
-    description: formText(values.description),
+    title: formText(values['title']),
+    description: formText(values['description']),
     groupKind,
     capacity,
-    idempotencyKey: formText(values.idempotencyKey),
+    idempotencyKey: formText(values['idempotencyKey']),
   };
 }
 
@@ -287,8 +287,8 @@ export function StudyGroupsPanel({
                             enrollmentId: invite.enrollmentId,
                             memberId: invite.memberId,
                             action:
-                              values.action === 'accept' ? 'accept' : 'decline',
-                            idempotencyKey: formText(values.idempotencyKey),
+                              values['action'] === 'accept' ? 'accept' : 'decline',
+                            idempotencyKey: formText(values['idempotencyKey']),
                           },
                         },
                       ),
@@ -310,8 +310,8 @@ export function StudyGroupsPanel({
                   await client.POST('/api/v1/classes/{classId}/study-groups', {
                     ...common,
                     body: {
-                      title: formText(values.title),
-                      idempotencyKey: formText(values.idempotencyKey),
+                      title: formText(values['title']),
+                      idempotencyKey: formText(values['idempotencyKey']),
                     },
                   }),
                 )
@@ -395,7 +395,7 @@ export function StudyGroupsPanel({
                   submitLabel="Record decision"
                   onSubmit={async (values) => {
                     const action = staff
-                      ? values.action === 'approve'
+                      ? values['action'] === 'approve'
                         ? 'approve'
                         : 'reject'
                       : 'withdraw';
@@ -409,8 +409,8 @@ export function StudyGroupsPanel({
                           },
                           body: {
                             action,
-                            reason: formText(values.reason),
-                            idempotencyKey: formText(values.idempotencyKey),
+                            reason: formText(values['reason']),
+                            idempotencyKey: formText(values['idempotencyKey']),
                           },
                         },
                       ),
@@ -560,7 +560,7 @@ function GroupWorkspace({
             action,
             enrollmentId,
             ...(memberId ? { memberId } : {}),
-            idempotencyKey: formText(values.idempotencyKey),
+            idempotencyKey: formText(values['idempotencyKey']),
           },
         },
       ),
@@ -647,7 +647,7 @@ function GroupWorkspace({
                 onSubmit={(values) =>
                   memberAction(
                     'invite',
-                    formText(values.enrollment),
+                    formText(values['enrollment']),
                     undefined,
                     values,
                   )
@@ -678,7 +678,7 @@ function GroupWorkspace({
                     submitLabel={manage ? 'Revoke membership' : 'Leave group'}
                     submitTone="danger"
                     onSubmit={(values) => {
-                      if (!values.confirm)
+                      if (!values['confirm'])
                         throw new Error('Confirm this membership change.');
                       return memberAction(
                         manage ? 'revoke' : 'leave',
@@ -733,12 +733,12 @@ function GroupWorkspace({
                       {
                         ...common,
                         body: {
-                          calendarId: formText(values.calendar),
-                          title: formText(values.title),
-                          agenda: formText(values.agenda),
-                          startsAt: iso(values.start),
-                          endsAt: iso(values.end),
-                          idempotencyKey: formText(values.idempotencyKey),
+                          calendarId: formText(values['calendar']),
+                          title: formText(values['title']),
+                          agenda: formText(values['agenda']),
+                          startsAt: iso(values['start']),
+                          endsAt: iso(values['end']),
+                          idempotencyKey: formText(values['idempotencyKey']),
                         },
                       },
                     ),
@@ -788,9 +788,9 @@ function GroupWorkspace({
                     submitLabel="Apply session change"
                     onSubmit={async (values) => {
                       const action =
-                        values.action === 'reschedule'
+                        values['action'] === 'reschedule'
                           ? 'reschedule'
-                          : values.action === 'complete'
+                          : values['action'] === 'complete'
                             ? 'complete'
                             : 'cancel';
                       if (!item.headEventId)
@@ -812,12 +812,12 @@ function GroupWorkspace({
                             body: {
                               action,
                               expectedHead: item.headEventId,
-                              reason: formText(values.reason),
-                              idempotencyKey: formText(values.idempotencyKey),
+                              reason: formText(values['reason']),
+                              idempotencyKey: formText(values['idempotencyKey']),
                               ...(action === 'reschedule'
                                 ? {
-                                    startsAt: iso(values.start),
-                                    endsAt: iso(values.end),
+                                    startsAt: iso(values['start']),
+                                    endsAt: iso(values['end']),
                                   }
                                 : {}),
                             },
@@ -869,8 +869,8 @@ function GroupWorkspace({
                       {
                         ...common,
                         body: {
-                          body: formText(values.body),
-                          idempotencyKey: formText(values.idempotencyKey),
+                          body: formText(values['body']),
+                          idempotencyKey: formText(values['idempotencyKey']),
                         },
                       },
                     ),
@@ -908,8 +908,8 @@ function GroupWorkspace({
                               path: { classId, groupId, postId: post.postId },
                             },
                             body: {
-                              reason: formText(values.reason),
-                              idempotencyKey: formText(values.idempotencyKey),
+                              reason: formText(values['reason']),
+                              idempotencyKey: formText(values['idempotencyKey']),
                             },
                           },
                         ),
@@ -940,8 +940,8 @@ function GroupWorkspace({
                       {
                         ...common,
                         body: {
-                          reason: formText(values.reason),
-                          idempotencyKey: formText(values.idempotencyKey),
+                          reason: formText(values['reason']),
+                          idempotencyKey: formText(values['idempotencyKey']),
                         },
                       },
                     ),
@@ -1047,7 +1047,7 @@ function AttendancePanel({
           ]}
           submitLabel="Record attendance"
           onSubmit={async (values) => {
-            const memberId = formText(values.member);
+            const memberId = formText(values['member']);
             const previous = query.data?.items.find(
               (item) => item.memberId === memberId,
             );
@@ -1063,15 +1063,15 @@ function AttendancePanel({
                       : {}),
                     expectedRevision: previous?.revision || 0,
                     state:
-                      values.state === 'present'
+                      values['state'] === 'present'
                         ? 'present'
-                        : values.state === 'excused'
+                        : values['state'] === 'excused'
                           ? 'excused'
                           : 'absent',
-                    ...(formText(values.reason)
-                      ? { reason: formText(values.reason) }
+                    ...(formText(values['reason'])
+                      ? { reason: formText(values['reason']) }
                       : {}),
-                    idempotencyKey: formText(values.idempotencyKey),
+                    idempotencyKey: formText(values['idempotencyKey']),
                   },
                 },
               ),
