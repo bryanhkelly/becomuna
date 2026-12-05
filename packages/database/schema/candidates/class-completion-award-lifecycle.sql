@@ -333,3 +333,59 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.class_award_command_scope(uuid,text,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.class_award_command_scope(uuid,text,uuid,text) TO becomuna_app;
+
+-- Staff lists use the same explicit permission as the action they enable.
+CREATE FUNCTION becomuna_auth.class_award_versions(
+  p_session uuid,p_digest text,p_class uuid,p_permission text,p_limit integer,p_after uuid
+) RETURNS TABLE(version_id uuid,definition_id uuid,title text,kind text,revision integer,state text,author_id uuid,approver_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.class_award_command_scope(p_session,p_digest,p_class,p_permission);
+  RETURN QUERY SELECT v.id,d.id,d.title,v.award_kind,v.revision,v.state,v.award_author_id,v.award_approver_id
+  FROM public.credential_versions v JOIN public.credential_definitions d ON d.id=v.definition_id
+  WHERE v.award_class_id=p_class AND v.award_kind IS NOT NULL
+    AND (p_after IS NULL OR v.id>p_after)
+  ORDER BY v.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+CREATE FUNCTION becomuna_auth.class_award_eligible_outcomes(
+  p_session uuid,p_digest text,p_class uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(outcome_id uuid,learner_id uuid,learner_name text,completed_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.class_award_command_scope(p_session,p_digest,p_class,'issue_learning_credential');
+  RETURN QUERY SELECT o.id,ce.person_id,concat_ws(' ',p.given_name,p.family_name),o.decided_at
+  FROM public.class_outcomes o JOIN public.class_enrollments ce ON ce.id=o.class_enrollment_id
+  JOIN public.persons p ON p.id=ce.person_id
+  WHERE ce.class_id=p_class AND ce.state='completed' AND o.kind='completion'
+    AND o.is_current AND o.completion_policy_version_id IS NOT NULL
+    AND o.decided_at<=transaction_timestamp() AND ce.person_id<>becomuna_auth.actor()
+    AND becomuna_auth.effective_grant(ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id,'issue_learning_credential')
+    AND (p_after IS NULL OR o.id>p_after)
+  ORDER BY o.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+CREATE FUNCTION becomuna_auth.class_award_issuances(
+  p_session uuid,p_digest text,p_class uuid,p_permission text,p_limit integer,p_after uuid
+) RETURNS TABLE(issuance_id uuid,version_id uuid,learner_id uuid,learner_name text,title text,kind text,
+  issued_at timestamptz,revoked_at timestamptz,supersedes_id uuid,replaced boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF p_permission IS NULL OR p_permission NOT IN ('issue_learning_credential','revoke_learning_credential') THEN
+    RAISE EXCEPTION 'award list unavailable' USING ERRCODE='insufficient_privilege';
+  END IF;
+  PERFORM becomuna_auth.class_award_command_scope(p_session,p_digest,p_class,p_permission);
+  RETURN QUERY SELECT i.id,v.id,i.person_id,i.snapshot->>'recipientName',i.snapshot->>'title',
+    v.award_kind,i.issued_at,i.revoked_at,i.supersedes_id,
+    EXISTS(SELECT 1 FROM public.credential_issuances n WHERE n.supersedes_id=i.id)
+  FROM public.credential_issuances i JOIN public.credential_versions v ON v.id=i.credential_version_id
+  JOIN public.classes c ON c.id=v.award_class_id JOIN public.deployments d ON d.id=c.deployment_id
+  WHERE v.award_class_id=p_class AND v.award_kind IS NOT NULL
+    AND becomuna_auth.effective_grant(i.person_id,d.operation_id,d.id,c.id,p_permission)
+    AND (p_after IS NULL OR i.id>p_after)
+  ORDER BY i.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.class_award_versions(uuid,text,uuid,text,integer,uuid),
+  becomuna_auth.class_award_eligible_outcomes(uuid,text,uuid,integer,uuid),
+  becomuna_auth.class_award_issuances(uuid,text,uuid,text,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.class_award_versions(uuid,text,uuid,text,integer,uuid),
+  becomuna_auth.class_award_eligible_outcomes(uuid,text,uuid,integer,uuid),
+  becomuna_auth.class_award_issuances(uuid,text,uuid,text,integer,uuid) TO becomuna_app;
