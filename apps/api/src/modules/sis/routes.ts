@@ -446,6 +446,44 @@ export function registerSisRoutes(
   );
 
   app.get(
+    '/api/v1/report-card-grades',
+    {
+      schema: {
+        operationId: 'listReportCardGrades',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          required: ['operationId'],
+          properties: {
+            ...pageQuerySchema.properties,
+            operationId: uuidSchema,
+          },
+        },
+        response: {
+          200: sisProjections.reportCardGrades,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const query = request.query as {
+        operationId: string;
+        limit?: number;
+        cursor?: string;
+      };
+      return service.reportCardGrades(
+        bearerCredential(request.headers.authorization),
+        query.operationId,
+        query,
+      );
+    },
+  );
+
+  app.get(
     '/api/v1/academic-transcripts',
     {
       schema: {
