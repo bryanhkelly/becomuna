@@ -372,7 +372,7 @@
     {
       "version": "0038-db01-candidate-integrity",
       "sql": "0038-db01-candidate-integrity.sql",
-      "modelSha256": "294681967b25eb118ea6fbe118f02eda49e49aa0ce1c63a946fdc3785e5532bc",
+      "modelSha256": "7db0c82776fc2c9c3de598db749c5922da6bb5be443d9460b7757343c3acd05b",
       "schemaSha256": "fa47f80ea8cd624953847bc8a3ec0b7900e1217131c42ec41fa9c10262df5431",
       "artifact": "../forward/0038-db01-candidate-integrity.sql",
       "recordChecksums": true,
