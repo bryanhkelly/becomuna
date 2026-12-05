@@ -560,3 +560,45 @@ export function publishReportCardPeriod(
     [scope.sessionId, scope.digest, scope.operationId, scope.classId, scope.checkpointId, JSON.stringify(rows)],
   );
 }
+
+export interface ReportCardPeriodRow extends QueryResultRow {
+  period_id: string; term_id: string; term_name: string; year_name: string;
+  code: string; title: string; starts_on: string; ends_on: string;
+  posting_opens_at: Date | null; posting_closes_at: Date | null;
+}
+export interface ReportCardCheckpointRow extends QueryResultRow {
+  checkpoint_id: string; period_id: string; period_title: string; title: string; kind: 'interim' | 'final';
+  window_start: Date | null; window_end: Date | null; posting_opens_at: Date | null; posting_closes_at: Date | null;
+}
+export interface GradingPeriodInput {
+  termId: string; code: string; title: string; startsOn: string; endsOn: string;
+  postingOpensAt?: string | null; postingClosesAt?: string | null; idempotencyKey: string;
+}
+export interface GradeCheckpointInput {
+  periodId: string; code: string; title: string; kind: 'interim' | 'final'; timezone: string; idempotencyKey: string;
+}
+type PeriodConfigScope = Pick<ReportCardPeriodScope, 'sessionId' | 'digest' | 'operationId'>;
+export function listReportCardPeriods(sql: Sql, scope: PeriodConfigScope, limit: number, after: string | null) {
+  return sql.query<ReportCardPeriodRow>(
+    'SELECT period_id,term_id,term_name,year_name,code,title,starts_on::text,ends_on::text,posting_opens_at,posting_closes_at FROM becomuna_auth.list_report_card_periods($1,$2,$3,$4,$5)',
+    [scope.sessionId, scope.digest, scope.operationId, limit, after],
+  );
+}
+export function createReportCardPeriod(sql: Sql, scope: PeriodConfigScope, periodId: string, body: GradingPeriodInput) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.create_report_card_period($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id',
+    [scope.sessionId, scope.digest, scope.operationId, periodId, body.termId, body.code, body.title, body.startsOn, body.endsOn, body.postingOpensAt ?? null, body.postingClosesAt ?? null],
+  );
+}
+export function listReportCardCheckpoints(sql: Sql, scope: PeriodConfigScope, classId: string, limit: number, after: string | null) {
+  return sql.query<ReportCardCheckpointRow>(
+    'SELECT * FROM becomuna_auth.list_report_card_checkpoints($1,$2,$3,$4,$5,$6)',
+    [scope.sessionId, scope.digest, scope.operationId, classId, limit, after],
+  );
+}
+export function createReportCardCheckpoint(sql: Sql, scope: PeriodConfigScope, classId: string, checkpointId: string, body: GradeCheckpointInput) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.create_report_card_checkpoint($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id',
+    [scope.sessionId, scope.digest, scope.operationId, classId, checkpointId, body.periodId, body.code, body.title, body.kind, body.timezone],
+  );
+}
