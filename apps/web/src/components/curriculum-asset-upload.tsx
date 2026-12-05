@@ -1,0 +1,135 @@
+import { Button, WorkspaceNotice } from '@becomuna/brentwood';
+import { useRef, useState } from 'react';
+import { apiHeaders, createApi, unwrap } from '../lib/api.js';
+import { useApiContext } from '../lib/api-context.js';
+
+export function CurriculumAssetUpload({
+  onActivated,
+}: {
+  onActivated: (assetId: string) => void;
+}) {
+  const { context } = useApiContext();
+  const [file, setFile] = useState<File>();
+  const [pending, setPending] = useState(false);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [assetId, setAssetId] = useState('');
+  const command = useRef<string>('');
+  const busy = useRef(false);
+
+  async function upload() {
+    if (!file || !context.operationId || busy.current) return;
+    busy.current = true;
+    setPending(true);
+    setError('');
+    setAssetId('');
+    try {
+      if (file.size < 1 || file.size > 104857600 || !file.type) {
+        throw new Error('Select a nonempty file with a recognized type, up to 100 MiB.');
+      }
+      const api = createApi(context);
+      const headers = apiHeaders(context);
+      const operationId = context.operationId;
+      setStatus('Calculating file digest.');
+      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      const sha256 = Array.from(new Uint8Array(digest), (byte) =>
+        byte.toString(16).padStart(2, '0'),
+      ).join('');
+      if (!command.current) command.current = crypto.randomUUID();
+      setStatus('Requesting private upload.');
+      const begun = unwrap(
+        await api.POST('/api/v1/files/uploads', {
+          headers,
+          body: {
+            operationId,
+            contentType: file.type,
+            size: file.size,
+            sha256,
+            idempotencyKey: command.current,
+          },
+        }),
+      );
+      const params = { path: { operationId, uploadId: begun.uploadId } };
+      if (begun.state === 'expired' || begun.state === 'cancelled') {
+        throw new Error('Upload is no longer active. Reselect the file to start a new upload.');
+      }
+      if (begun.state === 'pending') {
+        if (!begun.upload || new URL(begun.upload.url).protocol !== 'https:') {
+          throw new Error('Private upload target unavailable.');
+        }
+        setStatus('Uploading file.');
+        const response = await fetch(begun.upload.url, {
+          method: 'PUT',
+          headers: begun.upload.headers,
+          body: file,
+          credentials: 'omit',
+          redirect: 'error',
+        });
+        // A prior successful PUT may return 412 on retry. Only server
+        // verification can establish that the stored bytes are correct.
+        if (!response.ok && response.status !== 412) {
+          throw new Error('Private file upload failed. Retry the same file.');
+        }
+      }
+      setStatus('Verifying stored bytes.');
+      const verified = unwrap(
+        await api.POST(
+          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/complete',
+          { headers, params },
+        ),
+      );
+      if (verified.state !== 'verified') {
+        throw new Error('The file has not been verified.');
+      }
+      setStatus('Checking quarantine clearance.');
+      const activated = unwrap(
+        await api.POST(
+          '/api/v1/operations/{operationId}/files/uploads/{uploadId}/activate',
+          { headers, params },
+        ),
+      );
+      setAssetId(activated.assetId);
+      setStatus('Asset activated. Grant content rights separately before use.');
+      onActivated(activated.assetId);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Upload failed.');
+      setStatus('');
+    } finally {
+      busy.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="record-stack">
+      <label>
+        Curriculum file
+        <input
+          type="file"
+          disabled={pending}
+          onChange={(event) => {
+            setFile(event.target.files?.[0]);
+            command.current = '';
+            setAssetId('');
+            setError('');
+            setStatus('');
+          }}
+        />
+      </label>
+      <Button
+        type="button"
+        disabled={!file || !context.operationId || pending || Boolean(assetId)}
+        loading={pending}
+        onClick={() => void upload()}
+      >
+        Upload and activate
+      </Button>
+      {!context.operationId ? <p>Select an authorized operation first.</p> : null}
+      {status ? <p role="status">{status}</p> : null}
+      {error ? (
+        <WorkspaceNotice tone="danger">{error}</WorkspaceNotice>
+      ) : null}
+      {assetId ? <p>Activated asset: {assetId}</p> : null}
+    </div>
+  );
+}

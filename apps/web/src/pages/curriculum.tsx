@@ -5,6 +5,8 @@ import {
   WorkspaceShell,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
+import { CurriculumAssetUpload } from '../components/curriculum-asset-upload.js';
+import { useSession } from '../lib/session.js';
 import { CurriculumStructureEditor } from '../components/curriculum-structure-editor.js';
 import { parseCurriculumUnits } from '../lib/curriculum-input.js';
 import { OperationForm } from '../components/operation-form';
@@ -12,6 +14,11 @@ import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 
 export function CurriculumPage() {
+  const { scopeKey } = useSession();
+  return <CurriculumWorkspace key={scopeKey} />;
+}
+
+function CurriculumWorkspace() {
   const { context, configured } = useApiContext();
   const api = createApi(context);
   const [assetId, setAssetId] = useState('');
@@ -41,8 +48,14 @@ export function CurriculumPage() {
       </WorkspaceNotice>
       <div className="operations-grid">
         <WorkspacePanel
-          title="Register content asset"
-          description="Use canonical file workflows to upload first; this command registers the returned storage key."
+          title="Upload curriculum asset"
+          description="Private upload, byte verification and quarantine clearance are required before use."
+        >
+          <CurriculumAssetUpload onActivated={setAssetId} />
+        </WorkspacePanel>
+        <WorkspacePanel
+          title="Register existing approved asset"
+          description="For existing approved storage references only. New private uploads use the upload workflow above."
         >
           <OperationForm
             compact
