@@ -342,7 +342,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setNotice(`Activity release ${result.releaseId} was accepted.`);
     } catch (cause) {
       setError(
-        messageOf(cause, 'Activity release not confirmed. Retry the same release.'),
+        messageOf(
+          cause,
+          'Activity release not confirmed. Retry the same release.',
+        ),
       );
       await classroom.refetch();
     } finally {
@@ -374,7 +377,10 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       );
     } catch (cause) {
       setError(
-        messageOf(cause, 'Device disconnect not confirmed. Retry if still connected.'),
+        messageOf(
+          cause,
+          'Device disconnect not confirmed. Retry if still connected.',
+        ),
       );
     } finally {
       await classroom.refetch();
@@ -613,7 +619,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                       (promptKind === 'poll' && !pollValid)
                     }
                   >
-                    {releaseAttempt ? 'Retry activity release' : 'Release activity'}
+                    {releaseAttempt
+                      ? 'Retry activity release'
+                      : 'Release activity'}
                   </Button>
                 </div>
               </div>
@@ -731,7 +739,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                       )}
                       {state?.connections
                         .filter(
-                          (connection) => connection.participantId === participant.id,
+                          (connection) =>
+                            connection.participantId === participant.id,
                         )
                         .map((connection) => (
                           <Button
@@ -741,7 +750,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                             variant="outline"
                             disabled={!running || Boolean(pending)}
                             loading={pending === 'disconnect:' + connection.id}
-                            onClick={() => void disconnectParticipantDevice(connection.id)}
+                            onClick={() =>
+                              void disconnectParticipantDevice(connection.id)
+                            }
                           >
                             Disconnect {connection.deviceType} device
                           </Button>
