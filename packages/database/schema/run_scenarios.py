@@ -63,6 +63,8 @@ def main() -> None:
     print("professional profile publication scenarios passed")
     psql_file(ROOT / "schema" / "scenarios" / "study_groups.sql", database)
     print("study group canonical collaboration scenarios passed")
+    psql_file(ROOT / "schema" / "candidates" / "contextual-messaging-scenario.sql", database)
+    print("private Class correspondence candidate scenarios passed")
     print(
         "scenarios passed database="
         + database
