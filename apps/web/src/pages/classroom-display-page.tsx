@@ -67,7 +67,8 @@ export function ClassroomDisplayPage() {
             <p>Checking classroom…</p>
           ) : state.state !== 'running' ? (
             <h2>This instructional session has ended.</h2>
-          ) : state.playback && classroomMediaInFocus(state.playback, activity) ? (
+          ) : state.playback &&
+            classroomMediaInFocus(state.playback, activity) ? (
             <ClassroomVideo
               key={state.playback.assetId}
               runId={state.runId}

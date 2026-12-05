@@ -197,11 +197,10 @@
 @media (max-width: 768px) {
   .dashboard-grid,
   .learner-layout {
-  grid-template-columns: minmax(0, 1fr);
-}
+    grid-template-columns: minmax(0, 1fr);
+  }
 
   .meta-list > div {
-  grid-template-columns: 1fr;
-}
-
+    grid-template-columns: 1fr;
+  }
 }

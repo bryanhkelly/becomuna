@@ -498,7 +498,9 @@ export function ClassroomConnectPage() {
           {error}
         </WorkspaceNotice>
       )}
-      {connected && contactConfirmed && state?.playback &&
+      {connected &&
+        contactConfirmed &&
+        state?.playback &&
         classroomMediaInFocus(
           state.playback,
           state.activities.find((activity) => !activity.closedAt),

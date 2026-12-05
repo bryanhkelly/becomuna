@@ -113,23 +113,21 @@
 
 @media (max-width: 900px) {
   .package-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 
   .operations-grid {
-  grid-template-columns: 1fr;
-}
-
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 600px) {
   .form-grid,
   .package-grid {
-  grid-template-columns: 1fr;
-}
+    grid-template-columns: 1fr;
+  }
 
   .page-pad {
-  padding: 0.75rem;
-}
-
+    padding: 0.75rem;
+  }
 }
