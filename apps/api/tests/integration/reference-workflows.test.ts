@@ -1508,6 +1508,8 @@ void test(
         assert.equal(studentProjection.personId, IDS.milo);
         assert.equal(studentProjection.studentNumber, 'FIELDS-2026-0001');
 
+        await signIn('learner-b');
+        workspaceOrganization = IDS.fields;
         const daily = await client.GET('/api/v1/daily-attendance', {
           params: { query },
         });
@@ -1526,6 +1528,8 @@ void test(
         assert.equal(current.supersedesId, attendanceId);
         assert.equal(current.learnerId, IDS.milo);
 
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
         const transcripts = await client.GET('/api/v1/academic-transcripts', {
           params: { query },
         });
