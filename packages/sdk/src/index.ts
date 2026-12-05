@@ -501,3 +501,63 @@ export async function loadDependentGrades(
   }
   return grades;
 }
+
+/** Current instructional sessions for the authenticated facilitator. */
+export async function loadClassroomConnect(
+  options: BecomunaClientOptions,
+  organizationId: string,
+) {
+  const token = options.accessToken?.();
+  if (!token) throw new Error('Classroom unavailable');
+  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const header = { 'x-becomuna-organization': organizationId };
+  const sessions = await iterateCollection(async (cursor) => {
+    const result = await client.GET('/api/v1/facilitated-sessions', {
+      params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+    });
+    if (!result.data) throw new Error('Sessions unavailable');
+    return result.data;
+  });
+  if (options.accessToken?.() !== token) {
+    throw new Error('Classroom workspace changed');
+  }
+  return {
+    ...sessions,
+    active: sessions.items.filter(
+      (session) => session.state === 'in_progress' && session.runId !== null,
+    ),
+    upcoming: sessions.items.filter(
+      (session) => session.state === 'scheduled',
+    ),
+  };
+}
+
+type PairingRequest =
+  paths['/api/v1/class-runs/{runId}/device-connections']['post']['requestBody']['content']['application/json'];
+
+/** Connect a device through the existing authorized pairing command. */
+export async function connectClassroomDevice(
+  options: BecomunaClientOptions,
+  organizationId: string,
+  runId: string,
+  body: PairingRequest,
+) {
+  const token = options.accessToken?.();
+  if (!token) throw new Error('Classroom unavailable');
+  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const result = await client.POST(
+    '/api/v1/class-runs/{runId}/device-connections',
+    {
+      params: {
+        header: { 'x-becomuna-organization': organizationId },
+        path: { runId },
+      },
+      body,
+    },
+  );
+  if (!result.data) throw new Error('Device connection unavailable');
+  if (options.accessToken?.() !== token) {
+    throw new Error('Classroom workspace changed');
+  }
+  return result.data;
+}
