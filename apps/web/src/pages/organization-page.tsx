@@ -202,6 +202,12 @@ export function OrganizationPage() {
                       Purchasing and licensing
                     </Link>
                   ) : null}
+                  {canManage ||
+                  session?.workspace.capabilities.includes('write_finance') ? (
+                    <Link to={`/organizations/${organizationId}/funding`}>
+                      Funding
+                    </Link>
+                  ) : null}
                   <Link to={`/organizations/${organizationId}/settings`}>
                     Settings
                   </Link>

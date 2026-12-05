@@ -67,6 +67,7 @@ import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
 import { WebsiteBrandPage } from './pages/website-brand-page.js';
 import { WebsiteTemplatesPage } from './pages/website-templates-page.js';
 import { NotFoundPage } from './pages/not-found-page.js';
+import { FundingWorkspacePage } from './pages/funding-workspace-page.js';
 import { InstitutionalPurchasingPage } from './pages/institutional-purchasing-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
@@ -460,6 +461,18 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   icon: <ProductIcon name="search" />,
                   href: '/discover',
                   current: location.pathname.startsWith('/discover'),
+                },
+              ]
+            : []),
+          ...((canWriteFinance || canManageOrganizations) &&
+          session.workspace.organizationId
+            ? [
+                {
+                  id: 'funding',
+                  label: 'Funding',
+                  icon: <ProductIcon name="overview" />,
+                  href: `/organizations/${session.workspace.organizationId}/funding`,
+                  current: location.pathname.includes('/funding'),
                 },
               ]
             : []),
@@ -1049,6 +1062,10 @@ export function App() {
         <Route path="/completion" element={<CompletionPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
         <Route path="/platform/accounts" element={<PlatformAccountsPage />} />
+        <Route
+          path="/organizations/:organizationId/funding"
+          element={<FundingWorkspacePage />}
+        />
         <Route
           path="/organizations/:organizationId/purchasing"
           element={<InstitutionalPurchasingPage />}
