@@ -1494,6 +1494,42 @@ void test(
           records: [],
         });
 
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const query = { operationId: IDS.fieldsOperation };
+        const students = await client.GET('/api/v1/academic-students', {
+          params: { query },
+        });
+        assert.equal(students.response.status, 200);
+        const studentProjection = students.data?.items.find(
+          (item) => item.id === studentRecordId,
+        );
+        assert.ok(studentProjection);
+        assert.equal(studentProjection.personId, IDS.milo);
+        assert.equal(studentProjection.studentNumber, 'FIELDS-2026-0001');
+
+        const transcripts = await client.GET('/api/v1/academic-transcripts', {
+          params: { query },
+        });
+        assert.equal(transcripts.response.status, 200);
+        const correctedIssuanceId = field(
+          transcriptCorrection.data ?? {},
+          'issuanceId',
+        );
+        const issued = transcripts.data?.items.find(
+          (item) => item.id === correctedIssuanceId,
+        );
+        assert.ok(issued);
+        assert.equal(issued.studentRecordId, studentRecordId);
+        assert.equal(issued.learnerId, IDS.milo);
+        assert.equal(issued.supersedesId, issuanceId);
+        const persistedSnapshot = psql(
+          DATABASE,
+          `SELECT snapshot::text FROM academic_record_issuances
+             WHERE id='${correctedIssuanceId}'`,
+        ).trim();
+        assert.deepEqual(issued.snapshot, JSON.parse(persistedSnapshot));
+
         const formalRead = psql(
           DATABASE,
           `SELECT
