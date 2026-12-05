@@ -12,15 +12,15 @@ void test('personal calendar carries the Class delivery mode without meeting sec
     {
       baseUrl: 'https://api.example.org',
       accessToken: () => 'synthetic-session',
-      fetch: async (input, init) => {
+      fetch: (input, init) => {
         const request = new Request(input, init);
         const path = new URL(request.url).pathname;
         paths.push(path);
         if (path === '/api/v1/learning-classes') {
-          return Response.json({
+          return Promise.resolve(Response.json({
             items: [{ id: classId }],
             nextCursor: null,
-          });
+          }));
         }
         if (path === `/api/v1/classes/${classId}/schedule`) {
           return Response.json({
@@ -37,7 +37,12 @@ void test('personal calendar carries the Class delivery mode without meeting sec
             nextCursor: null,
           });
         }
-        return Response.json({ code: 'not_found', message: 'Not found' }, { status: 404 });
+        return Promise.resolve(
+          Response.json(
+            { code: 'not_found', message: 'Not found' },
+            { status: 404 },
+          ),
+        );
       },
     },
     { organizationId },
