@@ -355,3 +355,80 @@ export async function loadPersonalCalendar(
     complete,
   };
 }
+
+/** Assignment visibility and released grades, not inferred missing work. */
+export async function loadLearnerClasswork(
+  options: BecomunaClientOptions,
+  input: Readonly<{ organizationId: string; classId: string }>,
+) {
+  const token = options.accessToken?.();
+  if (!token) throw new Error('Classwork unavailable');
+  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const header = { 'x-becomuna-organization': input.organizationId };
+  const path = { classId: input.classId };
+  const assignments = await iterateCollection(async (cursor) => {
+    const result = await client.GET('/api/v1/classes/{classId}/assignments', {
+      params: {
+        header,
+        path,
+        query: { limit: 50, ...(cursor ? { cursor } : {}) },
+      },
+    });
+    if (!result.data) throw new Error('Assignments unavailable');
+    return result.data;
+  });
+  const grades = await iterateCollection(async (cursor) => {
+    const result = await client.GET('/api/v1/classes/{classId}/gradebook', {
+      params: {
+        header,
+        path,
+        query: { limit: 50, ...(cursor ? { cursor } : {}) },
+      },
+    });
+    if (!result.data) throw new Error('Grades unavailable');
+    return result.data;
+  });
+  if (options.accessToken?.() !== token) {
+    throw new Error('Classwork workspace changed');
+  }
+  return {
+    assignments: assignments.items,
+    grades: grades.items,
+    complete: assignments.complete && grades.complete,
+  };
+}
+
+/** Teacher review queue from actual submissions, never guessed recipients. */
+export async function loadTeacherReviewQueue(
+  options: BecomunaClientOptions,
+  input: Readonly<{ organizationId: string; classId: string }>,
+) {
+  const token = options.accessToken?.();
+  if (!token) throw new Error('Review queue unavailable');
+  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const header = { 'x-becomuna-organization': input.organizationId };
+  const path = { classId: input.classId };
+  const submissions = await iterateCollection(async (cursor) => {
+    const result = await client.GET('/api/v1/classes/{classId}/submissions', {
+      params: {
+        header,
+        path,
+        query: { limit: 50, ...(cursor ? { cursor } : {}) },
+      },
+    });
+    if (!result.data) throw new Error('Submissions unavailable');
+    return result.data;
+  });
+  if (options.accessToken?.() !== token) {
+    throw new Error('Review workspace changed');
+  }
+  return {
+    ...submissions,
+    awaitingGrade: submissions.items.filter(
+      (item) => item.state === 'submitted' && item.points === null,
+    ),
+    awaitingRelease: submissions.items.filter(
+      (item) => item.points !== null && item.releasedAt === null,
+    ),
+  };
+}
