@@ -46,26 +46,11 @@ The committed lockfile installs the retained, checksum-verified Brentwood artifa
 
 ## Commands
 
-| Command                                          | Purpose                                                                              |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `npm run build`                                  | Build the API, verify OpenAPI/SDK artifacts, then build the SDK and web application |
-| `npm run typecheck`                              | Strictly typecheck the API, SDK, and web application|
-| `npm run lint`                                   | Lint TypeScript and JavaScript with type-aware rules                                 |
-| `npm run format`                                 | Check formatting                                                                     |
-| `npm test`                                       | Run workspace unit tests                                                             |
-| `npm run test:integration`                       | Authenticated SDK journeys with disposable DB (`BECOMUNA_DISPOSABLE=1`)              |
-| `npm run smoke`                                  | Start the built host and call it through the generated SDK                           |
-| `npm run db:verify`                              | Recompile the logical model and check generated SQL drift                            |
-| `npm run db:apply`                               | Apply and catalog-verify the schema on an explicitly disposable database             |
-| `npm run db:scenarios`                           | Replay registered database scenarios on a disposable database                        |
-| `npm run db:seed`                                | Load the deterministic synthetic ecosystem into the configured disposable database   |
-| `npm run db:migrate`                             | Apply append-only forward migrations after explicit two-variable target confirmation |
-| `npm run db:migration-equivalence`               | Fresh install, historical upgrade, and compiled catalog match                        |
-| `npm run contracts:generate` / `contracts:check` | Regenerate or drift-check the code-first OpenAPI document                            |
-| `npm run sdk:generate` / `sdk:check`             | Regenerate or drift-check SDK types from OpenAPI                                     |
-| `npm run architecture:check`                     | Enforce module and foundation architecture rules                                     |
-| `npm run foundation:accept`                      | Foundation registry and operation-access acceptance                                  |
-
+- `npm run build`, `npm run typecheck`, `npm run lint`, `npm run format`, and `npm test`: build, strict typechecking, lint, formatting, and unit tests.
+- `npm run contracts:generate` and `npm run sdk:generate`: regenerate canonical OpenAPI and SDK artifacts. Their corresponding check commands verify drift.
+- `npm run db:verify`, `npm run db:apply`, and `npm run db:scenarios`: schema drift, disposable catalog verification, and database scenarios.
+- `npm run db:seed`, `npm run db:migrate`, and `npm run db:migration-equivalence`: synthetic ecosystem, authorized forward migration, and fresh/upgrade/compiled catalog equivalence.
+- `npm run test:integration`, `npm run architecture:check`, `npm run foundation:accept`, and `npm run smoke`: authenticated API workflows, architecture, registry acceptance, and SDK smoke.
 
 Use `npm run status:repo` for the current inventory and `npm run test:browser` for authenticated production-build browser regression. Use `npm run security:audit` to inspect production dependency advisories.
 

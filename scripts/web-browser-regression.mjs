@@ -269,7 +269,7 @@ try {
           .waitFor();
         if (persona.key === 'teacher') {
           await page
-            .getByLabel('Group name', { exact: true })
+            .getByLabel('Group name (required)', { exact: true })
             .fill('Browser peer study');
           await page
             .getByRole('button', { name: 'Create group', exact: true })
@@ -281,7 +281,7 @@ try {
             .getByRole('button', { name: 'Open group', exact: true })
             .click();
           await page
-            .getByLabel('Invite active class learner')
+            .getByLabel('Invite active class learner (required)', { exact: true })
             .selectOption('1000000b-0000-4000-8000-00000000000a');
           await page
             .getByRole('button', { name: 'Send invitation', exact: true })
@@ -289,7 +289,7 @@ try {
           await page.getByText('invited', { exact: true }).waitFor();
         } else {
           await page
-            .getByLabel('Response', { exact: true })
+            .getByLabel('Response (required)', { exact: true })
             .selectOption('accept');
           await page
             .getByRole('button', { name: 'Respond', exact: true })
@@ -298,7 +298,7 @@ try {
             .getByRole('button', { name: 'Open group', exact: true })
             .click();
           await page
-            .getByLabel('Message', { exact: true })
+            .getByLabel('Message (required)', { exact: true })
             .fill('Browser collaboration acceptance.');
           await page
             .getByRole('button', { name: 'Post message', exact: true })

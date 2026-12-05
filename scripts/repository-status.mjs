@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -36,7 +36,9 @@ for (const migration of manifest) {
   }
   readFileSync(wrapper);
   if (digest(artifact) !== migration.schemaSha256) {
-    throw new Error(`Migration artifact checksum mismatch: ${migration.version}`);
+    throw new Error(
+      `Migration artifact checksum mismatch: ${migration.version}`,
+    );
   }
   known.add(wrapper);
   known.add(artifact);
@@ -56,10 +58,7 @@ if (
 }
 
 const contract = JSON.parse(
-  readFileSync(
-    resolve(root, 'packages/contracts/openapi/openapi.json'),
-    'utf8',
-  ),
+  readFileSync(resolve(root, 'packages/contracts/openapi/openapi.json'), 'utf8'),
 );
 const operations = Object.values(contract.paths ?? {})
   .flatMap((path) => Object.values(path))
