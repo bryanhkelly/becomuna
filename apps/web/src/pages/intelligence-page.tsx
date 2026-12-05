@@ -36,6 +36,10 @@ import {
   progressMeasureValues,
 } from '../lib/reporting-measures.js';
 import { useSession } from '../lib/session.js';
+import {
+  FacilitatorPeriodReport,
+  InstructorReviewReport,
+} from './instruction-reports.js';
 import { PersonalPeriodReport } from './personal-period-report.js';
 
 type Row = {
@@ -198,6 +202,14 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
               {hasProgress && priorities[0] === 'learning' ? (
                 <ClassReport reader="progress" reportKey="learning-progress" />
               ) : null}
+              {priorities[0] === 'instruction' &&
+              reports.some((report) => report.reader === 'facilitator-period') ? (
+                <FacilitatorPeriodReport />
+              ) : null}
+              {priorities[0] === 'instruction' &&
+              reports.some((report) => report.reader === 'instructor-review') ? (
+                <InstructorReviewReport />
+              ) : null}
               {priorities[0] && priorities[0] !== 'personal' ? (
                 <WorkspacePanel
                   title="Priority insights"
@@ -262,7 +274,10 @@ function SourceReport({
   reader,
   classId,
 }: {
-  reader: Exclude<LiveReader, 'progress' | 'calendar-period'>;
+  reader: Exclude<
+    LiveReader,
+    'progress' | 'calendar-period' | 'instructor-review' | 'facilitator-period'
+  >;
   classId?: string;
 }) {
   const { context } = useApiContext();
@@ -781,6 +796,10 @@ export function StandardReportPage() {
               reader={report.reader}
               reportKey={report.key}
             />
+          ) : report.reader === 'instructor-review' ? (
+            <InstructorReviewReport key={scopeKey} />
+          ) : report.reader === 'facilitator-period' ? (
+            <FacilitatorPeriodReport key={scopeKey} />
           ) : report.reader === 'calendar-period' ? (
             <PersonalPeriodReport key={scopeKey} />
           ) : report.reader ? (
