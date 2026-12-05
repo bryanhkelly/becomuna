@@ -25,6 +25,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { registerStudyGroupCollaborationRoutes } from './collaboration-routes.js';
+import { registerStudyGroupProposalRoutes } from './proposal-routes.js';
 
 // Registration intentionally gated on the canonical study-group migration.
 // This module does not access group tables or create an alternate API.
@@ -486,4 +487,5 @@ export function registerStudyGroupRoutes(
     },
   );
   registerStudyGroupCollaborationRoutes(app, database);
+  registerStudyGroupProposalRoutes(app, database);
 }
