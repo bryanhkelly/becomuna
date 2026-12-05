@@ -389,7 +389,7 @@ export function FamilyPage() {
                         learnerId: formText(values['learnerId']).trim(),
                         classId: formText(values['classId']).trim(),
                       },
-                      query: { limit: 100 },
+                      query: { limit: 99 },
                     },
                   },
                 ),
