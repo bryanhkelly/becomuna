@@ -90,7 +90,10 @@ interface AttendanceRow {
   revision: number;
 }
 
-const groupParams = recordSchemaOf({ classId: uuidSchema, groupId: uuidSchema });
+const groupParams = recordSchemaOf({
+  classId: uuidSchema,
+  groupId: uuidSchema,
+});
 const occurrenceParams = recordSchemaOf({
   classId: uuidSchema,
   groupId: uuidSchema,
@@ -482,7 +485,13 @@ export function registerStudyGroupCollaborationRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['calendarId', 'title', 'startsAt', 'endsAt', 'idempotencyKey'],
+          required: [
+            'calendarId',
+            'title',
+            'startsAt',
+            'endsAt',
+            'idempotencyKey',
+          ],
           properties: {
             calendarId: uuidSchema,
             title: { type: 'string', minLength: 1, maxLength: 160 },
@@ -518,7 +527,10 @@ export function registerStudyGroupCollaborationRoutes(
           required: ['expectedHead', 'action', 'reason', 'idempotencyKey'],
           properties: {
             expectedHead: uuidSchema,
-            action: { type: 'string', enum: ['reschedule', 'cancel', 'complete'] },
+            action: {
+              type: 'string',
+              enum: ['reschedule', 'cancel', 'complete'],
+            },
             startsAt: timestamp,
             endsAt: timestamp,
             reason: reasonSchema,
