@@ -56,3 +56,31 @@ Validate deduplication across overlapping grants, weighted rates, currency separ
 ## First application increment
 
 Connected source readers: own participation, own events, selected Class learning progress, assigned teaching Classes, assigned facilitated sessions, dependent relationship records (self context). Other report definitions remain explicitly pending. Live readers use the generated SDK and existing session-scoped query hook; an account or scope change clears prior screen data. No browser-generated institutional totals. Discovery tests cover self, delegated, learner, staff, finance and workspace levels; server authorization and authenticated browser acceptance remain separate gates.
+
+## Instructional analytics increment
+
+The universal catalog now includes Class submission review and monthly
+facilitated-session evidence. These are connected, scoped source reports,
+not governed institutional aggregates.
+
+- Submission review uses the authorized assigned-Class list and the current
+  evaluation head returned by the submissions API. Classification distinguishes
+  missing evaluation/revision, unreleased head and released head. A current
+  unreleased head is not proof that no earlier grade was released. The population
+  is existing submissions, not all recipients.
+- Facilitator analysis uses the authorized assigned-session projection. Month
+  membership is based on scheduled start in browser local time, with an
+  exclusive end boundary. Actual start/end coverage is not attendance,
+  completion, or individual staff time. Prior-month comparison uses the same
+  current assignment projection and is not a historical snapshot.
+- Both analyses withhold summary counts when a bounded read is incomplete or
+  duplicate IDs occur. Chart focus uses the same classified evidence rows.
+  Session, workspace, Class and role boundaries remain canonical API concerns.
+- Entry points reuse the universal report route and catalog; instructor and
+  facilitator intelligence homes expose the relevant reports. No migration or
+  alternate reporting API is introduced.
+
+The pure instructional classification helper was independently compiled with
+strict TypeScript settings; 21 assertions passed against source whose Git blob
+hash matched the committed file. Full application and authenticated browser
+acceptance remain separate gates.
