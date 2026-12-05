@@ -278,7 +278,7 @@ REVOKE ALL ON FUNCTION
 GRANT EXECUTE ON FUNCTION
  becomuna_auth.list_study_group_sessions(uuid,text,uuid,uuid,integer,uuid),
  becomuna_auth.schedule_study_group_session(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,text,text,timestamptz,timestamptz),
- becomuna_auth.change_study_group_session(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz,text),
+ becomuna_auth.change_study_group_session(uuid,text,uuid,uuid,uuid,uuid,uuid,text,timestamptz,timestamptz,text),
  becomuna_auth.list_study_group_posts(uuid,text,uuid,uuid,integer,uuid),
  becomuna_auth.create_study_group_post(uuid,text,uuid,uuid,uuid,uuid,text),
  becomuna_auth.hide_study_group_post(uuid,text,uuid,uuid,uuid,uuid,text),
