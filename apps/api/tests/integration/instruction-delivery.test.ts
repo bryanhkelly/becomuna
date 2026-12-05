@@ -891,6 +891,73 @@ void test(
       );
       assert.equal(disconnectedHeartbeat.response.status, 404);
       await signIn('staff-a', true);
+      await signIn('learner-a');
+      const reconnectBody = {
+        ...personalBody,
+        connectionId: 'f3000000-0000-4000-8000-000000000065',
+        clientId: 'f3000000-0000-4000-8000-000000000066',
+      };
+      const reconnect = await client.POST(
+        '/api/v1/class-runs/{runId}/personal-device-connections',
+        { params: { path: { runId } }, body: reconnectBody },
+      );
+      assert.equal(reconnect.response.status, 200);
+      const reconnectedState = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(
+        reconnectedState.data?.connectionId,
+        reconnectBody.connectionId,
+      );
+      assert.equal(
+        reconnectedState.data?.activities.find((item) => item.id === pollId)
+          ?.responseId,
+        voteBody.responseId,
+      );
+      await signIn('outsider');
+      const deniedDisconnect = await client.POST(
+        '/api/v1/session-device-connections/{connectionId}/disconnect',
+        { params: { path: { connectionId: reconnectBody.connectionId } } },
+      );
+      assert.equal(deniedDisconnect.response.status, 404);
+      await signIn('staff-a', true);
+      const staffDisconnect = await client.POST(
+        '/api/v1/session-device-connections/{connectionId}/disconnect',
+        { params: { path: { connectionId: reconnectBody.connectionId } } },
+      );
+      assert.equal(staffDisconnect.response.status, 200);
+      const staffDisconnectReplay = await client.POST(
+        '/api/v1/session-device-connections/{connectionId}/disconnect',
+        { params: { path: { connectionId: reconnectBody.connectionId } } },
+      );
+      assert.equal(staffDisconnectReplay.response.status, 200);
+      assert.deepEqual(staffDisconnectReplay.data, staffDisconnect.data);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM session_device_connections
+           WHERE id='${reconnectBody.connectionId}' AND disconnected_at IS NOT NULL`,
+        ).trim(),
+        '1',
+      );
+      await signIn('learner-a');
+      const revokedContact = await client.POST(
+        '/api/v1/session-device-connections/{connectionId}/heartbeat',
+        { params: { path: { connectionId: reconnectBody.connectionId } } },
+      );
+      assert.equal(revokedContact.response.status, 404);
+      const disconnectedState = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(disconnectedState.data?.connectionId, null);
+      assert.equal(
+        disconnectedState.data?.activities.find((item) => item.id === pollId)
+          ?.responseId,
+        voteBody.responseId,
+      );
+      await signIn('staff-a', true);
       const assistedReleaseId = 'f3000000-0000-4000-8000-000000000060';
       const assistedRelease = await client.POST(
         '/api/v1/class-runs/{runId}/activities',
