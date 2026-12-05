@@ -23,6 +23,205 @@ export function registerLearningRoutes(
 ): void {
   const service = createLearningService(database);
 
+  const awardErrors = {
+    400: errorSchema,
+    401: errorSchema,
+    403: errorSchema,
+    404: errorSchema,
+    409: errorSchema,
+    422: errorSchema,
+  } as const;
+  const awardClassParams = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['classId'],
+    properties: { classId: uuidSchema },
+  } as const;
+  const awardStates = {
+    type: 'string',
+    enum: ['published', 'retired'],
+  } as const;
+  const issuanceReceipt = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['issuanceId'],
+    properties: { issuanceId: uuidSchema },
+  } as const;
+
+  app.post(
+    '/api/v1/classes/:classId/credential-versions',
+    {
+      schema: {
+        operationId: 'createClassAwardDraft',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardClassParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['revision', 'title', 'kind', 'idempotencyKey'],
+          properties: {
+            definitionId: uuidSchema,
+            revision: { type: 'integer', minimum: 1, maximum: 2147483647 },
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            kind: {
+              type: 'string',
+              enum: ['completion_certificate', 'digital_badge'],
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          201: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['definitionId', 'versionId'],
+            properties: { definitionId: uuidSchema, versionId: uuidSchema },
+          },
+          ...awardErrors,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { classId } = request.params as { classId: string };
+      const body = request.body as {
+        definitionId?: string;
+        revision: number;
+        title: string;
+        kind: 'completion_certificate' | 'digital_badge';
+        idempotencyKey: string;
+      };
+      const result = await service.createAwardDraft(
+        bearerCredential(request.headers.authorization),
+        classId,
+        body,
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/credential-versions/:versionId/transition',
+    {
+      schema: {
+        operationId: 'transitionClassAwardVersion',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'versionId'],
+          properties: { classId: uuidSchema, versionId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['state'],
+          properties: { state: awardStates },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['versionId', 'state'],
+            properties: { versionId: uuidSchema, state: awardStates },
+          },
+          ...awardErrors,
+        },
+      },
+    },
+    async (request) => {
+      const { classId, versionId } = request.params as {
+        classId: string;
+        versionId: string;
+      };
+      const { state } = request.body as { state: 'published' | 'retired' };
+      return service.transitionAwardVersion(
+        bearerCredential(request.headers.authorization),
+        classId,
+        versionId,
+        state,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/credential-issuances',
+    {
+      schema: {
+        operationId: 'issueClassCompletionAward',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardClassParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['versionId', 'outcomeId', 'idempotencyKey'],
+          properties: {
+            versionId: uuidSchema,
+            outcomeId: uuidSchema,
+            priorIssuanceId: { ...uuidSchema, nullable: true },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: { 201: issuanceReceipt, ...awardErrors },
+      },
+    },
+    async (request, reply) => {
+      const { classId } = request.params as { classId: string };
+      const result = await service.issueAward(
+        bearerCredential(request.headers.authorization),
+        classId,
+        request.body as {
+          versionId: string;
+          outcomeId: string;
+          priorIssuanceId?: string | null;
+          idempotencyKey: string;
+        },
+      );
+      return reply.status(201).send(result);
+    },
+  );
+
+  app.post(
+    '/api/v1/classes/:classId/credential-issuances/:issuanceId/revoke',
+    {
+      schema: {
+        operationId: 'revokeClassCompletionAward',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'issuanceId'],
+          properties: { classId: uuidSchema, issuanceId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['reason'],
+          properties: {
+            reason: { type: 'string', minLength: 1, maxLength: 1000 },
+          },
+        },
+        response: { 200: issuanceReceipt, ...awardErrors },
+      },
+    },
+    async (request) => {
+      const { classId, issuanceId } = request.params as {
+        classId: string;
+        issuanceId: string;
+      };
+      const { reason } = request.body as { reason: string };
+      return service.revokeAward(
+        bearerCredential(request.headers.authorization),
+        classId,
+        issuanceId,
+        reason,
+      );
+    },
+  );
+
   app.get(
     '/api/v1/my-learning/credentials',
     {
