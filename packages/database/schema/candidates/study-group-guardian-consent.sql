@@ -116,7 +116,7 @@ BEGIN
  THEN RAISE EXCEPTION 'no active consent to revoke' USING ERRCODE='check_violation'; END IF;
  IF head.id IS NOT NULL THEN UPDATE consents SET is_current=false WHERE id=head.id; END IF;
  INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,is_current,consent_scope_id,supersedes_id)
- VALUES(p_consent,ce.person_id,actor_id,cs.purpose,cs.policy_version,p_decision,clock_timestamp(),true,cs.id,head.id);
+ VALUES(p_consent,ce.person_id,actor_id,cs.purpose,cs.policy_version,p_decision,now(),true,cs.id,head.id);
  RETURN p_consent;
 END $$;
 
