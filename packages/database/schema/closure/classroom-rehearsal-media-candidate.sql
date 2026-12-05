@@ -109,26 +109,33 @@ REVOKE ALL ON FUNCTION becomuna_auth.instruction_classroom_media(uuid,uuid) FROM
 GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_classroom_media(uuid,uuid) TO becomuna_app;
 
 -- Separate permission from media availability: a valid session can have no video.
-CREATE FUNCTION becomuna_auth.instruction_classroom_rehearsal_allowed(p_occurrence uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $media$
- SELECT EXISTS(
-   SELECT 1 FROM class_sessions s
-   JOIN calendar_events ev ON ev.id=s.event_id
-   JOIN classes c ON c.id=s.class_id
-   JOIN deployments d ON d.id=c.deployment_id
-   JOIN operations op ON op.id=d.operation_id
-   WHERE s.id=p_occurrence AND s.state='scheduled' AND ev.state='scheduled'
-     AND c.state='active' AND d.state='active' AND op.status='active'
-     AND ev.ends_at>now()
-     AND (c.ends_at IS NULL OR c.ends_at>now())
-     AND (d.ends_at IS NULL OR d.ends_at>now())
-     AND becomuna_auth.require_workspace_operation(d.operation_id)=d.operation_id
-     AND becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery')
-     AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id
-       AND ss.person_id=becomuna_auth.actor() AND ss.role IN ('teacher','instructor','facilitator'))
-     AND NOT EXISTS(SELECT 1 FROM session_delivery_runs r WHERE r.session_id=s.id)
- );
-$media$;
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_classroom_rehearsal_allowed(p_occurrence uuid)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $media$
+DECLARE v_scope record;
+BEGIN
+  IF becomuna_auth.actor() IS NULL THEN RETURN false; END IF;
+  SELECT s.id AS occurrence_id,d.operation_id,d.id AS deployment_id,c.id AS class_id
+    INTO v_scope
+  FROM class_sessions s
+  JOIN calendar_events ev ON ev.id=s.event_id
+  JOIN classes c ON c.id=s.class_id
+  JOIN deployments d ON d.id=c.deployment_id
+  JOIN operations op ON op.id=d.operation_id
+  WHERE s.id=p_occurrence AND s.state='scheduled' AND ev.state='scheduled'
+    AND c.state='active' AND d.state='active' AND op.status='active'
+    AND ev.ends_at>now()
+    AND (c.ends_at IS NULL OR c.ends_at>now())
+    AND (d.ends_at IS NULL OR d.ends_at>now())
+    AND NOT EXISTS(SELECT 1 FROM session_delivery_runs r WHERE r.session_id=s.id);
+  IF NOT FOUND THEN RETURN false; END IF;
+  -- Resolve the requested occurrence before evaluating the workspace guard;
+  -- never evaluate a guard on an unrelated row from a reordered join.
+  PERFORM becomuna_auth.require_workspace_operation(v_scope.operation_id);
+  RETURN becomuna_auth.has_role_permission(
+      v_scope.operation_id,v_scope.deployment_id,v_scope.class_id,'manage_delivery')
+    AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=v_scope.occurrence_id
+      AND ss.person_id=becomuna_auth.actor() AND ss.role IN ('teacher','instructor','facilitator'));
+END $media$;
 REVOKE ALL ON FUNCTION becomuna_auth.instruction_classroom_rehearsal_allowed(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_classroom_rehearsal_allowed(uuid) TO becomuna_app;
 
