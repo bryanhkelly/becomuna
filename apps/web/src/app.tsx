@@ -141,6 +141,11 @@ const ClassDetailPage = lazy(() =>
     default: module.ClassDetailPage,
   })),
 );
+const StudyGroupGuardianPage = lazy(() =>
+  import('./pages/study-group-guardian-page.js').then((module) => ({
+    default: module.StudyGroupGuardianPage,
+  })),
+);
 const ClassWorkspacePage = lazy(() =>
   import('./pages/class-workspace-page.js').then((module) => ({
     default: module.ClassWorkspacePage,
@@ -1300,6 +1305,14 @@ export function App() {
             element={
               <RoleWorkspaceRoute kind="learner">
                 <ClassWorkspacePage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/family/classes/:classId/study-groups"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <StudyGroupGuardianPage />
               </RoleWorkspaceRoute>
             }
           />

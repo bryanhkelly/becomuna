@@ -204,9 +204,10 @@ export function FamilyPage() {
         id: 'class',
         title: 'Learning results',
         render: (item) => (
-          <Link to={`/family/classes/${item.classId}/grades`}>
-            View released grades
-          </Link>
+          <div className="page-stack">
+            <Link to={`/family/classes/${item.classId}/grades`}>View released grades</Link>
+            <Link to={`/family/classes/${item.classId}/study-groups`}>Study group permissions</Link>
+          </div>
         ),
       },
       { id: 'state', title: 'State', render: (item) => item.state },
