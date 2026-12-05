@@ -129,206 +129,210 @@ export function StudentServicesPage() {
           operations.
         </WorkspaceNotice>
       ) : null}
-      {canRead ? <WorkspacePanel
-        title="Read restricted records for one subject"
-        description="The API returns only fields authorized for the exact actor, represented subject, operation, and purpose."
-      >
-        <OperationForm
-          fields={[{ name: 'personId', label: 'Person ID', required: true }]}
-          submitLabel="Read authorized records"
-          successLabel="Read complete."
-          onSubmit={async (values) =>
-            unwrap(
-              await client.GET('/api/v1/restricted-student-records', {
-                headers,
-                params: {
-                  query: {
-                    operationId,
-                    personId: formText(values['personId']).trim(),
+      {canRead ? (
+        <WorkspacePanel
+          title="Read restricted records for one subject"
+          description="The API returns only fields authorized for the exact actor, represented subject, operation, and purpose."
+        >
+          <OperationForm
+            fields={[{ name: 'personId', label: 'Person ID', required: true }]}
+            submitLabel="Read authorized records"
+            successLabel="Read complete."
+            onSubmit={async (values) =>
+              unwrap(
+                await client.GET('/api/v1/restricted-student-records', {
+                  headers,
+                  params: {
+                    query: {
+                      operationId,
+                      personId: formText(values['personId']).trim(),
+                    },
                   },
-                },
-              }),
-            )
-          }
-          renderResult={(result) => <RestrictedRecordsResult result={result} />}
-        />
-      </WorkspacePanel> : null}
+                }),
+              )
+            }
+            renderResult={(result) => (
+              <RestrictedRecordsResult result={result} />
+            )}
+          />
+        </WorkspacePanel>
+      ) : null}
       <div className="operations-grid">
         {canSupport ? (
           <WorkspacePanel title="Create student support plan">
-          <OperationForm
-            compact
-            fields={[
-              { name: 'personId', label: 'Person ID', required: true },
-              {
-                name: 'goals',
-                label: 'Goals (JSON object)',
-                required: true,
-                type: 'textarea',
-                initialValue: '{}',
-              },
-            ]}
-            submitLabel="Create support plan"
-            onSubmit={async (values) =>
-              unwrap(
-                await client.POST('/api/v1/student-support-plans', {
-                  headers,
-                  body: {
-                    operationId,
-                    personId: formText(values['personId']).trim(),
-                    goals: objectValue(values['goals'], 'Goals'),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                }),
-              )
-            }
-          />
-        </WorkspacePanel>
+            <OperationForm
+              compact
+              fields={[
+                { name: 'personId', label: 'Person ID', required: true },
+                {
+                  name: 'goals',
+                  label: 'Goals (JSON object)',
+                  required: true,
+                  type: 'textarea',
+                  initialValue: '{}',
+                },
+              ]}
+              submitLabel="Create support plan"
+              onSubmit={async (values) =>
+                unwrap(
+                  await client.POST('/api/v1/student-support-plans', {
+                    headers,
+                    body: {
+                      operationId,
+                      personId: formText(values['personId']).trim(),
+                      goals: objectValue(values['goals'], 'Goals'),
+                      idempotencyKey: formText(values['idempotencyKey']),
+                    },
+                  }),
+                )
+              }
+            />
+          </WorkspacePanel>
         ) : null}
         {canHealth ? (
           <WorkspacePanel title="Record health visit">
-          <OperationForm
-            compact
-            fields={[
-              { name: 'personId', label: 'Person ID', required: true },
-              {
-                name: 'occurredAt',
-                label: 'Occurred at (ISO time)',
-                required: true,
-              },
-              {
-                name: 'details',
-                label: 'Health visit details (JSON object)',
-                required: true,
-                type: 'textarea',
-                initialValue: '{}',
-              },
-            ]}
-            submitLabel="Record health visit"
-            onSubmit={async (values) =>
-              unwrap(
-                await client.POST('/api/v1/student-health-visits', {
-                  headers,
-                  body: {
-                    operationId,
-                    personId: formText(values['personId']).trim(),
-                    occurredAt: formText(values['occurredAt']).trim(),
-                    details: objectValue(
-                      values['details'],
-                      'Health visit details',
-                    ),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                }),
-              )
-            }
-          />
-        </WorkspacePanel>
+            <OperationForm
+              compact
+              fields={[
+                { name: 'personId', label: 'Person ID', required: true },
+                {
+                  name: 'occurredAt',
+                  label: 'Occurred at (ISO time)',
+                  required: true,
+                },
+                {
+                  name: 'details',
+                  label: 'Health visit details (JSON object)',
+                  required: true,
+                  type: 'textarea',
+                  initialValue: '{}',
+                },
+              ]}
+              submitLabel="Record health visit"
+              onSubmit={async (values) =>
+                unwrap(
+                  await client.POST('/api/v1/student-health-visits', {
+                    headers,
+                    body: {
+                      operationId,
+                      personId: formText(values['personId']).trim(),
+                      occurredAt: formText(values['occurredAt']).trim(),
+                      details: objectValue(
+                        values['details'],
+                        'Health visit details',
+                      ),
+                      idempotencyKey: formText(values['idempotencyKey']),
+                    },
+                  }),
+                )
+              }
+            />
+          </WorkspacePanel>
         ) : null}
         {canSafeguard ? (
           <WorkspacePanel title="Record custody hold">
-          <OperationForm
-            compact
-            fields={[
-              { name: 'personId', label: 'Person ID', required: true },
-              {
-                name: 'reason',
-                label: 'Restricted reason',
-                required: true,
-                type: 'textarea',
-              },
-              {
-                name: 'validFrom',
-                label: 'Valid from (ISO time)',
-                required: true,
-              },
-              { name: 'validTo', label: 'Valid to (ISO time)' },
-            ]}
-            submitLabel="Record custody hold"
-            submitTone="danger"
-            onSubmit={async (values) =>
-              unwrap(
-                await client.POST('/api/v1/student-custody-holds', {
-                  headers,
-                  body: {
-                    operationId,
-                    personId: formText(values['personId']).trim(),
-                    reason: formText(values['reason']).trim(),
-                    validFrom: formText(values['validFrom']).trim(),
-                    ...(formText(values['validTo']).trim()
-                      ? { validTo: formText(values['validTo']).trim() }
-                      : {}),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                }),
-              )
-            }
-          />
-        </WorkspacePanel>
+            <OperationForm
+              compact
+              fields={[
+                { name: 'personId', label: 'Person ID', required: true },
+                {
+                  name: 'reason',
+                  label: 'Restricted reason',
+                  required: true,
+                  type: 'textarea',
+                },
+                {
+                  name: 'validFrom',
+                  label: 'Valid from (ISO time)',
+                  required: true,
+                },
+                { name: 'validTo', label: 'Valid to (ISO time)' },
+              ]}
+              submitLabel="Record custody hold"
+              submitTone="danger"
+              onSubmit={async (values) =>
+                unwrap(
+                  await client.POST('/api/v1/student-custody-holds', {
+                    headers,
+                    body: {
+                      operationId,
+                      personId: formText(values['personId']).trim(),
+                      reason: formText(values['reason']).trim(),
+                      validFrom: formText(values['validFrom']).trim(),
+                      ...(formText(values['validTo']).trim()
+                        ? { validTo: formText(values['validTo']).trim() }
+                        : {}),
+                      idempotencyKey: formText(values['idempotencyKey']),
+                    },
+                  }),
+                )
+              }
+            />
+          </WorkspacePanel>
         ) : null}
         {canSafeguard ? (
           <WorkspacePanel title="Open safeguarding case">
-          <OperationForm
-            compact
-            fields={[
-              { name: 'personId', label: 'Person ID', required: true },
-              {
-                name: 'details',
-                label: 'Restricted case details (JSON object)',
-                required: true,
-                type: 'textarea',
-                initialValue: '{}',
-              },
-            ]}
-            submitLabel="Open safeguarding case"
-            submitTone="danger"
-            onSubmit={async (values) =>
-              unwrap(
-                await client.POST('/api/v1/student-safeguarding-cases', {
-                  headers,
-                  body: {
-                    operationId,
-                    personId: formText(values['personId']).trim(),
-                    details: objectValue(values['details'], 'Case details'),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                }),
-              )
-            }
-          />
-        </WorkspacePanel>
+            <OperationForm
+              compact
+              fields={[
+                { name: 'personId', label: 'Person ID', required: true },
+                {
+                  name: 'details',
+                  label: 'Restricted case details (JSON object)',
+                  required: true,
+                  type: 'textarea',
+                  initialValue: '{}',
+                },
+              ]}
+              submitLabel="Open safeguarding case"
+              submitTone="danger"
+              onSubmit={async (values) =>
+                unwrap(
+                  await client.POST('/api/v1/student-safeguarding-cases', {
+                    headers,
+                    body: {
+                      operationId,
+                      personId: formText(values['personId']).trim(),
+                      details: objectValue(values['details'], 'Case details'),
+                      idempotencyKey: formText(values['idempotencyKey']),
+                    },
+                  }),
+                )
+              }
+            />
+          </WorkspacePanel>
         ) : null}
         {canPickup ? (
           <WorkspacePanel
-          title="Record pickup decision"
-          description="The server rechecks current authority. This action is not an automated custody or identity clearance."
-        >
-          <OperationForm
-            compact
-            fields={[
-              { name: 'presenceId', label: 'Presence ID', required: true },
-              {
-                name: 'collectorId',
-                label: 'Collector person ID',
-                required: true,
-              },
-            ]}
-            submitLabel="Evaluate pickup"
-            submitTone="danger"
-            onSubmit={async (values) =>
-              unwrap(
-                await client.POST('/api/v1/pickup-decisions', {
-                  headers,
-                  body: {
-                    presenceId: formText(values['presenceId']).trim(),
-                    collectorId: formText(values['collectorId']).trim(),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                }),
-              )
-            }
-          />
-        </WorkspacePanel>
+            title="Record pickup decision"
+            description="The server rechecks current authority. This action is not an automated custody or identity clearance."
+          >
+            <OperationForm
+              compact
+              fields={[
+                { name: 'presenceId', label: 'Presence ID', required: true },
+                {
+                  name: 'collectorId',
+                  label: 'Collector person ID',
+                  required: true,
+                },
+              ]}
+              submitLabel="Evaluate pickup"
+              submitTone="danger"
+              onSubmit={async (values) =>
+                unwrap(
+                  await client.POST('/api/v1/pickup-decisions', {
+                    headers,
+                    body: {
+                      presenceId: formText(values['presenceId']).trim(),
+                      collectorId: formText(values['collectorId']).trim(),
+                      idempotencyKey: formText(values['idempotencyKey']),
+                    },
+                  }),
+                )
+              }
+            />
+          </WorkspacePanel>
         ) : null}
       </div>
     </PageFrame>
