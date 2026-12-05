@@ -53,7 +53,8 @@ export type LiveReader =
   | 'grades'
   | 'attendance-records'
   | 'transcripts'
-  | 'supervision';
+  | 'supervision'
+  | 'calendar-period';
 
 export type ReportDefinition = {
   key: string;
@@ -106,6 +107,15 @@ export const reportCatalog: readonly ReportDefinition[] = [
     ['personal'],
     [],
     { reader: 'events', source: 'GET /api/v1/me/events' },
+  ),
+  definition(
+    'my-calendar-period',
+    'My monthly calendar activity',
+    'personal',
+    'Calendar occurrences in a selected month, with an optional prior-month comparison.',
+    ['personal'],
+    [],
+    { reader: 'calendar-period', source: 'GET /api/v1/me/calendar' },
   ),
   definition(
     'learning-progress',
