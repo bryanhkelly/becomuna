@@ -56,6 +56,11 @@ jobs:
           npm run brentwood:test
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      - name: Report exact Study Groups formatting corrections before other gates
+        run: |
+          npx --no-install prettier --write apps/web/src/components/study-groups-panel.tsx apps/web/src/pages/study-group-guardian-page.tsx apps/web/src/pages/class-workspace-page.tsx apps/web/src/pages/staff-class-workspace-page.tsx apps/web/src/pages/family-page.tsx apps/web/src/app.tsx apps/api/tests/integration/reference-workflows.test.ts
+          git --no-pager diff -- apps/web/src/components/study-groups-panel.tsx apps/web/src/pages/study-group-guardian-page.tsx apps/web/src/pages/class-workspace-page.tsx apps/web/src/pages/staff-class-workspace-page.tsx apps/web/src/pages/family-page.tsx apps/web/src/app.tsx apps/api/tests/integration/reference-workflows.test.ts
+          git restore -- apps/web/src/components/study-groups-panel.tsx apps/web/src/pages/study-group-guardian-page.tsx apps/web/src/pages/class-workspace-page.tsx apps/web/src/pages/staff-class-workspace-page.tsx apps/web/src/pages/family-page.tsx apps/web/src/app.tsx apps/api/tests/integration/reference-workflows.test.ts
       - name: Verify clean standalone web deployment build
         run: |
           rm -rf packages/sdk/dist apps/web/dist
