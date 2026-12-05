@@ -1,6 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
+  requireOperationWorkspace,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -45,6 +46,21 @@ function command(
     requireCommandAttribution(principal);
     return work(sql, principal);
   });
+}
+
+function admissionProjection(item: repository.AdmissionApplicationRow) {
+  return {
+    applicationId: item.application_id,
+    deploymentId: item.deployment_id,
+    personId: item.person_id,
+    state: item.application_state,
+    submittedAt: instant(item.submitted_at),
+    decision: item.decision,
+    decidedAt: instant(item.decided_at),
+    offerId: item.offer_id,
+    offerState: item.offer_state,
+    offerExpiresAt: instant(item.offer_expires_at),
+  };
 }
 
 export function createProgramsService(database: Database) {
@@ -202,6 +218,63 @@ export function createProgramsService(database: Database) {
             classId: item.class_id,
             state: item.state,
             creditMode: item.credit_mode,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    admissionApplications(
+      credential: string,
+      deploymentId: string,
+      personId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        const rows = await repository.admissionApplications(
+          sql,
+          deploymentId,
+          personId,
+          limit + 1,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.application_id);
+        return {
+          items: page.items.map(admissionProjection),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    registrarAdmissionQueue(
+      credential: string,
+      operationId: string,
+      query: { deploymentId?: string; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperationWorkspace(principal, operationId);
+        if (!principal.workspace.capabilities.includes('write_enrollment')) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const rows = await repository.registrarAdmissionQueue(
+          sql,
+          operationId,
+          query.deploymentId ?? null,
+          limit + 1,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (item) => item.application_id);
+        return {
+          items: page.items.map((item) => ({
+            ...admissionProjection(item),
+            deploymentName: item.deployment_name,
+            givenName: item.given_name,
+            familyName: item.family_name,
+            decisionReason: item.decision_reason,
           })),
           nextCursor: page.nextCursor,
         };
