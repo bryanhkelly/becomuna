@@ -187,3 +187,42 @@ jobs:
           path: /tmp/becomuna-brentwood-browser
           if-no-files-found: ignore
           retention-days: 14
+
+  generate-green-baseline:
+    # Temporary isolated generation job; never merge this workflow.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/green-baseline-generation'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Generate canonical contracts and SDK
+        run: |
+          npm run build:api
+          npm run contracts:generate
+          npm run sdk:generate
+          npm run contracts:check
+          npm run sdk:check
+          git diff --stat
+      - name: Preserve generated artifacts on the isolated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "Regenerate canonical reporting contracts and SDK"
+            git push origin HEAD:refs/heads/fix/green-baseline-generation
+          fi
+      - name: Build regenerated web and SDK
+        run: npm run build
+      - name: Check formatting and lint
+        run: |
+          npm run format
+          npm run lint
