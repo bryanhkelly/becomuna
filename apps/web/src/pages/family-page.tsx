@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
+import { ReportingLinks } from '../components/reporting-links.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -249,6 +250,14 @@ export function FamilyPage() {
         eyebrow="Family"
         title="Dependent context"
         subtitle={`${session?.actor.givenName || 'Current actor'} can inspect only records authorized for the selected account context and workspace.`}
+      />
+      <ReportingLinks
+        reportKeys={[
+          'family-contexts',
+          'released-grades',
+          'daily-attendance-records',
+          'issued-transcripts',
+        ]}
       />
       <WorkspaceNotice tone="info">
         Dependent identity and guardian authority are separate facts. Selecting
