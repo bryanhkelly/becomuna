@@ -20,6 +20,24 @@ const awardKind = {
 } as const;
 
 export const learningProjections = {
+  learnerCredentialGrants: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      learnerId: uuidSchema,
+      learnerName: text,
+      granteeId: uuidSchema,
+      granteeName: text,
+      classId: uuidSchema,
+      classTitle: text,
+      permission: { type: 'string', enum: ['issue_learning_credential', 'revoke_learning_credential'] },
+      roleAssignmentId: uuidSchema,
+      evidenceVersionId: uuidSchema,
+      validFrom: nullableInstant,
+      validTo: nullableInstant,
+      revokedAt: nullableInstant,
+      state: { type: 'string', enum: ['active', 'pending', 'expired', 'revoked', 'inactive'] },
+    }),
+  ),
   awardVersions: collectionSchemaOf(
     recordSchemaOf({
       id: uuidSchema,
