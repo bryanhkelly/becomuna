@@ -2,8 +2,11 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
+  Field,
+  Input,
   PageFrame,
   PageHeader,
+  Select,
   WorkspaceNotice,
   WorkspacePanel,
   type DirectoryColumn,
@@ -29,10 +32,18 @@ export function AttendancePage() {
 
 function AttendanceWorkspace({ operationId }: { operationId: string }) {
   const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
+  const { headers, scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [correctionId, setCorrectionId] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
+  const [dateFilter, setDateFilter] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
+  const [historyFilter, setHistoryFilter] = useState('current');
+  const [formEpoch, setFormEpoch] = useState(0);
+  const canWrite =
+    session?.context.grantKind === 'self' &&
+    session.context.representedPersonId === session.actor.personId &&
+    session.workspace.capabilities.includes('write_attendance');
   const attendance = useSdkQuery(
     `${scopeKey}:attendance:daily`,
     async (signal) => {
@@ -59,13 +70,21 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
   const correction = attendance.data?.items.find(
     (item) => item.id === correctionId && item.isCurrent,
   );
+  const visibleRows = (attendance.data?.items ?? [])
+    .filter(
+      (item) =>
+        (!dateFilter || item.attendanceDate === dateFilter) &&
+        (!stateFilter || item.state === stateFilter) &&
+        (historyFilter === 'all' || item.isCurrent),
+    )
+    .sort((a, b) => b.attendanceDate.localeCompare(a.attendanceDate));
   const columns = useMemo<DirectoryColumn<DailyAttendance>[]>(
     () => [
       {
         id: 'action',
         title: 'Action',
         render: (item) =>
-          item.isCurrent ? (
+          canWrite && item.isCurrent ? (
             <Button
               variant="secondary"
               onClick={() => {
@@ -99,7 +118,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         render: (item) => (item.isCurrent ? 'Current' : 'Superseded'),
       },
     ],
-    [],
+    [canWrite],
   );
 
   return (
@@ -124,10 +143,45 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         title="Daily attendance"
         description="Only the records returned for the exact current actor, operation, and represented subject."
       >
+        <div className="form-grid">
+          <Field label="Attendance date">
+            <Input
+              type="date"
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
+            />
+          </Field>
+          <Field label="Attendance state">
+            <Select
+              value={stateFilter}
+              onChange={(event) => setStateFilter(event.target.value)}
+            >
+              <option value="">All states</option>
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+              <option value="late">Late</option>
+              <option value="excused">Excused</option>
+              <option value="partial">Partial</option>
+            </Select>
+          </Field>
+          <Field label="Revision visibility">
+            <Select
+              value={historyFilter}
+              onChange={(event) => setHistoryFilter(event.target.value)}
+            >
+              <option value="current">Current records</option>
+              <option value="all">All revisions</option>
+            </Select>
+          </Field>
+        </div>
+        <p>
+          {visibleRows.length} matching loaded records. This is not an
+          expected-attendance count or rate.
+        </p>
         <DirectoryTable
           label="Official daily attendance"
           caption="Authoritative day attendance and correction lineage."
-          rows={attendance.data?.items || []}
+          rows={visibleRows}
           columns={columns}
           rowKey={(item) => item.id}
           loading={attendance.loading ? 'Loading daily attendance.' : false}
@@ -137,7 +191,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
           onRetry={() => void attendance.refetch()}
           empty={
             <EmptyState
-              title="No daily attendance returned"
+              title="No matching daily attendance records"
               description="Missing attendance is not the same as an absent record."
             />
           }
@@ -152,7 +206,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
       {confirmation ? (
         <WorkspaceNotice tone="success">{confirmation}</WorkspaceNotice>
       ) : null}
-      {operationId ? (
+      {operationId && canWrite ? (
         <WorkspacePanel
           title={
             correctionId
@@ -184,7 +238,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
           ) : null}
           {!correctionId || correction ? (
             <OperationForm
-              key={correctionId ?? 'new'}
+              key={correctionId ?? `new:${formEpoch}`}
               fields={[
                 ...(!correction
                   ? [
@@ -272,6 +326,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
                     : 'Attendance accepted by the server.',
                 );
                 setCorrectionId(undefined);
+                setFormEpoch((epoch) => epoch + 1);
                 void attendance.refetch();
               }}
             />
