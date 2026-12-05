@@ -14,6 +14,7 @@ export interface Sql {
 
 export interface TransactionOptions {
   readOnly: boolean;
+  isolation?: 'serializable';
   actorPersonId?: string;
 }
 
@@ -137,7 +138,7 @@ export function createDatabase(target: DatabaseTarget): Database {
     };
     try {
       await assertRuntimeSession(client, target);
-      await client.query('BEGIN');
+      await client.query(options.isolation === 'serializable' ? 'BEGIN ISOLATION LEVEL SERIALIZABLE' : 'BEGIN');
       if (options.readOnly) {
         await client.query('SET TRANSACTION READ ONLY');
       }
