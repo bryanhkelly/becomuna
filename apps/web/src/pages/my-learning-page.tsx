@@ -48,6 +48,7 @@ export function MyLearningPage() {
         }
       />
       <div className="action-row">
+        <Link to="/learning/support">Support and wellbeing</Link>
         <Link to="/learning/attendance">Attendance</Link>
         <Link to="/learning/records">Issued academic records</Link>
       </div>

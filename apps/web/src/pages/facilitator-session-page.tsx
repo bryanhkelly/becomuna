@@ -438,6 +438,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     <li key={participant.id}>
                       <strong>{`${participant.givenName} ${participant.familyName}`}</strong>
                       <small>Participant {participant.id}</small>
+                      <Link
+                        to={`/sessions/${occurrenceId}/support/${participant.personId}`}
+                      >
+                        Support and safety
+                      </Link>
                       <div className="action-row">
                         <select
                           aria-label={`Attendance for ${participant.givenName} ${participant.familyName}`}

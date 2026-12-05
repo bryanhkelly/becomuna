@@ -574,6 +574,11 @@ export function StaffClassWorkspacePage() {
                   <strong>{`${item.givenName} ${item.familyName}`}</strong>
                   <span>{item.state}</span>
                   <small>{item.creditMode}</small>
+                  <Link
+                    to={`/teaching/classes/${classId}/support/${item.personId}`}
+                  >
+                    Support and safety
+                  </Link>
                 </li>
               ))}
             </ul>

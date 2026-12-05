@@ -82,6 +82,10 @@ import { RegistrationPage } from './pages/registration-page.js';
 import { RegistrarPage } from './pages/registrar-page.js';
 import { StaffClassWorkspacePage } from './pages/staff-class-workspace-page.js';
 import { StudentServicesPage } from './pages/student-services-page.js';
+import {
+  PersonalStudentCarePage,
+  StaffStudentCarePage,
+} from './pages/student-care-page.js';
 import { TeachingDashboardPage } from './pages/teaching-dashboard-page.js';
 
 import { PersonalActivityPage } from './pages/personal-activity-page.js';
@@ -1094,6 +1098,46 @@ export function App() {
         <Route path="/enrollments" element={<EnrollmentsPage />} />
         <Route path="/registrar" element={<RegistrarPage />} />
         <Route path="/attendance" element={<AttendancePage />} />
+        <Route
+          path="/learning/support"
+          element={
+            <RoleWorkspaceRoute kind="learner">
+              <PersonalStudentCarePage />
+            </RoleWorkspaceRoute>
+          }
+        />
+        <Route
+          path="/family/support"
+          element={
+            <RoleWorkspaceRoute kind="family">
+              <PersonalStudentCarePage family />
+            </RoleWorkspaceRoute>
+          }
+        />
+        <Route
+          path="/teaching/classes/:classId/support/:personId"
+          element={
+            <RoleWorkspaceRoute kind="instructional">
+              <StaffStudentCarePage source="class" />
+            </RoleWorkspaceRoute>
+          }
+        />
+        <Route
+          path="/sessions/:occurrenceId/support/:personId"
+          element={
+            <RoleWorkspaceRoute kind="instructional">
+              <StaffStudentCarePage source="session" />
+            </RoleWorkspaceRoute>
+          }
+        />
+        <Route
+          path="/student/support"
+          element={<Navigate to="/learning/support" replace />}
+        />
+        <Route
+          path="/guardian/health"
+          element={<Navigate to="/family/support" replace />}
+        />
         <Route path="/student-services" element={<StudentServicesPage />} />
         <Route path="/completion" element={<CompletionPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
