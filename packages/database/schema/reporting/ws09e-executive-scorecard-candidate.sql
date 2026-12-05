@@ -37,11 +37,11 @@ BEGIN
  FROM heads h
  )
  SELECT s.metric_code,s.id,s.unit,s.population,s.obs_id,
- CASE WHEN s.review_state='approved_internal_only' AND q.candidate_value IS NOT NULL
- AND q.coverage_state='attested_complete' AND q.freshness_state='recent_capture'
- THEN q.candidate_value::text ELSE NULL END,
+ CASE WHEN s.review_state='approved_internal_only' THEN
+ (SELECT q.candidate_value::text FROM becomuna_reporting.capture_quality(s.obs_id,interval '1 day') q
+ WHERE q.coverage_state='attested_complete' AND q.freshness_state='recent_capture') ELSE NULL END,
  s.review_state,s.source_cutoff_at
- FROM statuses s LEFT JOIN LATERAL becomuna_reporting.capture_quality(s.obs_id,interval '1 day') q ON s.obs_id IS NOT NULL
+ FROM statuses s
  ORDER BY s.metric_code;
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.reporting_executive_scorecard(uuid,text,uuid,date,date,text) FROM PUBLIC;
