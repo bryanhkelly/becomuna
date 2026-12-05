@@ -405,6 +405,142 @@ export function createSisService(database: Database) {
         },
       );
     },
+    submitAttendanceExcuse(
+      credential: string,
+      attendanceId: string,
+      body: { reason: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const requestId = commandId(
+            principal.actorPersonId,
+            'attendance-excuse',
+            body.idempotencyKey,
+          );
+          const result = await repository.submitAttendanceExcuse(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            attendanceId,
+            requestId,
+            reason: body.reason,
+          });
+          receipt(result.rows[0]?.id, requestId);
+          return { requestId, decision: 'pending' as const };
+        },
+      );
+    },
+    reviewAttendanceExcuse(
+      credential: string,
+      requestId: string,
+      body: {
+        operationId: string;
+        decision: 'approved' | 'denied';
+        reason: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          if (principal.workspace.siteId) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An operation-wide attendance workspace is required.',
+            );
+          }
+          const reviewId = commandId(
+            principal.actorPersonId,
+            'attendance-excuse-review',
+            body.idempotencyKey,
+          );
+          const correctionId =
+            body.decision === 'approved'
+              ? commandId(
+                  principal.actorPersonId,
+                  'attendance-excuse-correction',
+                  body.idempotencyKey,
+                )
+              : null;
+          const result = await repository.reviewAttendanceExcuse(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            requestId,
+            reviewId,
+            decision: body.decision,
+            reason: body.reason,
+            correctionId,
+          });
+          receipt(result.rows[0]?.id, reviewId);
+          return { requestId, reviewId, decision: body.decision, correctionId };
+        },
+      );
+    },
+    attendanceExcuses(
+      credential: string,
+      query: { operationId?: string; limit?: number; cursor?: string },
+      personal: boolean,
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          if (!personal) {
+            requireCommandAttribution(principal);
+            if (!query.operationId) {
+              throw new ApiError(400, 'invalid_request', 'Select an operation.');
+            }
+            requireOperation(principal, query.operationId);
+            if (principal.workspace.siteId) {
+              throw new ApiError(
+                403,
+                'forbidden',
+                'An operation-wide attendance workspace is required.',
+              );
+            }
+          }
+          const rows = await repository.attendanceExcuses(
+            sql,
+            personal ? principal.representedPersonId : null,
+            query.operationId ?? null,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.request_id);
+          return {
+            items: page.items.map((row) => ({
+              requestId: row.request_id,
+              attendanceId: row.attendance_id,
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              operationId: row.operation_id,
+              attendanceDate: row.attendance_date,
+              requestActorId: row.request_actor_id,
+              requestReason: row.request_reason,
+              reviewId: row.review_id,
+              decision: row.review_decision,
+              reviewReason: row.review_reason,
+              reviewActorId: row.review_actor_id,
+              reviewable: row.reviewable,
+              requestedAt: row.requested_at.toISOString(),
+              reviewedAt: instant(row.reviewed_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     personalAttendance(
       credential: string,
       query: { operationId?: string; limit?: number; cursor?: string },
