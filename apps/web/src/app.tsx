@@ -45,6 +45,7 @@ import { MyLearningPage } from './pages/my-learning-page.js';
 import { LaunchEntryPage, LaunchWorkspacePage } from './pages/launch-page.js';
 import { NotificationsPage } from './pages/notifications-page.js';
 import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
+import { WebsiteBrandPage } from './pages/website-brand-page.js';
 import { WebsiteTemplatesPage } from './pages/website-templates-page.js';
 import { NotFoundPage } from './pages/not-found-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
@@ -610,6 +611,10 @@ export function App() {
         <Route path="/learning" element={<MyLearningPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
+        <Route
+          path="/organizations/:organizationId/operations/:operationId/sites/:siteId/website"
+          element={<WebsiteBrandPage />}
+        />
         <Route
           path="/organizations/:organizationId/sites/:siteId/launch"
           element={<LaunchEntryPage />}

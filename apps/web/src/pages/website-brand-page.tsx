@@ -1,0 +1,399 @@
+import {
+  EmptyState,
+  PageFrame,
+  PageHeader,
+  QueryState,
+  WorkspacePanel,
+} from '@becomuna/brentwood';
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { OperationForm, formText } from '../components/operation-form.js';
+import { createApi, unwrap } from '../lib/api.js';
+import { useApiContext } from '../lib/api-context.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useSession } from '../lib/session.js';
+
+type SiteScope = {
+  organizationId: string;
+  operationId: string;
+  siteId: string;
+};
+
+function textList(value: unknown): string[] {
+  return formText(value)
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+export function WebsiteBrandPage() {
+  const {
+    organizationId = '',
+    operationId = '',
+    siteId = '',
+  } = useParams();
+  const { scopeKey } = useSession();
+  return (
+    <WebsiteBrand
+      key={`${scopeKey}:${organizationId}:${operationId}:${siteId}`}
+      scope={{ organizationId, operationId, siteId }}
+    />
+  );
+}
+
+function WebsiteBrand({ scope }: { scope: SiteScope }) {
+  const { context } = useApiContext();
+  const { scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const headers = { 'x-becomuna-organization': scope.organizationId };
+  const [websiteId, setWebsiteId] = useState('');
+  const [brandVersionId, setBrandVersionId] = useState('');
+  const templates = useSdkQuery(
+    `${scopeKey}:website-brand:templates`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/website-templates', { headers, signal }),
+      ),
+  );
+
+  return (
+    <PageFrame id="main-content" width="wide" tabIndex={-1}>
+      <PageHeader
+        eyebrow="Launch Studio"
+        title="Website & Brand"
+        subtitle="Create immutable brand and website revisions, review them, and publish authorized versions."
+      />
+      <nav aria-label="Website navigation" className="action-row">
+        <Link
+          to={`/organizations/${scope.organizationId}/sites/${scope.siteId}/launch`}
+        >
+          Site launch
+        </Link>
+        <Link to="/website-templates">Website templates</Link>
+      </nav>
+      <WorkspacePanel title="Brand identity">
+        <OperationForm
+          fields={[
+            { name: 'name', label: 'Brand name', required: true },
+            {
+              name: 'primary',
+              label: 'Primary color (hex)',
+              required: true,
+            },
+            {
+              name: 'secondary',
+              label: 'Secondary color (hex)',
+              required: true,
+            },
+            {
+              name: 'heading',
+              label: 'Heading font',
+              initialValue: 'system-ui',
+              required: true,
+            },
+            {
+              name: 'body',
+              label: 'Body font',
+              initialValue: 'system-ui',
+              required: true,
+            },
+            {
+              name: 'parent',
+              label: 'Parent brand version reference (optional)',
+            },
+          ]}
+          submitLabel="Publish brand version"
+          onSubmit={async (values) => {
+            const primary = formText(values['primary']).trim();
+            const secondary = formText(values['secondary']).trim();
+            if (![primary, secondary].every((color) => /^#[0-9a-f]{6}$/i.test(color))) {
+              throw new Error('Enter six-digit hexadecimal brand colors.');
+            }
+            const record = unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/brands',
+                {
+                  headers,
+                  params: { path: scope },
+                  body: {
+                    name: formText(values['name']).trim(),
+                    tokens: {
+                      colors: { primary, secondary },
+                      typography: {
+                        heading: formText(values['heading']).trim(),
+                        body: formText(values['body']).trim(),
+                      },
+                    },
+                    parentVersionId: formText(values['parent']).trim() || null,
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                },
+              ),
+            );
+            setBrandVersionId(record.versionId);
+            return record;
+          }}
+        />
+      </WorkspacePanel>
+      <WorkspacePanel title="Create website">
+        <OperationForm
+          fields={[{ name: 'name', label: 'Website name', required: true }]}
+          submitLabel="Create website"
+          onSubmit={async (values) => {
+            const record = unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
+                {
+                  headers,
+                  params: { path: scope },
+                  body: {
+                    name: formText(values['name']).trim(),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                },
+              ),
+            );
+            setWebsiteId(record.id);
+            return record;
+          }}
+        />
+      </WorkspacePanel>
+      <WorkspacePanel
+        title="Open existing website"
+        description="Website directory discovery is not yet provided by the canonical API. Verify an existing reference before opening it."
+      >
+        <OperationForm
+          fields={[
+            { name: 'websiteId', label: 'Website reference', required: true },
+          ]}
+          submitLabel="Open website"
+          onSubmit={async (values) => {
+            const id = formText(values['websiteId']).trim();
+            const result = unwrap(
+              await client.GET(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
+                {
+                  headers,
+                  params: {
+                    path: { ...scope, websiteId: id },
+                    query: { limit: 1 },
+                  },
+                },
+              ),
+            );
+            setWebsiteId(id);
+            return { websiteId: id, publicationRead: result.items.length };
+          }}
+        />
+      </WorkspacePanel>
+      {websiteId ? (
+        <WebsiteRevision
+          key={websiteId}
+          scope={scope}
+          websiteId={websiteId}
+          brandVersionId={brandVersionId}
+          templates={(templates.data || []).map((template) => ({
+            value: template.versionId,
+            label: template.name,
+          }))}
+        />
+      ) : null}
+      <QueryState
+        loading={templates.loading ? 'Loading templates.' : undefined}
+        error={
+          templates.error instanceof Error ? templates.error.message : undefined
+        }
+        onRetry={() => void templates.refetch()}
+        isEmpty={!templates.loading && templates.data?.length === 0}
+        empty={<EmptyState title="No available templates" kind="records" />}
+      >
+        <p>{templates.data?.length ?? 0} published template versions available.</p>
+      </QueryState>
+    </PageFrame>
+  );
+}
+
+function WebsiteRevision({
+  scope,
+  websiteId,
+  brandVersionId,
+  templates,
+}: {
+  scope: SiteScope;
+  websiteId: string;
+  brandVersionId: string;
+  templates: { value: string; label: string }[];
+}) {
+  const { context } = useApiContext();
+  const { scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const headers = { 'x-becomuna-organization': scope.organizationId };
+  const path = { ...scope, websiteId };
+  const [revisionId, setRevisionId] = useState('');
+  const publications = useSdkQuery(
+    `${scopeKey}:website:${websiteId}:publications`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
+          { headers, signal, params: { path, query: { limit: 50 } } },
+        ),
+      ),
+  );
+  return (
+    <>
+      <WorkspacePanel title="Website revision">
+        <p>Website reference: {websiteId}</p>
+        {templates.length ? (
+          <OperationForm
+            key={brandVersionId}
+            fields={[
+              {
+                name: 'templateVersionId',
+                label: 'Template',
+                type: 'select',
+                options: templates,
+                required: true,
+              },
+              {
+                name: 'brandVersionId',
+                label: 'Brand version reference',
+                initialValue: brandVersionId,
+                required: true,
+              },
+              { name: 'identity', label: 'Site identity', required: true },
+              { name: 'about', label: 'About', type: 'textarea', required: true },
+              { name: 'programs', label: 'Programs (one per line)', type: 'textarea' },
+              { name: 'audiences', label: 'Audiences (one per line)', type: 'textarea' },
+              { name: 'contact', label: 'Public contact', required: true },
+              { name: 'actions', label: 'Local action paths (one per line)', type: 'textarea' },
+            ]}
+            submitLabel="Create draft revision"
+            onSubmit={async (values) => {
+              const actions = textList(values['actions']);
+              if (actions.some((action) => !/^\/(?!\/)[^\\]*$/.test(action))) {
+                throw new Error('Action paths must be local website paths.');
+              }
+              const record = unwrap(
+                await client.POST(
+                  '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions',
+                  {
+                    headers,
+                    params: { path },
+                    body: {
+                      templateVersionId: formText(values['templateVersionId']),
+                      brandVersionId: formText(values['brandVersionId']).trim(),
+                      content: {
+                        identity: formText(values['identity']),
+                        about: formText(values['about']),
+                        programs: textList(values['programs']),
+                        audiences: textList(values['audiences']),
+                        contact: formText(values['contact']),
+                        actions,
+                      },
+                      idempotencyKey: formText(values['idempotencyKey']),
+                    },
+                  },
+                ),
+              );
+              setRevisionId(record.id);
+              return record;
+            }}
+          />
+        ) : (
+          <p>A published template is required to create a draft.</p>
+        )}
+      </WorkspacePanel>
+      <WorkspacePanel title="Review and approve revision">
+        <OperationForm
+          key={revisionId}
+          fields={[
+            { name: 'revisionId', label: 'Revision reference', initialValue: revisionId, required: true },
+            { name: 'evidenceId', label: 'Review evidence reference (optional)' },
+            { name: 'confirmed', label: 'Confirm review and approval', type: 'checkbox' },
+          ]}
+          submitLabel="Approve revision"
+          onSubmit={async (values) => {
+            if (!values['confirmed']) throw new Error('Confirm review first.');
+            return unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/approval',
+                {
+                  headers,
+                  params: {
+                    path: { ...path, revisionId: formText(values['revisionId']).trim() },
+                  },
+                  body: {
+                    evidenceId: formText(values['evidenceId']).trim() || null,
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                },
+              ),
+            );
+          }}
+        />
+      </WorkspacePanel>
+      <WorkspacePanel title="Publish approved revision">
+        <OperationForm
+          key={revisionId}
+          fields={[
+            { name: 'revisionId', label: 'Revision reference', initialValue: revisionId, required: true },
+            { name: 'confirmed', label: 'Confirm public publication', type: 'checkbox' },
+          ]}
+          submitLabel="Publish website"
+          onSubmit={async (values) => {
+            if (!values['confirmed']) throw new Error('Confirm publication first.');
+            return unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/revisions/{revisionId}/publication',
+                {
+                  headers,
+                  params: { path: { ...path, revisionId: formText(values['revisionId']).trim() } },
+                  body: { idempotencyKey: formText(values['idempotencyKey']) },
+                },
+              ),
+            );
+          }}
+          onSuccess={() => void publications.refetch()}
+        />
+      </WorkspacePanel>
+      <WorkspacePanel title="Publication history">
+        <QueryState
+          loading={publications.loading ? 'Loading publications.' : undefined}
+          error={publications.error instanceof Error ? publications.error.message : undefined}
+          onRetry={() => void publications.refetch()}
+          isEmpty={!publications.loading && publications.data?.items.length === 0}
+          empty={<EmptyState title="No publications" kind="records" />}
+        >
+          <ul className="workspace-list">
+            {publications.data?.items.map((item) => (
+              <li key={item.id}>
+                <strong>Revision {item.revision}</strong>
+                <span>{item.withdrawnAt ? 'Withdrawn' : 'Published'}</span>
+                <small>{new Date(item.publishedAt).toLocaleString()}</small>
+              </li>
+            ))}
+          </ul>
+          {publications.data?.nextCursor ? <p>Showing the first 50 publication records.</p> : null}
+        </QueryState>
+      </WorkspacePanel>
+      <WorkspacePanel title="Withdraw publication">
+        <OperationForm
+          fields={[{ name: 'confirmed', label: 'Confirm withdrawal from public access', type: 'checkbox' }]}
+          submitTone="danger"
+          submitLabel="Withdraw website"
+          onSubmit={async (values) => {
+            if (!values['confirmed']) throw new Error('Confirm withdrawal first.');
+            return unwrap(
+              await client.DELETE(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publication',
+                { headers, params: { path } },
+              ),
+            );
+          }}
+          onSuccess={() => void publications.refetch()}
+        />
+      </WorkspacePanel>
+    </>
+  );
+}

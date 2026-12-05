@@ -293,6 +293,11 @@ function LaunchWorkspace({
         >
           Site launch
         </Link>
+        <Link
+          to={`/organizations/${scope.organizationId}/operations/${scope.operationId}/sites/${scope.siteId}/website`}
+        >
+          Website &amp; Brand
+        </Link>
         <Link to="/website-templates">Website templates</Link>
         <Link to="/catalog">Program catalog</Link>
       </nav>
