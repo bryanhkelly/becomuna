@@ -84,6 +84,26 @@ export function StudentServicesPage() {
   const { session, headers } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const operationId = session?.workspace.operationId || '';
+  const capabilities = session?.workspace.capabilities ?? [];
+  const canSupport = capabilities.includes('write_student_support');
+  const canHealth = capabilities.includes('write_student_health');
+  const canSafeguard = capabilities.includes('write_safeguarding');
+  const canPickup = capabilities.includes('write_presence');
+  const canRead = capabilities.some((capability) =>
+    /^(read|write)_(custody_status|safeguarding|student_health|student_support)$/.test(
+      capability,
+    ),
+  );
+  if (!operationId || (!canRead && !canPickup)) {
+    return (
+      <PageFrame id="main-content" width="wide" tabIndex={-1}>
+        <PageHeader title="Restricted student services" />
+        <WorkspaceNotice tone="info">
+          Select an operation with explicit student-service authority.
+        </WorkspaceNotice>
+      </PageFrame>
+    );
+  }
 
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
@@ -109,7 +129,7 @@ export function StudentServicesPage() {
           operations.
         </WorkspaceNotice>
       ) : null}
-      <WorkspacePanel
+      {canRead ? <WorkspacePanel
         title="Read restricted records for one subject"
         description="The API returns only fields authorized for the exact actor, represented subject, operation, and purpose."
       >
@@ -132,9 +152,10 @@ export function StudentServicesPage() {
           }
           renderResult={(result) => <RestrictedRecordsResult result={result} />}
         />
-      </WorkspacePanel>
+      </WorkspacePanel> : null}
       <div className="operations-grid">
-        <WorkspacePanel title="Create student support plan">
+        {canSupport ? (
+          <WorkspacePanel title="Create student support plan">
           <OperationForm
             compact
             fields={[
@@ -163,7 +184,9 @@ export function StudentServicesPage() {
             }
           />
         </WorkspacePanel>
-        <WorkspacePanel title="Record health visit">
+        ) : null}
+        {canHealth ? (
+          <WorkspacePanel title="Record health visit">
           <OperationForm
             compact
             fields={[
@@ -201,7 +224,9 @@ export function StudentServicesPage() {
             }
           />
         </WorkspacePanel>
-        <WorkspacePanel title="Record custody hold">
+        ) : null}
+        {canSafeguard ? (
+          <WorkspacePanel title="Record custody hold">
           <OperationForm
             compact
             fields={[
@@ -240,7 +265,9 @@ export function StudentServicesPage() {
             }
           />
         </WorkspacePanel>
-        <WorkspacePanel title="Open safeguarding case">
+        ) : null}
+        {canSafeguard ? (
+          <WorkspacePanel title="Open safeguarding case">
           <OperationForm
             compact
             fields={[
@@ -270,7 +297,9 @@ export function StudentServicesPage() {
             }
           />
         </WorkspacePanel>
-        <WorkspacePanel
+        ) : null}
+        {canPickup ? (
+          <WorkspacePanel
           title="Record pickup decision"
           description="The server rechecks current authority. This action is not an automated custody or identity clearance."
         >
@@ -300,6 +329,7 @@ export function StudentServicesPage() {
             }
           />
         </WorkspacePanel>
+        ) : null}
       </div>
     </PageFrame>
   );
