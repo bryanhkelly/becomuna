@@ -398,6 +398,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0040-joint03-guardian-website-consent and recorded its artifact checksum",
       "skippedMessage": "skipped 0040-joint03-guardian-website-consent; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0041-resource-grants-meeting-launch",
+      "sql": "0041-resource-grants-meeting-launch.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "887ca5d1362414ce97a2bfce0ce4fde57667a3cf96dd0350d88d5566ec0dea87",
+      "artifact": "../forward/0041-resource-grants-meeting-launch.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0041-resource-grants-meeting-launch and recorded its artifact checksum",
+      "skippedMessage": "skipped 0041-resource-grants-meeting-launch; recorded checksum matches the forward artifact"
     }
   ]
 }

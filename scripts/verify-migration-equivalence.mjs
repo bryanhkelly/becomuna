@@ -143,7 +143,8 @@ if (
   !first.includes('applied 0037-db01-structural-integrity') ||
   !first.includes('applied 0038-db01-candidate-integrity') ||
   !first.includes('applied 0039-db01-field-trip-scope') ||
-  !first.includes('applied 0040-joint03-guardian-website-consent')
+  !first.includes('applied 0040-joint03-guardian-website-consent') ||
+  !first.includes('applied 0041-resource-grants-meeting-launch')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -188,7 +189,8 @@ if (
   !second.includes('skipped 0037-db01-structural-integrity') ||
   !second.includes('skipped 0038-db01-candidate-integrity') ||
   !second.includes('skipped 0039-db01-field-trip-scope') ||
-  !second.includes('skipped 0040-joint03-guardian-website-consent')
+  !second.includes('skipped 0040-joint03-guardian-website-consent') ||
+  !second.includes('skipped 0041-resource-grants-meeting-launch')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -267,7 +269,8 @@ if (
   !upgrade.includes('applied 0037-db01-structural-integrity') ||
   !upgrade.includes('applied 0038-db01-candidate-integrity') ||
   !upgrade.includes('applied 0039-db01-field-trip-scope') ||
-  !upgrade.includes('applied 0040-joint03-guardian-website-consent')
+  !upgrade.includes('applied 0040-joint03-guardian-website-consent') ||
+  !upgrade.includes('applied 0041-resource-grants-meeting-launch')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
