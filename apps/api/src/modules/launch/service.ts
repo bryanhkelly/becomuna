@@ -44,14 +44,16 @@ function requireScope(principal: Principal, scope: LaunchScope) {
 // or consent identifiers used to authorize a site story. Staff publication
 // history retains the original versioned evidence.
 function publicWebsiteContent(content: Record<string, unknown>) {
-  const story = content['siteStory'];
+  const safeContent = { ...content };
+  delete safeContent['featuredProfileSelections'];
+  const story = safeContent['siteStory'];
   if (!story || typeof story !== 'object' || Array.isArray(story)) {
-    return content;
+    return safeContent;
   }
   const projected = { ...(story as Record<string, unknown>) };
   delete projected['consentId'];
   delete projected['subjectId'];
-  return { ...content, siteStory: projected };
+  return { ...safeContent, siteStory: projected };
 }
 
 export function createLaunchService(
@@ -566,6 +568,44 @@ export function createLaunchService(
             ).rows,
           );
           return { id: row.id, state: row.state, siteId: row.site_id };
+        },
+      );
+    },
+    listReleasedProfessionalProfiles(
+      credential: string,
+      scope: LaunchScope,
+      websiteId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireScope(principal, scope);
+          const limit = limitOf(query.limit);
+          const after = query.cursor ? decodeCursor(query.cursor) : null;
+          const rows = await repository.listReleasedProfessionalProfiles(
+            sql,
+            scope,
+            websiteId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.consent_id);
+          return {
+            items: page.items.map((row) => ({
+              consentId: row.consent_id,
+              profileVersionId: row.profile_version_id,
+              profile: {
+                displayName: row.profile.displayName,
+                title: row.profile.title,
+                biography: row.profile.biography,
+                expertise: row.profile.expertise,
+              },
+            })),
+            nextCursor: page.nextCursor,
+          };
         },
       );
     },

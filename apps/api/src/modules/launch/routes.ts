@@ -1488,3 +1488,56 @@ export function registerLaunchRoutes(
       ),
   );
 }
+
+/** Register from the owning Launch module after canonical SDK generation. */
+export function registerReleasedProfessionalProfileRoutes(
+  app: FastifyInstance,
+  service: ReturnType<typeof createLaunchService>,
+) {
+  app.get<{
+    Params: LaunchScope & { websiteId: string };
+    Querystring: { limit?: number; cursor?: string };
+  }>(
+    '/api/v1/organizations/:organizationId/operations/:operationId/sites/:siteId/websites/:websiteId/professional-profiles',
+    {
+      schema: {
+        operationId: 'listWebsiteProfessionalProfiles',
+        tags,
+        security,
+        params: record({ ...scope, websiteId: uuidSchema }),
+        querystring: pageQuerySchema,
+        response: {
+          200: record({
+            items: {
+              type: 'array',
+              items: record({
+                consentId: uuidSchema,
+                profileVersionId: uuidSchema,
+                profile: record({
+                  displayName: { type: 'string' },
+                  title: { type: 'string' },
+                  biography: { type: 'string' },
+                  expertise: {
+                    type: 'array',
+                    items: { type: 'string' },
+                  },
+                }),
+              }),
+            },
+            nextCursor: { type: 'string', nullable: true },
+          }),
+          ...errors,
+        },
+      },
+    },
+    (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.listReleasedProfessionalProfiles(
+        bearerCredential(request.headers.authorization),
+        request.params,
+        request.params.websiteId,
+        request.query,
+      );
+    },
+  );
+}

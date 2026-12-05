@@ -1,4 +1,6 @@
 import { WorkspacePanel } from '@becomuna/brentwood';
+import { FeaturedPeople } from './featured-people.js';
+import { parseFeaturedPeople } from '../lib/featured-people.js';
 
 type WebsiteContentProps = {
   content: Record<string, unknown>;
@@ -28,6 +30,7 @@ export function WebsiteContent({ content, media }: WebsiteContentProps) {
   const identity = plainText(content['identity']);
   const about = plainText(content['about']);
   const contact = plainText(content['contact']);
+  const featuredPeople = parseFeaturedPeople(content['featuredPeople']);
   const programs = plainList(content['programs']);
   const audiences = plainList(content['audiences']);
   const images = media.filter(
@@ -47,6 +50,7 @@ export function WebsiteContent({ content, media }: WebsiteContentProps) {
           />
         ))}
       </WorkspacePanel>
+      <FeaturedPeople people={featuredPeople} />
       {programs.length ? (
         <WorkspacePanel title="Programs">
           <ul>

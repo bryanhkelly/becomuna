@@ -257,3 +257,92 @@ export function listWorkspaces(sql: Sql): Promise<{ rows: WorkspaceRow[] }> {
      FROM expanded_operations`,
   );
 }
+
+export interface ProfessionalProfileInput {
+  expectedVersionId: string | null;
+  displayName: string;
+  title: string;
+  biography: string;
+  expertise: string[];
+  idempotencyKey: string;
+}
+
+export interface ProfilePublicationInput {
+  websiteId: string;
+  profileVersionId: string;
+  expectedConsentId: string | null;
+  accepted: boolean;
+  idempotencyKey: string;
+}
+
+interface ProfileCommand {
+  sessionId: string;
+  digest: string;
+}
+
+export function readProfessionalProfile(sql: Sql, input: ProfileCommand) {
+  return sql.query<{
+    id: string;
+    revision: number;
+    display_name: string;
+    professional_title: string;
+    biography: string;
+    expertise: string[];
+  }>('SELECT * FROM becomuna_auth.my_professional_profile($1,$2)', [
+    input.sessionId,
+    input.digest,
+  ]);
+}
+
+export function saveProfessionalProfile(
+  sql: Sql,
+  command: ProfileCommand,
+  versionId: string,
+  input: ProfessionalProfileInput,
+) {
+  return sql.query<{ id: string; revision: number }>(
+    'SELECT * FROM becomuna_auth.save_my_professional_profile($1,$2,$3,$4,$5,$6,$7,$8)',
+    [
+      command.sessionId,
+      command.digest,
+      versionId,
+      input.expectedVersionId,
+      input.displayName,
+      input.title,
+      input.biography,
+      input.expertise,
+    ],
+  );
+}
+
+export function grantProfessionalProfilePublication(
+  sql: Sql,
+  command: ProfileCommand,
+  consentId: string,
+  input: ProfilePublicationInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.grant_my_professional_profile_publication($1,$2,$3,$4,$5,$6,$7) AS id',
+    [
+      command.sessionId,
+      command.digest,
+      input.websiteId,
+      input.profileVersionId,
+      consentId,
+      input.expectedConsentId,
+      input.accepted,
+    ],
+  );
+}
+
+export function revokeProfessionalProfilePublication(
+  sql: Sql,
+  command: ProfileCommand,
+  priorConsentId: string,
+  decisionId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.revoke_my_professional_profile_publication($1,$2,$3,$4) AS id',
+    [command.sessionId, command.digest, priorConsentId, decisionId],
+  );
+}

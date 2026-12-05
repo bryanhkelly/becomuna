@@ -57,9 +57,11 @@ name, title, contextual role, biography and expertise, preserving order and
 omitting an empty collection. The parser rejects internal references,
 unknown roles, unapproved photo URLs and malformed or excessive entries.
 There is no new Brentwood export, package pin, parallel component system or
-private-profile fallback. The component remains unwired until the canonical
-migration establishes a trusted server projection: an arbitrary draft JSON
-field named `featuredPeople` is not proof of publication consent.
+private-profile fallback. The public and bearer-preview website renderer now consumes the canonical
+server projection through the same component. Internal staff history and raw
+draft content must not be passed into this renderer. The database migration
+removes raw selection references and synthesizes the approved public people;
+the Launch service also removes selection references as defense in depth.
 
 ## Integration gate
 
@@ -85,3 +87,13 @@ Credential claims must distinguish self-reported descriptions from verified
 professional qualifications. Cross-institution reuse requires explicit
 publication authorization. Do not advertise these remaining capabilities as
 implemented until the corresponding scenario and UI are verified.
+
+## HTTP integration status
+
+Identity and Launch repository adapters, domain services and route definitions
+are implemented for self read, version save, explicit grant, withdrawal and
+website-scoped released-profile discovery. Route registration remains gated on
+running the existing OpenAPI and SDK generators. No hand-edited generated
+contract or alternative HTTP client is permitted. The teacher and Launch
+editors require the generated operations, plus a server-projected destination
+and current-consent readback before a user is asked to authorize publication.
