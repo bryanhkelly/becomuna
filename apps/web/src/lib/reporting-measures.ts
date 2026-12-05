@@ -33,10 +33,12 @@ export function classProgressContexts(scope: string, readAt: string) {
     aggregation: 'Current enrollment projection supplied by the API',
     scope,
     period: 'Current enrollment, not a historical interval',
-    timeBasis: 'Current persisted state; read timestamp is not source freshness',
+    timeBasis:
+      'Current persisted state; read timestamp is not source freshness',
     asOf: readAt,
     source: 'GET /api/v1/classes/{classId}/learning-progress',
-    verification: 'Canonical API response; not a certified reporting observation',
+    verification:
+      'Canonical API response; not a certified reporting observation',
     missingValues: 'Unavailable is not zero. No historical baseline supplied.',
   };
   return {
@@ -55,7 +57,8 @@ export function classProgressContexts(scope: string, readAt: string) {
     seconds: {
       ...base,
       id: 'class-progress.active-study-seconds',
-      definition: 'Recorded active study time in seconds, not verified minutes.',
+      definition:
+        'Recorded active study time in seconds, not verified minutes.',
       unit: 'count' as const,
     },
   };
@@ -84,10 +87,15 @@ export function calendarPeriodCounts(
   items: readonly { id: string; source: 'learning' | 'event' }[],
   complete: boolean,
 ) {
-  if (!complete || new Set(items.map((item) => item.id)).size !== items.length) {
+  if (
+    !complete ||
+    new Set(items.map((item) => item.id)).size !== items.length
+  ) {
     return null;
   }
-  if (items.some((item) => item.source !== 'learning' && item.source !== 'event'))
+  if (
+    items.some((item) => item.source !== 'learning' && item.source !== 'event')
+  )
     return null;
   const learning = items.filter((item) => item.source === 'learning').length;
   return { total: items.length, learning, events: items.length - learning };

@@ -64,6 +64,8 @@ def main() -> None:
     # rollback-only transaction; it never advances a production migration.
     psql_file(ROOT / "schema" / "candidates" / "study-group-class-lifecycle-scenario.sql", database)
     print("study group class lifecycle candidate scenarios passed")
+    psql_file(ROOT / "schema" / "candidates" / "study-group-membership-lifecycle-scenario.sql", database)
+    print("study group membership lifecycle candidate scenarios passed")
     print(
         "scenarios passed database="
         + database

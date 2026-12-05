@@ -1,7 +1,8 @@
 import type { Database, Sql } from '../../foundation/database.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireMutationResult } from '../../foundation/errors.js';
 import {
   createSessionCredential,
+  deterministicId,
   newId,
   type IdentityVerifier,
 } from '../../foundation/identity.js';
@@ -32,6 +33,29 @@ export type AuthenticationCredentials =
   { idToken: string } | { email: string; accessCode: string };
 
 export interface IdentityService {
+  professionalProfile(credential: string): Promise<{
+    profile: {
+      id: string;
+      revision: number;
+      displayName: string;
+      title: string;
+      biography: string;
+      expertise: string[];
+    } | null;
+  }>;
+  saveProfessionalProfile(
+    credential: string,
+    input: repository.ProfessionalProfileInput,
+  ): Promise<{ id: string; revision: number }>;
+  grantProfessionalProfilePublication(
+    credential: string,
+    input: repository.ProfilePublicationInput,
+  ): Promise<{ id: string }>;
+  revokeProfessionalProfilePublication(
+    credential: string,
+    consentId: string,
+    idempotencyKey: string,
+  ): Promise<{ id: string }>;
   authenticate(
     credentials: AuthenticationCredentials,
     clientAddress: string,
@@ -390,6 +414,117 @@ export function createIdentityService(
             sql,
             principal.sessionId,
             principal.digest,
+          );
+        },
+      );
+    },
+
+    professionalProfile(credential) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const row = (
+            await repository.readProfessionalProfile(sql, principal)
+          ).rows[0];
+          return {
+            profile: row
+              ? {
+                  id: row.id,
+                  revision: row.revision,
+                  displayName: row.display_name,
+                  title: row.professional_title,
+                  biography: row.biography,
+                  expertise: row.expertise,
+                }
+              : null,
+          };
+        },
+      );
+    },
+
+    saveProfessionalProfile(credential, input) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const id = deterministicId([
+            'professional-profile-version',
+            principal.actorPersonId,
+            input.idempotencyKey,
+          ]);
+          return requireMutationResult(
+            (
+              await repository.saveProfessionalProfile(
+                sql,
+                principal,
+                id,
+                input,
+              )
+            ).rows,
+          );
+        },
+      );
+    },
+
+    grantProfessionalProfilePublication(credential, input) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          if (input.accepted !== true) {
+            throw new ApiError(
+              422,
+              'invalid_precondition',
+              'Explicit publication consent is required.',
+            );
+          }
+          const id = deterministicId([
+            'professional-profile-publication',
+            principal.actorPersonId,
+            input.idempotencyKey,
+          ]);
+          return requireMutationResult(
+            (
+              await repository.grantProfessionalProfilePublication(
+                sql,
+                principal,
+                id,
+                input,
+              )
+            ).rows,
+          );
+        },
+      );
+    },
+
+    revokeProfessionalProfilePublication(credential, consentId, idempotencyKey) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const id = deterministicId([
+            'professional-profile-withdrawal',
+            principal.actorPersonId,
+            idempotencyKey,
+          ]);
+          return requireMutationResult(
+            (
+              await repository.revokeProfessionalProfilePublication(
+                sql,
+                principal,
+                consentId,
+                id,
+              )
+            ).rows,
           );
         },
       );

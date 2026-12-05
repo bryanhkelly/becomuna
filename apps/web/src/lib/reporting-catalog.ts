@@ -54,7 +54,9 @@ export type LiveReader =
   | 'attendance-records'
   | 'transcripts'
   | 'supervision'
-  | 'calendar-period';
+  | 'calendar-period'
+  | 'instructor-review'
+  | 'facilitator-period';
 
 export type ReportDefinition = {
   key: string;
@@ -206,6 +208,30 @@ export const reportCatalog: readonly ReportDefinition[] = [
     ['facilitator'],
     [],
     { reader: 'supervision', source: 'GET /api/v1/supervision-assignments' },
+  ),
+  definition(
+    'instructor-review',
+    'Class submission review',
+    'instruction',
+    'Current evaluation head release evidence for an assigned teaching Class.',
+    ['teacher'],
+    [],
+    {
+      reader: 'instructor-review',
+      source: 'GET /api/v1/classes/{classId}/submissions',
+    },
+  ),
+  definition(
+    'facilitator-period',
+    'My monthly facilitated sessions',
+    'instruction',
+    'Assigned session occurrences by scheduled month and actual timestamp coverage.',
+    ['facilitator'],
+    [],
+    {
+      reader: 'facilitator-period',
+      source: 'GET /api/v1/facilitated-sessions',
+    },
   ),
   definition(
     'executive-scorecard',

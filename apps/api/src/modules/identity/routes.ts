@@ -1,11 +1,13 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { readOrganizationHeader } from '../../foundation/context.js';
+import { ApiError } from '../../foundation/errors.js';
 import {
   actorSchema,
   collectionSchemaOf,
   contextGrantSchema,
   errorSchema,
   guardianAuthorityScopeSchema,
+  idempotencyKeySchema,
   organizationSchema,
   recordSchemaOf,
   representationSchema,
@@ -60,6 +62,7 @@ export function registerIdentityRoutes(
   app: FastifyInstance,
   service: IdentityService,
 ): void {
+  registerProfessionalProfileRoutes(app, service);
   app.post(
     '/api/v1/auth/sessions',
     {
@@ -326,5 +329,147 @@ export function registerIdentityRoutes(
         params.authorityId,
       );
     },
+  );
+}
+
+/** Register with the owning Identity module when the SDK contract is generated. */
+export function registerProfessionalProfileRoutes(
+  app: FastifyInstance,
+  service: IdentityService,
+): void {
+  const tags = ['Identity'];
+  const security = [{ bearerAuth: [] }];
+  const errors = {
+    400: errorSchema,
+    401: errorSchema,
+    403: errorSchema,
+    404: errorSchema,
+    409: errorSchema,
+    422: errorSchema,
+  };
+  const fields = {
+    displayName: { type: 'string', minLength: 1, maxLength: 200 },
+    title: { type: 'string', minLength: 1, maxLength: 200 },
+    biography: { type: 'string', maxLength: 4000 },
+    expertise: {
+      type: 'array',
+      maxItems: 20,
+      items: { type: 'string', minLength: 1, maxLength: 100 },
+    },
+  };
+  const receipt = recordSchemaOf({
+    id: uuidSchema,
+    revision: { type: 'integer', minimum: 1 },
+  });
+  const consentReceipt = recordSchemaOf({ id: uuidSchema });
+  const profile = recordSchemaOf({
+    id: uuidSchema,
+    revision: { type: 'integer', minimum: 1 },
+    ...fields,
+  });
+  const base = '/api/v1/me/professional-profile';
+
+  app.get(
+    base,
+    {
+      schema: {
+        operationId: 'getMyProfessionalProfile',
+        tags,
+        security,
+        response: {
+          200: recordSchemaOf({ profile: { ...profile, nullable: true } }),
+          ...errors,
+        },
+      },
+    },
+    (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.professionalProfile(
+        bearerCredential(request.headers.authorization),
+      );
+    },
+  );
+
+  app.post<{
+    Body: Parameters<IdentityService['saveProfessionalProfile']>[1];
+  }>(
+    base + '/versions',
+    {
+      schema: {
+        operationId: 'saveMyProfessionalProfile',
+        tags,
+        security,
+        body: recordSchemaOf({
+          expectedVersionId: { ...uuidSchema, nullable: true },
+          ...fields,
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: receipt, ...errors },
+      },
+    },
+    (request) =>
+      service.saveProfessionalProfile(
+        bearerCredential(request.headers.authorization),
+        request.body,
+      ),
+  );
+
+  app.post<{
+    Body: Parameters<IdentityService['grantProfessionalProfilePublication']>[1];
+  }>(
+    base + '/publication-grants',
+    {
+      preValidation: (request, _reply, done) => {
+        if (request.body?.accepted !== true) {
+          throw new ApiError(
+            422,
+            'invalid_precondition',
+            'Explicit publication consent is required.',
+          );
+        }
+        done();
+      },
+      schema: {
+        operationId: 'grantMyProfessionalProfilePublication',
+        tags,
+        security,
+        body: recordSchemaOf({
+          websiteId: uuidSchema,
+          profileVersionId: uuidSchema,
+          expectedConsentId: { ...uuidSchema, nullable: true },
+          accepted: { type: 'boolean', enum: [true] },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: consentReceipt, ...errors },
+      },
+    },
+    (request) =>
+      service.grantProfessionalProfilePublication(
+        bearerCredential(request.headers.authorization),
+        request.body,
+      ),
+  );
+
+  app.post<{
+    Params: { consentId: string };
+    Body: { idempotencyKey: string };
+  }>(
+    base + '/publication-grants/:consentId/revocation',
+    {
+      schema: {
+        operationId: 'revokeMyProfessionalProfilePublication',
+        tags,
+        security,
+        params: recordSchemaOf({ consentId: uuidSchema }),
+        body: recordSchemaOf({ idempotencyKey: idempotencyKeySchema }),
+        response: { 200: consentReceipt, ...errors },
+      },
+    },
+    (request) =>
+      service.revokeProfessionalProfilePublication(
+        bearerCredential(request.headers.authorization),
+        request.params.consentId,
+        request.body.idempotencyKey,
+      ),
   );
 }

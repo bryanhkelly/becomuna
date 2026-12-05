@@ -946,3 +946,32 @@ export function createInterestEvent(
     ],
   );
 }
+
+export function listReleasedProfessionalProfiles(
+  sql: Sql,
+  scope: LaunchScope,
+  websiteId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<{
+    consent_id: string;
+    profile_version_id: string;
+    profile: {
+      displayName: string;
+      title: string;
+      biography: string;
+      expertise: string[];
+    };
+  }>(
+    'SELECT * FROM becomuna_auth.list_website_professional_profiles($1,$2,$3,$4,$5,$6)',
+    [
+      scope.organizationId,
+      scope.operationId,
+      scope.siteId,
+      websiteId,
+      limit,
+      after,
+    ],
+  );
+}

@@ -88,7 +88,8 @@ export function PersonalPeriodReport() {
     timeBasis: `Local calendar month in ${timezone}; end exclusive`,
     asOf: result?.readAt ?? 'Unavailable',
     source: 'GET /api/v1/me/calendar',
-    verification: 'Current authorized schedule projection, not attendance evidence',
+    verification:
+      'Current authorized schedule projection, not attendance evidence',
     missingValues: 'Incomplete or duplicate reads cannot supply a count.',
     ...(compare
       ? {
@@ -172,7 +173,8 @@ export function PersonalPeriodReport() {
               measureContext={{
                 ...measure,
                 id: 'personal-calendar.class-sessions',
-                definition: 'Calendar occurrences classified as Class sessions.',
+                definition:
+                  'Calendar occurrences classified as Class sessions.',
               }}
             />
             <StatCard
@@ -181,7 +183,8 @@ export function PersonalPeriodReport() {
               measureContext={{
                 ...measure,
                 id: 'personal-calendar.community-events',
-                definition: 'Calendar occurrences classified as community events.',
+                definition:
+                  'Calendar occurrences classified as community events.',
               }}
             />
           </div>
@@ -215,9 +218,11 @@ export function PersonalPeriodReport() {
       <DirectoryTable
         label="Calendar occurrence evidence"
         caption="Events overlapping the selected month; source timestamps shown in local time."
-        rows={orderPersonalCalendar(
-          [...new Map((result?.current.items ?? []).map((row) => [row.id, row])).values()],
-        )}
+        rows={orderPersonalCalendar([
+          ...new Map(
+            (result?.current.items ?? []).map((row) => [row.id, row]),
+          ).values(),
+        ])}
         rowKey={(row) => row.id}
         columns={[
           { id: 'title', title: 'Event', render: (row) => row.title },

@@ -36,6 +36,10 @@ import {
   progressMeasureValues,
 } from '../lib/reporting-measures.js';
 import { useSession } from '../lib/session.js';
+import {
+  FacilitatorPeriodReport,
+  InstructorReviewReport,
+} from './instruction-reports.js';
 import { PersonalPeriodReport } from './personal-period-report.js';
 
 type Row = {
@@ -172,7 +176,11 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
               searchLabel="Find a report"
               searchPlaceholder="Search report titles and descriptions"
               filters={
-                <div className="action-row" role="group" aria-label="Report availability">
+                <div
+                  className="action-row"
+                  role="group"
+                  aria-label="Report availability"
+                >
                   <Button
                     type="button"
                     variant={availability === 'all' ? 'secondary' : 'outline'}
@@ -183,7 +191,9 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
                   </Button>
                   <Button
                     type="button"
-                    variant={availability === 'connected' ? 'secondary' : 'outline'}
+                    variant={
+                      availability === 'connected' ? 'secondary' : 'outline'
+                    }
                     aria-pressed={availability === 'connected'}
                     onClick={() => setAvailability('connected')}
                   >
@@ -197,6 +207,18 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
             <>
               {hasProgress && priorities[0] === 'learning' ? (
                 <ClassReport reader="progress" reportKey="learning-progress" />
+              ) : null}
+              {priorities[0] === 'instruction' &&
+              reports.some(
+                (report) => report.reader === 'facilitator-period',
+              ) ? (
+                <FacilitatorPeriodReport />
+              ) : null}
+              {priorities[0] === 'instruction' &&
+              reports.some(
+                (report) => report.reader === 'instructor-review',
+              ) ? (
+                <InstructorReviewReport />
               ) : null}
               {priorities[0] && priorities[0] !== 'personal' ? (
                 <WorkspacePanel
@@ -262,7 +284,10 @@ function SourceReport({
   reader,
   classId,
 }: {
-  reader: Exclude<LiveReader, 'progress' | 'calendar-period'>;
+  reader: Exclude<
+    LiveReader,
+    'progress' | 'calendar-period' | 'instructor-review' | 'facilitator-period'
+  >;
   classId?: string;
 }) {
   const { context } = useApiContext();
@@ -629,7 +654,8 @@ function ClassProgress({
                 spec={{
                   kind: 'distribution',
                   title: 'Curriculum activity completion',
-                  description: 'Current completed and not-completed activities.',
+                  description:
+                    'Current completed and not-completed activities.',
                   valueLabel: 'Activities',
                   format: 'count',
                   population: 'Current authorized enrollment',
@@ -650,8 +676,14 @@ function ClassProgress({
               items={[
                 { label: 'Time basis', value: measures.activities.timeBasis },
                 { label: 'Population', value: measures.activities.population },
-                { label: 'Verification', value: measures.activities.verification },
-                { label: 'Missing values', value: measures.activities.missingValues },
+                {
+                  label: 'Verification',
+                  value: measures.activities.verification,
+                },
+                {
+                  label: 'Missing values',
+                  value: measures.activities.missingValues,
+                },
               ]}
             />
             <Link to={`/learning/classes/${classId}`}>Open Class evidence</Link>
@@ -781,6 +813,10 @@ export function StandardReportPage() {
               reader={report.reader}
               reportKey={report.key}
             />
+          ) : report.reader === 'instructor-review' ? (
+            <InstructorReviewReport key={scopeKey} />
+          ) : report.reader === 'facilitator-period' ? (
+            <FacilitatorPeriodReport key={scopeKey} />
           ) : report.reader === 'calendar-period' ? (
             <PersonalPeriodReport key={scopeKey} />
           ) : report.reader ? (

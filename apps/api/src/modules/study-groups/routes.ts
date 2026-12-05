@@ -40,6 +40,46 @@ type Page = { limit?: number; cursor?: string };
 type Create = { title: string; idempotencyKey: string };
 type Close = { reason: string; idempotencyKey: string };
 
+type MembershipState = 'invited' | 'active' | 'left' | 'revoked' | 'declined';
+type MembershipAction = 'invite' | 'accept' | 'decline' | 'leave' | 'revoke';
+type MembershipCommand = {
+  enrollmentId: string;
+  memberId?: string;
+  action: MembershipAction;
+  idempotencyKey: string;
+};
+
+interface MembershipRow {
+  member_id: string;
+  group_id: string;
+  enrollment_id: string;
+  state: MembershipState;
+}
+
+interface InvitationRow {
+  member_id: string;
+  group_id: string;
+  enrollment_id: string;
+  title: string;
+}
+
+const membershipProjection = recordSchemaOf({
+  memberId: uuidSchema,
+  groupId: uuidSchema,
+  enrollmentId: uuidSchema,
+  state: {
+    type: 'string',
+    enum: ['invited', 'active', 'left', 'revoked', 'declined'],
+  },
+});
+const invitationProjection = recordSchemaOf({
+  memberId: uuidSchema,
+  groupId: uuidSchema,
+  enrollmentId: uuidSchema,
+  title: { type: 'string' },
+});
+const membershipReceipt = recordSchemaOf({ memberId: uuidSchema });
+
 const groupProjection = recordSchemaOf({
   groupId: uuidSchema,
   classId: uuidSchema,
@@ -141,6 +181,118 @@ export function createStudyGroupService(database: Database) {
             ],
           );
           return receipt(result.rows, groupId);
+        },
+      );
+    },
+    memberships(
+      credential: string,
+      classId: string,
+      groupId: string,
+      page: Page,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await assertClassContext(sql, principal, classId, false);
+          const limit = limitOf(page.limit);
+          const after = page.cursor ? decodeCursor(page.cursor) : null;
+          const result = await sql.query<MembershipRow>(
+            'SELECT * FROM becomuna_auth.list_study_group_memberships($1,$2,$3,$4,$5,$6)',
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              groupId,
+              limit + 1,
+              after,
+            ],
+          );
+          const items = result.rows.map((row) => ({
+            memberId: row.member_id,
+            groupId: row.group_id,
+            enrollmentId: row.enrollment_id,
+            state: row.state,
+          }));
+          return pageOf(items, limit, (row) => row.memberId);
+        },
+      );
+    },
+    invitations(credential: string, classId: string, page: Page) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          await assertClassContext(sql, principal, classId, false);
+          const limit = limitOf(page.limit);
+          const after = page.cursor ? decodeCursor(page.cursor) : null;
+          const result = await sql.query<InvitationRow>(
+            'SELECT * FROM becomuna_auth.list_my_study_group_invitations($1,$2,$3,$4,$5)',
+            [principal.sessionId, principal.digest, classId, limit + 1, after],
+          );
+          const items = result.rows.map((row) => ({
+            memberId: row.member_id,
+            groupId: row.group_id,
+            enrollmentId: row.enrollment_id,
+            title: row.title,
+          }));
+          return pageOf(items, limit, (row) => row.memberId);
+        },
+      );
+    },
+    membershipAction(
+      credential: string,
+      classId: string,
+      groupId: string,
+      body: MembershipCommand,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const staff = body.action === 'invite' || body.action === 'revoke';
+          await assertClassContext(sql, principal, classId, staff);
+          if (body.action !== 'invite' && !body.memberId) {
+            throw new ApiError(
+              400,
+              'invalid_request',
+              'The membership identity is required.',
+            );
+          }
+          const memberId =
+            body.memberId ??
+            deterministicId(['study-group-member', groupId, body.enrollmentId]);
+          const eventId = deterministicId([
+            'study-group-membership',
+            principal.actorPersonId,
+            classId,
+            groupId,
+            body.idempotencyKey,
+          ]);
+          const result = await sql.query<{ id: string }>(
+            'SELECT becomuna_auth.study_group_membership_action($1,$2,$3,$4,$5,$6,$7,$8) AS id',
+            [
+              principal.sessionId,
+              principal.digest,
+              classId,
+              groupId,
+              body.enrollmentId,
+              memberId,
+              eventId,
+              body.action,
+            ],
+          );
+          if (result.rows[0]?.id !== memberId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Study group membership receipt unavailable.',
+            );
+          }
+          return { memberId };
         },
       );
     },
@@ -247,6 +399,88 @@ export function registerStudyGroupRoutes(
         classId,
         groupId,
         request.body as Close,
+      );
+    },
+  );
+  app.get(
+    '/api/v1/classes/:classId/study-group-invitations',
+    {
+      schema: {
+        operationId: 'listMyStudyGroupInvitations',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: classParams,
+        querystring: pageQuerySchema,
+        response: { 200: collectionSchemaOf(invitationProjection), ...errors },
+      },
+    },
+    async (request) =>
+      service.invitations(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as Page,
+      ),
+  );
+  app.get(
+    '/api/v1/classes/:classId/study-groups/:groupId/memberships',
+    {
+      schema: {
+        operationId: 'listStudyGroupMemberships',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: groupParams,
+        querystring: pageQuerySchema,
+        response: { 200: collectionSchemaOf(membershipProjection), ...errors },
+      },
+    },
+    async (request) => {
+      const { classId, groupId } = request.params as {
+        classId: string;
+        groupId: string;
+      };
+      return service.memberships(
+        bearerCredential(request.headers.authorization),
+        classId,
+        groupId,
+        request.query as Page,
+      );
+    },
+  );
+  app.post(
+    '/api/v1/classes/:classId/study-groups/:groupId/membership-actions',
+    {
+      schema: {
+        operationId: 'applyStudyGroupMembershipAction',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: groupParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['enrollmentId', 'action', 'idempotencyKey'],
+          properties: {
+            enrollmentId: uuidSchema,
+            memberId: uuidSchema,
+            action: {
+              type: 'string',
+              enum: ['invite', 'accept', 'decline', 'leave', 'revoke'],
+            },
+            idempotencyKey: idempotencyKeySchema,
+          },
+        },
+        response: { 200: membershipReceipt, ...errors },
+      },
+    },
+    async (request) => {
+      const { classId, groupId } = request.params as {
+        classId: string;
+        groupId: string;
+      };
+      return service.membershipAction(
+        bearerCredential(request.headers.authorization),
+        classId,
+        groupId,
+        request.body as MembershipCommand,
       );
     },
   );
