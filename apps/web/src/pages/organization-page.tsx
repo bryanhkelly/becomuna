@@ -174,6 +174,11 @@ export function OrganizationPage() {
                   <Link to={`/organizations/${organizationId}/classification`}>
                     Classification
                   </Link>
+                  {canManage ? (
+                    <Link to={`/organizations/${organizationId}/campaigns`}>
+                      Campaigns
+                    </Link>
+                  ) : null}
                   <Link to={`/organizations/${organizationId}/settings`}>
                     Settings
                   </Link>

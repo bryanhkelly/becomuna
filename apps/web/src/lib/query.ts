@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 export interface QueryResult<T> {
   data: T | undefined;
@@ -8,25 +14,42 @@ export interface QueryResult<T> {
   setData: (next: T | undefined) => void;
 }
 
-const cache = new Map<string, unknown>();
-const generation = new Map<string, number>();
+interface QueryState<T> {
+  key: string;
+  data: T | undefined;
+  error: unknown;
+  loading: boolean;
+}
 
-export function clearQueryCache(scope?: string): void {
-  if (!scope) {
-    cache.clear();
-    generation.clear();
-    return;
-  }
-  for (const key of cache.keys()) {
-    if (key.startsWith(`${scope}:`)) cache.delete(key);
-  }
-  for (const key of generation.keys()) {
-    if (key.startsWith(`${scope}:`)) generation.delete(key);
-  }
+let cacheEpoch = 0;
+const cacheListeners = new Set<() => void>();
+
+function subscribeToCache(listener: () => void): () => void {
+  cacheListeners.add(listener);
+  return () => {
+    cacheListeners.delete(listener);
+  };
+}
+
+function getCacheEpoch(): number {
+  return cacheEpoch;
+}
+
+export function clearQueryCache(): void {
+  cacheEpoch += 1;
+  for (const listener of cacheListeners) listener();
 }
 
 export function queryKey(scope: string, resource: string, detail = ''): string {
   return `${scope}:${resource}:${detail}`;
+}
+
+export function queryStateForKey<T>(
+  key: string,
+  current?: QueryState<T>,
+): QueryState<T> {
+  if (current?.key === key) return current;
+  return { key, data: undefined, error: undefined, loading: true };
 }
 
 export function useSdkQuery<T>(
@@ -35,11 +58,11 @@ export function useSdkQuery<T>(
 ): QueryResult<T> {
   const loader = useRef(load);
   loader.current = load;
-  const [data, setData] = useState<T | undefined>(
-    () => cache.get(key) as T | undefined,
+  const epoch = useSyncExternalStore(subscribeToCache, getCacheEpoch);
+  const stateKey = `${epoch}:${key}`;
+  const [state, setState] = useState<QueryState<T>>(() =>
+    queryStateForKey(stateKey),
   );
-  const [error, setError] = useState<unknown>();
-  const [loading, setLoading] = useState(!cache.has(key));
   const [refresh, setRefresh] = useState(0);
 
   const refetch = useCallback(() => {
@@ -50,46 +73,60 @@ export function useSdkQuery<T>(
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    const startedGeneration = (generation.get(key) ?? 0) + 1;
-    generation.set(key, startedGeneration);
-    if (!cache.has(key)) setLoading(true);
-    setError(undefined);
+    const startedEpoch = epoch;
+    setState((current) => ({
+      ...queryStateForKey(stateKey, current),
+      error: undefined,
+      loading: true,
+    }));
 
     void loader
       .current(controller.signal)
       .then((next) => {
         if (
-          active &&
-          startedGeneration === generation.get(key) &&
-          !controller.signal.aborted
+          !active ||
+          controller.signal.aborted ||
+          startedEpoch !== cacheEpoch
         ) {
-          cache.set(key, next);
-          setData(next);
-          setLoading(false);
+          return;
         }
+        setState({
+          key: stateKey,
+          data: next,
+          error: undefined,
+          loading: false,
+        });
       })
       .catch((nextError: unknown) => {
-        if (active && !controller.signal.aborted) {
-          setError(nextError);
-          setLoading(false);
+        if (
+          !active ||
+          controller.signal.aborted ||
+          startedEpoch !== cacheEpoch
+        ) {
+          return;
         }
+        setState({
+          key: stateKey,
+          data: undefined,
+          error: nextError,
+          loading: false,
+        });
       });
 
     return () => {
       active = false;
       controller.abort();
     };
-  }, [key, refresh]);
+  }, [stateKey, epoch, refresh]);
 
+  const visible = queryStateForKey(stateKey, state);
   return {
-    data,
-    error,
-    loading,
+    data: visible.data,
+    error: visible.error,
+    loading: visible.loading,
     refetch,
     setData: (next) => {
-      if (next === undefined) cache.delete(key);
-      else cache.set(key, next);
-      setData(next);
+      setState({ key: stateKey, data: next, error: undefined, loading: false });
     },
   };
 }
