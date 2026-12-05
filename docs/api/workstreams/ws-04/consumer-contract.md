@@ -31,6 +31,38 @@ All operations use `/api/v1`, bearer authentication, canonical error bodies, and
 - `reviewAssessmentResult` accepts, returns, or rejects a specific finalized result.
 - `adoptAssessmentResultIntoGradebook` requires accepted review and creates the same canonical gradebook/evaluation structures used by assignments. It does not award academic credit.
 
+## Flexible payload disposition
+
+Stable response envelopes remain explicitly typed. The following nested fields
+are content or evidence rather than generic business records. Their current
+flexibility is intentional; it is not a guarantee of a complete kind-specific
+content schema.
+
+- `listClassCurriculumActivities` (`configuration`): Pinned curriculum activity configuration; interpret by activity kind.
+- `createAssignmentSubmission` (`response`): JSON object carrying assignment-specific submitted work.
+- `recordLearnerStudyActivity` (`payload`): JSON object carrying client telemetry; not verified time or mastery.
+- `authorAssessmentItem` (`prompt`, `scoringKey`): Separate authored JSON objects, pinned to item version; keys are restricted.
+- `authorAssessmentForm` (`configuration`): JSON object for versioned assessment configuration.
+- `listFixedAssessmentItems` (`prompt`, `response`): Pinned prompt and latest learner response; revision zero has null response. Never includes scoring key.
+- `saveAssessmentResponse` (`response`): JSON object for the administered item; expected revision and command identity govern updates.
+- `listAssessmentScoringResponses` (`prompt`, `response`, `scoringKey`): Assigned scorer only, latest submitted response and pinned prompt/key; an unassigned learner receives an empty collection.
+
+The SQL owner commands, not flexible payload fields, establish identity,
+authorization, revision, scoring and completion. Learner item reads and
+scorer reads are separate projections. A scoring key may be null where no
+secure-key row exists; consumers must not infer a key or expose it to learners.
+The existing contracts accept generic JSON objects on authoring and response
+writes; complete discriminated schemas for every activity or assessment kind
+are not established. Tightening them requires a reviewed content vocabulary,
+persisted-value inventory, consumer compatibility and regenerated contracts,
+not an arbitrary restriction of accepted JSON.
+
+Regression acceptance exercises exact learner prompt and response round trips,
+null before answering, revision advancement, absence of scoring keys in learner
+items, empty learner access to the scoring queue and exact authorized scorer
+payloads. This is targeted synthetic evidence, not certification of every
+content kind.
+
 ## Downstream ownership
 
 - WS-02 owns curriculum adoption and enrollment eligibility.
