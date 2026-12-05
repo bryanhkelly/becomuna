@@ -1,0 +1,60 @@
+# Enrollment restoration checkpoint
+
+Status: partial implementation; not accepted or production-ready.
+
+## Authority and scope
+
+- CAN OS reference: `e8a513cded5e3140551f92e2ef464444b49f3324`.
+- Reference paths: `src/domain/site-enrollment-opportunities.ts`,
+  `src/modules/enrollment/enrollment-form.server.ts`,
+  `src/modules/enrollment/guardian-enrollment-changes.server.ts`, and
+  `docs/releases/WS2-ENROLLMENT-LIFECYCLE-MERGE-READINESS.md`.
+- Current Becomuna: `apps/api/src/modules/programs/routes.ts`,
+  `apps/web/src/pages/enrollments.tsx`,
+  `apps/web/src/pages/registration-page.tsx`, and
+  `apps/api/tests/integration/programs-enrollment.test.ts`.
+- Preserve native Classes and common program/class enrollment; no parallel
+  school, camp, enrichment, adult, or noncredit enrollment model.
+
+## Coverage and acceptance
+
+| Scenario | Existing implementation inspected | Required acceptance still open |
+| --- | --- | --- |
+| Grades 6–12 | Applications, decisions, credit placements, registrar records | Guardian intake, forms/evidence review, offer acceptance, school entry and exit, downstream roster and SIS |
+| Summer | Deployment, Class, capacity, guardian registration | Seasonal dates, minor consent, multiple children, waitlist promotion, roster, withdrawal |
+| After-school | Same deployment and placement commands | Recurring participation, guardian consent, site eligibility, attendance and pickup integration |
+| Adult and older adult | Discovery and registration, noncredit/audit, capacity | Current consent, self-registration, cross-provider authority, paid/sponsored entitlement, completion |
+| All | Reservations, waitlist, transfer, repeat, cohorts | Persisted readback, denied access, concurrency, replay, correction, notifications and reporting |
+
+The existing integration test source includes credit and noncredit placements,
+guardian enrollment, and independent SQL assertions. Source inspection is not
+execution evidence. The CAN OS reference itself documents unfinished gates.
+
+## Implemented in this checkpoint
+
+The operator enrollment workspace uses the existing scoped SDK query hook,
+passes its cancellation signal to the SDK, remounts forms when the session
+scope changes, uses the shared form's stable idempotency key, and traverses
+the canonical opaque placement cursor instead of stopping at 100 rows.
+No new database objects, routes, SDK operations or design-system components.
+
+## Open dependencies and verification
+
+- Programs/registration owner: publish an authorized current consent-policy
+  read projection (exact version, text and digest) and wire the existing
+  acceptance command; do not synthesize consent or expose private records.
+- Admissions owner: reconcile school and youth intake with existing
+  applications, requirements/evidence, admission offers and placements.
+- Programs owner: reconcile invitation, approval, waitlist/reservation readback
+  and lifecycle notifications, including recovery after reload.
+- App and reporting owners: finish role-specific discovery, registration,
+  registrar processing, roster and downstream scenario acceptance.
+- Execute canonical integration tests and production-built browser journeys
+  with disposable authenticated personas; exercise all rows above, including
+  same-payload retry, changed-payload conflict, and context isolation.
+- Required CI: verify and browser-regression on the exact integration revision.
+  Local checkout failed because GitHub DNS was unavailable. No runtime,
+  database, contract regeneration, Brentwood or end-to-end result is claimed.
+- No migration allocated or applied; primary remains unchanged.
+- Integration owner must review current main and all applicable gates before
+  merging. This checkpoint does not satisfy the restoration definition of done.
