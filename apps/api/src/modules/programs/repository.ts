@@ -63,6 +63,45 @@ export interface RegistrationRow extends QueryResultRow {
   session_count: number;
 }
 
+interface RegistrationPlacement {
+  classEnrollmentId: string;
+  enrollmentId: string;
+  state: string;
+  creditMode: string;
+  consentId: string | null;
+}
+
+interface RegistrationReservation {
+  reservationId: string;
+  state: string;
+  expiresAt: string;
+  classEnrollmentId: string | null;
+  unexpiredHold: boolean;
+}
+
+interface RegistrationWaitlist {
+  waitlistId: string;
+  windowId: string;
+  state: string;
+  queuedAt: string;
+  creditMode: string | null;
+  admissionOfferId: string | null;
+  repeatAuthorizationId: string | null;
+  reservations: RegistrationReservation[];
+}
+
+export interface RegistrationReadbackRow extends QueryResultRow {
+  class_id: string;
+  person_id: string;
+  window_id: string | null;
+  consent_version: string | null;
+  consent_text: string | null;
+  consent_digest: string | null;
+  current_consent_id: string | null;
+  enrollment_placements: RegistrationPlacement[];
+  waitlist_entries: RegistrationWaitlist[];
+}
+
 export interface CurriculumRow extends QueryResultRow {
   class_id: string;
   course_version_id: string;
@@ -135,6 +174,19 @@ export function registration(sql: Sql, classId: string) {
             window_id, window_state, audience, credit_eligible, entitlement_required, session_count
      FROM becomuna_auth.class_registration($1)`,
     [classId],
+  );
+}
+
+export function registrationReadback(
+  sql: Sql,
+  classId: string,
+  personId: string,
+) {
+  return sql.query<RegistrationReadbackRow>(
+    `SELECT class_id, person_id, window_id, consent_version, consent_text,
+            consent_digest, current_consent_id, enrollment_placements, waitlist_entries
+     FROM becomuna_auth.class_registration_readback($1, $2)`,
+    [classId, personId],
   );
 }
 
