@@ -216,3 +216,142 @@ export async function loadMyLearning(
   }
   return { items, complete: classes.complete };
 }
+
+export type PersonalCalendarSource =
+  | 'learning'
+  | 'teaching'
+  | 'conference'
+  | 'supervision'
+  | 'facilitation';
+
+export interface PersonalCalendarEvent {
+  id: string;
+  title: string;
+  state: string;
+  startsAt: string;
+  endsAt: string;
+  source: PersonalCalendarSource;
+}
+
+export async function loadPersonalCalendar(
+  options: BecomunaClientOptions,
+  workspace: Readonly<{ organizationId: string; operationId?: string }>,
+  sources: readonly PersonalCalendarSource[],
+) {
+  const token = options.accessToken?.();
+  if (!token) throw new Error('Calendar unavailable');
+  const client = createBecomunaClient({ ...options, accessToken: () => token });
+  const header = {
+    'x-becomuna-organization': workspace.organizationId,
+    ...(workspace.operationId
+      ? { 'x-becomuna-operation': workspace.operationId }
+      : {}),
+  };
+  const events = new Map<string, PersonalCalendarEvent>();
+  const classIds = new Set<string>();
+  let complete = true;
+  function add(
+    source: PersonalCalendarSource,
+    row: {
+      id: string;
+      title: string | null;
+      state: string;
+      startsAt: string | null;
+      endsAt: string | null;
+    },
+  ) {
+    if (!row.title || !row.startsAt || !row.endsAt) return;
+    events.set(source + ':' + row.id, {
+      id: row.id,
+      title: row.title,
+      state: row.state,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      source,
+    });
+  }
+  for (const source of new Set(sources)) {
+    const collection = await iterateCollection(async (cursor) => {
+      const params = {
+        header,
+        query: { limit: 50, ...(cursor ? { cursor } : {}) },
+      };
+      if (source === 'learning' || source === 'teaching') {
+        const endpoint =
+          source === 'learning'
+            ? '/api/v1/learning-classes'
+            : '/api/v1/teaching-classes';
+        const result = await client.GET(endpoint, { params });
+        if (!result.data) throw new Error('Calendar unavailable');
+        for (const row of result.data.items) classIds.add(row.id);
+        return { items: [], nextCursor: result.data.nextCursor };
+      }
+      if (source === 'conference') {
+        const result = await client.GET('/api/v1/conference-bookings', {
+          params,
+        });
+        if (!result.data) throw new Error('Calendar unavailable');
+        for (const row of result.data.items) add(source, row);
+        return { items: [], nextCursor: result.data.nextCursor };
+      }
+      if (source === 'supervision') {
+        const result = await client.GET('/api/v1/supervision-assignments', {
+          params,
+        });
+        if (!result.data) throw new Error('Calendar unavailable');
+        for (const row of result.data.items) {
+          add(source, {
+            ...row,
+            title: row.spaceName,
+            state: row.releasedAt ? 'released' : 'assigned',
+          });
+        }
+        return { items: [], nextCursor: result.data.nextCursor };
+      }
+      const result = await client.GET('/api/v1/facilitated-sessions', {
+        params,
+      });
+      if (!result.data) throw new Error('Calendar unavailable');
+      for (const row of result.data.items) add(source, row);
+      return { items: [], nextCursor: result.data.nextCursor };
+    });
+    complete = complete && collection.complete;
+    if (source === 'learning' || source === 'teaching') {
+      for (const classId of classIds) {
+        const schedule = await iterateCollection(async (cursor) => {
+          const result = await client.GET(
+            '/api/v1/classes/{classId}/schedule',
+            {
+              params: {
+                header,
+                path: { classId },
+                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+              },
+            },
+          );
+          if (!result.data) throw new Error('Calendar unavailable');
+          return result.data;
+        });
+        complete = complete && schedule.complete;
+        for (const row of schedule.items) {
+          if (
+            !events.has('learning:' + row.id) &&
+            !events.has('teaching:' + row.id)
+          ) {
+            add(source, row);
+          }
+        }
+      }
+      classIds.clear();
+    }
+  }
+  if (options.accessToken?.() !== token) {
+    throw new Error('Calendar workspace changed');
+  }
+  return {
+    items: [...events.values()].sort((a, b) =>
+      a.startsAt.localeCompare(b.startsAt),
+    ),
+    complete,
+  };
+}
