@@ -375,20 +375,35 @@ void test(
         (participants.data?.items[0] as { id: string }).id,
       );
 
-      assert.equal(
-        (
-          await client.POST('/api/v1/class-runs/{runId}/activities', {
-            params: { path: { runId } },
-            body: {
-              releaseId,
-              eventId: 'f3000000-0000-4000-8000-00000000000d',
-              requestId: 'f3000000-0000-4000-8000-00000000000e',
-              prompt: { title: 'Describe the shared-device policy' },
-            },
-          })
-        ).response.status,
-        200,
+      const releaseBody = {
+        releaseId,
+        eventId: 'f3000000-0000-4000-8000-00000000000d',
+        requestId: 'f3000000-0000-4000-8000-00000000000e',
+        prompt: {
+          title: 'Describe the shared-device policy',
+          content: ['Read', { kind: 'reflection', required: true }],
+        },
+      };
+      const release = await client.POST(
+        '/api/v1/class-runs/{runId}/activities',
+        { params: { path: { runId } }, body: releaseBody },
       );
+      assert.equal(release.response.status, 200);
+      assert.deepEqual(release.data, { releaseId, runId });
+      const releaseReplay = await client.POST(
+        '/api/v1/class-runs/{runId}/activities',
+        { params: { path: { runId } }, body: releaseBody },
+      );
+      assert.equal(releaseReplay.response.status, 200);
+      assert.deepEqual(releaseReplay.data, release.data);
+      const changedRelease = await client.POST(
+        '/api/v1/class-runs/{runId}/activities',
+        {
+          params: { path: { runId } },
+          body: { ...releaseBody, prompt: { title: 'Changed prompt' } },
+        },
+      );
+      assert.equal(changedRelease.response.status, 409);
       assert.equal(
         (
           await client.POST(
@@ -489,21 +504,48 @@ void test(
       assert.equal(becomunaError(stale.error)?.code, 'conflict_revision');
 
       await signIn('learner-a');
-      assert.equal(
-        (
-          await client.POST('/api/v1/activity-releases/{releaseId}/responses', {
-            params: { path: { releaseId } },
-            body: {
-              participantId,
-              responseId: 'f3000000-0000-4000-8000-000000000015',
-              submissionId: 'f3000000-0000-4000-8000-000000000016',
-              response: { answer: 'Clear and pair explicitly.' },
-              assisted: false,
-            },
-          })
-        ).response.status,
-        200,
+      const responseBody = {
+        participantId,
+        responseId: 'f3000000-0000-4000-8000-000000000015',
+        submissionId: 'f3000000-0000-4000-8000-000000000016',
+        response: {
+          answer: 'Clear and pair explicitly.',
+          choices: ['clear', 'pair'],
+          confidence: 4,
+        },
+        assisted: false,
+      };
+      const activityResponse = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        { params: { path: { releaseId } }, body: responseBody },
       );
+      assert.equal(activityResponse.response.status, 200);
+      assert.deepEqual(activityResponse.data, {
+        responseId: responseBody.responseId,
+        releaseId,
+        participantId,
+      });
+      const responseReplay = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        { params: { path: { releaseId } }, body: responseBody },
+      );
+      assert.equal(responseReplay.response.status, 200);
+      assert.deepEqual(responseReplay.data, activityResponse.data);
+      const changedResponse = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        {
+          params: { path: { releaseId } },
+          body: { ...responseBody, response: { answer: 'Changed answer' } },
+        },
+      );
+      assert.equal(changedResponse.response.status, 409);
+      await signIn('outsider');
+      const unauthorizedResponse = await client.POST(
+        '/api/v1/activity-releases/{releaseId}/responses',
+        { params: { path: { releaseId } }, body: responseBody },
+      );
+      assert.equal(unauthorizedResponse.response.status, 404);
+      await signIn('learner-a');
       const pairing = await client.POST(
         '/api/v1/class-runs/{runId}/device-connections',
         {
@@ -689,6 +731,25 @@ void test(
            (SELECT decision FROM pickup_events WHERE presence_id='f3000000-0000-4000-8000-000000000011')`,
       ).trim();
       assert.equal(chain, 'completed|ended|0|0|late|released');
+      const activityEvidence = psql(
+        DATABASE,
+        `SELECT jsonb_build_object(
+           'prompt', (SELECT prompt FROM session_activity_releases WHERE id='${releaseId}'),
+           'response', (SELECT response FROM session_activity_responses WHERE id='${responseBody.responseId}'),
+           'releaseCount', (SELECT count(*) FROM session_activity_releases WHERE run_id='${runId}'),
+           'responseCount', (SELECT count(*) FROM session_activity_responses WHERE release_id='${releaseId}'),
+           'releaseEventCount', (SELECT count(*) FROM session_control_events WHERE run_id='${runId}' AND command='release'),
+           'assisted', (SELECT assisted FROM session_activity_responses WHERE id='${responseBody.responseId}')
+         )`,
+      );
+      assert.deepEqual(JSON.parse(activityEvidence), {
+        prompt: releaseBody.prompt,
+        response: responseBody.response,
+        releaseCount: 1,
+        responseCount: 1,
+        releaseEventCount: 1,
+        assisted: false,
+      });
       assert.equal(
         psql(
           DATABASE,
