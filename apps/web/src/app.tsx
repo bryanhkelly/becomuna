@@ -17,12 +17,22 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import {
+  matchPath,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { useAuthentication, useSession } from './lib/session.js';
 import { AttendancePage } from './pages/attendance-page.js';
 import { AssessmentScoringPage } from './pages/assessment-scoring-page.js';
 import { AuthCallbackPage } from './pages/auth-callback-page.js';
-import { CalendarPage, calendarSources } from './pages/calendar-page.js';
+import {
+  CalendarPage,
+  CalendarEventPage,
+  calendarSources,
+} from './pages/calendar-page.js';
 import { CatalogPage } from './pages/catalog.js';
 import { ClassDetailPage } from './pages/class-detail.js';
 import { ClassWorkspacePage } from './pages/class-workspace-page.js';
@@ -52,6 +62,8 @@ import { NotFoundPage } from './pages/not-found-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
 import { OverviewPage } from './pages/overview.js';
+import { GoLinkPage } from './pages/go-link-page.js';
+import { PublicWebsitePage } from './pages/public-website-page.js';
 import { RegistrationPage } from './pages/registration-page.js';
 import { RegistrarPage } from './pages/registrar-page.js';
 import { StaffClassWorkspacePage } from './pages/staff-class-workspace-page.js';
@@ -343,7 +355,9 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   label: 'Calendar',
                   icon: <ProductIcon name="calendar" />,
                   href: '/calendar',
-                  current: location.pathname === '/calendar',
+                  current:
+                    location.pathname === '/calendar' ||
+                    location.pathname.startsWith('/calendar/'),
                 },
               ]
             : []),
@@ -603,6 +617,26 @@ function SharedClassPage() {
 
 export function App() {
   const { session, restoring, scopeKey } = useSession();
+  const location = useLocation();
+
+  if (matchPath('/go/:code', location.pathname)) {
+    return (
+      <Routes>
+        <Route path="/go/:code" element={<GoLinkPage />} />
+      </Routes>
+    );
+  }
+
+  if (matchPath('/public/websites/:hostname', location.pathname)) {
+    return (
+      <Routes>
+        <Route
+          path="/public/websites/:hostname"
+          element={<PublicWebsitePage />}
+        />
+      </Routes>
+    );
+  }
 
   if (restoring) {
     return (
@@ -627,6 +661,10 @@ export function App() {
         <Route path="/" element={<DashboardRoute />} />
         <Route path="/learning" element={<MyLearningPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
+        <Route
+          path="/calendar/:source/:eventId"
+          element={<CalendarEventPage />}
+        />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
         <Route

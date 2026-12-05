@@ -242,6 +242,7 @@ export interface PersonalCalendarEvent {
   startsAt: string;
   endsAt: string;
   source: PersonalCalendarSource;
+  classId?: string;
 }
 
 export async function loadPersonalCalendar(
@@ -270,6 +271,7 @@ export async function loadPersonalCalendar(
       startsAt: string | null;
       endsAt: string | null;
     },
+    classId?: string,
   ) {
     if (!row.title && !row.startsAt && !row.endsAt) return;
     if (
@@ -295,6 +297,7 @@ export async function loadPersonalCalendar(
       startsAt: row.startsAt,
       endsAt: row.endsAt,
       source,
+      ...(classId ? { classId } : {}),
     });
   }
   for (const source of new Set(sources)) {
@@ -339,7 +342,7 @@ export async function loadPersonalCalendar(
         params,
       });
       if (!result.data) throw new Error('Calendar unavailable');
-      for (const row of result.data.items) add(source, row);
+      for (const row of result.data.items) add(source, row, row.classId);
       return { items: [], nextCursor: result.data.nextCursor };
     });
     complete = complete && collection.complete;
@@ -359,7 +362,7 @@ export async function loadPersonalCalendar(
         });
         complete = complete && schedule.complete;
         for (const row of schedule.items) {
-          add(source, row);
+          add(source, row, classId);
         }
       }
       classIds.clear();
