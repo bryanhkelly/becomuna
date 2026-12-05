@@ -132,6 +132,8 @@ export const guardianAuthorityScopeSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    academic_records: guardianPurposeFlag,
+    credentials: guardianPurposeFlag,
     attendance: guardianPurposeFlag,
     conference: guardianPurposeFlag,
     custody: guardianPurposeFlag,
