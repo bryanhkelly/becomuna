@@ -46,6 +46,29 @@ Collections use `{ items, nextCursor }`; `nextCursor` is an opaque UUID cursor.
 Timestamps are UTC instants. Prompt and response payloads are JSON, while
 attendance and duty use stable state enums.
 
+## Flexible instructional content disposition
+
+The two instruction commands with flexible nested JSON are intentionally
+different from stable receipt fields. `releaseInstructionActivity.prompt`
+preserves the supplied release snapshot; `recordInstructionActivityResponse.response`
+preserves submitted participation evidence. Both use the existing JSONB
+owner-command contract. Content can vary by activity and does not establish
+authority, attendance, assessment scores or completion.
+
+The release receipt contains only release and run IDs. The response receipt
+contains response, release and participant IDs. The assisted flag is a
+separate typed field, and the database checks whether the authenticated
+actor is the learner or authorized session staff. Do not expose raw
+responses through generalized reporting or a public activity lookup.
+
+The expanded authenticated SDK journey checks nested prompt/response
+fidelity, same-request replay while the run is open, changed-payload
+conflict, unrelated actor denial and independent persisted JSON and row
+counts. These assertions do not establish a full content-kind vocabulary
+or replay after the run closes. A release replay currently compares the
+actor, run, activity and prompt but does not bind the event/request IDs;
+that command-integrity gap requires coordinated owner-command review.
+
 ## Source facts for dependents
 
 | Consumer | Facts                                                                                                                                       |
