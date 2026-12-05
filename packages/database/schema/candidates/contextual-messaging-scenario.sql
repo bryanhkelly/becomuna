@@ -2,6 +2,7 @@
 -- Uses the existing canonical Study Groups synthetic fixture shape.
 \set ON_ERROR_STOP on
 BEGIN;
+\ir internal-communications-foundation.sql
 \ir contextual-messaging.sql
 \ir class-discussions.sql
 
@@ -109,6 +110,9 @@ BEGIN
  THEN RAISE EXCEPTION 'learner thread absent'; END IF;
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_messages(f.session_id,f.digest,cls,thread) WHERE message_id=first_message AND body='Instructor prompt' AND NOT is_own)
  THEN RAISE EXCEPTION 'teacher message absent'; END IF;
+ PERFORM becomuna_auth.mark_my_notification_read(first_message);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_threads(f.session_id,f.digest,cls) WHERE thread_id=thread AND unread_count=1)
+ THEN RAISE EXCEPTION 'notification dismissal acknowledged the message'; END IF;
  PERFORM becomuna_auth.mark_private_class_message_read(f.session_id,f.digest,cls,thread,first_message);
  PERFORM becomuna_auth.mark_private_class_message_read(f.session_id,f.digest,cls,thread,first_message);
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_threads(f.session_id,f.digest,cls) WHERE thread_id=thread AND unread_count=0)
@@ -173,6 +177,9 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM notifications n WHERE n.id=first_message AND n.person_id=learner AND n.state='read')
  OR NOT EXISTS(SELECT 1 FROM notifications n WHERE n.id=reply AND n.person_id=teacher AND n.state='unread')
  THEN RAISE EXCEPTION 'notification receipt persistence mismatch'; END IF;
+ IF (SELECT count(*) FROM communication_read_states rs WHERE rs.message_id IN (first_message,reply))<>1
+ OR NOT EXISTS(SELECT 1 FROM communication_read_states rs WHERE rs.message_id=first_message AND rs.person_id=learner)
+ THEN RAISE EXCEPTION 'independent read receipt mismatch'; END IF;
  UPDATE class_staff_assignments SET valid_to=now() WHERE class_id=cls AND person_id=teacher;
  SET LOCAL ROLE becomuna_app;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
