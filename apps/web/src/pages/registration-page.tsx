@@ -13,6 +13,10 @@ import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { loadRegistration } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
+import {
+  enrollmentDependents,
+  registrationActions,
+} from '../lib/registration-state.js';
 import { useSession } from '../lib/session.js';
 
 type CreditMode = 'credit' | 'noncredit' | 'audit';
@@ -49,19 +53,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
     },
   );
   const [selectedPerson, setSelectedPerson] = useState('');
-  const now = Date.now();
-  const dependents = Array.from(
-    new Map(
-      (authorities.data || [])
-        .filter(
-          (item) =>
-            item.scope['enrollment'] === true &&
-            (!item.validFrom || Date.parse(item.validFrom) <= now) &&
-            (!item.validTo || Date.parse(item.validTo) > now),
-        )
-        .map((item) => [item.personId, item] as const),
-    ).values(),
-  );
+  const dependents = enrollmentDependents(authorities.data || [], Date.now());
   const personId = selectedPerson || session?.actor.personId;
   const authorizedSelection = Boolean(
     personId &&
@@ -262,7 +254,6 @@ function RegistrationJourney({ classId }: { classId: string }) {
     }
   }
 
-  const open = registration.data?.windowState === 'open';
   const ready = Boolean(
     session &&
       authorizedSelection &&
@@ -271,13 +262,14 @@ function RegistrationJourney({ classId }: { classId: string }) {
       !pending &&
       !confirmed &&
       !waitlisted &&
-      !registration.data?.entitlementRequired &&
       (creditMode !== 'credit' || registration.data?.creditEligible),
   );
-  const canHold =
-    ready && open && registration.data?.remaining !== 0 && !reservationId;
-  const full =
-    ready && open && registration.data?.remaining === 0 && !reservationId;
+  const actions = registrationActions({
+    ready,
+    windowState: registration.data?.windowState,
+    remaining: registration.data?.remaining,
+    reservationId,
+  });
 
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
@@ -339,16 +331,15 @@ function RegistrationJourney({ classId }: { classId: string }) {
           </WorkspacePanel>
         ) : null}
         <WorkspaceNotice tone="attention">
-          Exact consent version and digest are not exposed by the accepted
-          registration projection. This page therefore does not collect or
-          fabricate consent. If an authorized consent already exists, the API
-          rechecks it when the seat is claimed; otherwise the claim is rejected
-          with the canonical reason.
+          Registration is subject to the current eligibility and consent rules.
+          If required consent has not been recorded, registration cannot proceed.
+          Online consent collection is not yet available here.
         </WorkspaceNotice>
         {registration.data?.entitlementRequired ? (
           <WorkspaceNotice tone="attention">
-            This offering requires payment or entitlement handling owned by
-            APP-07. No payment, entitlement, or enrollment is simulated here.
+            This offering requires an existing valid entitlement. If you have
+            already been sponsored or paid, you can request registration. The
+            server verifies your entitlement. Online checkout is not yet available here.
           </WorkspaceNotice>
         ) : null}
         <WorkspacePanel title="Register for this Class">
@@ -412,7 +403,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 type="button"
                 onClick={() => void enroll()}
                 loading={pending === 'enroll'}
-                disabled={!canHold}
+                disabled={!actions.enroll}
               >
                 Register now
               </Button>
@@ -421,7 +412,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 type="button"
                 onClick={() => void holdSeat()}
                 loading={pending === 'hold'}
-                disabled={!canHold}
+                disabled={!actions.enroll}
               >
                 Hold a seat
               </Button>
@@ -430,7 +421,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 variant="secondary"
                 onClick={() => void joinWaitlist()}
                 loading={pending === 'waitlist'}
-                disabled={!full}
+                disabled={!actions.waitlist}
               >
                 Join waitlist
               </Button>
@@ -441,7 +432,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
                     variant="outline"
                     onClick={() => void claimSeat()}
                     loading={pending === 'claim'}
-                    disabled={!ready}
+                    disabled={!actions.claim}
                   >
                     Claim held seat
                   </Button>
