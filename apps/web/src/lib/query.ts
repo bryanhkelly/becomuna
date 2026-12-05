@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 export interface QueryResult<T> {
   data: T | undefined;
@@ -16,9 +22,22 @@ interface QueryState<T> {
 }
 
 let cacheEpoch = 0;
+const cacheListeners = new Set<() => void>();
+
+function subscribeToCache(listener: () => void): () => void {
+  cacheListeners.add(listener);
+  return () => {
+    cacheListeners.delete(listener);
+  };
+}
+
+function getCacheEpoch(): number {
+  return cacheEpoch;
+}
 
 export function clearQueryCache(): void {
   cacheEpoch += 1;
+  for (const listener of cacheListeners) listener();
 }
 
 export function queryKey(scope: string, resource: string, detail = ''): string {
@@ -39,8 +58,10 @@ export function useSdkQuery<T>(
 ): QueryResult<T> {
   const loader = useRef(load);
   loader.current = load;
+  const epoch = useSyncExternalStore(subscribeToCache, getCacheEpoch);
+  const stateKey = `${epoch}:${key}`;
   const [state, setState] = useState<QueryState<T>>(() =>
-    queryStateForKey(key),
+    queryStateForKey(stateKey),
   );
   const [refresh, setRefresh] = useState(0);
 
@@ -52,9 +73,9 @@ export function useSdkQuery<T>(
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    const startedEpoch = cacheEpoch;
+    const startedEpoch = epoch;
     setState({
-      key,
+      key: stateKey,
       data: undefined,
       error: undefined,
       loading: true,
@@ -70,7 +91,7 @@ export function useSdkQuery<T>(
         ) {
           return;
         }
-        setState({ key, data: next, error: undefined, loading: false });
+        setState({ key: stateKey, data: next, error: undefined, loading: false });
       })
       .catch((nextError: unknown) => {
         if (
@@ -81,7 +102,7 @@ export function useSdkQuery<T>(
           return;
         }
         setState({
-          key,
+          key: stateKey,
           data: undefined,
           error: nextError,
           loading: false,
@@ -92,16 +113,16 @@ export function useSdkQuery<T>(
       active = false;
       controller.abort();
     };
-  }, [key, refresh]);
+  }, [stateKey, epoch, refresh]);
 
-  const visible = queryStateForKey(key, state);
+  const visible = queryStateForKey(stateKey, state);
   return {
     data: visible.data,
     error: visible.error,
     loading: visible.loading,
     refetch,
     setData: (next) => {
-      setState({ key, data: next, error: undefined, loading: false });
+      setState({ key: stateKey, data: next, error: undefined, loading: false });
     },
   };
 }
