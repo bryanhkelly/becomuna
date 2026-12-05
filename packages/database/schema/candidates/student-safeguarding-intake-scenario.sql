@@ -13,6 +13,7 @@ DECLARE
   person uuid; acct uuid; gr uuid; sid uuid; sessions jsonb:='{}';
   v_report uuid:=gen_random_uuid(); parent_report uuid:=gen_random_uuid(); teacher_report uuid:=gen_random_uuid();
   v_case uuid:=gen_random_uuid(); v_access uuid:=gen_random_uuid(); v_event uuid:=gen_random_uuid();
+  review_event uuid:=gen_random_uuid(); resolution_event uuid:=gen_random_uuid(); closure_event uuid:=gen_random_uuid();
   at_time timestamptz:=now()-interval '1 minute';
   teacher_role uuid; responder_role uuid; permission_id uuid;
   read_count integer;
@@ -124,6 +125,42 @@ BEGIN
     PERFORM becomuna_auth.triage_safeguarding_observation((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_report,v_case,v_access,v_event,'Synthetic review');
     IF NOT EXISTS(SELECT 1 FROM safeguarding_reports r JOIN safeguarding_cases c ON c.id=r.case_id JOIN safeguarding_events e ON e.case_id=c.id WHERE r.id=v_report AND c.id=v_case AND c.case_owner_id=responder AND c.state='triaged' AND e.id=v_event) THEN RAISE EXCEPTION 'triage linkage missing'; END IF;
     IF EXISTS(SELECT 1 FROM safeguarding_case_access a WHERE a.case_id=v_case AND a.person_id<>responder) THEN RAISE EXCEPTION 'case access leaked'; END IF;
+    SELECT count(*) INTO read_count FROM becomuna_auth.safeguarding_case_intake((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,50,NULL) x WHERE x.report_id=v_report;
+    IF read_count<>1 THEN RAISE EXCEPTION 'linked intake inaccessible to assigned case owner'; END IF;
+    PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+    BEGIN
+      PERFORM becomuna_auth.safeguarding_case_intake((sessions->>learner::text)::uuid,'synthetic-care-'||learner,op,v_case,50,NULL);
+      RAISE EXCEPTION 'reporter case intake access accepted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    PERFORM set_config('becomuna.actor_person_id',responder::text,true);
+    BEGIN
+      PERFORM becomuna_auth.advance_safeguarding_case((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,gen_random_uuid(),'triaged','closed','Skip review');
+      RAISE EXCEPTION 'invalid transition accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM becomuna_auth.advance_safeguarding_case((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,review_event,'triaged','investigating','Synthetic review begun');
+    PERFORM becomuna_auth.advance_safeguarding_case((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,review_event,'triaged','investigating','Synthetic review begun');
+    BEGIN
+      PERFORM becomuna_auth.advance_safeguarding_case((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,review_event,'triaged','investigating','Changed reason');
+      RAISE EXCEPTION 'changed transition replay accepted';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.advance_safeguarding_case((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,gen_random_uuid(),'triaged','investigating','Stale command');
+      RAISE EXCEPTION 'stale transition accepted';
+    EXCEPTION WHEN serialization_failure THEN NULL; END;
+    PERFORM becomuna_auth.advance_safeguarding_case((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,resolution_event,'investigating','resolved','Synthetic protective follow-up recorded');
+    PERFORM becomuna_auth.advance_safeguarding_case((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,closure_event,'resolved','closed','Synthetic closure rationale');
+    IF NOT EXISTS(SELECT 1 FROM safeguarding_cases c WHERE c.id=v_case AND c.state='closed') OR
+      (SELECT count(*) FROM safeguarding_events e WHERE e.case_id=v_case AND e.id IN (review_event,resolution_event,closure_event))<>3
+      THEN RAISE EXCEPTION 'case lifecycle evidence missing'; END IF;
+    UPDATE safeguarding_case_access SET revoked_at=now() WHERE id=v_access;
+    BEGIN
+      PERFORM becomuna_auth.safeguarding_case_intake((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,50,NULL);
+      RAISE EXCEPTION 'revoked case access accepted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.advance_safeguarding_case((sessions->>responder::text)::uuid,'synthetic-care-'||responder,op,v_case,closure_event,'resolved','closed','Synthetic closure rationale');
+      RAISE EXCEPTION 'revoked owner replay accepted';
+    EXCEPTION WHEN insufficient_privilege THEN NULL; END;
     RAISE EXCEPTION 'rollback successful fixture' USING ERRCODE='P7392';
   EXCEPTION WHEN SQLSTATE 'P7392' THEN NULL; END;
 END $scenario$;
