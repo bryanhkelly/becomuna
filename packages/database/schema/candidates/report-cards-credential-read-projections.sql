@@ -49,7 +49,8 @@ CREATE FUNCTION becomuna_auth.my_source_backed_credentials(
 ) RETURNS TABLE(
   issuance_id uuid, credential_version_id uuid, person_id uuid,
   issuer_id uuid, issued_at timestamptz, expires_at timestamptz,
-  revoked_at timestamptz, supersedes_id uuid, status text
+  revoked_at timestamptz, supersedes_id uuid, status text,
+  award_kind text, title text, class_id uuid, issuer_name text, class_title text, recipient_name text
 )
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path=pg_catalog,public,pg_temp AS $credential_status$
@@ -70,9 +71,14 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
         JOIN public.operations op ON op.id=ce.operation_id
         WHERE pin.issuance_id=i.id AND ce.person_id=i.person_id
           AND op.operator_id=i.issuer_id AND o.kind='completion'
+          AND (v.award_class_id IS NULL OR ce.class_id=v.award_class_id)
           AND o.is_current AND o.completion_policy_version_id IS NOT NULL
           AND ce.state='completed' AND o.decided_at<=i.issued_at
       ) THEN 'source_invalid'
+      WHEN v.award_kind IS NOT NULL AND (i.snapshot->>'kind' IS DISTINCT FROM v.award_kind
+        OR nullif(i.snapshot->>'title','') IS NULL OR nullif(i.snapshot->>'issuerName','') IS NULL
+        OR nullif(i.snapshot->>'recipientName','') IS NULL OR nullif(i.snapshot->>'classTitle','') IS NULL)
+        THEN 'source_invalid'
       WHEN EXISTS (
         SELECT 1 FROM public.credential_outcome_evidence pin
         JOIN public.class_outcomes o ON o.id=pin.outcome_id
@@ -105,7 +111,9 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
                         WHERE pin.issuance_id=i.id)
       )<v.minimum_verified_minutes THEN 'source_invalid'
       ELSE 'current'
-    END
+    END,
+    v.award_kind, i.snapshot->>'title', v.award_class_id,
+    i.snapshot->>'issuerName', i.snapshot->>'classTitle', i.snapshot->>'recipientName'
   FROM public.credential_issuances i
   JOIN public.credential_versions v ON v.id=i.credential_version_id
   JOIN public.credential_definitions d ON d.id=v.definition_id
