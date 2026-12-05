@@ -2,6 +2,37 @@
 -- Uses the existing restricted safeguarding_reports and safeguarding_cases.
 -- No new role grants, automatic guardian notices, or external dispatch.
 
+-- Explicit scope-kind checks: a role at another site never covers this session.
+CREATE OR REPLACE FUNCTION becomuna_auth.safeguarding_observer_permission(
+  p_operation uuid,p_deployment uuid,p_class uuid,p_site uuid
+) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(
+    SELECT 1 FROM role_assignments ra
+    JOIN role_permissions rp ON rp.role_id=ra.role_id
+    JOIN permissions p ON p.id=rp.permission_id
+    JOIN entity_refs ref ON ref.id=ra.scope_id
+    JOIN operations o ON o.id=p_operation
+    WHERE ra.person_id=becomuna_auth.actor()
+      AND ra.revoked_at IS NULL AND ra.valid_from<=now()
+      AND (ra.valid_to IS NULL OR ra.valid_to>now())
+      AND p.code IN ('read_learner','facilitate_room')
+      AND (
+        (ref.kind='organization' AND ref.organization_id=o.operator_id)
+        OR (ref.kind='operation' AND ref.operation_id=p_operation)
+        OR (ref.kind='deployment' AND ref.deployment_id=p_deployment)
+        OR (ref.kind='class' AND ref.class_id=p_class)
+        OR (ref.kind='site' AND ref.site_id=p_site AND EXISTS(
+          SELECT 1 FROM operation_sites os JOIN sites si ON si.id=os.site_id
+          WHERE os.operation_id=p_operation AND os.site_id=p_site
+            AND si.status='active' AND os.valid_from<=now()
+            AND (os.valid_to IS NULL OR os.valid_to>now())
+        ))
+      )
+  )
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.safeguarding_observer_permission(uuid,uuid,uuid,uuid) FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION becomuna_auth.submit_safeguarding_observation(
   p_session uuid, p_digest text, p_report uuid, p_operation uuid,
   p_subject uuid, p_context_kind text, p_context_id uuid, p_site uuid,
@@ -14,6 +45,7 @@ DECLARE
   v_class uuid;
   v_deployment uuid;
   v_site uuid;
+  v_site_count integer;
   v_payload jsonb;
   v_prior safeguarding_reports%ROWTYPE;
 BEGIN
@@ -65,30 +97,39 @@ BEGIN
         WHERE a.class_id=v_class AND a.person_id=v_actor
           AND a.role IN ('teacher','instructor','facilitator','tutor','assistant')
           AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now())
-      ) OR NOT (
-        becomuna_auth.has_role_permission(p_operation,v_deployment,v_class,'read_learner')
-        OR becomuna_auth.has_role_permission(p_operation,v_deployment,v_class,'facilitate_room')
-      ) OR (p_site IS NOT NULL AND NOT EXISTS(
-        SELECT 1 FROM deployment_sites ds JOIN operation_sites os
-          ON os.site_id=ds.site_id AND os.operation_id=p_operation
-        WHERE ds.deployment_id=v_deployment AND ds.site_id=p_site
-          AND os.valid_from<=now() AND (os.valid_to IS NULL OR os.valid_to>now())
-      )) THEN RAISE EXCEPTION 'report class unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+      ) OR p_site IS NOT NULL
+        OR NOT becomuna_auth.safeguarding_observer_permission(p_operation,v_deployment,v_class,NULL) THEN RAISE EXCEPTION 'report class unavailable' USING ERRCODE='insufficient_privilege'; END IF;
     ELSE
       SELECT c.id,c.deployment_id INTO v_class,v_deployment
       FROM class_sessions s JOIN classes c ON c.id=s.class_id
       JOIN deployments d ON d.id=c.deployment_id
       WHERE s.id=p_context_id AND d.operation_id=p_operation;
-      SELECT rs.site_id INTO v_site
-      FROM becomuna_auth.instruction_resource_scope('occurrence',p_context_id) rs
-      WHERE rs.operation_id=p_operation;
+      -- Derive physical site from actual session resources, not a caller label.
+      SELECT count(DISTINCT place.site_id),min(place.site_id::text)::uuid
+      INTO v_site_count,v_site
+      FROM (
+        SELECT room.site_id FROM class_sessions cs
+        JOIN resource_reservations rr ON rr.event_id=cs.event_id
+        JOIN spaces room ON room.id=rr.space_id
+        WHERE cs.id=p_context_id AND rr.state IN ('confirmed','released')
+          AND room.kind<>'virtual'
+        UNION
+        SELECT room.site_id FROM class_sessions cs
+        JOIN supervision_blocks sb ON sb.event_id=cs.event_id AND sb.operation_id=p_operation
+        JOIN spaces room ON room.id=sb.space_id
+        WHERE cs.id=p_context_id AND room.kind<>'virtual'
+      ) place;
+      IF v_site_count>1 OR (v_site IS NOT NULL AND NOT EXISTS(
+        SELECT 1 FROM operation_sites os JOIN sites si ON si.id=os.site_id
+        WHERE os.operation_id=p_operation AND os.site_id=v_site
+          AND si.kind='physical' AND si.status='active'
+          AND os.valid_from<=now() AND (os.valid_to IS NULL OR os.valid_to>now())
+      )) THEN RAISE EXCEPTION 'ambiguous or unavailable session site' USING ERRCODE='insufficient_privilege'; END IF;
       IF v_class IS NULL OR NOT EXISTS(
         SELECT 1 FROM session_staff ss WHERE ss.session_id=p_context_id
           AND ss.person_id=v_actor AND ss.role IN ('teacher','instructor','facilitator','assistant')
-      ) OR NOT (
-        becomuna_auth.has_role_permission(p_operation,v_deployment,v_class,'read_learner')
-        OR becomuna_auth.has_role_permission(p_operation,v_deployment,v_class,'facilitate_room')
-      ) OR (p_site IS NOT NULL AND v_site IS DISTINCT FROM p_site)
+      ) OR NOT becomuna_auth.safeguarding_observer_permission(p_operation,v_deployment,v_class,v_site)
+        OR (p_site IS NOT NULL AND v_site IS DISTINCT FROM p_site)
       OR NOT EXISTS(
         SELECT 1 FROM session_participants sp
         JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
