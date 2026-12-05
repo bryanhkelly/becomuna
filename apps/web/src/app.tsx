@@ -1299,6 +1299,14 @@ export function App() {
             }
           />
           <Route
+            path="/family/credentials"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <CredentialWalletPage family />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
             path="/family/report-cards"
             element={
               <RoleWorkspaceRoute kind="family">
