@@ -478,3 +478,43 @@ export function restrictedRecords(
     [operationId, personId],
   );
 }
+
+export interface ReportCardGradeRow extends QueryResultRow {
+  id: string;
+  student_record_id: string;
+  learner_id: string;
+  class_id: string;
+  class_title: string;
+  checkpoint_id: string;
+  checkpoint_title: string;
+  checkpoint_kind: 'interim' | 'final';
+  grading_period_id: string | null;
+  grading_period_title: string | null;
+  term_id: string | null;
+  term_name: string | null;
+  year_id: string | null;
+  year_name: string | null;
+  issuer_id: string;
+  issuer_name: string;
+  result: Record<string, unknown>;
+  finalized_at: Date;
+  supersedes_id: string | null;
+}
+
+export function reportCardGrades(
+  sql: Sql,
+  operationId: string,
+  learnerId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ReportCardGradeRow>(
+    `SELECT grade_id AS id, student_record_id, learner_id, class_id,
+            class_title, checkpoint_id, checkpoint_title, checkpoint_kind,
+            grading_period_id, grading_period_title, term_id, term_name,
+            year_id, year_name, issuer_id, issuer_name, result, finalized_at,
+            supersedes_id
+     FROM becomuna_auth.my_report_card_grades($1,$2,$3,$4)`,
+    [operationId, learnerId, limit, after],
+  );
+}
