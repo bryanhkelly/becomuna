@@ -73,6 +73,12 @@
           "type": "uuid",
           "nullable": true,
           "references": "study_groups.id"
+        },
+        {
+          "name": "guardian_authority_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "guardian_authorities.id"
         }
       ],
       "constraints": [],
@@ -107,6 +113,11 @@
           "name": "communication_thread_group_context",
           "kind": "check",
           "expression": "(thread_kind='study_group')=(study_group_id IS NOT NULL)"
+        },
+        {
+          "name": "communication_thread_guardian_context",
+          "kind": "check",
+          "expression": "guardian_authority_id IS NULL OR thread_kind='private'"
         }
       ]
     },
