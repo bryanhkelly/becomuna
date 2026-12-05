@@ -969,3 +969,69 @@ export function sessionAttendanceHistory(
     [occurrenceId, limit, after, subjectId],
   );
 }
+
+export interface SiteSessionAttendanceRow extends QueryResultRow {
+  participant_id: string;
+  occurrence_id: string;
+  class_id: string;
+  class_title: string;
+  enrollment_id: string;
+  learner_id: string;
+  given_name: string;
+  family_name: string;
+  starts_at: Date;
+  ends_at: Date;
+  session_state: string;
+  revision_id: string | null;
+  attendance_state: string | null;
+  run_id: string | null;
+  verification_closes_at: Date | null;
+  can_record: boolean;
+}
+
+export function siteSessionAttendanceRoster(
+  sql: Sql,
+  operationId: string,
+  siteId: string,
+  date: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SiteSessionAttendanceRow>(
+    `SELECT participant_id, occurrence_id, class_id, class_title, enrollment_id,
+            learner_id, given_name, family_name, starts_at, ends_at, session_state,
+            revision_id, attendance_state, run_id, verification_closes_at, can_record
+     FROM becomuna_auth.site_session_attendance_roster($1,$2,$3,$4,$5)`,
+    [operationId, siteId, date, limit, after],
+  );
+}
+
+export function recordVerifiedSessionAttendance(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    participantId: string;
+    revisionId: string;
+    expectedHead: string | null;
+    state: string;
+    runId: string | null;
+    explanation: string | null;
+    siteId: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.record_attendance($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.participantId,
+      input.revisionId,
+      input.expectedHead,
+      input.state,
+      input.runId,
+      input.explanation,
+      input.siteId,
+    ],
+  );
+}
