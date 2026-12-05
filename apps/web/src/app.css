@@ -1,15 +1,3 @@
-.skip-link {
-  position: fixed;
-  left: 1rem;
-  top: 1rem;
-  z-index: 100;
-  transform: translateY(-200%);
-}
-
-.skip-link:focus {
-  transform: none;
-}
-
 .page-stack,
 .rail-stack,
 .record-stack,

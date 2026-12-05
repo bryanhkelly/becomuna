@@ -1057,34 +1057,29 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <>
-      <a className="skip-link" href="#main-content">
-        Skip to main content
-      </a>
-      <ProductShell
-        groups={groups}
-        onNavigate={navigateApp}
-        context={<ContextControls />}
-        account={
-          <div className="account-summary">
-            <strong>{`${session.actor.givenName} ${session.actor.familyName}`}</strong>
-            <span>
-              {session.workspace.roles.join(', ') || 'No workspace role'}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => void signOut()}
-            >
-              Sign out
-            </Button>
-          </div>
-        }
-      >
-        {children}
-      </ProductShell>
-    </>
+    <ProductShell
+      groups={groups}
+      onNavigate={navigateApp}
+      context={<ContextControls />}
+      account={
+        <div className="account-summary">
+          <strong>{`${session.actor.givenName} ${session.actor.familyName}`}</strong>
+          <span>
+            {session.workspace.roles.join(', ') || 'No workspace role'}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void signOut()}
+          >
+            Sign out
+          </Button>
+        </div>
+      }
+    >
+      {children}
+    </ProductShell>
   );
 }
 
