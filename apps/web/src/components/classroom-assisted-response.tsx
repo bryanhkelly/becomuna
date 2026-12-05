@@ -170,7 +170,9 @@ export function ClassroomAssistedResponse({
           </Field>
           <Button
             type="submit"
-            disabled={!enabled || !valid || pending || Boolean(activity.closedAt)}
+            disabled={
+              !enabled || !valid || pending || Boolean(activity.closedAt)
+            }
             loading={pending}
           >
             {attempt ? 'Retry assisted response' : 'Record assisted response'}
