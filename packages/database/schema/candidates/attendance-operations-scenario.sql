@@ -17,7 +17,7 @@ DECLARE
  site uuid:='00000000-0000-4000-8000-000000000003';
  dep uuid:=gen_random_uuid(); cl uuid:=gen_random_uuid();
  staff uuid:=gen_random_uuid(); a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid();
- en_a uuid:='a83c0000-0000-4000-8000-000000000001'; en_b uuid:='a83c0000-0000-4000-8000-000000000002';
+ en_a uuid:=gen_random_uuid(); en_b uuid:=gen_random_uuid();
  ce_a uuid:=gen_random_uuid(); ce_b uuid:=gen_random_uuid();
  cal uuid:=gen_random_uuid(); room uuid:=gen_random_uuid();
  event_a uuid:=gen_random_uuid(); event_b uuid:=gen_random_uuid(); event_cancel uuid:=gen_random_uuid();
@@ -134,6 +134,16 @@ BEGIN
  IF (SELECT count(*) FROM becomuna_auth.expected_daily_attendance(op,day,100,NULL) r
      WHERE r.enrollment_id IN(en_a,en_b) AND r.attendance_id IN(id_a,id_b) AND r.attendance_state='absent')<>2
  THEN RAISE EXCEPTION 'expected roster did not reflect explicit attendance'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.attendance_period_summary(op,day,day) r
+     WHERE r.attendance_date=day AND r.expected=r.marked+r.unmarked
+       AND r.marked=r.present+r.late+r.partial+r.absent+r.excused AND r.absent>=2)
+ THEN RAISE EXCEPTION 'attendance period summary did not reconcile'; END IF;
+ PERFORM set_config('becomuna.actor_person_id',outsider::text,true);
+ BEGIN
+   PERFORM becomuna_auth.attendance_period_summary(op,day,day);
+   RAISE EXCEPTION 'unauthorized attendance summary accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('becomuna.actor_person_id',staff::text,true);
  RESET ROLE;
  IF (SELECT count(*) FROM daily_attendance WHERE id IN(id_a,id_b) AND is_current AND state='absent')<>2
     OR (SELECT count(*) FROM domain_events WHERE id=batch AND event_kind='attendance.batch_recorded')<>1
