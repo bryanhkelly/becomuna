@@ -37,6 +37,18 @@ try {
     readFile(generatedPath, 'utf8'),
   ]);
   if (committed !== generated) {
+    let offset = 0;
+    while (
+      offset < Math.min(committed.length, generated.length) &&
+      committed[offset] === generated[offset]
+    ) {
+      offset++;
+    }
+    const from = Math.max(0, offset - 180);
+    const to = offset + 800;
+    process.stderr.write(
+      `First drift at ${offset}\nCommitted: ${committed.slice(from, to)}\nGenerated: ${generated.slice(from, to)}\n`,
+    );
     throw new Error(
       'SDK drift detected. Run npm run sdk:generate and review the change.',
     );
