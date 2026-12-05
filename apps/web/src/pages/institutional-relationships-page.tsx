@@ -31,8 +31,12 @@ type Affiliation = {
 export function InstitutionalRelationshipsPage() {
   const { organizationId = '' } = useParams();
   const { context } = useApiContext();
-  const { headers, scopeKey, session } = useSession();
+  const { scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
+  const headers = useMemo(
+    () => ({ 'x-becomuna-organization': organizationId }),
+    [organizationId],
+  );
   const canManage =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
   const affiliations = useSdkQuery(

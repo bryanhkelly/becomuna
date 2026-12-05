@@ -39,8 +39,12 @@ type Site = {
 export function OrganizationPage() {
   const { organizationId = '' } = useParams();
   const { context } = useApiContext();
-  const { headers, scopeKey, session } = useSession();
+  const { scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
+  const headers = useMemo(
+    () => ({ 'x-becomuna-organization': organizationId }),
+    [organizationId],
+  );
   const canManage =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
   const record = useSdkQuery(
@@ -261,8 +265,23 @@ export function OrganizationPage() {
                           {
                             name: 'kind',
                             label: 'Kind',
+                            type: 'select',
                             required: true,
-                            placeholder: 'school, community, institutional',
+                            options: [
+                              { value: 'school', label: 'School' },
+                              {
+                                value: 'community_learning',
+                                label: 'Community learning',
+                              },
+                              {
+                                value: 'workforce_training',
+                                label: 'Workforce training',
+                              },
+                              { value: 'adult_learning', label: 'Adult learning' },
+                              { value: 'youth_learning', label: 'Youth learning' },
+                              { value: 'online_learning', label: 'Online learning' },
+                              { value: 'other', label: 'Other' },
+                            ],
                           },
                         ]}
                         submitLabel="Create operation"
@@ -299,8 +318,12 @@ export function OrganizationPage() {
                           {
                             name: 'kind',
                             label: 'Kind',
+                            type: 'select',
                             required: true,
-                            placeholder: 'physical, virtual, shared',
+                            options: [
+                              { value: 'physical', label: 'Physical' },
+                              { value: 'virtual', label: 'Virtual' },
+                            ],
                           },
                           {
                             name: 'timezone',
@@ -345,8 +368,17 @@ export function OrganizationPage() {
                           {
                             name: 'kind',
                             label: 'Kind',
+                            type: 'select',
                             required: true,
-                            placeholder: 'room, classroom, virtual',
+                            options: [
+                              { value: 'classroom', label: 'Classroom' },
+                              { value: 'hall', label: 'Hall' },
+                              { value: 'lab', label: 'Lab' },
+                              { value: 'office', label: 'Office' },
+                              { value: 'outdoor', label: 'Outdoor' },
+                              { value: 'virtual', label: 'Virtual' },
+                              { value: 'other', label: 'Other' },
+                            ],
                           },
                           {
                             name: 'capacity',

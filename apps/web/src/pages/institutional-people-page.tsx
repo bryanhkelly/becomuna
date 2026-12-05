@@ -63,8 +63,12 @@ function isoDateTime(value: unknown): string {
 export function InstitutionalPeoplePage() {
   const { organizationId = '' } = useParams();
   const { context } = useApiContext();
-  const { headers, scopeKey, session } = useSession();
+  const { scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
+  const headers = useMemo(
+    () => ({ 'x-becomuna-organization': organizationId }),
+    [organizationId],
+  );
   const [params, setParams] = useSearchParams();
   const [nameDraft, setNameDraft] = useState(params.get('name') || '');
   const [roleDraft, setRoleDraft] = useState(params.get('roleCode') || '');

@@ -142,7 +142,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         headers,
       });
       const next = unwrap(response);
-      const availableOperations = await loadOperations(next, context.accessToken);
+      const availableOperations = await loadOperations(
+        next,
+        context.accessToken,
+      );
       const operationId =
         next.workspace.operationId ||
         (availableOperations.length === 1
@@ -168,13 +171,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } finally {
       setRestoring(false);
     }
-  }, [
-    client,
-    context.accessToken,
-    context.operationId,
-    headers,
-    update,
-  ]);
+  }, [client, context.accessToken, context.operationId, headers, update]);
 
   useEffect(() => {
     void reload();

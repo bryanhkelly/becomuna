@@ -28,8 +28,12 @@ type OrganizationRecord = {
 export function InstitutionalTagsPage() {
   const { organizationId = '' } = useParams();
   const { context } = useApiContext();
-  const { headers, scopeKey, session } = useSession();
+  const { scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
+  const headers = useMemo(
+    () => ({ 'x-becomuna-organization': organizationId }),
+    [organizationId],
+  );
   const [params, setParams] = useSearchParams();
   const [tagDraft, setTagDraft] = useState(params.get('tagId') || '');
   const tagId = params.get('tagId') || '';

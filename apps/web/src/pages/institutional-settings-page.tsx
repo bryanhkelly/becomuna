@@ -24,8 +24,12 @@ type ChannelChoice = {
 export function InstitutionalSettingsPage() {
   const { organizationId = '' } = useParams();
   const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
+  const { scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
+  const headers = useMemo(
+    () => ({ 'x-becomuna-organization': organizationId }),
+    [organizationId],
+  );
   const choices = useSdkQuery(
     `${scopeKey}:institutional-settings:channel-choices`,
     async (signal) => {

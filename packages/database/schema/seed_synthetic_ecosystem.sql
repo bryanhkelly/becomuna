@@ -210,6 +210,7 @@ DECLARE
   role_key uuid;
   scope_ref uuid;
   teacher_role uuid;
+  registrar_role uuid;
   permission_code text;
 BEGIN
   -- staff_role expects an existing teacher definition. Match the retained
@@ -224,6 +225,16 @@ BEGIN
       PERFORM becomuna_auth.ensure_role_permission(teacher_role,permission_code);
     END LOOP;
   END IF;
+
+  registrar_role := becomuna_auth.ensure_role('registrar','Registrar');
+  FOREACH permission_code IN ARRAY ARRAY[
+    'read_academic_record','issue_academic_record','read_attendance',
+    'write_attendance','read_custody_status','write_safeguarding',
+    'read_safeguarding','write_student_health','read_student_health',
+    'write_student_support','read_student_support'
+  ] LOOP
+    PERFORM becomuna_auth.ensure_role_permission(registrar_role,permission_code);
+  END LOOP;
 
   FOR persona IN
     SELECT * FROM (VALUES

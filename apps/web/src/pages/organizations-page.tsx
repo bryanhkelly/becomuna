@@ -78,7 +78,6 @@ export function OrganizationsPage() {
     setCommandError(undefined);
     try {
       const response = await client.POST('/api/v1/organizations', {
-        headers,
         body: {
           id: intentId,
           name: name.trim(),
