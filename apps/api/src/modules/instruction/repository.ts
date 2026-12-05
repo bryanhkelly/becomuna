@@ -1035,3 +1035,15 @@ export function recordVerifiedSessionAttendance(
     ],
   );
 }
+
+export function attendanceVerificationContext(sql: Sql, occurrenceId: string) {
+  return sql.query<{
+    requires_verification: boolean;
+    run_id: string | null;
+    closes_at: Date | null;
+    verification_open: boolean;
+  }>(
+    'SELECT requires_verification, run_id, closes_at, verification_open FROM becomuna_auth.session_attendance_verification_context($1)',
+    [occurrenceId],
+  );
+}
