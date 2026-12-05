@@ -25,13 +25,18 @@ export function CurriculumAssetUpload({
     setAssetId('');
     try {
       if (file.size < 1 || file.size > 104857600 || !file.type) {
-        throw new Error('Select a nonempty file with a recognized type, up to 100 MiB.');
+        throw new Error(
+          'Select a nonempty file with a recognized type, up to 100 MiB.',
+        );
       }
       const api = createApi(context);
       const headers = apiHeaders(context);
       const operationId = context.operationId;
       setStatus('Calculating file digest.');
-      const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+      const digest = await crypto.subtle.digest(
+        'SHA-256',
+        await file.arrayBuffer(),
+      );
       const sha256 = Array.from(new Uint8Array(digest), (byte) =>
         byte.toString(16).padStart(2, '0'),
       ).join('');
@@ -51,7 +56,9 @@ export function CurriculumAssetUpload({
       );
       const params = { path: { operationId, uploadId: begun.uploadId } };
       if (begun.state === 'expired' || begun.state === 'cancelled') {
-        throw new Error('Upload is no longer active. Reselect the file to start a new upload.');
+        throw new Error(
+          'Upload is no longer active. Reselect the file to start a new upload.',
+        );
       }
       if (begun.state === 'pending') {
         if (!begun.upload || new URL(begun.upload.url).protocol !== 'https:') {
@@ -124,11 +131,11 @@ export function CurriculumAssetUpload({
       >
         Upload and activate
       </Button>
-      {!context.operationId ? <p>Select an authorized operation first.</p> : null}
-      {status ? <p role="status">{status}</p> : null}
-      {error ? (
-        <WorkspaceNotice tone="danger">{error}</WorkspaceNotice>
+      {!context.operationId ? (
+        <p>Select an authorized operation first.</p>
       ) : null}
+      {status ? <p role="status">{status}</p> : null}
+      {error ? <WorkspaceNotice tone="danger">{error}</WorkspaceNotice> : null}
       {assetId ? <p>Activated asset: {assetId}</p> : null}
     </div>
   );

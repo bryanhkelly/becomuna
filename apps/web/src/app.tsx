@@ -1201,10 +1201,7 @@ export function App() {
         <Route path="/enrollments" element={<EnrollmentsPage />} />
         <Route path="/registrar" element={<RegistrarPage />} />
         <Route path="/attendance" element={<AttendancePage />} />
-        <Route
-          path="/learning/support"
-          element={<PersonalStudentCarePage />}
-        />
+        <Route path="/learning/support" element={<PersonalStudentCarePage />} />
         <Route
           path="/family/support"
           element={<PersonalStudentCarePage family />}

@@ -934,7 +934,11 @@ void test(
           body: assistedBody,
         },
       );
-      assert.equal(assisted.response.status, 200, JSON.stringify(assisted.error));
+      assert.equal(
+        assisted.response.status,
+        200,
+        JSON.stringify(assisted.error),
+      );
       const assistedReplay = await client.POST(
         '/api/v1/activity-releases/{releaseId}/responses',
         {

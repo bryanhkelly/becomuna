@@ -36,25 +36,28 @@ export function parseCurriculumUnits(input: string): Unit[] {
           const lesson = object(value, label);
           return {
             title: requiredText(lesson['title'], label + ' title'),
-            activities: nonempty(lesson['activities'], label + ' activities').map(
-              (value, index) => {
-                const label = 'Activity ' + (index + 1);
-                const activity = object(value, label);
-                const assetId = activity['assetId'];
-                if (
-                  assetId !== undefined &&
-                  (typeof assetId !== 'string' ||
-                    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(assetId))
-                ) {
-                  throw new Error(label + ' asset reference must be a UUID.');
-                }
-                return {
-                  title: requiredText(activity['title'], label + ' title'),
-                  kind: requiredText(activity['kind'], label + ' kind'),
-                  ...(typeof assetId === 'string' ? { assetId } : {}),
-                };
-              },
-            ),
+            activities: nonempty(
+              lesson['activities'],
+              label + ' activities',
+            ).map((value, index) => {
+              const label = 'Activity ' + (index + 1);
+              const activity = object(value, label);
+              const assetId = activity['assetId'];
+              if (
+                assetId !== undefined &&
+                (typeof assetId !== 'string' ||
+                  !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+                    assetId,
+                  ))
+              ) {
+                throw new Error(label + ' asset reference must be a UUID.');
+              }
+              return {
+                title: requiredText(activity['title'], label + ' title'),
+                kind: requiredText(activity['kind'], label + ' kind'),
+                ...(typeof assetId === 'string' ? { assetId } : {}),
+              };
+            }),
           };
         },
       ),

@@ -156,7 +156,11 @@ export function AssessmentScoringPage() {
   );
 
   async function finalize(attemptId: string) {
-    if (!(await confirmation.ask('Finalize this exact assessment attempt result?')))
+    if (
+      !(await confirmation.ask(
+        'Finalize this exact assessment attempt result?',
+      ))
+    )
       return;
     setPendingAttempt(attemptId);
     setError(undefined);

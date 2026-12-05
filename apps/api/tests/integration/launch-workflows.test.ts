@@ -1577,7 +1577,10 @@ void test(
         { params: { path: { hostname: 'harbor-launch.example.test' } } },
       );
       assert.equal(afterProfessionalWithdrawal.response.status, 200);
-      assert.deepEqual(afterProfessionalWithdrawal.data?.content, publicContent);
+      assert.deepEqual(
+        afterProfessionalWithdrawal.data?.content,
+        publicContent,
+      );
       assert.equal(
         scalar(
           `SELECT decision FROM consents WHERE supersedes_id='${professionalConsentId}'

@@ -406,8 +406,7 @@ void test(
         );
         const triage = await app.inject({
           method: 'POST',
-          url:
-            '/api/v1/safeguarding-reports/' + receipt.reportId + '/triage',
+          url: '/api/v1/safeguarding-reports/' + receipt.reportId + '/triage',
           headers: responderHeaders,
           payload: {
             operationId: IDS.fieldsOperation,

@@ -50,16 +50,12 @@ interface ReportTarget {
 function isSelf(session: ReturnType<typeof useSession>['session']): boolean {
   return Boolean(
     session &&
-      session.context.grantKind === 'self' &&
-      session.context.representedPersonId === session.actor.personId,
+    session.context.grantKind === 'self' &&
+    session.context.representedPersonId === session.actor.personId,
   );
 }
 
-export function SafeguardingReportForm({
-  target,
-}: {
-  target: ReportTarget;
-}) {
+export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
   const { context } = useApiContext();
   const { headers, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -91,7 +87,9 @@ export function SafeguardingReportForm({
         observation.length > 12000 ||
         actionTaken.length > 4000
       ) {
-        setError('Complete the fields with factual information and a valid time.');
+        setError(
+          'Complete the fields with factual information and a valid time.',
+        );
         return;
       }
       body = {
@@ -163,7 +161,10 @@ export function SafeguardingReportForm({
             <dd>{new Date(receipt.receivedAt).toLocaleString()}</dd>
           </div>
         </dl>
-        <p>Keep the receipt for your own records. Continue to follow the designated reporting process.</p>
+        <p>
+          Keep the receipt for your own records. Continue to follow the
+          designated reporting process.
+        </p>
       </WorkspacePanel>
     );
   }
@@ -185,7 +186,9 @@ export function SafeguardingReportForm({
             disabled={Boolean(attempt)}
             required
             onChange={(event) => {
-              const next = categories.find((item) => item.value === event.target.value);
+              const next = categories.find(
+                (item) => item.value === event.target.value,
+              );
               setCategory(next?.value ?? '');
             }}
           >
@@ -203,7 +206,9 @@ export function SafeguardingReportForm({
             disabled={Boolean(attempt)}
             required
             onChange={(event) => {
-              const next = sources.find((item) => item.value === event.target.value);
+              const next = sources.find(
+                (item) => item.value === event.target.value,
+              );
               setSource(next?.value ?? '');
             }}
           >
@@ -249,7 +254,11 @@ export function SafeguardingReportForm({
           </WorkspaceNotice>
         ) : null}
         <Button type="submit" disabled={pending} loading={pending}>
-          {pending ? 'Submitting...' : attempt ? 'Retry exact report' : 'Submit identified report'}
+          {pending
+            ? 'Submitting...'
+            : attempt
+              ? 'Retry exact report'
+              : 'Submit identified report'}
         </Button>
       </form>
     </WorkspacePanel>
@@ -283,16 +292,32 @@ function LearnerReports() {
   return (
     <WorkspacePanel title="Choose the learning program">
       <QueryState
-        loading={choices.loading ? 'Loading your authorized placements.' : undefined}
-        error={choices.error instanceof Error ? choices.error.message : undefined}
+        loading={
+          choices.loading ? 'Loading your authorized placements.' : undefined
+        }
+        error={
+          choices.error instanceof Error ? choices.error.message : undefined
+        }
         onRetry={() => void choices.refetch()}
         isEmpty={!choices.loading && active.length === 0}
-        empty={<EmptyState title="No active reporting placement" description="Use the designated reporting channel for other concerns." />}
+        empty={
+          <EmptyState
+            title="No active reporting placement"
+            description="Use the designated reporting channel for other concerns."
+          />
+        }
       >
         <Field label="Class">
-          <Select value={placementId} onChange={(event) => setPlacementId(event.target.value)}>
+          <Select
+            value={placementId}
+            onChange={(event) => setPlacementId(event.target.value)}
+          >
             <option value="">Select your Class</option>
-            {active.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+            {active.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title}
+              </option>
+            ))}
           </Select>
         </Field>
         {selected && session ? (
@@ -308,7 +333,10 @@ function LearnerReports() {
           />
         ) : null}
         {choices.data && !choices.data.complete ? (
-          <WorkspaceNotice tone="info">This is a bounded placement list. Use the designated reporting channel if your Class is not shown.</WorkspaceNotice>
+          <WorkspaceNotice tone="info">
+            This is a bounded placement list. Use the designated reporting
+            channel if your Class is not shown.
+          </WorkspaceNotice>
         ) : null}
       </QueryState>
     </WorkspacePanel>
@@ -320,24 +348,28 @@ function GuardianReports() {
   const { session, operationId, scopeKey, organizationHeaders } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [dependentId, setDependentId] = useState('');
-  const authorities = useSdkQuery(scopeKey + ':safeguarding-authorities', (signal) =>
-    iterateCollection(
-      async (cursor) =>
-        unwrap(
-          await client.GET('/api/v1/guardian-authorities', {
-            signal,
-            headers: organizationHeaders,
-            params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-          }),
-        ),
-      { maxPages: 10, signal },
-    ),
+  const authorities = useSdkQuery(
+    scopeKey + ':safeguarding-authorities',
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/guardian-authorities', {
+              signal,
+              headers: organizationHeaders,
+              params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+            }),
+          ),
+        { maxPages: 10, signal },
+      ),
   );
   const active = (authorities.data?.items ?? []).filter(
     (item) =>
       (!item.validFrom || Date.parse(item.validFrom) <= Date.now()) &&
       (!item.validTo || Date.parse(item.validTo) > Date.now()) &&
-      (item.scope.support === true || item.scope.instruction === true || item.scope.health === true),
+      (item.scope.support === true ||
+        item.scope.instruction === true ||
+        item.scope.health === true),
   );
   const selected = active.find((item) => item.personId === dependentId);
   return (
@@ -350,16 +382,31 @@ function GuardianReports() {
         </WorkspaceNotice>
       ) : (
         <QueryState
-          loading={authorities.loading ? 'Loading current guardian authorities.' : undefined}
-          error={authorities.error instanceof Error ? authorities.error.message : undefined}
+          loading={
+            authorities.loading
+              ? 'Loading current guardian authorities.'
+              : undefined
+          }
+          error={
+            authorities.error instanceof Error
+              ? authorities.error.message
+              : undefined
+          }
           onRetry={() => void authorities.refetch()}
           isEmpty={!authorities.loading && active.length === 0}
           empty={<EmptyState title="No current reporting authority" />}
         >
           <Field label="Dependent">
-            <Select value={dependentId} onChange={(event) => setDependentId(event.target.value)}>
+            <Select
+              value={dependentId}
+              onChange={(event) => setDependentId(event.target.value)}
+            >
               <option value="">Select dependent</option>
-              {active.map((item) => <option key={item.authorityId} value={item.personId}>{item.givenName} {item.familyName}</option>)}
+              {active.map((item) => (
+                <option key={item.authorityId} value={item.personId}>
+                  {item.givenName} {item.familyName}
+                </option>
+              ))}
             </Select>
           </Field>
           {selected && session ? (
@@ -381,16 +428,34 @@ function GuardianReports() {
 }
 
 export function PersonalSafeguardingReports({ family }: { family: boolean }) {
-  const { session, contexts, selectContext, contextPending, scopeKey } = useSession();
+  const { session, contexts, selectContext, contextPending, scopeKey } =
+    useSession();
   if (!isSelf(session)) {
-    const own = contexts.find((item) => item.grantKind === 'self' && item.personId === session?.actor.personId);
+    const own = contexts.find(
+      (item) =>
+        item.grantKind === 'self' && item.personId === session?.actor.personId,
+    );
     return (
       <WorkspacePanel title="Report a safety concern">
-        <p>Reports must be attributed to the person submitting them, not the represented learner.</p>
-        {own ? <Button type="button" disabled={contextPending} onClick={() => void selectContext(own.grantId)}>Switch to my own context</Button> : null}
+        <p>
+          Reports must be attributed to the person submitting them, not the
+          represented learner.
+        </p>
+        {own ? (
+          <Button
+            type="button"
+            disabled={contextPending}
+            onClick={() => void selectContext(own.grantId)}
+          >
+            Switch to my own context
+          </Button>
+        ) : null}
       </WorkspacePanel>
     );
   }
-  return family ? <GuardianReports key={scopeKey} /> : <LearnerReports key={scopeKey} />;
+  return family ? (
+    <GuardianReports key={scopeKey} />
+  ) : (
+    <LearnerReports key={scopeKey} />
+  );
 }
-

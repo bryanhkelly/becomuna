@@ -504,14 +504,16 @@ export function createFileUploadService(
         async (sql, principal) => {
           requireCommandAttribution(principal);
           requireWorkspaceSelection(principal);
-          const scope = (await sql.query<{
-            organization_id: string;
-            operation_id: string;
-            site_id: string | null;
-          }>(
-            "SELECT * FROM becomuna_auth.instruction_resource_scope('run',$1)",
-            [runId],
-          )).rows[0];
+          const scope = (
+            await sql.query<{
+              organization_id: string;
+              operation_id: string;
+              site_id: string | null;
+            }>(
+              "SELECT * FROM becomuna_auth.instruction_resource_scope('run',$1)",
+              [runId],
+            )
+          ).rows[0];
           if (
             !scope ||
             principal.workspace.state !== 'resolved' ||
@@ -528,10 +530,10 @@ export function createFileUploadService(
             byte_size: number;
             organization_id: string;
             sha256: string;
-          }>(
-            'SELECT * FROM becomuna_auth.instruction_classroom_media($1,$2)',
-            [runId, assetId],
-          );
+          }>('SELECT * FROM becomuna_auth.instruction_classroom_media($1,$2)', [
+            runId,
+            assetId,
+          ]);
           return requireVisibleResult(result.rows);
         },
       );
