@@ -233,11 +233,7 @@ export async function loadMyLearning(
 }
 
 export type PersonalCalendarSource =
-  | 'learning'
-  | 'teaching'
-  | 'conference'
-  | 'supervision'
-  | 'facilitation';
+  'learning' | 'teaching' | 'conference' | 'supervision' | 'facilitation';
 
 export interface PersonalCalendarEvent {
   id: string;
@@ -554,9 +550,7 @@ export async function loadClassroomConnect(
     active: sessions.items.filter(
       (session) => session.state === 'in_progress' && session.runId !== null,
     ),
-    upcoming: sessions.items.filter(
-      (session) => session.state === 'scheduled',
-    ),
+    upcoming: sessions.items.filter((session) => session.state === 'scheduled'),
   };
 }
 
