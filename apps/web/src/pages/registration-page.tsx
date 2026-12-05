@@ -9,11 +9,13 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
+import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { loadRegistration } from '../lib/learner-data.js';
+import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
   enrollmentDependents,
@@ -25,7 +27,39 @@ type CreditMode = 'credit' | 'noncredit' | 'audit';
 
 export function RegistrationPage() {
   const { classId = '' } = useParams();
-  const { scopeKey } = useSession();
+  const { session, contexts, selectContext, contextPending, scopeKey } =
+    useSession();
+  const selfGrant = contexts.find(
+    (entry) =>
+      entry.grantKind === 'self' && entry.personId === session?.actor.personId,
+  );
+  if (!isPersonalContext(session)) {
+    return (
+      <PageFrame id="main-content" width="reading" tabIndex={-1}>
+        <PageHeader
+          eyebrow="Class registration"
+          title="Choose your own context"
+        />
+        <WorkspacePanel title="Restore your own context">
+          <WorkspaceNotice tone="info">
+            Registration must be attributed to the signed-in person. Guardians
+            can select an authorized dependent after switching to their own
+            context.
+          </WorkspaceNotice>
+          <Button
+            type="button"
+            loading={contextPending}
+            disabled={!selfGrant || contextPending}
+            onClick={() => {
+              if (selfGrant) void selectContext(selfGrant.grantId);
+            }}
+          >
+            Switch to my own context
+          </Button>
+        </WorkspacePanel>
+      </PageFrame>
+    );
+  }
   return (
     <RegistrationJourney key={`${scopeKey}:${classId}`} classId={classId} />
   );
@@ -46,13 +80,24 @@ function RegistrationJourney({ classId }: { classId: string }) {
     `${scopeKey}:registration:guardian-authorities`,
     async (signal) => {
       if (!canRepresent) return [];
-      const result = unwrap(
-        await client.GET('/api/v1/guardian-authorities', {
-          headers: organizationHeaders,
-          signal,
-          params: { query: { limit: 100 } },
-        }),
+      const result = await iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/guardian-authorities', {
+              headers: organizationHeaders,
+              signal,
+              params: {
+                query: { limit: 100, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { signal },
       );
+      if (!result.complete) {
+        throw new Error(
+          'The full list of guardian authorities could not be loaded.',
+        );
+      }
       return result.items;
     },
   );
