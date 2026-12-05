@@ -803,6 +803,12 @@ export interface ClassroomState {
   connectionId: string | null;
   openConnectionCount: number | null;
   pairingExpiresAt: string | null;
+  connections: {
+    id: string;
+    participantId: string;
+    connectedAt: string;
+    deviceType: string;
+  }[];
   sites: {
     id: string;
     name: string;
@@ -817,6 +823,8 @@ export interface ClassroomState {
     closedAt: string | null;
     responseId: string | null;
     responseCount: number | null;
+    options: string[];
+    pollResults: { option: string; count: number }[];
   }[];
 }
 

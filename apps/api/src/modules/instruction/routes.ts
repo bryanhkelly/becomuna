@@ -23,6 +23,7 @@ const classroomStateSchema = {
     'openConnectionCount',
     'pairingExpiresAt',
     'sites',
+    'connections',
     'activities',
   ],
   properties: {
@@ -49,6 +50,20 @@ const classroomStateSchema = {
         },
       },
     },
+    connections: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'participantId', 'connectedAt', 'deviceType'],
+        properties: {
+          id: uuidSchema,
+          participantId: uuidSchema,
+          connectedAt: { type: 'string' },
+          deviceType: { type: 'string' },
+        },
+      },
+    },
     activities: {
       type: 'array',
       items: {
@@ -62,6 +77,8 @@ const classroomStateSchema = {
           'closedAt',
           'responseId',
           'responseCount',
+          'options',
+          'pollResults',
         ],
         properties: {
           id: uuidSchema,
@@ -71,6 +88,19 @@ const classroomStateSchema = {
           closedAt: { type: 'string', nullable: true },
           responseId: { ...uuidSchema, nullable: true },
           responseCount: { type: 'integer', nullable: true },
+          options: { type: 'array', items: { type: 'string' } },
+          pollResults: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['option', 'count'],
+              properties: {
+                option: { type: 'string' },
+                count: { type: 'integer' },
+              },
+            },
+          },
         },
       },
     },

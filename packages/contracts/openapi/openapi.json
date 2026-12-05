@@ -25790,6 +25790,7 @@
                     "openConnectionCount",
                     "pairingExpiresAt",
                     "sites",
+                    "connections",
                     "activities"
                   ],
                   "properties": {
@@ -25868,6 +25869,35 @@
                         }
                       }
                     },
+                    "connections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "participantId",
+                          "connectedAt",
+                          "deviceType"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "participantId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "connectedAt": {
+                            "type": "string"
+                          },
+                          "deviceType": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
                     "activities": {
                       "type": "array",
                       "items": {
@@ -25880,7 +25910,9 @@
                           "releasedAt",
                           "closedAt",
                           "responseId",
-                          "responseCount"
+                          "responseCount",
+                          "options",
+                          "pollResults"
                         ],
                         "properties": {
                           "id": {
@@ -25914,6 +25946,31 @@
                               "integer",
                               "null"
                             ]
+                          },
+                          "options": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "pollResults": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "option",
+                                "count"
+                              ],
+                              "properties": {
+                                "option": {
+                                  "type": "string"
+                                },
+                                "count": {
+                                  "type": "integer"
+                                }
+                              }
+                            }
                           }
                         }
                       }

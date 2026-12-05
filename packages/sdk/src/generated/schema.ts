@@ -14452,6 +14452,12 @@ export interface operations {
                             personalAllowed: boolean;
                             allowedCategories: string[];
                         }[];
+                        connections: {
+                            id: string;
+                            participantId: string;
+                            connectedAt: string;
+                            deviceType: string;
+                        }[];
                         activities: {
                             id: string;
                             title: string;
@@ -14460,6 +14466,11 @@ export interface operations {
                             closedAt: string | null;
                             responseId: string | null;
                             responseCount: number | null;
+                            options: string[];
+                            pollResults: {
+                                option: string;
+                                count: number;
+                            }[];
                         }[];
                     };
                 };
