@@ -154,6 +154,85 @@ function awardReceipt(actual: string | undefined, expected: string): string {
 
 export function createLearningService(database: Database) {
   return {
+    awardVersions(
+      credential: string,
+      classId: string,
+      query: { permission: repository.AwardPermission; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        const command = await requireAwardScope(sql, principal, classId, query.permission);
+        const result = await repository.awardVersions(sql, command, classId, query.permission, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.version_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.version_id,
+            definitionId: row.definition_id,
+            title: row.title,
+            kind: row.kind,
+            revision: row.revision,
+            state: row.state,
+            authorId: row.author_id,
+            approverId: row.approver_id,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    awardEligibleOutcomes(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        const command = await requireAwardScope(sql, principal, classId, 'issue_learning_credential');
+        const result = await repository.awardEligibleOutcomes(sql, command, classId, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.outcome_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.outcome_id,
+            learnerId: row.learner_id,
+            learnerName: row.learner_name,
+            completedAt: instant(row.completed_at),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
+    awardIssuances(
+      credential: string,
+      classId: string,
+      query: { permission: 'issue_learning_credential' | 'revoke_learning_credential'; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        const command = await requireAwardScope(sql, principal, classId, query.permission);
+        const result = await repository.awardIssuances(sql, command, classId, query.permission, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.issuance_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.issuance_id,
+            versionId: row.version_id,
+            learnerId: row.learner_id,
+            learnerName: row.learner_name,
+            title: row.title,
+            kind: row.kind,
+            issuedAt: instant(row.issued_at),
+            revokedAt: instant(row.revoked_at),
+            supersedesId: row.supersedes_id,
+            replaced: row.replaced,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+
     createAwardDraft(
       credential: string,
       classId: string,
@@ -332,6 +411,12 @@ export function createLearningService(database: Database) {
               revokedAt: instant(row.revoked_at),
               supersedesId: row.supersedes_id,
               status: row.status,
+              kind: row.award_kind,
+              title: row.title,
+              classId: row.class_id,
+              issuerName: row.issuer_name,
+              classTitle: row.class_title,
+              recipientName: row.recipient_name,
             })),
             nextCursor: page.nextCursor,
           };
