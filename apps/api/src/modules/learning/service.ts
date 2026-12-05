@@ -485,6 +485,70 @@ export function createLearningService(database: Database) {
         },
       );
     },
+    grantLearnerCredentialAccess(
+      credential: string,
+      path: { organizationId: string; operationId: string },
+      body: repository.LearnerCredentialGrantInput,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requireLearnerGrantScope(principal, path);
+          if (principal.workspace.siteId) throw new ApiError(403, 'forbidden', 'Choose an operation workspace.');
+          const grantId = deterministicId([
+            'learner-credential-grant',
+            principal.actorPersonId,
+            path.operationId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.grantLearnerCredentialAccess(
+            sql,
+            scope,
+            grantId,
+            body,
+          );
+          if (result.rows[0]?.id !== grantId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Learner grant receipt unavailable.',
+            );
+          }
+          return { grantId };
+        },
+      );
+    },
+    revokeLearnerCredentialAccess(
+      credential: string,
+      path: { organizationId: string; operationId: string; grantId: string },
+      body: { reason: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const scope = requireLearnerGrantScope(principal, path);
+          if (principal.workspace.siteId) throw new ApiError(403, 'forbidden', 'Choose an operation workspace.');
+          const result = await repository.revokeLearnerCredentialAccess(
+            sql,
+            scope,
+            path.grantId,
+            body.reason,
+          );
+          if (result.rows[0]?.id !== path.grantId) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Learner grant receipt unavailable.',
+            );
+          }
+          return { grantId: path.grantId };
+        },
+      );
+    },
     async createAssignment(
       credential: string,
       classId: string,
