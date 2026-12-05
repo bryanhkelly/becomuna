@@ -1228,9 +1228,9 @@ void test(
       assert.deepEqual(JSON.parse(activityEvidence), {
         prompt: releaseBody.prompt,
         response: responseBody.response,
-        releaseCount: 2,
+        releaseCount: 3,
         responseCount: 1,
-        releaseEventCount: 2,
+        releaseEventCount: 3,
         assisted: false,
       });
       assert.equal(
@@ -1241,6 +1241,68 @@ void test(
         ).trim(),
         '1',
       );
+      // Historical reporting reads the same authorized run after closure.
+      const historical = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(historical.response.status, 200);
+      assert.equal(historical.data?.role, 'facilitator');
+      assert.equal(historical.data?.state, 'ended');
+      assert.equal(historical.data?.occurrenceId, occurrenceId);
+      assert.equal(historical.data?.openConnectionCount, 0);
+      assert.deepEqual(historical.data?.connections, []);
+      assert.equal(historical.data?.pairingExpiresAt, null);
+      assert.equal(historical.data?.playback, null);
+      const historicalCounts = psql(
+        DATABASE,
+        `SELECT jsonb_build_object(
+          'releases', count(DISTINCT rel.id),
+          'closed', count(DISTINCT rel.id) FILTER (WHERE rel.closed_at IS NOT NULL),
+          'participantActivityResponses', count(DISTINCT (ar.release_id, ar.participant_id))
+            FILTER (WHERE ar.id IS NOT NULL)
+        ) FROM session_activity_releases rel
+        LEFT JOIN session_activity_responses ar ON ar.release_id=rel.id
+        WHERE rel.run_id='${runId}'`,
+      );
+      const historicalActivities = historical.data?.activities ?? [];
+      assert.deepEqual(
+        {
+          releases: historicalActivities.length,
+          closed: historicalActivities.filter((item) => item.closedAt !== null)
+            .length,
+          participantActivityResponses: historicalActivities.reduce(
+            (sum, item) => sum + (item.responseCount ?? 0),
+            0,
+          ),
+        },
+        JSON.parse(historicalCounts),
+      );
+      assert.deepEqual(
+        historicalActivities.map((item) => item.id).sort(),
+        [releaseId, pollId, assistedReleaseId].sort(),
+      );
+      await signIn('learner-a');
+      const historicalLearner = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(historicalLearner.response.status, 200);
+      assert.equal(historicalLearner.data?.role, 'learner');
+      assert.equal(historicalLearner.data?.openConnectionCount, null);
+      assert.ok(
+        historicalLearner.data?.activities.every(
+          (item) => item.responseCount === null && item.pollResults.length === 0,
+        ),
+      );
+      await signIn('outsider');
+      const deniedHistorical = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(deniedHistorical.response.status, 404);
+      await signIn('staff-a', true);
+
       const facilitated = await client.GET('/api/v1/facilitated-sessions', {
         params: { query: { limit: 10 } },
       });
