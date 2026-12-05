@@ -12,6 +12,7 @@ import {
 import {
   createInternalMessagingService,
   type HideMessage,
+  type InboxPage,
   type Page,
   type PostMessage,
 } from './internal-messaging-service.js';
@@ -24,17 +25,28 @@ const threadProjection = recordSchemaOf({
   subject: text,
   threadKind: {
     type: 'string',
-    enum: ['private', 'class_discussion', 'lesson_discussion', 'study_group'],
+    enum: [
+      'private',
+      'class_discussion',
+      'lesson_discussion',
+      'study_group',
+      'session_chat',
+    ],
   },
   classId: uuidSchema,
   lessonId: { ...uuidSchema, nullable: true },
   studyGroupId: { ...uuidSchema, nullable: true },
+  sessionRunId: { ...uuidSchema, nullable: true },
   state: { type: 'string', enum: ['open', 'locked', 'closed'] },
   lastMessageAt: { ...timestamp, nullable: true },
   unreadCount: { type: 'integer', minimum: 0 },
   canPost: bool,
   canModerate: bool,
 });
+const inboxQuerySchema = {
+  ...pageQuerySchema,
+  properties: { ...pageQuerySchema.properties, sessionRunId: uuidSchema },
+} as const;
 const messageProjection = recordSchemaOf({
   messageId: uuidSchema,
   authorName: text,
@@ -96,14 +108,14 @@ export function registerInternalMessagingRoutes(
       schema: {
         ...shared,
         operationId: 'listMyInternalThreads',
-        querystring: pageQuerySchema,
+        querystring: inboxQuerySchema,
         response: { 200: collectionSchemaOf(threadProjection), ...errors },
       },
     },
     async (request) =>
       service.threads(
         bearerCredential(request.headers.authorization),
-        request.query as Page,
+        request.query as InboxPage,
       ),
   );
   app.get(
