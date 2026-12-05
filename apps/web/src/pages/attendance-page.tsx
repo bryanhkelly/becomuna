@@ -13,6 +13,7 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
+import { AttendanceOperationsPanel } from '../components/attendance-operations-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -128,17 +129,15 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         title="Official daily attendance"
         subtitle="Day-level attendance for the selected operation, with explicit correction lineage."
       />
-      <WorkspaceNotice tone="attention">
-        Open API-02/JOINT-03 handoff: registrar correction retrieval and an
-        authenticated learner workspace have failed authorization resolution in
-        accepted runs. This screen will display the canonical 403/404 state; it
-        does not bypass either boundary or read a local substitute.
-      </WorkspaceNotice>
       <WorkspaceNotice tone="info">
         Session attendance, room presence, and activity participation are
         different facts. Recording daily attendance requires explicit presence
         evidence IDs and a real calendar date.
       </WorkspaceNotice>
+      <AttendanceOperationsPanel
+        operationId={operationId}
+        onChange={() => void attendance.refetch()}
+      />
       <WorkspacePanel
         title="Daily attendance"
         description="Only the records returned for the exact current actor, operation, and represented subject."
