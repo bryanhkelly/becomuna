@@ -35,7 +35,7 @@ INSERT INTO public.auth_session_contexts(id,session_id,account_id,represented_pe
 
 SET LOCAL ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','f9100000-0000-4000-8000-000000000003',true);
-DO $
+DO $$
 DECLARE session_id uuid := 'f9100000-0000-4000-8000-000000000022';
         v1 uuid := 'f9100000-0000-4000-8000-000000000012';
         result record;
@@ -65,7 +65,7 @@ BEGIN
   IF result.id IS DISTINCT FROM v1 OR result.biography IS DISTINCT FROM 'Approved biography' THEN
     RAISE EXCEPTION 'self profile readback failed';
   END IF;
-END $;
+END $$;
 RESET ROLE;
 INSERT INTO public.consent_scopes(id,controller_id,scope_id,purpose,policy_version) VALUES
  ('f9100000-0000-4000-8000-000000000014','f9100000-0000-4000-8000-000000000001','f9100000-0000-4000-8000-000000000006','website_publication','v1');
@@ -73,13 +73,13 @@ INSERT INTO public.consents(id,subject_id,actor_id,purpose,policy_revision,decis
 VALUES ('f9100000-0000-4000-8000-000000000015','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000003','website_publication','v1','granted',clock_timestamp(),'f9100000-0000-4000-8000-000000000014');
 
 -- A generic site consent without an explicit version release is not sufficient.
-DO $
+DO $$
 BEGIN
   IF becomuna_auth.professional_profile_website_projection(
      'f9100000-0000-4000-8000-000000000008',
      '{"profileVersionId":"f9100000-0000-4000-8000-000000000012","consentId":"f9100000-0000-4000-8000-000000000015","role":"faculty"}'
   ) IS NOT NULL THEN RAISE EXCEPTION 'unreleased profile was visible'; END IF;
-END $;
+END $$;
 SET LOCAL ROLE becomuna_app;
 SELECT becomuna_auth.release_my_professional_profile(
   'f9100000-0000-4000-8000-000000000022',repeat('a',64),
@@ -95,7 +95,7 @@ SELECT * FROM becomuna_auth.save_my_professional_profile(
   'Fixture Teacher','Updated title','New biography',ARRAY['Leadership']);
 RESET ROLE;
 
-DO $
+DO $$
 DECLARE website uuid := 'f9100000-0000-4000-8000-000000000008';
         other_website uuid := 'f9100000-0000-4000-8000-000000000009';
         selection jsonb := '{"profileVersionId":"f9100000-0000-4000-8000-000000000012","consentId":"f9100000-0000-4000-8000-000000000015","role":"faculty"}';

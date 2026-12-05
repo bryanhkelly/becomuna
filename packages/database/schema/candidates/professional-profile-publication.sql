@@ -84,7 +84,7 @@ BEGIN
           prior.id, clock_timestamp(), jsonb_build_object('revision', prior.revision), p_session);
   RETURN QUERY SELECT prior.id, prior.revision;
 END;
-$;
+$$;
 
 CREATE FUNCTION becomuna_auth.my_professional_profile(p_session uuid, p_digest text)
 RETURNS TABLE(id uuid, revision integer, display_name text, professional_title text,
@@ -151,7 +151,7 @@ $$;
 CREATE FUNCTION becomuna_auth.release_my_professional_profile(
   p_session uuid, p_digest text, p_website uuid, p_profile_version uuid, p_consent uuid
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $
+SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE actor uuid; existing public.professional_profile_publication_releases%ROWTYPE;
 BEGIN
   actor := becomuna_auth.require_command_actor(p_session, p_digest);
@@ -184,18 +184,18 @@ BEGIN
           p_profile_version, clock_timestamp(), jsonb_build_object('websiteId', p_website), p_session);
   RETURN p_consent;
 END;
-$;
+$$;
 
 CREATE FUNCTION becomuna_auth.professional_profile_website_projection(
   p_website uuid, p_selection jsonb
 ) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $
+SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT becomuna_auth.professional_profile_consent_projection(p_website, p_selection)
   FROM public.professional_profile_publication_releases r
   WHERE r.website_id = p_website
     AND r.consent_id::text = lower(p_selection->>'consentId')
     AND r.profile_version_id::text = lower(p_selection->>'profileVersionId')
-$;
+$$;
 
 -- Authorized website managers can discover the exact profile versions released
 -- to this website. Internal operational profiles are never returned.
@@ -204,7 +204,7 @@ CREATE FUNCTION becomuna_auth.list_website_professional_profiles(
   p_limit integer, p_after uuid
 ) RETURNS TABLE(consent_id uuid, profile_version_id uuid, profile jsonb)
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $
+SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE target uuid;
 BEGIN
   target := becomuna_auth.ws06_launch_scope(p_organization, p_operation, p_site);
@@ -230,7 +230,7 @@ BEGIN
     AND (p_after IS NULL OR r.consent_id > p_after)
   ORDER BY r.consent_id LIMIT p_limit;
 END;
-$;
+$$;
 
 -- Existing website creation/approval/publication commands still own their lifecycle.
 -- Validate references at the persisted revision boundary, including approval/publish.
