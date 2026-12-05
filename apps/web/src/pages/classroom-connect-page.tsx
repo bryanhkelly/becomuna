@@ -180,10 +180,9 @@ export function ClassroomConnectPage() {
     const incoming = classroomCodeFromFragment(location.hash);
     if (incoming) setCode(incoming);
     const run = parseClassroomCode(incoming)?.runId;
-    void navigate(
-      run ? `${location.pathname}?run=${run}` : location.pathname,
-      { replace: true },
-    );
+    void navigate(run ? `${location.pathname}?run=${run}` : location.pathname, {
+      replace: true,
+    });
   }, [location.hash, location.pathname, navigate]);
 
   async function connect() {
@@ -276,7 +275,9 @@ export function ClassroomConnectPage() {
       setNotice('The server accepted your disconnect request.');
       await classroom.refetch();
     } catch {
-      setError('Disconnect could not be confirmed. Retry or ask the facilitator.');
+      setError(
+        'Disconnect could not be confirmed. Retry or ask the facilitator.',
+      );
       await classroom.refetch();
     } finally {
       setPending(false);
@@ -410,7 +411,11 @@ export function ClassroomConnectPage() {
               </label>
             )}
             <div>
-              <Button type="submit" loading={pending} disabled={!ready || pending}>
+              <Button
+                type="submit"
+                loading={pending}
+                disabled={!ready || pending}
+              >
                 Join classroom
               </Button>
             </div>
