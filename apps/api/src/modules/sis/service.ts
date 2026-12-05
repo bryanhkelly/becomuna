@@ -405,6 +405,43 @@ export function createSisService(database: Database) {
         },
       );
     },
+    personalAttendance(
+      credential: string,
+      query: { operationId?: string; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const result = await repository.personalAttendance(
+            sql,
+            principal.representedPersonId,
+            query.operationId ?? null,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              operationId: row.operation_id,
+              operationName: row.operation_name,
+              attendanceDate: row.attendance_date,
+              state: row.state,
+              recordedBy: row.recorded_by,
+              isCurrent: row.is_current,
+              supersedesId: row.supersedes_id,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     attendanceRecordingRoster(
       credential: string,
       query: {
