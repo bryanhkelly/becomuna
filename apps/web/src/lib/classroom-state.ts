@@ -21,7 +21,7 @@ export function useClassroomState(runId: string | undefined) {
         ? unwrap(
             await client.GET('/api/v1/class-runs/{runId}/classroom', {
               headers,
-              signal,
+              signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
               params: { path: { runId } },
             }),
           )
