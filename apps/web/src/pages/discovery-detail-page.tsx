@@ -10,6 +10,7 @@ import {
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { AdmissionApplicationPanel } from '../components/admission-application-panel.js';
 import { createApi } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { loadDeployment } from '../lib/learner-data.js';
@@ -44,13 +45,6 @@ export function DiscoveryDetailPage() {
         }
         error={detail.error instanceof Error ? detail.error.message : undefined}
         onRetry={() => void detail.refetch()}
-        isEmpty={!detail.loading && detail.data?.classes.length === 0}
-        empty={
-          <EmptyState
-            title="No Classes are available"
-            description="A deployed offering can exist before a native Class is placed."
-          />
-        }
       >
         {detail.data ? (
           <>
@@ -75,6 +69,15 @@ export function DiscoveryDetailPage() {
               consent, capacity, entitlement, and enrollment are checked
               independently by the API.
             </WorkspaceNotice>
+            {detail.data.state === 'active' && detail.data.creditEligible ? (
+              <AdmissionApplicationPanel deploymentId={detail.data.id} />
+            ) : null}
+            {detail.data.classes.length === 0 ? (
+              <EmptyState
+                title="No Classes are available"
+                description="A deployed offering can exist before a native Class is placed."
+              />
+            ) : null}
             <div className="discovery-grid">
               {detail.data.classes.map((item) => (
                 <article className="discovery-card" key={item.id}>

@@ -14,18 +14,49 @@ import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { loadRegistration } from '../lib/learner-data.js';
+import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
-import {
-  enrollmentDependents,
-  registrationActions,
-} from '../lib/registration-state.js';
+import { registrationActions } from '../lib/registration-state.js';
 import { useSession } from '../lib/session.js';
+import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 
 type CreditMode = 'credit' | 'noncredit' | 'audit';
 
 export function RegistrationPage() {
   const { classId = '' } = useParams();
-  const { scopeKey } = useSession();
+  const { session, contexts, selectContext, contextPending, scopeKey } =
+    useSession();
+  const selfGrant = contexts.find(
+    (entry) =>
+      entry.grantKind === 'self' && entry.personId === session?.actor.personId,
+  );
+  if (!isPersonalContext(session)) {
+    return (
+      <PageFrame id="main-content" width="reading" tabIndex={-1}>
+        <PageHeader
+          eyebrow="Class registration"
+          title="Choose your own context"
+        />
+        <WorkspacePanel title="Restore your own context">
+          <WorkspaceNotice tone="info">
+            Registration must be attributed to the signed-in person. Guardians
+            can select an authorized dependent after switching to their own
+            context.
+          </WorkspaceNotice>
+          <Button
+            type="button"
+            loading={contextPending}
+            disabled={!selfGrant || contextPending}
+            onClick={() => {
+              if (selfGrant) void selectContext(selfGrant.grantId);
+            }}
+          >
+            Switch to my own context
+          </Button>
+        </WorkspacePanel>
+      </PageFrame>
+    );
+  }
   return (
     <RegistrationJourney key={`${scopeKey}:${classId}`} classId={classId} />
   );
@@ -33,40 +64,17 @@ export function RegistrationPage() {
 
 function RegistrationJourney({ classId }: { classId: string }) {
   const { context } = useApiContext();
-  const { session, headers, organizationHeaders, scopeKey } = useSession();
+  const { session, headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const registration = useSdkQuery(
     `${scopeKey}:registration:${classId}`,
     (signal) => loadRegistration({ api: context, client }, classId, signal),
   );
-  const canRepresent = Boolean(
-    session?.workspace.capabilities.includes('guardian_relationship'),
-  );
-  const authorities = useSdkQuery(
-    `${scopeKey}:registration:guardian-authorities`,
-    async (signal) => {
-      if (!canRepresent) return [];
-      const result = unwrap(
-        await client.GET('/api/v1/guardian-authorities', {
-          headers: organizationHeaders,
-          signal,
-          params: { query: { limit: 100 } },
-        }),
-      );
-      return result.items;
-    },
-  );
+  const { authorities, dependents, canRepresent, canSelect } =
+    useEnrollmentApplicants();
   const [selectedPerson, setSelectedPerson] = useState('');
-  const dependents = enrollmentDependents(authorities.data || [], Date.now());
   const personId = selectedPerson || session?.actor.personId;
-  const authorizedSelection = Boolean(
-    personId &&
-    (!selectedPerson ||
-      (canRepresent &&
-        !authorities.loading &&
-        !authorities.error &&
-        dependents.some((item) => item.personId === selectedPerson))),
-  );
+  const authorizedSelection = Boolean(personId && canSelect(personId));
   const [creditMode, setCreditMode] = useState<CreditMode>('noncredit');
   const [reservationId, setReservationId] = useState<string>();
   const [pending, setPending] = useState<string>();

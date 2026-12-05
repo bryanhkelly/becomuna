@@ -10,6 +10,7 @@ import {
   type DirectoryColumn,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NotificationsPanel } from '../components/notifications-panel.js';
@@ -126,14 +127,20 @@ export function FamilyPage() {
   );
   const placements = useSdkQuery(
     `${scopeKey}:family:enrollment-placements`,
-    async (signal) => {
-      const response = await client.GET('/api/v1/enrollments', {
-        headers,
-        signal,
-        params: { query: { limit: 50 } },
-      });
-      return unwrap(response);
-    },
+    (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/enrollments', {
+              headers,
+              signal,
+              params: {
+                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+              },
+            }),
+          ),
+        { signal },
+      ),
   );
 
   const dependentColumns = useMemo<DirectoryColumn<Dependent>[]>(
@@ -348,6 +355,12 @@ export function FamilyPage() {
             />
           }
         />
+        {placements.data && !placements.data.complete ? (
+          <WorkspaceNotice tone="attention">
+            More placements exist beyond the bounded collection. The displayed
+            records are not the entire history.
+          </WorkspaceNotice>
+        ) : null}
       </WorkspacePanel>
       <div className="action-row">
         <Link to="/family/support">Support and wellbeing</Link>
@@ -389,7 +402,7 @@ export function FamilyPage() {
                         learnerId: formText(values['learnerId']).trim(),
                         classId: formText(values['classId']).trim(),
                       },
-                      query: { limit: 100 },
+                      query: { limit: 99 },
                     },
                   },
                 ),
