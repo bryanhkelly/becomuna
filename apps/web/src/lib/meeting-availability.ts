@@ -12,6 +12,7 @@ export interface MeetingAvailability {
     | 'ended'
     | 'cancelled'
     | 'not_online'
+    | 'staff_only'
     | 'unscheduled';
   canJoin: boolean;
   message: string | null;
@@ -21,12 +22,16 @@ export interface MeetingAvailability {
 export function meetingAvailability(
   meeting: MeetingSchedule,
   at: number,
+  audience: 'learner' | 'staff' = 'staff',
 ): MeetingAvailability {
   if (
     meeting.deliveryMode &&
     !['online_live', 'blended', 'facilitated'].includes(meeting.deliveryMode)
   ) {
     return { status: 'not_online', canJoin: false, message: null };
+  }
+  if (audience === 'learner' && meeting.deliveryMode === 'facilitated') {
+    return { status: 'staff_only', canJoin: false, message: null };
   }
   if (meeting.state && ['cancelled', 'canceled'].includes(meeting.state)) {
     return {

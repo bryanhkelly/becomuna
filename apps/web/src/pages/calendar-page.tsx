@@ -272,8 +272,7 @@ export function CalendarEventPage() {
               <Button asChild>
                 <Link to={destination.href}>{destination.label}</Link>
               </Button>
-              {event.source === 'learning' ||
-              event.source === 'teaching' ||
+              {event.source === 'teaching' ||
               event.source === 'facilitation' ? (
                 <MeetingLaunchButton
                   key={event.id}

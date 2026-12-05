@@ -65,3 +65,19 @@ void test('unavailable delivery modes, cancelled and malformed sessions fail clo
     false,
   );
 });
+
+void test('facilitated meeting links are launched by staff, not individual learners', () => {
+  const facilitated = { ...scheduled, deliveryMode: 'facilitated' };
+  assert.equal(
+    meetingAvailability(facilitated, Date.parse(startsAt), 'learner').status,
+    'staff_only',
+  );
+  assert.equal(
+    meetingAvailability(facilitated, Date.parse(startsAt), 'staff').canJoin,
+    true,
+  );
+  assert.equal(
+    meetingAvailability(scheduled, Date.parse(startsAt), 'learner').canJoin,
+    true,
+  );
+});

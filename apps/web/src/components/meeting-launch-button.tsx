@@ -12,16 +12,20 @@ import { useSession } from '../lib/session.js';
 export function MeetingLaunchButton({
   occurrenceId,
   schedule,
+  audience = 'staff',
 }: {
   occurrenceId: string;
   schedule?: MeetingSchedule;
+  audience?: 'learner' | 'staff';
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [pending, setPending] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const availability = schedule ? meetingAvailability(schedule, now) : null;
+  const availability = schedule
+    ? meetingAvailability(schedule, now, audience)
+    : null;
   const [error, setError] = useState<string>();
   const active = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
@@ -80,7 +84,12 @@ export function MeetingLaunchButton({
     }
   }
 
-  if (availability?.status === 'not_online') return null;
+  if (
+    availability?.status === 'not_online' ||
+    availability?.status === 'staff_only'
+  ) {
+    return null;
+  }
   return (
     <div className="page-stack">
       <div className="action-row">

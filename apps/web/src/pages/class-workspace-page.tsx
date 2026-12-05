@@ -1102,7 +1102,11 @@ function SchedulePanel({ sessions }: { sessions: ScheduleSession[] }) {
               { label: 'Actual end', value: dateTime(session.actualEnd) },
             ]}
           />
-          <MeetingLaunchButton occurrenceId={session.id} schedule={session} />
+          <MeetingLaunchButton
+            occurrenceId={session.id}
+            schedule={session}
+            audience="learner"
+          />
         </WorkspacePanel>
       ))}
     </div>
