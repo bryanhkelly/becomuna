@@ -61,14 +61,8 @@ def main() -> None:
     run_concurrency(database)
     psql_file(ROOT / "schema" / "candidates" / "professional-profile-publication-scenario.sql", database)
     print("professional profile publication scenarios passed")
-    # Study Groups candidate installs its commands and fixtures within one
-    # rollback-only transaction; it never advances a production migration.
-    psql_file(ROOT / "schema" / "candidates" / "study-group-class-lifecycle-scenario.sql", database)
-    print("study group class lifecycle candidate scenarios passed")
-    psql_file(ROOT / "schema" / "candidates" / "study-group-membership-lifecycle-scenario.sql", database)
-    print("study group membership lifecycle candidate scenarios passed")
-    psql_file(ROOT / "schema" / "candidates" / "study-group-collaboration-scenario.sql", database)
-    print("study group collaboration candidate scenarios passed")
+    psql_file(ROOT / "schema" / "scenarios" / "study_groups.sql", database)
+    print("study group canonical collaboration scenarios passed")
     print(
         "scenarios passed database="
         + database

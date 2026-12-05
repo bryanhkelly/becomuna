@@ -498,6 +498,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0050-student-care-operations and recorded its artifact checksum",
       "skippedMessage": "skipped 0050-student-care-operations; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0051-study-groups",
+      "sql": "0051-study-groups.sql",
+      "modelSha256": "257adc6f9a4734fb71d72bad03b3a60578a3bf326a102f84eac7b57269ee63af",
+      "schemaSha256": "d24c78cc9319a97b7e90d78693be1a85c7b602a75ce1d6d035d631fed89aa883",
+      "artifact": "../forward/0051-study-groups.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0051-study-groups and recorded its artifact checksum",
+      "skippedMessage": "skipped 0051-study-groups; recorded checksum matches the forward artifact"
     }
   ]
 }
