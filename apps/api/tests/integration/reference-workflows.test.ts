@@ -1894,74 +1894,47 @@ void test(
         assert.equal(learner.response.status, 404);
 
         // National owner distributes one meeting to another operation.
-        // Use real HTTP for these routes until OpenAPI/SDK generation.
-        const owner = await signIn('staff-a');
-        assert.ok(owner?.credential);
-        const ownerBase = '/api/v1/organizations/' + IDS.harbor;
-        const localBase = '/api/v1/organizations/' + IDS.fields;
-        const resourceBase = ownerBase + '/external-resources/' + resourceId;
-        async function request(
-          method: string,
-          url: string,
-          credential: string,
-          organizationId?: string,
-          payload?: object,
-        ) {
-          return fetch('http://127.0.0.1:' + apiPort + url, {
-            method,
-            headers: {
-              authorization: 'Bearer ' + credential,
-              ...(organizationId
-                ? { 'x-becomuna-organization': organizationId }
-                : {}),
-              ...(payload ? { 'content-type': 'application/json' } : {}),
-            },
-            ...(payload ? { body: JSON.stringify(payload) } : {}),
-          });
-        }
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
         const grantBody = {
           granteeId: IDS.fields,
-          purpose: 'meeting',
+          purpose: 'meeting' as const,
           validFrom: new Date(Date.now() - 60_000).toISOString(),
           validTo: null,
           idempotencyKey: 'resource-grant-reference-01',
         };
-        const issued = await request(
-          'POST',
-          resourceBase + '/grants',
-          owner.credential,
-          IDS.harbor,
-          grantBody,
-        );
-        assert.equal(issued.status, 200);
-        const grant = (await issued.json()) as { grantId: string };
-        assert.ok(grant.grantId);
-        const issuedAgain = await request(
-          'POST',
-          resourceBase + '/grants',
-          owner.credential,
-          IDS.harbor,
-          grantBody,
-        );
-        assert.equal(issuedAgain.status, 200);
-        assert.deepEqual(await issuedAgain.json(), grant);
-        const local = await signIn('outsider');
-        assert.ok(local?.credential);
-        workspaceOrganization = IDS.fields;
-        const received = await request(
-          'GET',
-          localBase + '/external-resource-grants?direction=received',
-          local.credential,
-          IDS.fields,
-        );
-        assert.equal(received.status, 200);
-        const discovery = (await received.json()) as {
-          items: { grantId: string; meetingId: string; versionId: string }[];
+        const grantParams = {
+          path: { organizationId: IDS.harbor, resourceId },
         };
-        assert.equal(discovery.items.length, 1);
-        assert.equal(discovery.items[0]?.grantId, grant.grantId);
-        assert.equal(discovery.items[0]?.meetingId, meetingId);
-        assert.equal(discovery.items[0]?.versionId, versionId);
+        const issued = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants',
+          { params: grantParams, body: grantBody },
+        );
+        assert.equal(issued.response.status, 200);
+        const grant = issued.data;
+        assert.ok(grant?.grantId);
+        const issuedAgain = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants',
+          { params: grantParams, body: grantBody },
+        );
+        assert.equal(issuedAgain.response.status, 200);
+        assert.deepEqual(issuedAgain.data, grant);
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const discoveryParams = {
+          path: { organizationId: IDS.fields },
+          query: { direction: 'received' as const },
+        };
+        const received = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resource-grants',
+          { params: discoveryParams },
+        );
+        assert.equal(received.response.status, 200);
+        const discovery = received.data;
+        assert.equal(discovery?.items.length, 1);
+        assert.equal(discovery?.items[0]?.grantId, grant.grantId);
+        assert.equal(discovery?.items[0]?.meetingId, meetingId);
+        assert.equal(discovery?.items[0]?.versionId, versionId);
         assert.equal(
           JSON.stringify(discovery).includes('synthetic-secret'),
           false,
@@ -1996,48 +1969,57 @@ void test(
         );
         assert.equal(localAssociation.response.status, 200);
         const launchPath =
-          '/api/v1/class-sessions/' + occurrenceId + '/meeting-launch';
-        const unauthorized = await request(
-          'POST',
-          launchPath,
-          local.credential,
-          IDS.fields,
-        );
-        assert.equal(unauthorized.status, 404);
+          '/api/v1/class-sessions/{occurrenceId}/meeting-launch';
+        const launchParams = { path: { occurrenceId } };
+        const unauthorized = await client.POST(launchPath, {
+          params: launchParams,
+        });
+        assert.equal(unauthorized.response.status, 404);
         const learnerB = await signIn('learner-b');
-        assert.ok(learnerB?.credential);
-        assert.equal(learnerB.workspace.state, 'none');
-        const launched = await request('POST', launchPath, learnerB.credential);
-        assert.equal(launched.status, 200);
+        assert.equal(learnerB?.workspace.state, 'none');
+        const launched = await client.POST(launchPath, {
+          params: launchParams,
+        });
+        assert.equal(launched.response.status, 200);
         assert.equal(
-          launched.headers.get('cache-control'),
+          launched.response.headers.get('cache-control'),
           'private, no-store',
         );
-        assert.equal(launched.headers.get('referrer-policy'), 'no-referrer');
-        assert.deepEqual(await launched.json(), {
+        assert.equal(
+          launched.response.headers.get('referrer-policy'),
+          'no-referrer',
+        );
+        assert.deepEqual(launched.data, {
           occurrenceId,
           meetingId,
           provider: 'zoom',
           url: body.url,
         });
 
-        const revoked = await request(
-          'POST',
-          resourceBase + '/grants/' + grant.grantId + '/revoke',
-          owner.credential,
-          IDS.harbor,
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const revoked = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants/{grantId}/revoke',
+          {
+            params: {
+              path: { ...grantParams.path, grantId: grant.grantId },
+            },
+          },
         );
-        assert.equal(revoked.status, 200);
-        const denied = await request('POST', launchPath, learnerB.credential);
-        assert.equal(denied.status, 404);
-        const hidden = await request(
-          'GET',
-          localBase + '/external-resource-grants?direction=received',
-          local.credential,
-          IDS.fields,
+        assert.equal(revoked.response.status, 200);
+        await signIn('learner-b');
+        const denied = await client.POST(launchPath, {
+          params: launchParams,
+        });
+        assert.equal(denied.response.status, 404);
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const hidden = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resource-grants',
+          { params: discoveryParams },
         );
-        assert.equal(hidden.status, 200);
-        assert.deepEqual(await hidden.json(), { items: [], nextCursor: null });
+        assert.equal(hidden.response.status, 200);
+        assert.deepEqual(hidden.data, { items: [], nextCursor: null });
         assert.equal(
           psql(
             DATABASE,
