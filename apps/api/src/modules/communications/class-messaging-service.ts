@@ -17,7 +17,11 @@ import * as repository from './class-messaging-repository.js';
 
 export type Page = { limit?: number; cursor?: string };
 export type Reply = { body: string; idempotencyKey: string };
-export type StartPrivate = Reply & { recipientId: string; subject: string };
+export type StartPrivate = Reply & {
+  recipientId: string;
+  subject: string;
+  guardianAuthorityId?: string;
+};
 export type CreateDiscussion = Reply & { subject: string; lessonId?: string };
 export type Lock = {
   locked: boolean;
@@ -92,6 +96,8 @@ export function createClassMessagingService(database: Database) {
           result.rows.map((row) => ({
             personId: row.person_id,
             displayName: row.display_name,
+            directAllowed: row.direct_allowed,
+            guardianContexts: row.guardian_contexts,
           })),
           limit,
           (row) => row.personId,
@@ -160,6 +166,7 @@ export function createClassMessagingService(database: Database) {
           context(principal, classId),
           {
             recipientId: body.recipientId,
+            guardianAuthorityId: body.guardianAuthorityId ?? null,
             threadId,
             messageId: deterministicId([
               'private-class-first-message',
