@@ -11,7 +11,12 @@ import {
   type PersonalCalendarSource,
 } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import {
+  calendarEventPath,
+  calendarEventDestination,
+  findCalendarEvent,
+} from '../lib/calendar-navigation.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -39,14 +44,13 @@ export function calendarSources(
   return sources;
 }
 
-export function CalendarPage() {
+function usePersonalCalendar() {
   const { context } = useApiContext();
   const { session, scopeKey } = useSession();
   const sources = calendarSources(
     session?.workspace.capabilities ?? [],
     session?.workspace.roles ?? [],
   );
-  const [filter, setFilter] = useState<'upcoming' | 'all'>('upcoming');
   const calendar = useSdkQuery(
     `${scopeKey}:personal-calendar:${sources.join(',')}`,
     async () => {
@@ -66,8 +70,20 @@ export function CalendarPage() {
       );
     },
   );
+  return {
+    calendar,
+    available: Boolean(context.organizationId && sources.length),
+  };
+}
+
+export function CalendarPage() {
+  const { calendar, available } = usePersonalCalendar();
+  const [filter, setFilter] = useState<'upcoming' | 'all'>('upcoming');
+  const [source, setSource] = useState<PersonalCalendarSource | 'all'>('all');
   const events = (calendar.data?.items ?? []).filter(
-    (event) => filter === 'all' || Date.parse(event.endsAt) >= Date.now(),
+    (event) =>
+      (source === 'all' || event.source === source) &&
+      (filter === 'all' || Date.parse(event.endsAt) >= Date.now()),
   );
   const format = new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
@@ -90,7 +106,7 @@ export function CalendarPage() {
           </Button>
         }
       />
-      {!context.organizationId || !sources.length ? (
+      {!available ? (
         <EmptyState
           title="No calendar sources in this workspace"
           description="Choose a workspace with learning, instructional or conference access."
@@ -113,6 +129,31 @@ export function CalendarPage() {
               All events
             </Button>
           </div>
+          <label>
+            Event type
+            <select
+              value={source}
+              onChange={(event) => {
+                const next = event.target.value;
+                if (
+                  next === 'all' ||
+                  next === 'learning' ||
+                  next === 'teaching' ||
+                  next === 'conference' ||
+                  next === 'supervision' ||
+                  next === 'facilitation'
+                )
+                  setSource(next);
+              }}
+            >
+              <option value="all">All types</option>
+              <option value="learning">Learning</option>
+              <option value="teaching">Teaching</option>
+              <option value="conference">Conferences</option>
+              <option value="supervision">Supervision</option>
+              <option value="facilitation">Facilitation</option>
+            </select>
+          </label>
           {calendar.data && !calendar.data.complete ? (
             <WorkspaceNotice tone="attention">
               This calendar read is incomplete. Additional events may exist.
@@ -137,7 +178,9 @@ export function CalendarPage() {
                   <span className="status-label">
                     {event.state.replaceAll('_', ' ')}
                   </span>
-                  <strong>{event.title}</strong>
+                  <Link to={calendarEventPath(event)}>
+                    <strong>{event.title}</strong>
+                  </Link>
                   <small>{event.source}</small>
                   <time dateTime={event.startsAt}>
                     {format.format(new Date(event.startsAt))}
@@ -148,20 +191,89 @@ export function CalendarPage() {
                       {format.format(new Date(event.endsAt))}
                     </time>
                   </small>
-                  {event.source === 'facilitation' ? (
-                    <Link to={`/sessions/${event.id}`}>Open session</Link>
-                  ) : event.source === 'conference' ? (
-                    <Link to="/conferences">Open conferences</Link>
-                  ) : event.source === 'learning' ? (
-                    <Link to="/learning">Open My Learning</Link>
-                  ) : (
-                    <Link to="/">Open teaching workspace</Link>
-                  )}
+                  <Link to={calendarEventDestination(event).href}>
+                    {calendarEventDestination(event).label}
+                  </Link>
                 </li>
               ))}
             </ul>
           </QueryState>
         </>
+      )}
+    </PageFrame>
+  );
+}
+
+export function CalendarEventPage() {
+  const { source, eventId } = useParams();
+  const { calendar, available } = usePersonalCalendar();
+  const event = findCalendarEvent(calendar.data?.items ?? [], source, eventId);
+  const format = new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'full',
+    timeStyle: 'short',
+  });
+  const destination = event ? calendarEventDestination(event) : null;
+  return (
+    <PageFrame id="main-content" width="reading" tabIndex={-1}>
+      <PageHeader
+        eyebrow="Calendar"
+        title="Event details"
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/calendar">Back to Calendar</Link>
+          </Button>
+        }
+      />
+      {!available ? (
+        <EmptyState title="Event unavailable in this workspace" />
+      ) : (
+        <QueryState
+          loading={
+            calendar.loading ? 'Loading your authorized event.' : undefined
+          }
+          error={
+            calendar.error instanceof Error ? calendar.error.message : undefined
+          }
+          onRetry={() => void calendar.refetch()}
+          isEmpty={!calendar.loading && !event}
+          empty={
+            <EmptyState
+              title="Event unavailable"
+              description={
+                calendar.data?.complete === false
+                  ? 'The calendar read was incomplete. Refresh before concluding this event is absent.'
+                  : 'No matching event was returned for the current account and workspace.'
+              }
+            />
+          }
+        >
+          {event && destination ? (
+            <section className="page-stack">
+              <h2>{event.title}</h2>
+              <dl>
+                <dt>Type</dt>
+                <dd>{event.source}</dd>
+                <dt>Status</dt>
+                <dd>{event.state.replaceAll('_', ' ')}</dd>
+                <dt>Starts</dt>
+                <dd>
+                  <time dateTime={event.startsAt}>
+                    {format.format(new Date(event.startsAt))}
+                  </time>
+                </dd>
+                <dt>Ends</dt>
+                <dd>
+                  <time dateTime={event.endsAt}>
+                    {format.format(new Date(event.endsAt))}
+                  </time>
+                </dd>
+              </dl>
+              <Button asChild>
+                <Link to={destination.href}>{destination.label}</Link>
+              </Button>
+            </section>
+          ) : null}
+        </QueryState>
       )}
     </PageFrame>
   );

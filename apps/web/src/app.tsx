@@ -28,7 +28,11 @@ import { useAuthentication, useSession } from './lib/session.js';
 import { AttendancePage } from './pages/attendance-page.js';
 import { AssessmentScoringPage } from './pages/assessment-scoring-page.js';
 import { AuthCallbackPage } from './pages/auth-callback-page.js';
-import { CalendarPage, calendarSources } from './pages/calendar-page.js';
+import {
+  CalendarPage,
+  CalendarEventPage,
+  calendarSources,
+} from './pages/calendar-page.js';
 import { CatalogPage } from './pages/catalog.js';
 import { ClassDetailPage } from './pages/class-detail.js';
 import { ClassWorkspacePage } from './pages/class-workspace-page.js';
@@ -350,7 +354,9 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   label: 'Calendar',
                   icon: <ProductIcon name="calendar" />,
                   href: '/calendar',
-                  current: location.pathname === '/calendar',
+                  current:
+                    location.pathname === '/calendar' ||
+                    location.pathname.startsWith('/calendar/'),
                 },
               ]
             : []),
@@ -643,6 +649,10 @@ export function App() {
         <Route path="/" element={<DashboardRoute />} />
         <Route path="/learning" element={<MyLearningPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
+        <Route
+          path="/calendar/:source/:eventId"
+          element={<CalendarEventPage />}
+        />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
         <Route
