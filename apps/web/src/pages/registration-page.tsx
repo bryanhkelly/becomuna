@@ -9,7 +9,6 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
@@ -17,11 +16,9 @@ import { useApiContext } from '../lib/api-context.js';
 import { loadRegistration } from '../lib/learner-data.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
-import {
-  enrollmentDependents,
-  registrationActions,
-} from '../lib/registration-state.js';
+import { registrationActions } from '../lib/registration-state.js';
 import { useSession } from '../lib/session.js';
+import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 
 type CreditMode = 'credit' | 'noncredit' | 'audit';
 
@@ -67,51 +64,17 @@ export function RegistrationPage() {
 
 function RegistrationJourney({ classId }: { classId: string }) {
   const { context } = useApiContext();
-  const { session, headers, organizationHeaders, scopeKey } = useSession();
+  const { session, headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const registration = useSdkQuery(
     `${scopeKey}:registration:${classId}`,
     (signal) => loadRegistration({ api: context, client }, classId, signal),
   );
-  const canRepresent = Boolean(
-    session?.workspace.capabilities.includes('guardian_relationship'),
-  );
-  const authorities = useSdkQuery(
-    `${scopeKey}:registration:guardian-authorities`,
-    async (signal) => {
-      if (!canRepresent) return [];
-      const result = await iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/guardian-authorities', {
-              headers: organizationHeaders,
-              signal,
-              params: {
-                query: { limit: 100, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          ),
-        { signal },
-      );
-      if (!result.complete) {
-        throw new Error(
-          'The full list of guardian authorities could not be loaded.',
-        );
-      }
-      return result.items;
-    },
-  );
+  const { authorities, dependents, canRepresent, canSelect } =
+    useEnrollmentApplicants();
   const [selectedPerson, setSelectedPerson] = useState('');
-  const dependents = enrollmentDependents(authorities.data || [], Date.now());
   const personId = selectedPerson || session?.actor.personId;
-  const authorizedSelection = Boolean(
-    personId &&
-    (!selectedPerson ||
-      (canRepresent &&
-        !authorities.loading &&
-        !authorities.error &&
-        dependents.some((item) => item.personId === selectedPerson))),
-  );
+  const authorizedSelection = Boolean(personId && canSelect(personId));
   const [creditMode, setCreditMode] = useState<CreditMode>('noncredit');
   const [reservationId, setReservationId] = useState<string>();
   const [pending, setPending] = useState<string>();
