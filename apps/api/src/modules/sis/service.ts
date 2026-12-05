@@ -441,6 +441,181 @@ export function createSisService(database: Database) {
         },
       );
     },
+    classPeriodPolicies(credential: string, classId: string, query: { operationId: string; limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, query.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== query.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const result = await repository.classPeriodPolicies(sql, {sessionId: principal.sessionId, digest: principal.digest, operationId: query.operationId}, classId, limit+1, query.cursor ? decodeCursor(query.cursor) : null);
+        const page = pageOf(result.rows, limit, (row) => row.binding_id);
+        return { items: page.items.map((row) => ({ id: row.binding_id, policyVersionId: row.policy_version_id, name: row.name,
+          validFrom: instant(row.valid_from), validTo: instant(row.valid_to), method: row.method,
+          bands: Array.isArray(row.bands) ? row.bands.filter((band): band is {label:string;minPercent:number} =>
+            Boolean(band && typeof band === 'object' && typeof band.label === 'string' && typeof band.minPercent === 'number'))
+            .map((band) => ({label:band.label,minPercent:band.minPercent})) : [] })), nextCursor: page.nextCursor };
+      });
+    },
+    configureClassPeriodPolicy(credential: string, classId: string, body: repository.ClassPeriodPolicyInput) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, body.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== body.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const id = (kind: string) => deterministicId(['class-period-policy', principal.actorPersonId, body.operationId, classId, body.idempotencyKey, kind]);
+        const ids = {binding:id('binding'),policy:id('policy'),policyVersion:id('policy-version'),scale:id('scale'),scaleVersion:id('scale-version')};
+        const result = await repository.configureClassPeriodPolicy(sql, {sessionId:principal.sessionId,digest:principal.digest,operationId:body.operationId}, classId, ids, body);
+        receipt(result.rows[0]?.id, ids.binding);
+        return { bindingId: ids.binding };
+      }, undefined, 'serializable');
+    },
+    listReportCardPeriods(credential: string, query: { operationId: string; limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, query.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== query.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const result = await repository.listReportCardPeriods(sql, { sessionId: principal.sessionId, digest: principal.digest, operationId: query.operationId }, limit + 1, query.cursor ? decodeCursor(query.cursor) : null);
+        const page = pageOf(result.rows, limit, (row) => row.period_id);
+        return { items: page.items.map((row) => ({ id: row.period_id, termId: row.term_id, termName: row.term_name, yearName: row.year_name, code: row.code, title: row.title, startsOn: row.starts_on, endsOn: row.ends_on, postingOpensAt: instant(row.posting_opens_at), postingClosesAt: instant(row.posting_closes_at) })), nextCursor: page.nextCursor };
+      });
+    },
+    createReportCardPeriod(credential: string, body: repository.GradingPeriodInput & { operationId: string }) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, body.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== body.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const periodId = commandId(principal.actorPersonId, 'grading-period', body.idempotencyKey);
+        const result = await repository.createReportCardPeriod(sql, { sessionId: principal.sessionId, digest: principal.digest, operationId: body.operationId }, periodId, body);
+        receipt(result.rows[0]?.id, periodId);
+        return { periodId };
+      });
+    },
+    listReportCardCheckpoints(credential: string, classId: string, query: { operationId: string; limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, query.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== query.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const result = await repository.listReportCardCheckpoints(sql, { sessionId: principal.sessionId, digest: principal.digest, operationId: query.operationId }, classId, limit + 1, query.cursor ? decodeCursor(query.cursor) : null);
+        const page = pageOf(result.rows, limit, (row) => row.checkpoint_id);
+        return { items: page.items.map((row) => ({ id: row.checkpoint_id, periodId: row.period_id, periodTitle: row.period_title, title: row.title, kind: row.kind, windowStart: instant(row.window_start), windowEnd: instant(row.window_end), postingOpensAt: instant(row.posting_opens_at), postingClosesAt: instant(row.posting_closes_at) })), nextCursor: page.nextCursor };
+      });
+    },
+    createReportCardCheckpoint(credential: string, classId: string, body: repository.GradeCheckpointInput & { operationId: string }) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, body.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== body.operationId)) throw new ApiError(404, 'not_found', 'The resource was not found.');
+        const checkpointId = commandId(principal.actorPersonId, 'grade-checkpoint', body.idempotencyKey);
+        const result = await repository.createReportCardCheckpoint(sql, { sessionId: principal.sessionId, digest: principal.digest, operationId: body.operationId }, classId, checkpointId, body);
+        receipt(result.rows[0]?.id, checkpointId);
+        return { checkpointId };
+      });
+    },
+    reportCardPeriodPreview(
+      credential: string,
+      path: { classId: string; checkpointId: string },
+      query: { operationId: string; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, query.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== query.operationId)) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const result = await repository.reportCardPeriodPreview(sql, {
+          sessionId: principal.sessionId, digest: principal.digest, operationId: query.operationId, ...path,
+        }, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.enrollment_id, learnerId: row.learner_id, learnerName: row.learner_name,
+            studentRecordId: row.student_record_id, outcomeId: row.outcome_id,
+            priorGradeId: row.prior_grade_id, result: row.result, state: row.state,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    publishReportCardPeriod(
+      credential: string,
+      path: { classId: string; checkpointId: string },
+      body: { operationId: string; rows: repository.ReportCardPublicationRow[]; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, body.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== body.operationId)) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const rows = body.rows.map((row) => ({
+          ...row,
+          gradeId: deterministicId(['report-card-period', principal.actorPersonId, body.operationId,
+            path.classId, path.checkpointId, body.idempotencyKey, row.enrollmentId]),
+        }));
+        const result = await repository.publishReportCardPeriod(sql, {
+          sessionId: principal.sessionId, digest: principal.digest, operationId: body.operationId, ...path,
+        }, rows);
+        if (result.rows.length !== rows.length || rows.some((row) => !result.rows.some((stored) =>
+          stored.grade_id === row.gradeId && stored.enrollment_id === row.enrollmentId))) {
+          throw new ApiError(503, 'unavailable', 'Report card publication receipt unavailable.');
+        }
+        return { published: result.rows.map((row) => ({ gradeId: row.grade_id, enrollmentId: row.enrollment_id })) };
+      });
+    },
+    reportCardGrades(
+      credential: string,
+      operationId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireOperation(principal, operationId);
+          if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== operationId)) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const result = await repository.reportCardGrades(
+            sql,
+            operationId,
+            principal.representedPersonId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              studentRecordId: row.student_record_id,
+              learnerId: row.learner_id,
+              classId: row.class_id,
+              classTitle: row.class_title,
+              checkpointId: row.checkpoint_id,
+              checkpointTitle: row.checkpoint_title,
+              checkpointKind: row.checkpoint_kind,
+              gradingPeriodId: row.grading_period_id,
+              gradingPeriodTitle: row.grading_period_title,
+              termId: row.term_id,
+              termName: row.term_name,
+              yearId: row.year_id,
+              yearName: row.year_name,
+              issuerId: row.issuer_id,
+              issuerName: row.issuer_name,
+              result: row.result,
+              finalizedAt: instant(row.finalized_at),
+              supersedesId: row.supersedes_id,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     transcripts(
       credential: string,
       operationId: string,

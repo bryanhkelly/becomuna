@@ -316,10 +316,11 @@ export async function withPrincipal<T>(
   readOnly: boolean,
   work: (sql: Sql, principal: Principal) => Promise<T>,
   organizationId?: string,
+  isolation?: 'serializable',
 ): Promise<T> {
   const digest = digestCredential(credential);
   const selected = activeSelection(organizationId);
-  return database.run({ readOnly }, async (sql) => {
+  return database.run({ readOnly, ...(isolation ? { isolation } : {}) }, async (sql) => {
     const session = await resolvePrincipal(sql, digest);
     await sql.query(`SELECT set_config('becomuna.actor_person_id', $1, true)`, [
       session.actorPersonId,
