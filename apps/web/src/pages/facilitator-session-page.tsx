@@ -79,6 +79,18 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const [pairingExpiry, setPairingExpiry] = useState<number>();
   const [now, setNow] = useState(() => Date.now());
   const [finished, setFinished] = useState(false);
+  const [releaseAttempt, setReleaseAttempt] = useState<{
+    runId: string;
+    releaseId: string;
+    eventId: string;
+    requestId: string;
+    prompt: {
+      title: string;
+      body: string;
+      kind?: 'poll';
+      options?: string[];
+    };
+  }>();
   const [closeAttempt, setCloseAttempt] = useState<{
     releaseId: string;
     eventId: string;
@@ -289,33 +301,82 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       (promptKind === 'poll' && !pollValid)
     )
       return;
-    setPending('release');
-    setError(undefined);
-    try {
-      const result = unwrap(
-        await client.POST('/api/v1/class-runs/{runId}/activities', {
-          headers,
-          params: { path: { runId: activeRunId } },
-          body: {
+    const next =
+      releaseAttempt?.runId === activeRunId
+        ? releaseAttempt
+        : {
+            runId: activeRunId,
             releaseId: requestId(),
             eventId: requestId(),
             requestId: requestId(),
             prompt: {
               title: promptTitle.trim(),
               body: promptBody.trim(),
-              ...(promptKind === 'poll' ? { kind: 'poll', options } : {}),
+              ...(promptKind === 'poll'
+                ? { kind: 'poll' as const, options }
+                : {}),
             },
+          };
+    setReleaseAttempt(next);
+    setPending('release');
+    setError(undefined);
+    try {
+      const result = unwrap(
+        await client.POST('/api/v1/class-runs/{runId}/activities', {
+          headers,
+          params: { path: { runId: next.runId } },
+          body: {
+            releaseId: next.releaseId,
+            eventId: next.eventId,
+            requestId: next.requestId,
+            prompt: next.prompt,
           },
         }),
       );
       await classroom.refetch();
+      setReleaseAttempt(undefined);
       setPromptTitle('');
       setPromptBody('');
       setPollOptions('');
       setNotice(`Activity release ${result.releaseId} was accepted.`);
     } catch (cause) {
-      setError(messageOf(cause, 'The activity could not be released.'));
+      setError(
+        messageOf(cause, 'Activity release not confirmed. Retry the same release.'),
+      );
+      await classroom.refetch();
     } finally {
+      setPending(undefined);
+    }
+  }
+
+  async function disconnectParticipantDevice(connectionId: string) {
+    if (
+      !running ||
+      pending ||
+      !state?.connections.some((item) => item.id === connectionId)
+    )
+      return;
+    setPending('disconnect:' + connectionId);
+    setError(undefined);
+    try {
+      unwrap(
+        await client.POST(
+          '/api/v1/session-device-connections/{connectionId}/disconnect',
+          {
+            headers,
+            params: { path: { connectionId } },
+          },
+        ),
+      );
+      setNotice(
+        'Device disconnected. This does not change attendance or recorded responses.',
+      );
+    } catch (cause) {
+      setError(
+        messageOf(cause, 'Device disconnect not confirmed. Retry if still connected.'),
+      );
+    } finally {
+      await classroom.refetch();
       setPending(undefined);
     }
   }
@@ -496,7 +557,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 <Field label="Activity type" required>
                   <Select
                     id={formId + '-kind'}
-                    disabled={Boolean(pending)}
+                    disabled={Boolean(pending) || Boolean(releaseAttempt)}
                     value={promptKind}
                     onChange={(event) =>
                       setPromptKind(
@@ -511,7 +572,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 <Field label="Prompt title" required>
                   <Input
                     id={formId + '-title'}
-                    disabled={Boolean(pending)}
+                    disabled={Boolean(pending) || Boolean(releaseAttempt)}
                     value={promptTitle}
                     onChange={(event) => setPromptTitle(event.target.value)}
                   />
@@ -519,7 +580,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 <Field label="Prompt" required>
                   <Textarea
                     id={formId + '-body'}
-                    disabled={Boolean(pending)}
+                    disabled={Boolean(pending) || Boolean(releaseAttempt)}
                     value={promptBody}
                     onChange={(event) => setPromptBody(event.target.value)}
                   />
@@ -528,7 +589,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   <Field label="Options (2–8 unique choices, one per line)" required>
                     <Textarea
                       id={formId + '-options'}
-                      disabled={Boolean(pending)}
+                      disabled={Boolean(pending) || Boolean(releaseAttempt)}
                       value={pollOptions}
                       onChange={(event) => setPollOptions(event.target.value)}
                       rows={5}
@@ -548,7 +609,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                       (promptKind === 'poll' && !pollValid)
                     }
                   >
-                    Release activity
+                    {releaseAttempt ? 'Retry activity release' : 'Release activity'}
                   </Button>
                 </div>
               </div>
@@ -664,6 +725,23 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                               : 'No open device connection recorded'}
                         </small>
                       )}
+                      {state?.connections
+                        .filter(
+                          (connection) => connection.participantId === participant.id,
+                        )
+                        .map((connection) => (
+                          <Button
+                            key={connection.id}
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={!running || Boolean(pending)}
+                            loading={pending === 'disconnect:' + connection.id}
+                            onClick={() => void disconnectParticipantDevice(connection.id)}
+                          >
+                            Disconnect {connection.deviceType} device
+                          </Button>
+                        ))}
                       <Link
                         to={`/sessions/${occurrenceId}/support/${participant.personId}`}
                       >
