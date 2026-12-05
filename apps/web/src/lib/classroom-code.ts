@@ -33,3 +33,24 @@ export function classroomJoinUrl(origin: string, code: string): string {
   url.hash = `code=${code}`;
   return url.toString();
 }
+
+/** Accept a pasted join link without navigating to or fetching an external URL. */
+export function classroomCodeFromInput(value: string, origin: string): string {
+  const input = value.trim();
+  if (parseClassroomCode(input)) return input;
+  try {
+    const url = new URL(input);
+    if (
+      url.origin !== new URL(origin).origin ||
+      url.username ||
+      url.password ||
+      url.pathname !== classroomJoinPath ||
+      url.search
+    ) {
+      return '';
+    }
+    return classroomCodeFromFragment(url.hash);
+  } catch {
+    return '';
+  }
+}
