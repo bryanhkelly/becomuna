@@ -5,6 +5,7 @@ import {
   classroomCodeFromInput,
   classroomDisplayPairing,
   classroomDisplayPath,
+  classroomFragmentAfterSignIn,
   classroomJoinPath,
   classroomJoinPathForRun,
   classroomJoinUrl,
@@ -117,4 +118,33 @@ void test('projector pairing is fragment-only, run-scoped and time-bounded', () 
   assert.equal(classroomDisplayPairing('?code=' + code, runId, now), undefined);
   assert.equal(classroomDisplayPath(runId), '/classroom/display/' + runId);
   assert.throws(() => classroomDisplayPath(occurrenceId, code, expiresAt));
+});
+
+void test('native sign-in preserves only a valid classroom fragment', () => {
+  const now = 1796479200000;
+  const expiresAt = now + 600000;
+  const display = new URL(
+    classroomDisplayPath(runId, code, expiresAt),
+    'https://example.test',
+  );
+  const join = new URL(classroomJoinUrl('https://example.test', code));
+  assert.equal(
+    classroomFragmentAfterSignIn(display.pathname, display.hash, now),
+    display.hash,
+  );
+  assert.equal(
+    classroomFragmentAfterSignIn(display.pathname, display.hash, expiresAt),
+    '',
+  );
+  assert.equal(classroomFragmentAfterSignIn(join.pathname, join.hash), join.hash);
+  assert.equal(classroomFragmentAfterSignIn(join.pathname, '#code=invalid'), '');
+  assert.equal(classroomFragmentAfterSignIn('/reports', display.hash, now), '');
+  assert.equal(
+    classroomFragmentAfterSignIn(
+      '/classroom/display/' + occurrenceId,
+      display.hash,
+      now,
+    ),
+    '',
+  );
 });
