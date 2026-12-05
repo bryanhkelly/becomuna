@@ -39,3 +39,46 @@ merge, primary recorded 22/22 matching manifest entries and isolated branch
 Migrations 0023 and 0024 are merged and isolated-verified but not applied to
 primary; apply in order only on explicit owner instruction. The next unused
 migration ID is 0025. The canonical manifest remains authoritative.
+
+## December 4, 2026 operational baseline alignment
+
+Owner-authorized integration and migration pass completed on December 4, 2026,
+at 6:14 PM Pacific (December 5, 02:14 UTC). The primary
+`becomuna_v1` on `br-quiet-surf-bedh51zp` advanced from `0022` through
+`0035-operational-closure`. The isolated acceptance database on
+`br-cool-salad-begljlym` first advanced from `0032` through `0035`.
+The canonical manifest was pinned to main commit
+`cd458b7be9e21858bd1468e2139bdafce2c9f020`. The previously accepted
+`0034` baseline verify run `47440030487` and exact `0035` main verify run
+`47465678019` both succeeded before the corresponding primary applies.
+
+The existing forward SQL and migration-wrapper predecessor guards were executed
+through the Neon connector, one transaction per version, with server-side
+SHA-256 verification of the exact artifact, advisory transaction lock
+`847300`, ledger insertion and readback. This is the same transport deviation
+documented above; the local Node/psql runner was not invoked. All 35 ledger
+entries on primary and isolated match the canonical manifest with zero
+discrepancies. The original 22 primary ledger entries were preserved.
+The first new migration applied at 02:13:12 UTC and the last at 02:14:31 UTC.
+A new backup branch was not created; existing isolated branches were preserved.
+
+Independent read-only PostgreSQL 18.7 catalog fingerprints match across primary
+and isolated in all eight compared categories: 417 relations (including views
+and the migration ledger), 3,213 columns, 5,230 constraints, 1,850 indexes,
+669 functions, 93 triggers, 38 policies and one view. Function and relation
+fingerprints include ACLs. These are catalog and ledger checks, not a new
+primary HTTP/SDK or business-transaction acceptance run.
+
+No reporting candidate SQL was applied to primary. Reporting PR #45 must
+complete its own canonical model, numbered migration and acceptance before
+reporting deployment. At the recorded baseline, the next unused migration
+slot is `0036`; allocation must be coordinated with the reporting integration
+owner.
+
+## Reporting foundation migration evidence
+
+After full PR verification run [47467309920](https://github.com/bryanhkelly/becomuna/actions/runs/47467309920) passed, PR #45 merged as `8803abaed242486e1cd89b9d3df9ac591f5357d3`. The merge differed from the verified PR head only in migration evidence documentation. Primary `becomuna_v1` advanced from `0035` to `0036-reporting-foundation` at 02:31:35 UTC on December 5, 2026 (6:31 PM Pacific on December 4).
+
+The 117 forward statements ran in one Neon transaction, with the canonical predecessor guard, server-side artifact SHA-256 verification, advisory transaction lock and ledger readback. All prior 35 ledger rows were preserved; primary and isolated acceptance now match all 36 manifest entries. Five public metric catalog fingerprints and eight private reporting catalog fingerprints match between databases. Both application and API runtime roles have no access to the reporting schema or four public metric tables. The primary readback confirmed 22 definitions and versions, seven private tables, 18 current source facts and zero captured observations. No reporting test fixtures were written to primary.
+
+This is database foundation acceptance only, not reporting API or external disclosure acceptance. The post-merge main verify run [47468031152](https://github.com/bryanhkelly/becomuna/actions/runs/47468031152) was still in progress at readback. The next unused migration ID is `0037`; coordinate allocation before use.

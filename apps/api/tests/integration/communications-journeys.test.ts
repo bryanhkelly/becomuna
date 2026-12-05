@@ -9,6 +9,8 @@ import {
   becomunaError,
   createBecomunaClient,
   credentialStore,
+  prepareSurveySubmission,
+  projectQuestionnaire,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
@@ -899,11 +901,18 @@ void test(
       psql(
         DATABASE,
         `BEGIN;
-         UPDATE consents c SET recorded_at=now()+interval '1 day'
-           FROM prospects p JOIN campaign_recipients r ON r.prospect_id=p.id
-           WHERE r.id='${learnerRecipient}' AND c.subject_id=p.person_id
-             AND c.purpose='marketing' AND c.is_current;
-         DO $$ BEGIN
+         DO $$ DECLARE prior consents%ROWTYPE; BEGIN
+           FOR prior IN SELECT c.* FROM consents c
+             JOIN prospects p ON p.person_id=c.subject_id
+             JOIN campaign_recipients r ON r.prospect_id=p.id
+             WHERE r.id='${learnerRecipient}' AND c.purpose='marketing' AND c.is_current
+           LOOP
+             UPDATE consents SET is_current=false WHERE id=prior.id;
+             INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,decision,
+               recorded_at,is_current,supersedes_id,consent_scope_id)
+             VALUES(gen_random_uuid(),prior.subject_id,prior.actor_id,prior.purpose,
+               prior.policy_revision,prior.decision,now()+interval '1 day',true,prior.id,prior.consent_scope_id);
+           END LOOP;
            IF becomuna_auth.campaign_recipient_is_eligible(
              '${IDS.organization}','${dueCampaignId}','${learnerRecipient}') THEN
              RAISE EXCEPTION 'future consent authorized a delivery';
@@ -1398,20 +1407,35 @@ void test(
       assert.equal(unknownOption.response.status, 422);
       assert.equal(scalar('SELECT count(*) FROM survey_responses'), '0');
 
-      const submitBody = {
-        id: responseId,
-        receiptKey,
-        answers: [
-          { questionId: formatQuestion, value: 'online' },
-          { questionId: commentQuestion, value: 'More evening classes' },
-        ],
-      };
+      assert.ok(form.data);
+      const projection = projectQuestionnaire(form.data, {
+        [formatQuestion]: 'online',
+        [detailQuestion]: 'Stale hidden draft',
+        [commentQuestion]: 'More evening classes',
+      });
+      assert.equal(projection.complete, true);
+      assert.equal(projection.fields[1]?.visible, false);
+      const prepared = prepareSurveySubmission(
+        form.data,
+        {
+          invitationId,
+          campaignId: surveyCampaignId,
+          versionId: form.data.versionId,
+          id: responseId,
+          receiptKey,
+        },
+        {
+          [formatQuestion]: 'online',
+          [detailQuestion]: 'Stale hidden draft',
+          [commentQuestion]: 'More evening classes',
+        },
+      );
+      assert.deepEqual(prepared.body.answers, projection.answers);
+      const submitBody = prepared.body;
       const submitted = await client.POST(
         '/api/v1/survey-campaigns/{campaignId}/invitations/{invitationId}/responses',
         {
-          params: {
-            path: { campaignId: surveyCampaignId, invitationId },
-          },
+          params: { path: prepared.path },
           body: submitBody,
         },
       );

@@ -37,6 +37,11 @@ import type { FileScanner } from './modules/files/quarantine.js';
 import type { FileStorage } from './modules/files/storage.js';
 import { registerLaunchRoutes } from './modules/launch/routes.js';
 import { registerProgramsRoutes } from './modules/programs/routes.js';
+import {
+  loadResourceAccessKeys,
+  type ResourceAccessKeys,
+} from './foundation/resource-access.js';
+import { registerResourceRoutes } from './modules/resources/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
 import { registerSisRoutes } from './modules/sis/routes.js';
 import { registerWorkspaceRoutes } from './modules/workspaces/routes.js';
@@ -84,6 +89,7 @@ const errorSchema = {
 export interface AppOverrides {
   database?: Database;
   verifier?: IdentityVerifier;
+  resourceAccessKeys?: ResourceAccessKeys;
   fileStorage?: FileStorage;
   fileScanner?: FileScanner;
   resendReceiptTarget?: ResendReceiptTarget;
@@ -128,6 +134,8 @@ export async function createApp(
         'request.headers["x-becomuna-preview-token"]',
         'req.body.idToken',
         'request.body.idToken',
+        'req.body.url',
+        'request.body.url',
       ],
     },
     genReqId: () => randomUUID(),
@@ -368,6 +376,12 @@ export async function createApp(
       ? (object, expiresInSeconds) =>
           fileStorage.createDownload(object, expiresInSeconds)
       : undefined,
+  );
+
+  registerResourceRoutes(
+    app,
+    database,
+    overrides.resourceAccessKeys ?? loadResourceAccessKeys(),
   );
 
   return app;

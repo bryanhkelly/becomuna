@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 61c52e9f7a543f3fd7c5f4eb0ee2df4c30df1da22a56ffb0b656a064ea3fa894
+-- SHA256: da1f0282fe7d51cdbab9c7957eb1b915c71313dec20cb73fcef08d512394f004
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -242,6 +242,32 @@ CREATE TABLE "assets" (
   CONSTRAINT "assets_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id")
 );
 COMMENT ON TABLE "assets" IS 'Managed binary object and ownership';
+
+CREATE TABLE "asset_derivatives" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "source_asset_id" uuid NOT NULL,
+  "derivative_asset_id" uuid NOT NULL,
+  "source_sha256" text NOT NULL,
+  "derivative_sha256" text NOT NULL,
+  "processor" text NOT NULL,
+  "maximum_dimension" integer NOT NULL,
+  "width" integer NOT NULL,
+  "height" integer NOT NULL,
+  CONSTRAINT "asset_derivatives_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "asset_derivatives_derivative_asset_id_key" UNIQUE ("derivative_asset_id"),
+  CONSTRAINT "asset_derivatives_source_asset_id_source_sha256_proc_cdfe33d1f8" UNIQUE ("source_asset_id", "source_sha256", "processor", "maximum_dimension"),
+  CONSTRAINT "asset_derivatives_source_digest_check" CHECK (source_sha256 ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT "asset_derivatives_derivative_digest_check" CHECK (derivative_sha256 ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT "asset_derivatives_processor_check" CHECK (processor='ffmpeg-thumbnail-v1'),
+  CONSTRAINT "asset_derivatives_dimension_check" CHECK (maximum_dimension BETWEEN 32 AND 1024),
+  CONSTRAINT "asset_derivatives_width_check" CHECK (width>0 AND width<=maximum_dimension),
+  CONSTRAINT "asset_derivatives_height_check" CHECK (height>0 AND height<=maximum_dimension),
+  CONSTRAINT "asset_derivatives_distinct_assets_check" CHECK (source_asset_id<>derivative_asset_id),
+  CONSTRAINT "asset_derivatives_source_asset_id_fkey" FOREIGN KEY ("source_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "asset_derivatives_derivative_asset_id_fkey" FOREIGN KEY ("derivative_asset_id") REFERENCES "assets" ("id")
+);
+COMMENT ON TABLE "asset_derivatives" IS 'Immutable private thumbnail derivative lineage tied to scan-cleared canonical assets';
 
 CREATE TABLE "brands" (
   "id" uuid NOT NULL,
@@ -800,6 +826,7 @@ CREATE TABLE "funding_awards" (
   CONSTRAINT "funding_awards_state_allowed" CHECK (state IN ('pending', 'active', 'completed', 'revoked')),
   CONSTRAINT "funding_awards_program_version" FOREIGN KEY ("program_version_id", "program_id") REFERENCES "funding_program_versions" ("id", "program_id"),
   CONSTRAINT "funding_awards_application_context" FOREIGN KEY ("application_id", "recipient_id", "currency") REFERENCES "funding_applications" ("id", "applicant_id", "currency"),
+  CONSTRAINT "funding_award_positive_amount" CHECK ((amount > (0)::numeric)),
   CONSTRAINT "funding_awards_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "funding_programs" ("id"),
   CONSTRAINT "funding_awards_recipient_id_fkey" FOREIGN KEY ("recipient_id") REFERENCES "organizations" ("id"),
   CONSTRAINT "funding_awards_currency_fkey" FOREIGN KEY ("currency") REFERENCES "currencies" ("code"),
@@ -1480,6 +1507,8 @@ CREATE TABLE "guardian_authorities" (
   "valid_to" timestamptz,
   "revoked_at" timestamptz,
   CONSTRAINT "guardian_authorities_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "guardian_authority_distinct_parties" CHECK ((guardian_id <> dependent_id)),
+  CONSTRAINT "guardian_authority_valid_interval" CHECK (((valid_to IS NULL) OR (valid_to > valid_from))),
   CONSTRAINT "guardian_authorities_guardian_id_fkey" FOREIGN KEY ("guardian_id") REFERENCES "persons" ("id"),
   CONSTRAINT "guardian_authorities_dependent_id_fkey" FOREIGN KEY ("dependent_id") REFERENCES "persons" ("id"),
   CONSTRAINT "guardian_authorities_verified_by_fkey" FOREIGN KEY ("verified_by") REFERENCES "persons" ("id")
@@ -2166,6 +2195,8 @@ CREATE TABLE "class_completion_policies" (
   "valid_from" timestamptz NOT NULL,
   "valid_to" timestamptz,
   CONSTRAINT "class_completion_policies_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "class_completion_policy_nonoverlap" EXCLUDE USING gist ("class_id" WITH =, tstzrange(valid_from, valid_to, '[)'::text) WITH &&),
+  CONSTRAINT "class_completion_policy_positive_interval" CHECK (((valid_to IS NULL) OR (valid_to > valid_from))),
   CONSTRAINT "class_completion_policies_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
   CONSTRAINT "class_completion_policies_policy_version_id_fkey" FOREIGN KEY ("policy_version_id") REFERENCES "completion_policy_versions" ("id")
 );
@@ -2673,6 +2704,7 @@ CREATE TABLE "funding_disbursements" (
   CONSTRAINT "funding_disbursements_award_currency" FOREIGN KEY ("award_id", "currency") REFERENCES "funding_awards" ("id", "currency"),
   CONSTRAINT "funding_disbursements_claim_context" FOREIGN KEY ("claim_id", "award_id", "currency") REFERENCES "funding_claims" ("id", "award_id", "currency"),
   CONSTRAINT "funding_disbursements_reconciliation" CHECK (state <> 'reconciled' OR (reconciliation_evidence_id IS NOT NULL AND reconciled_by IS NOT NULL AND reconciled_at IS NOT NULL)),
+  CONSTRAINT "funding_disbursement_positive_amount" CHECK ((amount > (0)::numeric)),
   CONSTRAINT "funding_disbursements_award_id_fkey" FOREIGN KEY ("award_id") REFERENCES "funding_awards" ("id"),
   CONSTRAINT "funding_disbursements_claim_id_fkey" FOREIGN KEY ("claim_id") REFERENCES "funding_claims" ("id"),
   CONSTRAINT "funding_disbursements_currency_fkey" FOREIGN KEY ("currency") REFERENCES "currencies" ("code"),
@@ -2867,6 +2899,115 @@ CREATE TABLE "campaign_list_members" (
 );
 COMMENT ON TABLE "campaign_list_members" IS 'Audience membership';
 
+CREATE TABLE "provider_connections" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "owner_id" uuid NOT NULL,
+  "provider" text NOT NULL,
+  "account_key" text NOT NULL,
+  "credential_reference" text NOT NULL,
+  "state" text NOT NULL,
+  "scopes" jsonb NOT NULL,
+  "authorized_by" uuid NOT NULL,
+  "authorized_at" timestamptz NOT NULL,
+  "revoked_at" timestamptz,
+  CONSTRAINT "provider_connections_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "provider_connections_owner_id_provider_account_key_key" UNIQUE ("owner_id", "provider", "account_key"),
+  CONSTRAINT "provider_connections_id_owner_id_provider_key" UNIQUE ("id", "owner_id", "provider"),
+  CONSTRAINT "provider_connections_provider_check" CHECK (provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native')),
+  CONSTRAINT "provider_connections_account_check" CHECK (length(account_key) BETWEEN 1 AND 250),
+  CONSTRAINT "provider_connections_credential_check" CHECK (length(credential_reference) BETWEEN 1 AND 250),
+  CONSTRAINT "provider_connections_state_check" CHECK (state IN ('active','revoked')),
+  CONSTRAINT "provider_connections_revocation_check" CHECK ((state='revoked') = (revoked_at IS NOT NULL)),
+  CONSTRAINT "provider_connections_scopes_check" CHECK (jsonb_typeof(scopes)='array'),
+  CONSTRAINT "provider_connections_revoked_order" CHECK (revoked_at IS NULL OR revoked_at >= authorized_at),
+  CONSTRAINT "provider_connections_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "provider_connections_authorized_by_fkey" FOREIGN KEY ("authorized_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "provider_connections" IS 'Organization-owned provider account connection without stored credentials';
+
+CREATE TABLE "external_resources" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "owner_id" uuid NOT NULL,
+  "provider" text NOT NULL,
+  "resource_kind" text NOT NULL,
+  "external_key" text NOT NULL,
+  "connection_id" uuid,
+  "created_by" uuid NOT NULL,
+  "state" text NOT NULL,
+  CONSTRAINT "external_resources_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "external_resources_owner_id_provider_resource_kind_e_a7e89da800" UNIQUE ("owner_id", "provider", "resource_kind", "external_key"),
+  CONSTRAINT "external_resources_id_owner_id_key" UNIQUE ("id", "owner_id"),
+  CONSTRAINT "external_resources_connection_owner_provider" FOREIGN KEY ("connection_id", "owner_id", "provider") REFERENCES "provider_connections" ("id", "owner_id", "provider"),
+  CONSTRAINT "external_resources_provider_check" CHECK (provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','web','native')),
+  CONSTRAINT "external_resources_kind_check" CHECK (resource_kind IN ('meeting','recording','video','playlist','document','file','website')),
+  CONSTRAINT "external_resources_external_key_check" CHECK (length(external_key) BETWEEN 1 AND 512),
+  CONSTRAINT "external_resources_state_check" CHECK (state IN ('active','retired')),
+  CONSTRAINT "external_resources_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "external_resources_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "external_resources" IS 'Stable organization-owned external resource identity';
+
+CREATE TABLE "external_resource_grants" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "resource_id" uuid NOT NULL,
+  "grantee_id" uuid NOT NULL,
+  "purpose" text NOT NULL,
+  "valid_from" timestamptz NOT NULL,
+  "valid_to" timestamptz,
+  "granted_by" uuid NOT NULL,
+  "revoked_at" timestamptz,
+  "revoked_by" uuid,
+  CONSTRAINT "external_resource_grants_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "external_resource_grants_id_resource_id_grantee_id_key" UNIQUE ("id", "resource_id", "grantee_id"),
+  CONSTRAINT "external_resource_grants_purpose_check" CHECK (purpose IN ('instruction','meeting','website','distribution')),
+  CONSTRAINT "external_resource_grants_interval_check" CHECK (valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT "external_resource_grants_revocation_check" CHECK ((revoked_at IS NULL) = (revoked_by IS NULL)),
+  CONSTRAINT "external_resource_grants_revoked_order" CHECK (revoked_at IS NULL OR revoked_at >= valid_from),
+  CONSTRAINT "external_resource_grants_resource_id_fkey" FOREIGN KEY ("resource_id") REFERENCES "external_resources" ("id"),
+  CONSTRAINT "external_resource_grants_grantee_id_fkey" FOREIGN KEY ("grantee_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "external_resource_grants_granted_by_fkey" FOREIGN KEY ("granted_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "external_resource_grants_revoked_by_fkey" FOREIGN KEY ("revoked_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "external_resource_grants" IS 'Purpose-specific authorization to use an external resource across organizations';
+
+CREATE TABLE "external_resource_versions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "resource_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "canonical_url" text NOT NULL,
+  "access_envelope" text,
+  "resolution_state" text NOT NULL,
+  "access_kind" text NOT NULL,
+  "title" text,
+  "description" text,
+  "duration_seconds" integer,
+  "scheduled_start" timestamptz,
+  "scheduled_end" timestamptz,
+  "resolved_by" uuid NOT NULL,
+  "resolved_at" timestamptz NOT NULL,
+  "access_fingerprint" text,
+  CONSTRAINT "external_resource_versions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "external_resource_versions_resource_id_revision_key" UNIQUE ("resource_id", "revision"),
+  CONSTRAINT "external_resource_versions_resource_id_id_key" UNIQUE ("resource_id", "id"),
+  CONSTRAINT "external_resource_versions_revision_check" CHECK (revision > 0),
+  CONSTRAINT "external_resource_versions_url_check" CHECK (length(canonical_url) BETWEEN 1 AND 4096 AND canonical_url LIKE 'https://%'),
+  CONSTRAINT "external_resource_versions_envelope_check" CHECK (access_envelope IS NULL OR (length(access_envelope) BETWEEN 32 AND 12000 AND access_envelope LIKE 'v1.%')),
+  CONSTRAINT "external_resource_versions_resolution_check" CHECK (resolution_state IN ('recognized','resolved','restricted','unclassified','unavailable')),
+  CONSTRAINT "external_resource_versions_access_check" CHECK (access_kind IN ('unknown','public','authenticated','restricted')),
+  CONSTRAINT "external_resource_versions_duration_check" CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
+  CONSTRAINT "external_resource_versions_schedule_check" CHECK (scheduled_end IS NULL OR (scheduled_start IS NOT NULL AND scheduled_end > scheduled_start)),
+  CONSTRAINT "external_resource_versions_title_check" CHECK (title IS NULL OR length(title) <= 300),
+  CONSTRAINT "external_resource_versions_description_check" CHECK (description IS NULL OR length(description) <= 4000),
+  CONSTRAINT "external_resource_versions_fingerprint_check" CHECK ((access_envelope IS NULL AND access_fingerprint IS NULL) OR (access_envelope IS NOT NULL AND access_fingerprint IS NOT NULL AND access_fingerprint ~ '^[0-9a-f]{64}$')),
+  CONSTRAINT "external_resource_versions_resource_id_fkey" FOREIGN KEY ("resource_id") REFERENCES "external_resources" ("id"),
+  CONSTRAINT "external_resource_versions_resolved_by_fkey" FOREIGN KEY ("resolved_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "external_resource_versions" IS 'Immutable resource resolution and separately protected access material';
+
 CREATE TABLE "purchase_orders" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -2900,6 +3041,7 @@ CREATE TABLE "purchase_order_lines" (
   "beneficiary_person_id" uuid,
   "beneficiary_organization_id" uuid,
   "state" text NOT NULL,
+  "requested_deployment_id" uuid,
   CONSTRAINT "purchase_order_lines_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "purchase_order_lines_id_order_id_currency_key" UNIQUE ("id", "order_id", "currency"),
   CONSTRAINT "purchase_order_lines_quantity" CHECK (quantity>0),
@@ -2910,7 +3052,8 @@ CREATE TABLE "purchase_order_lines" (
   CONSTRAINT "purchase_order_lines_price_id_fkey" FOREIGN KEY ("price_id") REFERENCES "prices" ("id"),
   CONSTRAINT "purchase_order_lines_currency_fkey" FOREIGN KEY ("currency") REFERENCES "currencies" ("code"),
   CONSTRAINT "purchase_order_lines_beneficiary_person_id_fkey" FOREIGN KEY ("beneficiary_person_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "purchase_order_lines_beneficiary_organization_id_fkey" FOREIGN KEY ("beneficiary_organization_id") REFERENCES "organizations" ("id")
+  CONSTRAINT "purchase_order_lines_beneficiary_organization_id_fkey" FOREIGN KEY ("beneficiary_organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "purchase_order_lines_requested_deployment_id_fkey" FOREIGN KEY ("requested_deployment_id") REFERENCES "deployments" ("id")
 );
 COMMENT ON TABLE "purchase_order_lines" IS 'Pinned purchase offer line and quantity';
 
@@ -4129,6 +4272,49 @@ CREATE TABLE "domain_events" (
 );
 COMMENT ON TABLE "domain_events" IS 'Business event and transactional outbox';
 
+CREATE TABLE "enrollment_lifecycle_events" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "enrollment_id" uuid NOT NULL,
+  "class_enrollment_id" uuid,
+  "person_id" uuid NOT NULL,
+  "deployment_id" uuid NOT NULL,
+  "operation_id" uuid NOT NULL,
+  "owner_id" uuid NOT NULL,
+  "class_id" uuid,
+  "previous_enrollment_id" uuid,
+  "previous_class_enrollment_id" uuid,
+  "admission_offer_id" uuid,
+  "consent_id" uuid,
+  "revision" integer NOT NULL,
+  "event_kind" text NOT NULL,
+  "state" text NOT NULL,
+  "credit_mode" text,
+  "starts_at" timestamptz NOT NULL,
+  "ends_at" timestamptz,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "actor_context_id" uuid,
+  CONSTRAINT "enrollment_lifecycle_events_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_check" CHECK ((((event_kind = 'changed'::text) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (revision = 1)))),
+  CONSTRAINT "enrollment_lifecycle_events_check1" CHECK ((((class_enrollment_id IS NULL) AND (class_id IS NULL) AND (credit_mode IS NULL) AND (previous_class_enrollment_id IS NULL) AND (consent_id IS NULL)) OR ((class_enrollment_id IS NOT NULL) AND (class_id IS NOT NULL) AND (credit_mode IS NOT NULL) AND (previous_enrollment_id IS NULL) AND (admission_offer_id IS NULL)))),
+  CONSTRAINT "enrollment_lifecycle_events_credit_mode_check" CHECK ((credit_mode = ANY (ARRAY['credit'::text, 'noncredit'::text, 'audit'::text]))),
+  CONSTRAINT "enrollment_lifecycle_events_event_kind_check" CHECK ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'changed'::text]))),
+  CONSTRAINT "enrollment_lifecycle_events_revision_check" CHECK ((revision > 0)),
+  CONSTRAINT "enrollment_lifecycle_events_state_check" CHECK ((state = ANY (ARRAY['pending'::text, 'active'::text, 'withdrawn'::text, 'transferred'::text, 'completed'::text, 'cancelled'::text]))),
+  CONSTRAINT "enrollment_lifecycle_events_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_previous_enrollment_id_fkey" FOREIGN KEY ("previous_enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_previous_class_enrollment_id_fkey" FOREIGN KEY ("previous_class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_admission_offer_id_fkey" FOREIGN KEY ("admission_offer_id") REFERENCES "admission_offers" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_consent_id_fkey" FOREIGN KEY ("consent_id") REFERENCES "consents" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_actor_context_id_fkey" FOREIGN KEY ("actor_context_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "enrollment_lifecycle_events" IS 'Recorded program and Class enrollment transitions';
+
 CREATE TABLE "equipment_assignments" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -4251,6 +4437,33 @@ CREATE TABLE "funding_claim_evidence" (
   CONSTRAINT "funding_claim_evidence_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id")
 );
 COMMENT ON TABLE "funding_claim_evidence" IS 'Evidence for funding claim';
+
+CREATE TABLE "institution_lifecycle_events" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "organization_id" uuid,
+  "operation_id" uuid,
+  "site_id" uuid,
+  "owner_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "event_kind" text NOT NULL,
+  "prior_status" text,
+  "status" text NOT NULL,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "actor_context_id" uuid,
+  CONSTRAINT "institution_lifecycle_events_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "institution_lifecycle_events_check" CHECK ((num_nonnulls(organization_id, operation_id, site_id) = 1)),
+  CONSTRAINT "institution_lifecycle_events_check1" CHECK (((organization_id IS NULL) OR (organization_id = owner_id))),
+  CONSTRAINT "institution_lifecycle_events_check2" CHECK ((((event_kind = 'transition'::text) AND (prior_status IS NOT NULL) AND (prior_status <> status) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (prior_status IS NULL) AND (revision = 1)))),
+  CONSTRAINT "institution_lifecycle_events_check3" CHECK ((((organization_id IS NOT NULL) AND (status = ANY (ARRAY['draft'::text, 'active'::text, 'suspended'::text, 'retired'::text]))) OR ((operation_id IS NOT NULL) AND (status = ANY (ARRAY['proposed'::text, 'authorized'::text, 'active'::text, 'suspended'::text, 'closed'::text]))) OR ((site_id IS NOT NULL) AND (status = ANY (ARRAY['draft'::text, 'active'::text, 'suspended'::text, 'closed'::text]))))),
+  CONSTRAINT "institution_lifecycle_events_event_kind_check" CHECK ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'transition'::text]))),
+  CONSTRAINT "institution_lifecycle_events_revision_check" CHECK ((revision > 0)),
+  CONSTRAINT "institution_lifecycle_events_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "institution_lifecycle_events_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "institution_lifecycle_events_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id"),
+  CONSTRAINT "institution_lifecycle_events_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "institution_lifecycle_events_actor_context_id_fkey" FOREIGN KEY ("actor_context_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "institution_lifecycle_events" IS 'Recorded institutional lifecycle transitions';
 
 CREATE TABLE "launch_workflows" (
   "id" uuid NOT NULL,
@@ -4451,7 +4664,7 @@ CREATE TABLE "metric_observations" (
   "created_at" timestamptz NOT NULL DEFAULT now(),
   "metric_version_id" uuid NOT NULL,
   "scope_id" uuid NOT NULL,
-  "value" numeric(18,6) NOT NULL,
+  "value" numeric(18,6),
   "period_start" date NOT NULL,
   "period_end" date NOT NULL,
   "evidence_id" uuid,
@@ -4459,14 +4672,30 @@ CREATE TABLE "metric_observations" (
   "source_cutoff_at" timestamptz NOT NULL,
   "population_count" bigint NOT NULL,
   "input_digest" text NOT NULL,
+  "capture_contract" text,
+  "capture_state" text,
+  "capture_fact_count" bigint,
+  "capture_owner_id" uuid,
+  "capture_currency" text,
+  "capture_key" text,
+  "supersedes_id" uuid,
+  "capture_filters" jsonb NOT NULL DEFAULT '{}'::jsonb,
+  "capture_grant_ids" uuid[] NOT NULL DEFAULT '{}'::uuid[],
+  "capture_grant_evidence" jsonb,
+  "capture_disclosure_floor" integer,
   CONSTRAINT "metric_observations_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "metric_observations_id_metric_version_id_key" UNIQUE ("id", "metric_version_id"),
+  CONSTRAINT "metric_observations_capture_key_key" UNIQUE ("capture_key"),
+  CONSTRAINT "metric_observations_supersedes_id_key" UNIQUE ("supersedes_id"),
   CONSTRAINT "metric_observations_population_count" CHECK (population_count >= 0),
   CONSTRAINT "metric_observations_cutoff" CHECK (source_cutoff_at <= computed_at),
   CONSTRAINT "metric_observations_period" CHECK (period_end >= period_start),
+  CONSTRAINT "metric_observations_capture_context" CHECK ((capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL AND capture_state IS NULL AND capture_fact_count IS NULL AND value IS NOT NULL) OR (capture_contract IS NOT NULL AND capture_contract = 'ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND capture_state IS NOT NULL AND capture_fact_count IS NOT NULL AND capture_fact_count >= 0 AND (supersedes_id IS NULL OR supersedes_id <> id) AND ((capture_state = 'available' AND value IS NOT NULL AND capture_fact_count > 0) OR (capture_state = 'unavailable' AND value IS NULL AND capture_fact_count = 0 AND population_count = 0)))),
   CONSTRAINT "metric_observations_metric_version_id_fkey" FOREIGN KEY ("metric_version_id") REFERENCES "metric_versions" ("id"),
   CONSTRAINT "metric_observations_scope_id_fkey" FOREIGN KEY ("scope_id") REFERENCES "entity_refs" ("id"),
-  CONSTRAINT "metric_observations_evidence_id_fkey" FOREIGN KEY ("evidence_id") REFERENCES "document_versions" ("id")
+  CONSTRAINT "metric_observations_evidence_id_fkey" FOREIGN KEY ("evidence_id") REFERENCES "document_versions" ("id"),
+  CONSTRAINT "metric_observations_capture_owner_id_fkey" FOREIGN KEY ("capture_owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "metric_observations_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "metric_observations" ("id")
 );
 COMMENT ON TABLE "metric_observations" IS 'External or manually verified metric fact, not duplicate operational counts';
 
@@ -4710,6 +4939,39 @@ CREATE TABLE "relationship_agreements" (
   CONSTRAINT "relationship_agreements_accepted_by_fkey" FOREIGN KEY ("accepted_by") REFERENCES "persons" ("id")
 );
 COMMENT ON TABLE "relationship_agreements" IS 'Accepted terms revisions';
+
+CREATE TABLE "relationship_lifecycle_events" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "relationship_id" uuid NOT NULL,
+  "source_id" uuid NOT NULL,
+  "target_id" uuid NOT NULL,
+  "type_id" uuid NOT NULL,
+  "proposed_by" uuid NOT NULL,
+  "accepted_by" uuid,
+  "state" text NOT NULL,
+  "valid_from" timestamptz NOT NULL,
+  "valid_to" timestamptz,
+  "revision" integer NOT NULL,
+  "event_kind" text NOT NULL,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "actor_context_id" uuid,
+  CONSTRAINT "relationship_lifecycle_events_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "relationship_lifecycle_events_relationship_id_revision_key" UNIQUE ("relationship_id", "revision"),
+  CONSTRAINT "relationship_lifecycle_events_check" CHECK ((source_id <> target_id)),
+  CONSTRAINT "relationship_lifecycle_events_check1" CHECK (((state <> 'accepted'::text) OR (accepted_by IS NOT NULL))),
+  CONSTRAINT "relationship_lifecycle_events_check2" CHECK ((((event_kind = 'changed'::text) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (revision = 1)))),
+  CONSTRAINT "relationship_lifecycle_events_event_kind_check" CHECK ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'changed'::text]))),
+  CONSTRAINT "relationship_lifecycle_events_revision_check" CHECK ((revision > 0)),
+  CONSTRAINT "relationship_lifecycle_events_state_check" CHECK ((state = ANY (ARRAY['proposed'::text, 'accepted'::text, 'rejected'::text, 'expired'::text, 'revoked'::text]))),
+  CONSTRAINT "relationship_lifecycle_events_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "entity_refs" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_target_id_fkey" FOREIGN KEY ("target_id") REFERENCES "entity_refs" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_type_id_fkey" FOREIGN KEY ("type_id") REFERENCES "relationship_types" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_proposed_by_fkey" FOREIGN KEY ("proposed_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_accepted_by_fkey" FOREIGN KEY ("accepted_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_actor_context_id_fkey" FOREIGN KEY ("actor_context_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "relationship_lifecycle_events" IS 'Recorded formal relationship state transitions';
 
 CREATE TABLE "reporting_grants" (
   "id" uuid NOT NULL,
@@ -5291,6 +5553,8 @@ CREATE TABLE "site_geographic_assignments" (
   "area_version_id" uuid,
   CONSTRAINT "site_geographic_assignments_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "site_geographic_assignments_version_same_area" FOREIGN KEY ("area_id", "area_version_id") REFERENCES "geographic_area_versions" ("area_id", "id"),
+  CONSTRAINT "site_geo_assignment_interval_order" CHECK (valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT "site_geo_assignment_no_overlap" EXCLUDE USING gist ("site_id" WITH =, "area_id" WITH =, tstzrange(valid_from, valid_to, '[)') WITH &&),
   CONSTRAINT "site_geographic_assignments_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id"),
   CONSTRAINT "site_geographic_assignments_area_id_fkey" FOREIGN KEY ("area_id") REFERENCES "geographic_areas" ("id"),
   CONSTRAINT "site_geographic_assignments_area_version_id_fkey" FOREIGN KEY ("area_version_id") REFERENCES "geographic_area_versions" ("id")
@@ -5855,6 +6119,47 @@ CREATE TABLE "supervision_duty_events" (
 );
 COMMENT ON TABLE "supervision_duty_events" IS 'Actual staff duty check-in and handoff';
 
+CREATE TABLE "instruction_location_evidence" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "evidence_kind" text NOT NULL,
+  "physical_presence_id" uuid,
+  "connection_id" uuid,
+  "run_id" uuid,
+  "duty_event_id" uuid,
+  "participant_id" uuid,
+  "enrollment_id" uuid,
+  "person_id" uuid NOT NULL,
+  "operation_id" uuid NOT NULL,
+  "operator_id" uuid NOT NULL,
+  "site_id" uuid NOT NULL,
+  "site_owner_id" uuid NOT NULL,
+  "space_id" uuid,
+  "block_id" uuid,
+  "registered_device_id" uuid,
+  "device_policy_id" uuid,
+  "occurred_at" timestamptz NOT NULL,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CONSTRAINT "instruction_location_evidence_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "instruction_location_evidence_check" CHECK ((((evidence_kind = ANY (ARRAY['room_arrival'::text, 'room_departure'::text])) AND (physical_presence_id IS NOT NULL) AND (enrollment_id IS NOT NULL) AND (block_id IS NOT NULL) AND (space_id IS NOT NULL) AND (connection_id IS NULL) AND (run_id IS NULL) AND (duty_event_id IS NULL) AND (participant_id IS NULL) AND (registered_device_id IS NULL) AND (device_policy_id IS NULL)) OR ((evidence_kind = 'registered_device_connection'::text) AND (physical_presence_id IS NULL) AND (connection_id IS NOT NULL) AND (run_id IS NOT NULL) AND (participant_id IS NOT NULL) AND (enrollment_id IS NOT NULL) AND (registered_device_id IS NOT NULL) AND (device_policy_id IS NOT NULL) AND (duty_event_id IS NULL) AND (block_id IS NULL) AND (space_id IS NULL)) OR ((evidence_kind = 'facilitator_check_in_at_run_start'::text) AND (physical_presence_id IS NULL) AND (connection_id IS NULL) AND (run_id IS NOT NULL) AND (duty_event_id IS NOT NULL) AND (block_id IS NOT NULL) AND (space_id IS NOT NULL) AND (participant_id IS NULL) AND (enrollment_id IS NULL) AND (registered_device_id IS NULL) AND (device_policy_id IS NULL)))),
+  CONSTRAINT "instruction_location_evidence_evidence_kind_check" CHECK ((evidence_kind = ANY (ARRAY['room_arrival'::text, 'room_departure'::text, 'registered_device_connection'::text, 'facilitator_check_in_at_run_start'::text]))),
+  CONSTRAINT "instruction_location_evidence_physical_presence_id_fkey" FOREIGN KEY ("physical_presence_id") REFERENCES "physical_presence" ("id"),
+  CONSTRAINT "instruction_location_evidence_connection_id_fkey" FOREIGN KEY ("connection_id") REFERENCES "session_device_connections" ("id"),
+  CONSTRAINT "instruction_location_evidence_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "session_delivery_runs" ("id"),
+  CONSTRAINT "instruction_location_evidence_duty_event_id_fkey" FOREIGN KEY ("duty_event_id") REFERENCES "supervision_duty_events" ("id"),
+  CONSTRAINT "instruction_location_evidence_participant_id_fkey" FOREIGN KEY ("participant_id") REFERENCES "session_participants" ("id"),
+  CONSTRAINT "instruction_location_evidence_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "instruction_location_evidence_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "instruction_location_evidence_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "instruction_location_evidence_operator_id_fkey" FOREIGN KEY ("operator_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "instruction_location_evidence_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id"),
+  CONSTRAINT "instruction_location_evidence_site_owner_id_fkey" FOREIGN KEY ("site_owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "instruction_location_evidence_space_id_fkey" FOREIGN KEY ("space_id") REFERENCES "spaces" ("id"),
+  CONSTRAINT "instruction_location_evidence_block_id_fkey" FOREIGN KEY ("block_id") REFERENCES "supervision_blocks" ("id"),
+  CONSTRAINT "instruction_location_evidence_registered_device_id_fkey" FOREIGN KEY ("registered_device_id") REFERENCES "site_device_registrations" ("id"),
+  CONSTRAINT "instruction_location_evidence_device_policy_id_fkey" FOREIGN KEY ("device_policy_id") REFERENCES "site_device_policies" ("id")
+);
+COMMENT ON TABLE "instruction_location_evidence" IS 'Recorded instructional location evidence';
+
 CREATE TABLE "supervision_duty_eligibility_pins" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -6065,51 +6370,6 @@ CREATE TABLE "survey_responses" (
 );
 COMMENT ON TABLE "survey_responses" IS 'Submitted response without compulsory identity';
 
-CREATE TABLE "metric_observation_sources" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "observation_id" uuid NOT NULL,
-  "enrollment_id" uuid,
-  "session_attendance_id" uuid,
-  "outcome_id" uuid,
-  "survey_response_id" uuid,
-  "funding_disbursement_id" uuid,
-  "fact_at" timestamptz NOT NULL,
-  "fact_projection" jsonb NOT NULL,
-  "deduplication_key" text NOT NULL,
-  "deduplication_namespace" text NOT NULL,
-  CONSTRAINT "metric_observation_sources_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "metric_observation_sources_observation_id_enrollment_id_key" UNIQUE ("observation_id", "enrollment_id"),
-  CONSTRAINT "metric_observation_sources_observation_id_session_at_8fa3b62af2" UNIQUE ("observation_id", "session_attendance_id"),
-  CONSTRAINT "metric_observation_sources_observation_id_outcome_id_key" UNIQUE ("observation_id", "outcome_id"),
-  CONSTRAINT "metric_observation_sources_observation_id_survey_res_9fdc1f2859" UNIQUE ("observation_id", "survey_response_id"),
-  CONSTRAINT "metric_observation_sources_observation_id_funding_di_94a9c1fd19" UNIQUE ("observation_id", "funding_disbursement_id"),
-  CONSTRAINT "metric_observation_sources_exactly_one" CHECK (num_nonnulls(enrollment_id,session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id) = 1),
-  CONSTRAINT "metric_observation_sources_observation_id_fkey" FOREIGN KEY ("observation_id") REFERENCES "metric_observations" ("id"),
-  CONSTRAINT "metric_observation_sources_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
-  CONSTRAINT "metric_observation_sources_session_attendance_id_fkey" FOREIGN KEY ("session_attendance_id") REFERENCES "session_attendance" ("id"),
-  CONSTRAINT "metric_observation_sources_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id"),
-  CONSTRAINT "metric_observation_sources_survey_response_id_fkey" FOREIGN KEY ("survey_response_id") REFERENCES "survey_responses" ("id"),
-  CONSTRAINT "metric_observation_sources_funding_disbursement_id_fkey" FOREIGN KEY ("funding_disbursement_id") REFERENCES "funding_disbursements" ("id")
-);
-COMMENT ON TABLE "metric_observation_sources" IS 'Pinned fact lineage for governed metric observations';
-
-CREATE TABLE "metric_source_attributions" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "source_id" uuid NOT NULL,
-  "participation_attribution_id" uuid,
-  "outcome_attribution_id" uuid,
-  CONSTRAINT "metric_source_attributions_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "metric_source_attributions_source_id_participation_a_769d38c8a5" UNIQUE ("source_id", "participation_attribution_id"),
-  CONSTRAINT "metric_source_attributions_source_id_outcome_attribution_id_key" UNIQUE ("source_id", "outcome_attribution_id"),
-  CONSTRAINT "metric_source_attributions_one_path" CHECK (num_nonnulls(participation_attribution_id,outcome_attribution_id) = 1),
-  CONSTRAINT "metric_source_attributions_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "metric_observation_sources" ("id"),
-  CONSTRAINT "metric_source_attributions_participation_attribution_id_fkey" FOREIGN KEY ("participation_attribution_id") REFERENCES "participation_attributions" ("id"),
-  CONSTRAINT "metric_source_attributions_outcome_attribution_id_fkey" FOREIGN KEY ("outcome_attribution_id") REFERENCES "outcome_attributions" ("id")
-);
-COMMENT ON TABLE "metric_source_attributions" IS 'Exact rule-backed attribution paths for an observation source';
-
 CREATE TABLE "qualification_applications" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -6310,6 +6570,29 @@ CREATE TABLE "entity_tags" (
   CONSTRAINT "entity_tags_tag_id_fkey" FOREIGN KEY ("tag_id") REFERENCES "tags" ("id")
 );
 COMMENT ON TABLE "entity_tags" IS 'Classification only';
+
+CREATE TABLE "tag_assignment_events" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "assignment_id" uuid NOT NULL,
+  "entity_id" uuid NOT NULL,
+  "tag_id" uuid NOT NULL,
+  "owner_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "event_kind" text NOT NULL,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "actor_context_id" uuid,
+  CONSTRAINT "tag_assignment_events_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "tag_assignment_events_assignment_id_revision_key" UNIQUE ("assignment_id", "revision"),
+  CONSTRAINT "tag_assignment_events_check" CHECK (((event_kind <> 'baseline'::text) OR (revision = 1))),
+  CONSTRAINT "tag_assignment_events_check1" CHECK (((event_kind <> 'removed'::text) OR (revision > 1))),
+  CONSTRAINT "tag_assignment_events_event_kind_check" CHECK ((event_kind = ANY (ARRAY['baseline'::text, 'assigned'::text, 'removed'::text]))),
+  CONSTRAINT "tag_assignment_events_revision_check" CHECK ((revision > 0)),
+  CONSTRAINT "tag_assignment_events_entity_id_fkey" FOREIGN KEY ("entity_id") REFERENCES "entity_refs" ("id"),
+  CONSTRAINT "tag_assignment_events_tag_id_fkey" FOREIGN KEY ("tag_id") REFERENCES "tags" ("id"),
+  CONSTRAINT "tag_assignment_events_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "tag_assignment_events_actor_context_id_fkey" FOREIGN KEY ("actor_context_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "tag_assignment_events" IS 'Recorded operational tag assignment and removal';
 
 CREATE TABLE "track_adoptions" (
   "id" uuid NOT NULL,
@@ -6717,6 +7000,139 @@ CREATE TABLE "credential_time_pins" (
   CONSTRAINT "credential_time_pins_verified_time_id_fkey" FOREIGN KEY ("verified_time_id") REFERENCES "verified_learning_time" ("id")
 );
 COMMENT ON TABLE "credential_time_pins" IS 'Verified time decisions supporting an issued credential';
+
+CREATE TABLE "metric_observation_sources" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "observation_id" uuid NOT NULL,
+  "enrollment_id" uuid,
+  "session_attendance_id" uuid,
+  "outcome_id" uuid,
+  "survey_response_id" uuid,
+  "funding_disbursement_id" uuid,
+  "fact_at" timestamptz NOT NULL,
+  "fact_projection" jsonb NOT NULL,
+  "deduplication_key" text NOT NULL,
+  "deduplication_namespace" text NOT NULL,
+  "organization_id" uuid,
+  "site_id" uuid,
+  "operation_id" uuid,
+  "class_enrollment_id" uuid,
+  "verified_learning_time_id" uuid,
+  "assessment_result_id" uuid,
+  "credit_award_id" uuid,
+  "official_grade_id" uuid,
+  "class_session_id" uuid,
+  "launch_workflow_id" uuid,
+  "relationship_id" uuid,
+  "funding_award_id" uuid,
+  "payment_id" uuid,
+  "refund_id" uuid,
+  "campaign_recipient_id" uuid,
+  "campaign_delivery_id" uuid,
+  CONSTRAINT "metric_observation_sources_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "metric_observation_sources_observation_id_enrollment_id_key" UNIQUE ("observation_id", "enrollment_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_session_at_8fa3b62af2" UNIQUE ("observation_id", "session_attendance_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_outcome_id_key" UNIQUE ("observation_id", "outcome_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_survey_res_9fdc1f2859" UNIQUE ("observation_id", "survey_response_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_funding_di_94a9c1fd19" UNIQUE ("observation_id", "funding_disbursement_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_organization_id_key" UNIQUE ("observation_id", "organization_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_site_id_key" UNIQUE ("observation_id", "site_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_operation_id_key" UNIQUE ("observation_id", "operation_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_class_enro_9bd490bfbb" UNIQUE ("observation_id", "class_enrollment_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_verified_l_a34fbf4ea5" UNIQUE ("observation_id", "verified_learning_time_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_assessment_1a87de0509" UNIQUE ("observation_id", "assessment_result_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_credit_award_id_key" UNIQUE ("observation_id", "credit_award_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_official_grade_id_key" UNIQUE ("observation_id", "official_grade_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_class_session_id_key" UNIQUE ("observation_id", "class_session_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_launch_wor_fbc76a61f8" UNIQUE ("observation_id", "launch_workflow_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_relationship_id_key" UNIQUE ("observation_id", "relationship_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_funding_award_id_key" UNIQUE ("observation_id", "funding_award_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_payment_id_key" UNIQUE ("observation_id", "payment_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_refund_id_key" UNIQUE ("observation_id", "refund_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_campaign_r_fec8e2dc92" UNIQUE ("observation_id", "campaign_recipient_id"),
+  CONSTRAINT "metric_observation_sources_observation_id_campaign_d_be8fc36d2a" UNIQUE ("observation_id", "campaign_delivery_id"),
+  CONSTRAINT "metric_observation_sources_exactly_one" CHECK (num_nonnulls(enrollment_id,session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id,organization_id,site_id,operation_id,class_enrollment_id,verified_learning_time_id,assessment_result_id,credit_award_id,official_grade_id,class_session_id,launch_workflow_id,relationship_id,funding_award_id,payment_id,refund_id,campaign_recipient_id,campaign_delivery_id) = 1),
+  CONSTRAINT "metric_observation_sources_observation_id_fkey" FOREIGN KEY ("observation_id") REFERENCES "metric_observations" ("id"),
+  CONSTRAINT "metric_observation_sources_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "metric_observation_sources_session_attendance_id_fkey" FOREIGN KEY ("session_attendance_id") REFERENCES "session_attendance" ("id"),
+  CONSTRAINT "metric_observation_sources_outcome_id_fkey" FOREIGN KEY ("outcome_id") REFERENCES "class_outcomes" ("id"),
+  CONSTRAINT "metric_observation_sources_survey_response_id_fkey" FOREIGN KEY ("survey_response_id") REFERENCES "survey_responses" ("id"),
+  CONSTRAINT "metric_observation_sources_funding_disbursement_id_fkey" FOREIGN KEY ("funding_disbursement_id") REFERENCES "funding_disbursements" ("id"),
+  CONSTRAINT "metric_observation_sources_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "metric_observation_sources_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id"),
+  CONSTRAINT "metric_observation_sources_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "metric_observation_sources_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "metric_observation_sources_verified_learning_time_id_fkey" FOREIGN KEY ("verified_learning_time_id") REFERENCES "verified_learning_time" ("id"),
+  CONSTRAINT "metric_observation_sources_assessment_result_id_fkey" FOREIGN KEY ("assessment_result_id") REFERENCES "assessment_results" ("id"),
+  CONSTRAINT "metric_observation_sources_credit_award_id_fkey" FOREIGN KEY ("credit_award_id") REFERENCES "credit_awards" ("id"),
+  CONSTRAINT "metric_observation_sources_official_grade_id_fkey" FOREIGN KEY ("official_grade_id") REFERENCES "official_academic_grades" ("id"),
+  CONSTRAINT "metric_observation_sources_class_session_id_fkey" FOREIGN KEY ("class_session_id") REFERENCES "class_sessions" ("id"),
+  CONSTRAINT "metric_observation_sources_launch_workflow_id_fkey" FOREIGN KEY ("launch_workflow_id") REFERENCES "launch_workflows" ("id"),
+  CONSTRAINT "metric_observation_sources_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id"),
+  CONSTRAINT "metric_observation_sources_funding_award_id_fkey" FOREIGN KEY ("funding_award_id") REFERENCES "funding_awards" ("id"),
+  CONSTRAINT "metric_observation_sources_payment_id_fkey" FOREIGN KEY ("payment_id") REFERENCES "payments" ("id"),
+  CONSTRAINT "metric_observation_sources_refund_id_fkey" FOREIGN KEY ("refund_id") REFERENCES "refunds" ("id"),
+  CONSTRAINT "metric_observation_sources_campaign_recipient_id_fkey" FOREIGN KEY ("campaign_recipient_id") REFERENCES "campaign_recipients" ("id"),
+  CONSTRAINT "metric_observation_sources_campaign_delivery_id_fkey" FOREIGN KEY ("campaign_delivery_id") REFERENCES "campaign_deliveries" ("id")
+);
+COMMENT ON TABLE "metric_observation_sources" IS 'Pinned fact lineage for governed metric observations';
+
+CREATE TABLE "metric_source_attributions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "source_id" uuid NOT NULL,
+  "participation_attribution_id" uuid,
+  "outcome_attribution_id" uuid,
+  CONSTRAINT "metric_source_attributions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "metric_source_attributions_source_id_participation_a_769d38c8a5" UNIQUE ("source_id", "participation_attribution_id"),
+  CONSTRAINT "metric_source_attributions_source_id_outcome_attribution_id_key" UNIQUE ("source_id", "outcome_attribution_id"),
+  CONSTRAINT "metric_source_attributions_one_path" CHECK (num_nonnulls(participation_attribution_id,outcome_attribution_id) = 1),
+  CONSTRAINT "metric_source_attributions_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "metric_observation_sources" ("id"),
+  CONSTRAINT "metric_source_attributions_participation_attribution_id_fkey" FOREIGN KEY ("participation_attribution_id") REFERENCES "participation_attributions" ("id"),
+  CONSTRAINT "metric_source_attributions_outcome_attribution_id_fkey" FOREIGN KEY ("outcome_attribution_id") REFERENCES "outcome_attributions" ("id")
+);
+COMMENT ON TABLE "metric_source_attributions" IS 'Exact rule-backed attribution paths for an observation source';
+
+CREATE TABLE "virtual_meetings" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "owner_id" uuid NOT NULL,
+  "resource_id" uuid NOT NULL,
+  "state" text NOT NULL,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "virtual_meetings_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "virtual_meetings_resource_id_key" UNIQUE ("resource_id"),
+  CONSTRAINT "virtual_meetings_id_resource_id_key" UNIQUE ("id", "resource_id"),
+  CONSTRAINT "virtual_meetings_resource_owner" FOREIGN KEY ("resource_id", "owner_id") REFERENCES "external_resources" ("id", "owner_id"),
+  CONSTRAINT "virtual_meetings_state_check" CHECK (state IN ('active','retired')),
+  CONSTRAINT "virtual_meetings_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "virtual_meetings_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "virtual_meetings" IS 'Reusable virtual meeting identity distinct from any local calendar event';
+
+CREATE TABLE "event_virtual_meetings" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "event_id" uuid NOT NULL,
+  "meeting_id" uuid NOT NULL,
+  "resource_id" uuid NOT NULL,
+  "resource_version_id" uuid NOT NULL,
+  "consumer_id" uuid NOT NULL,
+  "grant_id" uuid,
+  "attached_by" uuid NOT NULL,
+  "attached_at" timestamptz NOT NULL,
+  "detached_at" timestamptz,
+  CONSTRAINT "event_virtual_meetings_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "event_virtual_meetings_meeting_resource" FOREIGN KEY ("meeting_id", "resource_id") REFERENCES "virtual_meetings" ("id", "resource_id"),
+  CONSTRAINT "event_virtual_meetings_version_resource" FOREIGN KEY ("resource_id", "resource_version_id") REFERENCES "external_resource_versions" ("resource_id", "id"),
+  CONSTRAINT "event_virtual_meetings_grant_resource_consumer" FOREIGN KEY ("grant_id", "resource_id", "consumer_id") REFERENCES "external_resource_grants" ("id", "resource_id", "grantee_id"),
+  CONSTRAINT "event_virtual_meetings_detachment_order" CHECK (detached_at IS NULL OR detached_at >= attached_at),
+  CONSTRAINT "event_virtual_meetings_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "calendar_events" ("id"),
+  CONSTRAINT "event_virtual_meetings_consumer_id_fkey" FOREIGN KEY ("consumer_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "event_virtual_meetings_attached_by_fkey" FOREIGN KEY ("attached_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "event_virtual_meetings" IS 'Version-pinned authorized virtual meeting association for a calendar event';
 
 CREATE TABLE "waitlist_entries" (
   "id" uuid NOT NULL,
@@ -7152,7 +7568,13 @@ CREATE UNIQUE INDEX "class_repeat_authorizations_one_open" ON "class_repeat_auth
 CREATE UNIQUE INDEX "competency_determinations_one_root" ON "competency_determinations" ("class_enrollment_id", "competency_version_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "competency_determinations_one_current" ON "competency_determinations" ("class_enrollment_id", "competency_version_id") WHERE (is_current);
 CREATE UNIQUE INDEX "course_attempts_one_active" ON "course_attempts" ("class_enrollment_id", "course_adoption_id") WHERE (state = 'started');
+CREATE UNIQUE INDEX "enrollment_lifecycle_class_revision" ON "enrollment_lifecycle_events" ("class_enrollment_id", "revision") WHERE (class_enrollment_id IS NOT NULL);
+CREATE UNIQUE INDEX "enrollment_lifecycle_program_revision" ON "enrollment_lifecycle_events" ("enrollment_id", "revision") WHERE (class_enrollment_id IS NULL);
+CREATE UNIQUE INDEX "institution_lifecycle_operation_revision" ON "institution_lifecycle_events" ("operation_id", "revision") WHERE (operation_id IS NOT NULL);
+CREATE UNIQUE INDEX "institution_lifecycle_organization_revision" ON "institution_lifecycle_events" ("organization_id", "revision") WHERE (organization_id IS NOT NULL);
+CREATE UNIQUE INDEX "institution_lifecycle_site_revision" ON "institution_lifecycle_events" ("site_id", "revision") WHERE (site_id IS NOT NULL);
 CREATE UNIQUE INDEX "learning_correction_one_open" ON "learning_outcome_correction_requests" ("expected_outcome_id") WHERE (state IN ('submitted', 'approved'));
+CREATE UNIQUE INDEX "ws09a_one_union_aware_capture_root" ON "metric_observations" ("capture_owner_id", "scope_id", "metric_version_id", "period_start", "period_end", "capture_currency", "capture_filters", "capture_grant_ids") NULLS NOT DISTINCT WHERE (capture_contract='ws09a-v1' AND supersedes_id IS NULL);
 CREATE UNIQUE INDEX "official_academic_grades_one_root" ON "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "official_academic_grades_one_current" ON "official_academic_grades" ("student_record_id", "class_enrollment_id", "grade_checkpoint_id") WHERE (is_current);
 CREATE UNIQUE INDEX "relationships_live_key" ON "relationships" ("source_id", "target_id", "type_id") WHERE (state IN ('proposed','accepted'));
@@ -7172,6 +7594,9 @@ CREATE UNIQUE INDEX "supervision_staff_one_open_backup" ON "supervision_staff" (
 CREATE UNIQUE INDEX "fundable_costs_service_once" ON "fundable_costs" ("service_engagement_id") WHERE (service_engagement_id IS NOT NULL);
 CREATE UNIQUE INDEX "fundable_costs_milestone_once" ON "fundable_costs" ("milestone_id") WHERE (milestone_id IS NOT NULL);
 CREATE UNIQUE INDEX "funding_cost_reservations_one_approval" ON "funding_cost_reservations" ("claim_line_id") WHERE (kind = 'approve' AND claim_line_id IS NOT NULL);
+CREATE UNIQUE INDEX "instruction_location_connection" ON "instruction_location_evidence" ("connection_id") WHERE (connection_id IS NOT NULL);
+CREATE UNIQUE INDEX "instruction_location_facilitator" ON "instruction_location_evidence" ("run_id", "block_id") WHERE (duty_event_id IS NOT NULL);
+CREATE UNIQUE INDEX "instruction_location_room_event" ON "instruction_location_evidence" ("physical_presence_id", "evidence_kind") WHERE (physical_presence_id IS NOT NULL);
 CREATE UNIQUE INDEX "qualification_decisions_one_root" ON "qualification_decisions" ("application_id") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "qualification_decisions_one_current" ON "qualification_decisions" ("application_id") WHERE (is_current);
 CREATE UNIQUE INDEX "assessment_attempts_one_started" ON "assessment_attempts" ("administration_id", "class_enrollment_id") WHERE (state = 'started');
@@ -7180,6 +7605,7 @@ CREATE UNIQUE INDEX "official_assessment_adoptions_head" ON "official_assessment
 CREATE UNIQUE INDEX "verified_learning_time_one_root" ON "verified_learning_time" ("enrollment_id", "source_key") WHERE (supersedes_id IS NULL);
 CREATE UNIQUE INDEX "verified_learning_time_one_current" ON "verified_learning_time" ("enrollment_id", "source_key") WHERE (is_current);
 CREATE UNIQUE INDEX "verified_learning_time_attendance_once" ON "verified_learning_time" ("attendance_id") WHERE (is_current AND decision = 'verified' AND attendance_id IS NOT NULL);
+CREATE UNIQUE INDEX "event_virtual_meetings_one_current" ON "event_virtual_meetings" ("event_id") WHERE (detached_at IS NULL);
 CREATE UNIQUE INDEX "waitlist_entries_one_live" ON "waitlist_entries" ("window_id", "person_id") WHERE (state IN ('waiting','offered'));
 CREATE UNIQUE INDEX "seat_reservations_one_held" ON "seat_reservations" ("waitlist_id") WHERE (state = 'held');
 CREATE UNIQUE INDEX "website_publications_one_active" ON "website_publications" ("website_id") WHERE (withdrawn_at IS NULL);
@@ -7511,6 +7937,12 @@ CREATE INDEX "ix_prospects_owner_id" ON "prospects" ("owner_id");
 CREATE INDEX "ix_prospects_person_id" ON "prospects" ("person_id");
 CREATE INDEX "ix_campaign_list_members_list_id" ON "campaign_list_members" ("list_id");
 CREATE INDEX "ix_campaign_list_members_prospect_id" ON "campaign_list_members" ("prospect_id");
+CREATE INDEX "ix_provider_connections_owner_id" ON "provider_connections" ("owner_id");
+CREATE INDEX "ix_external_resources_owner_id" ON "external_resources" ("owner_id");
+CREATE INDEX "ix_external_resources_connection_id" ON "external_resources" ("connection_id");
+CREATE INDEX "ix_external_resource_grants_resource_id" ON "external_resource_grants" ("resource_id");
+CREATE INDEX "ix_external_resource_grants_grantee_id" ON "external_resource_grants" ("grantee_id");
+CREATE INDEX "ix_external_resource_versions_resolved_by" ON "external_resource_versions" ("resolved_by");
 CREATE INDEX "ix_purchase_orders_buyer_person_id" ON "purchase_orders" ("buyer_person_id");
 CREATE INDEX "ix_purchase_orders_buyer_organization_id" ON "purchase_orders" ("buyer_organization_id");
 CREATE INDEX "ix_purchase_orders_seller_organization_id" ON "purchase_orders" ("seller_organization_id");
@@ -7521,6 +7953,7 @@ CREATE INDEX "ix_purchase_order_lines_price_id" ON "purchase_order_lines" ("pric
 CREATE INDEX "ix_purchase_order_lines_currency" ON "purchase_order_lines" ("currency");
 CREATE INDEX "ix_purchase_order_lines_beneficiary_person_id" ON "purchase_order_lines" ("beneficiary_person_id");
 CREATE INDEX "ix_purchase_order_lines_beneficiary_organization_id" ON "purchase_order_lines" ("beneficiary_organization_id");
+CREATE INDEX "ix_purchase_order_lines_requested_deployment_id" ON "purchase_order_lines" ("requested_deployment_id");
 CREATE INDEX "ix_qualification_definitions_owner_id" ON "qualification_definitions" ("owner_id");
 CREATE INDEX "ix_refunds_payment_id" ON "refunds" ("payment_id");
 CREATE INDEX "ix_financial_receipts_payment_id" ON "financial_receipts" ("payment_id");
@@ -7696,6 +8129,18 @@ CREATE INDEX "ix_course_attempts_course_adoption_id" ON "course_attempts" ("cour
 CREATE INDEX "ix_credential_outcome_evidence_issuance_id" ON "credential_outcome_evidence" ("issuance_id");
 CREATE INDEX "ix_credential_outcome_evidence_outcome_id" ON "credential_outcome_evidence" ("outcome_id");
 CREATE INDEX "ix_domain_events_scope_id" ON "domain_events" ("scope_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_enrollment_id" ON "enrollment_lifecycle_events" ("enrollment_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_class_enrollment_id" ON "enrollment_lifecycle_events" ("class_enrollment_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_person_id" ON "enrollment_lifecycle_events" ("person_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_deployment_id" ON "enrollment_lifecycle_events" ("deployment_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_operation_id" ON "enrollment_lifecycle_events" ("operation_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_owner_id" ON "enrollment_lifecycle_events" ("owner_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_class_id" ON "enrollment_lifecycle_events" ("class_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_previous_enrollment_id" ON "enrollment_lifecycle_events" ("previous_enrollment_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_previous_class_enrollment_id" ON "enrollment_lifecycle_events" ("previous_class_enrollment_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_admission_offer_id" ON "enrollment_lifecycle_events" ("admission_offer_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_consent_id" ON "enrollment_lifecycle_events" ("consent_id");
+CREATE INDEX "ix_enrollment_lifecycle_events_actor_context_id" ON "enrollment_lifecycle_events" ("actor_context_id");
 CREATE INDEX "ix_equipment_assignments_equipment_id" ON "equipment_assignments" ("equipment_id");
 CREATE INDEX "ix_equipment_assignments_site_id" ON "equipment_assignments" ("site_id");
 CREATE INDEX "ix_equipment_assignments_person_id" ON "equipment_assignments" ("person_id");
@@ -7717,6 +8162,11 @@ CREATE INDEX "ix_funding_claim_evidence_claim_id" ON "funding_claim_evidence" ("
 CREATE INDEX "ix_funding_claim_evidence_enrollment_id" ON "funding_claim_evidence" ("enrollment_id");
 CREATE INDEX "ix_funding_claim_evidence_document_version_id" ON "funding_claim_evidence" ("document_version_id");
 CREATE INDEX "ix_funding_claim_evidence_outcome_id" ON "funding_claim_evidence" ("outcome_id");
+CREATE INDEX "ix_institution_lifecycle_events_organization_id" ON "institution_lifecycle_events" ("organization_id");
+CREATE INDEX "ix_institution_lifecycle_events_operation_id" ON "institution_lifecycle_events" ("operation_id");
+CREATE INDEX "ix_institution_lifecycle_events_site_id" ON "institution_lifecycle_events" ("site_id");
+CREATE INDEX "ix_institution_lifecycle_events_owner_id" ON "institution_lifecycle_events" ("owner_id");
+CREATE INDEX "ix_institution_lifecycle_events_actor_context_id" ON "institution_lifecycle_events" ("actor_context_id");
 CREATE INDEX "ix_launch_workflows_operation_id" ON "launch_workflows" ("operation_id");
 CREATE INDEX "ix_launch_workflows_site_id" ON "launch_workflows" ("site_id");
 CREATE INDEX "ix_launch_workflows_owner_id" ON "launch_workflows" ("owner_id");
@@ -7790,6 +8240,13 @@ CREATE INDEX "ix_participation_attributions_rule_id" ON "participation_attributi
 CREATE INDEX "ix_participation_attributions_relationship_id" ON "participation_attributions" ("relationship_id");
 CREATE INDEX "ix_relationship_agreements_relationship_id" ON "relationship_agreements" ("relationship_id");
 CREATE INDEX "ix_relationship_agreements_accepted_by" ON "relationship_agreements" ("accepted_by");
+CREATE INDEX "ix_relationship_lifecycle_events_relationship_id" ON "relationship_lifecycle_events" ("relationship_id");
+CREATE INDEX "ix_relationship_lifecycle_events_source_id" ON "relationship_lifecycle_events" ("source_id");
+CREATE INDEX "ix_relationship_lifecycle_events_target_id" ON "relationship_lifecycle_events" ("target_id");
+CREATE INDEX "ix_relationship_lifecycle_events_type_id" ON "relationship_lifecycle_events" ("type_id");
+CREATE INDEX "ix_relationship_lifecycle_events_proposed_by" ON "relationship_lifecycle_events" ("proposed_by");
+CREATE INDEX "ix_relationship_lifecycle_events_accepted_by" ON "relationship_lifecycle_events" ("accepted_by");
+CREATE INDEX "ix_relationship_lifecycle_events_actor_context_id" ON "relationship_lifecycle_events" ("actor_context_id");
 CREATE INDEX "ix_reporting_grants_relationship_id" ON "reporting_grants" ("relationship_id");
 CREATE INDEX "ix_reporting_grants_grantee_id" ON "reporting_grants" ("grantee_id");
 CREATE INDEX "ix_reporting_grants_scope_id" ON "reporting_grants" ("scope_id");
@@ -7951,6 +8408,21 @@ CREATE INDEX "ix_professional_service_earnings_payable_id" ON "professional_serv
 CREATE INDEX "ix_supervision_duty_events_block_id" ON "supervision_duty_events" ("block_id");
 CREATE INDEX "ix_supervision_duty_events_person_id" ON "supervision_duty_events" ("person_id");
 CREATE INDEX "ix_supervision_duty_events_recorded_by" ON "supervision_duty_events" ("recorded_by");
+CREATE INDEX "ix_instruction_location_evidence_physical_presence_id" ON "instruction_location_evidence" ("physical_presence_id");
+CREATE INDEX "ix_instruction_location_evidence_connection_id" ON "instruction_location_evidence" ("connection_id");
+CREATE INDEX "ix_instruction_location_evidence_run_id" ON "instruction_location_evidence" ("run_id");
+CREATE INDEX "ix_instruction_location_evidence_duty_event_id" ON "instruction_location_evidence" ("duty_event_id");
+CREATE INDEX "ix_instruction_location_evidence_participant_id" ON "instruction_location_evidence" ("participant_id");
+CREATE INDEX "ix_instruction_location_evidence_enrollment_id" ON "instruction_location_evidence" ("enrollment_id");
+CREATE INDEX "ix_instruction_location_evidence_person_id" ON "instruction_location_evidence" ("person_id");
+CREATE INDEX "ix_instruction_location_evidence_operation_id" ON "instruction_location_evidence" ("operation_id");
+CREATE INDEX "ix_instruction_location_evidence_operator_id" ON "instruction_location_evidence" ("operator_id");
+CREATE INDEX "ix_instruction_location_evidence_site_id" ON "instruction_location_evidence" ("site_id");
+CREATE INDEX "ix_instruction_location_evidence_site_owner_id" ON "instruction_location_evidence" ("site_owner_id");
+CREATE INDEX "ix_instruction_location_evidence_space_id" ON "instruction_location_evidence" ("space_id");
+CREATE INDEX "ix_instruction_location_evidence_block_id" ON "instruction_location_evidence" ("block_id");
+CREATE INDEX "ix_instruction_location_evidence_registered_device_id" ON "instruction_location_evidence" ("registered_device_id");
+CREATE INDEX "ix_instruction_location_evidence_device_policy_id" ON "instruction_location_evidence" ("device_policy_id");
 CREATE INDEX "ix_supervision_duty_eligibility_pins_duty_event_id" ON "supervision_duty_eligibility_pins" ("duty_event_id");
 CREATE INDEX "ix_supervision_duty_eligibility_pins_decision_id" ON "supervision_duty_eligibility_pins" ("decision_id");
 CREATE INDEX "ix_supervision_duty_eligibility_pins_staff_assignment_id" ON "supervision_duty_eligibility_pins" ("staff_assignment_id");
@@ -7982,13 +8454,6 @@ CREATE INDEX "ix_survey_branch_rules_source_question_id" ON "survey_branch_rules
 CREATE INDEX "ix_survey_branch_rules_target_question_id" ON "survey_branch_rules" ("target_question_id");
 CREATE INDEX "ix_survey_responses_campaign_id" ON "survey_responses" ("campaign_id");
 CREATE INDEX "ix_survey_responses_person_id" ON "survey_responses" ("person_id");
-CREATE INDEX "ix_metric_observation_sources_observation_id" ON "metric_observation_sources" ("observation_id");
-CREATE INDEX "ix_metric_observation_sources_enrollment_id" ON "metric_observation_sources" ("enrollment_id");
-CREATE INDEX "ix_metric_observation_sources_session_attendance_id" ON "metric_observation_sources" ("session_attendance_id");
-CREATE INDEX "ix_metric_observation_sources_outcome_id" ON "metric_observation_sources" ("outcome_id");
-CREATE INDEX "ix_metric_observation_sources_survey_response_id" ON "metric_observation_sources" ("survey_response_id");
-CREATE INDEX "ix_metric_observation_sources_funding_disbursement_id" ON "metric_observation_sources" ("funding_disbursement_id");
-CREATE INDEX "ix_metric_source_attributions_source_id" ON "metric_source_attributions" ("source_id");
 CREATE INDEX "ix_qualification_applications_version_id" ON "qualification_applications" ("version_id");
 CREATE INDEX "ix_qualification_applications_subject_id" ON "qualification_applications" ("subject_id");
 CREATE INDEX "ix_qualification_applications_applicant_id" ON "qualification_applications" ("applicant_id");
@@ -8019,6 +8484,10 @@ CREATE INDEX "ix_survey_trigger_rules_campaign_id" ON "survey_trigger_rules" ("c
 CREATE INDEX "ix_tags_owner_id" ON "tags" ("owner_id");
 CREATE INDEX "ix_entity_tags_entity_id" ON "entity_tags" ("entity_id");
 CREATE INDEX "ix_entity_tags_tag_id" ON "entity_tags" ("tag_id");
+CREATE INDEX "ix_tag_assignment_events_entity_id" ON "tag_assignment_events" ("entity_id");
+CREATE INDEX "ix_tag_assignment_events_tag_id" ON "tag_assignment_events" ("tag_id");
+CREATE INDEX "ix_tag_assignment_events_owner_id" ON "tag_assignment_events" ("owner_id");
+CREATE INDEX "ix_tag_assignment_events_actor_context_id" ON "tag_assignment_events" ("actor_context_id");
 CREATE INDEX "ix_track_adoptions_track_version_id" ON "track_adoptions" ("track_version_id");
 CREATE INDEX "ix_track_adoptions_course_adoption_id" ON "track_adoptions" ("course_adoption_id");
 CREATE INDEX "ix_track_adoptions_approved_by" ON "track_adoptions" ("approved_by");
@@ -8064,6 +8533,33 @@ CREATE INDEX "ix_class_outcome_evidence_attendance_id" ON "class_outcome_evidenc
 CREATE INDEX "ix_class_outcome_evidence_competency_determination_id" ON "class_outcome_evidence" ("competency_determination_id");
 CREATE INDEX "ix_class_outcome_evidence_activity_completion_id" ON "class_outcome_evidence" ("activity_completion_id");
 CREATE INDEX "ix_credential_time_pins_verified_time_id" ON "credential_time_pins" ("verified_time_id");
+CREATE INDEX "ix_metric_observation_sources_observation_id" ON "metric_observation_sources" ("observation_id");
+CREATE INDEX "ix_metric_observation_sources_enrollment_id" ON "metric_observation_sources" ("enrollment_id");
+CREATE INDEX "ix_metric_observation_sources_session_attendance_id" ON "metric_observation_sources" ("session_attendance_id");
+CREATE INDEX "ix_metric_observation_sources_outcome_id" ON "metric_observation_sources" ("outcome_id");
+CREATE INDEX "ix_metric_observation_sources_survey_response_id" ON "metric_observation_sources" ("survey_response_id");
+CREATE INDEX "ix_metric_observation_sources_funding_disbursement_id" ON "metric_observation_sources" ("funding_disbursement_id");
+CREATE INDEX "ix_metric_observation_sources_organization_id" ON "metric_observation_sources" ("organization_id");
+CREATE INDEX "ix_metric_observation_sources_site_id" ON "metric_observation_sources" ("site_id");
+CREATE INDEX "ix_metric_observation_sources_operation_id" ON "metric_observation_sources" ("operation_id");
+CREATE INDEX "ix_metric_observation_sources_class_enrollment_id" ON "metric_observation_sources" ("class_enrollment_id");
+CREATE INDEX "ix_metric_observation_sources_verified_learning_time_id" ON "metric_observation_sources" ("verified_learning_time_id");
+CREATE INDEX "ix_metric_observation_sources_assessment_result_id" ON "metric_observation_sources" ("assessment_result_id");
+CREATE INDEX "ix_metric_observation_sources_credit_award_id" ON "metric_observation_sources" ("credit_award_id");
+CREATE INDEX "ix_metric_observation_sources_official_grade_id" ON "metric_observation_sources" ("official_grade_id");
+CREATE INDEX "ix_metric_observation_sources_class_session_id" ON "metric_observation_sources" ("class_session_id");
+CREATE INDEX "ix_metric_observation_sources_launch_workflow_id" ON "metric_observation_sources" ("launch_workflow_id");
+CREATE INDEX "ix_metric_observation_sources_relationship_id" ON "metric_observation_sources" ("relationship_id");
+CREATE INDEX "ix_metric_observation_sources_funding_award_id" ON "metric_observation_sources" ("funding_award_id");
+CREATE INDEX "ix_metric_observation_sources_payment_id" ON "metric_observation_sources" ("payment_id");
+CREATE INDEX "ix_metric_observation_sources_refund_id" ON "metric_observation_sources" ("refund_id");
+CREATE INDEX "ix_metric_observation_sources_campaign_recipient_id" ON "metric_observation_sources" ("campaign_recipient_id");
+CREATE INDEX "ix_metric_observation_sources_campaign_delivery_id" ON "metric_observation_sources" ("campaign_delivery_id");
+CREATE INDEX "ix_metric_source_attributions_source_id" ON "metric_source_attributions" ("source_id");
+CREATE INDEX "ix_virtual_meetings_owner_id" ON "virtual_meetings" ("owner_id");
+CREATE INDEX "ix_event_virtual_meetings_meeting_id" ON "event_virtual_meetings" ("meeting_id");
+CREATE INDEX "ix_event_virtual_meetings_resource_version_id" ON "event_virtual_meetings" ("resource_version_id");
+CREATE INDEX "ix_event_virtual_meetings_consumer_id" ON "event_virtual_meetings" ("consumer_id");
 CREATE INDEX "ix_waitlist_entries_window_id" ON "waitlist_entries" ("window_id");
 CREATE INDEX "ix_waitlist_entries_person_id" ON "waitlist_entries" ("person_id");
 CREATE INDEX "ix_seat_reservations_waitlist_id" ON "seat_reservations" ("waitlist_id");
@@ -29925,5 +30421,4292 @@ END $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.record_campaign_delivery_receipt(uuid,text,text,text,timestamptz,text) FROM PUBLIC,becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.record_campaign_delivery_receipt(uuid,text,text,text,timestamptz,text) TO becomuna_communications_worker;
+
+-- forward/0032-external-resources-meetings.sql
+-- Canonical external resources and virtual meeting associations.
+-- Access envelopes are opaque and never returned through metadata commands.
+CREATE TABLE IF NOT EXISTS "provider_connections" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "owner_id" uuid NOT NULL,
+  "provider" text NOT NULL,
+  "account_key" text NOT NULL,
+  "credential_reference" text NOT NULL,
+  "state" text NOT NULL,
+  "scopes" jsonb NOT NULL,
+  "authorized_by" uuid NOT NULL,
+  "authorized_at" timestamptz NOT NULL,
+  "revoked_at" timestamptz,
+  CONSTRAINT "provider_connections_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "provider_connections_owner_id_provider_account_key_key" UNIQUE ("owner_id", "provider", "account_key"),
+  CONSTRAINT "provider_connections_id_owner_id_provider_key" UNIQUE ("id", "owner_id", "provider"),
+  CONSTRAINT "provider_connections_provider_check" CHECK (provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','native')),
+  CONSTRAINT "provider_connections_account_check" CHECK (length(account_key) BETWEEN 1 AND 250),
+  CONSTRAINT "provider_connections_credential_check" CHECK (length(credential_reference) BETWEEN 1 AND 250),
+  CONSTRAINT "provider_connections_state_check" CHECK (state IN ('active','revoked')),
+  CONSTRAINT "provider_connections_revocation_check" CHECK ((state='revoked') = (revoked_at IS NOT NULL)),
+  CONSTRAINT "provider_connections_scopes_check" CHECK (jsonb_typeof(scopes)='array'),
+  CONSTRAINT "provider_connections_revoked_order" CHECK (revoked_at IS NULL OR revoked_at >= authorized_at),
+  CONSTRAINT "provider_connections_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "provider_connections_authorized_by_fkey" FOREIGN KEY ("authorized_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "provider_connections" IS 'Organization-owned provider account connection without stored credentials';
+
+CREATE TABLE IF NOT EXISTS "external_resources" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "owner_id" uuid NOT NULL,
+  "provider" text NOT NULL,
+  "resource_kind" text NOT NULL,
+  "external_key" text NOT NULL,
+  "connection_id" uuid,
+  "created_by" uuid NOT NULL,
+  "state" text NOT NULL,
+  CONSTRAINT "external_resources_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "external_resources_owner_id_provider_resource_kind_e_a7e89da800" UNIQUE ("owner_id", "provider", "resource_kind", "external_key"),
+  CONSTRAINT "external_resources_id_owner_id_key" UNIQUE ("id", "owner_id"),
+  CONSTRAINT "external_resources_connection_owner_provider" FOREIGN KEY ("connection_id", "owner_id", "provider") REFERENCES "provider_connections" ("id", "owner_id", "provider"),
+  CONSTRAINT "external_resources_provider_check" CHECK (provider IN ('zoom','teams','google_meet','youtube','vimeo','loom','google_drive','microsoft_files','web','native')),
+  CONSTRAINT "external_resources_kind_check" CHECK (resource_kind IN ('meeting','recording','video','playlist','document','file','website')),
+  CONSTRAINT "external_resources_external_key_check" CHECK (length(external_key) BETWEEN 1 AND 512),
+  CONSTRAINT "external_resources_state_check" CHECK (state IN ('active','retired')),
+  CONSTRAINT "external_resources_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "external_resources_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "external_resources" IS 'Stable organization-owned external resource identity';
+
+CREATE TABLE IF NOT EXISTS "external_resource_grants" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "resource_id" uuid NOT NULL,
+  "grantee_id" uuid NOT NULL,
+  "purpose" text NOT NULL,
+  "valid_from" timestamptz NOT NULL,
+  "valid_to" timestamptz,
+  "granted_by" uuid NOT NULL,
+  "revoked_at" timestamptz,
+  "revoked_by" uuid,
+  CONSTRAINT "external_resource_grants_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "external_resource_grants_id_resource_id_grantee_id_key" UNIQUE ("id", "resource_id", "grantee_id"),
+  CONSTRAINT "external_resource_grants_purpose_check" CHECK (purpose IN ('instruction','meeting','website','distribution')),
+  CONSTRAINT "external_resource_grants_interval_check" CHECK (valid_to IS NULL OR valid_to > valid_from),
+  CONSTRAINT "external_resource_grants_revocation_check" CHECK ((revoked_at IS NULL) = (revoked_by IS NULL)),
+  CONSTRAINT "external_resource_grants_revoked_order" CHECK (revoked_at IS NULL OR revoked_at >= valid_from),
+  CONSTRAINT "external_resource_grants_resource_id_fkey" FOREIGN KEY ("resource_id") REFERENCES "external_resources" ("id"),
+  CONSTRAINT "external_resource_grants_grantee_id_fkey" FOREIGN KEY ("grantee_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "external_resource_grants_granted_by_fkey" FOREIGN KEY ("granted_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "external_resource_grants_revoked_by_fkey" FOREIGN KEY ("revoked_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "external_resource_grants" IS 'Purpose-specific authorization to use an external resource across organizations';
+
+CREATE TABLE IF NOT EXISTS "external_resource_versions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "resource_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "canonical_url" text NOT NULL,
+  "access_envelope" text,
+  "resolution_state" text NOT NULL,
+  "access_kind" text NOT NULL,
+  "title" text,
+  "description" text,
+  "duration_seconds" integer,
+  "scheduled_start" timestamptz,
+  "scheduled_end" timestamptz,
+  "resolved_by" uuid NOT NULL,
+  "resolved_at" timestamptz NOT NULL,
+  CONSTRAINT "external_resource_versions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "external_resource_versions_resource_id_revision_key" UNIQUE ("resource_id", "revision"),
+  CONSTRAINT "external_resource_versions_resource_id_id_key" UNIQUE ("resource_id", "id"),
+  CONSTRAINT "external_resource_versions_revision_check" CHECK (revision > 0),
+  CONSTRAINT "external_resource_versions_url_check" CHECK (length(canonical_url) BETWEEN 1 AND 4096 AND canonical_url LIKE 'https://%'),
+  CONSTRAINT "external_resource_versions_envelope_check" CHECK (access_envelope IS NULL OR (length(access_envelope) BETWEEN 32 AND 12000 AND access_envelope LIKE 'v1.%')),
+  CONSTRAINT "external_resource_versions_resolution_check" CHECK (resolution_state IN ('recognized','resolved','restricted','unclassified','unavailable')),
+  CONSTRAINT "external_resource_versions_access_check" CHECK (access_kind IN ('unknown','public','authenticated','restricted')),
+  CONSTRAINT "external_resource_versions_duration_check" CHECK (duration_seconds IS NULL OR duration_seconds >= 0),
+  CONSTRAINT "external_resource_versions_schedule_check" CHECK (scheduled_end IS NULL OR (scheduled_start IS NOT NULL AND scheduled_end > scheduled_start)),
+  CONSTRAINT "external_resource_versions_title_check" CHECK (title IS NULL OR length(title) <= 300),
+  CONSTRAINT "external_resource_versions_description_check" CHECK (description IS NULL OR length(description) <= 4000),
+  CONSTRAINT "external_resource_versions_resource_id_fkey" FOREIGN KEY ("resource_id") REFERENCES "external_resources" ("id"),
+  CONSTRAINT "external_resource_versions_resolved_by_fkey" FOREIGN KEY ("resolved_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "external_resource_versions" IS 'Immutable resource resolution and separately protected access material';
+
+CREATE TABLE IF NOT EXISTS "virtual_meetings" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "owner_id" uuid NOT NULL,
+  "resource_id" uuid NOT NULL,
+  "state" text NOT NULL,
+  "created_by" uuid NOT NULL,
+  CONSTRAINT "virtual_meetings_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "virtual_meetings_resource_id_key" UNIQUE ("resource_id"),
+  CONSTRAINT "virtual_meetings_id_resource_id_key" UNIQUE ("id", "resource_id"),
+  CONSTRAINT "virtual_meetings_resource_owner" FOREIGN KEY ("resource_id", "owner_id") REFERENCES "external_resources" ("id", "owner_id"),
+  CONSTRAINT "virtual_meetings_state_check" CHECK (state IN ('active','retired')),
+  CONSTRAINT "virtual_meetings_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "virtual_meetings_created_by_fkey" FOREIGN KEY ("created_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "virtual_meetings" IS 'Reusable virtual meeting identity distinct from any local calendar event';
+
+CREATE TABLE IF NOT EXISTS "event_virtual_meetings" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "event_id" uuid NOT NULL,
+  "meeting_id" uuid NOT NULL,
+  "resource_id" uuid NOT NULL,
+  "resource_version_id" uuid NOT NULL,
+  "consumer_id" uuid NOT NULL,
+  "grant_id" uuid,
+  "attached_by" uuid NOT NULL,
+  "attached_at" timestamptz NOT NULL,
+  "detached_at" timestamptz,
+  CONSTRAINT "event_virtual_meetings_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "event_virtual_meetings_meeting_resource" FOREIGN KEY ("meeting_id", "resource_id") REFERENCES "virtual_meetings" ("id", "resource_id"),
+  CONSTRAINT "event_virtual_meetings_version_resource" FOREIGN KEY ("resource_id", "resource_version_id") REFERENCES "external_resource_versions" ("resource_id", "id"),
+  CONSTRAINT "event_virtual_meetings_grant_resource_consumer" FOREIGN KEY ("grant_id", "resource_id", "consumer_id") REFERENCES "external_resource_grants" ("id", "resource_id", "grantee_id"),
+  CONSTRAINT "event_virtual_meetings_detachment_order" CHECK (detached_at IS NULL OR detached_at >= attached_at),
+  CONSTRAINT "event_virtual_meetings_event_id_fkey" FOREIGN KEY ("event_id") REFERENCES "calendar_events" ("id"),
+  CONSTRAINT "event_virtual_meetings_consumer_id_fkey" FOREIGN KEY ("consumer_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "event_virtual_meetings_attached_by_fkey" FOREIGN KEY ("attached_by") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "event_virtual_meetings" IS 'Version-pinned authorized virtual meeting association for a calendar event';
+
+CREATE INDEX IF NOT EXISTS "ix_provider_connections_owner_id" ON "provider_connections" ("owner_id");
+CREATE INDEX IF NOT EXISTS "ix_external_resources_owner_id" ON "external_resources" ("owner_id");
+CREATE INDEX IF NOT EXISTS "ix_external_resources_connection_id" ON "external_resources" ("connection_id");
+CREATE INDEX IF NOT EXISTS "ix_external_resource_grants_resource_id" ON "external_resource_grants" ("resource_id");
+CREATE INDEX IF NOT EXISTS "ix_external_resource_grants_grantee_id" ON "external_resource_grants" ("grantee_id");
+CREATE INDEX IF NOT EXISTS "ix_external_resource_versions_resolved_by" ON "external_resource_versions" ("resolved_by");
+CREATE INDEX IF NOT EXISTS "ix_virtual_meetings_owner_id" ON "virtual_meetings" ("owner_id");
+CREATE UNIQUE INDEX IF NOT EXISTS "event_virtual_meetings_one_current" ON "event_virtual_meetings" ("event_id") WHERE (detached_at IS NULL);
+CREATE INDEX IF NOT EXISTS "ix_event_virtual_meetings_meeting_id" ON "event_virtual_meetings" ("meeting_id");
+CREATE INDEX IF NOT EXISTS "ix_event_virtual_meetings_resource_version_id" ON "event_virtual_meetings" ("resource_version_id");
+CREATE INDEX IF NOT EXISTS "ix_event_virtual_meetings_consumer_id" ON "event_virtual_meetings" ("consumer_id");
+
+REVOKE ALL ON TABLE public.provider_connections, public.external_resources, public.external_resource_grants, public.external_resource_versions, public.virtual_meetings, public.event_virtual_meetings FROM PUBLIC, becomuna_app;
+
+-- This first slice is deliberately owner-managed. Instructors and learners
+-- will receive event-specific permissions through the consuming domain.
+CREATE FUNCTION becomuna_auth.register_external_resource(
+  p_session uuid,p_digest text,p_owner uuid,p_resource uuid,p_version uuid,p_provider text,p_kind text,
+  p_key text,p_url text,p_access_envelope text,p_resolution text
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_existing public.external_resources%ROWTYPE;
+  v_version public.external_resource_versions%ROWTYPE;
+BEGIN
+  IF v_actor IS NULL OR NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='42501';
+  END IF;
+  IF p_resolution NOT IN ('recognized','unclassified') THEN
+    RAISE EXCEPTION 'Initial resolution is recognition only' USING ERRCODE='23514';
+  END IF;
+  PERFORM 1 FROM public.organizations WHERE id=p_owner AND status='active' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='42501'; END IF;
+  SELECT * INTO v_existing FROM public.external_resources WHERE id=p_resource;
+  IF FOUND THEN
+    IF v_existing.owner_id IS DISTINCT FROM p_owner OR v_existing.provider IS DISTINCT FROM p_provider
+      OR v_existing.resource_kind IS DISTINCT FROM p_kind OR v_existing.external_key IS DISTINCT FROM p_key
+      OR v_existing.created_by IS DISTINCT FROM v_actor THEN
+      RAISE EXCEPTION 'Resource replay conflict' USING ERRCODE='23505';
+    END IF;
+    SELECT * INTO v_version FROM public.external_resource_versions WHERE id=p_version AND resource_id=p_resource AND revision=1;
+    IF NOT FOUND OR v_version.canonical_url IS DISTINCT FROM p_url
+      OR v_version.access_envelope IS DISTINCT FROM p_access_envelope
+      OR v_version.resolution_state IS DISTINCT FROM p_resolution THEN
+      RAISE EXCEPTION 'Resource replay conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN p_resource;
+  END IF;
+  INSERT INTO public.external_resources(id,owner_id,provider,resource_kind,external_key,created_by,state)
+    VALUES(p_resource,p_owner,p_provider,p_kind,p_key,v_actor,'active');
+  INSERT INTO public.external_resource_versions(id,resource_id,revision,canonical_url,access_envelope,resolution_state,access_kind,resolved_by,resolved_at)
+    VALUES(p_version,p_resource,1,p_url,p_access_envelope,p_resolution,'unknown',v_actor,clock_timestamp());
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'resource.registered','external_resource',p_resource,clock_timestamp(),
+      jsonb_build_object('ownerId',p_owner,'versionId',p_version,'provider',p_provider,'kind',p_kind));
+  RETURN p_resource;
+END $$;
+
+CREATE FUNCTION becomuna_auth.read_external_resource(
+  p_session uuid,p_digest text,p_owner uuid,p_resource uuid
+) RETURNS TABLE(id uuid,provider text,resource_kind text,external_key text,version_id uuid,revision integer,canonical_url text,resolution_state text,access_kind text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT r.id,r.provider,r.resource_kind,r.external_key,v.id,v.revision,v.canonical_url,v.resolution_state,v.access_kind
+  FROM public.external_resources r JOIN public.external_resource_versions v ON v.resource_id=r.id
+  WHERE r.owner_id=p_owner AND r.id=p_resource
+  ORDER BY v.revision DESC LIMIT 1;
+END $$;
+
+CREATE FUNCTION becomuna_auth.register_virtual_meeting(
+  p_session uuid,p_digest text,p_owner uuid,p_resource uuid,p_meeting uuid
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest); v_row public.virtual_meetings%ROWTYPE;
+BEGIN
+  IF v_actor IS NULL OR NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501';
+  END IF;
+  PERFORM 1 FROM public.external_resources WHERE id=p_resource AND owner_id=p_owner
+    AND resource_kind='meeting' AND provider IN ('zoom','teams','google_meet','native') AND state='active' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  SELECT * INTO v_row FROM public.virtual_meetings WHERE id=p_meeting;
+  IF FOUND THEN
+    IF v_row.owner_id IS DISTINCT FROM p_owner OR v_row.resource_id IS DISTINCT FROM p_resource THEN
+      RAISE EXCEPTION 'Meeting replay conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN p_meeting;
+  END IF;
+  INSERT INTO public.virtual_meetings(id,owner_id,resource_id,state,created_by)
+    VALUES(p_meeting,p_owner,p_resource,'active',v_actor);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'meeting.registered','virtual_meeting',p_meeting,clock_timestamp(),jsonb_build_object('resourceId',p_resource));
+  RETURN p_meeting;
+END $$;
+
+CREATE FUNCTION becomuna_auth.attach_event_virtual_meeting(
+  p_session uuid,p_digest text,p_owner uuid,p_event uuid,p_meeting uuid,p_version uuid,p_association uuid,p_grant uuid DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_meeting public.virtual_meetings%ROWTYPE;
+  v_existing public.event_virtual_meetings%ROWTYPE;
+  v_now timestamptz := clock_timestamp();
+BEGIN
+  IF v_actor IS NULL OR NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Event unavailable' USING ERRCODE='42501';
+  END IF;
+  PERFORM 1 FROM public.calendar_events e JOIN public.calendars c ON c.id=e.calendar_id
+    JOIN public.operations o ON o.id=c.operation_id
+    WHERE e.id=p_event AND o.operator_id=p_owner AND o.status='active' AND e.state='scheduled' FOR UPDATE OF e;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Event unavailable' USING ERRCODE='42501'; END IF;
+  SELECT m.* INTO v_meeting FROM public.virtual_meetings m
+    JOIN public.external_resources r ON r.id=m.resource_id
+    JOIN public.external_resource_versions v ON v.resource_id=r.id
+    WHERE m.id=p_meeting AND m.state='active' AND r.state='active' AND v.id=p_version;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  IF v_meeting.owner_id=p_owner THEN
+    IF p_grant IS NOT NULL THEN RAISE EXCEPTION 'Owner association must not use a grant' USING ERRCODE='23514'; END IF;
+  ELSE
+    PERFORM 1 FROM public.external_resource_grants
+      WHERE id=p_grant AND resource_id=v_meeting.resource_id AND grantee_id=p_owner
+        AND purpose='meeting' AND valid_from<=v_now AND (valid_to IS NULL OR valid_to>v_now) AND revoked_at IS NULL;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Meeting unavailable' USING ERRCODE='42501'; END IF;
+  END IF;
+  SELECT * INTO v_existing FROM public.event_virtual_meetings WHERE id=p_association;
+  IF FOUND THEN
+    IF v_existing.event_id IS DISTINCT FROM p_event OR v_existing.meeting_id IS DISTINCT FROM p_meeting
+      OR v_existing.resource_version_id IS DISTINCT FROM p_version OR v_existing.consumer_id IS DISTINCT FROM p_owner
+      OR v_existing.grant_id IS DISTINCT FROM p_grant THEN
+      RAISE EXCEPTION 'Association replay conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN p_association;
+  END IF;
+  INSERT INTO public.event_virtual_meetings(id,event_id,meeting_id,resource_id,resource_version_id,consumer_id,grant_id,attached_by,attached_at)
+    VALUES(p_association,p_event,p_meeting,v_meeting.resource_id,p_version,p_owner,p_grant,v_actor,v_now);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'meeting.attached','calendar_event',p_event,v_now,
+      jsonb_build_object('meetingId',p_meeting,'associationId',p_association,'versionId',p_version));
+  RETURN p_association;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.register_external_resource(uuid,text,uuid,uuid,uuid,text,text,text,text,text,text),
+  becomuna_auth.read_external_resource(uuid,text,uuid,uuid),
+  becomuna_auth.register_virtual_meeting(uuid,text,uuid,uuid,uuid),
+  becomuna_auth.attach_event_virtual_meeting(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.register_external_resource(uuid,text,uuid,uuid,uuid,text,text,text,text,text,text),
+  becomuna_auth.read_external_resource(uuid,text,uuid,uuid),
+  becomuna_auth.register_virtual_meeting(uuid,text,uuid,uuid,uuid),
+  becomuna_auth.attach_event_virtual_meeting(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid)
+  TO becomuna_app;
+
+-- forward/0033-protected-resource-access.sql
+-- Protected access is version-bound. Reject preexisting envelopes without
+-- verified fingerprints; never fabricate replay evidence or discard secrets.
+ALTER TABLE public.external_resource_versions ADD COLUMN IF NOT EXISTS access_fingerprint text;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.external_resource_versions'::regclass
+      AND conname='external_resource_versions_fingerprint_check'
+  ) THEN
+    ALTER TABLE public.external_resource_versions
+      ADD CONSTRAINT external_resource_versions_fingerprint_check CHECK ((access_envelope IS NULL AND access_fingerprint IS NULL) OR (access_envelope IS NOT NULL AND access_fingerprint IS NOT NULL AND access_fingerprint ~ '^[0-9a-f]{64}$'));
+  END IF;
+END $$;
+
+DROP FUNCTION becomuna_auth.register_external_resource(uuid,text,uuid,uuid,uuid,text,text,text,text,text,text);
+CREATE FUNCTION becomuna_auth.register_external_resource(
+  p_session uuid,p_digest text,p_owner uuid,p_resource uuid,p_version uuid,p_provider text,p_kind text,
+  p_key text,p_url text,p_access_envelope text,p_resolution text,p_fingerprint text
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_existing public.external_resources%ROWTYPE;
+  v_version public.external_resource_versions%ROWTYPE;
+BEGIN
+  IF v_actor IS NULL OR NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='42501';
+  END IF;
+  IF p_resolution NOT IN ('recognized','unclassified') THEN
+    RAISE EXCEPTION 'Initial resolution is recognition only' USING ERRCODE='23514';
+  END IF;
+  IF (p_access_envelope IS NULL) <> (p_fingerprint IS NULL)
+    OR (p_fingerprint IS NOT NULL AND p_fingerprint !~ '^[0-9a-f]{64}$') THEN
+    RAISE EXCEPTION 'Protected resource access is invalid' USING ERRCODE='23514';
+  END IF;
+  PERFORM 1 FROM public.organizations WHERE id=p_owner AND status='active' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Resource unavailable' USING ERRCODE='42501'; END IF;
+  SELECT * INTO v_existing FROM public.external_resources WHERE id=p_resource;
+  IF FOUND THEN
+    IF v_existing.owner_id IS DISTINCT FROM p_owner OR v_existing.provider IS DISTINCT FROM p_provider
+      OR v_existing.resource_kind IS DISTINCT FROM p_kind OR v_existing.external_key IS DISTINCT FROM p_key
+      OR v_existing.created_by IS DISTINCT FROM v_actor THEN
+      RAISE EXCEPTION 'Resource replay conflict' USING ERRCODE='23505';
+    END IF;
+    SELECT * INTO v_version FROM public.external_resource_versions WHERE id=p_version AND resource_id=p_resource AND revision=1;
+    IF NOT FOUND OR v_version.canonical_url IS DISTINCT FROM p_url
+      OR v_version.access_fingerprint IS DISTINCT FROM p_fingerprint
+      OR v_version.resolution_state IS DISTINCT FROM p_resolution THEN
+      RAISE EXCEPTION 'Resource replay conflict' USING ERRCODE='23505';
+    END IF;
+    RETURN p_resource;
+  END IF;
+  INSERT INTO public.external_resources(id,owner_id,provider,resource_kind,external_key,created_by,state)
+    VALUES(p_resource,p_owner,p_provider,p_kind,p_key,v_actor,'active');
+  INSERT INTO public.external_resource_versions(id,resource_id,revision,canonical_url,access_envelope,resolution_state,access_kind,resolved_by,resolved_at,access_fingerprint)
+    VALUES(p_version,p_resource,1,p_url,p_access_envelope,p_resolution,'unknown',v_actor,clock_timestamp(),p_fingerprint);
+  INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+    VALUES(gen_random_uuid(),v_actor,p_session,'resource.registered','external_resource',p_resource,clock_timestamp(),
+      jsonb_build_object('ownerId',p_owner,'versionId',p_version,'provider',p_provider,'kind',p_kind));
+  RETURN p_resource;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.register_external_resource(uuid,text,uuid,uuid,uuid,text,text,text,text,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.register_external_resource(uuid,text,uuid,uuid,uuid,text,text,text,text,text,text,text) TO becomuna_app;
+
+-- forward/0034-shared-foundation-structure.sql
+-- Shared foundations: structural integrity, private thumbnail lineage, scoped indexed search.
+-- Consent command reconciliation is owned by the separate operational closure.
+-- No provider, HTTP route, worker or publication activation.
+DO $geo$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.site_geographic_assignments'::regclass AND conname='site_geo_assignment_interval_order') THEN
+    ALTER TABLE public.site_geographic_assignments ADD CONSTRAINT "site_geo_assignment_interval_order" CHECK (valid_to IS NULL OR valid_to > valid_from);
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='public.site_geographic_assignments'::regclass AND conname='site_geo_assignment_no_overlap') THEN
+    ALTER TABLE public.site_geographic_assignments ADD CONSTRAINT "site_geo_assignment_no_overlap" EXCLUDE USING gist ("site_id" WITH =, "area_id" WITH =, tstzrange(valid_from, valid_to, '[)') WITH &&);
+  END IF;
+END $geo$;
+
+CREATE TABLE IF NOT EXISTS "asset_derivatives" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "source_asset_id" uuid NOT NULL,
+  "derivative_asset_id" uuid NOT NULL,
+  "source_sha256" text NOT NULL,
+  "derivative_sha256" text NOT NULL,
+  "processor" text NOT NULL,
+  "maximum_dimension" integer NOT NULL,
+  "width" integer NOT NULL,
+  "height" integer NOT NULL,
+  CONSTRAINT "asset_derivatives_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "asset_derivatives_derivative_asset_id_key" UNIQUE ("derivative_asset_id"),
+  CONSTRAINT "asset_derivatives_source_asset_id_source_sha256_proc_cdfe33d1f8" UNIQUE ("source_asset_id", "source_sha256", "processor", "maximum_dimension"),
+  CONSTRAINT "asset_derivatives_source_digest_check" CHECK (source_sha256 ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT "asset_derivatives_derivative_digest_check" CHECK (derivative_sha256 ~ '^[0-9a-f]{64}$'),
+  CONSTRAINT "asset_derivatives_processor_check" CHECK (processor='ffmpeg-thumbnail-v1'),
+  CONSTRAINT "asset_derivatives_dimension_check" CHECK (maximum_dimension BETWEEN 32 AND 1024),
+  CONSTRAINT "asset_derivatives_width_check" CHECK (width>0 AND width<=maximum_dimension),
+  CONSTRAINT "asset_derivatives_height_check" CHECK (height>0 AND height<=maximum_dimension),
+  CONSTRAINT "asset_derivatives_distinct_assets_check" CHECK (source_asset_id<>derivative_asset_id),
+  CONSTRAINT "asset_derivatives_source_asset_id_fkey" FOREIGN KEY ("source_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "asset_derivatives_derivative_asset_id_fkey" FOREIGN KEY ("derivative_asset_id") REFERENCES "assets" ("id")
+);
+COMMENT ON TABLE "asset_derivatives" IS 'Immutable private thumbnail derivative lineage tied to scan-cleared canonical assets';
+
+ALTER TABLE public.asset_derivatives ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.asset_derivatives FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.asset_derivatives FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE FUNCTION becomuna_auth.guard_asset_derivative() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+ IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'derivative lineage is immutable' USING ERRCODE='23514'; END IF;
+ IF NOT EXISTS (
+   SELECT 1 FROM public.assets s JOIN public.assets d ON d.id=NEW.derivative_asset_id
+   JOIN public.file_upload_intents su ON su.activated_asset_id=s.id
+   JOIN public.file_upload_intents du ON du.activated_asset_id=d.id
+   WHERE s.id=NEW.source_asset_id AND s.owner_id=d.owner_id
+     AND su.organization_id=s.owner_id AND du.organization_id=d.owner_id
+     AND su.operation_id=du.operation_id
+     AND su.recipient_id IS NOT DISTINCT FROM du.recipient_id
+     AND su.assignment_revision_id IS NOT DISTINCT FROM du.assignment_revision_id
+     AND su.state='verified' AND du.state='verified'
+     AND su.activated_at IS NOT NULL AND du.activated_at IS NOT NULL
+     AND s.digest=NEW.source_sha256 AND su.sha256=NEW.source_sha256
+     AND d.digest=NEW.derivative_sha256 AND du.sha256=NEW.derivative_sha256
+     AND s.mime_type IN ('image/png','image/jpeg','image/webp') AND su.content_type=s.mime_type
+     AND d.mime_type='image/png' AND du.content_type=d.mime_type
+     AND nullif(btrim(su.scan_provider),'') IS NOT NULL AND nullif(btrim(su.scan_reference),'') IS NOT NULL
+     AND nullif(btrim(du.scan_provider),'') IS NOT NULL AND nullif(btrim(du.scan_reference),'') IS NOT NULL
+ ) THEN RAISE EXCEPTION 'derivative clearance or lineage unavailable' USING ERRCODE='23514'; END IF;
+ RETURN NEW;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.guard_asset_derivative() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_asset_derivative() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER asset_derivatives_guard BEFORE INSERT OR UPDATE OR DELETE ON public.asset_derivatives
+ FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_asset_derivative();
+
+CREATE INDEX shared_search_operation_name_idx ON public.operations USING gin (to_tsvector('simple'::regconfig,name));
+
+CREATE INDEX shared_search_site_name_idx ON public.sites USING gin (to_tsvector('simple'::regconfig,name));
+
+CREATE INDEX shared_search_tag_label_idx ON public.tags USING gin (to_tsvector('simple'::regconfig,label));
+
+CREATE INDEX shared_search_person_name_idx ON public.persons USING gin
+ (to_tsvector('simple'::regconfig, given_name || ' ' || family_name || ' ' || coalesce(preferred_name,'')));
+
+CREATE INDEX shared_search_program_title_idx ON public.programs USING gin (to_tsvector('simple'::regconfig,title));
+
+CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig,title));
+
+CREATE OR REPLACE FUNCTION becomuna_auth.search_directory_page(
+ p_session uuid, p_digest text, p_organization uuid, p_query text,
+ p_limit integer DEFAULT 50, p_after_rank integer DEFAULT NULL,
+ p_after_kind text DEFAULT NULL, p_after_id uuid DEFAULT NULL
+) RETURNS TABLE(kind text,id uuid,title text,relevance integer)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE q tsquery; v_query text; v_actor uuid;
+BEGIN
+ v_actor:=becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_directory(p_organization);
+ v_query:=btrim(p_query);
+ IF v_query IS NULL OR length(v_query) NOT BETWEEN 2 AND 80
+    OR v_query ~ '[[:cntrl:]]' OR p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 101
+    OR num_nonnulls(p_after_rank,p_after_kind,p_after_id) NOT IN (0,3)
+    OR p_after_rank<0 OR p_after_kind NOT IN ('operation','site','tag','person','program','class') THEN
+   RAISE EXCEPTION 'invalid directory search page' USING ERRCODE='22023';
+ END IF;
+ q:=plainto_tsquery('simple'::regconfig,v_query);
+ IF numnode(q)=0 THEN RETURN; END IF;
+ RETURN QUERY
+ WITH visible AS (
+   SELECT 'operation'::text AS resource_kind,o.id AS resource_id,o.name AS resource_title,
+     ts_rank(to_tsvector('simple'::regconfig,o.name),q) AS rank
+   FROM public.operations o
+   JOIN public.entity_refs r ON r.operation_id=o.id AND r.kind='operation'
+   WHERE o.operator_id=p_organization AND to_tsvector('simple'::regconfig,o.name) @@ q
+     AND becomuna_auth.actor_reads_scope(r.id)
+   UNION ALL
+   SELECT 'site',s.id,s.name,ts_rank(to_tsvector('simple'::regconfig,s.name),q)
+   FROM public.sites s
+   JOIN public.entity_refs r ON r.site_id=s.id AND r.kind='site'
+   WHERE s.owner_id=p_organization AND to_tsvector('simple'::regconfig,s.name) @@ q
+     AND becomuna_auth.actor_reads_scope(r.id)
+   UNION ALL
+   SELECT 'tag',t.id,t.label,ts_rank(to_tsvector('simple'::regconfig,t.label),q)
+   FROM public.tags t
+   WHERE t.owner_id=p_organization AND to_tsvector('simple'::regconfig,t.label) @@ q
+   UNION ALL
+   SELECT 'person',p.id,p.given_name || ' ' || p.family_name,
+     ts_rank(to_tsvector('simple'::regconfig,p.given_name || ' ' || p.family_name || ' ' || coalesce(p.preferred_name,'')),q)
+   FROM public.persons p
+   WHERE to_tsvector('simple'::regconfig,p.given_name || ' ' || p.family_name || ' ' || coalesce(p.preferred_name,'')) @@ q
+     AND EXISTS (SELECT 1 FROM public.role_assignments ra WHERE ra.person_id=p.id
+       AND becomuna_auth.organization_of_ref(ra.scope_id)=p_organization
+       AND becomuna_auth.actor_reads_scope(ra.scope_id) AND ra.revoked_at IS NULL
+       AND ra.valid_from<=now() AND (ra.valid_to IS NULL OR ra.valid_to>now()))
+   UNION ALL
+   SELECT 'program',p.id,p.title,ts_rank(to_tsvector('simple'::regconfig,p.title),q)
+   FROM public.programs p
+   WHERE p.publisher_id=p_organization AND to_tsvector('simple'::regconfig,p.title) @@ q
+     AND (EXISTS(SELECT 1 FROM public.operations o WHERE o.operator_id=p.publisher_id
+       AND (becomuna_auth.has_role_permission(o.id,NULL,NULL,'read_catalog')
+         OR becomuna_auth.has_role_permission(o.id,NULL,NULL,'write_catalog')))
+       OR EXISTS(SELECT 1 FROM public.offerings off JOIN public.offering_versions ov ON ov.offering_id=off.id
+         JOIN public.deployments d ON d.offering_version_id=ov.id JOIN public.enrollments e ON e.deployment_id=d.id
+         WHERE off.program_id=p.id AND e.person_id=v_actor AND e.state IN ('pending','active','completed','withdrawn')))
+   UNION ALL
+   SELECT 'class',c.id,c.title,ts_rank(to_tsvector('simple'::regconfig,c.title),q)
+   FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id
+   JOIN public.operations o ON o.id=d.operation_id
+   WHERE o.operator_id=p_organization AND to_tsvector('simple'::regconfig,c.title) @@ q
+     AND (EXISTS(SELECT 1 FROM public.class_enrollments ce WHERE ce.class_id=c.id AND ce.person_id=v_actor)
+       OR EXISTS(SELECT 1 FROM public.class_staff_assignments ca WHERE ca.class_id=c.id AND ca.person_id=v_actor
+         AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now()))
+       OR EXISTS(SELECT 1 FROM public.class_sessions cs JOIN public.session_staff ss ON ss.session_id=cs.id
+         WHERE cs.class_id=c.id AND ss.person_id=v_actor))
+ ), ranked AS (
+   SELECT DISTINCT v.resource_kind,v.resource_id,v.resource_title,
+     round(v.rank::numeric*1000000)::integer
+       + CASE WHEN lower(v.resource_title)=lower(v_query) THEN 1000000 ELSE 0 END AS score
+   FROM visible v
+ )
+ SELECT r.resource_kind,r.resource_id,r.resource_title,r.score
+ FROM ranked r
+ WHERE p_after_rank IS NULL OR r.score<p_after_rank
+    OR (r.score=p_after_rank AND (r.resource_kind,r.resource_id)>(p_after_kind,p_after_id))
+ ORDER BY r.score DESC,r.resource_kind,r.resource_id LIMIT p_limit;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.search_directory_page(uuid,text,uuid,text,integer,integer,text,uuid) FROM PUBLIC;
+
+GRANT EXECUTE ON FUNCTION becomuna_auth.search_directory_page(uuid,text,uuid,text,integer,integer,text,uuid) TO becomuna_app;
+
+-- forward/0035-operational-closure.sql
+-- 0034 operational closure: canonical structural definitions and behavioral integrity.
+
+-- Apply through the existing migration runner after integration acceptance.
+
+-- Exact structure names match compiler conventions. On fresh compiled schema, existing structural objects are skipped.
+
+-- Existing source history and replay pins are not reconstructed from mutable records.
+
+CREATE TABLE IF NOT EXISTS "institution_lifecycle_events" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "organization_id" uuid,
+  "operation_id" uuid,
+  "site_id" uuid,
+  "owner_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "event_kind" text NOT NULL,
+  "prior_status" text,
+  "status" text NOT NULL,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "actor_context_id" uuid,
+  CONSTRAINT "institution_lifecycle_events_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "institution_lifecycle_events_check" CHECK ((num_nonnulls(organization_id, operation_id, site_id) = 1)),
+  CONSTRAINT "institution_lifecycle_events_check1" CHECK (((organization_id IS NULL) OR (organization_id = owner_id))),
+  CONSTRAINT "institution_lifecycle_events_check2" CHECK ((((event_kind = 'transition'::text) AND (prior_status IS NOT NULL) AND (prior_status <> status) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (prior_status IS NULL) AND (revision = 1)))),
+  CONSTRAINT "institution_lifecycle_events_check3" CHECK ((((organization_id IS NOT NULL) AND (status = ANY (ARRAY['draft'::text, 'active'::text, 'suspended'::text, 'retired'::text]))) OR ((operation_id IS NOT NULL) AND (status = ANY (ARRAY['proposed'::text, 'authorized'::text, 'active'::text, 'suspended'::text, 'closed'::text]))) OR ((site_id IS NOT NULL) AND (status = ANY (ARRAY['draft'::text, 'active'::text, 'suspended'::text, 'closed'::text]))))),
+  CONSTRAINT "institution_lifecycle_events_event_kind_check" CHECK ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'transition'::text]))),
+  CONSTRAINT "institution_lifecycle_events_revision_check" CHECK ((revision > 0)),
+  CONSTRAINT "institution_lifecycle_events_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "institution_lifecycle_events_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "institution_lifecycle_events_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id"),
+  CONSTRAINT "institution_lifecycle_events_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "institution_lifecycle_events_actor_context_id_fkey" FOREIGN KEY ("actor_context_id") REFERENCES "persons" ("id")
+);
+
+COMMENT ON TABLE "institution_lifecycle_events" IS 'Recorded institutional lifecycle transitions';
+
+CREATE UNIQUE INDEX IF NOT EXISTS "institution_lifecycle_operation_revision" ON "institution_lifecycle_events" ("operation_id", "revision") WHERE (operation_id IS NOT NULL);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "institution_lifecycle_organization_revision" ON "institution_lifecycle_events" ("organization_id", "revision") WHERE (organization_id IS NOT NULL);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "institution_lifecycle_site_revision" ON "institution_lifecycle_events" ("site_id", "revision") WHERE (site_id IS NOT NULL);
+
+CREATE INDEX IF NOT EXISTS "ix_institution_lifecycle_events_organization_id" ON "institution_lifecycle_events" ("organization_id");
+
+CREATE INDEX IF NOT EXISTS "ix_institution_lifecycle_events_operation_id" ON "institution_lifecycle_events" ("operation_id");
+
+CREATE INDEX IF NOT EXISTS "ix_institution_lifecycle_events_site_id" ON "institution_lifecycle_events" ("site_id");
+
+CREATE INDEX IF NOT EXISTS "ix_institution_lifecycle_events_owner_id" ON "institution_lifecycle_events" ("owner_id");
+
+CREATE INDEX IF NOT EXISTS "ix_institution_lifecycle_events_actor_context_id" ON "institution_lifecycle_events" ("actor_context_id");
+
+CREATE TABLE IF NOT EXISTS "enrollment_lifecycle_events" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "enrollment_id" uuid NOT NULL,
+  "class_enrollment_id" uuid,
+  "person_id" uuid NOT NULL,
+  "deployment_id" uuid NOT NULL,
+  "operation_id" uuid NOT NULL,
+  "owner_id" uuid NOT NULL,
+  "class_id" uuid,
+  "previous_enrollment_id" uuid,
+  "previous_class_enrollment_id" uuid,
+  "admission_offer_id" uuid,
+  "consent_id" uuid,
+  "revision" integer NOT NULL,
+  "event_kind" text NOT NULL,
+  "state" text NOT NULL,
+  "credit_mode" text,
+  "starts_at" timestamptz NOT NULL,
+  "ends_at" timestamptz,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "actor_context_id" uuid,
+  CONSTRAINT "enrollment_lifecycle_events_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_check" CHECK ((((event_kind = 'changed'::text) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (revision = 1)))),
+  CONSTRAINT "enrollment_lifecycle_events_check1" CHECK ((((class_enrollment_id IS NULL) AND (class_id IS NULL) AND (credit_mode IS NULL) AND (previous_class_enrollment_id IS NULL) AND (consent_id IS NULL)) OR ((class_enrollment_id IS NOT NULL) AND (class_id IS NOT NULL) AND (credit_mode IS NOT NULL) AND (previous_enrollment_id IS NULL) AND (admission_offer_id IS NULL)))),
+  CONSTRAINT "enrollment_lifecycle_events_credit_mode_check" CHECK ((credit_mode = ANY (ARRAY['credit'::text, 'noncredit'::text, 'audit'::text]))),
+  CONSTRAINT "enrollment_lifecycle_events_event_kind_check" CHECK ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'changed'::text]))),
+  CONSTRAINT "enrollment_lifecycle_events_revision_check" CHECK ((revision > 0)),
+  CONSTRAINT "enrollment_lifecycle_events_state_check" CHECK ((state = ANY (ARRAY['pending'::text, 'active'::text, 'withdrawn'::text, 'transferred'::text, 'completed'::text, 'cancelled'::text]))),
+  CONSTRAINT "enrollment_lifecycle_events_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_class_enrollment_id_fkey" FOREIGN KEY ("class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_deployment_id_fkey" FOREIGN KEY ("deployment_id") REFERENCES "deployments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_previous_enrollment_id_fkey" FOREIGN KEY ("previous_enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_previous_class_enrollment_id_fkey" FOREIGN KEY ("previous_class_enrollment_id") REFERENCES "class_enrollments" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_admission_offer_id_fkey" FOREIGN KEY ("admission_offer_id") REFERENCES "admission_offers" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_consent_id_fkey" FOREIGN KEY ("consent_id") REFERENCES "consents" ("id"),
+  CONSTRAINT "enrollment_lifecycle_events_actor_context_id_fkey" FOREIGN KEY ("actor_context_id") REFERENCES "persons" ("id")
+);
+
+COMMENT ON TABLE "enrollment_lifecycle_events" IS 'Recorded program and Class enrollment transitions';
+
+CREATE UNIQUE INDEX IF NOT EXISTS "enrollment_lifecycle_class_revision" ON "enrollment_lifecycle_events" ("class_enrollment_id", "revision") WHERE (class_enrollment_id IS NOT NULL);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "enrollment_lifecycle_program_revision" ON "enrollment_lifecycle_events" ("enrollment_id", "revision") WHERE (class_enrollment_id IS NULL);
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_enrollment_id" ON "enrollment_lifecycle_events" ("enrollment_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_class_enrollment_id" ON "enrollment_lifecycle_events" ("class_enrollment_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_person_id" ON "enrollment_lifecycle_events" ("person_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_deployment_id" ON "enrollment_lifecycle_events" ("deployment_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_operation_id" ON "enrollment_lifecycle_events" ("operation_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_owner_id" ON "enrollment_lifecycle_events" ("owner_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_class_id" ON "enrollment_lifecycle_events" ("class_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_previous_enrollment_id" ON "enrollment_lifecycle_events" ("previous_enrollment_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_previous_class_enrollment_id" ON "enrollment_lifecycle_events" ("previous_class_enrollment_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_admission_offer_id" ON "enrollment_lifecycle_events" ("admission_offer_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_consent_id" ON "enrollment_lifecycle_events" ("consent_id");
+
+CREATE INDEX IF NOT EXISTS "ix_enrollment_lifecycle_events_actor_context_id" ON "enrollment_lifecycle_events" ("actor_context_id");
+
+CREATE TABLE IF NOT EXISTS "relationship_lifecycle_events" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "relationship_id" uuid NOT NULL,
+  "source_id" uuid NOT NULL,
+  "target_id" uuid NOT NULL,
+  "type_id" uuid NOT NULL,
+  "proposed_by" uuid NOT NULL,
+  "accepted_by" uuid,
+  "state" text NOT NULL,
+  "valid_from" timestamptz NOT NULL,
+  "valid_to" timestamptz,
+  "revision" integer NOT NULL,
+  "event_kind" text NOT NULL,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "actor_context_id" uuid,
+  CONSTRAINT "relationship_lifecycle_events_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "relationship_lifecycle_events_relationship_id_revision_key" UNIQUE ("relationship_id", "revision"),
+  CONSTRAINT "relationship_lifecycle_events_check" CHECK ((source_id <> target_id)),
+  CONSTRAINT "relationship_lifecycle_events_check1" CHECK (((state <> 'accepted'::text) OR (accepted_by IS NOT NULL))),
+  CONSTRAINT "relationship_lifecycle_events_check2" CHECK ((((event_kind = 'changed'::text) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (revision = 1)))),
+  CONSTRAINT "relationship_lifecycle_events_event_kind_check" CHECK ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'changed'::text]))),
+  CONSTRAINT "relationship_lifecycle_events_revision_check" CHECK ((revision > 0)),
+  CONSTRAINT "relationship_lifecycle_events_state_check" CHECK ((state = ANY (ARRAY['proposed'::text, 'accepted'::text, 'rejected'::text, 'expired'::text, 'revoked'::text]))),
+  CONSTRAINT "relationship_lifecycle_events_relationship_id_fkey" FOREIGN KEY ("relationship_id") REFERENCES "relationships" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_source_id_fkey" FOREIGN KEY ("source_id") REFERENCES "entity_refs" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_target_id_fkey" FOREIGN KEY ("target_id") REFERENCES "entity_refs" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_type_id_fkey" FOREIGN KEY ("type_id") REFERENCES "relationship_types" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_proposed_by_fkey" FOREIGN KEY ("proposed_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_accepted_by_fkey" FOREIGN KEY ("accepted_by") REFERENCES "persons" ("id"),
+  CONSTRAINT "relationship_lifecycle_events_actor_context_id_fkey" FOREIGN KEY ("actor_context_id") REFERENCES "persons" ("id")
+);
+
+COMMENT ON TABLE "relationship_lifecycle_events" IS 'Recorded formal relationship state transitions';
+
+CREATE INDEX IF NOT EXISTS "ix_relationship_lifecycle_events_relationship_id" ON "relationship_lifecycle_events" ("relationship_id");
+
+CREATE INDEX IF NOT EXISTS "ix_relationship_lifecycle_events_source_id" ON "relationship_lifecycle_events" ("source_id");
+
+CREATE INDEX IF NOT EXISTS "ix_relationship_lifecycle_events_target_id" ON "relationship_lifecycle_events" ("target_id");
+
+CREATE INDEX IF NOT EXISTS "ix_relationship_lifecycle_events_type_id" ON "relationship_lifecycle_events" ("type_id");
+
+CREATE INDEX IF NOT EXISTS "ix_relationship_lifecycle_events_proposed_by" ON "relationship_lifecycle_events" ("proposed_by");
+
+CREATE INDEX IF NOT EXISTS "ix_relationship_lifecycle_events_accepted_by" ON "relationship_lifecycle_events" ("accepted_by");
+
+CREATE INDEX IF NOT EXISTS "ix_relationship_lifecycle_events_actor_context_id" ON "relationship_lifecycle_events" ("actor_context_id");
+
+CREATE TABLE IF NOT EXISTS "tag_assignment_events" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "assignment_id" uuid NOT NULL,
+  "entity_id" uuid NOT NULL,
+  "tag_id" uuid NOT NULL,
+  "owner_id" uuid NOT NULL,
+  "revision" integer NOT NULL,
+  "event_kind" text NOT NULL,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "actor_context_id" uuid,
+  CONSTRAINT "tag_assignment_events_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "tag_assignment_events_assignment_id_revision_key" UNIQUE ("assignment_id", "revision"),
+  CONSTRAINT "tag_assignment_events_check" CHECK (((event_kind <> 'baseline'::text) OR (revision = 1))),
+  CONSTRAINT "tag_assignment_events_check1" CHECK (((event_kind <> 'removed'::text) OR (revision > 1))),
+  CONSTRAINT "tag_assignment_events_event_kind_check" CHECK ((event_kind = ANY (ARRAY['baseline'::text, 'assigned'::text, 'removed'::text]))),
+  CONSTRAINT "tag_assignment_events_revision_check" CHECK ((revision > 0)),
+  CONSTRAINT "tag_assignment_events_entity_id_fkey" FOREIGN KEY ("entity_id") REFERENCES "entity_refs" ("id"),
+  CONSTRAINT "tag_assignment_events_tag_id_fkey" FOREIGN KEY ("tag_id") REFERENCES "tags" ("id"),
+  CONSTRAINT "tag_assignment_events_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "tag_assignment_events_actor_context_id_fkey" FOREIGN KEY ("actor_context_id") REFERENCES "persons" ("id")
+);
+
+COMMENT ON TABLE "tag_assignment_events" IS 'Recorded operational tag assignment and removal';
+
+CREATE INDEX IF NOT EXISTS "ix_tag_assignment_events_entity_id" ON "tag_assignment_events" ("entity_id");
+
+CREATE INDEX IF NOT EXISTS "ix_tag_assignment_events_tag_id" ON "tag_assignment_events" ("tag_id");
+
+CREATE INDEX IF NOT EXISTS "ix_tag_assignment_events_owner_id" ON "tag_assignment_events" ("owner_id");
+
+CREATE INDEX IF NOT EXISTS "ix_tag_assignment_events_actor_context_id" ON "tag_assignment_events" ("actor_context_id");
+
+CREATE TABLE IF NOT EXISTS "instruction_location_evidence" (
+  "id" uuid NOT NULL DEFAULT gen_random_uuid(),
+  "evidence_kind" text NOT NULL,
+  "physical_presence_id" uuid,
+  "connection_id" uuid,
+  "run_id" uuid,
+  "duty_event_id" uuid,
+  "participant_id" uuid,
+  "enrollment_id" uuid,
+  "person_id" uuid NOT NULL,
+  "operation_id" uuid NOT NULL,
+  "operator_id" uuid NOT NULL,
+  "site_id" uuid NOT NULL,
+  "site_owner_id" uuid NOT NULL,
+  "space_id" uuid,
+  "block_id" uuid,
+  "registered_device_id" uuid,
+  "device_policy_id" uuid,
+  "occurred_at" timestamptz NOT NULL,
+  "recorded_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  CONSTRAINT "instruction_location_evidence_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "instruction_location_evidence_check" CHECK ((((evidence_kind = ANY (ARRAY['room_arrival'::text, 'room_departure'::text])) AND (physical_presence_id IS NOT NULL) AND (enrollment_id IS NOT NULL) AND (block_id IS NOT NULL) AND (space_id IS NOT NULL) AND (connection_id IS NULL) AND (run_id IS NULL) AND (duty_event_id IS NULL) AND (participant_id IS NULL) AND (registered_device_id IS NULL) AND (device_policy_id IS NULL)) OR ((evidence_kind = 'registered_device_connection'::text) AND (physical_presence_id IS NULL) AND (connection_id IS NOT NULL) AND (run_id IS NOT NULL) AND (participant_id IS NOT NULL) AND (enrollment_id IS NOT NULL) AND (registered_device_id IS NOT NULL) AND (device_policy_id IS NOT NULL) AND (duty_event_id IS NULL) AND (block_id IS NULL) AND (space_id IS NULL)) OR ((evidence_kind = 'facilitator_check_in_at_run_start'::text) AND (physical_presence_id IS NULL) AND (connection_id IS NULL) AND (run_id IS NOT NULL) AND (duty_event_id IS NOT NULL) AND (block_id IS NOT NULL) AND (space_id IS NOT NULL) AND (participant_id IS NULL) AND (enrollment_id IS NULL) AND (registered_device_id IS NULL) AND (device_policy_id IS NULL)))),
+  CONSTRAINT "instruction_location_evidence_evidence_kind_check" CHECK ((evidence_kind = ANY (ARRAY['room_arrival'::text, 'room_departure'::text, 'registered_device_connection'::text, 'facilitator_check_in_at_run_start'::text]))),
+  CONSTRAINT "instruction_location_evidence_physical_presence_id_fkey" FOREIGN KEY ("physical_presence_id") REFERENCES "physical_presence" ("id"),
+  CONSTRAINT "instruction_location_evidence_connection_id_fkey" FOREIGN KEY ("connection_id") REFERENCES "session_device_connections" ("id"),
+  CONSTRAINT "instruction_location_evidence_run_id_fkey" FOREIGN KEY ("run_id") REFERENCES "session_delivery_runs" ("id"),
+  CONSTRAINT "instruction_location_evidence_duty_event_id_fkey" FOREIGN KEY ("duty_event_id") REFERENCES "supervision_duty_events" ("id"),
+  CONSTRAINT "instruction_location_evidence_participant_id_fkey" FOREIGN KEY ("participant_id") REFERENCES "session_participants" ("id"),
+  CONSTRAINT "instruction_location_evidence_enrollment_id_fkey" FOREIGN KEY ("enrollment_id") REFERENCES "enrollments" ("id"),
+  CONSTRAINT "instruction_location_evidence_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "instruction_location_evidence_operation_id_fkey" FOREIGN KEY ("operation_id") REFERENCES "operations" ("id"),
+  CONSTRAINT "instruction_location_evidence_operator_id_fkey" FOREIGN KEY ("operator_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "instruction_location_evidence_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id"),
+  CONSTRAINT "instruction_location_evidence_site_owner_id_fkey" FOREIGN KEY ("site_owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "instruction_location_evidence_space_id_fkey" FOREIGN KEY ("space_id") REFERENCES "spaces" ("id"),
+  CONSTRAINT "instruction_location_evidence_block_id_fkey" FOREIGN KEY ("block_id") REFERENCES "supervision_blocks" ("id"),
+  CONSTRAINT "instruction_location_evidence_registered_device_id_fkey" FOREIGN KEY ("registered_device_id") REFERENCES "site_device_registrations" ("id"),
+  CONSTRAINT "instruction_location_evidence_device_policy_id_fkey" FOREIGN KEY ("device_policy_id") REFERENCES "site_device_policies" ("id")
+);
+
+COMMENT ON TABLE "instruction_location_evidence" IS 'Recorded instructional location evidence';
+
+CREATE UNIQUE INDEX IF NOT EXISTS "instruction_location_connection" ON "instruction_location_evidence" ("connection_id") WHERE (connection_id IS NOT NULL);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "instruction_location_facilitator" ON "instruction_location_evidence" ("run_id", "block_id") WHERE (duty_event_id IS NOT NULL);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "instruction_location_room_event" ON "instruction_location_evidence" ("physical_presence_id", "evidence_kind") WHERE (physical_presence_id IS NOT NULL);
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_physical_presence_id" ON "instruction_location_evidence" ("physical_presence_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_connection_id" ON "instruction_location_evidence" ("connection_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_run_id" ON "instruction_location_evidence" ("run_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_duty_event_id" ON "instruction_location_evidence" ("duty_event_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_participant_id" ON "instruction_location_evidence" ("participant_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_enrollment_id" ON "instruction_location_evidence" ("enrollment_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_person_id" ON "instruction_location_evidence" ("person_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_operation_id" ON "instruction_location_evidence" ("operation_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_operator_id" ON "instruction_location_evidence" ("operator_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_site_id" ON "instruction_location_evidence" ("site_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_site_owner_id" ON "instruction_location_evidence" ("site_owner_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_space_id" ON "instruction_location_evidence" ("space_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_block_id" ON "instruction_location_evidence" ("block_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_registered_device_id" ON "instruction_location_evidence" ("registered_device_id");
+
+CREATE INDEX IF NOT EXISTS "ix_instruction_location_evidence_device_policy_id" ON "instruction_location_evidence" ("device_policy_id");
+
+ALTER TABLE "purchase_order_lines" ADD COLUMN IF NOT EXISTS "requested_deployment_id" uuid;
+
+DO $structural$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='purchase_order_lines'::regclass AND conname='purchase_order_lines_requested_deployment_id_fkey') THEN
+  ALTER TABLE "purchase_order_lines" ADD CONSTRAINT "purchase_order_lines_requested_deployment_id_fkey" FOREIGN KEY ("requested_deployment_id") REFERENCES "deployments" ("id");
+ END IF;
+END $structural$;
+
+DO $structural$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='class_completion_policies'::regclass AND conname='class_completion_policy_nonoverlap') THEN
+  ALTER TABLE "class_completion_policies" ADD CONSTRAINT "class_completion_policy_nonoverlap" EXCLUDE USING gist ("class_id" WITH =, tstzrange(valid_from, valid_to, '[)'::text) WITH &&);
+ END IF;
+END $structural$;
+
+DO $structural$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='class_completion_policies'::regclass AND conname='class_completion_policy_positive_interval') THEN
+  ALTER TABLE "class_completion_policies" ADD CONSTRAINT "class_completion_policy_positive_interval" CHECK (((valid_to IS NULL) OR (valid_to > valid_from)));
+ END IF;
+END $structural$;
+
+DO $structural$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='funding_awards'::regclass AND conname='funding_award_positive_amount') THEN
+  ALTER TABLE "funding_awards" ADD CONSTRAINT "funding_award_positive_amount" CHECK ((amount > (0)::numeric));
+ END IF;
+END $structural$;
+
+DO $structural$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='funding_disbursements'::regclass AND conname='funding_disbursement_positive_amount') THEN
+  ALTER TABLE "funding_disbursements" ADD CONSTRAINT "funding_disbursement_positive_amount" CHECK ((amount > (0)::numeric));
+ END IF;
+END $structural$;
+
+DO $structural$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='guardian_authorities'::regclass AND conname='guardian_authority_distinct_parties') THEN
+  ALTER TABLE "guardian_authorities" ADD CONSTRAINT "guardian_authority_distinct_parties" CHECK ((guardian_id <> dependent_id));
+ END IF;
+END $structural$;
+
+DO $structural$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='guardian_authorities'::regclass AND conname='guardian_authority_valid_interval') THEN
+  ALTER TABLE "guardian_authorities" ADD CONSTRAINT "guardian_authority_valid_interval" CHECK (((valid_to IS NULL) OR (valid_to > valid_from)));
+ END IF;
+END $structural$;
+
+CREATE INDEX IF NOT EXISTS "ix_purchase_order_lines_requested_deployment_id" ON "purchase_order_lines" ("requested_deployment_id");
+
+-- Behavioral source: institution-lifecycle-candidate.sql (9088952a9ab2851fba7542ee84eb87b0ecbf407b)
+
+-- Phase 04B candidate, NOT a numbered migration. Apply only on a disposable database.
+-- Acquire source locks before baseline capture; install in one transaction.
+LOCK TABLE public.organizations, public.operations, public.sites IN SHARE ROW EXCLUSIVE MODE;
+
+ALTER TABLE public.institution_lifecycle_events ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.institution_lifecycle_events FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.institution_lifecycle_events FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+INSERT INTO public.institution_lifecycle_events(organization_id,owner_id,revision,event_kind,status)
+ SELECT id,id,1,'baseline',status FROM public.organizations;
+
+INSERT INTO public.institution_lifecycle_events(operation_id,owner_id,revision,event_kind,status)
+ SELECT id,operator_id,1,'baseline',status FROM public.operations;
+
+INSERT INTO public.institution_lifecycle_events(site_id,owner_id,revision,event_kind,status)
+ SELECT id,owner_id,1,'baseline',status FROM public.sites;
+
+CREATE FUNCTION becomuna_auth.capture_institution_lifecycle() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $capture$
+DECLARE v_owner uuid; v_org uuid; v_op uuid; v_site uuid; v_revision integer; v_actor uuid; v_prior text; v_kind text;
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.status IS NOT DISTINCT FROM NEW.status THEN RETURN NEW; END IF;
+  CASE TG_TABLE_NAME
+    WHEN 'organizations' THEN v_org:=NEW.id; v_owner:=NEW.id;
+    WHEN 'operations' THEN v_op:=NEW.id; v_owner:=NEW.operator_id;
+    WHEN 'sites' THEN v_site:=NEW.id; v_owner:=NEW.owner_id;
+    ELSE RAISE EXCEPTION 'unexpected lifecycle source';
+  END CASE;
+  IF TG_OP='INSERT' THEN v_revision:=1; v_kind:='created';
+  ELSE
+    SELECT revision+1 INTO STRICT v_revision
+      FROM public.institution_lifecycle_events
+      WHERE (v_org IS NOT NULL AND organization_id=v_org)
+         OR (v_op IS NOT NULL AND operation_id=v_op)
+         OR (v_site IS NOT NULL AND site_id=v_site)
+      ORDER BY revision DESC LIMIT 1;
+    v_kind:='transition'; v_prior:=OLD.status;
+  END IF;
+  -- This is request context, not an independent authentication assertion.
+  SELECT id INTO v_actor FROM public.persons WHERE id=becomuna_auth.actor();
+  INSERT INTO public.institution_lifecycle_events(organization_id,operation_id,site_id,owner_id,revision,event_kind,prior_status,status,actor_context_id)
+    VALUES(v_org,v_op,v_site,v_owner,v_revision,v_kind,v_prior,NEW.status,v_actor);
+  RETURN NEW;
+END $capture$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.capture_institution_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_institution_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE FUNCTION becomuna_auth.protect_institution_lifecycle() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $protect$
+BEGIN RAISE EXCEPTION 'institution lifecycle evidence is append only' USING ERRCODE='check_violation'; END $protect$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.protect_institution_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_institution_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER institution_lifecycle_immutable BEFORE UPDATE OR DELETE ON public.institution_lifecycle_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_institution_lifecycle();
+
+CREATE TRIGGER organizations_capture_lifecycle AFTER INSERT OR UPDATE OF status ON public.organizations FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_institution_lifecycle();
+
+CREATE TRIGGER operations_capture_lifecycle AFTER INSERT OR UPDATE OF status ON public.operations FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_institution_lifecycle();
+
+CREATE TRIGGER sites_capture_lifecycle AFTER INSERT OR UPDATE OF status ON public.sites FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_institution_lifecycle();
+
+-- Behavioral source: enrollment-lifecycle-candidate.sql (f5814f77b6606eff131f59dd1d8f6ff0f9559fcc)
+
+-- Unallocated Phase 04B candidate. Disposable databases only. Atomic install.
+LOCK TABLE public.enrollments, public.class_enrollments IN SHARE ROW EXCLUSIVE MODE;
+
+ALTER TABLE public.enrollment_lifecycle_events ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.enrollment_lifecycle_events FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.enrollment_lifecycle_events FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+INSERT INTO public.enrollment_lifecycle_events(enrollment_id,person_id,deployment_id,operation_id,owner_id,previous_enrollment_id,admission_offer_id,revision,event_kind,state,starts_at,ends_at)
+ SELECT e.id,e.person_id,e.deployment_id,d.operation_id,o.operator_id,e.previous_enrollment_id,e.admission_offer_id,1,'baseline',e.state,e.starts_at,e.ends_at
+ FROM public.enrollments e JOIN public.deployments d ON d.id=e.deployment_id JOIN public.operations o ON o.id=d.operation_id;
+
+INSERT INTO public.enrollment_lifecycle_events(enrollment_id,class_enrollment_id,person_id,deployment_id,operation_id,owner_id,class_id,previous_class_enrollment_id,consent_id,revision,event_kind,state,credit_mode,starts_at,ends_at)
+ SELECT e.enrollment_id,e.id,e.person_id,e.deployment_id,e.operation_id,o.operator_id,e.class_id,e.previous_id,e.consent_id,1,'baseline',e.state,e.credit_mode,e.starts_at,e.ends_at
+ FROM public.class_enrollments e JOIN public.operations o ON o.id=e.operation_id;
+
+CREATE FUNCTION becomuna_auth.capture_enrollment_lifecycle() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $capture$
+DECLARE v_revision integer; v_kind text; v_actor uuid; v_operation uuid; v_owner uuid;
+BEGIN
+  IF TG_OP='UPDATE' AND NEW IS NOT DISTINCT FROM OLD THEN RETURN NEW; END IF;
+  IF TG_OP='INSERT' THEN v_revision:=1; v_kind:='created';
+  ELSE
+    IF TG_TABLE_NAME='enrollments' THEN
+      SELECT revision+1 INTO STRICT v_revision FROM public.enrollment_lifecycle_events WHERE enrollment_id=NEW.id AND class_enrollment_id IS NULL ORDER BY revision DESC LIMIT 1;
+    ELSIF TG_TABLE_NAME='class_enrollments' THEN
+      SELECT revision+1 INTO STRICT v_revision FROM public.enrollment_lifecycle_events WHERE class_enrollment_id=NEW.id ORDER BY revision DESC LIMIT 1;
+    ELSE RAISE EXCEPTION 'unexpected lifecycle source';
+    END IF;
+    v_kind:='changed';
+  END IF;
+  SELECT id INTO v_actor FROM public.persons WHERE id=becomuna_auth.actor();
+  IF TG_TABLE_NAME='enrollments' THEN
+    SELECT d.operation_id,o.operator_id INTO STRICT v_operation,v_owner FROM public.deployments d JOIN public.operations o ON o.id=d.operation_id WHERE d.id=NEW.deployment_id;
+    INSERT INTO public.enrollment_lifecycle_events(enrollment_id,person_id,deployment_id,operation_id,owner_id,previous_enrollment_id,admission_offer_id,revision,event_kind,state,starts_at,ends_at,actor_context_id)
+    VALUES(NEW.id,NEW.person_id,NEW.deployment_id,v_operation,v_owner,NEW.previous_enrollment_id,NEW.admission_offer_id,v_revision,v_kind,NEW.state,NEW.starts_at,NEW.ends_at,v_actor);
+  ELSIF TG_TABLE_NAME='class_enrollments' THEN
+    SELECT operator_id INTO STRICT v_owner FROM public.operations WHERE id=NEW.operation_id;
+    INSERT INTO public.enrollment_lifecycle_events(enrollment_id,class_enrollment_id,person_id,deployment_id,operation_id,owner_id,class_id,previous_class_enrollment_id,consent_id,revision,event_kind,state,credit_mode,starts_at,ends_at,actor_context_id)
+    VALUES(NEW.enrollment_id,NEW.id,NEW.person_id,NEW.deployment_id,NEW.operation_id,v_owner,NEW.class_id,NEW.previous_id,NEW.consent_id,v_revision,v_kind,NEW.state,NEW.credit_mode,NEW.starts_at,NEW.ends_at,v_actor);
+  ELSE RAISE EXCEPTION 'unexpected lifecycle source';
+  END IF;
+  RETURN NEW;
+END $capture$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.capture_enrollment_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_enrollment_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE FUNCTION becomuna_auth.protect_enrollment_lifecycle() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $protect$
+BEGIN RAISE EXCEPTION 'enrollment lifecycle evidence is append only' USING ERRCODE='check_violation'; END $protect$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.protect_enrollment_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_enrollment_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER enrollment_lifecycle_immutable BEFORE UPDATE OR DELETE ON public.enrollment_lifecycle_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_enrollment_lifecycle();
+
+CREATE TRIGGER enrollments_capture_lifecycle AFTER INSERT OR UPDATE ON public.enrollments FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_enrollment_lifecycle();
+
+CREATE TRIGGER class_enrollments_capture_lifecycle AFTER INSERT OR UPDATE ON public.class_enrollments FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_enrollment_lifecycle();
+
+-- Behavioral source: classification-lifecycle-candidate.sql (fa9e13d5ca9cc67037e4edcca88d21cef79cde69)
+
+-- Unallocated candidate: formal affiliation history and tag assignment evidence.
+-- Keep current relationships and entity_tags as the operational authority.
+LOCK TABLE public.relationships, public.entity_tags IN SHARE ROW EXCLUSIVE MODE;
+
+ALTER TABLE public.relationship_lifecycle_events ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.relationship_lifecycle_events FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.relationship_lifecycle_events FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+INSERT INTO public.relationship_lifecycle_events(relationship_id,source_id,target_id,type_id,proposed_by,accepted_by,state,valid_from,valid_to,revision,event_kind)
+ SELECT id,source_id,target_id,type_id,proposed_by,accepted_by,state,valid_from,valid_to,1,'baseline' FROM public.relationships;
+
+CREATE FUNCTION becomuna_auth.capture_relationship_lifecycle() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $rel$
+DECLARE v_revision integer; v_kind text; v_actor uuid;
+BEGIN
+ IF TG_OP='UPDATE' AND ROW(NEW.source_id,NEW.target_id,NEW.type_id,NEW.proposed_by,NEW.accepted_by,NEW.state,NEW.valid_from,NEW.valid_to) IS NOT DISTINCT FROM ROW(OLD.source_id,OLD.target_id,OLD.type_id,OLD.proposed_by,OLD.accepted_by,OLD.state,OLD.valid_from,OLD.valid_to) THEN RETURN NEW; END IF;
+ IF TG_OP='INSERT' THEN v_revision:=1; v_kind:='created';
+ ELSE SELECT revision+1 INTO STRICT v_revision FROM public.relationship_lifecycle_events WHERE relationship_id=NEW.id ORDER BY revision DESC LIMIT 1; v_kind:='changed'; END IF;
+ SELECT id INTO v_actor FROM public.persons WHERE id=becomuna_auth.actor();
+ INSERT INTO public.relationship_lifecycle_events(relationship_id,source_id,target_id,type_id,proposed_by,accepted_by,state,valid_from,valid_to,revision,event_kind,actor_context_id)
+ VALUES(NEW.id,NEW.source_id,NEW.target_id,NEW.type_id,NEW.proposed_by,NEW.accepted_by,NEW.state,NEW.valid_from,NEW.valid_to,v_revision,v_kind,v_actor);
+ RETURN NEW;
+END $rel$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.capture_relationship_lifecycle() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_relationship_lifecycle() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER relationships_capture_lifecycle AFTER INSERT OR UPDATE ON public.relationships FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_relationship_lifecycle();
+
+ALTER TABLE public.tag_assignment_events ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.tag_assignment_events FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.tag_assignment_events FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+INSERT INTO public.tag_assignment_events(assignment_id,entity_id,tag_id,owner_id,revision,event_kind)
+ SELECT a.id,a.entity_id,a.tag_id,t.owner_id,1,'baseline' FROM public.entity_tags a JOIN public.tags t ON t.id=a.tag_id;
+
+CREATE FUNCTION becomuna_auth.capture_tag_assignment() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $tag$
+DECLARE v_assignment uuid; v_entity uuid; v_tag uuid; v_owner uuid; v_revision integer; v_prior text; v_actor uuid; v_kind text;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+   IF ROW(NEW.id,NEW.entity_id,NEW.tag_id) IS DISTINCT FROM ROW(OLD.id,OLD.entity_id,OLD.tag_id) THEN
+     RAISE EXCEPTION 'tag assignment identity is immutable; use canonical remove and assign commands' USING ERRCODE='check_violation';
+   END IF;
+   RETURN NEW;
+ END IF;
+ IF TG_OP='DELETE' THEN v_assignment:=OLD.id; v_entity:=OLD.entity_id; v_tag:=OLD.tag_id; v_kind:='removed';
+ ELSE v_assignment:=NEW.id; v_entity:=NEW.entity_id; v_tag:=NEW.tag_id; v_kind:='assigned'; END IF;
+ SELECT t.owner_id INTO STRICT v_owner FROM public.tags t WHERE t.id=v_tag;
+ SELECT revision,event_kind INTO v_revision,v_prior FROM public.tag_assignment_events WHERE assignment_id=v_assignment ORDER BY revision DESC LIMIT 1;
+ IF (v_kind='removed' AND (v_prior IS NULL OR v_prior='removed')) OR (v_kind='assigned' AND v_prior IS NOT NULL AND v_prior<>'removed') THEN
+   RAISE EXCEPTION 'tag assignment history conflict' USING ERRCODE='check_violation';
+ END IF;
+ SELECT id INTO v_actor FROM public.persons WHERE id=becomuna_auth.actor();
+ INSERT INTO public.tag_assignment_events(assignment_id,entity_id,tag_id,owner_id,revision,event_kind,actor_context_id)
+ VALUES(v_assignment,v_entity,v_tag,v_owner,coalesce(v_revision,0)+1,v_kind,v_actor);
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $tag$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.capture_tag_assignment() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_tag_assignment() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER entity_tags_capture_assignment AFTER INSERT OR UPDATE OR DELETE ON public.entity_tags FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_tag_assignment();
+
+CREATE FUNCTION becomuna_auth.protect_classification_evidence() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $protect$
+BEGIN RAISE EXCEPTION 'classification evidence is append only' USING ERRCODE='check_violation'; END $protect$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.protect_classification_evidence() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_classification_evidence() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER relationship_lifecycle_immutable BEFORE UPDATE OR DELETE ON public.relationship_lifecycle_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_classification_evidence();
+
+CREATE TRIGGER tag_assignment_events_immutable BEFORE UPDATE OR DELETE ON public.tag_assignment_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_classification_evidence();
+
+-- Behavioral source: instruction-location-candidate.sql (cf83c02ea6ae016c865808c8b69a2ded69cfa665)
+
+-- Phase 04B unallocated candidate: observed location evidence, not attendance.
+-- No backfill from mutable room/device assignments. Pre-install location unknown.
+LOCK TABLE public.physical_presence, public.session_device_connections, public.session_delivery_runs IN SHARE ROW EXCLUSIVE MODE;
+
+ALTER TABLE public.instruction_location_evidence ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON public.instruction_location_evidence FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON public.instruction_location_evidence FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE FUNCTION becomuna_auth.capture_room_location() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $room$
+DECLARE v_kind text; v_at timestamptz; v_pin public.instruction_location_evidence%ROWTYPE;
+BEGIN
+ IF TG_OP='INSERT' THEN v_kind:='room_arrival'; v_at:=NEW.arrived_at;
+ ELSIF OLD.departed_at IS NULL AND NEW.departed_at IS NOT NULL THEN v_kind:='room_departure'; v_at:=NEW.departed_at;
+ ELSE RETURN NEW; END IF;
+ IF v_kind='room_departure' THEN
+  -- Use arrival pin, not current room/site ownership. Unknown prior arrival remains unknown.
+  SELECT * INTO v_pin FROM public.instruction_location_evidence WHERE physical_presence_id=NEW.id AND evidence_kind='room_arrival';
+  IF NOT FOUND THEN RETURN NEW; END IF;
+  INSERT INTO public.instruction_location_evidence(evidence_kind,physical_presence_id,enrollment_id,person_id,operation_id,operator_id,site_id,site_owner_id,space_id,block_id,occurred_at)
+  VALUES(v_kind,NEW.id,v_pin.enrollment_id,v_pin.person_id,v_pin.operation_id,v_pin.operator_id,v_pin.site_id,v_pin.site_owner_id,v_pin.space_id,v_pin.block_id,v_at);
+ ELSE
+  INSERT INTO public.instruction_location_evidence(evidence_kind,physical_presence_id,enrollment_id,person_id,operation_id,operator_id,site_id,site_owner_id,space_id,block_id,occurred_at)
+  SELECT v_kind,NEW.id,NEW.enrollment_id,NEW.person_id,b.operation_id,o.operator_id,s.id,s.owner_id,sp.id,b.id,v_at
+  FROM public.supervision_blocks b JOIN public.spaces sp ON sp.id=b.space_id JOIN public.sites s ON s.id=sp.site_id
+  JOIN public.operations o ON o.id=b.operation_id JOIN public.enrollments e ON e.id=NEW.enrollment_id
+  JOIN public.deployments d ON d.id=e.deployment_id AND d.operation_id=b.operation_id
+  WHERE b.id=NEW.block_id AND s.kind='physical' AND sp.kind<>'virtual'
+    AND EXISTS(SELECT 1 FROM public.operation_sites os WHERE os.operation_id=b.operation_id AND os.site_id=s.id AND os.valid_from<=v_at AND (os.valid_to IS NULL OR os.valid_to>v_at));
+ END IF;
+ RETURN NEW;
+END $room$;
+
+CREATE FUNCTION becomuna_auth.capture_registered_device_location() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $device$
+BEGIN
+ -- Registration is device association only, not verified physical presence.
+ INSERT INTO public.instruction_location_evidence(evidence_kind,connection_id,run_id,participant_id,enrollment_id,person_id,operation_id,operator_id,site_id,site_owner_id,registered_device_id,device_policy_id,occurred_at)
+ SELECT 'registered_device_connection',NEW.id,NEW.run_id,NEW.participant_id,ce.enrollment_id,ce.person_id,ce.operation_id,o.operator_id,s.id,s.owner_id,dev.id,pol.id,NEW.connected_at
+ FROM public.session_participants p JOIN public.class_enrollments ce ON ce.id=p.class_enrollment_id
+ JOIN public.session_delivery_runs r ON r.id=NEW.run_id AND r.session_id=p.session_id
+ JOIN public.operations o ON o.id=ce.operation_id
+ JOIN public.site_device_registrations dev ON dev.id=NEW.registered_device_id
+ JOIN public.site_device_policies pol ON pol.id=NEW.device_policy_id AND pol.site_id=dev.site_id
+ JOIN public.sites s ON s.id=dev.site_id
+ WHERE p.id=NEW.participant_id AND pol.valid_from<=NEW.connected_at AND (pol.valid_to IS NULL OR pol.valid_to>NEW.connected_at)
+ AND EXISTS(SELECT 1 FROM public.operation_sites os WHERE os.operation_id=ce.operation_id AND os.site_id=s.id AND os.valid_from<=NEW.connected_at AND (os.valid_to IS NULL OR os.valid_to>NEW.connected_at));
+ RETURN NEW;
+END $device$;
+
+CREATE FUNCTION becomuna_auth.capture_run_facilitator_location() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $run$
+BEGIN
+ IF NEW.state<>'running' OR NEW.started_at IS NULL THEN RETURN NEW; END IF;
+ IF TG_OP='UPDATE' AND OLD.state='running' THEN RETURN NEW; END IF;
+ INSERT INTO public.instruction_location_evidence(evidence_kind,run_id,duty_event_id,person_id,operation_id,operator_id,site_id,site_owner_id,space_id,block_id,occurred_at)
+ SELECT 'facilitator_check_in_at_run_start',NEW.id,de.id,NEW.facilitator_id,o.id,o.operator_id,s.id,s.owner_id,sp.id,b.id,NEW.started_at
+ FROM public.class_sessions cs JOIN public.classes c ON c.id=cs.class_id JOIN public.deployments d ON d.id=c.deployment_id
+ JOIN public.operations o ON o.id=d.operation_id
+ JOIN public.supervision_blocks b ON b.event_id=cs.event_id AND b.operation_id=o.id
+ JOIN public.spaces sp ON sp.id=b.space_id JOIN public.sites s ON s.id=sp.site_id
+ JOIN public.supervision_staff ss ON ss.block_id=b.id AND ss.person_id=NEW.facilitator_id AND ss.role='primary'
+ JOIN public.staff_assignments sa ON sa.id=ss.staff_assignment_id AND sa.person_id=ss.person_id AND sa.operation_id=o.id
+ JOIN LATERAL (SELECT x.id,x.kind FROM public.supervision_duty_events x WHERE x.supervision_staff_id=ss.id AND x.occurred_at<=NEW.started_at ORDER BY x.occurred_at DESC,x.id DESC LIMIT 1) de ON de.kind='check_in'
+ WHERE cs.id=NEW.session_id AND s.kind='physical' AND sp.kind<>'virtual'
+ AND ss.assigned_at<=NEW.started_at AND (ss.released_at IS NULL OR ss.released_at>NEW.started_at)
+ AND sa.valid_from<=NEW.started_at AND (sa.valid_to IS NULL OR sa.valid_to>NEW.started_at)
+ AND EXISTS(SELECT 1 FROM public.operation_sites os WHERE os.operation_id=o.id AND os.site_id=s.id AND os.valid_from<=NEW.started_at AND (os.valid_to IS NULL OR os.valid_to>NEW.started_at));
+ RETURN NEW;
+END $run$;
+
+CREATE FUNCTION becomuna_auth.protect_instruction_location() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $protect$
+BEGIN RAISE EXCEPTION 'instruction location evidence is append only' USING ERRCODE='check_violation'; END $protect$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.capture_room_location(),becomuna_auth.capture_registered_device_location(),becomuna_auth.capture_run_facilitator_location(),becomuna_auth.protect_instruction_location() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.capture_room_location(),becomuna_auth.capture_registered_device_location(),becomuna_auth.capture_run_facilitator_location(),becomuna_auth.protect_instruction_location() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER physical_presence_capture_location AFTER INSERT OR UPDATE OF departed_at ON public.physical_presence FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_room_location();
+
+CREATE TRIGGER session_device_capture_location AFTER INSERT ON public.session_device_connections FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_registered_device_location();
+
+CREATE TRIGGER session_run_capture_facilitator_location AFTER INSERT OR UPDATE OF state ON public.session_delivery_runs FOR EACH ROW EXECUTE FUNCTION becomuna_auth.capture_run_facilitator_location();
+
+CREATE TRIGGER instruction_location_immutable BEFORE UPDATE OR DELETE ON public.instruction_location_evidence FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_instruction_location();
+
+-- Behavioral source: completion-policy-integrity-candidate.sql (43e8495fcf5d66474ed09aa1747515f09a15a580)
+
+-- Unallocated Phase 04B completion policy integrity candidate. Apply only to isolated database.
+-- Existing outcome evidence/version tables remain canonical.
+LOCK TABLE public.completion_policy_versions, public.class_completion_policies IN SHARE ROW EXCLUSIVE MODE;
+
+CREATE FUNCTION becomuna_auth.protect_published_completion_policy() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $guard$
+BEGIN
+ IF OLD.state IN ('published','retired') AND
+    ((to_jsonb(NEW)-'state') IS DISTINCT FROM (to_jsonb(OLD)-'state')
+      OR (OLD.state='published' AND NEW.state NOT IN ('published','retired'))
+      OR (OLD.state='retired' AND NEW.state<>'retired')) THEN
+   RAISE EXCEPTION 'published completion policy content is immutable' USING ERRCODE='check_violation';
+ END IF;
+ RETURN NEW;
+END $guard$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.protect_published_completion_policy() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_published_completion_policy() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER completion_policy_published_immutable BEFORE UPDATE ON public.completion_policy_versions FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_published_completion_policy();
+
+CREATE OR REPLACE FUNCTION becomuna_auth.publish_completion_policy(p_session uuid, p_digest text, p_owner uuid, p_policy uuid, p_code text, p_revision integer, p_requires_course boolean, p_requires_time boolean, p_minimum_minutes integer, p_rules jsonb)
+ RETURNS TABLE(policy_id uuid, code text, revision integer, state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+DECLARE actor_id uuid; existing completion_policy_versions%ROWTYPE;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner, 'write_catalog')
+     AND NOT becomuna_auth.actor_has_organization_permission(p_owner, 'manage_organization') THEN
+    RAISE EXCEPTION 'completion policy not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM completion_policy_versions WHERE id = p_policy;
+  IF FOUND THEN
+    IF existing.owner_id IS DISTINCT FROM p_owner OR existing.code IS DISTINCT FROM p_code
+       OR existing.revision IS DISTINCT FROM p_revision
+       OR existing.requires_course_completion IS DISTINCT FROM p_requires_course
+       OR existing.requires_verified_time IS DISTINCT FROM p_requires_time
+       OR existing.minimum_verified_minutes IS DISTINCT FROM p_minimum_minutes
+       OR existing.rules IS DISTINCT FROM COALESCE(p_rules, '{}'::jsonb) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.code, existing.revision, existing.state;
+    RETURN;
+  END IF;
+  INSERT INTO completion_policy_versions(
+    id, owner_id, code, revision, requires_course_completion, requires_verified_time,
+    minimum_verified_minutes, rules, state
+  ) VALUES (
+    p_policy, p_owner, p_code, p_revision, p_requires_course, p_requires_time,
+    p_minimum_minutes, COALESCE(p_rules, '{}'::jsonb), 'published'
+  );
+  RETURN QUERY SELECT p_policy, p_code, p_revision, 'published'::text;
+END $command$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.adopt_class_completion_policy(p_session uuid, p_digest text, p_adoption uuid, p_class uuid, p_policy uuid, p_valid_from timestamp with time zone)
+ RETURNS TABLE(adoption_id uuid, class_id uuid, policy_id uuid, valid_from timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  policy completion_policy_versions%ROWTYPE;
+  existing class_completion_policies%ROWTYPE;
+BEGIN
+  SELECT * INTO cls FROM classes WHERE id = p_class FOR UPDATE;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  IF cls.id IS NULL OR dep.id IS NULL THEN
+    RAISE EXCEPTION 'completion adoption not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, dep.operation_id, dep.id, cls.id, 'write_enrollment'
+  );
+  SELECT * INTO policy FROM completion_policy_versions WHERE id = p_policy FOR SHARE;
+  SELECT * INTO existing FROM class_completion_policies WHERE id = p_adoption;
+  IF FOUND THEN
+    IF existing.class_id IS DISTINCT FROM p_class
+       OR existing.policy_version_id IS DISTINCT FROM p_policy
+       OR existing.valid_from IS DISTINCT FROM p_valid_from THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.class_id, existing.policy_version_id, existing.valid_from;
+    RETURN;
+  END IF;
+  IF policy.id IS NULL OR policy.state <> 'published' THEN
+    RAISE EXCEPTION 'completion policy unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF p_valid_from IS NULL OR EXISTS (
+    SELECT 1 FROM class_completion_policies cp
+    WHERE cp.class_id=p_class AND cp.valid_from>=p_valid_from
+  ) THEN
+    RAISE EXCEPTION 'completion policy adoption must advance timeline' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE class_completion_policies
+  SET valid_to = p_valid_from
+  WHERE class_id = p_class AND valid_from < p_valid_from
+    AND (valid_to IS NULL OR valid_to > p_valid_from);
+  INSERT INTO class_completion_policies(id, class_id, policy_version_id, valid_from, valid_to)
+  VALUES (p_adoption, p_class, p_policy, p_valid_from, NULL);
+  RETURN QUERY SELECT p_adoption, p_class, p_policy, p_valid_from;
+END $command$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_class_completion(p_session uuid, p_digest text, p_class_enrollment uuid, p_outcome uuid, p_policy uuid, p_result jsonb)
+ RETURNS TABLE(outcome_id uuid, class_enrollment_id uuid, kind text, policy_id uuid)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  ce class_enrollments%ROWTYPE;
+  policy completion_policy_versions%ROWTYPE;
+  adoption class_completion_policies%ROWTYPE;
+  existing class_outcomes%ROWTYPE;
+  verified_minutes numeric(18,6);
+  activity_count integer;
+  prior_outcome_id uuid;
+BEGIN
+  SELECT * INTO ce FROM class_enrollments WHERE id = p_class_enrollment FOR UPDATE;
+  IF ce.id IS NULL THEN
+    RAISE EXCEPTION 'completion not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  actor_id := becomuna_auth.require_operation_actor(
+    p_session, p_digest, ce.operation_id, ce.deployment_id, ce.class_id, 'write_enrollment'
+  );
+  SELECT * INTO existing FROM class_outcomes WHERE id = p_outcome;
+  IF FOUND THEN
+    IF existing.class_enrollment_id IS DISTINCT FROM p_class_enrollment
+       OR existing.completion_policy_version_id IS DISTINCT FROM p_policy
+       OR existing.kind IS DISTINCT FROM 'completion'
+       OR existing.result IS DISTINCT FROM COALESCE(p_result, '{}'::jsonb) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.class_enrollment_id, existing.kind,
+      existing.completion_policy_version_id;
+    RETURN;
+  END IF;
+  SELECT * INTO policy FROM completion_policy_versions WHERE id = p_policy FOR SHARE;
+  IF policy.id IS NULL OR policy.state <> 'published' THEN
+    RAISE EXCEPTION 'completion policy unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO adoption FROM class_completion_policies
+  WHERE class_id = ce.class_id
+    AND policy_version_id = p_policy
+    AND valid_from <= now()
+    AND (valid_to IS NULL OR valid_to > now())
+  ORDER BY valid_from DESC
+  LIMIT 1;
+  IF adoption.id IS NULL THEN
+    RAISE EXCEPTION 'completion policy not adopted for class' USING ERRCODE = 'check_violation';
+  END IF;
+  IF policy.requires_verified_time THEN
+    SELECT COALESCE(SUM(minutes), 0) INTO verified_minutes
+    FROM verified_learning_time
+    WHERE class_enrollment_id = ce.id
+      AND decision = 'verified'
+      AND is_current;
+    IF verified_minutes < COALESCE(policy.minimum_verified_minutes, 0) THEN
+      RAISE EXCEPTION 'verified learning time requirement unmet' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  IF policy.requires_course_completion THEN
+    SELECT count(*) INTO activity_count
+    FROM activity_completions
+    WHERE class_enrollment_id = ce.id;
+    IF activity_count < 1 THEN
+      RAISE EXCEPTION 'course completion evidence unmet' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+  SELECT outcome.id INTO prior_outcome_id
+  FROM class_outcomes AS outcome
+  WHERE outcome.class_enrollment_id = p_class_enrollment
+    AND outcome.kind = 'completion'
+    AND outcome.is_current
+  ORDER BY outcome.decided_at DESC
+  LIMIT 1;
+  UPDATE class_outcomes AS outcome
+  SET is_current = false
+  WHERE outcome.class_enrollment_id = p_class_enrollment
+    AND outcome.kind = 'completion'
+    AND outcome.is_current;
+  INSERT INTO class_outcomes(
+    id, class_enrollment_id, kind, result, actor_id, decided_at, is_current,
+    completion_policy_version_id, class_id, supersedes_id
+  ) VALUES (
+    p_outcome, p_class_enrollment, 'completion', COALESCE(p_result, '{}'::jsonb),
+    actor_id, now(), true, p_policy, ce.class_id, prior_outcome_id
+  );
+  INSERT INTO class_outcome_evidence(id, outcome_id, activity_completion_id)
+  SELECT gen_random_uuid(), p_outcome, ac.id
+  FROM activity_completions ac
+  WHERE ac.class_enrollment_id = ce.id
+    AND NOT EXISTS (
+      SELECT 1 FROM class_outcome_evidence e
+      WHERE e.outcome_id = p_outcome AND e.activity_completion_id = ac.id
+    );
+  INSERT INTO class_outcome_evidence(id, outcome_id, verified_learning_time_id)
+  SELECT gen_random_uuid(), p_outcome, vlt.id
+  FROM verified_learning_time vlt
+  WHERE vlt.class_enrollment_id = ce.id
+    AND vlt.decision = 'verified'
+    AND vlt.is_current
+    AND NOT EXISTS (
+      SELECT 1 FROM class_outcome_evidence e
+      WHERE e.outcome_id = p_outcome AND e.verified_learning_time_id = vlt.id
+    );
+  UPDATE class_enrollments AS enrollment
+  SET state = 'completed', ends_at = now()
+  WHERE enrollment.id = p_class_enrollment AND enrollment.state = 'active';
+  RETURN QUERY SELECT p_outcome, p_class_enrollment, 'completion'::text, p_policy;
+END $command$;
+
+-- Behavioral source: learning-evidence-lineage-candidate.sql (152f163094f013812a3ef83e856d05db4e0b6ad1)
+
+-- Unallocated Phase 04B candidate. Preserve existing typed evidence tables.
+-- Guard exact enrollment lineage on outcome evidence and person lineage on credential evidence.
+CREATE FUNCTION becomuna_auth.guard_class_outcome_evidence_lineage() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $outcome$
+DECLARE expected uuid; actual uuid;
+BEGIN
+ SELECT class_enrollment_id INTO STRICT expected FROM public.class_outcomes WHERE id=NEW.outcome_id;
+ IF NEW.evaluation_revision_id IS NOT NULL THEN
+  SELECT class_enrollment_id INTO actual FROM public.evaluation_revisions WHERE id=NEW.evaluation_revision_id;
+ ELSIF NEW.attendance_id IS NOT NULL THEN
+  SELECT p.class_enrollment_id INTO actual FROM public.session_attendance a JOIN public.session_participants p ON p.id=a.participant_id WHERE a.id=NEW.attendance_id;
+ ELSIF NEW.competency_determination_id IS NOT NULL THEN
+  SELECT class_enrollment_id INTO actual FROM public.competency_determinations WHERE id=NEW.competency_determination_id;
+ ELSIF NEW.activity_completion_id IS NOT NULL THEN
+  SELECT class_enrollment_id INTO actual FROM public.activity_completions WHERE id=NEW.activity_completion_id;
+ ELSIF NEW.verified_learning_time_id IS NOT NULL THEN
+  SELECT class_enrollment_id INTO actual FROM public.verified_learning_time WHERE id=NEW.verified_learning_time_id AND decision='verified';
+ ELSIF NEW.correction_request_id IS NOT NULL THEN
+  SELECT class_enrollment_id INTO actual FROM public.learning_outcome_correction_requests WHERE id=NEW.correction_request_id;
+ END IF;
+ IF actual IS DISTINCT FROM expected THEN RAISE EXCEPTION 'outcome evidence enrollment mismatch' USING ERRCODE='check_violation'; END IF;
+ RETURN NEW;
+END $outcome$;
+
+CREATE FUNCTION becomuna_auth.guard_credential_evidence_lineage() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $credential$
+DECLARE expected uuid; actual uuid;
+BEGIN
+ SELECT person_id INTO STRICT expected FROM public.credential_issuances WHERE id=NEW.issuance_id;
+ IF TG_TABLE_NAME='credential_outcome_evidence' THEN
+  SELECT ce.person_id INTO actual FROM public.class_outcomes o JOIN public.class_enrollments ce ON ce.id=o.class_enrollment_id WHERE o.id=NEW.outcome_id;
+ ELSIF TG_TABLE_NAME='credential_time_pins' THEN
+  SELECT e.person_id INTO actual FROM public.verified_learning_time t JOIN public.enrollments e ON e.id=t.enrollment_id WHERE t.id=NEW.verified_time_id AND t.decision='verified';
+ ELSE RAISE EXCEPTION 'unexpected credential evidence source';
+ END IF;
+ IF actual IS DISTINCT FROM expected THEN RAISE EXCEPTION 'credential evidence learner mismatch' USING ERRCODE='check_violation'; END IF;
+ RETURN NEW;
+END $credential$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.guard_class_outcome_evidence_lineage(),becomuna_auth.guard_credential_evidence_lineage() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_class_outcome_evidence_lineage(),becomuna_auth.guard_credential_evidence_lineage() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER class_outcome_evidence_lineage BEFORE INSERT OR UPDATE ON public.class_outcome_evidence FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_class_outcome_evidence_lineage();
+
+CREATE TRIGGER credential_outcome_evidence_lineage BEFORE INSERT OR UPDATE ON public.credential_outcome_evidence FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_credential_evidence_lineage();
+
+CREATE TRIGGER credential_time_pins_lineage BEFORE INSERT OR UPDATE ON public.credential_time_pins FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_credential_evidence_lineage();
+
+-- Behavioral source: funding-integrity-candidate.sql (4760c98e67240ab6cc534cffb592a1cfe56dac02)
+
+-- Unallocated Phase 04B candidate; use existing operational facts, no new ledger.
+LOCK TABLE public.funding_applications, public.funding_awards, public.funding_allocations, public.funding_claims, public.funding_disbursements IN SHARE ROW EXCLUSIVE MODE;
+
+-- Reject preexisting overcommitments rather than rewriting historical facts.
+DO $preflight$
+BEGIN
+ IF EXISTS(SELECT 1 FROM public.funding_claims c JOIN public.funding_allocations a ON a.id=c.allocation_id WHERE c.state IN ('submitted','approved') GROUP BY a.id,a.amount HAVING sum(c.amount)>a.amount)
+ OR EXISTS(SELECT 1 FROM public.funding_awards a JOIN public.funding_applications f ON f.id=a.application_id WHERE a.state<>'revoked' GROUP BY f.id,f.amount HAVING sum(a.amount)>f.amount)
+ OR EXISTS(SELECT 1 FROM public.funding_disbursements d JOIN public.funding_awards a ON a.id=d.award_id WHERE d.state<>'reversed' GROUP BY a.id,a.amount HAVING sum(d.amount)>a.amount)
+ OR EXISTS(SELECT 1 FROM public.funding_disbursements d JOIN public.funding_claims c ON c.id=d.claim_id WHERE d.state<>'reversed' GROUP BY c.id,c.amount HAVING sum(d.amount)>c.amount)
+ THEN RAISE EXCEPTION 'funding preflight found overcommitted source rows' USING ERRCODE='check_violation'; END IF;
+END $preflight$;
+
+CREATE FUNCTION becomuna_auth.guard_funding_claim_cap() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $claim$
+DECLARE cap numeric; used numeric;
+BEGIN
+ IF NEW.state NOT IN ('submitted','approved') THEN RETURN NEW; END IF;
+ SELECT amount INTO STRICT cap FROM public.funding_allocations WHERE id=NEW.allocation_id FOR UPDATE;
+ SELECT coalesce(sum(amount),0) INTO used FROM public.funding_claims WHERE allocation_id=NEW.allocation_id AND state IN ('submitted','approved') AND id IS DISTINCT FROM NEW.id;
+ IF used+NEW.amount>cap THEN RAISE EXCEPTION 'claims exceed funding allocation' USING ERRCODE='check_violation'; END IF;
+ RETURN NEW;
+END $claim$;
+
+CREATE FUNCTION becomuna_auth.guard_funding_award_cap() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $award$
+DECLARE cap numeric; used numeric;
+BEGIN
+ IF NEW.application_id IS NOT NULL AND NEW.state<>'revoked' THEN
+  SELECT amount INTO STRICT cap FROM public.funding_applications WHERE id=NEW.application_id FOR UPDATE;
+  SELECT coalesce(sum(amount),0) INTO used FROM public.funding_awards WHERE application_id=NEW.application_id AND state<>'revoked' AND id IS DISTINCT FROM NEW.id;
+  IF used+NEW.amount>cap THEN RAISE EXCEPTION 'awards exceed funding application' USING ERRCODE='check_violation'; END IF;
+ END IF;
+ IF TG_OP='UPDATE' AND NEW.amount IS DISTINCT FROM OLD.amount THEN
+  IF NEW.amount<(SELECT coalesce(sum(amount),0) FROM public.funding_allocations WHERE award_id=NEW.id)
+    OR NEW.amount<(SELECT coalesce(sum(amount),0) FROM public.funding_disbursements WHERE award_id=NEW.id AND state<>'reversed') THEN
+   RAISE EXCEPTION 'award amount below committed funding' USING ERRCODE='check_violation';
+  END IF;
+ END IF;
+ RETURN NEW;
+END $award$;
+
+CREATE FUNCTION becomuna_auth.guard_funding_disbursement_cap() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $disb$
+DECLARE cap numeric; used numeric; claim_cap numeric;
+BEGIN
+ IF NEW.state='reversed' THEN RETURN NEW; END IF;
+ -- Same lock order as canonical reconciliation: claim first, then award.
+ IF NEW.claim_id IS NOT NULL THEN
+  SELECT amount INTO STRICT claim_cap FROM public.funding_claims WHERE id=NEW.claim_id FOR UPDATE;
+  SELECT coalesce(sum(amount),0) INTO used FROM public.funding_disbursements WHERE claim_id=NEW.claim_id AND state<>'reversed' AND id IS DISTINCT FROM NEW.id;
+  IF used+NEW.amount>claim_cap THEN RAISE EXCEPTION 'disbursements exceed funding claim' USING ERRCODE='check_violation'; END IF;
+ END IF;
+ SELECT amount INTO STRICT cap FROM public.funding_awards WHERE id=NEW.award_id FOR UPDATE;
+ SELECT coalesce(sum(amount),0) INTO used FROM public.funding_disbursements WHERE award_id=NEW.award_id AND state<>'reversed' AND id IS DISTINCT FROM NEW.id;
+ IF used+NEW.amount>cap THEN RAISE EXCEPTION 'disbursements exceed funding award' USING ERRCODE='check_violation'; END IF;
+ RETURN NEW;
+END $disb$;
+
+CREATE FUNCTION becomuna_auth.guard_funding_allocation_floor() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $floor$
+BEGIN
+ IF NEW.amount<(SELECT coalesce(sum(amount),0) FROM public.funding_claims WHERE allocation_id=NEW.id AND state IN ('submitted','approved')) THEN
+  RAISE EXCEPTION 'allocation below committed claims' USING ERRCODE='check_violation';
+ END IF;
+ RETURN NEW;
+END $floor$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.guard_funding_claim_cap(),becomuna_auth.guard_funding_award_cap(),becomuna_auth.guard_funding_disbursement_cap(),becomuna_auth.guard_funding_allocation_floor() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_funding_claim_cap(),becomuna_auth.guard_funding_award_cap(),becomuna_auth.guard_funding_disbursement_cap(),becomuna_auth.guard_funding_allocation_floor() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER funding_claims_cap BEFORE INSERT OR UPDATE OF allocation_id,amount,state ON public.funding_claims FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_funding_claim_cap();
+
+CREATE TRIGGER funding_awards_cap BEFORE INSERT OR UPDATE OF application_id,amount,state ON public.funding_awards FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_funding_award_cap();
+
+CREATE TRIGGER funding_disbursements_cap BEFORE INSERT OR UPDATE OF award_id,claim_id,amount,state ON public.funding_disbursements FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_funding_disbursement_cap();
+
+CREATE TRIGGER funding_allocations_claim_floor BEFORE UPDATE OF amount ON public.funding_allocations FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_funding_allocation_floor();
+
+CREATE OR REPLACE FUNCTION becomuna_auth.award_funding_application(p_session uuid, p_digest text, p_application uuid, p_award uuid, p_allocation uuid, p_deployment uuid, p_amount numeric, p_benefit uuid, p_learner uuid, p_quantity numeric, p_unit text)
+ RETURNS TABLE(award_id uuid, allocation_id uuid, benefit_id uuid, state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+DECLARE
+  actor_id uuid;
+  app funding_applications%ROWTYPE;
+  opp funding_opportunities%ROWTYPE;
+  prog funding_programs%ROWTYPE;
+  dep deployments%ROWTYPE;
+  existing funding_awards%ROWTYPE;
+BEGIN
+  SELECT * INTO app FROM funding_applications WHERE id = p_application FOR UPDATE;
+  SELECT * INTO opp FROM funding_opportunities WHERE id = app.opportunity_id;
+  SELECT * INTO prog FROM funding_programs WHERE id = opp.program_id;
+  actor_id := becomuna_auth.require_finance_actor(p_session, p_digest, prog.sponsor_id);
+  SELECT * INTO dep FROM deployments WHERE id = p_deployment FOR SHARE;
+  SELECT * INTO existing FROM funding_awards WHERE id = p_award;
+  IF FOUND THEN
+    IF existing.application_id IS DISTINCT FROM p_application
+       OR existing.amount IS DISTINCT FROM p_amount
+       OR NOT EXISTS (SELECT 1 FROM funding_allocations al WHERE al.id=p_allocation AND al.award_id=existing.id AND al.deployment_id=p_deployment AND al.amount=p_amount)
+       OR NOT EXISTS (SELECT 1 FROM learner_benefits lb WHERE lb.id=p_benefit AND lb.award_id=existing.id AND lb.person_id=p_learner AND lb.unit=p_unit AND lb.authorized_quantity=p_quantity) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, p_allocation, p_benefit, existing.state;
+    RETURN;
+  END IF;
+  IF app.id IS NULL OR app.state NOT IN ('submitted', 'approved') OR opp.state <> 'open'
+     OR dep.id IS NULL OR p_amount IS NULL OR p_amount <= 0 OR p_amount > app.amount
+     OR p_quantity IS NULL OR p_quantity <= 0
+     OR (p_unit='money' AND p_quantity>p_amount) THEN
+    RAISE EXCEPTION 'funding award is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  UPDATE funding_applications SET state = 'approved' WHERE id = p_application;
+  INSERT INTO funding_awards(
+    id, program_id, recipient_id, amount, currency, terms, valid_from, state,
+    application_id, program_version_id
+  ) VALUES (
+    p_award, prog.id, app.applicant_id, p_amount, app.currency, '{}'::jsonb, now(), 'active',
+    p_application, opp.program_version_id
+  );
+  INSERT INTO funding_allocations(id, award_id, deployment_id, amount)
+  VALUES (p_allocation, p_award, p_deployment, p_amount);
+  INSERT INTO learner_benefits(
+    id, person_id, award_id, unit, currency, authorized_quantity, valid_from
+  ) VALUES (
+    p_benefit, p_learner, p_award, p_unit,
+    CASE WHEN p_unit = 'money' THEN app.currency ELSE NULL END,
+    p_quantity, now()
+  );
+  RETURN QUERY SELECT p_award, p_allocation, p_benefit, 'active'::text;
+END $command$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_funding_claim(p_session uuid, p_digest text, p_allocation uuid, p_claim uuid, p_amount numeric, p_budget uuid, p_request uuid)
+ RETURNS TABLE(claim_id uuid, allocation_id uuid, state text, amount numeric)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+DECLARE
+  actor_id uuid;
+  alloc funding_allocations%ROWTYPE;
+  award funding_awards%ROWTYPE;
+  existing funding_claims%ROWTYPE;
+BEGIN
+  SELECT * INTO alloc FROM funding_allocations WHERE id = p_allocation FOR UPDATE;
+  SELECT * INTO award FROM funding_awards WHERE id = alloc.award_id FOR UPDATE;
+  actor_id := becomuna_auth.require_finance_actor(
+    p_session, p_digest,
+    (SELECT sponsor_id FROM funding_programs WHERE id = award.program_id)
+  );
+  SELECT * INTO existing FROM funding_claims WHERE id = p_claim;
+  IF FOUND THEN
+    IF existing.allocation_id IS DISTINCT FROM p_allocation
+       OR existing.amount IS DISTINCT FROM p_amount
+       OR existing.budget_version_id IS DISTINCT FROM p_budget THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.allocation_id, existing.state, existing.amount;
+    RETURN;
+  END IF;
+  IF alloc.id IS NULL OR award.state <> 'active' OR p_amount IS NULL OR p_amount <= 0 OR p_amount > alloc.amount
+      OR award.valid_from > now() OR (award.valid_to IS NOT NULL AND award.valid_to <= now()) THEN
+    RAISE EXCEPTION 'funding claim is invalid' USING ERRCODE = 'check_violation';
+  END IF;
+  INSERT INTO funding_budget_versions(id, award_id, revision, state, approved_by)
+  VALUES (p_budget, award.id, 1, 'approved', actor_id)
+  ON CONFLICT (id) DO NOTHING;
+  IF NOT EXISTS (SELECT 1 FROM funding_budget_versions b WHERE b.id=p_budget AND b.award_id=award.id AND b.state='approved') THEN
+    RAISE EXCEPTION 'approved funding budget required' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO funding_claims(
+    id, allocation_id, amount, state, submitted_at, award_id, deployment_id,
+    currency, budget_version_id
+  ) VALUES (
+    p_claim, p_allocation, p_amount, 'submitted', now(), award.id, alloc.deployment_id,
+    award.currency, p_budget
+  );
+  RETURN QUERY SELECT p_claim, p_allocation, 'submitted'::text, p_amount;
+END $command$;
+
+-- Behavioral source: financial-evidence-integrity-candidate.sql (40dfdb836154e2e8fab0cbfde183326fe38eb43d)
+
+-- Unallocated Phase 04B candidate. Financial source facts, not a new ledger.
+-- Provider signature verification is still the responsibility of the verified ingestion path.
+CREATE FUNCTION becomuna_auth.guard_settled_financial_fact() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $guard$
+BEGIN
+ IF OLD.state='settled' AND NEW IS DISTINCT FROM OLD THEN
+  RAISE EXCEPTION 'settled financial fact is immutable; record a separate correction' USING ERRCODE='check_violation';
+ END IF;
+ RETURN NEW;
+END $guard$;
+
+CREATE FUNCTION becomuna_auth.guard_provider_event_lineage() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $provider$
+DECLARE actual_provider text; actual_account text;
+BEGIN
+ IF TG_OP='UPDATE' AND OLD.state='applied' AND NEW IS DISTINCT FROM OLD THEN
+  RAISE EXCEPTION 'applied provider evidence is immutable' USING ERRCODE='check_violation';
+ END IF;
+ IF NEW.payment_id IS NOT NULL THEN
+  SELECT provider,provider_account INTO actual_provider,actual_account FROM public.payments WHERE id=NEW.payment_id;
+ ELSIF NEW.refund_id IS NOT NULL THEN
+  SELECT p.provider,p.provider_account INTO actual_provider,actual_account FROM public.refunds r JOIN public.payments p ON p.id=r.payment_id WHERE r.id=NEW.refund_id;
+ ELSE
+  RETURN NEW;
+ END IF;
+ IF actual_provider IS DISTINCT FROM NEW.provider OR actual_account IS DISTINCT FROM NEW.provider_account THEN
+  RAISE EXCEPTION 'provider evidence account mismatch' USING ERRCODE='check_violation';
+ END IF;
+ RETURN NEW;
+END $provider$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.guard_settled_financial_fact(),becomuna_auth.guard_provider_event_lineage() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_settled_financial_fact(),becomuna_auth.guard_provider_event_lineage() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER payments_settled_immutable BEFORE UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_settled_financial_fact();
+
+CREATE TRIGGER refunds_settled_immutable BEFORE UPDATE ON public.refunds FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_settled_financial_fact();
+
+CREATE TRIGGER payment_provider_events_lineage BEFORE INSERT OR UPDATE ON public.payment_provider_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_provider_event_lineage();
+
+-- Existing append-only mechanism used by assessment and credit issuance evidence.
+CREATE TRIGGER payment_line_allocations_immutable BEFORE UPDATE OR DELETE ON public.payment_line_allocations FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+
+-- Behavioral source: communications-evidence-integrity-candidate.sql (5c860598563f5002513439493ee77fc68643843e)
+
+-- Unallocated Phase 04B candidate. Existing campaign events are authoritative.
+-- No provider traffic, no new engagement facts and no inferred delivery timestamps.
+CREATE FUNCTION becomuna_auth.protect_campaign_evidence() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $guard$
+BEGIN
+ IF OLD.event_kind LIKE 'campaign.delivery.%' OR OLD.event_kind='campaign.scheduled' THEN
+  IF TG_OP='DELETE' THEN
+   RAISE EXCEPTION 'campaign evidence is append only' USING ERRCODE='check_violation';
+  END IF;
+  IF (to_jsonb(NEW)-'published_at') IS DISTINCT FROM (to_jsonb(OLD)-'published_at') THEN
+   RAISE EXCEPTION 'campaign evidence is append only' USING ERRCODE='check_violation';
+  END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $guard$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.protect_campaign_evidence() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.protect_campaign_evidence() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER campaign_event_evidence_immutable BEFORE UPDATE OR DELETE ON public.domain_events FOR EACH ROW EXECUTE FUNCTION becomuna_auth.protect_campaign_evidence();
+
+CREATE VIEW becomuna_auth.campaign_delivery_evidence AS
+ SELECT d.id AS delivery_id,r.id AS recipient_id,c.id AS campaign_id,c.owner_id,
+ d.state AS current_state,
+ intent.prepared_at,
+ evidence.first_attempt_at,evidence.last_attempt_at,coalesce(evidence.attempt_count,0) AS attempt_count,
+ evidence.first_delivered_occurred_at,evidence.first_delivered_recorded_at,
+ evidence.last_receipt_occurred_at,evidence.last_receipt_recorded_at,
+ (d.state='delivered' AND evidence.first_delivered_occurred_at IS NOT NULL) AS confirmed_current_delivery,
+ (evidence.first_delivered_occurred_at IS NOT NULL) AS has_delivery_receipt
+ FROM public.campaign_deliveries d
+ JOIN public.campaign_recipients r ON r.id=d.recipient_id
+ JOIN public.campaigns c ON c.id=r.campaign_id
+ LEFT JOIN LATERAL (
+  SELECT min(e.occurred_at) AS prepared_at FROM public.domain_events e
+  WHERE e.aggregate_type='campaign_recipient' AND e.aggregate_id=r.id
+  AND e.event_kind='campaign.delivery.intent_recorded' AND e.payload->>'deliveryId'=d.id::text
+ ) intent ON true
+ LEFT JOIN LATERAL (
+  SELECT min(e.occurred_at) FILTER(WHERE e.event_kind='campaign.delivery.attempt_started') AS first_attempt_at,
+  max(e.occurred_at) FILTER(WHERE e.event_kind='campaign.delivery.attempt_started') AS last_attempt_at,
+  count(*) FILTER(WHERE e.event_kind='campaign.delivery.attempt_started') AS attempt_count,
+  min(e.occurred_at) FILTER(WHERE e.event_kind='campaign.delivery.receipt_recorded' AND e.payload->>'state'='delivered') AS first_delivered_occurred_at,
+  min(e.created_at) FILTER(WHERE e.event_kind='campaign.delivery.receipt_recorded' AND e.payload->>'state'='delivered') AS first_delivered_recorded_at,
+  max(e.occurred_at) FILTER(WHERE e.event_kind='campaign.delivery.receipt_recorded') AS last_receipt_occurred_at,
+  max(e.created_at) FILTER(WHERE e.event_kind='campaign.delivery.receipt_recorded') AS last_receipt_recorded_at
+  FROM public.domain_events e WHERE e.aggregate_type='campaign_delivery' AND e.aggregate_id=d.id
+ ) evidence ON true;
+
+REVOKE ALL ON becomuna_auth.campaign_delivery_evidence FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON becomuna_auth.campaign_delivery_evidence FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.record_campaign_delivery_outcome(p_delivery uuid, p_claim uuid, p_attempt uuid, p_provider text, p_state text, p_reference text, p_retryable boolean)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+DECLARE v_current public.campaign_deliveries%ROWTYPE; v_started jsonb; v_prior jsonb;
+  v_payload jsonb; v_retry_after timestamptz; v_first timestamptz;
+BEGIN
+  IF p_state IS NULL OR p_state NOT IN ('accepted','rejected','unconfirmed')
+    OR p_retryable IS NULL OR (p_state='accepted' AND (p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}$'))
+    OR (p_state<>'accepted' AND p_reference IS NOT NULL) THEN
+    RAISE EXCEPTION 'Invalid dispatch outcome' USING ERRCODE='22023';
+  END IF;
+  SELECT d.* INTO v_current FROM public.campaign_deliveries d WHERE d.id=p_delivery FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  SELECT e.payload INTO v_started FROM public.domain_events e WHERE e.id=p_attempt
+    AND e.aggregate_type='campaign_delivery' AND e.aggregate_id=p_delivery
+    AND e.event_kind='campaign.delivery.attempt_started' AND e.payload->>'claimId'=p_claim::text
+    AND e.payload->>'provider'=p_provider;
+  IF NOT FOUND THEN RETURN false; END IF;
+  v_payload:=jsonb_build_object('attemptId',p_attempt::text,'provider',p_provider,
+    'state',p_state,'reference',p_reference,'retryable',p_retryable);
+  SELECT e.payload INTO v_prior FROM public.domain_events e
+  WHERE e.aggregate_type='campaign_delivery' AND e.aggregate_id=p_delivery
+    AND e.event_kind='campaign.delivery.outcome_recorded' AND e.payload->>'attemptId'=p_attempt::text;
+  IF FOUND THEN RETURN (v_prior-'retryAfter')=v_payload; END IF;
+  IF p_state='accepted' THEN
+    IF v_current.provider_ref IS NOT NULL AND v_current.provider_ref<>p_reference THEN RETURN false; END IF;
+    -- Share the receipt path's provider-reference lock and collision check.
+    PERFORM pg_advisory_xact_lock(hashtextextended('campaign-reference/'||p_provider||'/'||p_reference,0));
+    IF EXISTS (
+      SELECT 1 FROM public.campaign_deliveries d
+      JOIN public.domain_events e ON e.aggregate_type='campaign_delivery' AND e.aggregate_id=d.id
+        AND e.event_kind='campaign.delivery.attempt_started' AND e.payload->>'provider'=p_provider
+      WHERE d.id<>p_delivery AND d.provider_ref=p_reference
+    ) THEN RETURN false; END IF;
+    UPDATE public.campaign_deliveries SET provider_ref=p_reference,
+      state=CASE WHEN state='unconfirmed' THEN 'accepted' ELSE state END WHERE id=p_delivery;
+  ELSIF p_state='rejected' AND v_current.state='unconfirmed' THEN
+    SELECT min(e.occurred_at) INTO v_first FROM public.domain_events e
+      WHERE e.aggregate_type='campaign_delivery' AND e.aggregate_id=p_delivery
+      AND e.event_kind='campaign.delivery.attempt_started';
+    IF p_retryable AND (v_started->>'attemptNo')::integer<4 AND v_first>now()-interval '20 hours' THEN
+      v_retry_after:=now()+interval '2 minutes';
+      UPDATE public.campaign_deliveries SET state='queued' WHERE id=p_delivery;
+    ELSE
+      UPDATE public.campaign_deliveries SET state='failed' WHERE id=p_delivery;
+    END IF;
+  END IF;
+  INSERT INTO public.domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),'campaign.delivery.outcome_recorded','campaign_delivery',p_delivery,now(),
+    v_payload||jsonb_build_object('retryAfter',v_retry_after));
+  RETURN true;
+END $command$;
+
+-- Behavioral source: communications-receipt-clock-candidate.sql (6a6b2f5f4b3f5f2536f48e466f9c46953e718436)
+
+-- Record ingestion time at the actual insertion, not transaction start.
+-- Historical created_at values retain their original meaning and are not backfilled.
+CREATE OR REPLACE FUNCTION becomuna_auth.record_campaign_delivery_receipt(p_delivery uuid, p_provider text, p_event text, p_reference text, p_occurred timestamp with time zone, p_state text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $receipt$
+DECLARE
+  v_delivery public.campaign_deliveries%ROWTYPE;
+  v_prior public.domain_events%ROWTYPE;
+  v_first timestamptz; v_owner uuid; v_address text;
+  v_payload jsonb; v_next text;
+BEGIN
+  IF p_delivery IS NULL OR p_provider IS NULL OR p_provider !~ '^[a-z][a-z0-9_-]{0,63}$'
+    OR p_event IS NULL OR p_event !~ '^[A-Za-z0-9_-]{1,128}$'
+    OR p_reference IS NULL OR p_reference !~ '^[A-Za-z0-9_-]{1,128}$'
+    OR p_occurred IS NULL OR NOT isfinite(p_occurred)
+    OR p_occurred>clock_timestamp()+interval '5 minutes'
+    OR p_state IS NULL OR p_state NOT IN ('accepted','sent','delivered','bounced','complained','failed','suppressed') THEN
+    RAISE EXCEPTION 'Invalid campaign delivery receipt' USING ERRCODE='22023';
+  END IF;
+  -- Serialize event identity across deliveries, including conflicting replays.
+  PERFORM pg_advisory_xact_lock(hashtextextended('campaign-receipt/'||p_provider||'/'||p_event,0));
+  v_payload:=jsonb_build_object('provider',p_provider,'eventId',p_event,
+    'reference',p_reference,'state',p_state);
+  SELECT e.* INTO v_prior FROM public.domain_events e
+  WHERE e.aggregate_type='campaign_delivery' AND e.event_kind='campaign.delivery.receipt_recorded'
+    AND e.payload->>'provider'=p_provider AND e.payload->>'eventId'=p_event;
+  IF FOUND THEN
+    RETURN v_prior.aggregate_id=p_delivery AND v_prior.payload=v_payload
+      AND v_prior.occurred_at=p_occurred;
+  END IF;
+  SELECT d.* INTO v_delivery FROM public.campaign_deliveries d WHERE d.id=p_delivery FOR UPDATE;
+  IF NOT FOUND THEN RETURN false; END IF;
+  SELECT min(e.occurred_at) INTO v_first FROM public.domain_events e
+  WHERE e.aggregate_type='campaign_delivery' AND e.aggregate_id=p_delivery
+    AND e.event_kind='campaign.delivery.attempt_started' AND e.payload->>'provider'=p_provider;
+  IF v_first IS NULL OR p_occurred<v_first-interval '5 minutes'
+    OR (v_delivery.provider_ref IS NOT NULL AND v_delivery.provider_ref<>p_reference)
+    OR (v_delivery.provider_ref IS NULL AND v_delivery.state<>'unconfirmed') THEN
+    RETURN false;
+  END IF;
+  -- A signed correlation tag may recover an uncertain submission. It may not
+  -- attach a receipt to a different delivery already bound to that reference.
+  PERFORM pg_advisory_xact_lock(hashtextextended('campaign-reference/'||p_provider||'/'||p_reference,0));
+  IF EXISTS (
+    SELECT 1 FROM public.campaign_deliveries d
+    JOIN public.domain_events e ON e.aggregate_type='campaign_delivery' AND e.aggregate_id=d.id
+      AND e.event_kind='campaign.delivery.attempt_started' AND e.payload->>'provider'=p_provider
+    WHERE d.id<>p_delivery AND d.provider_ref=p_reference
+  ) THEN RETURN false; END IF;
+
+  -- Keep every authentic event, even when a late weaker receipt cannot
+  -- downgrade the projection. A complaint or bounce overrides delivery.
+  v_next:=CASE
+    WHEN v_delivery.state='complained' OR p_state='complained' THEN 'complained'
+    WHEN v_delivery.state='bounced' OR p_state='bounced' THEN 'bounced'
+    WHEN v_delivery.state='delivered' OR p_state='delivered' THEN 'delivered'
+    WHEN v_delivery.state='suppressed' OR p_state='suppressed' THEN 'suppressed'
+    WHEN v_delivery.state='failed' OR p_state='failed' THEN 'failed'
+    WHEN v_delivery.state='sent' OR p_state='sent' THEN 'sent'
+    ELSE 'accepted' END;
+  UPDATE public.campaign_deliveries SET provider_ref=p_reference,state=v_next WHERE id=p_delivery;
+  INSERT INTO public.domain_events(id,created_at,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
+  VALUES(gen_random_uuid(),clock_timestamp(),'campaign.delivery.receipt_recorded','campaign_delivery',p_delivery,p_occurred,v_payload);
+  IF p_state IN ('bounced','complained','suppressed') THEN
+    SELECT c.owner_id,r.normalized_destination INTO v_owner,v_address
+    FROM public.campaign_recipients r JOIN public.campaigns c ON c.id=r.campaign_id
+    WHERE r.id=v_delivery.recipient_id;
+    INSERT INTO public.contact_suppressions(id,organization_id,channel,address,reason,recorded_at)
+    VALUES(gen_random_uuid(),v_owner,'email',v_address,'provider_'||p_state,now())
+    ON CONFLICT (organization_id,channel,address) DO NOTHING;
+  END IF;
+  RETURN true;
+END $receipt$;
+
+-- Behavioral source: consent-integrity-candidate.sql (98237216cb14667023d876cbc1bc1d124424c668)
+
+-- Unallocated Phase 04B privacy candidate; no new privacy data stores.
+CREATE FUNCTION becomuna_auth.guard_consent_lineage() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $consent$
+DECLARE prior public.consents%ROWTYPE; actual_purpose text;
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF (to_jsonb(NEW)-'is_current') IS DISTINCT FROM (to_jsonb(OLD)-'is_current')
+     OR (NOT OLD.is_current AND NEW.is_current) THEN
+   RAISE EXCEPTION 'consent decision is immutable; append a successor' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+ END IF;
+ SELECT purpose INTO STRICT actual_purpose FROM public.consent_scopes WHERE id=NEW.consent_scope_id;
+ IF actual_purpose IS DISTINCT FROM NEW.purpose THEN RAISE EXCEPTION 'consent purpose mismatch' USING ERRCODE='check_violation'; END IF;
+ IF NEW.supersedes_id IS NOT NULL THEN
+  SELECT * INTO STRICT prior FROM public.consents WHERE id=NEW.supersedes_id FOR SHARE;
+  IF prior.is_current OR prior.recorded_at>NEW.recorded_at OR prior.purpose<>NEW.purpose THEN
+   RAISE EXCEPTION 'invalid consent successor' USING ERRCODE='check_violation';
+  END IF;
+ END IF;
+ RETURN NEW;
+END $consent$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.guard_consent_lineage() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_consent_lineage() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER consent_decision_lineage BEFORE INSERT OR UPDATE ON public.consents FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_consent_lineage();
+
+CREATE TRIGGER consent_scope_immutable BEFORE UPDATE OR DELETE ON public.consent_scopes FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+
+CREATE TRIGGER consent_decision_no_delete BEFORE DELETE ON public.consents FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+
+CREATE TRIGGER audit_event_immutable BEFORE UPDATE OR DELETE ON public.audit_events FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+
+CREATE OR REPLACE FUNCTION becomuna_auth.accept_enrollment_consent(p_session uuid, p_digest text, p_person uuid, p_class uuid, p_consent uuid, p_scope uuid, p_version text, p_policy_digest text, p_accepted boolean)
+ RETURNS TABLE(consent_id uuid, consent_scope_id uuid, subject_id uuid, actor_id uuid, policy_revision text, decision text, recorded_at timestamp with time zone)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  op operations%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  existing consents%ROWTYPE;
+  scope consent_scopes%ROWTYPE;
+  prior_id uuid;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO cls FROM classes WHERE id = p_class FOR SHARE;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  SELECT * INTO op FROM operations WHERE id = dep.operation_id;
+  IF cls.id IS NULL OR op.id IS NULL
+     OR NOT becomuna_auth.enrollment_actor_may_represent(
+       actor_id, p_person, dep.operation_id, dep.id, cls.id
+     ) THEN
+    RAISE EXCEPTION 'enrollment consent not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_accepted IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'current terms must be accepted' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO win FROM registration_windows
+  WHERE class_id = cls.id AND state = 'open'
+    AND opens_at <= now() AND (closes_at IS NULL OR closes_at > now())
+  ORDER BY opens_at DESC LIMIT 1;
+  IF win.id IS NULL OR win.consent_digest IS NULL THEN
+    RAISE EXCEPTION 'enrollment consent policy is unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF btrim(p_version) IS DISTINCT FROM win.consent_version
+     OR p_policy_digest IS DISTINCT FROM win.consent_digest THEN
+    RAISE EXCEPTION 'consent policy does not match' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO existing FROM consents WHERE id = p_consent;
+  IF FOUND THEN
+    IF existing.subject_id IS DISTINCT FROM p_person
+       OR existing.actor_id IS DISTINCT FROM actor_id
+       OR existing.purpose IS DISTINCT FROM 'class_enrollment'
+       OR existing.policy_revision IS DISTINCT FROM p_policy_digest
+       OR existing.decision IS DISTINCT FROM 'granted'
+       OR existing.consent_scope_id IS DISTINCT FROM p_scope THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY SELECT existing.id, existing.consent_scope_id, existing.subject_id,
+      existing.actor_id, existing.policy_revision, existing.decision, existing.recorded_at;
+    RETURN;
+  END IF;
+  -- Serialize all decisions for this subject, including first acceptance.
+  PERFORM 1 FROM persons WHERE id=p_person FOR UPDATE;
+  SELECT * INTO scope FROM consent_scopes WHERE id = p_scope;
+  IF FOUND THEN
+    IF scope.controller_id IS DISTINCT FROM op.operator_id
+       OR scope.purpose IS DISTINCT FROM 'class_enrollment'
+       OR scope.policy_version IS DISTINCT FROM win.consent_version
+       OR (scope.recipient_id IS NOT NULL AND scope.recipient_id<>op.operator_id)
+       OR (scope.scope_id IS NOT NULL AND NOT becomuna_auth.scope_matches(scope.scope_id,dep.operation_id,dep.id,cls.id)) THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+  ELSE
+    INSERT INTO consent_scopes(id, controller_id, purpose, policy_version)
+    VALUES (p_scope, op.operator_id, 'class_enrollment', win.consent_version);
+  END IF;
+  SELECT id INTO prior_id FROM consents
+  WHERE subject_id=p_person AND consent_scope_id=p_scope AND is_current FOR UPDATE;
+  UPDATE consents SET is_current = false WHERE id=prior_id;
+  INSERT INTO consents(
+    id, subject_id, actor_id, purpose, policy_revision, decision,
+    recorded_at, is_current, consent_scope_id, supersedes_id
+  ) VALUES (
+    p_consent, p_person, actor_id, 'class_enrollment', p_policy_digest, 'granted',
+    now(), true, p_scope, prior_id
+  );
+  RETURN QUERY SELECT p_consent, p_scope, p_person, actor_id, p_policy_digest,
+    'granted'::text, now();
+END $command$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.revoke_enrollment_consent(
+  p_session uuid, p_digest text, p_prior uuid, p_consent uuid
+) RETURNS TABLE (
+  consent_id uuid, prior_consent_id uuid, subject_id uuid, decision text, is_current boolean
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  prior consents%ROWTYPE;
+  existing consents%ROWTYPE;
+  scope consent_scopes%ROWTYPE;
+  allowed boolean := false;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  SELECT * INTO prior FROM consents WHERE id = p_prior FOR UPDATE;
+  IF prior.id IS NULL OR prior.decision <> 'granted'
+     OR prior.purpose IS DISTINCT FROM 'class_enrollment' THEN
+    RAISE EXCEPTION 'enrollment consent unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  SELECT * INTO scope FROM consent_scopes WHERE id = prior.consent_scope_id;
+  IF scope.id IS NULL OR scope.purpose IS DISTINCT FROM 'class_enrollment' THEN
+    RAISE EXCEPTION 'enrollment consent unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF actor_id = prior.subject_id THEN
+    allowed := true;
+  ELSIF EXISTS (
+    SELECT 1 FROM guardian_authorities authority
+    WHERE authority.guardian_id = actor_id
+      AND authority.dependent_id = prior.subject_id
+      AND authority.revoked_at IS NULL
+      AND authority.valid_from <= now()
+      AND (authority.valid_to IS NULL OR authority.valid_to > now())
+      AND authority.scope @> '{"enrollment":true}'::jsonb
+  ) THEN
+    allowed := true;
+  ELSIF becomuna_auth.actor_has_organization_permission(scope.controller_id, 'write_enrollment')
+     OR becomuna_auth.actor_has_organization_permission(scope.controller_id, 'manage_organization') THEN
+    allowed := true;
+  END IF;
+  IF NOT allowed THEN
+    RAISE EXCEPTION 'enrollment consent not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM consents WHERE id = p_consent;
+  IF FOUND THEN
+    IF existing.supersedes_id IS DISTINCT FROM p_prior
+       OR existing.decision IS DISTINCT FROM 'revoked'
+       OR existing.subject_id IS DISTINCT FROM prior.subject_id
+       OR existing.actor_id IS DISTINCT FROM actor_id
+       OR existing.consent_scope_id IS DISTINCT FROM prior.consent_scope_id
+       OR existing.purpose IS DISTINCT FROM prior.purpose
+       OR existing.policy_revision IS DISTINCT FROM prior.policy_revision THEN
+      RAISE EXCEPTION 'payload conflict' USING ERRCODE = 'unique_violation';
+    END IF;
+    RETURN QUERY
+    SELECT existing.id, existing.supersedes_id, existing.subject_id, existing.decision, existing.is_current;
+    RETURN;
+  END IF;
+  IF NOT prior.is_current THEN
+    RAISE EXCEPTION 'enrollment consent unavailable' USING ERRCODE = 'check_violation';
+  END IF;
+  UPDATE consents SET is_current = false WHERE id = p_prior AND is_current;
+  INSERT INTO consents(
+    id, subject_id, actor_id, purpose, policy_revision, decision, recorded_at,
+    is_current, supersedes_id, expires_at, consent_scope_id
+  ) VALUES (
+    p_consent, prior.subject_id, actor_id, prior.purpose, prior.policy_revision, 'revoked',
+    now(), true, prior.id, NULL, prior.consent_scope_id
+  );
+  RETURN QUERY SELECT p_consent, prior.id, prior.subject_id, 'revoked'::text, true;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.revoke_enrollment_consent(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.revoke_enrollment_consent(uuid,text,uuid,uuid) TO becomuna_app;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.require_enrollment_consent(p_actor uuid, p_person uuid, p_class uuid, p_purpose text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+#variable_conflict use_column
+DECLARE
+  cls classes%ROWTYPE;
+  dep deployments%ROWTYPE;
+  op operations%ROWTYPE;
+  win registration_windows%ROWTYPE;
+  prior class_enrollments%ROWTYPE;
+  consent_row consents%ROWTYPE;
+BEGIN
+  SELECT * INTO cls FROM classes WHERE id = p_class;
+  SELECT * INTO dep FROM deployments WHERE id = cls.deployment_id;
+  SELECT * INTO op FROM operations WHERE id = dep.operation_id;
+  SELECT * INTO win FROM registration_windows
+  WHERE class_id = cls.id AND state = 'open'
+    AND opens_at <= now() AND (closes_at IS NULL OR closes_at > now())
+  ORDER BY opens_at DESC LIMIT 1;
+  IF win.id IS NULL OR win.consent_digest IS NULL THEN
+    RETURN NULL;
+  END IF;
+  IF p_purpose = 'transfer' THEN
+    SELECT * INTO prior FROM class_enrollments
+    WHERE person_id = p_person AND deployment_id = dep.id AND state = 'active'
+    ORDER BY created_at DESC LIMIT 1;
+    IF prior.consent_id IS NOT NULL THEN
+      SELECT * INTO consent_row FROM consents WHERE id = prior.consent_id;
+      IF consent_row.id IS NOT NULL
+         AND consent_row.is_current
+         AND consent_row.decision = 'granted'
+         AND consent_row.subject_id = p_person
+         AND consent_row.policy_revision = win.consent_digest
+         AND consent_row.purpose='class_enrollment'
+         AND consent_row.recorded_at<=now()
+         AND EXISTS (SELECT 1 FROM consent_scopes s WHERE s.id=consent_row.consent_scope_id
+           AND s.controller_id=op.operator_id AND s.purpose='class_enrollment' AND s.policy_version=win.consent_version
+           AND (s.recipient_id IS NULL OR s.recipient_id=op.operator_id)
+           AND (s.scope_id IS NULL OR becomuna_auth.scope_matches(s.scope_id,dep.operation_id,dep.id,cls.id)))
+         AND (consent_row.expires_at IS NULL OR consent_row.expires_at > now()) THEN
+        IF consent_row.actor_id IS DISTINCT FROM p_actor
+           AND NOT becomuna_auth.enrollment_actor_may_represent(
+             p_actor, p_person, dep.operation_id, dep.id, cls.id
+           ) THEN
+          RAISE EXCEPTION 'enrollment consent not authorized' USING ERRCODE = 'insufficient_privilege';
+        END IF;
+        RETURN prior.consent_id;
+      END IF;
+    END IF;
+  END IF;
+  SELECT c.* INTO consent_row
+  FROM consents c
+  JOIN consent_scopes s ON s.id = c.consent_scope_id
+  WHERE c.subject_id = p_person
+    AND c.is_current
+    AND c.decision = 'granted'
+    AND c.purpose = 'class_enrollment'
+    AND c.policy_revision = win.consent_digest
+    AND s.controller_id = op.operator_id
+    AND s.purpose = 'class_enrollment'
+    AND s.policy_version = win.consent_version
+    AND c.recorded_at<=now()
+    AND (s.recipient_id IS NULL OR s.recipient_id=op.operator_id)
+    AND (s.scope_id IS NULL OR becomuna_auth.scope_matches(s.scope_id,dep.operation_id,dep.id,cls.id))
+    AND (c.expires_at IS NULL OR c.expires_at > now())
+  ORDER BY c.recorded_at DESC
+  LIMIT 1;
+  IF consent_row.id IS NULL THEN
+    RAISE EXCEPTION 'enrollment consent required' USING ERRCODE = 'check_violation';
+  END IF;
+  IF consent_row.actor_id IS DISTINCT FROM p_actor
+     AND NOT becomuna_auth.enrollment_actor_may_represent(
+       p_actor, p_person, dep.operation_id, dep.id, cls.id
+     ) THEN
+    RAISE EXCEPTION 'enrollment consent not authorized' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN consent_row.id;
+END $command$;
+
+-- Behavioral source: privacy-lineage-candidate.sql (96454f5419a6479439e536c9b5ba29969e9b8c22)
+
+CREATE FUNCTION becomuna_auth.guard_guardian_authority_history() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog AS $guardian$
+BEGIN
+ IF (to_jsonb(NEW)-'revoked_at') IS DISTINCT FROM (to_jsonb(OLD)-'revoked_at')
+   OR (OLD.revoked_at IS NOT NULL AND NEW.revoked_at IS DISTINCT FROM OLD.revoked_at) THEN
+  RAISE EXCEPTION 'guardian authority cannot be rewritten or restored; issue a new authority' USING ERRCODE='check_violation';
+ END IF;
+ RETURN NEW;
+END $guardian$;
+
+CREATE FUNCTION becomuna_auth.guard_individual_grant_lineage() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $grant$
+BEGIN
+ IF NEW.basis='consent' AND NOT EXISTS (
+  SELECT 1 FROM public.consents c JOIN public.consent_scopes s ON s.id=c.consent_scope_id
+  WHERE c.id=NEW.consent_id AND c.subject_id=NEW.subject_id AND c.purpose=NEW.purpose AND s.purpose=NEW.purpose
+ ) THEN RAISE EXCEPTION 'access grant consent lineage mismatch' USING ERRCODE='check_violation'; END IF;
+ IF NEW.basis='guardian_authority' AND NOT EXISTS (
+  SELECT 1 FROM public.guardian_authorities g WHERE g.id=NEW.guardian_authority_id AND g.guardian_id=NEW.grantee_id AND g.dependent_id=NEW.subject_id
+ ) THEN RAISE EXCEPTION 'access grant guardian lineage mismatch' USING ERRCODE='check_violation'; END IF;
+ RETURN NEW;
+END $grant$;
+
+CREATE FUNCTION becomuna_auth.guard_individual_disclosure_lineage() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $disclosure$
+BEGIN
+ IF NEW.access_grant_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM public.individual_access_grants g WHERE g.id=NEW.access_grant_id AND g.subject_id=NEW.subject_id AND g.purpose=NEW.purpose
+ ) THEN RAISE EXCEPTION 'disclosure access grant lineage mismatch' USING ERRCODE='check_violation'; END IF;
+ IF NEW.consent_id IS NOT NULL AND NOT EXISTS (
+  SELECT 1 FROM public.consents c JOIN public.consent_scopes s ON s.id=c.consent_scope_id
+  WHERE c.id=NEW.consent_id AND c.subject_id=NEW.subject_id AND c.purpose=NEW.purpose AND s.purpose=NEW.purpose
+    AND (s.recipient_id IS NULL OR s.recipient_id=NEW.recipient_organization_id)
+ ) THEN RAISE EXCEPTION 'disclosure consent lineage mismatch' USING ERRCODE='check_violation'; END IF;
+ RETURN NEW;
+END $disclosure$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.guard_guardian_authority_history(),becomuna_auth.guard_individual_grant_lineage(),becomuna_auth.guard_individual_disclosure_lineage() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_guardian_authority_history(),becomuna_auth.guard_individual_grant_lineage(),becomuna_auth.guard_individual_disclosure_lineage() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER guardian_authority_history BEFORE UPDATE ON public.guardian_authorities FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_guardian_authority_history();
+
+CREATE TRIGGER individual_grant_lineage BEFORE INSERT OR UPDATE OF subject_id,grantee_id,basis,consent_id,guardian_authority_id,purpose ON public.individual_access_grants FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_individual_grant_lineage();
+
+CREATE TRIGGER individual_disclosure_lineage BEFORE INSERT OR UPDATE ON public.individual_data_disclosures FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_individual_disclosure_lineage();
+
+CREATE TRIGGER individual_disclosure_immutable BEFORE UPDATE OR DELETE ON public.individual_data_disclosures FOR EACH ROW EXECUTE FUNCTION public.preserve_issued_evidence();
+
+-- Behavioral source: multisite-pairing-candidate.sql (515a232c4ef7a4c2528360fff81e95ca3b1b2dce)
+
+-- V1 focused multi-site pairing; use existing event reservations and checked-in supervision.
+CREATE OR REPLACE FUNCTION becomuna_auth.instruction_pair_device(p_session uuid, p_digest text, p_run uuid, p_participant uuid, p_connection uuid, p_client uuid, p_device uuid, p_pairing_digest text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+DECLARE actor_id uuid; r session_delivery_runs%ROWTYPE; sp session_participants%ROWTYPE;
+ ce class_enrollments%ROWTYPE; s class_sessions%ROWTYPE; dev site_device_registrations%ROWTYPE;
+ policy site_device_policies%ROWTYPE; site_key uuid; prior session_device_connections%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
+ SELECT * INTO r FROM session_delivery_runs WHERE id=p_run FOR UPDATE;
+ SELECT * INTO s FROM class_sessions WHERE id=r.session_id;
+ SELECT * INTO sp FROM session_participants WHERE id=p_participant AND session_id=r.session_id;
+ SELECT * INTO ce FROM class_enrollments WHERE id=sp.class_enrollment_id;
+ PERFORM becomuna_auth.require_workspace_operation(ce.operation_id);
+ SELECT * INTO dev FROM site_device_registrations WHERE id=p_device FOR SHARE;
+ IF r.id IS NULL OR r.state<>'running' OR sp.id IS NULL OR dev.id IS NULL OR dev.state<>'active'
+  OR ce.state<>'active' OR ce.starts_at>clock_timestamp() OR (ce.ends_at IS NOT NULL AND ce.ends_at<=clock_timestamp())
+  OR NOT EXISTS(SELECT 1 FROM enrollments e WHERE e.id=ce.enrollment_id AND e.state='active' AND e.starts_at<=clock_timestamp() AND (e.ends_at IS NULL OR e.ends_at>clock_timestamp()))
+  OR r.pairing_digest IS DISTINCT FROM p_pairing_digest
+  OR r.pairing_expires_at IS NULL OR r.pairing_expires_at<=clock_timestamp()
+  OR NOT (
+   ce.person_id=actor_id OR EXISTS(
+    SELECT 1 FROM session_staff ss WHERE ss.session_id=r.session_id AND ss.person_id=actor_id
+   )
+  ) THEN RAISE EXCEPTION 'device pairing not authorized' USING ERRCODE='insufficient_privilege'; END IF;
+ -- Authorize each device's own site, not an arbitrary single reservation.
+ -- A site must be in the operation and explicitly scheduled or supervised for this event.
+ site_key:=dev.site_id;
+ IF NOT EXISTS(
+  SELECT 1 FROM operation_sites os JOIN sites si ON si.id=os.site_id
+  WHERE os.operation_id=ce.operation_id AND os.site_id=site_key AND si.status='active' AND si.kind='physical'
+   AND os.valid_from<=clock_timestamp() AND (os.valid_to IS NULL OR os.valid_to>clock_timestamp())
+ ) OR NOT (
+  EXISTS(SELECT 1 FROM spaces room JOIN resource_reservations rr ON rr.space_id=room.id
+   WHERE room.site_id=site_key AND room.status='active' AND room.kind<>'virtual' AND rr.event_id=s.event_id AND rr.state='confirmed'
+   AND rr.starts_at<=clock_timestamp() AND rr.ends_at>clock_timestamp())
+  OR EXISTS(SELECT 1 FROM supervision_blocks b JOIN spaces room ON room.id=b.space_id
+   JOIN supervision_staff ss ON ss.block_id=b.id AND ss.role='primary'
+   JOIN staff_assignments sa ON sa.id=ss.staff_assignment_id AND sa.operation_id=b.operation_id AND sa.person_id=ss.person_id
+   WHERE b.event_id=s.event_id AND b.operation_id=ce.operation_id AND room.site_id=site_key AND room.status='active' AND room.kind<>'virtual'
+    AND ss.assigned_at<=clock_timestamp() AND ss.released_at IS NULL
+    AND sa.valid_from<=clock_timestamp() AND (sa.valid_to IS NULL OR sa.valid_to>clock_timestamp())
+    AND (SELECT de.kind FROM supervision_duty_events de WHERE de.supervision_staff_id=ss.id
+         AND de.occurred_at<=clock_timestamp() ORDER BY de.occurred_at DESC,de.id DESC LIMIT 1)='check_in')
+ ) THEN RAISE EXCEPTION 'device site mismatch' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO policy FROM site_device_policies
+ WHERE site_id=site_key AND valid_from<=clock_timestamp()
+  AND (valid_to IS NULL OR valid_to>clock_timestamp())
+ ORDER BY revision DESC LIMIT 1;
+ IF policy.id IS NULL OR NOT (
+  policy.allowed_categories @> jsonb_build_array(dev.category)
+ ) OR (policy.managed_assessments_required AND NOT dev.managed) THEN
+  RAISE EXCEPTION 'device policy rejected pairing' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO prior FROM session_device_connections WHERE id=p_connection;
+ IF prior.id IS NOT NULL THEN
+  IF prior.run_id=r.id AND prior.participant_id=sp.id AND prior.client_id=p_client
+    AND prior.registered_device_id=dev.id AND prior.device_policy_id=policy.id
+    AND prior.disconnected_at IS NULL THEN RETURN prior.id; END IF;
+  RAISE EXCEPTION 'device connection replay mismatch' USING ERRCODE='unique_violation';
+ END IF;
+ IF EXISTS(
+  SELECT 1 FROM session_device_connections dc
+  WHERE dc.run_id=r.id AND dc.participant_id=sp.id AND dc.disconnected_at IS NULL
+ ) THEN RAISE EXCEPTION 'participant already paired' USING ERRCODE='unique_violation'; END IF;
+ INSERT INTO session_device_connections(
+  id,run_id,participant_id,client_id,connected_at,registered_device_id,device_policy_id
+ ) VALUES(p_connection,r.id,sp.id,p_client,clock_timestamp(),dev.id,policy.id);
+ UPDATE site_device_registrations SET last_seen_at=clock_timestamp() WHERE id=dev.id;
+ RETURN p_connection;
+END $command$;
+
+-- Behavioral source: purchase-deployment-pin-candidate.sql (133ad6e790feb3461e7aaa5963e4dc10ef431d3d)
+
+CREATE FUNCTION becomuna_auth.guard_purchase_deployment_pin() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $guard$
+BEGIN
+ IF TG_OP='UPDATE' AND NEW.requested_deployment_id IS DISTINCT FROM OLD.requested_deployment_id THEN
+  RAISE EXCEPTION 'purchase deployment pin is immutable' USING ERRCODE='check_violation';
+ END IF;
+ IF NEW.requested_deployment_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.deployments d WHERE d.id=NEW.requested_deployment_id AND d.offering_version_id=NEW.offering_version_id) THEN
+  RAISE EXCEPTION 'purchase deployment offering mismatch' USING ERRCODE='check_violation';
+ END IF;
+ RETURN NEW;
+END $guard$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.guard_purchase_deployment_pin() FROM PUBLIC,becomuna_app;
+DO $runtime$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='becomuna_api_runtime') THEN
+    REVOKE ALL ON FUNCTION becomuna_auth.guard_purchase_deployment_pin() FROM becomuna_api_runtime;
+  END IF;
+END $runtime$;
+
+CREATE TRIGGER purchase_deployment_pin BEFORE INSERT OR UPDATE OF requested_deployment_id,offering_version_id ON public.purchase_order_lines FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_purchase_deployment_pin();
+
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_guardian_purchase(p_session uuid, p_digest text, p_deployment uuid, p_price uuid, p_beneficiary uuid, p_order uuid, p_line uuid, p_request uuid)
+ RETURNS TABLE(order_id uuid, line_id uuid, offering_version_id uuid, price_id uuid, currency text, unit_amount numeric, quantity integer, state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  price_row prices%ROWTYPE;
+  order_row purchase_orders%ROWTYPE;
+  line_row purchase_order_lines%ROWTYPE;
+  seller_id uuid;
+  version_id uuid;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session,p_digest);
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws08-guardian-purchase:' || p_request::text,0));
+  SELECT * INTO order_row FROM purchase_orders WHERE request_key=p_request;
+  IF FOUND THEN
+    IF order_row.buyer_person_id IS DISTINCT FROM actor_id THEN
+      RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+    SELECT * INTO line_row FROM purchase_order_lines
+      WHERE id=p_line AND order_id=order_row.id;
+    IF order_row.id IS DISTINCT FROM p_order OR line_row.id IS NULL
+       OR line_row.price_id IS DISTINCT FROM p_price OR line_row.quantity<>1
+       OR line_row.beneficiary_person_id IS DISTINCT FROM p_beneficiary
+       OR line_row.requested_deployment_id IS DISTINCT FROM p_deployment THEN
+      RAISE EXCEPTION 'purchase payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT order_row.id,line_row.id,line_row.offering_version_id,
+      line_row.price_id,line_row.currency,line_row.unit_amount,line_row.quantity,order_row.state;
+    RETURN;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM guardian_authorities authority
+    WHERE authority.guardian_id=actor_id
+      AND authority.dependent_id=p_beneficiary
+      AND authority.revoked_at IS NULL
+      AND authority.valid_from<=now()
+      AND (authority.valid_to IS NULL OR authority.valid_to>now())
+      AND authority.scope @> '{"purchase":true}'::jsonb
+  ) THEN
+    RAISE EXCEPTION 'guardian purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT becomuna_auth.can_see_deployment(p_deployment)
+     AND NOT EXISTS (
+       SELECT 1 FROM enrollments enrollment
+       WHERE enrollment.deployment_id=p_deployment
+         AND enrollment.person_id=p_beneficiary
+         AND enrollment.state IN ('pending','active','completed')
+     ) THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT program.publisher_id,version.id INTO seller_id,version_id
+  FROM deployments deployment
+  JOIN offering_versions version ON version.id=deployment.offering_version_id
+  JOIN offerings offering ON offering.id=version.offering_id
+  JOIN programs program ON program.id=offering.program_id
+  WHERE deployment.id=p_deployment AND deployment.state='active'
+    AND version.state='published' AND offering.status='available'
+    AND program.status='active'
+  FOR SHARE OF deployment,version,offering,program;
+  SELECT * INTO price_row FROM prices
+  WHERE id=p_price AND offering_version_id=version_id
+    AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now()) FOR SHARE;
+  IF seller_id IS NULL OR price_row.id IS NULL THEN
+    RAISE EXCEPTION 'offering unavailable' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO purchase_orders(
+    id,buyer_person_id,seller_organization_id,currency,request_key,state
+  ) VALUES(p_order,actor_id,seller_id,price_row.currency,p_request,'submitted');
+  INSERT INTO purchase_order_lines(
+    id,order_id,offering_version_id,price_id,quantity,unit_amount,currency,
+    beneficiary_person_id,state,requested_deployment_id
+  ) VALUES(
+    p_line,p_order,version_id,price_row.id,1,price_row.amount,
+    price_row.currency,p_beneficiary,'open',p_deployment
+  );
+  RETURN QUERY SELECT p_order,p_line,version_id,price_row.id,price_row.currency,
+    price_row.amount,1,'submitted'::text;
+END $command$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_institutional_purchase(p_session uuid, p_digest text, p_organization uuid, p_deployment uuid, p_price uuid, p_quantity integer, p_order uuid, p_line uuid, p_request uuid)
+ RETURNS TABLE(order_id uuid, line_id uuid, offering_version_id uuid, price_id uuid, currency text, unit_amount numeric, quantity integer, state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+#variable_conflict use_column
+DECLARE
+  actor_id uuid;
+  price_row prices%ROWTYPE;
+  order_row purchase_orders%ROWTYPE;
+  line_row purchase_order_lines%ROWTYPE;
+  seller_id uuid;
+  version_id uuid;
+BEGIN
+  actor_id := becomuna_auth.require_finance_actor(
+    p_session,p_digest,p_organization
+  );
+  IF p_quantity IS NULL OR p_quantity<=0 THEN
+    RAISE EXCEPTION 'purchase quantity invalid' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws08-institutional-purchase:' || p_request::text,0));
+  SELECT * INTO order_row FROM purchase_orders WHERE request_key=p_request;
+  IF FOUND THEN
+    IF order_row.buyer_organization_id IS DISTINCT FROM p_organization THEN
+      RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+    SELECT * INTO line_row FROM purchase_order_lines
+      WHERE id=p_line AND order_id=order_row.id;
+    IF order_row.id IS DISTINCT FROM p_order OR line_row.id IS NULL
+       OR line_row.price_id IS DISTINCT FROM p_price
+       OR line_row.quantity IS DISTINCT FROM p_quantity
+       OR line_row.beneficiary_organization_id IS DISTINCT FROM p_organization
+       OR line_row.requested_deployment_id IS DISTINCT FROM p_deployment THEN
+      RAISE EXCEPTION 'purchase payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT order_row.id,line_row.id,line_row.offering_version_id,
+      line_row.price_id,line_row.currency,line_row.unit_amount,line_row.quantity,order_row.state;
+    RETURN;
+  END IF;
+  IF NOT becomuna_auth.can_see_deployment(p_deployment)
+     AND NOT EXISTS (
+       SELECT 1 FROM deployments deployment
+       WHERE deployment.id=p_deployment
+         AND becomuna_auth.has_role_permission(
+           deployment.operation_id,deployment.id,NULL,'write_finance'
+         )
+     ) THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT program.publisher_id,version.id INTO seller_id,version_id
+  FROM deployments deployment
+  JOIN offering_versions version ON version.id=deployment.offering_version_id
+  JOIN offerings offering ON offering.id=version.offering_id
+  JOIN programs program ON program.id=offering.program_id
+  WHERE deployment.id=p_deployment AND deployment.state='active'
+    AND version.state='published' AND offering.status='available'
+    AND program.status='active'
+  FOR SHARE OF deployment,version,offering,program;
+  SELECT * INTO price_row FROM prices
+  WHERE id=p_price AND offering_version_id=version_id
+    AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now()) FOR SHARE;
+  IF seller_id IS NULL OR price_row.id IS NULL THEN
+    RAISE EXCEPTION 'offering unavailable' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO purchase_orders(
+    id,buyer_organization_id,seller_organization_id,currency,request_key,state
+  ) VALUES(p_order,p_organization,seller_id,price_row.currency,p_request,'submitted');
+  INSERT INTO purchase_order_lines(
+    id,order_id,offering_version_id,price_id,quantity,unit_amount,currency,
+    beneficiary_organization_id,state,requested_deployment_id
+  ) VALUES(
+    p_line,p_order,version_id,price_row.id,p_quantity,price_row.amount,
+    price_row.currency,p_organization,'open',p_deployment
+  );
+  RETURN QUERY SELECT p_order,p_line,version_id,price_row.id,price_row.currency,
+    price_row.amount,p_quantity,'submitted'::text;
+END $command$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.submit_personal_purchase(p_session uuid, p_digest text, p_deployment uuid, p_price uuid, p_order uuid, p_line uuid, p_request uuid)
+ RETURNS TABLE(order_id uuid, line_id uuid, offering_version_id uuid, price_id uuid, currency text, unit_amount numeric, quantity integer, state text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+#variable_conflict use_column
+DECLARE
+  v_actor uuid;
+  v_price prices%ROWTYPE;
+  v_order purchase_orders%ROWTYPE;
+  v_line purchase_order_lines%ROWTYPE;
+  v_seller uuid;
+  v_version uuid;
+BEGIN
+  v_actor := becomuna_auth.require_command_actor(p_session,p_digest);
+  -- Lock by request to serialize exact replay before looking at current catalog state.
+  PERFORM pg_advisory_xact_lock(hashtextextended('ws08-purchase:' || p_request::text,0));
+  SELECT * INTO v_order FROM purchase_orders WHERE request_key=p_request;
+  IF FOUND THEN
+    IF v_order.buyer_person_id IS DISTINCT FROM v_actor THEN
+      RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+    END IF;
+    SELECT * INTO v_line FROM purchase_order_lines WHERE id=p_line AND order_id=v_order.id;
+    IF v_order.id IS DISTINCT FROM p_order OR v_line.id IS NULL
+       OR v_line.price_id IS DISTINCT FROM p_price OR v_line.quantity<>1
+       OR v_line.requested_deployment_id IS DISTINCT FROM p_deployment THEN
+      RAISE EXCEPTION 'purchase payload conflict' USING ERRCODE='unique_violation';
+    END IF;
+    RETURN QUERY SELECT v_order.id,v_line.id,v_line.offering_version_id,
+      v_line.price_id,v_line.currency,v_line.unit_amount,v_line.quantity,v_order.state;
+    RETURN;
+  END IF;
+  IF NOT becomuna_auth.can_see_deployment(p_deployment) THEN
+    RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT pr.publisher_id, ov.id INTO v_seller,v_version
+  FROM deployments d
+  JOIN offering_versions ov ON ov.id=d.offering_version_id
+  JOIN offerings o ON o.id=ov.offering_id
+  JOIN programs pr ON pr.id=o.program_id
+  WHERE d.id=p_deployment AND d.state='active' AND ov.state='published'
+    AND o.status='available' AND pr.status='active'
+  FOR SHARE OF d,ov,o,pr;
+  IF v_seller IS NULL THEN
+    RAISE EXCEPTION 'offering unavailable' USING ERRCODE='check_violation';
+  END IF;
+  SELECT * INTO v_price FROM prices WHERE id=p_price AND offering_version_id=v_version
+    AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now()) FOR SHARE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'price unavailable' USING ERRCODE='check_violation';
+  END IF;
+  INSERT INTO purchase_orders(id,buyer_person_id,seller_organization_id,currency,request_key,state)
+  VALUES(p_order,v_actor,v_seller,v_price.currency,p_request,'submitted');
+  INSERT INTO purchase_order_lines(
+    id,order_id,offering_version_id,price_id,quantity,unit_amount,currency,
+    beneficiary_person_id,state,requested_deployment_id
+  )
+  VALUES(
+    p_line,p_order,v_version,v_price.id,1,v_price.amount,v_price.currency,
+    v_actor,'open',p_deployment
+  );
+  RETURN QUERY SELECT p_order,p_line,v_version,v_price.id,v_price.currency,v_price.amount,1,'submitted'::text;
+END $command$;
+
+-- Behavioral source: guardian-grant-purpose-candidate.sql (edde2231aefaf61c94782294b74bd1940b7b84fd)
+
+-- V1 guardian authority must be purpose-bound; unsupported guardian-grant permissions fail closed.
+-- Preserve existing dedicated read/registration/purchase/conference policies; guardian authority alone
+-- is not staff grading, finance, physical presence recording or attendance-writing authority.
+CREATE OR REPLACE FUNCTION becomuna_auth.effective_grant(p_subject uuid, p_operation uuid, p_deployment uuid, p_class uuid, p_permission text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $command$
+ SELECT EXISTS(
+   SELECT 1 FROM individual_access_grants g
+   JOIN role_assignments ra ON ra.id=g.role_assignment_id AND ra.person_id=g.grantee_id
+   JOIN role_permissions rp ON rp.role_id=ra.role_id AND rp.permission_id=g.permission_id
+   JOIN permissions perm ON perm.id=g.permission_id
+   WHERE g.subject_id=p_subject AND g.grantee_id=becomuna_auth.actor() AND perm.code=p_permission
+     AND g.revoked_at IS NULL AND g.valid_from<=now() AND g.valid_to>now()
+     AND ra.revoked_at IS NULL AND ra.valid_from<=now() AND (ra.valid_to IS NULL OR ra.valid_to>now())
+     AND becomuna_auth.scope_matches(g.scope_id,p_operation,p_deployment,p_class)
+     AND becomuna_auth.scope_matches(ra.scope_id,p_operation,p_deployment,p_class)
+     AND (
+       (g.basis='consent' AND EXISTS(SELECT 1 FROM consents c JOIN consent_scopes cs ON cs.id=c.consent_scope_id
+         WHERE c.id=g.consent_id AND c.subject_id=g.subject_id AND c.purpose=g.purpose AND cs.purpose=g.purpose
+           AND c.is_current AND c.decision='granted' AND c.recorded_at<=now() AND (c.expires_at IS NULL OR c.expires_at>now())
+           AND cs.controller_id=(SELECT operator_id FROM operations WHERE id=p_operation)
+           AND (cs.recipient_id IS NULL OR cs.recipient_id=(SELECT operator_id FROM operations WHERE id=p_operation))
+           AND (cs.scope_id IS NULL OR becomuna_auth.scope_matches(cs.scope_id,p_operation,p_deployment,p_class))))
+       OR (g.basis='guardian_authority' AND EXISTS(SELECT 1 FROM guardian_authorities ga
+         WHERE ga.id=g.guardian_authority_id AND ga.guardian_id=g.grantee_id AND ga.dependent_id=g.subject_id
+           AND ga.valid_from<=now() AND (ga.valid_to IS NULL OR ga.valid_to>now()) AND ga.revoked_at IS NULL
+           AND CASE perm.code
+             WHEN 'read_learner' THEN g.purpose='instruction' AND ga.scope @> '{"instruction":true}'::jsonb
+             WHEN 'read_gradebook' THEN g.purpose='learning' AND ga.scope @> '{"gradebook":true}'::jsonb
+             WHEN 'read_attendance' THEN ga.scope @> '{"attendance":true}'::jsonb
+             WHEN 'read_enrollment' THEN ga.scope @> '{"enrollment":true}'::jsonb
+             WHEN 'write_enrollment' THEN ga.scope @> '{"enrollment":true}'::jsonb
+             WHEN 'read_student_health' THEN ga.scope @> '{"health":true}'::jsonb
+             WHEN 'read_student_support' THEN ga.scope @> '{"support":true}'::jsonb
+             WHEN 'read_custody_status' THEN ga.scope @> '{"custody":true}'::jsonb
+             ELSE false
+           END))
+       OR (g.basis IN ('statutory','institutional_duty','emergency') AND g.evidence_id IS NOT NULL)
+     )
+ )
+$command$;
+
+-- forward/0036-reporting-foundation.sql
+-- 0036 reporting foundation: private owner-only WS-09A database structures and commands.
+-- Generated from pinned source blobs below. Structural DDL supports both historical upgrade
+-- and the compiler's final model. Do not enable public or application access.
+-- No transaction wrapper: the allocated migration runner owns the transaction.
+
+-- Source: ws09a-candidate.sql (aee3355f85753c8f6e7423c059844751492b21e7)
+-- WS-09A source facts and metric catalog.
+-- PostgreSQL 18; execution only on a disposable acceptance database.
+-- No new operational tables. All views and functions are owner-only.
+CREATE SCHEMA becomuna_reporting;
+REVOKE ALL ON SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+CREATE VIEW becomuna_reporting.metric_catalog AS
+SELECT * FROM (VALUES
+  ('organizations_created_still_active', 'executive', 'organizations', 'organization', 'count', 'organizations', 'created in window and still active at refresh; not historical stock', 'created_at', 'current'),
+  ('sites_created_still_active', 'geographic', 'sites', 'site', 'count', 'sites', 'created in window and still active; not delivery sites or reach', 'created_at', 'current'),
+  ('operations_created_still_active', 'institutional', 'operations', 'operation', 'count', 'operations', 'created in window and still active at refresh', 'created_at', 'current'),
+  ('class_enrollment_records', 'enrollment', 'class_enrollments', 'Class enrollment', 'count', 'enrollments', 'active, completed, transferred or withdrawn; excludes pending/cancelled', 'starts_at', 'current'),
+  ('unique_enrolled_learners', 'community_impact', 'class_enrollments', 'canonical Person', 'distinct_person', 'learners', 'same eligible Class enrollment cohort; dedupe across Classes', 'starts_at', 'current'),
+  ('attested_attendance', 'participation', 'session_attendance', 'current attendance decision', 'count', 'decisions', 'all current attested decisions; not physical presence', 'observed_at', 'revisioned'),
+  ('attendance_present_or_late_rate', 'participation', 'session_attendance', 'current attendance decision', 'ratio', 'percent', 'present or late / present, late, partial or absent; excused excluded; partial not full attendance', 'observed_at', 'revisioned'),
+  ('completion_decisions', 'learning', 'class_outcomes', 'current completion decision', 'count', 'decisions', 'kind completion with policy pin; not interpreted as pass or unique completed learner', 'decided_at', 'revisioned'),
+  ('verified_minutes', 'learning', 'verified_learning_time', 'current verified time decision', 'sum', 'minutes', 'verified only; voided excluded; effective local date represented as UTC date key', 'occurred_on', 'revisioned'),
+  ('assessment_points_rate', 'learning', 'assessment_results', 'latest result per attempt', 'ratio', 'percent', 'latest finalized result; weighted points / max points; all purposes, not official grade', 'finalized_at', 'revisioned'),
+  ('academic_credits_awarded', 'academic', 'credit_awards', 'formal credit award', 'sum', 'credits', 'recorded formal awards only; not inferred from completion', 'awarded_at', 'current'),
+  ('official_grade_decisions', 'academic', 'official_academic_grades', 'current official grade', 'count', 'grades', 'current official grade adoption; no score interpretation', 'finalized_at', 'revisioned'),
+  ('sessions_ended', 'operational', 'class_sessions', 'scheduled Class occurrence', 'count', 'sessions', 'actual start and end recorded; not verified learning minutes', 'actual_end', 'current'),
+  ('launch_workflows', 'operational', 'launch_workflows', 'launch workflow', 'count', 'workflows', 'all recorded launch workflows; not open sites', 'created_at', 'current'),
+  ('accepted_relationships', 'partnerships', 'relationships', 'formal relationship', 'count', 'relationships', 'currently accepted relationship whose validity start is in period; not acceptance chronology or authority', 'valid_from', 'current'),
+  ('funding_award_commitment', 'funding', 'funding_awards', 'award', 'sum', 'currency', 'active/completed awards; recipient-side commitment, not cash', 'valid_from', 'current'),
+  ('funding_reconciled_receipts', 'funding', 'funding_disbursements', 'reconciled disbursement', 'sum', 'currency', 'reconciled with evidence; reversed excluded; recipient-side receipt', 'received_at', 'current'),
+  ('settled_payment_amount', 'financial', 'payments', 'payment', 'sum', 'currency', 'settled payments by invoice issuer; gross before refunds', 'settled_at', 'current'),
+  ('settled_refund_amount', 'financial', 'refunds', 'refund', 'sum', 'currency', 'settled refunds by original invoice issuer; separate from payment totals', 'occurred_at', 'current'),
+  ('campaign_recipient_records', 'communications', 'campaign_recipients', 'frozen recipient', 'count', 'recipients', 'frozen audience entries; not consent or engagement', 'created_at', 'current'),
+  ('campaign_delivery_confirmed', 'communications', 'campaign_deliveries', 'delivery identity', 'count', 'deliveries', 'current delivered projection with matching receipt; not opens, clicks or participation', 'provider receipt occurred_at', 'current'),
+  ('survey_response_records', 'engagement', 'survey_responses', 'response', 'count', 'responses', 'response receipt; no respondent identity or answers', 'submitted_at', 'current')
+) AS m(metric_code,domain,source_table,grain,aggregation,unit,population,time_basis,history_kind);
+
+-- Current observation, not a historical reconstruction. Source revision IDs retained.
+-- Class delivery site is deliberately NULL until an authoritative assignment is supplied.
+CREATE VIEW becomuna_reporting.current_facts AS
+SELECT 'organizations_created_still_active'::text AS metric_code, 'organizations'::text AS source_table, x.id AS source_id,
+       x.id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.created_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.organizations x
+WHERE x.status='active'
+UNION ALL
+SELECT 'sites_created_still_active'::text AS metric_code, 'sites'::text AS source_table, x.id AS source_id,
+       x.owner_id AS owner_id, NULL::uuid AS operation_id, x.id AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.created_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.sites x
+WHERE x.status='active'
+UNION ALL
+SELECT 'operations_created_still_active'::text AS metric_code, 'operations'::text AS source_table, x.id AS source_id,
+       x.operator_id AS owner_id, x.id AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.created_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.operations x
+WHERE x.status='active'
+UNION ALL
+SELECT 'class_enrollment_records'::text AS metric_code, 'class_enrollments'::text AS source_table, e.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, pv.program_id AS program_id, e.class_id AS class_id,
+       e.person_id AS person_id, e.starts_at AS business_at, e.created_at AS recorded_at, e.previous_id AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.class_enrollments e JOIN public.operations o ON o.id=e.operation_id JOIN public.deployments d ON d.id=e.deployment_id AND d.operation_id=o.id JOIN public.offering_versions ov ON ov.id=d.offering_version_id JOIN public.program_versions pv ON pv.id=ov.program_version_id
+WHERE e.state IN ('active','completed','transferred','withdrawn') AND e.starts_at IS NOT NULL
+UNION ALL
+SELECT 'unique_enrolled_learners'::text AS metric_code, 'class_enrollments'::text AS source_table, e.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, pv.program_id AS program_id, e.class_id AS class_id,
+       e.person_id AS person_id, e.starts_at AS business_at, e.created_at AS recorded_at, e.previous_id AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.class_enrollments e JOIN public.operations o ON o.id=e.operation_id JOIN public.deployments d ON d.id=e.deployment_id AND d.operation_id=o.id JOIN public.offering_versions ov ON ov.id=d.offering_version_id JOIN public.program_versions pv ON pv.id=ov.program_version_id
+WHERE e.state IN ('active','completed','transferred','withdrawn') AND e.starts_at IS NOT NULL
+UNION ALL
+SELECT 'attested_attendance'::text AS metric_code, 'session_attendance'::text AS source_table, x.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, pv.program_id AS program_id, e.class_id AS class_id,
+       e.person_id AS person_id, x.observed_at AS business_at, x.created_at AS recorded_at, x.supersedes_id AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.session_attendance x JOIN public.session_participants sp ON sp.id=x.participant_id JOIN public.class_enrollments e ON e.id=sp.class_enrollment_id JOIN public.class_sessions cs ON cs.id=sp.session_id AND cs.class_id=e.class_id JOIN public.operations o ON o.id=e.operation_id JOIN public.deployments d ON d.id=e.deployment_id AND d.operation_id=o.id JOIN public.offering_versions ov ON ov.id=d.offering_version_id JOIN public.program_versions pv ON pv.id=ov.program_version_id
+WHERE x.is_current
+UNION ALL
+SELECT 'attendance_present_or_late_rate'::text AS metric_code, 'session_attendance'::text AS source_table, x.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, pv.program_id AS program_id, e.class_id AS class_id,
+       e.person_id AS person_id, x.observed_at AS business_at, x.created_at AS recorded_at, x.supersedes_id AS supersedes_id,
+       CASE WHEN x.state IN ('present','late') THEN 1::numeric ELSE 0::numeric END AS amount, 1::numeric AS denominator, NULL::text AS currency
+FROM public.session_attendance x JOIN public.session_participants sp ON sp.id=x.participant_id JOIN public.class_enrollments e ON e.id=sp.class_enrollment_id JOIN public.class_sessions cs ON cs.id=sp.session_id AND cs.class_id=e.class_id JOIN public.operations o ON o.id=e.operation_id JOIN public.deployments d ON d.id=e.deployment_id AND d.operation_id=o.id JOIN public.offering_versions ov ON ov.id=d.offering_version_id JOIN public.program_versions pv ON pv.id=ov.program_version_id
+WHERE x.is_current AND x.state IN ('present','late','partial','absent')
+UNION ALL
+SELECT 'completion_decisions'::text AS metric_code, 'class_outcomes'::text AS source_table, x.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, pv.program_id AS program_id, e.class_id AS class_id,
+       e.person_id AS person_id, x.decided_at AS business_at, x.created_at AS recorded_at, x.supersedes_id AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.class_outcomes x JOIN public.class_enrollments e ON e.id=x.class_enrollment_id AND e.class_id=x.class_id JOIN public.operations o ON o.id=e.operation_id JOIN public.deployments d ON d.id=e.deployment_id AND d.operation_id=o.id JOIN public.offering_versions ov ON ov.id=d.offering_version_id JOIN public.program_versions pv ON pv.id=ov.program_version_id
+WHERE x.is_current AND x.kind='completion' AND x.completion_policy_version_id IS NOT NULL
+UNION ALL
+SELECT 'verified_minutes'::text AS metric_code, 'verified_learning_time'::text AS source_table, x.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, pv.program_id AS program_id, e.class_id AS class_id,
+       e.person_id AS person_id, (x.occurred_on::timestamp AT TIME ZONE 'UTC') AS business_at, x.created_at AS recorded_at, x.supersedes_id AS supersedes_id,
+       x.minutes AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.verified_learning_time x JOIN public.class_enrollments e ON e.id=x.class_enrollment_id JOIN public.operations o ON o.id=e.operation_id JOIN public.deployments d ON d.id=e.deployment_id AND d.operation_id=o.id JOIN public.offering_versions ov ON ov.id=d.offering_version_id JOIN public.program_versions pv ON pv.id=ov.program_version_id
+WHERE x.is_current AND x.decision='verified'
+UNION ALL
+SELECT 'assessment_points_rate'::text AS metric_code, 'assessment_results'::text AS source_table, x.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, pv.program_id AS program_id, e.class_id AS class_id,
+       e.person_id AS person_id, x.finalized_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       x.points AS amount, x.max_points AS denominator, NULL::text AS currency
+FROM public.assessment_results x JOIN public.assessment_attempts a ON a.id=x.attempt_id JOIN public.class_enrollments e ON e.id=a.class_enrollment_id AND e.class_id=a.class_id JOIN public.operations o ON o.id=e.operation_id JOIN public.deployments d ON d.id=e.deployment_id AND d.operation_id=o.id JOIN public.offering_versions ov ON ov.id=d.offering_version_id JOIN public.program_versions pv ON pv.id=ov.program_version_id
+WHERE x.finalized_at IS NOT NULL AND x.max_points>0 AND NOT EXISTS (SELECT 1 FROM public.assessment_results r WHERE r.attempt_id=x.attempt_id AND r.revision>x.revision)
+UNION ALL
+SELECT 'academic_credits_awarded'::text AS metric_code, 'credit_awards'::text AS source_table, x.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       s.person_id AS person_id, x.awarded_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       x.credits AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.credit_awards x JOIN public.operations o ON o.id=x.operation_id JOIN public.academic_student_records s ON s.id=x.student_record_id
+WHERE TRUE
+UNION ALL
+SELECT 'official_grade_decisions'::text AS metric_code, 'official_academic_grades'::text AS source_table, x.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, pv.program_id AS program_id, e.class_id AS class_id,
+       e.person_id AS person_id, x.finalized_at AS business_at, x.created_at AS recorded_at, x.supersedes_id AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.official_academic_grades x JOIN public.class_enrollments e ON e.id=x.class_enrollment_id AND e.operation_id=x.operation_id JOIN public.operations o ON o.id=e.operation_id JOIN public.deployments d ON d.id=e.deployment_id AND d.operation_id=o.id JOIN public.offering_versions ov ON ov.id=d.offering_version_id JOIN public.program_versions pv ON pv.id=ov.program_version_id
+WHERE x.is_current
+UNION ALL
+SELECT 'sessions_ended'::text AS metric_code, 'class_sessions'::text AS source_table, x.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, NULL::uuid AS site_id, pv.program_id AS program_id, c.id AS class_id,
+       NULL::uuid AS person_id, x.actual_end AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.class_sessions x JOIN public.classes c ON c.id=x.class_id JOIN public.deployments d ON d.id=c.deployment_id JOIN public.operations o ON o.id=d.operation_id JOIN public.offering_versions ov ON ov.id=d.offering_version_id JOIN public.program_versions pv ON pv.id=ov.program_version_id
+WHERE x.actual_start IS NOT NULL AND x.actual_end IS NOT NULL
+UNION ALL
+SELECT 'launch_workflows'::text AS metric_code, 'launch_workflows'::text AS source_table, x.id AS source_id,
+       o.operator_id AS owner_id, o.id AS operation_id, x.site_id AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.created_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.launch_workflows x JOIN public.operations o ON o.id=x.operation_id
+WHERE TRUE
+UNION ALL
+SELECT 'accepted_relationships'::text AS metric_code, 'relationships'::text AS source_table, x.id AS source_id,
+       org.id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.valid_from AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.relationships x JOIN public.entity_refs er ON er.id=x.source_id JOIN public.organizations org ON org.id=er.organization_id
+WHERE x.state='accepted' AND x.valid_from<=now() AND (x.valid_to IS NULL OR x.valid_to>now())
+UNION ALL
+SELECT 'funding_award_commitment'::text AS metric_code, 'funding_awards'::text AS source_table, x.id AS source_id,
+       x.recipient_id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.valid_from AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       x.amount AS amount, NULL::numeric AS denominator, x.currency AS currency
+FROM public.funding_awards x
+WHERE x.state IN ('active','completed')
+UNION ALL
+SELECT 'funding_reconciled_receipts'::text AS metric_code, 'funding_disbursements'::text AS source_table, x.id AS source_id,
+       a.recipient_id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.received_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       x.amount AS amount, NULL::numeric AS denominator, x.currency AS currency
+FROM public.funding_disbursements x JOIN public.funding_awards a ON a.id=x.award_id
+WHERE x.state='reconciled' AND x.reconciliation_evidence_id IS NOT NULL AND x.reconciled_at IS NOT NULL AND x.received_at IS NOT NULL AND x.currency=a.currency
+UNION ALL
+SELECT 'settled_payment_amount'::text AS metric_code, 'payments'::text AS source_table, x.id AS source_id,
+       i.issuer_id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.settled_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       x.amount AS amount, NULL::numeric AS denominator, x.currency AS currency
+FROM public.payments x JOIN public.invoices i ON i.id=x.invoice_id
+WHERE x.state='settled' AND x.currency=i.currency AND x.settled_at IS NOT NULL
+UNION ALL
+SELECT 'settled_refund_amount'::text AS metric_code, 'refunds'::text AS source_table, x.id AS source_id,
+       i.issuer_id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.occurred_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       x.amount AS amount, NULL::numeric AS denominator, pay.currency AS currency
+FROM public.refunds x JOIN public.payments pay ON pay.id=x.payment_id JOIN public.invoices i ON i.id=pay.invoice_id
+WHERE x.state='settled' AND pay.state='settled' AND pay.currency=i.currency
+UNION ALL
+SELECT 'campaign_recipient_records'::text AS metric_code, 'campaign_recipients'::text AS source_table, x.id AS source_id,
+       c.owner_id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.created_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.campaign_recipients x JOIN public.campaigns c ON c.id=x.campaign_id
+WHERE TRUE
+UNION ALL
+SELECT 'campaign_delivery_confirmed'::text AS metric_code, 'campaign_deliveries'::text AS source_table, x.id AS source_id,
+       c.owner_id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, receipt.occurred_at AS business_at, receipt.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.campaign_deliveries x JOIN public.campaign_recipients r ON r.id=x.recipient_id JOIN public.campaigns c ON c.id=r.campaign_id
+JOIN LATERAL (
+  SELECT e.occurred_at,e.created_at FROM public.domain_events e
+  WHERE e.aggregate_type='campaign_delivery' AND e.aggregate_id=x.id
+    AND e.event_kind='campaign.delivery.receipt_recorded' AND e.payload->>'state'='delivered'
+    AND e.payload->>'reference'=x.provider_ref
+  ORDER BY e.occurred_at,e.id LIMIT 1
+) receipt ON TRUE
+WHERE x.state='delivered'
+UNION ALL
+SELECT 'survey_response_records'::text AS metric_code, 'survey_responses'::text AS source_table, x.id AS source_id,
+       c.owner_id AS owner_id, NULL::uuid AS operation_id, NULL::uuid AS site_id, NULL::uuid AS program_id, NULL::uuid AS class_id,
+       NULL::uuid AS person_id, x.submitted_at AS business_at, x.created_at AS recorded_at, NULL::uuid AS supersedes_id,
+       1::numeric AS amount, NULL::numeric AS denominator, NULL::text AS currency
+FROM public.survey_responses x JOIN public.survey_campaigns c ON c.id=x.campaign_id
+WHERE TRUE;
+
+CREATE VIEW becomuna_reporting.fact_geography AS
+SELECT f.metric_code,f.source_id,f.owner_id,g.area_id,g.area_version_id
+FROM becomuna_reporting.current_facts f JOIN public.site_geographic_assignments g ON g.site_id=f.site_id
+JOIN public.geographic_area_versions v ON v.id=g.area_version_id AND v.area_id=g.area_id
+WHERE g.valid_from<=f.business_at AND (g.valid_to IS NULL OR g.valid_to>f.business_at)
+  AND v.valid_from<=(f.business_at AT TIME ZONE 'UTC')::date
+  AND (v.valid_to IS NULL OR v.valid_to>(f.business_at AT TIME ZONE 'UTC')::date);
+
+-- Eligibility evidence only. This is not a disclosure decision or a runtime grant.
+CREATE VIEW becomuna_reporting.eligible_grant_metrics AS
+SELECT g.id AS grant_id, gm.metric_id, g.scope_id, g.grantee_id, g.min_cell_size,
+       g.valid_from, g.valid_to
+FROM public.reporting_grants g
+JOIN public.reporting_grant_metrics gm ON gm.grant_id=g.id
+JOIN public.relationships r ON r.id=g.relationship_id AND r.source_id=g.scope_id
+JOIN public.entity_refs target ON target.id=r.target_id AND target.kind='organization' AND target.organization_id=g.grantee_id
+WHERE g.aggregation='aggregate_only' AND g.revoked_at IS NULL
+  AND g.valid_from<=now() AND (g.valid_to IS NULL OR g.valid_to>now())
+  AND r.state='accepted' AND r.valid_from<=now() AND (r.valid_to IS NULL OR r.valid_to>now())
+  AND g.min_cell_size>0;
+
+-- Direct classifications are separate from authorization. Tags have no temporal removal
+-- history in the operational model; do not claim they are historical.
+CREATE VIEW becomuna_reporting.fact_entity_scopes AS
+SELECT f.metric_code,f.source_id,f.owner_id,r.id AS scope_id
+FROM becomuna_reporting.current_facts f
+JOIN public.entity_refs r ON
+ (r.kind='organization' AND r.organization_id=f.owner_id)
+ OR (r.kind='operation' AND r.operation_id=f.operation_id)
+ OR (r.kind='site' AND r.site_id=f.site_id)
+ OR (r.kind='program' AND r.program_id=f.program_id)
+ OR (r.kind='class' AND r.class_id=f.class_id)
+ OR (r.kind='deployment' AND EXISTS (SELECT 1 FROM public.classes c WHERE c.id=f.class_id AND c.deployment_id=r.deployment_id));
+
+CREATE VIEW becomuna_reporting.fact_current_tags AS
+SELECT DISTINCT s.metric_code,s.source_id,s.owner_id,t.tag_id
+FROM becomuna_reporting.fact_entity_scopes s
+JOIN public.entity_tags t ON t.entity_id=s.scope_id
+JOIN public.tags tag ON tag.id=t.tag_id AND tag.owner_id=s.owner_id;
+
+CREATE VIEW becomuna_reporting.fact_formal_relationships AS
+SELECT DISTINCT s.metric_code,s.source_id,s.owner_id,r.id AS relationship_id,
+       target.organization_id AS affiliated_organization_id,target.network_id
+FROM becomuna_reporting.fact_entity_scopes s
+JOIN becomuna_reporting.current_facts f USING(metric_code,source_id,owner_id)
+JOIN public.relationships r ON r.source_id=s.scope_id
+JOIN public.entity_refs target ON target.id=r.target_id
+WHERE r.state='accepted' AND r.valid_from<=f.business_at
+  AND (r.valid_to IS NULL OR r.valid_to>f.business_at)
+  AND r.valid_from<=now() AND (r.valid_to IS NULL OR r.valid_to>now())
+  AND target.kind IN ('organization','network');
+
+CREATE FUNCTION becomuna_reporting.owner_aggregate(
+ p_owner uuid,p_from timestamptz,p_to timestamptz,
+ p_operation uuid DEFAULT NULL,p_class uuid DEFAULT NULL,
+ p_program uuid DEFAULT NULL,p_site uuid DEFAULT NULL,
+ p_area uuid DEFAULT NULL,p_tag uuid DEFAULT NULL,p_network uuid DEFAULT NULL,
+ p_relationship uuid DEFAULT NULL
+) RETURNS TABLE(metric_code text,owner_id uuid,currency text,unit text,aggregation text,
+ fact_count bigint,identified_person_count bigint,value numeric)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public
+AS $aggregate$
+SELECT f.metric_code, f.owner_id, f.currency, m.unit, m.aggregation,
+       count(*) AS fact_count, count(DISTINCT f.person_id) AS identified_person_count,
+       CASE m.aggregation
+         WHEN 'distinct_person' THEN count(DISTINCT f.person_id)::numeric
+         WHEN 'ratio' THEN 100 * sum(f.amount) / NULLIF(sum(f.denominator),0)
+         WHEN 'sum' THEN sum(f.amount)
+         WHEN 'count' THEN count(*)::numeric
+       END AS value
+FROM becomuna_reporting.current_facts f
+JOIN becomuna_reporting.metric_catalog m USING(metric_code)
+WHERE f.owner_id=p_owner AND f.business_at>=p_from AND f.business_at<p_to
+  -- Stock measures represent creations still active at the current refresh, not past stock.
+  AND (p_operation IS NULL OR f.operation_id=p_operation)
+  AND (p_class IS NULL OR f.class_id=p_class)
+  AND (p_program IS NULL OR f.program_id=p_program)
+  AND (p_site IS NULL OR f.site_id=p_site)
+  AND (p_area IS NULL OR EXISTS (SELECT 1 FROM becomuna_reporting.fact_geography g
+    WHERE g.metric_code=f.metric_code AND g.source_id=f.source_id AND g.owner_id=f.owner_id AND g.area_id=p_area))
+  AND (p_tag IS NULL OR EXISTS (SELECT 1 FROM becomuna_reporting.fact_current_tags t
+    WHERE t.metric_code=f.metric_code AND t.source_id=f.source_id AND t.owner_id=f.owner_id AND t.tag_id=p_tag))
+  AND ((p_network IS NULL AND p_relationship IS NULL) OR EXISTS (
+    SELECT 1 FROM becomuna_reporting.fact_formal_relationships r
+    WHERE r.metric_code=f.metric_code AND r.source_id=f.source_id AND r.owner_id=f.owner_id
+      AND (p_network IS NULL OR r.network_id=p_network)
+      AND (p_relationship IS NULL OR r.relationship_id=p_relationship)))
+GROUP BY f.metric_code,f.owner_id,f.currency,m.unit,m.aggregation
+$aggregate$;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Source: ws09a-snapshot-candidate.sql (55c0834fe94f82e45c5924265c8b18b4082cf6ca)
+-- Unallocated snapshot model delta; disposable execution only, not a forward migration.
+DO $reporting_structure$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observations'::regclass AND attname='capture_contract' AND attnum>0 AND NOT attisdropped) THEN
+  ALTER TABLE public.metric_observations
+   ALTER COLUMN value DROP NOT NULL,
+   ADD COLUMN capture_contract text,
+   ADD COLUMN capture_state text,
+   ADD COLUMN capture_fact_count bigint,
+   ADD COLUMN capture_owner_id uuid REFERENCES public.organizations(id),
+   ADD COLUMN capture_currency text,
+   ADD COLUMN capture_key text UNIQUE,
+   ADD COLUMN supersedes_id uuid UNIQUE REFERENCES public.metric_observations(id),
+   ADD CONSTRAINT metric_observations_capture_context CHECK (
+   (capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL AND capture_state IS NULL AND capture_fact_count IS NULL AND value IS NOT NULL) OR (capture_contract IS NOT NULL AND capture_contract = 'ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND capture_state IS NOT NULL AND capture_fact_count IS NOT NULL AND capture_fact_count >= 0 AND (supersedes_id IS NULL OR supersedes_id <> id) AND ((capture_state = 'available' AND value IS NOT NULL AND capture_fact_count > 0) OR (capture_state = 'unavailable' AND value IS NULL AND capture_fact_count = 0 AND population_count = 0)))
+   );
+  ALTER TABLE public.metric_observation_sources DROP CONSTRAINT metric_observation_sources_exactly_one;
+  ALTER TABLE public.metric_observation_sources
+   ADD COLUMN organization_id uuid CONSTRAINT "metric_observation_sources_organization_id_fkey" REFERENCES public.organizations(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_organization_id_key" UNIQUE (observation_id,organization_id),
+   ADD COLUMN site_id uuid CONSTRAINT "metric_observation_sources_site_id_fkey" REFERENCES public.sites(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_site_id_key" UNIQUE (observation_id,site_id),
+   ADD COLUMN operation_id uuid CONSTRAINT "metric_observation_sources_operation_id_fkey" REFERENCES public.operations(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_operation_id_key" UNIQUE (observation_id,operation_id),
+   ADD COLUMN class_enrollment_id uuid CONSTRAINT "metric_observation_sources_class_enrollment_id_fkey" REFERENCES public.class_enrollments(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_class_enro_9bd490bfbb" UNIQUE (observation_id,class_enrollment_id),
+   ADD COLUMN verified_learning_time_id uuid CONSTRAINT "metric_observation_sources_verified_learning_time_id_fkey" REFERENCES public.verified_learning_time(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_verified_l_a34fbf4ea5" UNIQUE (observation_id,verified_learning_time_id),
+   ADD COLUMN assessment_result_id uuid CONSTRAINT "metric_observation_sources_assessment_result_id_fkey" REFERENCES public.assessment_results(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_assessment_1a87de0509" UNIQUE (observation_id,assessment_result_id),
+   ADD COLUMN credit_award_id uuid CONSTRAINT "metric_observation_sources_credit_award_id_fkey" REFERENCES public.credit_awards(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_credit_award_id_key" UNIQUE (observation_id,credit_award_id),
+   ADD COLUMN official_grade_id uuid CONSTRAINT "metric_observation_sources_official_grade_id_fkey" REFERENCES public.official_academic_grades(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_official_grade_id_key" UNIQUE (observation_id,official_grade_id),
+   ADD COLUMN class_session_id uuid CONSTRAINT "metric_observation_sources_class_session_id_fkey" REFERENCES public.class_sessions(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_class_session_id_key" UNIQUE (observation_id,class_session_id),
+   ADD COLUMN launch_workflow_id uuid CONSTRAINT "metric_observation_sources_launch_workflow_id_fkey" REFERENCES public.launch_workflows(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_launch_wor_fbc76a61f8" UNIQUE (observation_id,launch_workflow_id),
+   ADD COLUMN relationship_id uuid CONSTRAINT "metric_observation_sources_relationship_id_fkey" REFERENCES public.relationships(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_relationship_id_key" UNIQUE (observation_id,relationship_id),
+   ADD COLUMN funding_award_id uuid CONSTRAINT "metric_observation_sources_funding_award_id_fkey" REFERENCES public.funding_awards(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_funding_award_id_key" UNIQUE (observation_id,funding_award_id),
+   ADD COLUMN payment_id uuid CONSTRAINT "metric_observation_sources_payment_id_fkey" REFERENCES public.payments(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_payment_id_key" UNIQUE (observation_id,payment_id),
+   ADD COLUMN refund_id uuid CONSTRAINT "metric_observation_sources_refund_id_fkey" REFERENCES public.refunds(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_refund_id_key" UNIQUE (observation_id,refund_id),
+   ADD COLUMN campaign_recipient_id uuid CONSTRAINT "metric_observation_sources_campaign_recipient_id_fkey" REFERENCES public.campaign_recipients(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_campaign_r_fec8e2dc92" UNIQUE (observation_id,campaign_recipient_id),
+   ADD COLUMN campaign_delivery_id uuid CONSTRAINT "metric_observation_sources_campaign_delivery_id_fkey" REFERENCES public.campaign_deliveries(id),
+   ADD CONSTRAINT "metric_observation_sources_observation_id_campaign_d_be8fc36d2a" UNIQUE (observation_id,campaign_delivery_id),
+   ADD CONSTRAINT metric_observation_sources_exactly_one CHECK (num_nonnulls(enrollment_id,session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id,organization_id,site_id,operation_id,class_enrollment_id,verified_learning_time_id,assessment_result_id,credit_award_id,official_grade_id,class_session_id,launch_workflow_id,relationship_id,funding_award_id,payment_id,refund_id,campaign_recipient_id,campaign_delivery_id)=1);
+  CREATE INDEX "ix_metric_observation_sources_organization_id" ON public.metric_observation_sources(organization_id);
+  CREATE INDEX "ix_metric_observation_sources_site_id" ON public.metric_observation_sources(site_id);
+  CREATE INDEX "ix_metric_observation_sources_operation_id" ON public.metric_observation_sources(operation_id);
+  CREATE INDEX "ix_metric_observation_sources_class_enrollment_id" ON public.metric_observation_sources(class_enrollment_id);
+  CREATE INDEX "ix_metric_observation_sources_verified_learning_time_id" ON public.metric_observation_sources(verified_learning_time_id);
+  CREATE INDEX "ix_metric_observation_sources_assessment_result_id" ON public.metric_observation_sources(assessment_result_id);
+  CREATE INDEX "ix_metric_observation_sources_credit_award_id" ON public.metric_observation_sources(credit_award_id);
+  CREATE INDEX "ix_metric_observation_sources_official_grade_id" ON public.metric_observation_sources(official_grade_id);
+  CREATE INDEX "ix_metric_observation_sources_class_session_id" ON public.metric_observation_sources(class_session_id);
+  CREATE INDEX "ix_metric_observation_sources_launch_workflow_id" ON public.metric_observation_sources(launch_workflow_id);
+  CREATE INDEX "ix_metric_observation_sources_relationship_id" ON public.metric_observation_sources(relationship_id);
+  CREATE INDEX "ix_metric_observation_sources_funding_award_id" ON public.metric_observation_sources(funding_award_id);
+  CREATE INDEX "ix_metric_observation_sources_payment_id" ON public.metric_observation_sources(payment_id);
+  CREATE INDEX "ix_metric_observation_sources_refund_id" ON public.metric_observation_sources(refund_id);
+  CREATE INDEX "ix_metric_observation_sources_campaign_recipient_id" ON public.metric_observation_sources(campaign_recipient_id);
+  CREATE INDEX "ix_metric_observation_sources_campaign_delivery_id" ON public.metric_observation_sources(campaign_delivery_id);
+ ELSIF NOT (EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observations'::regclass AND attname='capture_contract' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observations'::regclass AND attname='capture_state' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observations'::regclass AND attname='capture_fact_count' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observations'::regclass AND attname='capture_owner_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observations'::regclass AND attname='capture_currency' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observations'::regclass AND attname='capture_key' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observations'::regclass AND attname='supersedes_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='organization_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='site_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='operation_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='class_enrollment_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='verified_learning_time_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='assessment_result_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='credit_award_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='official_grade_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='class_session_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='launch_workflow_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='relationship_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='funding_award_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='payment_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='refund_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='campaign_recipient_id' AND attnum>0 AND NOT attisdropped)
+     AND EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid='public.metric_observation_sources'::regclass AND attname='campaign_delivery_id' AND attnum>0 AND NOT attisdropped)) THEN
+  RAISE EXCEPTION 'partially installed reporting capture model';
+ END IF;
+END $reporting_structure$;
+
+-- Only candidate observations and their pins become immutable; preexisting legacy behavior is unchanged.
+CREATE FUNCTION becomuna_reporting.protect_capture() RETURNS trigger
+LANGUAGE plpgsql SET search_path=pg_catalog,public AS $$
+BEGIN
+ IF TG_TABLE_NAME='metric_observations' THEN
+   IF OLD.capture_contract='ws09a-v1' THEN RAISE EXCEPTION 'immutable reporting capture'; END IF;
+ ELSE
+   IF EXISTS(SELECT 1 FROM public.metric_observations o WHERE o.id=OLD.observation_id AND o.capture_contract='ws09a-v1') THEN
+     RAISE EXCEPTION 'immutable reporting source pin';
+   END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER ws09a_protect_observation BEFORE UPDATE OR DELETE ON public.metric_observations
+ FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.protect_capture();
+CREATE TRIGGER ws09a_protect_source_pin BEFORE UPDATE OR DELETE ON public.metric_observation_sources
+ FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.protect_capture();
+
+-- A metric version is an owner-approved catalog contract, not a UI definition.
+-- Seed only on the disposable candidate; conflicting existing version is not overwritten.
+INSERT INTO public.metric_definitions(id,code,name)
+SELECT md5('ws09a:metric:'||metric_code)::uuid,metric_code,replace(metric_code,'_',' ')
+FROM becomuna_reporting.metric_catalog ON CONFLICT(code) DO NOTHING;
+INSERT INTO public.metric_versions(id,metric_id,revision,grain,calculation,state,unit,eligible_population,aggregation_method)
+SELECT md5('ws09a:version:'||m.metric_code)::uuid,d.id,1,m.grain,
+ jsonb_build_object('candidate','ws09a-v1','source',m.source_table,'timeBasis',m.time_basis,'historyKind',m.history_kind),
+ 'published',m.unit,jsonb_build_object('definition',m.population),
+ CASE m.aggregation WHEN 'distinct_person' THEN 'distinct_count' WHEN 'ratio' THEN 'rate' ELSE m.aggregation END
+FROM becomuna_reporting.metric_catalog m JOIN public.metric_definitions d ON d.code=m.metric_code
+ON CONFLICT(metric_id,revision) DO NOTHING;
+
+-- Capture current observed facts in one statement snapshot. This is not a historical reconstruction.
+-- One explicit tenant, exact direct scope, UTC date window [start,end), single currency.
+-- No measured-zero claim for absent source rows; persist an unavailable capture with NULL value. No source identity or digest is exposed to app roles.
+CREATE FUNCTION becomuna_reporting.capture_metric(
+ p_owner uuid,p_scope uuid,p_metric_version uuid,p_start date,p_end date,
+ p_currency text DEFAULT NULL,p_supersedes uuid DEFAULT NULL
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog,public
+AS $capture$
+DECLARE m record; prior public.metric_observations%ROWTYPE; head public.metric_observations%ROWTYPE; manifest jsonb; v numeric;
+ n bigint; pop bigint; digest text; key text; result_id uuid; observed_at timestamptz:=statement_timestamp();
+BEGIN
+ IF p_owner IS NULL OR p_scope IS NULL OR p_start IS NULL OR p_end IS NULL OR p_start>=p_end OR p_end>(observed_at AT TIME ZONE 'UTC')::date+1 THEN
+   RAISE EXCEPTION 'invalid capture scope or period';
+ END IF;
+ SELECT c.*, mv.id AS version_id INTO STRICT m FROM public.metric_versions mv
+ JOIN public.metric_definitions md ON md.id=mv.metric_id
+ JOIN becomuna_reporting.metric_catalog c ON c.metric_code=md.code
+ WHERE mv.id=p_metric_version AND mv.revision=1 AND mv.state='published'
+   AND mv.calculation->>'candidate'='ws09a-v1' AND mv.calculation->>'source'=c.source_table
+   AND mv.calculation->>'timeBasis'=c.time_basis AND mv.calculation->>'historyKind'=c.history_kind
+   AND mv.grain=c.grain AND mv.unit=c.unit AND mv.eligible_population->>'definition'=c.population
+   AND mv.aggregation_method=CASE c.aggregation WHEN 'distinct_person' THEN 'distinct_count' WHEN 'ratio' THEN 'rate' ELSE c.aggregation END;
+ IF (m.unit='currency') IS DISTINCT FROM (p_currency IS NOT NULL) THEN RAISE EXCEPTION 'currency required only for monetary metric'; END IF;
+ IF NOT EXISTS (SELECT 1 FROM public.entity_refs e WHERE e.id=p_scope AND
+    ((e.kind='organization' AND e.organization_id=p_owner)
+      OR (e.kind='operation' AND EXISTS(SELECT 1 FROM public.operations o WHERE o.id=e.operation_id AND o.operator_id=p_owner))
+      OR (e.kind='site' AND EXISTS(SELECT 1 FROM public.sites s WHERE s.id=e.site_id AND s.owner_id=p_owner))
+      OR (e.kind='class' AND EXISTS(SELECT 1 FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id JOIN public.operations o ON o.id=d.operation_id WHERE c.id=e.class_id AND o.operator_id=p_owner))
+      OR (e.kind='deployment' AND EXISTS(SELECT 1 FROM public.deployments d JOIN public.operations o ON o.id=d.operation_id WHERE d.id=e.deployment_id AND o.operator_id=p_owner)))) THEN
+   RAISE EXCEPTION 'scope not owned by capture tenant';
+ END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(concat_ws('|',p_owner,p_scope,p_metric_version,p_start,p_end,coalesce(p_currency,'-')),0));
+ IF p_supersedes IS NOT NULL THEN
+   SELECT * INTO STRICT prior FROM public.metric_observations WHERE id=p_supersedes;
+   IF prior.capture_contract IS DISTINCT FROM 'ws09a-v1' OR prior.capture_owner_id IS DISTINCT FROM p_owner
+      OR prior.scope_id IS DISTINCT FROM p_scope OR prior.metric_version_id IS DISTINCT FROM p_metric_version
+      OR prior.period_start IS DISTINCT FROM p_start OR prior.period_end IS DISTINCT FROM p_end-1
+      OR prior.capture_currency IS DISTINCT FROM p_currency THEN
+     RAISE EXCEPTION 'incompatible correction predecessor';
+   END IF;
+ END IF;
+ WITH selected AS MATERIALIZED (
+ SELECT f.* FROM becomuna_reporting.current_facts f
+ WHERE f.metric_code=m.metric_code AND f.owner_id=p_owner AND f.currency IS NOT DISTINCT FROM p_currency
+   AND f.business_at>= (p_start::timestamp AT TIME ZONE 'UTC') AND f.business_at < (p_end::timestamp AT TIME ZONE 'UTC')
+   AND f.recorded_at<=observed_at AND EXISTS(SELECT 1 FROM becomuna_reporting.fact_entity_scopes s
+     WHERE s.metric_code=f.metric_code AND s.source_id=f.source_id AND s.owner_id=f.owner_id AND s.scope_id=p_scope)
+ )
+ SELECT jsonb_agg(to_jsonb(selected) ORDER BY source_table,source_id),count(*),
+   CASE WHEN count(person_id)=count(*) THEN count(DISTINCT person_id) ELSE count(*) END,
+   CASE m.aggregation WHEN 'distinct_person' THEN count(DISTINCT person_id)::numeric
+     WHEN 'ratio' THEN 100*sum(amount)/NULLIF(sum(denominator),0)
+     WHEN 'sum' THEN sum(amount) WHEN 'count' THEN count(*)::numeric END
+ INTO manifest,n,pop,v FROM selected;
+ IF n=0 THEN v:=NULL; ELSIF v IS NULL THEN RAISE EXCEPTION 'invalid aggregate denominator'; END IF;
+ manifest:=coalesce(manifest,'[]'::jsonb);
+ digest:=encode(sha256(convert_to(jsonb_build_object('version',p_metric_version,'owner',p_owner,'scope',p_scope,'start',p_start,'endExclusive',p_end,'currency',p_currency,'facts',manifest)::text,'UTF8')),'hex');
+ key:=encode(sha256(convert_to(jsonb_build_array(digest,p_supersedes)::text,'UTF8')),'hex');
+ SELECT id INTO result_id FROM public.metric_observations WHERE capture_key=key;
+ IF FOUND THEN RETURN result_id; END IF;
+ SELECT o.* INTO head FROM public.metric_observations o WHERE o.capture_contract='ws09a-v1'
+   AND o.capture_owner_id=p_owner AND o.scope_id=p_scope AND o.metric_version_id=p_metric_version
+   AND o.period_start=p_start AND o.period_end=p_end-1 AND o.capture_currency IS NOT DISTINCT FROM p_currency
+   AND NOT EXISTS(SELECT 1 FROM public.metric_observations child WHERE child.supersedes_id=o.id);
+ IF FOUND AND p_supersedes IS NULL THEN
+   IF head.input_digest=digest THEN RETURN head.id; END IF;
+   RAISE EXCEPTION 'changed inputs require explicit correction predecessor';
+ END IF;
+ IF p_supersedes IS NOT NULL AND prior.input_digest=digest THEN RETURN prior.id; END IF;
+ IF p_supersedes IS NOT NULL AND EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=p_supersedes) THEN RAISE EXCEPTION 'correction head advanced'; END IF;
+ result_id:=gen_random_uuid();
+ INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_owner_id,capture_currency,capture_key,supersedes_id,capture_state,capture_fact_count)
+ VALUES(result_id,p_metric_version,p_scope,v,p_start,p_end-1,observed_at,observed_at,pop,digest,'ws09a-v1',p_owner,p_currency,key,p_supersedes,CASE WHEN n=0 THEN 'unavailable' ELSE 'available' END,n);
+ INSERT INTO public.metric_observation_sources(id,observation_id,fact_at,fact_projection,deduplication_key,deduplication_namespace,
+   session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id,organization_id,site_id,operation_id,class_enrollment_id,verified_learning_time_id,assessment_result_id,credit_award_id,official_grade_id,class_session_id,launch_workflow_id,relationship_id,funding_award_id,payment_id,refund_id,campaign_recipient_id,campaign_delivery_id)
+ SELECT gen_random_uuid(),result_id,(j->>'business_at')::timestamptz,j-'person_id',
+  CASE WHEN m.aggregation='distinct_person' THEN j->>'person_id' ELSE j->>'source_id' END,
+  m.metric_code||':v1',
+  CASE WHEN j->>'source_table'='session_attendance' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_outcomes' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='survey_responses' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='funding_disbursements' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='organizations' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='sites' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='operations' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_enrollments' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='verified_learning_time' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='assessment_results' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='credit_awards' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='official_academic_grades' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_sessions' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='launch_workflows' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='relationships' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='funding_awards' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='payments' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='refunds' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='campaign_recipients' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='campaign_deliveries' THEN (j->>'source_id')::uuid END
+ FROM jsonb_array_elements(manifest) j;
+ RETURN result_id;
+END
+$capture$;
+
+-- Owner-only eligibility check; not a public release. No values or identities leave this gate.
+CREATE FUNCTION becomuna_reporting.capture_disclosure_status(p_capture uuid,p_grant uuid,p_grantee uuid)
+RETURNS text LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $disclosure$
+ SELECT coalesce((
+   SELECT CASE
+    WHEN o.capture_contract IS DISTINCT FROM 'ws09a-v1' THEN 'ineligible'
+    WHEN NOT EXISTS(SELECT 1 FROM becomuna_reporting.eligible_grant_metrics g
+      WHERE g.grant_id=p_grant AND g.grantee_id=p_grantee AND g.scope_id=o.scope_id AND g.metric_id=v.metric_id) THEN 'ineligible'
+    WHEN EXISTS(SELECT 1 FROM public.metric_observations child WHERE child.supersedes_id=o.id) THEN 'superseded'
+    WHEN o.capture_state='unavailable' THEN 'unavailable'
+    WHEN o.population_count < greatest(5,(SELECT g.min_cell_size FROM becomuna_reporting.eligible_grant_metrics g
+      WHERE g.grant_id=p_grant AND g.grantee_id=p_grantee AND g.scope_id=o.scope_id AND g.metric_id=v.metric_id)) THEN 'suppressed'
+    ELSE 'independent_review_required'
+   END
+   FROM public.metric_observations o JOIN public.metric_versions v ON v.id=o.metric_version_id WHERE o.id=p_capture
+ ) ,'ineligible')
+$disclosure$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Source: ws09a-capture-integrity.sql (04a4302dbfbbb3d249a39986f83456c65f563531)
+-- Unallocated WS-09A candidate hardening; apply after snapshot candidate and before union candidate.
+-- The capture command inserts its complete evidence set in one statement. The deferred
+-- observation check also rejects incomplete direct captures at commit. This protects
+-- normal DML, not a database owner who disables triggers or changes DDL.
+CREATE FUNCTION becomuna_reporting.assert_capture_pin_count(p_id uuid) RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE expected bigint; actual bigint;
+BEGIN
+ SELECT capture_fact_count INTO expected FROM public.metric_observations WHERE id=p_id AND capture_contract='ws09a-v1';
+ IF NOT FOUND THEN RETURN; END IF;
+ SELECT count(*) INTO actual FROM public.metric_observation_sources WHERE observation_id=p_id;
+ IF actual IS DISTINCT FROM expected THEN RAISE EXCEPTION 'reporting capture evidence count mismatch' USING ERRCODE='23514'; END IF;
+END $$;
+
+CREATE FUNCTION becomuna_reporting.check_capture_on_commit() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+BEGIN PERFORM becomuna_reporting.assert_capture_pin_count(NEW.id); RETURN NULL; END $$;
+
+CREATE CONSTRAINT TRIGGER ws09a_complete_capture AFTER INSERT ON public.metric_observations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW.capture_contract='ws09a-v1') EXECUTE FUNCTION becomuna_reporting.check_capture_on_commit();
+
+CREATE FUNCTION becomuna_reporting.check_inserted_pins() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE capture_id uuid;
+BEGIN
+ FOR capture_id IN SELECT DISTINCT p.observation_id FROM inserted_pins p JOIN public.metric_observations o ON o.id=p.observation_id WHERE o.capture_contract='ws09a-v1' LOOP
+  PERFORM becomuna_reporting.assert_capture_pin_count(capture_id);
+ END LOOP;
+ RETURN NULL;
+END $$;
+
+CREATE TRIGGER ws09a_seal_pins AFTER INSERT ON public.metric_observation_sources REFERENCING NEW TABLE AS inserted_pins FOR EACH STATEMENT EXECUTE FUNCTION becomuna_reporting.check_inserted_pins();
+
+CREATE FUNCTION becomuna_reporting.reject_capture_conversion() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+BEGIN
+ IF TG_TABLE_NAME='metric_observations' THEN
+  IF NEW.capture_contract='ws09a-v1' AND OLD.capture_contract IS DISTINCT FROM 'ws09a-v1' THEN RAISE EXCEPTION 'cannot convert legacy observation into reporting capture' USING ERRCODE='23514'; END IF;
+ ELSE
+  IF NEW.observation_id IS DISTINCT FROM OLD.observation_id AND EXISTS(SELECT 1 FROM public.metric_observations WHERE id=NEW.observation_id AND capture_contract='ws09a-v1') THEN RAISE EXCEPTION 'cannot move evidence into reporting capture' USING ERRCODE='23514'; END IF;
+ END IF;
+ RETURN NEW;
+END $$;
+
+CREATE TRIGGER ws09a_no_capture_conversion BEFORE UPDATE ON public.metric_observations FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.reject_capture_conversion();
+
+CREATE TRIGGER ws09a_no_pin_conversion BEFORE UPDATE ON public.metric_observation_sources FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.reject_capture_conversion();
+
+CREATE FUNCTION becomuna_reporting.freeze_candidate_metric() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+BEGIN
+ IF TG_TABLE_NAME='metric_versions' THEN
+  IF OLD.calculation->>'candidate'='ws09a-v1' THEN RAISE EXCEPTION 'immutable reporting metric version' USING ERRCODE='23514'; END IF;
+  IF TG_OP='UPDATE' THEN
+   IF NEW.calculation->>'candidate'='ws09a-v1' THEN RAISE EXCEPTION 'cannot convert legacy metric version' USING ERRCODE='23514'; END IF;
+  END IF;
+ ELSE
+  IF EXISTS(SELECT 1 FROM public.metric_versions WHERE metric_id=OLD.id AND calculation->>'candidate'='ws09a-v1') THEN RAISE EXCEPTION 'immutable reporting metric identity' USING ERRCODE='23514'; END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $$;
+
+CREATE TRIGGER ws09a_freeze_metric_version BEFORE UPDATE OR DELETE ON public.metric_versions FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.freeze_candidate_metric();
+
+CREATE TRIGGER ws09a_freeze_metric_identity BEFORE UPDATE OR DELETE ON public.metric_definitions FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.freeze_candidate_metric();
+
+-- The final union-aware root is installed once after all capture fields exist.
+
+DO $$ DECLARE c uuid; BEGIN FOR c IN SELECT id FROM public.metric_observations WHERE capture_contract='ws09a-v1' LOOP PERFORM becomuna_reporting.assert_capture_pin_count(c); END LOOP; END $$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Enforce compatible correction identity even for direct inserts.
+CREATE FUNCTION becomuna_reporting.check_capture_predecessor() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE p public.metric_observations%ROWTYPE;
+BEGIN
+ IF NEW.supersedes_id IS NULL THEN RETURN NEW; END IF;
+ SELECT * INTO STRICT p FROM public.metric_observations WHERE id=NEW.supersedes_id;
+ IF p.capture_contract IS DISTINCT FROM NEW.capture_contract
+ OR p.capture_owner_id IS DISTINCT FROM NEW.capture_owner_id
+ OR p.scope_id IS DISTINCT FROM NEW.scope_id
+ OR p.metric_version_id IS DISTINCT FROM NEW.metric_version_id
+ OR p.period_start IS DISTINCT FROM NEW.period_start
+ OR p.period_end IS DISTINCT FROM NEW.period_end
+ OR p.capture_currency IS DISTINCT FROM NEW.capture_currency THEN
+  RAISE EXCEPTION 'incompatible reporting capture predecessor' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+
+CREATE TRIGGER ws09a_check_predecessor BEFORE INSERT ON public.metric_observations FOR EACH ROW WHEN (NEW.capture_contract='ws09a-v1') EXECUTE FUNCTION becomuna_reporting.check_capture_predecessor();
+
+REVOKE ALL ON FUNCTION becomuna_reporting.check_capture_predecessor() FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_reporting.check_capture_predecessor() FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Source: ws09a-filtered-capture.sql (6cb5554d06273aa96e1f7911941fe9bf1068159f)
+-- Unallocated candidate. Apply after capture integrity; not a primary migration.
+-- Existing unfiltered digest and public owner-only signature remain compatible.
+CREATE FUNCTION becomuna_reporting.valid_capture_filters(p jsonb) RETURNS boolean LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+DECLARE k text; v jsonb;
+BEGIN
+ IF p IS NULL OR jsonb_typeof(p)<>'object' THEN RETURN false; END IF;
+ FOR k,v IN SELECT key,value FROM jsonb_each(p) LOOP
+  IF k NOT IN ('operation','class','program','site','area','tag','network','relationship') OR jsonb_typeof(v)<>'string' OR (v#>>'{}') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN RETURN false; END IF;
+ END LOOP;
+ RETURN true;
+END $$;
+
+ALTER TABLE public.metric_observations ADD COLUMN IF NOT EXISTS capture_filters jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.metric_observations ADD CONSTRAINT ws09a_capture_filters CHECK (becomuna_reporting.valid_capture_filters(capture_filters) AND (capture_contract IS NOT NULL OR capture_filters='{}'::jsonb));
+
+
+
+
+
+CREATE FUNCTION becomuna_reporting.capture_dimension_evidence(f becomuna_reporting.current_facts,p_filters jsonb) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE refs uuid[]; g jsonb:='[]'; t jsonb:='[]'; r jsonb:='[]';
+BEGIN
+ IF (p_filters?'operation' AND f.operation_id IS DISTINCT FROM (p_filters->>'operation')::uuid)
+ OR (p_filters?'class' AND f.class_id IS DISTINCT FROM (p_filters->>'class')::uuid)
+ OR (p_filters?'program' AND f.program_id IS DISTINCT FROM (p_filters->>'program')::uuid)
+ OR (p_filters?'site' AND f.site_id IS DISTINCT FROM (p_filters->>'site')::uuid) THEN RETURN NULL; END IF;
+ IF p_filters?'area' THEN
+ SELECT coalesce(jsonb_agg(jsonb_build_object('assignment',a.id,'area',a.area_id,'boundary_version',a.area_version_id,'valid_from',a.valid_from,'valid_to',a.valid_to,'boundary_valid_from',v.valid_from,'boundary_valid_to',v.valid_to) ORDER BY a.id),'[]') INTO g
+ FROM public.site_geographic_assignments a JOIN public.geographic_area_versions v ON v.id=a.area_version_id AND v.area_id=a.area_id
+ WHERE a.site_id=f.site_id AND a.area_id=(p_filters->>'area')::uuid AND a.valid_from<=f.business_at AND (a.valid_to IS NULL OR a.valid_to>f.business_at)
+ AND v.valid_from<=(f.business_at AT TIME ZONE 'UTC')::date AND (v.valid_to IS NULL OR v.valid_to>(f.business_at AT TIME ZONE 'UTC')::date);
+ IF g='[]' THEN RETURN NULL; END IF;
+ END IF;
+ IF p_filters?'tag' OR p_filters?'network' OR p_filters?'relationship' THEN
+ SELECT array_agg(e.id) INTO refs FROM public.entity_refs e WHERE
+ (e.kind='organization' AND e.organization_id=f.owner_id) OR (e.kind='operation' AND e.operation_id=f.operation_id) OR (e.kind='site' AND e.site_id=f.site_id)
+ OR (e.kind='program' AND e.program_id=f.program_id) OR (e.kind='class' AND e.class_id=f.class_id)
+ OR (e.kind='deployment' AND EXISTS(SELECT 1 FROM public.classes c WHERE c.id=f.class_id AND c.deployment_id=e.deployment_id));
+ END IF;
+ IF p_filters?'tag' THEN
+ SELECT coalesce(jsonb_agg(jsonb_build_object('assignment',et.id,'tag',et.tag_id,'entity',et.entity_id,'created_at',et.created_at) ORDER BY et.id),'[]') INTO t
+ FROM public.entity_tags et JOIN public.tags tag ON tag.id=et.tag_id AND tag.owner_id=f.owner_id WHERE et.entity_id=ANY(refs) AND et.tag_id=(p_filters->>'tag')::uuid;
+ IF t='[]' THEN RETURN NULL; END IF;
+ END IF;
+ IF p_filters?'network' OR p_filters?'relationship' THEN
+ SELECT coalesce(jsonb_agg(jsonb_build_object('relationship',rel.id,'source',rel.source_id,'target',rel.target_id,'type',rel.type_id,'state',rel.state,'valid_from',rel.valid_from,'valid_to',rel.valid_to,'network',target.network_id) ORDER BY rel.id),'[]') INTO r
+ FROM public.relationships rel JOIN public.entity_refs target ON target.id=rel.target_id
+ WHERE rel.source_id=ANY(refs) AND rel.state='accepted' AND target.kind IN ('organization','network')
+ AND rel.valid_from<=f.business_at AND (rel.valid_to IS NULL OR rel.valid_to>f.business_at) AND rel.valid_from<=now() AND (rel.valid_to IS NULL OR rel.valid_to>now())
+ AND (NOT (p_filters?'network') OR target.network_id=(p_filters->>'network')::uuid) AND (NOT (p_filters?'relationship') OR rel.id=(p_filters->>'relationship')::uuid);
+ IF r='[]' THEN RETURN NULL; END IF;
+ END IF;
+ RETURN jsonb_build_object('geography',g,'tags_at_capture',t,'relationships_at_capture',r);
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_reporting.check_capture_predecessor() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE p public.metric_observations%ROWTYPE;
+BEGIN
+ IF NEW.supersedes_id IS NULL THEN RETURN NEW; END IF;
+ SELECT * INTO STRICT p FROM public.metric_observations WHERE id=NEW.supersedes_id;
+ IF p.capture_contract IS DISTINCT FROM NEW.capture_contract
+ OR p.capture_owner_id IS DISTINCT FROM NEW.capture_owner_id
+ OR p.scope_id IS DISTINCT FROM NEW.scope_id
+ OR p.metric_version_id IS DISTINCT FROM NEW.metric_version_id
+ OR p.period_start IS DISTINCT FROM NEW.period_start
+ OR p.period_end IS DISTINCT FROM NEW.period_end
+ OR p.capture_currency IS DISTINCT FROM NEW.capture_currency OR p.capture_filters IS DISTINCT FROM NEW.capture_filters THEN
+  RAISE EXCEPTION 'incompatible reporting capture predecessor' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+
+CREATE FUNCTION becomuna_reporting.capture_metric_filtered(
+ p_owner uuid,p_scope uuid,p_metric_version uuid,p_start date,p_end date,
+ p_currency text,p_supersedes uuid,p_filters jsonb
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog,public
+AS $capture$
+DECLARE m record; prior public.metric_observations%ROWTYPE; head public.metric_observations%ROWTYPE; manifest jsonb; v numeric;
+ n bigint; pop bigint; digest text; key text; result_id uuid; observed_at timestamptz:=statement_timestamp();
+BEGIN
+ IF NOT becomuna_reporting.valid_capture_filters(p_filters) THEN RAISE EXCEPTION 'invalid capture filters'; END IF;
+ IF p_owner IS NULL OR p_scope IS NULL OR p_start IS NULL OR p_end IS NULL OR p_start>=p_end OR p_end>(observed_at AT TIME ZONE 'UTC')::date+1 THEN
+   RAISE EXCEPTION 'invalid capture scope or period';
+ END IF;
+ SELECT c.*, mv.id AS version_id INTO STRICT m FROM public.metric_versions mv
+ JOIN public.metric_definitions md ON md.id=mv.metric_id
+ JOIN becomuna_reporting.metric_catalog c ON c.metric_code=md.code
+ WHERE mv.id=p_metric_version AND mv.revision=1 AND mv.state='published'
+   AND mv.calculation->>'candidate'='ws09a-v1' AND mv.calculation->>'source'=c.source_table
+   AND mv.calculation->>'timeBasis'=c.time_basis AND mv.calculation->>'historyKind'=c.history_kind
+   AND mv.grain=c.grain AND mv.unit=c.unit AND mv.eligible_population->>'definition'=c.population
+   AND mv.aggregation_method=CASE c.aggregation WHEN 'distinct_person' THEN 'distinct_count' WHEN 'ratio' THEN 'rate' ELSE c.aggregation END;
+ IF (m.unit='currency') IS DISTINCT FROM (p_currency IS NOT NULL) THEN RAISE EXCEPTION 'currency required only for monetary metric'; END IF;
+ IF NOT EXISTS (SELECT 1 FROM public.entity_refs e WHERE e.id=p_scope AND
+    ((e.kind='organization' AND e.organization_id=p_owner)
+      OR (e.kind='operation' AND EXISTS(SELECT 1 FROM public.operations o WHERE o.id=e.operation_id AND o.operator_id=p_owner))
+      OR (e.kind='site' AND EXISTS(SELECT 1 FROM public.sites s WHERE s.id=e.site_id AND s.owner_id=p_owner))
+      OR (e.kind='class' AND EXISTS(SELECT 1 FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id JOIN public.operations o ON o.id=d.operation_id WHERE c.id=e.class_id AND o.operator_id=p_owner))
+      OR (e.kind='deployment' AND EXISTS(SELECT 1 FROM public.deployments d JOIN public.operations o ON o.id=d.operation_id WHERE d.id=e.deployment_id AND o.operator_id=p_owner)))) THEN
+   RAISE EXCEPTION 'scope not owned by capture tenant';
+ END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(concat_ws('|',p_owner,p_scope,p_metric_version,p_start,p_end,coalesce(p_currency,'-'),p_filters::text),0));
+ IF p_supersedes IS NOT NULL THEN
+   SELECT * INTO STRICT prior FROM public.metric_observations WHERE id=p_supersedes;
+   IF prior.capture_contract IS DISTINCT FROM 'ws09a-v1' OR prior.capture_owner_id IS DISTINCT FROM p_owner
+      OR prior.scope_id IS DISTINCT FROM p_scope OR prior.metric_version_id IS DISTINCT FROM p_metric_version
+      OR prior.period_start IS DISTINCT FROM p_start OR prior.period_end IS DISTINCT FROM p_end-1
+      OR prior.capture_currency IS DISTINCT FROM p_currency OR prior.capture_filters IS DISTINCT FROM p_filters THEN
+     RAISE EXCEPTION 'incompatible correction predecessor';
+   END IF;
+ END IF;
+ WITH base AS MATERIALIZED (
+ SELECT f FROM becomuna_reporting.current_facts f JOIN public.entity_refs e ON e.id=p_scope
+ WHERE f.metric_code=m.metric_code AND f.owner_id=p_owner AND f.currency IS NOT DISTINCT FROM p_currency
+ AND f.business_at>= (p_start::timestamp AT TIME ZONE 'UTC') AND f.business_at < (p_end::timestamp AT TIME ZONE 'UTC') AND f.recorded_at<=observed_at
+ AND ((e.kind='organization' AND e.organization_id=f.owner_id) OR (e.kind='operation' AND e.operation_id=f.operation_id) OR (e.kind='site' AND e.site_id=f.site_id)
+ OR (e.kind='class' AND e.class_id=f.class_id) OR (e.kind='deployment' AND EXISTS(SELECT 1 FROM public.classes c WHERE c.id=f.class_id AND c.deployment_id=e.deployment_id)))
+ ), classified AS MATERIALIZED (
+ SELECT (b.f).*, CASE WHEN p_filters='{}' THEN '{}'::jsonb ELSE becomuna_reporting.capture_dimension_evidence(b.f,p_filters) END AS dimension_evidence FROM base b
+ ), selected AS MATERIALIZED (SELECT * FROM classified WHERE dimension_evidence IS NOT NULL)
+ SELECT jsonb_agg(CASE WHEN p_filters='{}'::jsonb THEN to_jsonb(selected)-'dimension_evidence' ELSE to_jsonb(selected) END ORDER BY source_table,source_id),count(*),
+   CASE WHEN count(person_id)=count(*) THEN count(DISTINCT person_id) ELSE count(*) END,
+   CASE m.aggregation WHEN 'distinct_person' THEN count(DISTINCT person_id)::numeric
+     WHEN 'ratio' THEN 100*sum(amount)/NULLIF(sum(denominator),0)
+     WHEN 'sum' THEN sum(amount) WHEN 'count' THEN count(*)::numeric END
+ INTO manifest,n,pop,v FROM selected;
+ IF n=0 THEN v:=NULL; ELSIF v IS NULL THEN RAISE EXCEPTION 'invalid aggregate denominator'; END IF;
+ manifest:=coalesce(manifest,'[]'::jsonb);
+ digest:=encode(sha256(convert_to((jsonb_build_object('version',p_metric_version,'owner',p_owner,'scope',p_scope,'start',p_start,'endExclusive',p_end,'currency',p_currency,'facts',manifest) || CASE WHEN p_filters='{}'::jsonb THEN '{}'::jsonb ELSE jsonb_build_object('filters',p_filters) END)::text,'UTF8')),'hex');
+ key:=encode(sha256(convert_to(jsonb_build_array(digest,p_supersedes)::text,'UTF8')),'hex');
+ SELECT id INTO result_id FROM public.metric_observations WHERE capture_key=key;
+ IF FOUND THEN RETURN result_id; END IF;
+ SELECT o.* INTO head FROM public.metric_observations o WHERE o.capture_contract='ws09a-v1'
+   AND o.capture_owner_id=p_owner AND o.scope_id=p_scope AND o.metric_version_id=p_metric_version
+   AND o.period_start=p_start AND o.period_end=p_end-1 AND o.capture_currency IS NOT DISTINCT FROM p_currency AND o.capture_filters=p_filters
+   AND NOT EXISTS(SELECT 1 FROM public.metric_observations child WHERE child.supersedes_id=o.id);
+ IF FOUND AND p_supersedes IS NULL THEN
+   IF head.input_digest=digest THEN RETURN head.id; END IF;
+   RAISE EXCEPTION 'changed inputs require explicit correction predecessor';
+ END IF;
+ IF p_supersedes IS NOT NULL AND prior.input_digest=digest THEN RETURN prior.id; END IF;
+ IF p_supersedes IS NOT NULL AND EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=p_supersedes) THEN RAISE EXCEPTION 'correction head advanced'; END IF;
+ result_id:=gen_random_uuid();
+ INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_owner_id,capture_currency,capture_key,supersedes_id,capture_state,capture_fact_count,capture_filters)
+ VALUES(result_id,p_metric_version,p_scope,v,p_start,p_end-1,observed_at,observed_at,pop,digest,'ws09a-v1',p_owner,p_currency,key,p_supersedes,CASE WHEN n=0 THEN 'unavailable' ELSE 'available' END,n,p_filters);
+ INSERT INTO public.metric_observation_sources(id,observation_id,fact_at,fact_projection,deduplication_key,deduplication_namespace,
+   session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id,organization_id,site_id,operation_id,class_enrollment_id,verified_learning_time_id,assessment_result_id,credit_award_id,official_grade_id,class_session_id,launch_workflow_id,relationship_id,funding_award_id,payment_id,refund_id,campaign_recipient_id,campaign_delivery_id)
+ SELECT gen_random_uuid(),result_id,(j->>'business_at')::timestamptz,j-'person_id',
+  CASE WHEN m.aggregation='distinct_person' THEN j->>'person_id' ELSE j->>'source_id' END,
+  m.metric_code||':v1',
+  CASE WHEN j->>'source_table'='session_attendance' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_outcomes' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='survey_responses' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='funding_disbursements' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='organizations' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='sites' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='operations' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_enrollments' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='verified_learning_time' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='assessment_results' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='credit_awards' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='official_academic_grades' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_sessions' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='launch_workflows' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='relationships' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='funding_awards' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='payments' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='refunds' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='campaign_recipients' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='campaign_deliveries' THEN (j->>'source_id')::uuid END
+ FROM jsonb_array_elements(manifest) j;
+ RETURN result_id;
+END
+$capture$;
+
+CREATE OR REPLACE FUNCTION becomuna_reporting.capture_metric(p_owner uuid,p_scope uuid,p_metric_version uuid,p_start date,p_end date,p_currency text DEFAULT NULL,p_supersedes uuid DEFAULT NULL) RETURNS uuid LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path=pg_catalog,public AS $$ SELECT becomuna_reporting.capture_metric_filtered(p_owner,p_scope,p_metric_version,p_start,p_end,p_currency,p_supersedes,'{}'::jsonb) $$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Source: ws09a-union-candidate.sql (485b94d43851240be7ba0bc46a71acaf0edbb101)
+-- Owner-only candidate union; no report issuance, consumer grant or application exposure.
+CREATE FUNCTION becomuna_reporting.granted_union_candidate(
+ p_grantee uuid,p_metric_version uuid,p_from timestamptz,p_to timestamptz,p_grants uuid[],p_currency text DEFAULT NULL
+) RETURNS TABLE(value numeric,fact_count bigint,population_count bigint,disclosure_status text)
+LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $union$
+DECLARE m record; v_count bigint; v_floor integer;
+BEGIN
+ IF p_grantee IS NULL OR p_from IS NULL OR p_to IS NULL OR p_from>=p_to OR p_to>statement_timestamp() OR
+    p_grants IS NULL OR cardinality(p_grants)<1 OR cardinality(p_grants)>100 OR
+    cardinality(p_grants)<>(SELECT count(DISTINCT x) FROM unnest(p_grants) x) THEN
+   RAISE EXCEPTION 'invalid requested union scope';
+ END IF;
+ SELECT c.*,v.metric_id INTO STRICT m
+ FROM public.metric_versions v JOIN public.metric_definitions d ON d.id=v.metric_id
+ JOIN becomuna_reporting.metric_catalog c ON c.metric_code=d.code
+ WHERE v.id=p_metric_version AND v.revision=1 AND v.state='published'
+ AND v.calculation->>'candidate'='ws09a-v1' AND v.calculation->>'source'=c.source_table
+ AND v.calculation->>'timeBasis'=c.time_basis AND v.calculation->>'historyKind'=c.history_kind
+ AND v.grain=c.grain AND v.unit=c.unit AND v.eligible_population->>'definition'=c.population
+ AND v.aggregation_method=CASE c.aggregation WHEN 'distinct_person' THEN 'distinct_count' WHEN 'ratio' THEN 'rate' ELSE c.aggregation END;
+ IF (m.unit='currency') IS DISTINCT FROM (p_currency IS NOT NULL) THEN RAISE EXCEPTION 'currency required only for monetary metric'; END IF;
+ SELECT count(*),greatest(5,max(g.min_cell_size)) INTO v_count,v_floor
+ FROM becomuna_reporting.eligible_grant_metrics g JOIN public.entity_refs e ON e.id=g.scope_id
+ WHERE g.grant_id=ANY(p_grants) AND g.grantee_id=p_grantee AND g.metric_id=m.metric_id
+ AND e.kind IN ('organization','operation','site','class','deployment')
+ AND becomuna_auth.organization_of_ref(e.id) IS NOT NULL;
+ IF v_count<>cardinality(p_grants) THEN RAISE EXCEPTION 'union includes ineligible grant'; END IF;
+ RETURN QUERY
+ WITH allowed AS MATERIALIZED (
+   SELECT g.scope_id,becomuna_auth.organization_of_ref(g.scope_id) AS owner_id
+   FROM becomuna_reporting.eligible_grant_metrics g
+   WHERE g.grant_id=ANY(p_grants) AND g.grantee_id=p_grantee AND g.metric_id=m.metric_id
+ ), cohort AS MATERIALIZED (
+   SELECT f.* FROM becomuna_reporting.current_facts f
+   WHERE f.metric_code=m.metric_code AND f.currency IS NOT DISTINCT FROM p_currency
+   AND f.business_at>=p_from AND f.business_at<p_to
+   AND EXISTS(SELECT 1 FROM allowed a JOIN becomuna_reporting.fact_entity_scopes s
+     ON s.scope_id=a.scope_id AND s.owner_id=a.owner_id
+     WHERE s.metric_code=f.metric_code AND s.source_id=f.source_id AND s.owner_id=f.owner_id)
+ ), result AS (
+   SELECT count(*) AS n,CASE WHEN count(person_id)=count(*) THEN count(DISTINCT person_id) ELSE count(*) END AS pop,
+     CASE m.aggregation WHEN 'distinct_person' THEN count(DISTINCT person_id)::numeric
+     WHEN 'ratio' THEN 100*sum(amount)/NULLIF(sum(denominator),0)
+     WHEN 'sum' THEN sum(amount) WHEN 'count' THEN count(*)::numeric END AS metric_value
+   FROM cohort
+ )
+ SELECT CASE WHEN n=0 THEN NULL::numeric ELSE metric_value END,n,pop,
+   CASE WHEN n=0 OR metric_value IS NULL THEN 'unavailable'
+        WHEN pop<v_floor THEN 'suppressed' ELSE 'independent_review_required' END
+ FROM result;
+END
+$union$;
+
+REVOKE ALL ON FUNCTION becomuna_reporting.granted_union_candidate(uuid,uuid,timestamptz,timestamptz,uuid[],text) FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON FUNCTION becomuna_reporting.granted_union_candidate(uuid,uuid,timestamptz,timestamptz,uuid[],text) FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Source: ws09a-union-capture.sql (46c91fc0832d21318338ecebe63a4b17581b0e7b)
+-- Unallocated candidate: apply after filtered capture and union candidate. No runtime grant or report release.
+CREATE FUNCTION becomuna_reporting.canonical_grant_ids(p uuid[]) RETURNS boolean LANGUAGE sql IMMUTABLE SECURITY INVOKER SET search_path=pg_catalog AS $$
+SELECT p IS NOT NULL AND p=ARRAY(SELECT DISTINCT x FROM unnest(p) x WHERE x IS NOT NULL ORDER BY x) AND cardinality(p)<=100
+$$;
+
+ALTER TABLE public.metric_observations ADD COLUMN IF NOT EXISTS capture_grant_ids uuid[] NOT NULL DEFAULT '{}'::uuid[], ADD COLUMN IF NOT EXISTS capture_grant_evidence jsonb, ADD COLUMN IF NOT EXISTS capture_disclosure_floor integer;
+ALTER TABLE public.metric_observations ADD CONSTRAINT ws09a_capture_grant_context CHECK (becomuna_reporting.canonical_grant_ids(capture_grant_ids) AND ((cardinality(capture_grant_ids)=0 AND capture_grant_evidence IS NULL AND capture_disclosure_floor IS NULL) OR (capture_contract IS NOT NULL AND cardinality(capture_grant_ids)>0 AND capture_grant_evidence IS NOT NULL AND jsonb_typeof(capture_grant_evidence)='array' AND jsonb_array_length(capture_grant_evidence)=cardinality(capture_grant_ids) AND capture_disclosure_floor IS NOT NULL AND capture_disclosure_floor>=5)));
+
+CREATE UNIQUE INDEX IF NOT EXISTS ws09a_one_union_aware_capture_root ON public.metric_observations(capture_owner_id,scope_id,metric_version_id,period_start,period_end,capture_currency,capture_filters,capture_grant_ids) NULLS NOT DISTINCT WHERE capture_contract='ws09a-v1' AND supersedes_id IS NULL;
+
+
+
+CREATE FUNCTION becomuna_reporting.union_grant_evidence(p_grantee uuid,p_metric uuid,p_grants uuid[]) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+SELECT coalesce(jsonb_agg(jsonb_build_object('grant',g.id,'scope',g.scope_id,'owner',becomuna_auth.organization_of_ref(g.scope_id),'grantee',g.grantee_id,'metric',gm.metric_id,'allowlist',gm.id,'relationship',r.id,'relationship_type',r.type_id,'relationship_source',r.source_id,'relationship_target',r.target_id,'relationship_valid_from',r.valid_from,'relationship_valid_to',r.valid_to,'valid_from',g.valid_from,'valid_to',g.valid_to,'min_cell_size',g.min_cell_size) ORDER BY g.id),'[]'::jsonb)
+FROM becomuna_reporting.eligible_grant_metrics eg JOIN public.reporting_grants g ON g.id=eg.grant_id
+JOIN public.reporting_grant_metrics gm ON gm.grant_id=g.id AND gm.metric_id=eg.metric_id
+JOIN public.relationships r ON r.id=g.relationship_id JOIN public.entity_refs e ON e.id=g.scope_id
+WHERE eg.grantee_id=p_grantee AND eg.metric_id=p_metric AND eg.grant_id=ANY(p_grants)
+AND e.kind IN ('organization','operation','site','class','deployment') AND becomuna_auth.organization_of_ref(e.id) IS NOT NULL
+$$;
+
+CREATE OR REPLACE FUNCTION becomuna_reporting.check_capture_predecessor() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE p public.metric_observations%ROWTYPE;
+BEGIN
+ IF NEW.supersedes_id IS NULL THEN RETURN NEW; END IF;
+ SELECT * INTO STRICT p FROM public.metric_observations WHERE id=NEW.supersedes_id;
+ IF p.capture_contract IS DISTINCT FROM NEW.capture_contract
+ OR p.capture_owner_id IS DISTINCT FROM NEW.capture_owner_id
+ OR p.scope_id IS DISTINCT FROM NEW.scope_id
+ OR p.metric_version_id IS DISTINCT FROM NEW.metric_version_id
+ OR p.period_start IS DISTINCT FROM NEW.period_start
+ OR p.period_end IS DISTINCT FROM NEW.period_end
+ OR p.capture_currency IS DISTINCT FROM NEW.capture_currency OR p.capture_filters IS DISTINCT FROM NEW.capture_filters OR p.capture_grant_ids IS DISTINCT FROM NEW.capture_grant_ids THEN
+  RAISE EXCEPTION 'incompatible reporting capture predecessor' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_reporting.capture_metric_filtered(
+ p_owner uuid,p_scope uuid,p_metric_version uuid,p_start date,p_end date,
+ p_currency text,p_supersedes uuid,p_filters jsonb
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog,public
+AS $capture$
+DECLARE m record; prior public.metric_observations%ROWTYPE; head public.metric_observations%ROWTYPE; manifest jsonb; v numeric;
+ n bigint; pop bigint; digest text; key text; result_id uuid; observed_at timestamptz:=statement_timestamp();
+BEGIN
+ IF NOT becomuna_reporting.valid_capture_filters(p_filters) THEN RAISE EXCEPTION 'invalid capture filters'; END IF;
+ IF p_owner IS NULL OR p_scope IS NULL OR p_start IS NULL OR p_end IS NULL OR p_start>=p_end OR p_end>(observed_at AT TIME ZONE 'UTC')::date+1 THEN
+   RAISE EXCEPTION 'invalid capture scope or period';
+ END IF;
+ SELECT c.*, mv.id AS version_id INTO STRICT m FROM public.metric_versions mv
+ JOIN public.metric_definitions md ON md.id=mv.metric_id
+ JOIN becomuna_reporting.metric_catalog c ON c.metric_code=md.code
+ WHERE mv.id=p_metric_version AND mv.revision=1 AND mv.state='published'
+   AND mv.calculation->>'candidate'='ws09a-v1' AND mv.calculation->>'source'=c.source_table
+   AND mv.calculation->>'timeBasis'=c.time_basis AND mv.calculation->>'historyKind'=c.history_kind
+   AND mv.grain=c.grain AND mv.unit=c.unit AND mv.eligible_population->>'definition'=c.population
+   AND mv.aggregation_method=CASE c.aggregation WHEN 'distinct_person' THEN 'distinct_count' WHEN 'ratio' THEN 'rate' ELSE c.aggregation END;
+ IF (m.unit='currency') IS DISTINCT FROM (p_currency IS NOT NULL) THEN RAISE EXCEPTION 'currency required only for monetary metric'; END IF;
+ IF NOT EXISTS (SELECT 1 FROM public.entity_refs e WHERE e.id=p_scope AND
+    ((e.kind='organization' AND e.organization_id=p_owner)
+      OR (e.kind='operation' AND EXISTS(SELECT 1 FROM public.operations o WHERE o.id=e.operation_id AND o.operator_id=p_owner))
+      OR (e.kind='site' AND EXISTS(SELECT 1 FROM public.sites s WHERE s.id=e.site_id AND s.owner_id=p_owner))
+      OR (e.kind='class' AND EXISTS(SELECT 1 FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id JOIN public.operations o ON o.id=d.operation_id WHERE c.id=e.class_id AND o.operator_id=p_owner))
+      OR (e.kind='deployment' AND EXISTS(SELECT 1 FROM public.deployments d JOIN public.operations o ON o.id=d.operation_id WHERE d.id=e.deployment_id AND o.operator_id=p_owner)))) THEN
+   RAISE EXCEPTION 'scope not owned by capture tenant';
+ END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(concat_ws('|',p_owner,p_scope,p_metric_version,p_start,p_end,coalesce(p_currency,'-'),p_filters::text),0));
+ IF p_supersedes IS NOT NULL THEN
+   SELECT * INTO STRICT prior FROM public.metric_observations WHERE id=p_supersedes;
+   IF prior.capture_contract IS DISTINCT FROM 'ws09a-v1' OR prior.capture_owner_id IS DISTINCT FROM p_owner
+      OR prior.scope_id IS DISTINCT FROM p_scope OR prior.metric_version_id IS DISTINCT FROM p_metric_version
+      OR prior.period_start IS DISTINCT FROM p_start OR prior.period_end IS DISTINCT FROM p_end-1
+      OR prior.capture_currency IS DISTINCT FROM p_currency OR prior.capture_filters IS DISTINCT FROM p_filters OR cardinality(prior.capture_grant_ids)<>0 THEN
+     RAISE EXCEPTION 'incompatible correction predecessor';
+   END IF;
+ END IF;
+ WITH base AS MATERIALIZED (
+ SELECT f FROM becomuna_reporting.current_facts f JOIN public.entity_refs e ON e.id=p_scope
+ WHERE f.metric_code=m.metric_code AND f.owner_id=p_owner AND f.currency IS NOT DISTINCT FROM p_currency
+ AND f.business_at>= (p_start::timestamp AT TIME ZONE 'UTC') AND f.business_at < (p_end::timestamp AT TIME ZONE 'UTC') AND f.recorded_at<=observed_at
+ AND ((e.kind='organization' AND e.organization_id=f.owner_id) OR (e.kind='operation' AND e.operation_id=f.operation_id) OR (e.kind='site' AND e.site_id=f.site_id)
+ OR (e.kind='class' AND e.class_id=f.class_id) OR (e.kind='deployment' AND EXISTS(SELECT 1 FROM public.classes c WHERE c.id=f.class_id AND c.deployment_id=e.deployment_id)))
+ ), classified AS MATERIALIZED (
+ SELECT (b.f).*, CASE WHEN p_filters='{}' THEN '{}'::jsonb ELSE becomuna_reporting.capture_dimension_evidence(b.f,p_filters) END AS dimension_evidence FROM base b
+ ), selected AS MATERIALIZED (SELECT * FROM classified WHERE dimension_evidence IS NOT NULL)
+ SELECT jsonb_agg(CASE WHEN p_filters='{}'::jsonb THEN to_jsonb(selected)-'dimension_evidence' ELSE to_jsonb(selected) END ORDER BY source_table,source_id),count(*),
+   CASE WHEN count(person_id)=count(*) THEN count(DISTINCT person_id) ELSE count(*) END,
+   CASE m.aggregation WHEN 'distinct_person' THEN count(DISTINCT person_id)::numeric
+     WHEN 'ratio' THEN 100*sum(amount)/NULLIF(sum(denominator),0)
+     WHEN 'sum' THEN sum(amount) WHEN 'count' THEN count(*)::numeric END
+ INTO manifest,n,pop,v FROM selected;
+ IF n=0 THEN v:=NULL; ELSIF v IS NULL THEN RAISE EXCEPTION 'invalid aggregate denominator'; END IF;
+ manifest:=coalesce(manifest,'[]'::jsonb);
+ digest:=encode(sha256(convert_to((jsonb_build_object('version',p_metric_version,'owner',p_owner,'scope',p_scope,'start',p_start,'endExclusive',p_end,'currency',p_currency,'facts',manifest) || CASE WHEN p_filters='{}'::jsonb THEN '{}'::jsonb ELSE jsonb_build_object('filters',p_filters) END)::text,'UTF8')),'hex');
+ key:=encode(sha256(convert_to(jsonb_build_array(digest,p_supersedes)::text,'UTF8')),'hex');
+ SELECT id INTO result_id FROM public.metric_observations WHERE capture_key=key;
+ IF FOUND THEN RETURN result_id; END IF;
+ SELECT o.* INTO head FROM public.metric_observations o WHERE o.capture_contract='ws09a-v1'
+   AND o.capture_owner_id=p_owner AND o.scope_id=p_scope AND o.metric_version_id=p_metric_version
+   AND o.period_start=p_start AND o.period_end=p_end-1 AND o.capture_currency IS NOT DISTINCT FROM p_currency AND o.capture_filters=p_filters AND cardinality(o.capture_grant_ids)=0
+   AND NOT EXISTS(SELECT 1 FROM public.metric_observations child WHERE child.supersedes_id=o.id);
+ IF FOUND AND p_supersedes IS NULL THEN
+   IF head.input_digest=digest THEN RETURN head.id; END IF;
+   RAISE EXCEPTION 'changed inputs require explicit correction predecessor';
+ END IF;
+ IF p_supersedes IS NOT NULL AND prior.input_digest=digest THEN RETURN prior.id; END IF;
+ IF p_supersedes IS NOT NULL AND EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=p_supersedes) THEN RAISE EXCEPTION 'correction head advanced'; END IF;
+ result_id:=gen_random_uuid();
+ INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_owner_id,capture_currency,capture_key,supersedes_id,capture_state,capture_fact_count,capture_filters)
+ VALUES(result_id,p_metric_version,p_scope,v,p_start,p_end-1,observed_at,observed_at,pop,digest,'ws09a-v1',p_owner,p_currency,key,p_supersedes,CASE WHEN n=0 THEN 'unavailable' ELSE 'available' END,n,p_filters);
+ INSERT INTO public.metric_observation_sources(id,observation_id,fact_at,fact_projection,deduplication_key,deduplication_namespace,
+   session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id,organization_id,site_id,operation_id,class_enrollment_id,verified_learning_time_id,assessment_result_id,credit_award_id,official_grade_id,class_session_id,launch_workflow_id,relationship_id,funding_award_id,payment_id,refund_id,campaign_recipient_id,campaign_delivery_id)
+ SELECT gen_random_uuid(),result_id,(j->>'business_at')::timestamptz,j-'person_id',
+  CASE WHEN m.aggregation='distinct_person' THEN j->>'person_id' ELSE j->>'source_id' END,
+  m.metric_code||':v1',
+  CASE WHEN j->>'source_table'='session_attendance' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_outcomes' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='survey_responses' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='funding_disbursements' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='organizations' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='sites' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='operations' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_enrollments' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='verified_learning_time' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='assessment_results' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='credit_awards' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='official_academic_grades' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_sessions' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='launch_workflows' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='relationships' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='funding_awards' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='payments' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='refunds' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='campaign_recipients' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='campaign_deliveries' THEN (j->>'source_id')::uuid END
+ FROM jsonb_array_elements(manifest) j;
+ RETURN result_id;
+END
+$capture$;
+
+CREATE OR REPLACE FUNCTION becomuna_reporting.capture_disclosure_status(p_capture uuid,p_grant uuid,p_grantee uuid)
+RETURNS text LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $disclosure$
+ SELECT coalesce((
+   SELECT CASE
+    WHEN o.capture_contract IS DISTINCT FROM 'ws09a-v1' OR cardinality(o.capture_grant_ids)<>0 THEN 'ineligible'
+    WHEN NOT EXISTS(SELECT 1 FROM becomuna_reporting.eligible_grant_metrics g
+      WHERE g.grant_id=p_grant AND g.grantee_id=p_grantee AND g.scope_id=o.scope_id AND g.metric_id=v.metric_id) THEN 'ineligible'
+    WHEN EXISTS(SELECT 1 FROM public.metric_observations child WHERE child.supersedes_id=o.id) THEN 'superseded'
+    WHEN o.capture_state='unavailable' THEN 'unavailable'
+    WHEN o.population_count < greatest(5,(SELECT g.min_cell_size FROM becomuna_reporting.eligible_grant_metrics g
+      WHERE g.grant_id=p_grant AND g.grantee_id=p_grantee AND g.scope_id=o.scope_id AND g.metric_id=v.metric_id)) THEN 'suppressed'
+    ELSE 'independent_review_required'
+   END
+   FROM public.metric_observations o JOIN public.metric_versions v ON v.id=o.metric_version_id WHERE o.id=p_capture
+ ) ,'ineligible')
+$disclosure$;
+
+CREATE FUNCTION becomuna_reporting.capture_granted_union(
+ p_owner uuid,p_metric_version uuid,p_start date,p_end date,p_grants uuid[],
+ p_currency text,p_supersedes uuid,p_filters jsonb
+) RETURNS uuid
+LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path=pg_catalog,public SET TimeZone='UTC'
+AS $capture$
+DECLARE m record; prior public.metric_observations%ROWTYPE; head public.metric_observations%ROWTYPE; manifest jsonb; v numeric;
+ n bigint; pop bigint; digest text; key text; result_id uuid; observed_at timestamptz:=statement_timestamp(); p_scope uuid; grant_ids uuid[]; grant_evidence jsonb; floor_size int;
+BEGIN
+ IF NOT becomuna_reporting.valid_capture_filters(p_filters) THEN RAISE EXCEPTION 'invalid capture filters'; END IF;
+ IF p_owner IS NULL OR p_start IS NULL OR p_end IS NULL OR p_start>=p_end OR p_end>(observed_at AT TIME ZONE 'UTC')::date+1 THEN
+   RAISE EXCEPTION 'invalid capture scope or period';
+ END IF;
+ SELECT c.*, mv.id AS version_id,mv.metric_id INTO STRICT m FROM public.metric_versions mv
+ JOIN public.metric_definitions md ON md.id=mv.metric_id
+ JOIN becomuna_reporting.metric_catalog c ON c.metric_code=md.code
+ WHERE mv.id=p_metric_version AND mv.revision=1 AND mv.state='published'
+   AND mv.calculation->>'candidate'='ws09a-v1' AND mv.calculation->>'source'=c.source_table
+   AND mv.calculation->>'timeBasis'=c.time_basis AND mv.calculation->>'historyKind'=c.history_kind
+   AND mv.grain=c.grain AND mv.unit=c.unit AND mv.eligible_population->>'definition'=c.population
+   AND mv.aggregation_method=CASE c.aggregation WHEN 'distinct_person' THEN 'distinct_count' WHEN 'ratio' THEN 'rate' ELSE c.aggregation END;
+ IF (m.unit='currency') IS DISTINCT FROM (p_currency IS NOT NULL) THEN RAISE EXCEPTION 'currency required only for monetary metric'; END IF;
+ SELECT e.id INTO STRICT p_scope FROM public.entity_refs e WHERE e.kind='organization' AND e.organization_id=p_owner;
+ SELECT array_agg(DISTINCT x ORDER BY x) INTO grant_ids FROM unnest(p_grants) x WHERE x IS NOT NULL;
+ IF p_grants IS NULL OR cardinality(p_grants)<1 OR cardinality(p_grants)>100 OR cardinality(p_grants) IS DISTINCT FROM cardinality(grant_ids) THEN RAISE EXCEPTION 'invalid requested union scope'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended(concat_ws('|','union',p_owner,p_metric_version,p_start,p_end,coalesce(p_currency,'-'),p_filters::text,grant_ids::text),0));
+ -- Hold authorization rows through commit; capture is private, not a release decision.
+ PERFORM g.id FROM public.reporting_grants g WHERE g.id=ANY(grant_ids) ORDER BY g.id FOR SHARE;
+ PERFORM r.id FROM public.relationships r WHERE r.id IN (SELECT g.relationship_id FROM public.reporting_grants g WHERE g.id=ANY(grant_ids)) ORDER BY r.id FOR SHARE;
+ PERFORM gm.id FROM public.reporting_grant_metrics gm WHERE gm.grant_id=ANY(grant_ids) AND gm.metric_id=m.metric_id ORDER BY gm.id FOR SHARE;
+ grant_evidence:=becomuna_reporting.union_grant_evidence(p_owner,m.metric_id,grant_ids);
+ IF jsonb_array_length(grant_evidence)<>cardinality(grant_ids) THEN RAISE EXCEPTION 'union includes ineligible grant'; END IF;
+ SELECT greatest(5,max((j->>'min_cell_size')::int)) INTO floor_size FROM jsonb_array_elements(grant_evidence) j;
+ IF p_supersedes IS NOT NULL THEN
+   SELECT * INTO STRICT prior FROM public.metric_observations WHERE id=p_supersedes;
+   IF prior.capture_contract IS DISTINCT FROM 'ws09a-v1' OR prior.capture_owner_id IS DISTINCT FROM p_owner
+      OR prior.scope_id IS DISTINCT FROM p_scope OR prior.metric_version_id IS DISTINCT FROM p_metric_version
+      OR prior.period_start IS DISTINCT FROM p_start OR prior.period_end IS DISTINCT FROM p_end-1
+      OR prior.capture_currency IS DISTINCT FROM p_currency OR prior.capture_filters IS DISTINCT FROM p_filters OR prior.capture_grant_ids IS DISTINCT FROM grant_ids THEN
+     RAISE EXCEPTION 'incompatible correction predecessor';
+   END IF;
+ END IF;
+ WITH allowed AS MATERIALIZED (
+ SELECT (j->>'grant')::uuid AS grant_id,(j->>'owner')::uuid AS owner_id,e.*
+ FROM jsonb_array_elements(grant_evidence) j JOIN public.entity_refs e ON e.id=(j->>'scope')::uuid
+ ), base AS MATERIALIZED (
+ SELECT f, (SELECT jsonb_agg(a.grant_id ORDER BY a.grant_id) FROM allowed a
+ WHERE a.owner_id=f.owner_id AND ((a.kind='organization' AND a.organization_id=f.owner_id) OR (a.kind='operation' AND a.operation_id=f.operation_id) OR (a.kind='site' AND a.site_id=f.site_id)
+ OR (a.kind='class' AND a.class_id=f.class_id) OR (a.kind='deployment' AND EXISTS(SELECT 1 FROM public.classes c WHERE c.id=f.class_id AND c.deployment_id=a.deployment_id)))) AS matching_grants
+ FROM becomuna_reporting.current_facts f
+ WHERE f.metric_code=m.metric_code AND f.currency IS NOT DISTINCT FROM p_currency AND f.owner_id IN (SELECT a.owner_id FROM allowed a)
+ AND f.business_at>= (p_start::timestamp AT TIME ZONE 'UTC') AND f.business_at < (p_end::timestamp AT TIME ZONE 'UTC') AND f.recorded_at<=observed_at
+ ), classified AS MATERIALIZED (
+ SELECT (b.f).*, b.matching_grants, CASE WHEN p_filters='{}' THEN '{}'::jsonb ELSE becomuna_reporting.capture_dimension_evidence(b.f,p_filters) END AS dimension_evidence FROM base b WHERE matching_grants IS NOT NULL
+ ), selected AS MATERIALIZED (SELECT * FROM classified WHERE dimension_evidence IS NOT NULL)
+ SELECT jsonb_agg(to_jsonb(selected) ORDER BY owner_id,source_table,source_id),count(*),
+   CASE WHEN count(person_id)=count(*) THEN count(DISTINCT person_id) ELSE count(*) END,
+   CASE m.aggregation WHEN 'distinct_person' THEN count(DISTINCT person_id)::numeric
+     WHEN 'ratio' THEN 100*sum(amount)/NULLIF(sum(denominator),0)
+     WHEN 'sum' THEN sum(amount) WHEN 'count' THEN count(*)::numeric END
+ INTO manifest,n,pop,v FROM selected;
+ IF n=0 THEN v:=NULL; ELSIF v IS NULL THEN RAISE EXCEPTION 'invalid aggregate denominator'; END IF;
+ manifest:=coalesce(manifest,'[]'::jsonb);
+ digest:=encode(sha256(convert_to((jsonb_build_object('version',p_metric_version,'owner',p_owner,'scope',p_scope,'start',p_start,'endExclusive',p_end,'currency',p_currency,'facts',manifest,'filters',p_filters,'grants',grant_evidence))::text,'UTF8')),'hex');
+ key:=encode(sha256(convert_to(jsonb_build_array(digest,p_supersedes)::text,'UTF8')),'hex');
+ SELECT id INTO result_id FROM public.metric_observations WHERE capture_key=key;
+ IF FOUND THEN RETURN result_id; END IF;
+ SELECT o.* INTO head FROM public.metric_observations o WHERE o.capture_contract='ws09a-v1'
+   AND o.capture_owner_id=p_owner AND o.scope_id=p_scope AND o.metric_version_id=p_metric_version
+   AND o.period_start=p_start AND o.period_end=p_end-1 AND o.capture_currency IS NOT DISTINCT FROM p_currency AND o.capture_filters=p_filters AND o.capture_grant_ids=grant_ids
+   AND NOT EXISTS(SELECT 1 FROM public.metric_observations child WHERE child.supersedes_id=o.id);
+ IF FOUND AND p_supersedes IS NULL THEN
+   IF head.input_digest=digest THEN RETURN head.id; END IF;
+   RAISE EXCEPTION 'changed inputs require explicit correction predecessor';
+ END IF;
+ IF p_supersedes IS NOT NULL AND prior.input_digest=digest THEN RETURN prior.id; END IF;
+ IF p_supersedes IS NOT NULL AND EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=p_supersedes) THEN RAISE EXCEPTION 'correction head advanced'; END IF;
+ result_id:=gen_random_uuid();
+ INSERT INTO public.metric_observations(id,metric_version_id,scope_id,value,period_start,period_end,computed_at,source_cutoff_at,population_count,input_digest,capture_contract,capture_owner_id,capture_currency,capture_key,supersedes_id,capture_state,capture_fact_count,capture_filters,capture_grant_ids,capture_grant_evidence,capture_disclosure_floor)
+ VALUES(result_id,p_metric_version,p_scope,v,p_start,p_end-1,observed_at,observed_at,pop,digest,'ws09a-v1',p_owner,p_currency,key,p_supersedes,CASE WHEN n=0 THEN 'unavailable' ELSE 'available' END,n,p_filters,grant_ids,grant_evidence,floor_size);
+ INSERT INTO public.metric_observation_sources(id,observation_id,fact_at,fact_projection,deduplication_key,deduplication_namespace,
+   session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id,organization_id,site_id,operation_id,class_enrollment_id,verified_learning_time_id,assessment_result_id,credit_award_id,official_grade_id,class_session_id,launch_workflow_id,relationship_id,funding_award_id,payment_id,refund_id,campaign_recipient_id,campaign_delivery_id)
+ SELECT gen_random_uuid(),result_id,(j->>'business_at')::timestamptz,j-'person_id',
+  CASE WHEN m.aggregation='distinct_person' THEN j->>'person_id' ELSE j->>'source_id' END,
+  m.metric_code||':v1',
+  CASE WHEN j->>'source_table'='session_attendance' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_outcomes' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='survey_responses' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='funding_disbursements' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='organizations' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='sites' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='operations' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_enrollments' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='verified_learning_time' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='assessment_results' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='credit_awards' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='official_academic_grades' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='class_sessions' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='launch_workflows' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='relationships' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='funding_awards' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='payments' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='refunds' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='campaign_recipients' THEN (j->>'source_id')::uuid END,
+  CASE WHEN j->>'source_table'='campaign_deliveries' THEN (j->>'source_id')::uuid END
+ FROM jsonb_array_elements(manifest) j;
+ RETURN result_id;
+END
+$capture$;
+
+CREATE FUNCTION becomuna_reporting.union_capture_disclosure_status(p_capture uuid,p_grantee uuid) RETURNS text LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,public SET TimeZone='UTC' AS $$
+DECLARE o public.metric_observations%ROWTYPE; m uuid; live jsonb; floor_size int;
+BEGIN
+ SELECT * INTO o FROM public.metric_observations WHERE id=p_capture AND capture_owner_id=p_grantee AND capture_contract='ws09a-v1' AND cardinality(capture_grant_ids)>0;
+ IF NOT FOUND THEN RETURN 'ineligible'; END IF;
+ SELECT metric_id INTO m FROM public.metric_versions WHERE id=o.metric_version_id;
+ live:=becomuna_reporting.union_grant_evidence(p_grantee,m,o.capture_grant_ids);
+ IF live IS DISTINCT FROM o.capture_grant_evidence THEN RETURN 'ineligible'; END IF;
+ IF EXISTS(SELECT 1 FROM public.metric_observations c WHERE c.supersedes_id=o.id) THEN RETURN 'superseded'; END IF;
+ IF o.capture_state='unavailable' THEN RETURN 'unavailable'; END IF;
+ SELECT greatest(o.capture_disclosure_floor,5,max((j->>'min_cell_size')::int)) INTO floor_size FROM jsonb_array_elements(live) j;
+ IF o.population_count<floor_size THEN RETURN 'suppressed'; END IF;
+ RETURN 'independent_review_required';
+END $$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Source: ws09a-quality-candidate.sql (a08f465dc695e972362a0757c300eb125b5641aa)
+-- Unallocated owner-only quality candidate. Apply after union capture.
+-- Expected scopes are captured grant scopes, not an inferred institutional census.
+-- Attestations are evidence-backed owner assertions, not verified actor authority or public certification.
+CREATE FUNCTION becomuna_reporting.expected_capture_scopes(p_capture uuid) RETURNS TABLE(scope_id uuid,owner_id uuid,fact_count bigint) LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+ WITH obs AS MATERIALIZED (SELECT * FROM public.metric_observations WHERE id=p_capture AND capture_contract='ws09a-v1'),
+ expected AS (SELECT o.scope_id,o.capture_owner_id AS owner_id FROM obs o WHERE cardinality(o.capture_grant_ids)=0
+ UNION SELECT (j->>'scope')::uuid,(j->>'owner')::uuid FROM obs o CROSS JOIN LATERAL jsonb_array_elements(o.capture_grant_evidence) j)
+ SELECT e.scope_id,e.owner_id,(SELECT count(*) FROM public.metric_observation_sources s CROSS JOIN obs o WHERE s.observation_id=o.id AND
+ (cardinality(o.capture_grant_ids)=0 OR EXISTS(SELECT 1 FROM jsonb_array_elements(o.capture_grant_evidence) j WHERE (j->>'scope')::uuid=e.scope_id AND (j->>'owner')::uuid=e.owner_id AND (s.fact_projection->'matching_grants')?(j->>'grant'))))
+ FROM expected e
+$$;
+
+CREATE TABLE becomuna_reporting.coverage_attestations (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ observation_id uuid NOT NULL REFERENCES public.metric_observations(id),
+ scope_id uuid NOT NULL REFERENCES public.entity_refs(id),
+ owner_id uuid NOT NULL REFERENCES public.organizations(id),
+ state text NOT NULL CHECK(state IN ('partial','complete')),
+ covered_through timestamptz NOT NULL,
+ evidence_version_id uuid NOT NULL REFERENCES public.document_versions(id),
+ evidence_digest text NOT NULL,
+ preparer_id uuid NOT NULL REFERENCES public.persons(id),
+ reviewer_id uuid NOT NULL REFERENCES public.persons(id),
+ attested_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(preparer_id<>reviewer_id),
+ UNIQUE(observation_id,scope_id)
+);
+
+CREATE FUNCTION becomuna_reporting.check_coverage_attestation() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE o public.metric_observations%ROWTYPE; expected_owner uuid; doc_digest text;
+BEGIN
+ IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'immutable coverage attestation' USING ERRCODE='23514'; END IF;
+ SELECT * INTO STRICT o FROM public.metric_observations WHERE id=NEW.observation_id AND capture_contract='ws09a-v1';
+ IF EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=o.id) THEN RAISE EXCEPTION 'superseded observation' USING ERRCODE='23514'; END IF;
+ SELECT e.owner_id INTO expected_owner FROM becomuna_reporting.expected_capture_scopes(o.id) e WHERE e.scope_id=NEW.scope_id;
+ IF NOT FOUND OR expected_owner IS DISTINCT FROM NEW.owner_id THEN RAISE EXCEPTION 'coverage scope not in captured population' USING ERRCODE='23514'; END IF;
+ SELECT v.digest INTO doc_digest FROM public.document_versions v JOIN public.documents d ON d.id=v.document_id JOIN public.assets a ON a.id=v.asset_id
+ WHERE v.id=NEW.evidence_version_id AND d.owner_id=NEW.owner_id AND a.owner_id=NEW.owner_id AND v.digest=a.digest AND length(v.digest)>0;
+ IF NOT FOUND OR doc_digest IS DISTINCT FROM NEW.evidence_digest THEN RAISE EXCEPTION 'coverage evidence ownership or digest mismatch' USING ERRCODE='23514'; END IF;
+ IF NEW.covered_through>o.source_cutoff_at OR NEW.covered_through< (o.period_start::timestamp AT TIME ZONE 'UTC') OR
+ (NEW.state='complete' AND NEW.covered_through<((o.period_end+1)::timestamp AT TIME ZONE 'UTC')) THEN RAISE EXCEPTION 'coverage watermark incompatible with captured period' USING ERRCODE='23514'; END IF;
+ NEW.attested_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+
+CREATE TRIGGER ws09a_coverage_guard BEFORE INSERT OR UPDATE OR DELETE ON becomuna_reporting.coverage_attestations FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.check_coverage_attestation();
+
+CREATE FUNCTION becomuna_reporting.capture_quality(p_capture uuid,p_max_age interval) RETURNS TABLE(expected_scopes bigint,contributing_scopes bigint,attested_scopes bigint,complete_scopes bigint,missing_scopes bigint,coverage_state text,freshness_state text,oldest_coverage_watermark timestamptz,latest_fact_recorded_at timestamptz,value_state text,candidate_value numeric) LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE o public.metric_observations%ROWTYPE; agg text; is_superseded boolean; closed_period boolean;
+BEGIN
+ IF p_max_age IS NULL OR p_max_age<=interval '0' THEN RAISE EXCEPTION 'positive freshness interval required'; END IF;
+ SELECT * INTO STRICT o FROM public.metric_observations WHERE id=p_capture AND capture_contract='ws09a-v1';
+ SELECT aggregation_method INTO agg FROM public.metric_versions WHERE id=o.metric_version_id;
+ SELECT EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=o.id) INTO is_superseded;
+ closed_period:=o.source_cutoff_at>=((o.period_end+1)::timestamp AT TIME ZONE 'UTC');
+ RETURN QUERY WITH coverage AS (
+ SELECT count(*) AS expected,count(*) FILTER(WHERE e.fact_count>0) AS contributing,count(a.id) AS attested,count(*) FILTER(WHERE a.state='complete') AS complete,min(a.covered_through) AS watermark
+ FROM becomuna_reporting.expected_capture_scopes(o.id) e LEFT JOIN becomuna_reporting.coverage_attestations a ON a.observation_id=o.id AND a.scope_id=e.scope_id AND a.owner_id=e.owner_id
+ ), fact AS (SELECT max((s.fact_projection->>'recorded_at')::timestamptz) AS latest FROM public.metric_observation_sources s WHERE s.observation_id=o.id)
+ SELECT c.expected,c.contributing,c.attested,c.complete,c.expected-c.attested,
+ CASE WHEN is_superseded THEN 'superseded' WHEN c.expected=0 THEN 'unknown' WHEN c.complete=c.expected AND closed_period THEN 'attested_complete' WHEN c.attested>0 THEN 'partial' ELSE 'unverified' END,
+ CASE WHEN statement_timestamp()-o.source_cutoff_at>p_max_age THEN 'stale' ELSE 'recent_capture' END,
+ c.watermark,f.latest,
+ CASE WHEN is_superseded THEN 'superseded' WHEN o.capture_fact_count>0 THEN 'observed' WHEN c.expected>0 AND c.complete=c.expected AND closed_period AND agg IN ('count','distinct_count','sum') THEN 'attested_zero_candidate' ELSE 'unavailable' END,
+ CASE WHEN is_superseded THEN NULL::numeric WHEN o.capture_fact_count>0 THEN o.value WHEN c.expected>0 AND c.complete=c.expected AND closed_period AND agg IN ('count','distinct_count','sum') THEN 0::numeric ELSE NULL::numeric END
+ FROM coverage c CROSS JOIN fact f;
+END $$;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Append-only coverage revisions and fail-closed grant checks.
+ALTER TABLE becomuna_reporting.coverage_attestations ADD COLUMN supersedes_id uuid UNIQUE REFERENCES becomuna_reporting.coverage_attestations(id), ADD CHECK(supersedes_id IS DISTINCT FROM id);
+
+CREATE UNIQUE INDEX ws09a_coverage_one_root ON becomuna_reporting.coverage_attestations(observation_id,scope_id) WHERE supersedes_id IS NULL;
+
+ALTER TABLE becomuna_reporting.coverage_attestations DROP CONSTRAINT coverage_attestations_observation_id_scope_id_key;
+
+CREATE OR REPLACE FUNCTION becomuna_reporting.check_coverage_attestation() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE o public.metric_observations%ROWTYPE; expected_owner uuid; doc_digest text; prior becomuna_reporting.coverage_attestations%ROWTYPE;
+BEGIN
+ IF TG_OP<>'INSERT' THEN RAISE EXCEPTION 'immutable coverage attestation' USING ERRCODE='23514'; END IF;
+ SELECT * INTO STRICT o FROM public.metric_observations WHERE id=NEW.observation_id AND capture_contract='ws09a-v1';
+ IF EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=o.id) THEN RAISE EXCEPTION 'superseded observation' USING ERRCODE='23514'; END IF;
+ SELECT e.owner_id INTO expected_owner FROM becomuna_reporting.expected_capture_scopes(o.id) e WHERE e.scope_id=NEW.scope_id;
+ IF NOT FOUND OR expected_owner IS DISTINCT FROM NEW.owner_id THEN RAISE EXCEPTION 'coverage scope not in captured population' USING ERRCODE='23514'; END IF;
+ SELECT v.digest INTO doc_digest FROM public.document_versions v JOIN public.documents d ON d.id=v.document_id JOIN public.assets a ON a.id=v.asset_id
+ WHERE v.id=NEW.evidence_version_id AND d.owner_id=NEW.owner_id AND a.owner_id=NEW.owner_id AND v.digest=a.digest AND length(v.digest)>0;
+ IF NOT FOUND OR doc_digest IS DISTINCT FROM NEW.evidence_digest THEN RAISE EXCEPTION 'coverage evidence ownership or digest mismatch' USING ERRCODE='23514'; END IF;
+ IF NEW.covered_through>o.source_cutoff_at OR NEW.covered_through< (o.period_start::timestamp AT TIME ZONE 'UTC') OR
+ (NEW.state='complete' AND NEW.covered_through<((o.period_end+1)::timestamp AT TIME ZONE 'UTC')) THEN RAISE EXCEPTION 'coverage watermark incompatible with captured period' USING ERRCODE='23514'; END IF;
+ IF NEW.supersedes_id IS NOT NULL THEN
+ SELECT * INTO STRICT prior FROM becomuna_reporting.coverage_attestations WHERE id=NEW.supersedes_id;
+ IF prior.observation_id IS DISTINCT FROM NEW.observation_id OR prior.scope_id IS DISTINCT FROM NEW.scope_id OR prior.owner_id IS DISTINCT FROM NEW.owner_id THEN RAISE EXCEPTION 'incompatible coverage predecessor' USING ERRCODE='23514'; END IF;
+ END IF;
+ NEW.attested_at:=clock_timestamp();
+ RETURN NEW;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_reporting.capture_quality(p_capture uuid,p_max_age interval) RETURNS TABLE(expected_scopes bigint,contributing_scopes bigint,attested_scopes bigint,complete_scopes bigint,missing_scopes bigint,coverage_state text,freshness_state text,oldest_coverage_watermark timestamptz,latest_fact_recorded_at timestamptz,value_state text,candidate_value numeric) LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE o public.metric_observations%ROWTYPE; agg text; is_superseded boolean; closed_period boolean; authorization_current boolean:=true;
+BEGIN
+ IF p_max_age IS NULL OR p_max_age<=interval '0' THEN RAISE EXCEPTION 'positive freshness interval required'; END IF;
+ SELECT * INTO STRICT o FROM public.metric_observations WHERE id=p_capture AND capture_contract='ws09a-v1';
+ SELECT aggregation_method INTO agg FROM public.metric_versions WHERE id=o.metric_version_id;
+ SELECT EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=o.id) INTO is_superseded;
+ IF cardinality(o.capture_grant_ids)>0 THEN authorization_current:=becomuna_reporting.union_capture_disclosure_status(o.id,o.capture_owner_id)<>'ineligible'; END IF;
+ closed_period:=o.source_cutoff_at>=((o.period_end+1)::timestamp AT TIME ZONE 'UTC');
+ RETURN QUERY WITH coverage AS (
+ SELECT count(*) AS expected,count(*) FILTER(WHERE e.fact_count>0) AS contributing,count(a.id) AS attested,count(*) FILTER(WHERE a.state='complete') AS complete,min(a.covered_through) AS watermark
+ FROM becomuna_reporting.expected_capture_scopes(o.id) e LEFT JOIN becomuna_reporting.coverage_attestations a ON a.observation_id=o.id AND a.scope_id=e.scope_id AND a.owner_id=e.owner_id AND NOT EXISTS(SELECT 1 FROM becomuna_reporting.coverage_attestations child WHERE child.supersedes_id=a.id)
+ ), fact AS (SELECT max((s.fact_projection->>'recorded_at')::timestamptz) AS latest FROM public.metric_observation_sources s WHERE s.observation_id=o.id)
+ SELECT c.expected,c.contributing,c.attested,c.complete,c.expected-c.attested,
+ CASE WHEN NOT authorization_current THEN 'ineligible' WHEN is_superseded THEN 'superseded' WHEN c.expected=0 THEN 'unknown' WHEN c.complete=c.expected AND closed_period THEN 'attested_complete' WHEN c.attested>0 THEN 'partial' ELSE 'unverified' END,
+ CASE WHEN statement_timestamp()-o.source_cutoff_at>p_max_age THEN 'stale' ELSE 'recent_capture' END,
+ c.watermark,f.latest,
+ CASE WHEN NOT authorization_current THEN 'ineligible' WHEN is_superseded THEN 'superseded' WHEN o.capture_fact_count>0 THEN 'observed' WHEN c.expected>0 AND c.complete=c.expected AND closed_period AND agg IN ('count','distinct_count','sum') THEN 'attested_zero_candidate' ELSE 'unavailable' END,
+ CASE WHEN NOT authorization_current OR is_superseded THEN NULL::numeric WHEN o.capture_fact_count>0 THEN o.value WHEN c.expected>0 AND c.complete=c.expected AND closed_period AND agg IN ('count','distinct_count','sum') THEN 0::numeric ELSE NULL::numeric END
+ FROM coverage c CROSS JOIN fact f;
+END $$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Source: ws09a-governance-candidate.sql (dc10f1988bd45e1fbe095d23095f603db772ae28)
+-- Unallocated owner-only governance candidate; no publication or runtime grants.
+-- Permission codes intentionally not assigned to existing roles pending policy approval.
+SELECT becomuna_auth.ensure_permission(p) FROM unnest(ARRAY['reporting_prepare','reporting_review','reporting_read_status','reporting_revoke']) p;
+
+CREATE TABLE becomuna_reporting.report_review_requests (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+ observation_id uuid NOT NULL UNIQUE REFERENCES public.metric_observations(id),
+ organization_id uuid NOT NULL REFERENCES public.organizations(id),
+ prepared_by uuid NOT NULL REFERENCES public.persons(id),
+ prepared_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ input_digest text NOT NULL,
+ quality_snapshot jsonb NOT NULL,
+ coverage_digest text NOT NULL
+);
+
+CREATE TABLE becomuna_reporting.report_review_decisions (
+ request_id uuid PRIMARY KEY REFERENCES becomuna_reporting.report_review_requests(id),
+ reviewed_by uuid NOT NULL REFERENCES public.persons(id),
+ decision text NOT NULL CHECK(decision IN ('approved','rejected')),
+ reviewed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE TABLE becomuna_reporting.report_review_revocations (
+ request_id uuid PRIMARY KEY REFERENCES becomuna_reporting.report_review_requests(id),
+ revoked_by uuid NOT NULL REFERENCES public.persons(id),
+ revoked_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE FUNCTION becomuna_reporting.immutable_review_record() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN RAISE EXCEPTION 'immutable reporting review record' USING ERRCODE='23514'; END $$;
+
+CREATE TRIGGER ws09a_immutable_review BEFORE UPDATE OR DELETE ON becomuna_reporting.report_review_requests FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.immutable_review_record();
+
+CREATE TRIGGER ws09a_immutable_review BEFORE UPDATE OR DELETE ON becomuna_reporting.report_review_decisions FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.immutable_review_record();
+
+CREATE TRIGGER ws09a_immutable_review BEFORE UPDATE OR DELETE ON becomuna_reporting.report_review_revocations FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.immutable_review_record();
+
+CREATE FUNCTION becomuna_reporting.require_reporting_actor(p_session uuid,p_digest text,p_org uuid,p_permission text) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE a uuid;
+BEGIN
+ a:=becomuna_auth.require_command_actor(p_session,p_digest);
+ IF p_permission NOT IN ('reporting_prepare','reporting_review','reporting_read_status','reporting_revoke') OR NOT becomuna_auth.actor_has_organization_permission(p_org,p_permission) THEN RAISE EXCEPTION 'reporting command not authorized' USING ERRCODE='42501'; END IF;
+ RETURN a;
+END $$;
+
+CREATE FUNCTION becomuna_reporting.review_coverage_digest(p_observation uuid) RETURNS text LANGUAGE sql STABLE SECURITY INVOKER SET search_path=pg_catalog,public SET TimeZone='UTC' AS $$
+ SELECT encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.scope_id),'[]'::jsonb)::text,'UTF8')),'hex')
+ FROM becomuna_reporting.coverage_attestations a WHERE a.observation_id=p_observation AND NOT EXISTS(SELECT 1 FROM becomuna_reporting.coverage_attestations c WHERE c.supersedes_id=a.id)
+$$;
+
+CREATE FUNCTION becomuna_reporting.prepare_review(p_session uuid,p_digest text,p_org uuid,p_observation uuid) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE a uuid; o public.metric_observations%ROWTYPE; r becomuna_reporting.report_review_requests%ROWTYPE; q jsonb; d text; result uuid;
+BEGIN
+ a:=becomuna_reporting.require_reporting_actor(p_session,p_digest,p_org,'reporting_prepare');
+ PERFORM pg_advisory_xact_lock(hashtextextended('report-review:'||p_observation::text,0));
+ SELECT * INTO o FROM public.metric_observations WHERE id=p_observation AND capture_owner_id=p_org AND capture_contract='ws09a-v1';
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=o.id) OR (cardinality(o.capture_grant_ids)>0 AND becomuna_reporting.union_capture_disclosure_status(o.id,p_org)='ineligible') THEN RAISE EXCEPTION 'reporting observation not eligible' USING ERRCODE='42501'; END IF;
+ SELECT to_jsonb(x)-'candidate_value' INTO q FROM becomuna_reporting.capture_quality(o.id,interval '1 day') x;
+ d:=becomuna_reporting.review_coverage_digest(o.id);
+ SELECT * INTO r FROM becomuna_reporting.report_review_requests WHERE observation_id=o.id;
+ IF FOUND THEN
+ IF r.prepared_by=a AND r.coverage_digest=d AND r.input_digest=o.input_digest AND NOT EXISTS(SELECT 1 FROM becomuna_reporting.report_review_revocations WHERE request_id=r.id) THEN RETURN r.id; END IF;
+ RAISE EXCEPTION 'review already exists or inputs changed' USING ERRCODE='23514';
+ END IF;
+ INSERT INTO becomuna_reporting.report_review_requests(observation_id,organization_id,prepared_by,input_digest,quality_snapshot,coverage_digest) VALUES(o.id,p_org,a,o.input_digest,q,d) RETURNING id INTO result;
+ RETURN result;
+END $$;
+
+CREATE FUNCTION becomuna_reporting.decide_review(p_session uuid,p_digest text,p_org uuid,p_request uuid,p_decision text) RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE a uuid; r becomuna_reporting.report_review_requests%ROWTYPE; o public.metric_observations%ROWTYPE;
+BEGIN
+ a:=becomuna_reporting.require_reporting_actor(p_session,p_digest,p_org,'reporting_review');
+ SELECT * INTO r FROM becomuna_reporting.report_review_requests WHERE id=p_request AND organization_id=p_org;
+ IF NOT FOUND OR r.prepared_by=a THEN RAISE EXCEPTION 'independent reporting reviewer required' USING ERRCODE='42501'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('report-review:'||r.observation_id::text,0));
+ SELECT * INTO STRICT o FROM public.metric_observations WHERE id=r.observation_id;
+ IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected') THEN RAISE EXCEPTION 'invalid review decision' USING ERRCODE='23514'; END IF;
+ IF EXISTS(SELECT 1 FROM becomuna_reporting.report_review_revocations WHERE request_id=r.id) OR EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=o.id) OR r.coverage_digest IS DISTINCT FROM becomuna_reporting.review_coverage_digest(o.id) OR (cardinality(o.capture_grant_ids)>0 AND becomuna_reporting.union_capture_disclosure_status(o.id,p_org)='ineligible') THEN RAISE EXCEPTION 'report review inputs no longer current' USING ERRCODE='42501'; END IF;
+ INSERT INTO becomuna_reporting.report_review_decisions(request_id,reviewed_by,decision) VALUES(r.id,a,p_decision);
+END $$;
+
+CREATE FUNCTION becomuna_reporting.revoke_review(p_session uuid,p_digest text,p_org uuid,p_request uuid) RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE a uuid; r becomuna_reporting.report_review_requests%ROWTYPE;
+BEGIN
+ a:=becomuna_reporting.require_reporting_actor(p_session,p_digest,p_org,'reporting_revoke');
+ SELECT * INTO r FROM becomuna_reporting.report_review_requests WHERE id=p_request AND organization_id=p_org;
+ IF NOT FOUND THEN RAISE EXCEPTION 'report review unavailable' USING ERRCODE='42501'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('report-review:'||r.observation_id::text,0));
+ INSERT INTO becomuna_reporting.report_review_revocations(request_id,revoked_by) VALUES(r.id,a) ON CONFLICT(request_id) DO NOTHING;
+END $$;
+
+CREATE FUNCTION becomuna_reporting.review_status(p_session uuid,p_digest text,p_org uuid,p_request uuid) RETURNS text LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE r becomuna_reporting.report_review_requests%ROWTYPE; o public.metric_observations%ROWTYPE; d text; q record; disclosure text;
+BEGIN
+ PERFORM becomuna_reporting.require_reporting_actor(p_session,p_digest,p_org,'reporting_read_status');
+ SELECT * INTO r FROM becomuna_reporting.report_review_requests WHERE id=p_request AND organization_id=p_org;
+ IF NOT FOUND THEN RETURN 'ineligible'; END IF;
+ SELECT * INTO STRICT o FROM public.metric_observations WHERE id=r.observation_id;
+ IF EXISTS(SELECT 1 FROM becomuna_reporting.report_review_revocations WHERE request_id=r.id) THEN RETURN 'revoked'; END IF;
+ IF EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=o.id) OR r.coverage_digest IS DISTINCT FROM becomuna_reporting.review_coverage_digest(o.id) THEN RETURN 'superseded'; END IF;
+ IF cardinality(o.capture_grant_ids)>0 THEN
+ disclosure:=becomuna_reporting.union_capture_disclosure_status(o.id,p_org);
+ IF disclosure IN ('ineligible','superseded') THEN RETURN 'ineligible'; END IF;
+ END IF;
+ SELECT decision INTO d FROM becomuna_reporting.report_review_decisions WHERE request_id=r.id;
+ IF NOT FOUND THEN RETURN 'awaiting_review'; END IF;
+ IF d='rejected' THEN RETURN 'rejected'; END IF;
+ SELECT * INTO q FROM becomuna_reporting.capture_quality(o.id,interval '1 day');
+ IF q.freshness_state='stale' THEN RETURN 'stale'; END IF;
+ IF disclosure='suppressed' THEN RETURN 'suppressed'; END IF;
+ IF q.coverage_state<>'attested_complete' OR q.value_state='unavailable' THEN RETURN 'coverage_required'; END IF;
+ RETURN 'approved_internal_only';
+END $$;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+-- Source: ws09a-actor-capture-candidate.sql (5d2581f675642d593cd4873df02a3d5c9d29c6e1)
+-- Unallocated owner-only candidate; explicit scoped permission and active self sessions.
+-- Apply after governance candidate. No default roles or runtime grants.
+SELECT becomuna_auth.ensure_permission(p) FROM unnest(ARRAY['reporting_capture','reporting_coverage_prepare','reporting_coverage_review']) p;
+
+CREATE TABLE becomuna_reporting.capture_actor_receipts (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), observation_id uuid NOT NULL REFERENCES public.metric_observations(id),
+ actor_id uuid NOT NULL REFERENCES public.persons(id), session_id uuid NOT NULL REFERENCES public.auth_sessions(id),
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(), UNIQUE(observation_id,actor_id,session_id)
+);
+
+CREATE TABLE becomuna_reporting.coverage_proposals (
+ id uuid PRIMARY KEY DEFAULT gen_random_uuid(), observation_id uuid NOT NULL REFERENCES public.metric_observations(id),
+ scope_id uuid NOT NULL REFERENCES public.entity_refs(id), owner_id uuid NOT NULL REFERENCES public.organizations(id),
+ state text NOT NULL CHECK(state IN ('partial','complete')), covered_through timestamptz NOT NULL,
+ evidence_version_id uuid NOT NULL REFERENCES public.document_versions(id), evidence_digest text NOT NULL,
+ preparer_id uuid NOT NULL REFERENCES public.persons(id), preparer_session_id uuid NOT NULL REFERENCES public.auth_sessions(id),
+ supersedes_id uuid REFERENCES becomuna_reporting.coverage_attestations(id), proposed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+
+CREATE TABLE becomuna_reporting.coverage_proposal_decisions (
+ proposal_id uuid PRIMARY KEY REFERENCES becomuna_reporting.coverage_proposals(id),
+ reviewer_id uuid NOT NULL REFERENCES public.persons(id), reviewer_session_id uuid NOT NULL REFERENCES public.auth_sessions(id),
+ decision text NOT NULL CHECK(decision IN ('approved','rejected')), attestation_id uuid UNIQUE REFERENCES becomuna_reporting.coverage_attestations(id),
+ decided_at timestamptz NOT NULL DEFAULT clock_timestamp(), CHECK((decision='approved')=(attestation_id IS NOT NULL))
+);
+
+CREATE TRIGGER ws09a_immutable_actor_record BEFORE UPDATE OR DELETE ON becomuna_reporting.capture_actor_receipts FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.immutable_review_record();
+
+CREATE TRIGGER ws09a_immutable_actor_record BEFORE UPDATE OR DELETE ON becomuna_reporting.coverage_proposals FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.immutable_review_record();
+
+CREATE TRIGGER ws09a_immutable_actor_record BEFORE UPDATE OR DELETE ON becomuna_reporting.coverage_proposal_decisions FOR EACH ROW EXECUTE FUNCTION becomuna_reporting.immutable_review_record();
+
+CREATE FUNCTION becomuna_reporting.require_capture_actor(p_session uuid,p_digest text,p_org uuid,p_permission text) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE a uuid;
+BEGIN
+ a:=becomuna_auth.require_command_actor(p_session,p_digest);
+ IF p_permission NOT IN ('reporting_capture','reporting_coverage_prepare','reporting_coverage_review') OR NOT becomuna_auth.actor_has_organization_permission(p_org,p_permission) THEN RAISE EXCEPTION 'capture or coverage command not authorized' USING ERRCODE='42501'; END IF;
+ RETURN a;
+END $$;
+
+CREATE FUNCTION becomuna_reporting.actor_capture(p_session uuid,p_digest text,p_org uuid,p_scope uuid,p_metric uuid,p_start date,p_end date,p_grants uuid[],p_currency text,p_predecessor uuid,p_filters jsonb) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE a uuid; x uuid;
+BEGIN
+ a:=becomuna_reporting.require_capture_actor(p_session,p_digest,p_org,'reporting_capture');
+ IF p_grants IS NULL THEN RAISE EXCEPTION 'explicit grant set required' USING ERRCODE='23514'; END IF;
+ IF cardinality(p_grants)=0 THEN
+ x:=becomuna_reporting.capture_metric_filtered(p_org,p_scope,p_metric,p_start,p_end,p_currency,p_predecessor,p_filters);
+ ELSE
+ IF p_scope IS NOT NULL THEN RAISE EXCEPTION 'union scope is derived from grantee' USING ERRCODE='23514'; END IF;
+ x:=becomuna_reporting.capture_granted_union(p_org,p_metric,p_start,p_end,p_grants,p_currency,p_predecessor,p_filters);
+ END IF;
+ INSERT INTO becomuna_reporting.capture_actor_receipts(observation_id,actor_id,session_id) VALUES(x,a,p_session) ON CONFLICT DO NOTHING;
+ RETURN x;
+END $$;
+
+CREATE FUNCTION becomuna_reporting.validate_coverage_proposal(p_observation uuid,p_scope uuid,p_org uuid,p_state text,p_watermark timestamptz,p_evidence uuid,p_digest text,p_predecessor uuid) RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE o public.metric_observations%ROWTYPE; current_id uuid;
+BEGIN
+ SELECT * INTO o FROM public.metric_observations WHERE id=p_observation AND capture_contract='ws09a-v1';
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM public.metric_observations WHERE supersedes_id=o.id) OR NOT EXISTS(SELECT 1 FROM becomuna_reporting.expected_capture_scopes(o.id) e WHERE e.scope_id=p_scope AND e.owner_id=p_org) OR (cardinality(o.capture_grant_ids)>0 AND becomuna_reporting.union_capture_disclosure_status(o.id,o.capture_owner_id)='ineligible') THEN RAISE EXCEPTION 'coverage population not authorized' USING ERRCODE='42501'; END IF;
+ IF p_state IS NULL OR p_state NOT IN ('partial','complete') OR p_watermark IS NULL OR p_watermark>o.source_cutoff_at OR p_watermark<(o.period_start::timestamp AT TIME ZONE 'UTC') OR (p_state='complete' AND p_watermark<((o.period_end+1)::timestamp AT TIME ZONE 'UTC')) THEN RAISE EXCEPTION 'invalid coverage watermark' USING ERRCODE='23514'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.document_versions v JOIN public.documents d ON d.id=v.document_id JOIN public.assets a ON a.id=v.asset_id WHERE v.id=p_evidence AND d.owner_id=p_org AND a.owner_id=p_org AND v.digest=a.digest AND v.digest=p_digest AND length(v.digest)>0) THEN RAISE EXCEPTION 'invalid coverage evidence' USING ERRCODE='23514'; END IF;
+ SELECT a.id INTO current_id FROM becomuna_reporting.coverage_attestations a WHERE a.observation_id=o.id AND a.scope_id=p_scope AND NOT EXISTS(SELECT 1 FROM becomuna_reporting.coverage_attestations c WHERE c.supersedes_id=a.id);
+ IF current_id IS DISTINCT FROM p_predecessor THEN RAISE EXCEPTION 'coverage predecessor not current' USING ERRCODE='23514'; END IF;
+END $$;
+
+CREATE FUNCTION becomuna_reporting.propose_coverage(p_session uuid,p_digest text,p_org uuid,p_observation uuid,p_scope uuid,p_state text,p_watermark timestamptz,p_evidence uuid,p_evidence_digest text,p_predecessor uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE a uuid; x uuid;
+BEGIN
+ a:=becomuna_reporting.require_capture_actor(p_session,p_digest,p_org,'reporting_coverage_prepare');
+ PERFORM pg_advisory_xact_lock(hashtextextended('coverage:'||p_observation::text||':'||p_scope::text,0));
+ PERFORM becomuna_reporting.validate_coverage_proposal(p_observation,p_scope,p_org,p_state,p_watermark,p_evidence,p_evidence_digest,p_predecessor);
+ INSERT INTO becomuna_reporting.coverage_proposals(observation_id,scope_id,owner_id,state,covered_through,evidence_version_id,evidence_digest,preparer_id,preparer_session_id,supersedes_id)
+ VALUES(p_observation,p_scope,p_org,p_state,p_watermark,p_evidence,p_evidence_digest,a,p_session,p_predecessor) RETURNING id INTO x;
+ RETURN x;
+END $$;
+
+CREATE FUNCTION becomuna_reporting.decide_coverage(p_session uuid,p_digest text,p_org uuid,p_proposal uuid,p_decision text) RETURNS uuid LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
+DECLARE a uuid; p becomuna_reporting.coverage_proposals%ROWTYPE; x uuid;
+BEGIN
+ a:=becomuna_reporting.require_capture_actor(p_session,p_digest,p_org,'reporting_coverage_review');
+ SELECT * INTO p FROM becomuna_reporting.coverage_proposals WHERE id=p_proposal AND owner_id=p_org;
+ IF NOT FOUND OR p.preparer_id=a THEN RAISE EXCEPTION 'independent coverage reviewer required' USING ERRCODE='42501'; END IF;
+ IF p_decision IS NULL OR p_decision NOT IN ('approved','rejected') THEN RAISE EXCEPTION 'invalid coverage decision' USING ERRCODE='23514'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('coverage:'||p.observation_id::text||':'||p.scope_id::text,0));
+ IF EXISTS(SELECT 1 FROM becomuna_reporting.coverage_proposal_decisions WHERE proposal_id=p.id) THEN RAISE EXCEPTION 'coverage proposal already decided' USING ERRCODE='23505'; END IF;
+ IF p_decision='approved' THEN
+ PERFORM becomuna_reporting.validate_coverage_proposal(p.observation_id,p.scope_id,p.owner_id,p.state,p.covered_through,p.evidence_version_id,p.evidence_digest,p.supersedes_id);
+ INSERT INTO becomuna_reporting.coverage_attestations(observation_id,scope_id,owner_id,state,covered_through,evidence_version_id,evidence_digest,preparer_id,reviewer_id,supersedes_id)
+ VALUES(p.observation_id,p.scope_id,p.owner_id,p.state,p.covered_through,p.evidence_version_id,p.evidence_digest,p.preparer_id,a,p.supersedes_id) RETURNING id INTO x;
+ END IF;
+ INSERT INTO becomuna_reporting.coverage_proposal_decisions(proposal_id,reviewer_id,reviewer_session_id,decision,attestation_id) VALUES(p.id,a,p_session,p_decision,x);
+ RETURN x;
+END $$;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
+
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM PUBLIC, becomuna_app;
+DO $runtime_acl$
+BEGIN
+  IF to_regrole('becomuna_api_runtime') IS NOT NULL THEN
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA becomuna_reporting FROM becomuna_api_runtime;
+  END IF;
+END $runtime_acl$;
 
 COMMIT;

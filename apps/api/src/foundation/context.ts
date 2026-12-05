@@ -435,3 +435,29 @@ export function requireCommandAttribution(principal: Principal): void {
     );
   }
 }
+
+/** Organization-level commands cannot broaden an explicitly selected
+ * operation or site. Automatically projected single-operation workspaces
+ * are not explicit selections.
+ */
+export function requireOrganizationLevelSelection(
+  principal: Principal,
+  organizationId: string,
+): void {
+  requireWorkspaceSelection(principal);
+  if (
+    principal.workspace.state !== 'resolved' ||
+    principal.workspace.organizationId !== organizationId ||
+    !principal.workspace.organizationWide
+  ) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  const selection = activeSelection();
+  if (selection.operationId || selection.siteId) {
+    throw new ApiError(
+      403,
+      'context_required',
+      'Choose an organization-wide workspace for this action.',
+    );
+  }
+}

@@ -25,6 +25,7 @@ from compile_schema import MODEL_PATH, SQL_PATH, compile_sql  # noqa: E402
 
 TYPE_SQL = {
     "uuid": "uuid",
+    "uuid[]": "uuid[]",
     "timestamptz": "timestamp with time zone",
     "text": "text",
     "jsonb": "jsonb",
@@ -79,7 +80,62 @@ PROTECTED = {
     "session_activity_responses",
     "verified_learning_time",
 }
+PRIVATE_EVIDENCE = {
+    "asset_derivatives",
+    "institution_lifecycle_events",
+    "enrollment_lifecycle_events",
+    "relationship_lifecycle_events",
+    "tag_assignment_events",
+    "instruction_location_evidence",
+}
 EXPECTED_TRIGGERS = {
+    ("metric_definitions", "ws09a_freeze_metric_identity"),
+    ("metric_observation_sources", "ws09a_no_pin_conversion"),
+    ("metric_observation_sources", "ws09a_protect_source_pin"),
+    ("metric_observation_sources", "ws09a_seal_pins"),
+    ("metric_observations", "ws09a_check_predecessor"),
+    ("metric_observations", "ws09a_complete_capture"),
+    ("metric_observations", "ws09a_no_capture_conversion"),
+    ("metric_observations", "ws09a_protect_observation"),
+    ("metric_versions", "ws09a_freeze_metric_version"),
+    ("asset_derivatives", "asset_derivatives_guard"),
+    ("institution_lifecycle_events", "institution_lifecycle_immutable"),
+    ("organizations", "organizations_capture_lifecycle"),
+    ("operations", "operations_capture_lifecycle"),
+    ("sites", "sites_capture_lifecycle"),
+    ("enrollment_lifecycle_events", "enrollment_lifecycle_immutable"),
+    ("enrollments", "enrollments_capture_lifecycle"),
+    ("class_enrollments", "class_enrollments_capture_lifecycle"),
+    ("relationships", "relationships_capture_lifecycle"),
+    ("entity_tags", "entity_tags_capture_assignment"),
+    ("relationship_lifecycle_events", "relationship_lifecycle_immutable"),
+    ("tag_assignment_events", "tag_assignment_events_immutable"),
+    ("physical_presence", "physical_presence_capture_location"),
+    ("session_device_connections", "session_device_capture_location"),
+    ("session_delivery_runs", "session_run_capture_facilitator_location"),
+    ("instruction_location_evidence", "instruction_location_immutable"),
+    ("completion_policy_versions", "completion_policy_published_immutable"),
+    ("class_outcome_evidence", "class_outcome_evidence_lineage"),
+    ("credential_outcome_evidence", "credential_outcome_evidence_lineage"),
+    ("credential_time_pins", "credential_time_pins_lineage"),
+    ("funding_claims", "funding_claims_cap"),
+    ("funding_awards", "funding_awards_cap"),
+    ("funding_disbursements", "funding_disbursements_cap"),
+    ("funding_allocations", "funding_allocations_claim_floor"),
+    ("payments", "payments_settled_immutable"),
+    ("refunds", "refunds_settled_immutable"),
+    ("payment_provider_events", "payment_provider_events_lineage"),
+    ("payment_line_allocations", "payment_line_allocations_immutable"),
+    ("domain_events", "campaign_event_evidence_immutable"),
+    ("consents", "consent_decision_lineage"),
+    ("consent_scopes", "consent_scope_immutable"),
+    ("consents", "consent_decision_no_delete"),
+    ("audit_events", "audit_event_immutable"),
+    ("guardian_authorities", "guardian_authority_history"),
+    ("individual_access_grants", "individual_grant_lineage"),
+    ("individual_data_disclosures", "individual_disclosure_lineage"),
+    ("individual_data_disclosures", "individual_disclosure_immutable"),
+    ("purchase_order_lines", "purchase_deployment_pin"),
     ("activity_assets", "file_private_activity_asset"),
     ("asset_rights_grants", "file_private_rights_grant"),
     ("assets", "file_private_key_guard"),
@@ -160,6 +216,7 @@ def signature(text: str) -> tuple[str, ...]:
 
     text = re.sub(r"'(?:''|[^'])*'", hold, text)
     text = re.sub(r"[(),]", " ", text)
+    text = re.sub(r"\s*(<>|!=|<=|>=|->>|->|=|<|>)\s*", r" \1 ", text)
     text = re.sub(r"\s+", " ", text).strip()
     tokens = []
     for token in text.split():
@@ -393,6 +450,20 @@ WHERE extname = 'btree_gist';
     if forced_off:
         raise SystemExit(f"learner tables without forced row-level security: {forced_off}")
 
+    enabled = {name for name, (rls, _force) in tables.items() if rls in {"t", "true"}}
+    if enabled != PROTECTED | PRIVATE_EVIDENCE:
+        raise SystemExit(f"unexpected row-level security coverage: {sorted(enabled)}")
+    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE))
+    exposed = run(
+        "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
+        f"AND relname IN ({private_names}) AND "
+        "(has_table_privilege('becomuna_app',oid,'SELECT,INSERT,UPDATE,DELETE') "
+        "OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='becomuna_api_runtime' AND has_table_privilege(r.oid,pg_class.oid,'SELECT,INSERT,UPDATE,DELETE')) "
+        "OR EXISTS (SELECT 1 FROM aclexplode(coalesce(relacl,acldefault('r',relowner))) a WHERE a.grantee=0 AND a.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')))", database
+    )
+    if exposed:
+        raise SystemExit(f"private operational evidence exposed: {exposed}")
+
     for name, table in expected_tables.items():
         got = columns[name]
         if [item[0] for item in got] != [column["name"] for column in table["columns"]]:
@@ -463,7 +534,8 @@ WHERE extname = 'btree_gist';
         for constraint in table.get("structured_constraints") or []:
             if constraint["kind"] == "partial_unique":
                 cols = " ".join(constraint["columns"])
-                expected_partials.append(signature(f"on {name} {cols} where {constraint['predicate']}"))
+                nulls = " nulls not distinct" if constraint.get("nulls_not_distinct") else ""
+                expected_partials.append(signature(f"on {name} {cols}{nulls} where {constraint['predicate']}"))
     # Forward 0031 owns an expression-based unique index, rather than a
     # model column-list constraint. Require its full key and predicate;
     # do not exempt arbitrary partial indexes from catalog verification.
@@ -482,8 +554,22 @@ WHERE extname = 'btree_gist';
         for candidate in table.get("index_candidates") or []:
             if candidate != pk:
                 expected_plain.append(signature(f"on {name} {candidate}"))
+    # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
+    expected_search_indexes = {
+        "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",
+        "CREATE INDEX shared_search_operation_name_idx ON public.operations USING gin (to_tsvector('simple'::regconfig, name))",
+        "CREATE INDEX shared_search_person_name_idx ON public.persons USING gin (to_tsvector('simple'::regconfig, ((((given_name || ' '::text) || family_name) || ' '::text) || COALESCE(preferred_name, ''::text))))",
+        "CREATE INDEX shared_search_program_title_idx ON public.programs USING gin (to_tsvector('simple'::regconfig, title))",
+        "CREATE INDEX shared_search_site_name_idx ON public.sites USING gin (to_tsvector('simple'::regconfig, name))",
+        "CREATE INDEX shared_search_tag_label_idx ON public.tags USING gin (to_tsvector('simple'::regconfig, label))",
+    }
+    got_search_indexes = {definition for definition in plain_indexes if " USING gin " in definition}
+    if got_search_indexes != expected_search_indexes:
+        raise SystemExit(f"search index mismatch: {got_search_indexes}")
     got_plain = []
     for definition in plain_indexes:
+        if definition in expected_search_indexes:
+            continue
         match = re.search(r"on\s+(?:public\.)?\"?([a-z0-9_]+)\"?\s+using btree\s+\(([^)]+)\)", definition, re.I)
         if not match:
             raise SystemExit(f"unparsed index: {definition}")
