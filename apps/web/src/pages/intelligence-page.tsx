@@ -2,11 +2,12 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
-  Field,
-  Input,
+  FilterBar,
   PageFrame,
   PageHeader,
   QueryState,
+  RecordFacts,
+  ReportChart,
   StatCard,
   WorkspaceNotice,
   WorkspacePanel,
@@ -16,7 +17,10 @@ import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { collectLearningClasses } from '../lib/learner-data.js';
-import { currentAttendance, representedRecords } from '../lib/learner-records.js';
+import {
+  currentAttendance,
+  representedRecords,
+} from '../lib/learner-records.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
@@ -27,6 +31,10 @@ import {
   type ReportDefinition,
   type LiveReader,
 } from '../lib/reporting-catalog.js';
+import {
+  classProgressContexts,
+  progressMeasureValues,
+} from '../lib/reporting-measures.js';
 import { useSession } from '../lib/session.js';
 
 type Row = {
@@ -77,6 +85,7 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
   const { session, operationId } = useSession();
   const { domain } = useParams();
   const [search, setSearch] = useState('');
+  const [availability, setAvailability] = useState<'all' | 'connected'>('all');
   if (!session) return null;
   const reports = relevantReports(session);
   const selectedDomain = reportingDomains.find((item) => item.key === domain);
@@ -93,6 +102,7 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
   const filtered = reports.filter(
     (report) =>
       (!domain || report.domain === domain) &&
+      (!catalog || availability === 'all' || Boolean(report.reader)) &&
       (report.title + ' ' + report.description)
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
@@ -154,14 +164,33 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
       ) : (
         <>
           {catalog ? (
-            <Field label="Find a report">
-              <Input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search report titles and descriptions"
-              />
-            </Field>
+            <FilterBar
+              label="Report catalog"
+              query={search}
+              onQueryChange={setSearch}
+              searchLabel="Find a report"
+              searchPlaceholder="Search report titles and descriptions"
+              filters={
+                <div className="action-row" role="group" aria-label="Report availability">
+                  <Button
+                    type="button"
+                    variant={availability === 'all' ? 'secondary' : 'outline'}
+                    aria-pressed={availability === 'all'}
+                    onClick={() => setAvailability('all')}
+                  >
+                    All definitions
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={availability === 'connected' ? 'secondary' : 'outline'}
+                    aria-pressed={availability === 'connected'}
+                    onClick={() => setAvailability('connected')}
+                  >
+                    Connected reports
+                  </Button>
+                </div>
+              }
+            />
           ) : null}
           {!catalog && !domain ? (
             <>
@@ -339,7 +368,9 @@ function SourceReport({
               .map((row) => ({
                 id: row.id,
                 title: 'Official transcript',
-                state: row.supersedesId ? 'Corrected issuance' : 'Initial issuance',
+                state: row.supersedesId
+                  ? 'Corrected issuance'
+                  : 'Initial issuance',
                 detail: timestamp(row.issuedAt),
                 href: isPersonalContext(session)
                   ? '/learning/records'
@@ -527,7 +558,13 @@ function SourceReport({
   );
 }
 
-function ClassProgress({ classId }: { classId: string }) {
+function ClassProgress({
+  classId,
+  classTitle,
+}: {
+  classId: string;
+  classTitle: string;
+}) {
   const { context } = useApiContext();
   const { scopeKey, headers } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -545,6 +582,10 @@ function ClassProgress({ classId }: { classId: string }) {
     }),
   );
   const data = progress.loading || progress.error ? undefined : progress.data;
+  const values = data ? progressMeasureValues(data.value) : undefined;
+  const measures = data
+    ? classProgressContexts(classTitle, data.readAt)
+    : undefined;
   return (
     <WorkspacePanel title="Class learning progress">
       <QueryState
@@ -556,7 +597,7 @@ function ClassProgress({ classId }: { classId: string }) {
         }
         onRetry={() => void progress.refetch()}
       >
-        {data ? (
+        {data && values && measures ? (
           <>
             <p>
               Current Class enrollment progress. Read at{' '}
@@ -565,20 +606,53 @@ function ClassProgress({ classId }: { classId: string }) {
             <div className="dashboard-grid">
               <StatCard
                 label="Completed activities"
-                value={`${data.value.completedActivityCount} / ${data.value.activityCount}`}
+                value={values.activities}
+                measureContext={measures.activities}
                 hint="Server-computed curriculum activity counts"
               />
               <StatCard
                 label="Verified learning minutes"
-                value={data.value.verifiedLearningMinutes}
+                value={values.minutes}
+                measureContext={measures.minutes}
                 hint="Verified learning time, not active study time"
               />
               <StatCard
                 label="Active study seconds"
-                value={data.value.activeStudySeconds}
+                value={values.seconds}
+                measureContext={measures.seconds}
                 hint="Server-computed study activity time"
               />
             </div>
+            {values.partition && values.partition.total > 0 ? (
+              <ReportChart
+                spec={{
+                  kind: 'distribution',
+                  title: 'Curriculum activity completion',
+                  description: 'Current completed and not-completed activities.',
+                  valueLabel: 'Activities',
+                  format: 'count',
+                  population: 'Current authorized enrollment',
+                  total: values.partition.total,
+                  points: values.partition.points,
+                }}
+                measureContext={measures.activities}
+              />
+            ) : (
+              <WorkspaceNotice tone="info">
+                {values.partition
+                  ? 'No curriculum activities in this projection.'
+                  : 'Activity counts do not reconcile; chart unavailable.'}
+              </WorkspaceNotice>
+            )}
+            <RecordFacts
+              columns={2}
+              items={[
+                { label: 'Time basis', value: measures.activities.timeBasis },
+                { label: 'Population', value: measures.activities.population },
+                { label: 'Verification', value: measures.activities.verification },
+                { label: 'Missing values', value: measures.activities.missingValues },
+              ]}
+            />
             <Link to={`/learning/classes/${classId}`}>Open Class evidence</Link>
           </>
         ) : null}
@@ -639,7 +713,9 @@ function ClassReport({
                   {item.title}
                 </Link>
                 <span>{item.state}</span>
-                {item.id === selected?.id ? <small>Selected Class</small> : null}
+                {item.id === selected?.id ? (
+                  <small>Selected Class</small>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -652,7 +728,11 @@ function ClassReport({
       </WorkspacePanel>
       {selected ? (
         reader === 'progress' ? (
-          <ClassProgress key={selected.id} classId={selected.id} />
+          <ClassProgress
+            key={selected.id}
+            classId={selected.id}
+            classTitle={selected.title}
+          />
         ) : (
           <SourceReport
             key={`${reader}:${selected.id}`}
