@@ -84,9 +84,15 @@ export function MyLearningPage() {
                 <Link to={`/learning/classes/${item.id}`}>Open Class</Link>
               </Button>
               <div className="action-row">
-                <Link to={`/learning/classes/${item.id}?view=assignments`}>Assignments</Link>
-                <Link to={`/learning/classes/${item.id}?view=grades`}>Released grades</Link>
-                <Link to={`/learning/classes/${item.id}?view=schedule`}>Schedule</Link>
+                <Link to={`/learning/classes/${item.id}?view=assignments`}>
+                  Assignments
+                </Link>
+                <Link to={`/learning/classes/${item.id}?view=grades`}>
+                  Released grades
+                </Link>
+                <Link to={`/learning/classes/${item.id}?view=schedule`}>
+                  Schedule
+                </Link>
               </div>
             </article>
           ))}

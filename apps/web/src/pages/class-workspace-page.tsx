@@ -12,7 +12,12 @@ import {
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { apiHeaders, createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import {
@@ -763,7 +768,8 @@ function AssignmentsPanel({ classId }: { classId: string }) {
       return {
         assignments: unwrap(assignments).items,
         submissions: unwrap(submissions).items.filter(
-          (item) => item.learnerPersonId === session?.context.representedPersonId,
+          (item) =>
+            item.learnerPersonId === session?.context.representedPersonId,
         ),
       };
     },
@@ -1020,7 +1026,10 @@ export function GradesPanel({ classId }: { classId: string }) {
             headers,
             signal,
             params: {
-              path: { learnerId: session?.context.representedPersonId || '', classId },
+              path: {
+                learnerId: session?.context.representedPersonId || '',
+                classId,
+              },
               query: { limit: 100 },
             },
           },
@@ -1409,7 +1418,10 @@ export function ClassWorkspacePage() {
         {tabs.length ? (
           <ContentTabs
             tabs={tabs}
-            selected={tabs.find((item) => item.id === searchParams.get('view'))?.id ?? 'overview'}
+            selected={
+              tabs.find((item) => item.id === searchParams.get('view'))?.id ??
+              'overview'
+            }
             onChange={setTab}
             label="Class workspace views"
           />

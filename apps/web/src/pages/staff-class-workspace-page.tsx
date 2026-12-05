@@ -531,7 +531,9 @@ export function StaffClassWorkspacePage() {
               {schedule.data?.items.map((item) => (
                 <li key={item.id}>
                   <span className="status-label">{item.state}</span>
-                  <Link to={`/sessions/${item.id}`}><strong>{item.title || 'Class session'}</strong></Link>
+                  <Link to={`/sessions/${item.id}`}>
+                    <strong>{item.title || 'Class session'}</strong>
+                  </Link>
                   <span>{dateTime(item.startsAt)}</span>
                   <small>
                     Planned end {dateTime(item.endsAt)} · {item.deliveryMode}
@@ -706,7 +708,10 @@ export function StaffClassWorkspacePage() {
       />
       <ContentTabs
         tabs={tabs}
-        selected={tabs.find((item) => item.id === searchParams.get('view'))?.id ?? 'overview'}
+        selected={
+          tabs.find((item) => item.id === searchParams.get('view'))?.id ??
+          'overview'
+        }
         onChange={setTab}
         label="Teaching and facilitation views"
       />
