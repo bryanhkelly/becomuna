@@ -130,3 +130,70 @@ GRANT EXECUTE ON FUNCTION
  becomuna_auth.list_my_internal_threads(uuid,text,integer,uuid),
  becomuna_auth.list_internal_thread_messages(uuid,text,uuid,integer,uuid),
  becomuna_auth.mark_internal_message_read(uuid,text,uuid,uuid) TO becomuna_app;
+
+-- Route generic writes through the owning domain's restricted command. The
+-- conversation type and scope are read from persistence, never client input.
+CREATE FUNCTION becomuna_auth.post_internal_thread_message(
+ p_session uuid,p_digest text,p_thread uuid,p_message uuid,p_event uuid,p_body text,p_reply uuid DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE t communication_threads%ROWTYPE; scoped_class uuid; prior communication_messages%ROWTYPE;
+ result_id uuid;
+BEGIN
+ PERFORM becomuna_auth.internal_thread_access(p_session,p_digest,p_thread);
+ SELECT * INTO t FROM communication_threads WHERE id=p_thread;
+ -- Match the owning domain's lock order. Group commands serialize on the
+ -- group; private and Class discussion commands serialize on their thread.
+ IF t.thread_kind='study_group' THEN
+  PERFORM 1 FROM study_groups WHERE id=t.study_group_id FOR UPDATE;
+ END IF;
+ SELECT * INTO t FROM communication_threads WHERE id=p_thread FOR UPDATE;
+ PERFORM becomuna_auth.internal_thread_access(p_session,p_digest,p_thread);
+ SELECT er.class_id INTO scoped_class FROM entity_refs er WHERE er.id=t.scope_id;
+ SELECT * INTO prior FROM communication_messages m WHERE m.id=p_message;
+ IF prior.id IS NOT NULL AND (prior.thread_id<>p_thread OR prior.reply_to_id IS DISTINCT FROM p_reply)
+ THEN RAISE EXCEPTION 'message reply replay mismatch' USING ERRCODE='unique_violation'; END IF;
+ IF prior.id IS NULL AND p_reply IS NOT NULL AND NOT EXISTS(
+  SELECT 1 FROM communication_messages m WHERE m.id=p_reply AND m.thread_id=p_thread AND m.hidden_at IS NULL
+ )
+ THEN RAISE EXCEPTION 'reply target unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ CASE t.thread_kind
+ WHEN 'private' THEN
+  result_id:=becomuna_auth.reply_private_class_thread(p_session,p_digest,scoped_class,t.id,p_message,p_event,p_body);
+ WHEN 'class_discussion','lesson_discussion' THEN
+  result_id:=becomuna_auth.post_class_discussion(p_session,p_digest,scoped_class,t.id,p_message,p_event,p_body);
+ WHEN 'study_group' THEN
+  result_id:=becomuna_auth.create_study_group_post(p_session,p_digest,scoped_class,t.study_group_id,p_message,p_event,p_body);
+ ELSE
+  RAISE EXCEPTION 'conversation unavailable' USING ERRCODE='insufficient_privilege';
+ END CASE;
+ IF prior.id IS NULL AND p_reply IS NOT NULL THEN
+  UPDATE communication_messages SET reply_to_id=p_reply WHERE id=result_id AND thread_id=p_thread;
+ END IF;
+ RETURN result_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.hide_internal_thread_message(
+ p_session uuid,p_digest text,p_thread uuid,p_message uuid,p_event uuid,p_reason text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE t communication_threads%ROWTYPE; scoped_class uuid;
+BEGIN
+ IF NOT becomuna_auth.internal_thread_access(p_session,p_digest,p_thread)
+ THEN RAISE EXCEPTION 'moderation unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ SELECT * INTO t FROM communication_threads WHERE id=p_thread;
+ SELECT er.class_id INTO scoped_class FROM entity_refs er WHERE er.id=t.scope_id;
+ CASE t.thread_kind
+ WHEN 'class_discussion','lesson_discussion' THEN
+  RETURN becomuna_auth.hide_class_discussion_message(p_session,p_digest,scoped_class,p_thread,p_message,p_event,p_reason);
+ WHEN 'study_group' THEN
+  RETURN becomuna_auth.hide_study_group_post(p_session,p_digest,scoped_class,t.study_group_id,p_message,p_event,p_reason);
+ ELSE
+  RAISE EXCEPTION 'moderation unavailable' USING ERRCODE='insufficient_privilege';
+ END CASE;
+END $$;
+
+REVOKE ALL ON FUNCTION
+ becomuna_auth.post_internal_thread_message(uuid,text,uuid,uuid,uuid,text,uuid),
+ becomuna_auth.hide_internal_thread_message(uuid,text,uuid,uuid,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION
+ becomuna_auth.post_internal_thread_message(uuid,text,uuid,uuid,uuid,text,uuid),
+ becomuna_auth.hide_internal_thread_message(uuid,text,uuid,uuid,uuid,text) TO becomuna_app;
