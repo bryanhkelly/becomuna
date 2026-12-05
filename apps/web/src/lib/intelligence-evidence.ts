@@ -86,7 +86,12 @@ export function invoiceBalances(
   function decimal(value: bigint): string {
     const magnitude = value < 0n ? -value : value;
     const fraction = (magnitude % 1000000n).toString().padStart(6, '0');
-    return (value < 0n ? '-' : '') + (magnitude / 1000000n).toString() + '.' + fraction;
+    return (
+      (value < 0n ? '-' : '') +
+      (magnitude / 1000000n).toString() +
+      '.' +
+      fraction
+    );
   }
   const groups = new Map<
     string,
