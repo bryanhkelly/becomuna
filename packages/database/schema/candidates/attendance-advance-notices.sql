@@ -67,7 +67,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
  IF p_from IS NULL OR p_to IS NULL OR p_to<p_from OR p_to-p_from>30
  THEN RAISE EXCEPTION 'select a date range of at most 31 days' USING ERRCODE='check_violation'; END IF;
- IF NOT (p_subject=becomuna_auth.actor() OR EXISTS(
+ IF p_subject IS NULL OR NOT (p_subject=becomuna_auth.actor() OR EXISTS(
   SELECT 1 FROM guardian_authorities ga WHERE ga.guardian_id=becomuna_auth.actor()
    AND ga.dependent_id=p_subject AND ga.revoked_at IS NULL AND ga.valid_from<=now()
    AND (ga.valid_to IS NULL OR ga.valid_to>now()) AND ga.scope @> '{"attendance":true}'::jsonb
@@ -93,7 +93,7 @@ BEGIN
    AND ga.scope @> '{"attendance":true}'::jsonb
  )) THEN RAISE EXCEPTION 'absence notice not authorized' USING ERRCODE='insufficient_privilege'; END IF;
  PERFORM pg_advisory_xact_lock(hashtextextended('absence-notice-id:'||p_notice::text,0));
- PERFORM pg_advisory_xact_lock(hashtextextended('absence-notice-day:'||p_enrollment::text||':'||p_date::text,0));
+ PERFORM pg_advisory_xact_lock(hashtextextended('attendance-day:'||p_enrollment::text||':'||p_date::text,0));
  SELECT * INTO prior FROM attendance_absence_notices WHERE id=p_notice;
  IF FOUND THEN
   IF prior.reported_by<>v_actor OR prior.enrollment_id<>p_enrollment OR prior.attendance_date<>p_date OR prior.reason<>btrim(p_reason)
