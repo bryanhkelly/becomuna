@@ -45,6 +45,19 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const [runId, setRunId] = useState<string>();
   const [promptTitle, setPromptTitle] = useState('');
   const [promptBody, setPromptBody] = useState('');
+  const [promptKind, setPromptKind] = useState<'reflection' | 'poll'>(
+    'reflection',
+  );
+  const [pollOptions, setPollOptions] = useState('');
+  const options = pollOptions
+    .split('\n')
+    .map((option) => option.trim())
+    .filter(Boolean);
+  const pollValid =
+    options.length >= 2 &&
+    options.length <= 8 &&
+    new Set(options).size === options.length &&
+    options.every((option) => option.length <= 200);
   const [pairingToken, setPairingToken] = useState<string>();
   const [pairingRunId, setPairingRunId] = useState<string>();
   const [pairingExpiry, setPairingExpiry] = useState<number>();
@@ -256,7 +269,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       !running ||
       pending ||
       !promptTitle.trim() ||
-      !promptBody.trim()
+      !promptBody.trim() ||
+      (promptKind === 'poll' && !pollValid)
     )
       return;
     setPending('release');
@@ -270,13 +284,18 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             releaseId: requestId(),
             eventId: requestId(),
             requestId: requestId(),
-            prompt: { title: promptTitle.trim(), body: promptBody.trim() },
+            prompt: {
+              title: promptTitle.trim(),
+              body: promptBody.trim(),
+              ...(promptKind === 'poll' ? { kind: 'poll', options } : {}),
+            },
           },
         }),
       );
       await classroom.refetch();
       setPromptTitle('');
       setPromptBody('');
+      setPollOptions('');
       setNotice(`Activity release ${result.releaseId} was accepted.`);
     } catch (cause) {
       setError(messageOf(cause, 'The activity could not be released.'));
@@ -452,6 +471,20 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             >
               <div className="form-stack">
                 <label>
+                  Activity type
+                  <select
+                    value={promptKind}
+                    onChange={(event) =>
+                      setPromptKind(
+                        event.target.value === 'poll' ? 'poll' : 'reflection',
+                      )
+                    }
+                  >
+                    <option value="reflection">Written response</option>
+                    <option value="poll">Single-choice poll</option>
+                  </select>
+                </label>
+                <label>
                   Prompt title
                   <input
                     value={promptTitle}
@@ -465,6 +498,16 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     onChange={(event) => setPromptBody(event.target.value)}
                   />
                 </label>
+                {promptKind === 'poll' && (
+                  <label>
+                    Options (2–8 unique choices, one per line)
+                    <textarea
+                      value={pollOptions}
+                      onChange={(event) => setPollOptions(event.target.value)}
+                      rows={5}
+                    />
+                  </label>
+                )}
                 <div>
                   <Button
                     type="button"
@@ -474,7 +517,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                       !running ||
                       Boolean(pending) ||
                       !promptTitle.trim() ||
-                      !promptBody.trim()
+                      !promptBody.trim() ||
+                      (promptKind === 'poll' && !pollValid)
                     }
                   >
                     Release activity
@@ -504,6 +548,20 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                           {activity.responseCount ?? 0} learners responded ·{' '}
                           {activity.closedAt ? 'Closed' : 'Open'}
                         </p>
+                        {activity.pollResults.length > 0 && (
+                          <ul className="workspace-list">
+                            {activity.pollResults.map((result) => (
+                              <li key={result.option}>
+                                <span>{result.option}: {result.count}</span>
+                                <meter
+                                  min={0}
+                                  max={Math.max(1, activity.responseCount ?? 0)}
+                                  value={result.count}
+                                />
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                         {!activity.closedAt && (
                           <Button
                             type="button"
@@ -545,6 +603,16 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     <li key={participant.id}>
                       <strong>{`${participant.givenName} ${participant.familyName}`}</strong>
                       <small>Participant {participant.id}</small>
+                      {state && (
+                        <small>
+                          {state.connections.some(
+                            (connection) =>
+                              connection.participantId === participant.id,
+                          )
+                            ? 'Device connection recorded'
+                            : 'No open device connection recorded'}
+                        </small>
+                      )}
                       <Link
                         to={`/sessions/${occurrenceId}/support/${participant.personId}`}
                       >

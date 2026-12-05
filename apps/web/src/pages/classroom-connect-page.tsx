@@ -101,15 +101,32 @@ function LearnerActivity({
             void submit();
           }}
         >
-          <label>
-            Your response
-            <textarea
-              maxLength={4000}
-              value={answer}
-              readOnly={Boolean(attempt) || !enabled}
-              onChange={(event) => setAnswer(event.target.value)}
-            />
-          </label>
+          {activity.options.length > 0 ? (
+            <fieldset disabled={Boolean(attempt) || !enabled}>
+              <legend>Choose one response</legend>
+              {activity.options.map((option) => (
+                <label key={option}>
+                  <input
+                    type="radio"
+                    name={activity.id}
+                    checked={answer === option}
+                    onChange={() => setAnswer(option)}
+                  />
+                  {option}
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <label>
+              Your response
+              <textarea
+                maxLength={4000}
+                value={answer}
+                readOnly={Boolean(attempt) || !enabled}
+                onChange={(event) => setAnswer(event.target.value)}
+              />
+            </label>
+          )}
           <div>
             <Button
               type="submit"

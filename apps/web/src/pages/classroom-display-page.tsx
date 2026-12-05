@@ -81,6 +81,13 @@ export function ClassroomDisplayPage() {
               >
                 {activity.body}
               </p>
+              {activity.options.length > 0 && (
+                <ol style={{ fontSize: 'clamp(1.25rem, 3vw, 2.5rem)' }}>
+                  {activity.options.map((option) => (
+                    <li key={option}>{option}</li>
+                  ))}
+                </ol>
+              )}
             </>
           ) : (
             <h2>Ready for the next activity</h2>
