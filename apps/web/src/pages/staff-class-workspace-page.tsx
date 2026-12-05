@@ -10,7 +10,7 @@ import {
   WorkspacePanel,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -344,7 +344,15 @@ export function StaffClassWorkspacePage() {
   const { context } = useApiContext();
   const { session, headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  const [tab, setTab] = useState('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  function setTab(view: string) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (view === 'overview') next.delete('view');
+      else next.set('view', view);
+      return next;
+    });
+  }
   const roles = session?.workspace.roles || [];
   const canTeach = roles.some((role) =>
     /teacher|instructor|educator/i.test(role),
@@ -523,7 +531,7 @@ export function StaffClassWorkspacePage() {
               {schedule.data?.items.map((item) => (
                 <li key={item.id}>
                   <span className="status-label">{item.state}</span>
-                  <strong>{item.title || 'Class session'}</strong>
+                  <Link to={`/sessions/${item.id}`}><strong>{item.title || 'Class session'}</strong></Link>
                   <span>{dateTime(item.startsAt)}</span>
                   <small>
                     Planned end {dateTime(item.endsAt)} · {item.deliveryMode}
@@ -698,7 +706,7 @@ export function StaffClassWorkspacePage() {
       />
       <ContentTabs
         tabs={tabs}
-        selected={tab}
+        selected={tabs.find((item) => item.id === searchParams.get('view'))?.id ?? 'overview'}
         onChange={setTab}
         label="Teaching and facilitation views"
       />

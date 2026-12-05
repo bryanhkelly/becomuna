@@ -12,7 +12,7 @@ import {
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { apiHeaders, createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import {
@@ -763,7 +763,7 @@ function AssignmentsPanel({ classId }: { classId: string }) {
       return {
         assignments: unwrap(assignments).items,
         submissions: unwrap(submissions).items.filter(
-          (item) => item.learnerPersonId === session?.actor.personId,
+          (item) => item.learnerPersonId === session?.context.representedPersonId,
         ),
       };
     },
@@ -1006,7 +1006,7 @@ function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
   );
 }
 
-function GradesPanel({ classId }: { classId: string }) {
+export function GradesPanel({ classId }: { classId: string }) {
   const { context } = useApiContext();
   const { session, headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -1020,7 +1020,7 @@ function GradesPanel({ classId }: { classId: string }) {
             headers,
             signal,
             params: {
-              path: { learnerId: session?.actor.personId || '', classId },
+              path: { learnerId: session?.context.representedPersonId || '', classId },
               query: { limit: 100 },
             },
           },
@@ -1237,7 +1237,15 @@ export function ClassWorkspacePage() {
   const { context } = useApiContext();
   const { session, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  const [tab, setTab] = useState('overview');
+  const [searchParams, setSearchParams] = useSearchParams();
+  function setTab(view: string) {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (view === 'overview') next.delete('view');
+      else next.set('view', view);
+      return next;
+    });
+  }
   const workspace = useSdkQuery(
     `${scopeKey}:class:${classId}`,
     async (signal) => {
@@ -1247,7 +1255,7 @@ export function ClassWorkspacePage() {
         loadClassWorkspace(
           { api: context, client },
           classId,
-          session.actor.personId,
+          session.context.representedPersonId,
           signal,
         ),
         loadRegistration({ api: context, client }, classId, signal),
@@ -1401,7 +1409,7 @@ export function ClassWorkspacePage() {
         {tabs.length ? (
           <ContentTabs
             tabs={tabs}
-            selected={tab}
+            selected={tabs.find((item) => item.id === searchParams.get('view'))?.id ?? 'overview'}
             onChange={setTab}
             label="Class workspace views"
           />
