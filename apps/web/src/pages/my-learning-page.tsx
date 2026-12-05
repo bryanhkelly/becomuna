@@ -6,6 +6,7 @@ import {
   QueryState,
   WorkspaceNotice,
   WorkspacePanel,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -77,8 +78,8 @@ export function MyLearningPage() {
           {learning.data?.items.map((item) => (
             <article className="class-card" key={item.id}>
               <div className="card-actions">
-                <span className="status-pill">{item.state}</span>
-                <span className="status-pill">{item.deliveryMode}</span>
+                <StatusBadge>{item.state}</StatusBadge>
+                <StatusBadge>{item.deliveryMode}</StatusBadge>
               </div>
               <h2>{item.title}</h2>
               <p>

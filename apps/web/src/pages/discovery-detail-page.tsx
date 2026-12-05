@@ -6,6 +6,7 @@ import {
   QueryState,
   RecordFacts,
   WorkspaceNotice,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -78,8 +79,8 @@ export function DiscoveryDetailPage() {
               {detail.data.classes.map((item) => (
                 <article className="discovery-card" key={item.id}>
                   <div className="card-actions">
-                    <span className="status-pill">{item.state}</span>
-                    <span className="status-pill">{item.deliveryMode}</span>
+                    <StatusBadge>{item.state}</StatusBadge>
+                    <StatusBadge>{item.deliveryMode}</StatusBadge>
                   </div>
                   <h2>{item.title}</h2>
                   <p>

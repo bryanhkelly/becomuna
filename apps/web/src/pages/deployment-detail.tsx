@@ -7,6 +7,7 @@ import {
   RecordHeader,
   RecordLayout,
   WorkspacePanel,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { Link, useParams } from 'react-router-dom';
 import { apiHeaders, createApi, unwrap } from '../lib/api';
@@ -51,15 +52,17 @@ export function DeploymentDetailPage() {
               title={record?.name || 'Deployment'}
               subtitle={<code>{deploymentId}</code>}
               status={
-                <span className="status-pill">
+                <StatusBadge>
                   {record?.state || 'Unknown'}
-                </span>
+                </StatusBadge>
               }
               actions={
                 <>
-                  <Link className="button-link" to="/deployments">
+                  <Button asChild variant="outline">
+                    <Link to="/deployments">
                     Directory
                   </Link>
+                  </Button>
                   <Button
                     type="button"
                     variant="secondary"
@@ -95,7 +98,7 @@ export function DeploymentDetailPage() {
                     id: 'state',
                     title: 'State',
                     render: (row) => (
-                      <span className="status-pill">{row.state}</span>
+                      <StatusBadge>{row.state}</StatusBadge>
                     ),
                   },
                   {
@@ -119,12 +122,11 @@ export function DeploymentDetailPage() {
                     title="No Classes deployed"
                     description="Place a native Class when the deployment, curriculum, schedule, and operation are ready."
                     actions={
-                      <Link
-                        className="button-link"
-                        to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
-                      >
+                      <Button asChild variant="outline">
+                    <Link to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}>
                         Place Class
                       </Link>
+                  </Button>
                     }
                   />
                 }

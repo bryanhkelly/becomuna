@@ -7,6 +7,7 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
   type DirectoryColumn,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -160,7 +161,7 @@ export function FamilyPage() {
         id: 'state',
         title: 'State',
         render: (item) => (
-          <span className="status-pill">{authorityState(item)}</span>
+          <StatusBadge>{authorityState(item)}</StatusBadge>
         ),
       },
       {

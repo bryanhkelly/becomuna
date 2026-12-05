@@ -5,6 +5,7 @@ import {
   QueryState,
   WorkspaceNotice,
   WorkspacePanel,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo } from 'react';
@@ -77,7 +78,7 @@ function AttendanceRecords({
         {items.map((item) => (
           <li key={item.id}>
             <strong>{item.attendanceDate}</strong>
-            <span className="status-pill">{item.state}</span>
+            <StatusBadge>{item.state}</StatusBadge>
             {item.supersedesId ? <small>Corrected record</small> : null}
           </li>
         ))}

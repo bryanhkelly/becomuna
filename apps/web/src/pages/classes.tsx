@@ -5,6 +5,7 @@ import {
   QueryState,
   WorkspacePanel,
   WorkspaceShell,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formText, OperationForm } from '../components/operation-form';
@@ -97,7 +98,7 @@ export function ClassesPage() {
                   id: 'state',
                   title: 'State',
                   render: (row) => (
-                    <span className="status-pill">{row.state}</span>
+                    <StatusBadge>{row.state}</StatusBadge>
                   ),
                 },
                 {

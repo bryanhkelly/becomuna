@@ -6,6 +6,7 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
   WorkspaceShell,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
@@ -87,7 +88,7 @@ export function EnrollmentsPage() {
                   id: 'state',
                   title: 'State',
                   render: (row) => (
-                    <span className="status-pill">{row.state}</span>
+                    <StatusBadge>{row.state}</StatusBadge>
                   ),
                 },
                 { id: 'mode', title: 'Mode', render: (row) => row.creditMode },

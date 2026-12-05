@@ -5,6 +5,7 @@ import {
   QueryState,
   WorkspaceNotice,
   WorkspacePanel,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam, iterateCollection } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
@@ -343,7 +344,7 @@ function CareRecords({
           {data.data?.map((record) => (
             <li key={record.recordId}>
               <strong>{careLabel(record.recordType)}</strong>
-              <span className="status-pill">{record.state}</span>
+              <StatusBadge>{record.state}</StatusBadge>
               {audience === 'staff' &&
               record.recordType === 'safeguarding_case' &&
               canReadCare(capabilities, 'safeguarding_case') ? (

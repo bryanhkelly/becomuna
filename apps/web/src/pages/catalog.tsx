@@ -4,6 +4,7 @@ import {
   EmptyState,
   WorkspacePanel,
   WorkspaceShell,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -99,7 +100,7 @@ export function CatalogPage() {
                   id: 'status',
                   title: 'Status',
                   render: (row) => (
-                    <span className="status-pill">{row.status}</span>
+                    <StatusBadge>{row.status}</StatusBadge>
                   ),
                 },
                 {
@@ -161,7 +162,7 @@ export function CatalogPage() {
                   render: (row) => (
                     <>
                       r{row.revision} /{' '}
-                      <span className="status-pill">{row.versionState}</span>
+                      <StatusBadge>{row.versionState}</StatusBadge>
                     </>
                   ),
                 },

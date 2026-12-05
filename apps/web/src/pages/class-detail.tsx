@@ -8,6 +8,7 @@ import {
   RecordLayout,
   WorkspacePanel,
   WorkspaceNotice,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { attachExternalMeetingToEvent, iterateCollection } from '@becomuna/sdk';
 import { useRef } from 'react';
@@ -125,15 +126,17 @@ export function ClassDetailPage() {
                 </>
               }
               status={
-                <span className="status-pill">
+                <StatusBadge>
                   {query.data?.registration.windowState || 'not open'}
-                </span>
+                </StatusBadge>
               }
               actions={
                 <>
-                  <Link className="button-link" to="/classes">
+                  <Button asChild variant="outline">
+                    <Link to="/classes">
                     Back to directory
                   </Link>
+                  </Button>
                   <Button
                     type="button"
                     variant="secondary"
@@ -267,7 +270,7 @@ export function ClassDetailPage() {
                       id: 'state',
                       title: 'State',
                       render: (row) => (
-                        <span className="status-pill">{row.state}</span>
+                        <StatusBadge>{row.state}</StatusBadge>
                       ),
                     },
                     {
@@ -306,7 +309,7 @@ export function ClassDetailPage() {
                       id: 'state',
                       title: 'State',
                       render: (row) => (
-                        <span className="status-pill">{row.state}</span>
+                        <StatusBadge>{row.state}</StatusBadge>
                       ),
                     },
                     {

@@ -9,6 +9,7 @@ import {
   RecordFacts,
   WorkspaceNotice,
   WorkspacePanel,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useEffect, useMemo, useState } from 'react';
@@ -695,7 +696,7 @@ function AssignmentSubmission({
           {own.map((item) => (
             <p key={item.id}>
               Submission <code>{item.id}</code>:{' '}
-              <span className="status-pill">{item.state}</span>
+              <StatusBadge>{item.state}</StatusBadge>
               {item.releasedAt ? `, released ${dateTime(item.releasedAt)}` : ''}
             </p>
           ))}

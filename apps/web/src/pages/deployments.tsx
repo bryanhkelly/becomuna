@@ -5,6 +5,7 @@ import {
   QueryState,
   WorkspacePanel,
   WorkspaceShell,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -111,7 +112,7 @@ function DeploymentWorkspace() {
                   id: 'state',
                   title: 'State',
                   render: (row) => (
-                    <span className="status-pill">{row.state}</span>
+                    <StatusBadge>{row.state}</StatusBadge>
                   ),
                 },
                 {
