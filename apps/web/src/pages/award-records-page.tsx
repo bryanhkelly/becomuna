@@ -185,10 +185,11 @@ function CredentialResults({ issuerId, operationId }: { issuerId: string; operat
       <div className="page-stack">
         {items.map((item) => (
           <WorkspacePanel key={item.id} title={item.title ?? 'Credential record'}
-            description={item.kind === 'digital_badge' ? 'Digital badge' : 'Certificate of completion'}>
+            description={item.kind === 'digital_badge' ? 'Digital badge' : item.source === 'verified_activity_time' ? 'Certificate of participation' : 'Certificate of completion'}>
             <StatusBadge>{item.status.replaceAll('_', ' ')}</StatusBadge>
             <p>{item.issuerName ?? 'Issuer name unavailable'}</p>
-            <p>{item.classTitle ?? 'Class name unavailable'}</p>
+            <p>{item.classTitle ?? 'Learning experience unavailable'}</p>
+            {item.verifiedMinutes ? <p>Verified learning minutes: {item.verifiedMinutes}</p> : null}
             <p>Issued: {dateLabel(item.issuedAt)}</p>
             {item.expiresAt ? <p>Expires: {dateLabel(item.expiresAt)}</p> : null}
             {item.revokedAt ? <p>Revoked: {dateLabel(item.revokedAt)}</p> : null}
