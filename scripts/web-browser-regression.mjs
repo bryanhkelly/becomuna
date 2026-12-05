@@ -147,11 +147,15 @@ try {
   try {
     const page = await auth.newPage();
     await page.goto(webUrl);
-    await page.getByRole('heading', { name: 'Sign in to your workspace' }).waitFor();
+    await page
+      .getByRole('heading', { name: 'Sign in to your workspace' })
+      .waitFor();
     for (const width of [320, 390, 768, 1280, 1440]) {
       await inspect(page, 'Native sign-in', width);
     }
-    await page.getByRole('button', { name: 'Accept invitation', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Accept invitation', exact: true })
+      .click();
     await page.getByLabel('Invitation code').waitFor();
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
     const learner = syntheticNativePersonas[0];
@@ -160,7 +164,9 @@ try {
     await page.locator('form').getByRole('button', { name: 'Sign in' }).click();
     await assertWorkspace(page);
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-    await page.getByRole('heading', { name: 'Sign in to your workspace' }).waitFor();
+    await page
+      .getByRole('heading', { name: 'Sign in to your workspace' })
+      .waitFor();
   } finally {
     await auth.close();
   }
