@@ -1385,3 +1385,31 @@ export function listLearnerCredentialGrants(
     [scope.sessionId, scope.digest, scope.organizationId, scope.operationId, limit, after],
   );
 }
+
+export interface TeacherPeriodCheckpointRow extends QueryResultRow {
+  checkpoint_id: string; title: string; period_title: string;
+  window_start: Date; window_end: Date;
+}
+export interface TeacherPeriodGradeRow extends QueryResultRow {
+  enrollment_id: string; learner_name: string; policy_id: string | null;
+  result: Record<string, unknown> | null;
+  blockers: { itemId?: string | null; title?: string; reason: string }[];
+  preview_token: string; prior_id: string | null;
+  state: 'ready' | 'blocked' | 'finalized' | 'correction_ready';
+}
+export function teacherPeriodCheckpoints(sql: Sql, command: Command, classId: string, limit: number, after: string | null) {
+  return sql.query<TeacherPeriodCheckpointRow>(
+    'SELECT * FROM becomuna_auth.teacher_report_card_checkpoints($1,$2,$3,$4,$5)',
+    [command.sessionId, command.digest, classId, limit, after]);
+}
+export function teacherPeriodPreview(sql: Sql, command: Command, classId: string, checkpointId: string, limit: number, after: string | null) {
+  return sql.query<TeacherPeriodGradeRow>(
+    'SELECT * FROM becomuna_auth.preview_teacher_period_grades($1,$2,$3,$4,$5,$6)',
+    [command.sessionId, command.digest, classId, checkpointId, limit, after]);
+}
+export function finalizeTeacherPeriodGrade(sql: Sql, command: Command, classId: string, checkpointId: string,
+  enrollmentId: string, outcomeId: string, previewToken: string, reason: string | null) {
+  return sql.query<{id: string}>(
+    'SELECT becomuna_auth.finalize_teacher_period_grade($1,$2,$3,$4,$5,$6,$7,$8) AS id',
+    [command.sessionId, command.digest, classId, checkpointId, enrollmentId, outcomeId, previewToken, reason]);
+}
