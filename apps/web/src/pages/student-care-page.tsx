@@ -475,9 +475,9 @@ export function StaffStudentCarePage({
 }) {
   const params = useParams();
   const sourceId = decodeUuidPathParam(
-    (source === 'class' ? params.classId : params.occurrenceId) ?? '',
+    (source === 'class' ? params['classId'] : params['occurrenceId']) ?? '',
   );
-  const personId = decodeUuidPathParam(params.personId ?? '');
+  const personId = decodeUuidPathParam(params['personId'] ?? '');
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader

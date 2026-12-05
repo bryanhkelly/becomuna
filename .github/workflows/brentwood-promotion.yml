@@ -30,7 +30,7 @@ jobs:
           npm run build -w @becomuna/sdk
           npm run typecheck -w @becomuna/web
           npm run build -w @becomuna/web
-          npx --no-install prettier --write apps/web/src/app.css apps/web/src/styles.css apps/web/src/app.tsx apps/web/src/pages/classroom-display-page.tsx apps/web/src/pages/facilitator-session-page.tsx apps/web/src/components/operation-form.tsx scripts/check-brentwood.mjs scripts/promote-brentwood.mjs AGENTS.md .github/workflows/ci.yml package.json
+          npx --no-install prettier --write apps/web/src/app.css apps/web/src/styles.css apps/web/src/app.tsx apps/web/src/pages/classroom-display-page.tsx apps/web/src/pages/facilitator-session-page.tsx apps/web/src/components/operation-form.tsx scripts/check-brentwood.mjs scripts/promote-brentwood.mjs AGENTS.md .github/workflows/ci.yml package.json apps/web/src/pages/classroom-connect-page.tsx apps/web/src/pages/learner-records-page.tsx apps/web/src/pages/student-care-page.tsx apps/web/src/lib/survey-input.ts
           npm run brentwood:check
       - name: Commit verified artifact
         run: |

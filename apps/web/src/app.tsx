@@ -81,6 +81,7 @@ import { NotFoundPage } from './pages/not-found-page.js';
 import { ProfessionalServicesPage } from './pages/professional-services-page.js';
 import { FundingWorkspacePage } from './pages/funding-workspace-page.js';
 import { InstitutionalPurchasingPage } from './pages/institutional-purchasing-page.js';
+import { OrganizationBillingPage, OrganizationInvoicePage } from './pages/organization-billing-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
 import { OverviewPage } from './pages/overview.js';
