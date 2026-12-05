@@ -488,6 +488,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0049-classroom-heartbeat and recorded its artifact checksum",
       "skippedMessage": "skipped 0049-classroom-heartbeat; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0050-registration-readback",
+      "sql": "0050-registration-readback.sql",
+      "modelSha256": "9cbea6cfa3a86e936de354dd981bbade119e5fcb4d83522f7c499701add789fc",
+      "schemaSha256": "47f4ecc67ebeb8e2d76f459cd53279deec2b7c66a954163d88daedb0a4b29beb",
+      "artifact": "../forward/0050-registration-readback.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0050-registration-readback and recorded its artifact checksum",
+      "skippedMessage": "skipped 0050-registration-readback; recorded checksum matches the forward artifact"
     }
   ]
 }
