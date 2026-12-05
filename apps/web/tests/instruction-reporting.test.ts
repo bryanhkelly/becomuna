@@ -39,7 +39,10 @@ void test('submission classifications reconcile and reject incomplete reads', ()
   ];
   const summary = submissionReviewCounts(rows, true);
   assert.equal(summary?.total, 3);
-  assert.deepEqual(summary?.points.map((point) => point.value), [0, 1, 1, 1, 0]);
+  assert.deepEqual(
+    summary?.points.map((point) => point.value),
+    [0, 1, 1, 1, 0],
+  );
   assert.equal(submissionReviewCounts(rows, false), null);
   assert.equal(submissionReviewCounts([...rows, submission], true), null);
   assert.equal(submissionReviewCounts([], true)?.total, 0);
@@ -77,7 +80,10 @@ void test('month membership uses scheduled start and an exclusive end', () => {
   const start = '2026-12-01T00:00:00Z';
   const end = '2027-01-01T00:00:00Z';
   const summary = sessionPeriod(rows, true, start, end);
-  assert.deepEqual(summary?.items.map((row) => row.id), ['a']);
+  assert.deepEqual(
+    summary?.items.map((row) => row.id),
+    ['a'],
+  );
   assert.equal(summary?.total, 1);
   assert.equal(sessionPeriod(rows, false, start, end), null);
   assert.equal(sessionPeriod([...rows, session], true, start, end), null);
