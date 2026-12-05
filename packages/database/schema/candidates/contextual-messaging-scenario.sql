@@ -105,10 +105,14 @@ BEGIN
  EXCEPTION WHEN unique_violation THEN NULL; END;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
- IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_threads(f.session_id,f.digest,cls) WHERE thread_id=thread AND peer_id=teacher)
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_threads(f.session_id,f.digest,cls) WHERE thread_id=thread AND peer_id=teacher AND unread_count=1)
  THEN RAISE EXCEPTION 'learner thread absent'; END IF;
  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_messages(f.session_id,f.digest,cls,thread) WHERE message_id=first_message AND body='Instructor prompt' AND NOT is_own)
  THEN RAISE EXCEPTION 'teacher message absent'; END IF;
+ PERFORM becomuna_auth.mark_private_class_message_read(f.session_id,f.digest,cls,thread,first_message);
+ PERFORM becomuna_auth.mark_private_class_message_read(f.session_id,f.digest,cls,thread,first_message);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_private_class_threads(f.session_id,f.digest,cls) WHERE thread_id=thread AND unread_count=0)
+ THEN RAISE EXCEPTION 'read state not reflected'; END IF;
  IF EXISTS(SELECT 1 FROM becomuna_auth.class_message_contacts(f.session_id,f.digest,cls) WHERE person_id=adult)
  THEN RAISE EXCEPTION 'peer learner contact exposed'; END IF;
  PERFORM becomuna_auth.reply_private_class_thread(f.session_id,f.digest,cls,thread,reply,reply_event,'Learner response');
@@ -165,6 +169,10 @@ BEGIN
  IF (SELECT count(*) FROM communication_messages m WHERE m.thread_id=thread)<>2
  OR (SELECT count(*) FROM communication_participants p WHERE p.thread_id=thread)<>2
  THEN RAISE EXCEPTION 'persisted replay or membership mismatch'; END IF;
+ IF (SELECT count(*) FROM notifications n WHERE n.id IN (first_message,reply))<>2
+ OR NOT EXISTS(SELECT 1 FROM notifications n WHERE n.id=first_message AND n.person_id=learner AND n.state='read')
+ OR NOT EXISTS(SELECT 1 FROM notifications n WHERE n.id=reply AND n.person_id=teacher AND n.state='unread')
+ THEN RAISE EXCEPTION 'notification receipt persistence mismatch'; END IF;
  UPDATE class_staff_assignments SET valid_to=now() WHERE class_id=cls AND person_id=teacher;
  SET LOCAL ROLE becomuna_app;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
