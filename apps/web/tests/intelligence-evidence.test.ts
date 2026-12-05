@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { summarizeEvidencePage } from '../src/lib/intelligence-evidence.js';
+import {
+  collectEvidence,
+  invoiceBalances,
+  summarizeEvidencePage,
+} from '../src/lib/intelligence-evidence.js';
 
 const records = [
   { id: 'a', state: 'active' },
@@ -49,5 +53,90 @@ void test('stale focus and empty responses do not invent records', () => {
   assert.deepEqual(
     summarizeEvidencePage(records, 'Unknown').rows.map((row) => row.id),
     ['d'],
+  );
+});
+
+void test('bounded reads traverse cursors and distinguish truncation', async () => {
+  const signal = new AbortController().signal;
+  const load = (_signal: AbortSignal, cursor: string | undefined) =>
+    Promise.resolve(
+      cursor
+        ? { items: [{ id: 'b' }], nextCursor: null }
+        : { items: [{ id: 'a' }], nextCursor: 'next' },
+    );
+  assert.deepEqual(await collectEvidence(load, signal), {
+    items: [{ id: 'a' }, { id: 'b' }],
+    pages: 2,
+    complete: true,
+  });
+  assert.deepEqual(await collectEvidence(load, signal, 1), {
+    items: [{ id: 'a' }],
+    pages: 1,
+    complete: false,
+  });
+});
+
+void test('bounded reads reject duplicates, cursor loops and aborts', async () => {
+  const controller = new AbortController();
+  await assert.rejects(
+    collectEvidence(
+      () => Promise.resolve({ items: [{ id: 'a' }], nextCursor: 'next' }),
+      controller.signal,
+    ),
+    /Records changed/,
+  );
+  await assert.rejects(
+    collectEvidence(
+      () => Promise.resolve({ items: [], nextCursor: 'next' }),
+      controller.signal,
+    ),
+    /repeated a cursor/,
+  );
+  controller.abort();
+  await assert.rejects(
+    collectEvidence(
+      () => Promise.resolve({ items: [], nextCursor: null }),
+      controller.signal,
+    ),
+  );
+});
+
+void test('invoice balances preserve exact decimals and currencies', () => {
+  const result = invoiceBalances([
+    {
+      currency: 'USD',
+      total: '999999999999999999.123456',
+      allocated: '0.123456',
+      outstanding: '999999999999999999',
+    },
+    {
+      currency: 'USD',
+      total: '0.876544',
+      allocated: '0.876544',
+      outstanding: '0',
+    },
+    { currency: 'EUR', total: '25', allocated: '5', outstanding: '20' },
+  ]);
+  assert.deepEqual(result, [
+    {
+      currency: 'EUR',
+      count: 1,
+      total: '25.000000',
+      allocated: '5.000000',
+      outstanding: '20.000000',
+    },
+    {
+      currency: 'USD',
+      count: 2,
+      total: '1000000000000000000.000000',
+      allocated: '1.000000',
+      outstanding: '999999999999999999.000000',
+    },
+  ]);
+  assert.deepEqual(invoiceBalances([]), []);
+  assert.throws(() =>
+    invoiceBalances([
+      { currency: 'USD', total: 'NaN', allocated: '0', outstanding: '0' },
+    ]),
   );
 });
