@@ -36,3 +36,29 @@ export function dashboardHighlights(sql: Sql) {
      FROM becomuna_auth.actor_dashboard_highlights()`,
   );
 }
+
+export interface PersonalClassParticipationRow extends QueryResultRow {
+  class_enrollment_id: string;
+  class_id: string;
+  title: string;
+  enrollment_state: string;
+  credit_mode: string;
+  delivery_mode: string;
+  operation_id: string;
+  deployment_id: string;
+  starts_at: Date | null;
+  ends_at: Date | null;
+}
+
+export function personalClassParticipation(
+  sql: Sql,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<PersonalClassParticipationRow>(
+    `SELECT class_enrollment_id, class_id, title, enrollment_state, credit_mode,
+            delivery_mode, operation_id, deployment_id, starts_at, ends_at
+     FROM becomuna_auth.my_classes($1, $2)`,
+    [limit, after],
+  );
+}

@@ -55,3 +55,17 @@ or the learner's unrelated history. Do not mark complete until authenticated
 API/SDK scenarios and persisted independent readback pass.
 
 Launch Studio is outside the application-wiring workstream.
+
+## Personal participation API increment
+
+`GET /api/v1/me/participation` explicitly rejects non-self context and
+reads the existing actor-bound Class enrollment projection. The response
+retains the enrollment identity, Class identity, credit mode, deployment
+and operation identifiers and existing dates and state. It is paginated
+by enrollment identity, preserving repeated placements. My Activity
+consumes this endpoint rather than the general learning list.
+
+Only the Class source is implemented; organization display attribution,
+Event participation, outcomes and credentials still require separate
+verified source projections. No new authoritative participation store
+or database migration is introduced by this increment.

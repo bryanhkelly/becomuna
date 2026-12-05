@@ -1,8 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
-import { errorSchema, uuidSchema } from '../../foundation/http.js';
-import { highlightProjection, workspaceProjection } from './contracts.js';
+import { errorSchema, pageQuerySchema, uuidSchema } from '../../foundation/http.js';
+import {
+  highlightProjection,
+  personalParticipationProjection,
+  workspaceProjection,
+} from './contracts.js';
 import { createWorkspaceService } from './service.js';
 
 export function registerWorkspaceRoutes(
@@ -10,6 +14,28 @@ export function registerWorkspaceRoutes(
   database: Database,
 ): void {
   const service = createWorkspaceService(database);
+  app.get(
+    '/api/v1/me/participation',
+    {
+      schema: {
+        operationId: 'listMyParticipation',
+        tags: ['Workspaces'],
+        security: [{ bearerAuth: [] }],
+        querystring: pageQuerySchema,
+        response: {
+          200: personalParticipationProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request) =>
+      service.personalParticipation(
+        bearerCredential(request.headers.authorization),
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
   app.get(
     '/api/v1/workspaces/me',
     {

@@ -1,14 +1,66 @@
 import {
+  type SessionPrincipal,
   requireOperationWorkspace,
   requireWorkspaceSelection,
   withPrincipal,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
-import { instant } from '../../foundation/http.js';
+import { ApiError } from '../../foundation/errors.js';
+import { decodeCursor, instant, limitOf, pageOf } from '../../foundation/http.js';
 import * as repository from './repository.js';
+
+export function requirePersonalParticipation(
+  principal: Pick<
+    SessionPrincipal,
+    'actorPersonId' | 'representedPersonId' | 'grantKind'
+  >,
+): void {
+  if (
+    principal.grantKind !== 'self' ||
+    principal.actorPersonId !== principal.representedPersonId
+  ) {
+    throw new ApiError(
+      403,
+      'forbidden',
+      'Restore your own account context to view personal participation.',
+    );
+  }
+}
 
 export function createWorkspaceService(database: Database) {
   return {
+    personalParticipation(
+      credential: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requirePersonalParticipation(principal);
+        const rows = await repository.personalClassParticipation(
+          sql,
+          limit + 1,
+          after,
+        );
+        const page = pageOf(rows.rows, limit, (row) => row.class_enrollment_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.class_enrollment_id,
+            kind: 'class' as const,
+            classId: row.class_id,
+            title: row.title,
+            state: row.enrollment_state,
+            creditMode: row.credit_mode,
+            deliveryMode: row.delivery_mode,
+            operationId: row.operation_id,
+            deploymentId: row.deployment_id,
+            startsAt: instant(row.starts_at),
+            endsAt: instant(row.ends_at),
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
     workspace(credential: string, operationId?: string) {
       return withPrincipal(
         database,

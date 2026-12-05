@@ -25,10 +25,10 @@ function PersonalClassHistory() {
       if (!isPersonalContext(session)) {
         throw new Error('Restore your own account context.');
       }
-      // my_classes is actor-bound; do not pass institutional scope headers.
-      // No organization privileges are inferred from these records.
+      // Personal participation is authorized by the server's self context.
+      // Do not infer institutional authority from the returned records.
       return unwrap(
-        await client.GET('/api/v1/learning-classes', {
+        await client.GET('/api/v1/me/participation', {
           signal,
           params: {
             query: { limit: 50, ...(cursor ? { cursor } : {}) },
@@ -55,11 +55,11 @@ function PersonalClassHistory() {
         empty={<EmptyState title="No Class placements on this page" />}
       >
         <ul className="workspace-list">
-          {history.data?.items.map((item, index) => (
-            <li key={`${item.id}:${index}`}>
+          {history.data?.items.map((item) => (
+            <li key={item.id}>
               <span className="status-label">{item.state}</span>
               <strong>{item.title}</strong>
-              <small>{item.deliveryMode}</small>
+              <small>{item.creditMode} · {item.deliveryMode}</small>
               {item.startsAt ? (
                 <time dateTime={item.startsAt}>
                   {new Date(item.startsAt).toLocaleDateString()}

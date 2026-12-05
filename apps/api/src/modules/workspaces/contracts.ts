@@ -1,4 +1,5 @@
 import {
+  collectionSchemaOf,
   guardianAuthorityScopeSchema,
   recordSchemaOf,
   uuidSchema,
@@ -82,3 +83,19 @@ export const highlightProjection = recordSchemaOf({
     }),
   },
 });
+
+export const personalParticipationProjection = collectionSchemaOf(
+  recordSchemaOf({
+    id: uuidSchema,
+    kind: { type: 'string', enum: ['class'] },
+    classId: uuidSchema,
+    title: text,
+    state: text,
+    creditMode: text,
+    deliveryMode: text,
+    operationId: uuidSchema,
+    deploymentId: uuidSchema,
+    startsAt: nullableInstant,
+    endsAt: nullableInstant,
+  }),
+);
