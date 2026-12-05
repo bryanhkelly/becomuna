@@ -104,12 +104,25 @@ export function OrganizationPage() {
   );
   const siteColumns = useMemo<DirectoryColumn<Site>[]>(
     () => [
-      { id: 'name', title: 'Site', render: (item) => item.name },
+      {
+        id: 'name',
+        title: 'Site',
+        render: (item) =>
+          canManage ? (
+            <Link
+              to={`/organizations/${organizationId}/sites/${item.id}/launch`}
+            >
+              {item.name}
+            </Link>
+          ) : (
+            item.name
+          ),
+      },
       { id: 'kind', title: 'Kind', render: (item) => item.kind },
       { id: 'timezone', title: 'Timezone', render: (item) => item.timezone },
       { id: 'status', title: 'Status', render: (item) => item.status },
     ],
-    [],
+    [canManage, organizationId],
   );
 
   return (

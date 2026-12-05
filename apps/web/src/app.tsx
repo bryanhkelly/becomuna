@@ -42,6 +42,7 @@ import { InstitutionalRelationshipsPage } from './pages/institutional-relationsh
 import { InstitutionalSettingsPage } from './pages/institutional-settings-page.js';
 import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
 import { MyLearningPage } from './pages/my-learning-page.js';
+import { LaunchEntryPage, LaunchWorkspacePage } from './pages/launch-page.js';
 import { NotificationsPage } from './pages/notifications-page.js';
 import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
 import { WebsiteTemplatesPage } from './pages/website-templates-page.js';
@@ -609,6 +610,14 @@ export function App() {
         <Route path="/learning" element={<MyLearningPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
+        <Route
+          path="/organizations/:organizationId/sites/:siteId/launch"
+          element={<LaunchEntryPage />}
+        />
+        <Route
+          path="/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId"
+          element={<LaunchWorkspacePage />}
+        />
         <Route
           path="/organizations/:organizationId/campaigns"
           element={<CampaignsPage />}
