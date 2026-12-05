@@ -160,3 +160,52 @@ REVOKE ALL ON FUNCTION becomuna_auth.session_attendance_history(uuid,integer,uui
   FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.session_attendance_history(uuid,integer,uuid,uuid)
   TO becomuna_app;
+
+-- Personal records do not require a staff role or institutional workspace.
+-- Authorization is based on the exact subject and the authenticated actor;
+-- selecting a representation cannot confer attendance authority.
+CREATE OR REPLACE FUNCTION becomuna_auth.personal_daily_attendance(
+  p_subject uuid,
+  p_operation uuid DEFAULT NULL,
+  p_limit integer DEFAULT 50,
+  p_after uuid DEFAULT NULL
+) RETURNS TABLE(
+  attendance_id uuid,
+  enrollment_id uuid,
+  learner_id uuid,
+  operation_id uuid,
+  operation_name text,
+  attendance_date date,
+  state text,
+  recorded_by uuid,
+  is_current boolean,
+  supersedes_id uuid
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT a.id,e.id,e.person_id,o.id,o.name,a.attendance_date,
+    a.state,a.recorded_by,a.is_current,a.supersedes_id
+  FROM daily_attendance a
+  JOIN enrollments e ON e.id=a.enrollment_id
+  JOIN deployments d ON d.id=e.deployment_id
+  JOIN operations o ON o.id=d.operation_id
+  WHERE e.person_id=p_subject
+    AND (p_operation IS NULL OR o.id=p_operation)
+    AND (
+      p_subject=becomuna_auth.actor()
+      OR EXISTS (
+        SELECT 1 FROM guardian_authorities ga
+        WHERE ga.guardian_id=becomuna_auth.actor()
+          AND ga.dependent_id=p_subject AND ga.revoked_at IS NULL
+          AND ga.valid_from<=now()
+          AND (ga.valid_to IS NULL OR ga.valid_to>now())
+          AND ga.scope @> '{"attendance":true}'::jsonb
+      )
+    )
+    AND (p_after IS NULL OR a.id>p_after)
+  ORDER BY a.id
+  LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.personal_daily_attendance(uuid,uuid,integer,uuid)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.personal_daily_attendance(uuid,uuid,integer,uuid)
+  TO becomuna_app;
