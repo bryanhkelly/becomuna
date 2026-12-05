@@ -75,6 +75,18 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.class_message_peer(uuid,text,uuid,uuid) FROM PUBLIC,becomuna_app;
 
+-- A durable in-app notification is also the recipient's unread receipt.
+-- Never copy message body, subject, sender name or sensitive context into the feed.
+CREATE FUNCTION becomuna_auth.record_private_message_notification(
+ p_recipient uuid,p_class uuid,p_thread uuid,p_message uuid
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+BEGIN
+ INSERT INTO notifications(id,person_id,kind,payload,state)
+ VALUES(p_message,p_recipient,'message',jsonb_build_object(
+  'source','private_class_message','classId',p_class,'threadId',p_thread,'messageId',p_message),'unread');
+END $;
+REVOKE ALL ON FUNCTION becomuna_auth.record_private_message_notification(uuid,uuid,uuid,uuid) FROM PUBLIC,becomuna_app;
+
 CREATE FUNCTION becomuna_auth.start_private_class_thread(
  p_session uuid,p_digest text,p_class uuid,p_recipient uuid,p_thread uuid,p_message uuid,
  p_actor_member uuid,p_peer_member uuid,p_event uuid,p_subject text,p_body text
@@ -108,6 +120,7 @@ BEGIN
  VALUES(p_actor_member,p_thread,actor_id),(p_peer_member,p_thread,p_recipient);
  INSERT INTO communication_messages(id,thread_id,sender_id,body,sent_at)
  VALUES(p_message,p_thread,actor_id,btrim(p_body),clock_timestamp());
+ PERFORM becomuna_auth.record_private_message_notification(p_recipient,p_class,p_thread,p_message);
  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
  VALUES(p_event,'private_class_thread_created','communication_thread',p_thread,clock_timestamp(),payload);
  RETURN p_thread;
@@ -117,10 +130,10 @@ CREATE FUNCTION becomuna_auth.reply_private_class_thread(
  p_session uuid,p_digest text,p_class uuid,p_thread uuid,p_message uuid,p_event uuid,p_body text
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_class);
- prior domain_events%ROWTYPE; payload jsonb;
+ prior domain_events%ROWTYPE; payload jsonb; peer_id uuid;
 BEGIN
  PERFORM 1 FROM communication_threads WHERE id=p_thread FOR UPDATE;
- PERFORM becomuna_auth.class_message_peer(p_session,p_digest,p_class,p_thread);
+ peer_id:=becomuna_auth.class_message_peer(p_session,p_digest,p_class,p_thread);
  IF p_message IS NULL OR p_event IS NULL OR p_body IS NULL OR char_length(btrim(p_body)) NOT BETWEEN 1 AND 4000
  THEN RAISE EXCEPTION 'invalid message' USING ERRCODE='check_violation'; END IF;
  payload:=jsonb_build_object('classId',p_class,'actorId',actor_id,'threadId',p_thread);
@@ -134,6 +147,7 @@ BEGIN
  END IF;
  INSERT INTO communication_messages(id,thread_id,sender_id,body,sent_at)
  VALUES(p_message,p_thread,actor_id,btrim(p_body),clock_timestamp());
+ PERFORM becomuna_auth.record_private_message_notification(peer_id,p_class,p_thread,p_message);
  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
  VALUES(p_event,'private_class_message_sent','communication_message',p_message,clock_timestamp(),payload);
  RETURN p_message;
@@ -141,12 +155,15 @@ END $$;
 
 CREATE FUNCTION becomuna_auth.list_private_class_threads(
  p_session uuid,p_digest text,p_class uuid,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
-) RETURNS TABLE(thread_id uuid,subject text,peer_id uuid,last_message_at timestamptz)
+) RETURNS TABLE(thread_id uuid,subject text,peer_id uuid,last_message_at timestamptz,unread_count integer)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_class);
 BEGIN
  RETURN QUERY SELECT t.id,t.subject,cp.person_id,
-  (SELECT max(m.sent_at) FROM communication_messages m WHERE m.thread_id=t.id)
+  (SELECT max(m.sent_at) FROM communication_messages m WHERE m.thread_id=t.id),
+  (SELECT count(*)::integer FROM communication_messages m JOIN notifications n ON n.id=m.id
+   WHERE m.thread_id=t.id AND n.person_id=actor_id AND n.state='unread' AND n.kind='message'
+    AND n.payload->>'source'='private_class_message')
  FROM communication_threads t JOIN entity_refs er ON er.id=t.scope_id AND er.class_id=p_class
  JOIN communication_participants cp ON cp.thread_id=t.id AND cp.person_id<>actor_id
  WHERE EXISTS(SELECT 1 FROM communication_participants own WHERE own.thread_id=t.id AND own.person_id=actor_id)
@@ -181,3 +198,22 @@ GRANT EXECUTE ON FUNCTION
  becomuna_auth.reply_private_class_thread(uuid,text,uuid,uuid,uuid,uuid,text),
  becomuna_auth.list_private_class_threads(uuid,text,uuid,integer,uuid),
  becomuna_auth.list_private_class_messages(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
+
+-- Acknowledge only messages returned to this recipient, not unseen future replies.
+CREATE FUNCTION becomuna_auth.mark_private_class_message_read(
+ p_session uuid,p_digest text,p_class uuid,p_thread uuid,p_message uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_class);
+BEGIN
+ PERFORM becomuna_auth.class_message_peer(p_session,p_digest,p_class,p_thread);
+ IF NOT EXISTS(SELECT 1 FROM communication_messages m WHERE m.id=p_message
+  AND m.thread_id=p_thread AND m.sender_id<>actor_id)
+ THEN RAISE EXCEPTION 'message unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ UPDATE notifications n SET state='read' WHERE n.id=p_message AND n.person_id=actor_id
+ AND n.kind='message' AND n.state IN ('unread','read')
+ AND n.payload->>'source'='private_class_message';
+ IF NOT FOUND THEN RAISE EXCEPTION 'message receipt unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ RETURN p_message;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.mark_private_class_message_read(uuid,text,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.mark_private_class_message_read(uuid,text,uuid,uuid,uuid) TO becomuna_app;
