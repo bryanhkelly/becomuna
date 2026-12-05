@@ -665,6 +665,69 @@ void test(
         { params: { path: { runId } } },
       );
       assert.ok(closedClassroom.data?.activities[0]?.closedAt);
+      const leaveRegistered = await client.POST(
+        '/api/v1/session-device-connections/{connectionId}/disconnect',
+        {
+          params: {
+            path: { connectionId: 'f3000000-0000-4000-8000-000000000017' },
+          },
+        },
+      );
+      assert.equal(leaveRegistered.response.status, 200);
+      // Disposable fixture only: approve a new policy revision permitting BYOD.
+      psql(
+        DATABASE,
+        `WITH expired AS (
+           UPDATE site_device_policies SET valid_to=now()
+           WHERE id='f2000000-0000-4000-8000-000000000080'
+           RETURNING site_id
+         )
+         INSERT INTO site_device_policies(
+           id,site_id,revision,shared_device_required,managed_assessments_required,
+           idle_timeout_minutes,allowed_categories,approved_by,valid_from
+         )
+         SELECT 'f3000000-0000-4000-8000-000000000046',site_id,2,false,false,
+           10,'["tablet"]','${IDS.teacher}',now() FROM expired`,
+      );
+      const personalBody = {
+        participantId,
+        connectionId: 'f3000000-0000-4000-8000-000000000047',
+        clientId: 'f3000000-0000-4000-8000-000000000048',
+        siteId: IDS.site,
+        category: 'tablet',
+        pairingToken: token,
+      };
+      const personal = await client.POST(
+        '/api/v1/class-runs/{runId}/personal-device-connections',
+        { params: { path: { runId } }, body: personalBody },
+      );
+      assert.equal(personal.response.status, 200, JSON.stringify(personal.error));
+      const personalReplay = await client.POST(
+        '/api/v1/class-runs/{runId}/personal-device-connections',
+        { params: { path: { runId } }, body: personalBody },
+      );
+      assert.deepEqual(personalReplay.data, personal.data);
+      assert.equal(personalReplay.response.status, 200);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM session_device_connections
+            WHERE id='${personalBody.connectionId}'
+              AND registered_device_id IS NULL
+              AND device_policy_id='f3000000-0000-4000-8000-000000000046'`,
+        ).trim(),
+        '1',
+      );
+      const personalReadback = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(personalReadback.data?.connectionId, personalBody.connectionId);
+      const personalLeave = await client.POST(
+        '/api/v1/session-device-connections/{connectionId}/disconnect',
+        { params: { path: { connectionId: personalBody.connectionId } } },
+      );
+      assert.equal(personalLeave.response.status, 200);
       await signIn('staff-a', true);
       assert.equal(
         (
