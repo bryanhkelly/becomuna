@@ -5,6 +5,7 @@ import {
   WorkspacePanel,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -54,6 +55,11 @@ function RestrictedRecordsResult({ result }: { result: unknown }) {
           <li key={record.recordId}>
             <span className="status-label">{record.recordType}</span>
             <strong>{record.state}</strong>
+            {record.recordType === 'safeguarding_case' ? (
+              <Link to={`/student-services/safeguarding/${record.recordId}/${value.personId}`}>
+                Open restricted case
+              </Link>
+            ) : null}
             <code>{record.recordId}</code>
             <details>
               <summary>Authorized details</summary>
@@ -112,6 +118,11 @@ export function StudentServicesPage() {
         title="Support and safety records"
         subtitle="Purpose-specific, subject-scoped commands and reads for the selected operation."
       />
+      {canSafeguard ? (
+        <div className="action-row">
+          <Link to="/student-services/safeguarding">Safeguarding intake queue</Link>
+        </div>
+      ) : null}
       <WorkspaceNotice tone="attention">
         This page never performs an emergency clearance, legal determination,
         medical assessment, or automatic pickup authorization. If required

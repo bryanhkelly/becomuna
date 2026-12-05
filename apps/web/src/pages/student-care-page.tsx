@@ -14,6 +14,10 @@ import {
   formText,
   type OperationField,
 } from '../components/operation-form.js';
+import {
+  PersonalSafeguardingReports,
+  SafeguardingReportForm,
+} from '../components/safeguarding-report-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -340,6 +344,13 @@ function CareRecords({
             <li key={record.recordId}>
               <strong>{careLabel(record.recordType)}</strong>
               <span className="status-pill">{record.state}</span>
+              {audience === 'staff' &&
+              record.recordType === 'safeguarding_case' &&
+              canReadCare(capabilities, 'safeguarding_case') ? (
+                <Link to={`/student-services/safeguarding/${record.recordId}/${subject.personId}`}>
+                  Open restricted case
+                </Link>
+              ) : null}
               {audience === 'staff' ? (
                 <details>
                   <summary>Restricted details</summary>
@@ -434,10 +445,28 @@ function StaffCare({
           <h2>
             {subject.givenName} {subject.familyName}
           </h2>
+          {source === 'class' && context.siteId ? (
+            <WorkspaceNotice tone="info">
+              For a site-scoped concern, open the session participant's support
+              and safety workspace. Class-wide reporting requires an operation
+              scope.
+            </WorkspaceNotice>
+          ) : (
+            <SafeguardingReportForm
+              key={scopeKey + ':' + sourceId + ':' + subject.personId}
+              target={{
+                operationId,
+                personId: subject.personId,
+                label: subject.givenName + ' ' + subject.familyName,
+                contextKind: source,
+                contextId: sourceId,
+              }}
+            />
+          )}
           {writable.length === 0 ? (
             <WorkspaceNotice tone="info">
-              Your current role does not permit creating these restricted
-              records. Use the institution's designated reporting channel.
+              Observation submission does not confer medical, intervention or
+              safeguarding case-management authority.
             </WorkspaceNotice>
           ) : null}
           {writable.map((kind) => (
@@ -537,9 +566,11 @@ export function PersonalStudentCarePage({
         <p>
           For bullying, harassment, a medical concern or learning difficulties,
           contact a trusted adult or the designated institutional support or
-          safeguarding team. This screen does not send a report or alert staff.
+          safeguarding team. Digital submission below records a concern only when
+          the server confirms receipt; it does not dispatch emergency assistance.
         </p>
       </WorkspacePanel>
+      <PersonalSafeguardingReports family={family} />
       {valid && selected && operationId ? (
         <CareRecords
           operationId={operationId}

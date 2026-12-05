@@ -95,6 +95,7 @@ import { RegistrationPage } from './pages/registration-page.js';
 import { RegistrarPage } from './pages/registrar-page.js';
 import { StaffClassWorkspacePage } from './pages/staff-class-workspace-page.js';
 import { StudentServicesPage } from './pages/student-services-page.js';
+import { SafeguardingWorkspacePage } from './pages/safeguarding-workspace-page.js';
 import {
   PersonalStudentCarePage,
   StaffStudentCarePage,
@@ -1202,19 +1203,11 @@ export function App() {
         <Route path="/attendance" element={<AttendancePage />} />
         <Route
           path="/learning/support"
-          element={
-            <RoleWorkspaceRoute kind="learner">
-              <PersonalStudentCarePage />
-            </RoleWorkspaceRoute>
-          }
+          element={<PersonalStudentCarePage />}
         />
         <Route
           path="/family/support"
-          element={
-            <RoleWorkspaceRoute kind="family">
-              <PersonalStudentCarePage family />
-            </RoleWorkspaceRoute>
-          }
+          element={<PersonalStudentCarePage family />}
         />
         <Route
           path="/teaching/classes/:classId/support/:personId"
@@ -1241,6 +1234,14 @@ export function App() {
           element={<Navigate to="/family/support" replace />}
         />
         <Route path="/student-services" element={<StudentServicesPage />} />
+        <Route
+          path="/student-services/safeguarding"
+          element={<SafeguardingWorkspacePage />}
+        />
+        <Route
+          path="/student-services/safeguarding/:caseId/:personId"
+          element={<SafeguardingWorkspacePage />}
+        />
         <Route path="/completion" element={<CompletionPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
         <Route path="/platform/accounts" element={<PlatformAccountsPage />} />

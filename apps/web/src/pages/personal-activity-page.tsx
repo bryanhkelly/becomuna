@@ -7,6 +7,7 @@ import {
   WorkspaceNotice,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PersonalEventHistory } from './personal-events-page.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -121,6 +122,9 @@ export function PersonalActivityPage() {
         <div className="page-stack">
           <section aria-label="Class participation">
             <h2>Classes</h2>
+            <div className="action-row">
+              <Link to="/learning/support">Support and safety reporting</Link>
+            </div>
             <PersonalClassHistory />
           </section>
           <section aria-label="Event participation">
