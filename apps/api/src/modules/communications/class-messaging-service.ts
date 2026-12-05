@@ -99,6 +99,7 @@ export function createClassMessagingService(database: Database) {
             subject: row.subject,
             peerId: row.peer_id,
             lastMessageAt: instant(row.last_message_at),
+            unreadCount: row.unread_count,
           })),
           limit,
           (row) => row.threadId,
@@ -173,6 +174,22 @@ export function createClassMessagingService(database: Database) {
           messageId,
           deterministicId(['private-class-message-sent', messageId]),
           body.body,
+        );
+        receipt(result.rows, messageId);
+        return { messageId };
+      });
+    },
+    markPrivateRead(
+      credential: string,
+      classId: string,
+      threadId: string,
+      messageId: string,
+    ) {
+      return withActor(database, credential, false, async (sql, principal) => {
+        const result = await repository.markPrivateRead(
+          sql,
+          [...context(principal, classId), threadId],
+          messageId,
         );
         receipt(result.rows, messageId);
         return { messageId };
