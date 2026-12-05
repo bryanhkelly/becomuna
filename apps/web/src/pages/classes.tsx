@@ -89,9 +89,14 @@ export function ClassesPage() {
                   id: 'title',
                   title: 'Class',
                   render: (row) => (
-                    <Link to={`/classes/${row.id}`}>
-                      <strong>{row.title}</strong>
-                    </Link>
+                    <div className="page-stack">
+                      <Link to={`/classes/${row.id}`}>
+                        <strong>{row.title}</strong>
+                      </Link>
+                      <Link to={`/messages?classId=${encodeURIComponent(row.id)}`}>
+                        Messages
+                      </Link>
+                    </div>
                   ),
                 },
                 {
