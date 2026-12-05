@@ -45,11 +45,6 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
-      - name: Format consolidated candidate for artifact reconciliation
-        run: |
-          npx --no-install prettier --write apps/api/src/foundation/http.ts apps/api/src/modules/identity/routes.ts apps/api/src/modules/organization/routes.ts apps/api/src/modules/workspaces/contracts.ts apps/api/src/modules/sis/contracts.ts apps/api/src/modules/launch/service.ts apps/api/tests/contract-alignment.test.ts apps/api/tests/integration/reference-workflows.test.ts apps/api/tests/integration/organization-journeys.test.ts apps/api/tests/integration/launch-workflows.test.ts apps/api/tests/integration/communications-journeys.test.ts apps/api/tests/integration/integrity-closure.test.ts docs/api/phases/04-flexible-contract-inventory.json docs/api/phases/04-FLEXIBLE-CONTRACT-REVIEW.md
-          git diff --no-color -- apps/api/src/foundation/http.ts apps/api/src/modules/identity/routes.ts apps/api/src/modules/organization/routes.ts apps/api/src/modules/workspaces/contracts.ts apps/api/src/modules/sis/contracts.ts apps/api/src/modules/launch/service.ts apps/api/tests/contract-alignment.test.ts apps/api/tests/integration/reference-workflows.test.ts apps/api/tests/integration/organization-journeys.test.ts apps/api/tests/integration/launch-workflows.test.ts apps/api/tests/integration/communications-journeys.test.ts apps/api/tests/integration/integrity-closure.test.ts docs/api/phases/04-flexible-contract-inventory.json docs/api/phases/04-FLEXIBLE-CONTRACT-REVIEW.md | base64 -w0 | fold -w 8000 | sed 's/^/FMTPATCH:/'
-          printf '\\n'
       - run: npm run lint
       - run: npm run format
       - run: npm run typecheck

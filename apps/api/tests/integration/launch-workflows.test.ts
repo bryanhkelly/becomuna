@@ -862,7 +862,9 @@ void test(
       const conditionalId = text(conditional.data, 'id');
       assert.deepEqual(
         JSON.parse(
-          scalar(`SELECT conditions FROM qualification_decisions WHERE id='${conditionalId}'`),
+          scalar(
+            `SELECT conditions FROM qualification_decisions WHERE id='${conditionalId}'`,
+          ),
         ),
         { review: 'annual' },
       );
@@ -1011,14 +1013,18 @@ void test(
       assert.ok(template);
       assert.deepEqual(
         JSON.parse(
-          scalar(`SELECT tokens FROM brand_versions WHERE id='${brandVersionId}'`),
+          scalar(
+            `SELECT tokens FROM brand_versions WHERE id='${brandVersionId}'`,
+          ),
         ),
         brandBody.tokens,
       );
       assert.deepEqual(
         template.contract,
         JSON.parse(
-          scalar(`SELECT contract FROM website_template_versions WHERE id='${template.versionId}'`),
+          scalar(
+            `SELECT contract FROM website_template_versions WHERE id='${template.versionId}'`,
+          ),
         ),
       );
 
@@ -1084,7 +1090,9 @@ void test(
       assert.equal(previewRead.response.status, 200);
       assert.equal(text(previewRead.data, 'revisionId'), revisionId);
       const pinnedContent: unknown = JSON.parse(
-        scalar(`SELECT content FROM website_revisions WHERE id='${revisionId}'`),
+        scalar(
+          `SELECT content FROM website_revisions WHERE id='${revisionId}'`,
+        ),
       );
       const publicContent = {
         identity: 'Harbor Community Learning',
@@ -1244,7 +1252,9 @@ void test(
       const packageId = text(launchPackage.data, 'id');
       assert.deepEqual(
         JSON.parse(
-          scalar(`SELECT content FROM marketing_package_releases WHERE package_id='${packageId}'`),
+          scalar(
+            `SELECT content FROM marketing_package_releases WHERE package_id='${packageId}'`,
+          ),
         ),
         {
           who: 'Families and adult learners',
@@ -1343,7 +1353,10 @@ void test(
       );
       assert.equal(publishedMedia.data?.revisionId, revisionId);
       assert.deepEqual(publishedMedia.data?.content, publicContent);
-      assert.deepEqual(publishedMedia.data?.templateContract, template.contract);
+      assert.deepEqual(
+        publishedMedia.data?.templateContract,
+        template.contract,
+      );
       assert.deepEqual(publishedMedia.data?.brandTokens, brandBody.tokens);
       const publications = await client.GET(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
@@ -1397,7 +1410,9 @@ void test(
       const formVersionId = text(websiteForm.data, 'versionId');
       assert.deepEqual(
         JSON.parse(
-          scalar(`SELECT configuration FROM website_form_versions WHERE id='${formVersionId}'`),
+          scalar(
+            `SELECT configuration FROM website_form_versions WHERE id='${formVersionId}'`,
+          ),
         ),
         { fields: ['name', 'email', 'audience', 'interest'] },
       );
@@ -1443,7 +1458,9 @@ void test(
       assert.equal(capture.response.status, 200);
       assert.deepEqual(
         JSON.parse(
-          scalar(`SELECT response FROM website_form_submissions WHERE form_version_id='${formVersionId}'`),
+          scalar(
+            `SELECT response FROM website_form_submissions WHERE form_version_id='${formVersionId}'`,
+          ),
         ),
         { audience: 'older-adults', interest: 'creative studio' },
       );

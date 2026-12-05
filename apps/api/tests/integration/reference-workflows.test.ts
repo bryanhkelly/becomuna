@@ -1551,13 +1551,19 @@ void test(
         const supportId = field(support.data ?? {}, 'supportPlanId');
         assert.deepEqual(
           JSON.parse(
-            psql(DATABASE, `SELECT details FROM health_visits WHERE id='${healthId}'`),
+            psql(
+              DATABASE,
+              `SELECT details FROM health_visits WHERE id='${healthId}'`,
+            ),
           ),
           healthDetails,
         );
         assert.deepEqual(
           JSON.parse(
-            psql(DATABASE, `SELECT goals FROM support_plans WHERE id='${supportId}'`),
+            psql(
+              DATABASE,
+              `SELECT goals FROM support_plans WHERE id='${supportId}'`,
+            ),
           ),
           goals,
         );
@@ -1577,7 +1583,10 @@ void test(
           safeguardingCaseId: field(sensitive.data ?? {}, 'safeguardingCaseId'),
           state: 'open',
         });
-        const safeguardingId = field(sensitive.data ?? {}, 'safeguardingCaseId');
+        const safeguardingId = field(
+          sensitive.data ?? {},
+          'safeguardingCaseId',
+        );
         const scopedRecords = await client.GET(
           '/api/v1/restricted-student-records',
           {

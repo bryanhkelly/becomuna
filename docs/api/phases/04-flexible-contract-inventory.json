@@ -25,9 +25,7 @@
   },
   {
     "operationId": "releaseInstructionActivity",
-    "fields": [
-      "body.prompt"
-    ],
+    "fields": ["body.prompt"],
     "disposition": "intentional",
     "owner": "WS-03",
     "rationale": "Run-scoped frozen prompt snapshot; not attendance or mastery.",
@@ -35,9 +33,7 @@
   },
   {
     "operationId": "recordInstructionActivityResponse",
-    "fields": [
-      "body.response"
-    ],
+    "fields": ["body.response"],
     "disposition": "intentional",
     "owner": "WS-03",
     "rationale": "Learner/assisted evidence, actor-scoped; exact payload readback.",
@@ -45,9 +41,7 @@
   },
   {
     "operationId": "listClassCurriculumActivities",
-    "fields": [
-      "200.items[].configuration"
-    ],
+    "fields": ["200.items[].configuration"],
     "disposition": "versioned",
     "owner": "WS-04",
     "rationale": "Pinned curriculum activity kind and configuration.",
@@ -55,9 +49,7 @@
   },
   {
     "operationId": "createAssignmentSubmission",
-    "fields": [
-      "body.response"
-    ],
+    "fields": ["body.response"],
     "disposition": "intentional",
     "owner": "WS-04",
     "rationale": "Assignment-specific work; immutable revision.",
@@ -65,9 +57,7 @@
   },
   {
     "operationId": "recordLearnerStudyActivity",
-    "fields": [
-      "body.payload"
-    ],
+    "fields": ["body.payload"],
     "disposition": "intentional",
     "owner": "WS-04",
     "rationale": "Client telemetry is not verified learning time.",
@@ -75,10 +65,7 @@
   },
   {
     "operationId": "authorAssessmentItem",
-    "fields": [
-      "body.prompt",
-      "body.scoringKey"
-    ],
+    "fields": ["body.prompt", "body.scoringKey"],
     "disposition": "versioned",
     "owner": "WS-04",
     "rationale": "Item version and separate restricted key.",
@@ -86,9 +73,7 @@
   },
   {
     "operationId": "authorAssessmentForm",
-    "fields": [
-      "body.configuration"
-    ],
+    "fields": ["body.configuration"],
     "disposition": "versioned",
     "owner": "WS-04",
     "rationale": "Form version pins item versions.",
@@ -108,10 +93,7 @@
   },
   {
     "operationId": "listFixedAssessmentItems",
-    "fields": [
-      "200.items[].prompt",
-      "200.items[].response"
-    ],
+    "fields": ["200.items[].prompt", "200.items[].response"],
     "disposition": "intentional",
     "owner": "WS-04",
     "rationale": "Learner projection has no scoring key; unanswered response is null.",
@@ -119,9 +101,7 @@
   },
   {
     "operationId": "saveAssessmentResponse",
-    "fields": [
-      "body.response"
-    ],
+    "fields": ["body.response"],
     "disposition": "intentional",
     "owner": "WS-04",
     "rationale": "Item-specific response and expected revision.",
@@ -129,9 +109,7 @@
   },
   {
     "operationId": "listAcademicTranscripts",
-    "fields": [
-      "200.items[].snapshot.grades[].result"
-    ],
+    "fields": ["200.items[].snapshot.grades[].result"],
     "disposition": "versioned",
     "owner": "WS-05",
     "rationale": "Typed snapshot and grade rows; only pinned grade result stays flexible.",
@@ -139,9 +117,7 @@
   },
   {
     "operationId": "recordStudentHealthVisit",
-    "fields": [
-      "body.details"
-    ],
+    "fields": ["body.details"],
     "disposition": "restricted",
     "owner": "WS-05",
     "rationale": "Nonempty health record object and purpose-specific write; no generic disclosure.",
@@ -149,9 +125,7 @@
   },
   {
     "operationId": "createStudentSupportPlan",
-    "fields": [
-      "body.goals"
-    ],
+    "fields": ["body.goals"],
     "disposition": "restricted",
     "owner": "WS-05",
     "rationale": "Nonempty goals, scoped owner and immutable replay identity.",
@@ -159,9 +133,7 @@
   },
   {
     "operationId": "openStudentSafeguardingCase",
-    "fields": [
-      "body.details"
-    ],
+    "fields": ["body.details"],
     "disposition": "restricted",
     "owner": "WS-05",
     "rationale": "Case owner and case-specific access; not ordinary role-wide read.",
@@ -169,9 +141,7 @@
   },
   {
     "operationId": "listRestrictedStudentRecords",
-    "fields": [
-      "200.records[].details"
-    ],
+    "fields": ["200.records[].details"],
     "disposition": "restricted",
     "owner": "WS-05",
     "rationale": "Per-record union with owner/grant/guardian checks; custody projection only dates. Health/support read authority still requires full parity evidence.",
@@ -179,9 +149,7 @@
   },
   {
     "operationId": "publishCompletionPolicy",
-    "fields": [
-      "body.rules"
-    ],
+    "fields": ["body.rules"],
     "disposition": "versioned",
     "owner": "WS-04/WS-08",
     "rationale": "Published policy identity and explicit typed course/time requirements. Arbitrary metadata is not additional executable eligibility logic.",
@@ -189,9 +157,7 @@
   },
   {
     "operationId": "recordClassCompletion",
-    "fields": [
-      "body.result"
-    ],
+    "fields": ["body.result"],
     "disposition": "intentional",
     "owner": "WS-04/WS-08",
     "rationale": "Result evidence does not establish completion; owner command checks adopted policy and evidence.",
@@ -199,9 +165,7 @@
   },
   {
     "operationId": "listMyNotifications",
-    "fields": [
-      "200.items[].payload"
-    ],
+    "fields": ["200.items[].payload"],
     "disposition": "intentional",
     "owner": "WS-07",
     "rationale": "Producer-specific payload, actual recipient and independent read/transport state.",
@@ -209,9 +173,7 @@
   },
   {
     "operationId": "addSurveyQuestion",
-    "fields": [
-      "body.configuration"
-    ],
+    "fields": ["body.configuration"],
     "disposition": "versioned",
     "owner": "WS-07",
     "rationale": "Question kind controls options/rating validation in owner command; version frozen at publication.",
@@ -219,9 +181,7 @@
   },
   {
     "operationId": "getMySurveyInvitationForm",
-    "fields": [
-      "200.questions[].configuration"
-    ],
+    "fields": ["200.questions[].configuration"],
     "disposition": "versioned",
     "owner": "WS-07",
     "rationale": "Recipient and published version pinned; no token or escrow disclosure.",
@@ -229,9 +189,7 @@
   },
   {
     "operationId": "listLaunchTaskHistory",
-    "fields": [
-      "200.items[].details"
-    ],
+    "fields": ["200.items[].details"],
     "disposition": "intentional",
     "owner": "WS-06",
     "rationale": "Action-specific immutable audit facts; scoped paged access.",
@@ -239,9 +197,7 @@
   },
   {
     "operationId": "publishSiteBrand",
-    "fields": [
-      "body.tokens"
-    ],
+    "fields": ["body.tokens"],
     "disposition": "versioned",
     "owner": "WS-06",
     "rationale": "Published brand version and predecessor; content vocabulary needs approved design profile.",
@@ -261,9 +217,7 @@
   },
   {
     "operationId": "publishWebsiteForm",
-    "fields": [
-      "body.configuration"
-    ],
+    "fields": ["body.configuration"],
     "disposition": "versioned",
     "owner": "WS-06",
     "rationale": "Published form configuration and consent text pinned; generic field vocabulary not fully validated.",
@@ -271,9 +225,7 @@
   },
   {
     "operationId": "captureWebsiteInterest",
-    "fields": [
-      "body.response"
-    ],
+    "fields": ["body.response"],
     "disposition": "versioned",
     "owner": "WS-06",
     "rationale": "Pinned form version and prospect/consent; response-definition validation remains joint work.",
@@ -281,9 +233,7 @@
   },
   {
     "operationId": "listWebsiteTemplates",
-    "fields": [
-      "200[].contract"
-    ],
+    "fields": ["200[].contract"],
     "disposition": "versioned",
     "owner": "WS-06",
     "rationale": "Versioned template contract; required slots currently supplied by seeded templates.",
@@ -291,9 +241,7 @@
   },
   {
     "operationId": "createWebsiteRevision",
-    "fields": [
-      "body.content"
-    ],
+    "fields": ["body.content"],
     "disposition": "versioned",
     "owner": "WS-06",
     "rationale": "Draft content pins template and brand version; site-story consent checked on authoring.",
@@ -301,11 +249,7 @@
   },
   {
     "operationId": "resolveWebsitePreview",
-    "fields": [
-      "200.content",
-      "200.templateContract",
-      "200.brandTokens"
-    ],
+    "fields": ["200.content", "200.templateContract", "200.brandTokens"],
     "disposition": "versioned",
     "owner": "WS-06",
     "rationale": "Expiring preview grant and pinned content; remove internal site-story evidence identifiers.",
@@ -313,11 +257,7 @@
   },
   {
     "operationId": "resolvePublicWebsite",
-    "fields": [
-      "200.content",
-      "200.templateContract",
-      "200.brandTokens"
-    ],
+    "fields": ["200.content", "200.templateContract", "200.brandTokens"],
     "disposition": "versioned",
     "owner": "WS-06",
     "rationale": "Active domain/publication and pinned content; remove internal site-story evidence identifiers. Consent withdrawal enforcement still joint work.",
@@ -325,9 +265,7 @@
   },
   {
     "operationId": "decideSiteQualification",
-    "fields": [
-      "body.conditions"
-    ],
+    "fields": ["body.conditions"],
     "disposition": "versioned",
     "owner": "WS-06",
     "rationale": "Decision lineage, typed requirement/evidence pins, flexible explanatory conditions.",
@@ -335,9 +273,7 @@
   },
   {
     "operationId": "publishLaunchCommunicationPackage",
-    "fields": [
-      "body.content"
-    ],
+    "fields": ["body.content"],
     "disposition": "versioned",
     "owner": "WS-06",
     "rationale": "Published package release pins brand version; owner requires who, what, do and how.",

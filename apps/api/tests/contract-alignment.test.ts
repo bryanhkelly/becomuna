@@ -286,8 +286,13 @@ function flexiblePaths(value: unknown, location: string): string[] {
   for (const keyword of ['anyOf', 'oneOf', 'allOf']) {
     const children = node[keyword];
     if (children === undefined) continue;
-    for (const [index, child] of z.array(z.unknown()).parse(children).entries()) {
-      found.push(...flexiblePaths(child, location + '.' + keyword + '[' + index + ']'));
+    for (const [index, child] of z
+      .array(z.unknown())
+      .parse(children)
+      .entries()) {
+      found.push(
+        ...flexiblePaths(child, location + '.' + keyword + '[' + index + ']'),
+      );
     }
   }
   return found;
@@ -350,15 +355,37 @@ void test('guardian authority uses one strict purpose vocabulary', () => {
     assert.deepEqual(flag, { type: 'boolean' });
   }
   assert.deepEqual(
-    schemaAt(response(operations, 'establishGuardianAuthority', '201'), 'properties', 'scope'),
+    schemaAt(
+      response(operations, 'establishGuardianAuthority', '201'),
+      'properties',
+      'scope',
+    ),
     scope,
   );
   assert.deepEqual(
-    schemaAt(response(operations, 'listGuardianAuthorities', '200'), 'properties', 'items', 'items', 'properties', 'scope'),
+    schemaAt(
+      response(operations, 'listGuardianAuthorities', '200'),
+      'properties',
+      'items',
+      'items',
+      'properties',
+      'scope',
+    ),
     scope,
   );
   assert.deepEqual(
-    schemaAt(response(operations, 'getMyWorkspace', '200'), 'properties', 'sections', 'properties', 'dependents', 'items', 'properties', 'details', 'properties', 'scope'),
+    schemaAt(
+      response(operations, 'getMyWorkspace', '200'),
+      'properties',
+      'sections',
+      'properties',
+      'dependents',
+      'items',
+      'properties',
+      'details',
+      'properties',
+      'scope',
+    ),
     scope,
   );
 });
@@ -379,9 +406,20 @@ void test('transcript snapshot types the stable identity and credit envelope', (
   assert.equal(grades.type, 'array');
   const grade = schemaShape.parse(grades.items);
   assert.equal(grade.additionalProperties, false);
-  assert.deepEqual(grade.required, ['grade_id', 'class_id', 'result', 'credits']);
-  assert.equal(schemaShape.parse(grade.properties?.['grade_id']).type, 'string');
-  assert.equal(schemaShape.parse(grade.properties?.['class_id']).type, 'string');
+  assert.deepEqual(grade.required, [
+    'grade_id',
+    'class_id',
+    'result',
+    'credits',
+  ]);
+  assert.equal(
+    schemaShape.parse(grade.properties?.['grade_id']).type,
+    'string',
+  );
+  assert.equal(
+    schemaShape.parse(grade.properties?.['class_id']).type,
+    'string',
+  );
   assert.equal(schemaShape.parse(grade.properties?.['credits']).type, 'number');
   assert.deepEqual(grade.properties?.['result'], {});
 });
