@@ -2,6 +2,8 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
+  Field,
+  Input,
   PageFrame,
   PageHeader,
   QueryState,
@@ -17,6 +19,7 @@ import { collectLearningClasses } from '../lib/learner-data.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
+  primaryReportingDomains,
   relevantReports,
   reportingDomains,
   reportingLevel,
@@ -74,9 +77,16 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
   if (!session) return null;
   const reports = relevantReports(session);
   const selectedDomain = reportingDomains.find((item) => item.key === domain);
-  const availableDomains = reportingDomains.filter((item) =>
-    reports.some((report) => report.domain === item.key),
-  );
+  const priorities = primaryReportingDomains(session);
+  const availableDomains = reportingDomains
+    .filter((item) => reports.some((report) => report.domain === item.key))
+    .sort((a, b) => {
+      const rank = (key: (typeof a)['key']) => {
+        const index = priorities.indexOf(key);
+        return index < 0 ? priorities.length : index;
+      };
+      return rank(a.key) - rank(b.key);
+    });
   const filtered = reports.filter(
     (report) =>
       (!domain || report.domain === domain) &&
@@ -138,24 +148,39 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
       ) : (
         <>
           {catalog ? (
-            <label>
-              Find a report
-              <input
+            <Field label="Find a report">
+              <Input
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search report titles and descriptions"
               />
-            </label>
+            </Field>
           ) : null}
           {!catalog && !domain ? (
             <>
+              {priorities[0] && priorities[0] !== 'personal' ? (
+                <WorkspacePanel
+                  title="Priority insights"
+                  description="Relevant to your current responsibilities; availability is shown on each report."
+                >
+                  <ReportCards
+                    reports={filtered.filter(
+                      (report) => report.domain === priorities[0],
+                    )}
+                  />
+                </WorkspacePanel>
+              ) : null}
               <WorkspacePanel
                 title="Ready to use"
                 description="Reports connected to canonical source reads."
               >
-                {filtered.some((report) => report.reader) ? (
-                  <ReportCards reports={filtered.filter((report) => report.reader)} />
+                {filtered.some((report) => report.reader && (priorities[0] === 'personal' || report.domain !== priorities[0])) ? (
+                  <ReportCards
+                    reports={filtered.filter(
+                      (report) => report.reader && (priorities[0] === 'personal' || report.domain !== priorities[0]),
+                    )}
+                  />
                 ) : (
                   <EmptyState title="No connected reports for this context yet" />
                 )}
