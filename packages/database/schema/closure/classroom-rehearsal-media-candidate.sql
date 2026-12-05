@@ -77,33 +77,38 @@ CREATE OR REPLACE FUNCTION becomuna_auth.instruction_classroom_media(p_run uuid,
 RETURNS TABLE(asset_id uuid,upload_id uuid,activity_id uuid,title text,content_type text,
  byte_size integer,organization_id uuid,class_organization_id uuid,operation_id uuid,sha256 text)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $media$
-DECLARE v_actor uuid:=becomuna_auth.actor();
+DECLARE v_actor uuid:=becomuna_auth.actor(); v_scope record; v_asset uuid;
 BEGIN
   IF v_actor IS NULL THEN RETURN; END IF;
-  RETURN QUERY
-  SELECT m.* FROM session_delivery_runs r
+  SELECT s.id AS occurrence_id,c.id AS class_id,d.id AS deployment_id,d.operation_id
+    INTO v_scope
+  FROM session_delivery_runs r
   JOIN class_sessions s ON s.id=r.session_id
   JOIN classes c ON c.id=s.class_id
   JOIN deployments d ON d.id=c.deployment_id
-  JOIN LATERAL becomuna_auth.instruction_classroom_eligible_media(s.id,p_asset) m ON true
-  WHERE r.id=p_run AND r.state='running' AND s.state='in_progress'
-    AND becomuna_auth.require_workspace_operation(d.operation_id)=d.operation_id
-    AND (
-      (becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery')
-       AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=s.id
-        AND ss.person_id=v_actor AND ss.role IN ('teacher','instructor','facilitator')))
-      OR (
-        m.asset_id=(SELECT ev.asset_id FROM session_control_events ev WHERE ev.run_id=r.id
-          AND ev.command IN ('play','pause','seek') ORDER BY ev.sequence DESC LIMIT 1)
-        AND EXISTS(SELECT 1 FROM session_participants sp
+  WHERE r.id=p_run AND r.state='running' AND s.state='in_progress';
+  IF NOT FOUND THEN RETURN; END IF;
+  PERFORM becomuna_auth.require_workspace_operation(v_scope.operation_id);
+  IF becomuna_auth.has_role_permission(v_scope.operation_id,v_scope.deployment_id,v_scope.class_id,'manage_delivery')
+     AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=v_scope.occurrence_id
+        AND ss.person_id=v_actor AND ss.role IN ('teacher','instructor','facilitator'))
+  THEN
+    RETURN QUERY SELECT m.* FROM becomuna_auth.instruction_classroom_eligible_media(v_scope.occurrence_id,p_asset) m
+      ORDER BY m.asset_id;
+    RETURN;
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM session_participants sp
          JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
          JOIN enrollments e ON e.id=ce.enrollment_id
-         JOIN session_device_connections dc ON dc.participant_id=sp.id AND dc.run_id=r.id AND dc.disconnected_at IS NULL
-         WHERE sp.session_id=s.id AND ce.person_id=v_actor AND ce.state='active'
+         JOIN session_device_connections dc ON dc.participant_id=sp.id AND dc.run_id=p_run AND dc.disconnected_at IS NULL
+         WHERE sp.session_id=v_scope.occurrence_id AND ce.person_id=v_actor AND ce.state='active'
           AND ce.starts_at<=now() AND (ce.ends_at IS NULL OR ce.ends_at>now())
           AND e.state='active' AND e.starts_at<=now() AND (e.ends_at IS NULL OR e.ends_at>now()))
-      )
-    ) ORDER BY m.asset_id;
+  THEN RETURN; END IF;
+  SELECT ev.asset_id INTO v_asset FROM session_control_events ev WHERE ev.run_id=p_run
+    AND ev.command IN ('play','pause','seek') ORDER BY ev.sequence DESC LIMIT 1;
+  IF v_asset IS NULL OR (p_asset IS NOT NULL AND p_asset<>v_asset) THEN RETURN; END IF;
+  RETURN QUERY SELECT m.* FROM becomuna_auth.instruction_classroom_eligible_media(v_scope.occurrence_id,v_asset) m;
 END $media$;
 REVOKE ALL ON FUNCTION becomuna_auth.instruction_classroom_media(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.instruction_classroom_media(uuid,uuid) TO becomuna_app;
