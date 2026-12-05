@@ -43,7 +43,7 @@ DECLARE
   session_org uuid;
 BEGIN
   SELECT id INTO STRICT scope_ref FROM entity_refs
-  WHERE kind='operation' AND operation_id=op;
+  WHERE kind='operation' AND operation_id=op ORDER BY id LIMIT 1;
   INSERT INTO persons(id,given_name,family_name,status) VALUES
     (learner,'Synthetic','Attendance learner','active'),
     (sibling,'Synthetic','Attendance sibling','active'),
@@ -107,6 +107,13 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM becomuna_auth.daily_attendance_recording_roster(op,day,100,NULL) r
       WHERE r.enrollment_id=en AND r.attendance_id=correction_id AND r.attendance_state='excused')
   THEN RAISE EXCEPTION 'roster does not reflect current corrected decision'; END IF;
+  -- A caller cannot substitute an operation outside the selected workspace.
+  PERFORM set_config('becomuna.workspace_operation_ids',gen_random_uuid()::text,true);
+  BEGIN
+    PERFORM * FROM becomuna_auth.daily_attendance_recording_roster(op,day,100,NULL);
+    RAISE EXCEPTION 'foreign operation roster accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_operation_ids',op::text,true);
   PERFORM set_config('becomuna.actor_person_id',learner::text,true);
   IF (SELECT count(*) FROM becomuna_auth.my_daily_attendance(op,100,NULL))<>2
   THEN RAISE EXCEPTION 'learner attendance self read is missing or leaks'; END IF;
