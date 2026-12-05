@@ -1541,6 +1541,51 @@ void test(
           isCurrent: true,
         });
 
+        const healthDetails = { observation: 'Synthetic health visit' };
+        const health = await client.POST('/api/v1/student-health-visits', {
+          body: {
+            operationId: IDS.fieldsOperation,
+            personId: IDS.milo,
+            occurredAt: new Date().toISOString(),
+            details: healthDetails,
+            idempotencyKey: 'milo-health-visit',
+          },
+        });
+        assert.equal(health.response.status, 200, JSON.stringify(health.error));
+        const healthId = field(health.data ?? {}, 'healthVisitId');
+        const goals = { milestones: ['Review writing plan'] };
+        const support = await client.POST('/api/v1/student-support-plans', {
+          body: {
+            operationId: IDS.fieldsOperation,
+            personId: IDS.milo,
+            goals,
+            idempotencyKey: 'milo-support-plan',
+          },
+        });
+        assert.equal(
+          support.response.status,
+          200,
+          JSON.stringify(support.error),
+        );
+        const supportId = field(support.data ?? {}, 'supportPlanId');
+        assert.deepEqual(
+          JSON.parse(
+            psql(
+              DATABASE,
+              `SELECT details FROM health_visits WHERE id='${healthId}'`,
+            ),
+          ),
+          healthDetails,
+        );
+        assert.deepEqual(
+          JSON.parse(
+            psql(
+              DATABASE,
+              `SELECT goals FROM support_plans WHERE id='${supportId}'`,
+            ),
+          ),
+          goals,
+        );
         const sensitive = await client.POST(
           '/api/v1/student-safeguarding-cases',
           {
@@ -1557,6 +1602,37 @@ void test(
           safeguardingCaseId: field(sensitive.data ?? {}, 'safeguardingCaseId'),
           state: 'open',
         });
+        const safeguardingId = field(
+          sensitive.data ?? {},
+          'safeguardingCaseId',
+        );
+        const scopedRecords = await client.GET(
+          '/api/v1/restricted-student-records',
+          {
+            params: {
+              query: {
+                operationId: IDS.fieldsOperation,
+                personId: IDS.milo,
+              },
+            },
+          },
+        );
+        assert.equal(scopedRecords.response.status, 200);
+        assert.deepEqual(
+          scopedRecords.data?.records.find(
+            (item) => item.recordId === safeguardingId,
+          )?.details,
+          { category: 'restricted-integration-test' },
+        );
+        assert.deepEqual(
+          JSON.parse(
+            psql(
+              DATABASE,
+              `SELECT details FROM safeguarding_cases WHERE id='${safeguardingId}'`,
+            ),
+          ),
+          { category: 'restricted-integration-test' },
+        );
         const custody = await client.POST('/api/v1/student-custody-holds', {
           body: {
             operationId: IDS.fieldsOperation,
@@ -1626,6 +1702,11 @@ void test(
              WHERE id='${correctedIssuanceId}'`,
         ).trim();
         assert.deepEqual(issued.snapshot, JSON.parse(persistedSnapshot));
+        assert.equal(issued.snapshot.student_number, 'FIELDS-2026-0001');
+        assert.equal(issued.snapshot.grades.length, 1);
+        assert.equal(issued.snapshot.grades[0]?.class_id, IDS.fieldsClass);
+        assert.deepEqual(issued.snapshot.grades[0]?.result, { grade: 'A-' });
+        assert.equal(issued.snapshot.grades[0]?.credits, 1);
 
         const formalRead = psql(
           DATABASE,

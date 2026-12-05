@@ -1,0 +1,282 @@
+[
+  {
+    "operationId": "listGuardianAuthorities",
+    "fields": [],
+    "disposition": "strict",
+    "owner": "WS-01",
+    "rationale": "Shared optional boolean purpose flags; existing legacy learning flag preserved without expanding authority.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "establishGuardianAuthority",
+    "fields": [],
+    "disposition": "strict",
+    "owner": "WS-01",
+    "rationale": "Same scope on input and receipt, raw pre-validation prevents string/number coercion. DB owner validation remains a dependency.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "getMyWorkspace",
+    "fields": [],
+    "disposition": "strict",
+    "owner": "WS-01/Workspace",
+    "rationale": "Dependent details use the same scope schema; other workspace fields unchanged.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "releaseInstructionActivity",
+    "fields": ["body.prompt"],
+    "disposition": "intentional",
+    "owner": "WS-03",
+    "rationale": "Run-scoped frozen prompt snapshot; not attendance or mastery.",
+    "status": "merged"
+  },
+  {
+    "operationId": "recordInstructionActivityResponse",
+    "fields": ["body.response"],
+    "disposition": "intentional",
+    "owner": "WS-03",
+    "rationale": "Learner/assisted evidence, actor-scoped; exact payload readback.",
+    "status": "merged"
+  },
+  {
+    "operationId": "listClassCurriculumActivities",
+    "fields": ["200.items[].configuration"],
+    "disposition": "versioned",
+    "owner": "WS-04",
+    "rationale": "Pinned curriculum activity kind and configuration.",
+    "status": "merged"
+  },
+  {
+    "operationId": "createAssignmentSubmission",
+    "fields": ["body.response"],
+    "disposition": "intentional",
+    "owner": "WS-04",
+    "rationale": "Assignment-specific work; immutable revision.",
+    "status": "merged"
+  },
+  {
+    "operationId": "recordLearnerStudyActivity",
+    "fields": ["body.payload"],
+    "disposition": "intentional",
+    "owner": "WS-04",
+    "rationale": "Client telemetry is not verified learning time.",
+    "status": "merged"
+  },
+  {
+    "operationId": "authorAssessmentItem",
+    "fields": ["body.prompt", "body.scoringKey"],
+    "disposition": "versioned",
+    "owner": "WS-04",
+    "rationale": "Item version and separate restricted key.",
+    "status": "merged"
+  },
+  {
+    "operationId": "authorAssessmentForm",
+    "fields": ["body.configuration"],
+    "disposition": "versioned",
+    "owner": "WS-04",
+    "rationale": "Form version pins item versions.",
+    "status": "merged"
+  },
+  {
+    "operationId": "listAssessmentScoringResponses",
+    "fields": [
+      "200.items[].response",
+      "200.items[].prompt",
+      "200.items[].scoringKey"
+    ],
+    "disposition": "intentional",
+    "owner": "WS-04",
+    "rationale": "Assigned scorer only; exact latest response and pinned key.",
+    "status": "merged"
+  },
+  {
+    "operationId": "listFixedAssessmentItems",
+    "fields": ["200.items[].prompt", "200.items[].response"],
+    "disposition": "intentional",
+    "owner": "WS-04",
+    "rationale": "Learner projection has no scoring key; unanswered response is null.",
+    "status": "merged"
+  },
+  {
+    "operationId": "saveAssessmentResponse",
+    "fields": ["body.response"],
+    "disposition": "intentional",
+    "owner": "WS-04",
+    "rationale": "Item-specific response and expected revision.",
+    "status": "merged"
+  },
+  {
+    "operationId": "listAcademicTranscripts",
+    "fields": ["200.items[].snapshot.grades[].result"],
+    "disposition": "versioned",
+    "owner": "WS-05",
+    "rationale": "Typed snapshot and grade rows; only pinned grade result stays flexible.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "recordStudentHealthVisit",
+    "fields": ["body.details"],
+    "disposition": "restricted",
+    "owner": "WS-05",
+    "rationale": "Nonempty health record object and purpose-specific write; no generic disclosure.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "createStudentSupportPlan",
+    "fields": ["body.goals"],
+    "disposition": "restricted",
+    "owner": "WS-05",
+    "rationale": "Nonempty goals, scoped owner and immutable replay identity.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "openStudentSafeguardingCase",
+    "fields": ["body.details"],
+    "disposition": "restricted",
+    "owner": "WS-05",
+    "rationale": "Case owner and case-specific access; not ordinary role-wide read.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "listRestrictedStudentRecords",
+    "fields": ["200.records[].details"],
+    "disposition": "restricted",
+    "owner": "WS-05",
+    "rationale": "Per-record union with owner/grant/guardian checks; custody projection only dates. Health/support read authority still requires full parity evidence.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "publishCompletionPolicy",
+    "fields": ["body.rules"],
+    "disposition": "versioned",
+    "owner": "WS-04/WS-08",
+    "rationale": "Published policy identity and explicit typed course/time requirements. Arbitrary metadata is not additional executable eligibility logic.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "recordClassCompletion",
+    "fields": ["body.result"],
+    "disposition": "intentional",
+    "owner": "WS-04/WS-08",
+    "rationale": "Result evidence does not establish completion; owner command checks adopted policy and evidence.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "listMyNotifications",
+    "fields": ["200.items[].payload"],
+    "disposition": "intentional",
+    "owner": "WS-07",
+    "rationale": "Producer-specific payload, actual recipient and independent read/transport state.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "addSurveyQuestion",
+    "fields": ["body.configuration"],
+    "disposition": "versioned",
+    "owner": "WS-07",
+    "rationale": "Question kind controls options/rating validation in owner command; version frozen at publication.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "getMySurveyInvitationForm",
+    "fields": ["200.questions[].configuration"],
+    "disposition": "versioned",
+    "owner": "WS-07",
+    "rationale": "Recipient and published version pinned; no token or escrow disclosure.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "listLaunchTaskHistory",
+    "fields": ["200.items[].details"],
+    "disposition": "intentional",
+    "owner": "WS-06",
+    "rationale": "Action-specific immutable audit facts; scoped paged access.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "publishSiteBrand",
+    "fields": ["body.tokens"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Published brand version and predecessor; content vocabulary needs approved design profile.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "listWebsitePublicationHistory",
+    "fields": [
+      "200.items[].content",
+      "200.items[].templateContract",
+      "200.items[].brandTokens"
+    ],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Authorized staff history returns exact pinned publication source content.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "publishWebsiteForm",
+    "fields": ["body.configuration"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Published form configuration and consent text pinned; generic field vocabulary not fully validated.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "captureWebsiteInterest",
+    "fields": ["body.response"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Pinned form version and prospect/consent; response-definition validation remains joint work.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "listWebsiteTemplates",
+    "fields": ["200[].contract"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Versioned template contract; required slots currently supplied by seeded templates.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "createWebsiteRevision",
+    "fields": ["body.content"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Draft content pins template and brand version; site-story consent checked on authoring.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "resolveWebsitePreview",
+    "fields": ["200.content", "200.templateContract", "200.brandTokens"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Expiring preview grant and pinned content; remove internal site-story evidence identifiers.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "resolvePublicWebsite",
+    "fields": ["200.content", "200.templateContract", "200.brandTokens"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Active domain/publication and pinned content; remove internal site-story evidence identifiers. Consent withdrawal enforcement still joint work.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "decideSiteQualification",
+    "fields": ["body.conditions"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Decision lineage, typed requirement/evidence pins, flexible explanatory conditions.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "publishLaunchCommunicationPackage",
+    "fields": ["body.content"],
+    "disposition": "versioned",
+    "owner": "WS-06",
+    "rationale": "Published package release pins brand version; owner requires who, what, do and how.",
+    "status": "candidate"
+  }
+]

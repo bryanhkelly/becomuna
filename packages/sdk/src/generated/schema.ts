@@ -5086,7 +5086,16 @@ export interface operations {
                             givenName: string;
                             familyName: string;
                             scope: {
-                                [key: string]: unknown;
+                                attendance?: boolean;
+                                conference?: boolean;
+                                custody?: boolean;
+                                enrollment?: boolean;
+                                gradebook?: boolean;
+                                health?: boolean;
+                                instruction?: boolean;
+                                learning?: boolean;
+                                purchase?: boolean;
+                                support?: boolean;
                             };
                             verifiedBy: string;
                             validFrom: string | null;
@@ -9294,7 +9303,16 @@ export interface operations {
                     guardianId: string;
                     dependentId: string;
                     scope: {
-                        [key: string]: unknown;
+                        attendance?: boolean;
+                        conference?: boolean;
+                        custody?: boolean;
+                        enrollment?: boolean;
+                        gradebook?: boolean;
+                        health?: boolean;
+                        instruction?: boolean;
+                        learning?: boolean;
+                        purchase?: boolean;
+                        support?: boolean;
                     };
                 };
             };
@@ -9311,7 +9329,16 @@ export interface operations {
                         guardianId: string;
                         dependentId: string;
                         scope: {
-                            [key: string]: unknown;
+                            attendance?: boolean;
+                            conference?: boolean;
+                            custody?: boolean;
+                            enrollment?: boolean;
+                            gradebook?: boolean;
+                            health?: boolean;
+                            instruction?: boolean;
+                            learning?: boolean;
+                            purchase?: boolean;
+                            support?: boolean;
                         };
                     };
                 };
@@ -23218,7 +23245,13 @@ export interface operations {
                             studentRecordId: string;
                             learnerId: string;
                             snapshot: {
-                                [key: string]: unknown;
+                                student_number: string;
+                                grades: {
+                                    grade_id: string;
+                                    class_id: string;
+                                    result: unknown;
+                                    credits: number;
+                                }[];
                             };
                             /** Format: date-time */
                             issuedAt: string | null;
@@ -24421,7 +24454,16 @@ export interface operations {
                                 details: {
                                     personId: string;
                                     scope: {
-                                        [key: string]: unknown;
+                                        attendance?: boolean;
+                                        conference?: boolean;
+                                        custody?: boolean;
+                                        enrollment?: boolean;
+                                        gradebook?: boolean;
+                                        health?: boolean;
+                                        instruction?: boolean;
+                                        learning?: boolean;
+                                        purchase?: boolean;
+                                        support?: boolean;
                                     };
                                 };
                             }[];

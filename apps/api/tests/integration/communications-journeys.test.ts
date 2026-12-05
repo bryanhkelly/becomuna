@@ -1349,6 +1349,30 @@ void test(
         form.data?.questions.map((question) => question.key),
         ['format', 'detail', 'comment'],
       );
+      assert.deepEqual(
+        form.data?.questions.map(({ id, kind, configuration }) => ({
+          id,
+          kind,
+          configuration,
+        })),
+        questions.map(({ id, kind, configuration }) => ({
+          id,
+          kind,
+          configuration,
+        })),
+      );
+      assert.deepEqual(
+        JSON.parse(
+          scalar(`SELECT jsonb_agg(jsonb_build_object(
+            'id', id, 'kind', kind, 'configuration', configuration
+          ) ORDER BY position) FROM survey_questions WHERE version_id='${versionId}'`),
+        ),
+        form.data?.questions.map(({ id, kind, configuration }) => ({
+          id,
+          kind,
+          configuration,
+        })),
+      );
       assert.equal(form.data?.branches.length, 1);
       assert.equal(form.data?.branches[0]?.sourceId, formatQuestion);
       assert.equal(form.data?.branches[0]?.targetId, detailQuestion);
