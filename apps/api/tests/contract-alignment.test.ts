@@ -232,3 +232,156 @@ void test('stable record guard rejects free-form and untyped fields', () => {
     ),
   );
 });
+
+const inventorySchema = z.array(
+  z.object({
+    operationId: z.string().min(1),
+    fields: z.array(z.string().min(1)),
+    disposition: z.enum(['strict', 'versioned', 'intentional', 'restricted']),
+    owner: z.string().min(1),
+    rationale: z.string().min(1),
+    status: z.enum(['merged', 'candidate']),
+  }),
+);
+
+const flexibleInventory = inventorySchema.parse(
+  JSON.parse(
+    readFileSync(
+      new URL(
+        '../../../docs/api/phases/04-flexible-contract-inventory.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  ),
+);
+
+const schemaNode = z.record(z.string(), z.unknown());
+
+function flexiblePaths(value: unknown, location: string): string[] {
+  if (value === undefined) return [];
+  const node = schemaNode.parse(value);
+  assert.ok(
+    !Object.hasOwn(node, '$ref'),
+    'Resolve referenced schemas before updating the flexible inventory: ' +
+      location,
+  );
+  const shape = schemaShape.parse(node);
+  const found: string[] = [];
+  if (
+    Object.keys(node).length === 0 ||
+    shape.additionalProperties === true ||
+    (shape.type === 'object' &&
+      shape.properties === undefined &&
+      shape.additionalProperties === undefined)
+  ) {
+    found.push(location);
+  }
+  for (const [key, child] of Object.entries(shape.properties ?? {})) {
+    found.push(...flexiblePaths(child, location + '.' + key));
+  }
+  if (shape.items !== undefined) {
+    found.push(...flexiblePaths(shape.items, location + '[]'));
+  }
+  for (const keyword of ['anyOf', 'oneOf', 'allOf']) {
+    const children = node[keyword];
+    if (children === undefined) continue;
+    for (const [index, child] of z.array(z.unknown()).parse(children).entries()) {
+      found.push(...flexiblePaths(child, location + '.' + keyword + '[' + index + ']'));
+    }
+  }
+  return found;
+}
+
+void test('every flexible JSON request and success response path is dispositioned', () => {
+  const operations = operationsById();
+  const expected = new Map<string, string[]>();
+  for (const item of flexibleInventory) {
+    assert.ok(operations.has(item.operationId), item.operationId);
+    assert.ok(!expected.has(item.operationId), item.operationId);
+    expected.set(item.operationId, [...item.fields].sort());
+  }
+
+  for (const [id, operation] of operations) {
+    const actual = flexiblePaths(
+      operation.requestBody?.content['application/json']?.schema,
+      'body',
+    );
+    for (const [status, value] of Object.entries(operation.responses)) {
+      if (!/^2\d\d$/.test(status)) continue;
+      actual.push(
+        ...flexiblePaths(value.content?.['application/json']?.schema, status),
+      );
+    }
+    assert.deepEqual(actual.sort(), expected.get(id) ?? [], id);
+  }
+});
+
+void test('guardian authority uses one strict purpose vocabulary', () => {
+  const operations = operationsById();
+  const schemaAt = (value: unknown, ...path: string[]) => {
+    let node = value;
+    for (const key of path) node = schemaNode.parse(node)[key];
+    return schemaNode.parse(node);
+  };
+  const created = operations.get('establishGuardianAuthority');
+  assert.ok(created);
+  const scope = schemaAt(
+    created.requestBody?.content['application/json']?.schema,
+    'properties',
+    'scope',
+  );
+  assert.equal(scope['type'], 'object');
+  assert.equal(scope['additionalProperties'], false);
+  const flags = schemaNode.parse(scope['properties']);
+  assert.deepEqual(Object.keys(flags).sort(), [
+    'attendance',
+    'conference',
+    'custody',
+    'enrollment',
+    'gradebook',
+    'health',
+    'instruction',
+    'learning',
+    'purchase',
+    'support',
+  ]);
+  for (const flag of Object.values(flags)) {
+    assert.deepEqual(flag, { type: 'boolean' });
+  }
+  assert.deepEqual(
+    schemaAt(response(operations, 'establishGuardianAuthority', '201'), 'properties', 'scope'),
+    scope,
+  );
+  assert.deepEqual(
+    schemaAt(response(operations, 'listGuardianAuthorities', '200'), 'properties', 'items', 'items', 'properties', 'scope'),
+    scope,
+  );
+  assert.deepEqual(
+    schemaAt(response(operations, 'getMyWorkspace', '200'), 'properties', 'sections', 'properties', 'dependents', 'items', 'properties', 'details', 'properties', 'scope'),
+    scope,
+  );
+});
+
+void test('transcript snapshot types the stable identity and credit envelope', () => {
+  const operations = operationsById();
+  const collection = schemaShape.parse(
+    response(operations, 'listAcademicTranscripts', '200'),
+  );
+  const items = schemaShape.parse(collection.properties?.['items']);
+  const record = schemaShape.parse(items.items);
+  const snapshot = closedRecord(
+    record.properties?.['snapshot'],
+    'student_number grades',
+    'transcript snapshot',
+  );
+  const grades = schemaShape.parse(snapshot['grades']);
+  assert.equal(grades.type, 'array');
+  const grade = schemaShape.parse(grades.items);
+  assert.equal(grade.additionalProperties, false);
+  assert.deepEqual(grade.required, ['grade_id', 'class_id', 'result', 'credits']);
+  assert.equal(schemaShape.parse(grade.properties?.['grade_id']).type, 'string');
+  assert.equal(schemaShape.parse(grade.properties?.['class_id']).type, 'string');
+  assert.equal(schemaShape.parse(grade.properties?.['credits']).type, 'number');
+  assert.deepEqual(grade.properties?.['result'], {});
+});
