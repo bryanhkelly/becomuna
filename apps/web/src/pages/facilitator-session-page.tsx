@@ -1,4 +1,4 @@
-import { iterateCollection } from '@becomuna/sdk';
+import { iterateCollection, type paths } from '@becomuna/sdk';
 import {
   ActionDialog,
   Button,
@@ -32,6 +32,13 @@ import { ClassroomAssistedResponse } from '../components/classroom-assisted-resp
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
+
+type AttendanceCommand = paths['/api/v1/session-participants/{participantId}/attendance']['post']['requestBody']['content']['application/json'];
+type AttendanceChoice = AttendanceCommand['state'];
+
+function attendanceChoice(value: string): AttendanceChoice | undefined {
+  return value === 'present' || value === 'late' || value === 'partial' || value === 'absent' || value === 'excused' ? value : undefined;
+}
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -104,14 +111,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }>();
   const displayRef = useRef<HTMLElement>(null);
   const [attendance, setAttendance] = useState<
-    Record<string, { state: string; head: string | null }>
+    Record<string, { state: AttendanceChoice | undefined; head: string | null; explanation: string }>
   >({});
-  const [attendanceAttempt, setAttendanceAttempt] = useState<{
-    participantId: string;
-    revisionId: string;
-    expectedHead: string | null;
-    state: string;
-  }>();
+  const [attendanceAttempt, setAttendanceAttempt] = useState<AttendanceCommand & { participantId: string }>();
   const attendanceHistory = useSdkQuery(
     `${scopeKey}:session-attendance-history:${occurrenceId}`,
     (signal) =>
@@ -133,6 +135,14 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
         { maxPages: 50, signal },
       ),
   );
+  const verification = useSdkQuery(
+    `${scopeKey}:attendance-verification:${occurrenceId}`,
+    async (signal) => unwrap(await client.GET('/api/v1/class-sessions/{occurrenceId}/attendance-verification', {
+      headers, signal, params: { path: { occurrenceId } },
+    })),
+  );
+  const verificationReady = !verification.loading && !verification.error && verification.data?.verificationOpen === true;
+  const needsExplanation = verification.data?.requiresVerification === true;
   const attendanceReady =
     !attendanceHistory.loading &&
     !attendanceHistory.error &&
@@ -502,14 +512,16 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       return;
     if (
       !attendanceAttempt &&
-      (!attendanceReady || !selected || selected.head !== currentHead)
+      (!attendanceReady || !verificationReady || !selected?.state || selected.head !== currentHead || (needsExplanation && (!verification.data?.runId || !selected.explanation.trim() || selected.explanation.trim().length > 2000)))
     )
       return;
-    const attempt = attendanceAttempt ?? {
+    if (!attendanceAttempt && !selected?.state) return;
+    const attempt: AttendanceCommand & { participantId: string } = attendanceAttempt ?? {
       participantId,
       revisionId: requestId(),
       expectedHead: currentHead,
-      state: selected?.state ?? '',
+      state: selected!.state!,
+      ...(needsExplanation ? { runId: verification.data?.runId ?? null, explanation: selected!.explanation.trim() } : {}),
     };
     setAttendanceAttempt(attempt);
     setPending(`attendance:${participantId}`);
@@ -525,6 +537,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               revisionId: attempt.revisionId,
               expectedHead: attempt.expectedHead,
               state: attempt.state,
+              ...(attempt.runId ? { runId: attempt.runId, explanation: attempt.explanation ?? null } : {}),
             },
           },
         ),
@@ -538,7 +551,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
         delete next[participantId];
         return next;
       });
-      await attendanceHistory.refetch();
+      await Promise.all([attendanceHistory.refetch(), verification.refetch()]);
     } catch (cause) {
       setError(
         messageOf(
@@ -893,7 +906,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                             setAttendance((current) => ({
                               ...current,
                               [participant.id]: {
-                                state: event.target.value,
+                                state: attendanceChoice(event.target.value),
+                                explanation: current[participant.id]?.explanation ?? '',
                                 head:
                                   currentAttendance.get(participant.id)
                                     ?.revisionId ?? null,
@@ -908,6 +922,25 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                           <option value="absent">Absent</option>
                           <option value="excused">Excused</option>
                         </Select>
+                        {needsExplanation ? (
+                          <Field label={`Independent observation for ${participant.givenName} ${participant.familyName}`}>
+                            <Textarea
+                              value={attendance[participant.id]?.explanation ?? ''}
+                              disabled={!verificationReady || Boolean(pending) || Boolean(attendanceAttempt)}
+                              maxLength={2000}
+                              onChange={(event) => setAttendance((previous) => ({
+                                ...previous,
+                                [participant.id]: {
+                                  state: previous[participant.id]?.state,
+                                  head: currentAttendance.get(participant.id)?.revisionId ?? null,
+                                  explanation: event.target.value,
+                                },
+                              }))}
+                            />
+                          </Field>
+                        ) : null}
+                        {verification.data?.closesAt ? <small>Independent verification closes {dateTime(verification.data.closesAt)}.</small> : null}
+                        {!verificationReady ? <small>{verification.error instanceof Error ? verification.error.message : 'Attendance verification is unavailable or closed.'}</small> : null}
                         <Button
                           type="button"
                           size="sm"
@@ -919,6 +952,8 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                               ? attendanceAttempt.participantId !==
                                 participant.id
                               : !attendanceReady ||
+                                !verificationReady ||
+                                (needsExplanation && (!attendance[participant.id]?.explanation.trim() || !verification.data?.runId)) ||
                                 !attendance[participant.id]?.state ||
                                 attendance[participant.id]?.head !==
                                   (currentAttendance.get(participant.id)
@@ -942,19 +977,19 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                             onClick={() => {
                               setAttendanceAttempt(undefined);
                               setAttendance({});
-                              void attendanceHistory.refetch();
+                              void Promise.all([attendanceHistory.refetch(), verification.refetch()]);
                             }}
                           >
                             Discard retry and refresh
                           </Button>
                         ) : null}
-                        {!attendanceReady ? (
+                        {!attendanceReady || !verificationReady ? (
                           <Button
                             type="button"
                             size="sm"
                             variant="secondary"
-                            disabled={attendanceHistory.loading}
-                            onClick={() => void attendanceHistory.refetch()}
+                            disabled={attendanceHistory.loading || verification.loading}
+                            onClick={() => void Promise.all([attendanceHistory.refetch(), verification.refetch()])}
                           >
                             Refresh attendance history
                           </Button>
