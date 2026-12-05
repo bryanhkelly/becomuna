@@ -106,6 +106,22 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.study_group_communication_thread(uuid) FROM PUBLIC,becomuna_app;
 
+-- Membership remains dynamic in the Study Groups domain. A retained thread
+-- follows its group's lifecycle and display name without a separate workflow.
+CREATE FUNCTION becomuna_auth.sync_study_group_communication_thread()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+ UPDATE communication_threads t SET subject=NEW.title,
+ state=CASE WHEN NEW.state='closed' THEN 'closed' ELSE 'open' END
+ WHERE t.thread_kind='study_group' AND t.study_group_id=NEW.id;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.sync_study_group_communication_thread() FROM PUBLIC,becomuna_app;
+CREATE TRIGGER study_group_communication_thread_sync
+ AFTER UPDATE OF title,state ON public.study_groups FOR EACH ROW
+ WHEN (OLD.title IS DISTINCT FROM NEW.title OR OLD.state IS DISTINCT FROM NEW.state)
+ EXECUTE FUNCTION becomuna_auth.sync_study_group_communication_thread();
+
 -- Preserve stable post identities, timestamps, author and moderation history.
 -- Existing legacy rows remain read-only evidence until all consumers migrate.
 DO $backfill$
