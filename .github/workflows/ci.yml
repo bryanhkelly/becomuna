@@ -107,17 +107,6 @@ jobs:
           BECOMUNA_DISPOSABLE: '1'
           BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
         run: npm run test:integration
-      - name: Authenticated Brentwood browser regression
-        env:
-          MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration
-        run: npm run test:browser
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: brentwood-browser-${{ github.sha }}
-          path: /tmp/becomuna-brentwood-browser
-          if-no-files-found: ignore
-          retention-days: 14
       - run: npm run architecture:check
       - run: npm run foundation:accept
       - run: npm run smoke
@@ -128,4 +117,73 @@ jobs:
           name: web-${{ github.sha }}
           path: apps/web/dist
           if-no-files-found: error
+          retention-days: 14
+
+  browser-regression:
+    # Same canonical pipeline, independent results from the database/API suite.
+    # Both jobs must pass for the workflow to be green.
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+      BECOMUNA_DISPOSABLE: '1'
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration
+      VITE_API_BASE_URL: http://127.0.0.1:3418
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Verify runtime and repository configuration
+        run: npm run init
+      - name: Enforce approved Brentwood artifact and zero visual overrides
+        run: |
+          npm run brentwood:check
+          npm run brentwood:test
+      - name: Install exact dependency tree
+        run: npm ci --no-audit --no-fund
+      - name: Build production web and API artifacts
+        run: |
+          npm run build -w @becomuna/web
+          npm run release:artifact:check
+      - name: Install Chromium
+        run: npx --no-install playwright install --with-deps chromium
+      - name: Apply canonical migrations and synthetic ecosystem
+        env:
+          BECOMUNA_ALLOW_DATABASE_MIGRATION: '1'
+        run: |
+          createdb becomuna_test_migration
+          npm run db:migrate
+          psql -v ON_ERROR_STOP=1 -X -d becomuna_test_migration \
+            -f packages/database/schema/seed_synthetic_ecosystem.sql
+      - name: Authenticated Brentwood browser regression
+        run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brentwood-browser-${{ github.sha }}
+          path: /tmp/becomuna-brentwood-browser
+          if-no-files-found: ignore
           retention-days: 14

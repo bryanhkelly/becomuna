@@ -57,6 +57,7 @@ execFileSync(
 mkdirSync(evidence, { recursive: true });
 
 const children = [];
+const coverage = [];
 function start(args, env, cwd) {
   const child = spawn(process.execPath, args, {
     env,
@@ -139,7 +140,7 @@ try {
     new URL('../node_modules/vite/bin/vite.js', import.meta.url),
   );
   const web = start(
-    [vite, '--host', '127.0.0.1', '--port', '4173', '--strictPort'],
+    [vite, 'preview', '--host', '127.0.0.1', '--port', '4173', '--strictPort'],
     { ...process.env, VITE_API_BASE_URL: apiUrl },
     'apps/web',
   );
@@ -177,7 +178,6 @@ try {
   }
 
   const visited = new Set();
-  const coverage = [];
   for (const persona of syntheticNativePersonas) {
     const opened = await openSyntheticNativeSession({
       personaKey: persona.key,
@@ -255,18 +255,18 @@ try {
     }
   }
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
-  writeFileSync(
-    evidence + '/coverage.json',
-    JSON.stringify(
-      { personas: syntheticNativePersonas.length, coverage },
-      null,
-      2,
-    ),
-  );
   process.stdout.write(
     `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} distinct destinations, ${coverage.length} persona-route checks.\n`,
   );
 } finally {
+  writeFileSync(
+    evidence + '/coverage.json',
+    JSON.stringify(
+      { expectedPersonas: syntheticNativePersonas.length, coverage },
+      null,
+      2,
+    ),
+  );
   await browser?.close();
   for (const child of children.reverse()) {
     if (child.exitCode === null && child.signalCode === null) {
