@@ -334,6 +334,8 @@ export function FamilyPage() {
         />
       </WorkspacePanel>
       <div className="action-row">
+        <Link to="/family/attendance">Attendance</Link>
+        <Link to="/family/records">Issued academic records</Link>
         <Link to="/calendar">Family calendar</Link>
         <Link to="/conferences">Parent-teacher conferences</Link>
         <Link to="/notifications">Notifications</Link>

@@ -47,6 +47,10 @@ export function MyLearningPage() {
           </Button>
         }
       />
+      <div className="action-row">
+        <Link to="/learning/attendance">Attendance</Link>
+        <Link to="/learning/records">Issued academic records</Link>
+      </div>
       <WorkspaceNotice tone="info">
         Resume means the next incomplete curriculum activity. The server does
         not provide a persisted media playback position, so this workspace does

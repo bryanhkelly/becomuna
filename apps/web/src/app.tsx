@@ -56,6 +56,7 @@ import { InstitutionalRelationshipsPage } from './pages/institutional-relationsh
 import { InstitutionalSettingsPage } from './pages/institutional-settings-page.js';
 import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
 import { MyLearningPage } from './pages/my-learning-page.js';
+import { LearnerRecordsPage } from './pages/learner-records-page.js';
 import {
   LearnerWorkPage,
   FamilyClassGradesPage,
@@ -866,6 +867,42 @@ export function App() {
               <LearnerWorkPage view="grades" />
             </RoleWorkspaceRoute>
           }
+        />
+        <Route
+          path="/learning/attendance"
+          element={
+            <RoleWorkspaceRoute kind="learner">
+              <LearnerRecordsPage view="attendance" />
+            </RoleWorkspaceRoute>
+          }
+        />
+        <Route
+          path="/learning/records"
+          element={
+            <RoleWorkspaceRoute kind="learner">
+              <LearnerRecordsPage view="transcripts" />
+            </RoleWorkspaceRoute>
+          }
+        />
+        <Route
+          path="/family/attendance"
+          element={
+            <RoleWorkspaceRoute kind="family">
+              <LearnerRecordsPage family view="attendance" />
+            </RoleWorkspaceRoute>
+          }
+        />
+        <Route
+          path="/family/records"
+          element={
+            <RoleWorkspaceRoute kind="family">
+              <LearnerRecordsPage family view="transcripts" />
+            </RoleWorkspaceRoute>
+          }
+        />
+        <Route
+          path="/guardian/attendance"
+          element={<Navigate to="/family/attendance" replace />}
         />
         <Route
           path="/learning/classes/:classId"
