@@ -36,6 +36,7 @@ import {
   progressMeasureValues,
 } from '../lib/reporting-measures.js';
 import { useSession } from '../lib/session.js';
+import { PersonalPeriodReport } from './personal-period-report.js';
 
 type Row = {
   id: string;
@@ -261,7 +262,7 @@ function SourceReport({
   reader,
   classId,
 }: {
-  reader: Exclude<LiveReader, 'progress'>;
+  reader: Exclude<LiveReader, 'progress' | 'calendar-period'>;
   classId?: string;
 }) {
   const { context } = useApiContext();
@@ -780,6 +781,8 @@ export function StandardReportPage() {
               reader={report.reader}
               reportKey={report.key}
             />
+          ) : report.reader === 'calendar-period' ? (
+            <PersonalPeriodReport key={scopeKey} />
           ) : report.reader ? (
             <SourceReport
               key={`${scopeKey}:${report.key}`}
