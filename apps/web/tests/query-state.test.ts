@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { queryStateForKey } from '../src/lib/query.js';
+import { createQueryRefreshQueue, queryStateForKey } from '../src/lib/query.js';
 
 void test('changing resource keys immediately hides the previous record', () => {
   const previous = {
@@ -40,4 +40,35 @@ void test('the current resource retains its own state', () => {
     loading: false,
   };
   assert.equal(queryStateForKey(state.key, state), state);
+});
+
+test('refresh waits for readback and a newer refresh settles superseded callers', async () => {
+  const queue = createQueryRefreshQueue();
+  const first = queue.request();
+  const second = queue.request();
+  let complete = false;
+  void second.done.then(() => {
+    complete = true;
+  });
+  await Promise.resolve();
+  assert.equal(complete, false);
+  queue.settle(second.id);
+  await Promise.all([first.done, second.done]);
+  assert.equal(complete, true);
+});
+
+test('older completion cannot settle a newer refresh and scope cleanup cancels it', async () => {
+  const queue = createQueryRefreshQueue();
+  const first = queue.request();
+  const second = queue.request();
+  let complete = false;
+  void second.done.then(() => {
+    complete = true;
+  });
+  queue.settle(first.id);
+  await first.done;
+  assert.equal(complete, false);
+  queue.cancel();
+  await second.done;
+  assert.equal(complete, true);
 });
