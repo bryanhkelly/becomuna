@@ -132,7 +132,10 @@ export function ClassroomMediaControls({
                     void send(
                       current.assetId,
                       'play',
-                      projectedPosition(current, performance.now() - observedAt),
+                      projectedPosition(
+                        current,
+                        performance.now() - observedAt,
+                      ),
                     )
                   }
                 >
@@ -146,7 +149,10 @@ export function ClassroomMediaControls({
                     void send(
                       current.assetId,
                       'pause',
-                      projectedPosition(current, performance.now() - observedAt),
+                      projectedPosition(
+                        current,
+                        performance.now() - observedAt,
+                      ),
                     )
                   }
                 >
