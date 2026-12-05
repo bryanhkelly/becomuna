@@ -53,7 +53,12 @@ void test('teacher and facilitator have independent assigned-work reports', () =
 
 void test('delegated context does not inherit personal or staff reporting', () => {
   const session = context(
-    ['read_learner', 'guardian_relationship', 'manage_organization', 'read_finance'],
+    [
+      'read_learner',
+      'guardian_relationship',
+      'manage_organization',
+      'read_finance',
+    ],
     ['teacher'],
     'org',
   );
@@ -85,10 +90,37 @@ void test('finance relevance does not grant executive or support visibility', ()
 });
 
 void test('catalog uses unique versioned definitions and explicit source readiness', () => {
-  assert.equal(new Set(reportCatalog.map((report) => report.key)).size, reportCatalog.length);
+  assert.equal(
+    new Set(reportCatalog.map((report) => report.key)).size,
+    reportCatalog.length,
+  );
   for (const report of reportCatalog) {
     assert.equal(report.version, 1);
     assert.equal(Boolean(report.reader), Boolean(report.source));
     assert.ok(report.audiences.length);
   }
+});
+
+void test('connected learning records never become institutional measures', () => {
+  const learner = context(['read_learner'], ['learner'], 'org');
+  for (const key of [
+    'class-assignments',
+    'released-grades',
+    'daily-attendance-records',
+    'issued-transcripts',
+  ]) {
+    const report = relevantReports(learner).find((item) => item.key === key);
+    assert.ok(report?.reader);
+    assert.deepEqual(report.metrics, []);
+  }
+  const admin = context(['manage_organization'], [], 'org');
+  assert.ok(!keys(admin).includes('released-grades'));
+  assert.ok(!keys(admin).includes('issued-transcripts'));
+});
+
+void test('facilitator duties remain separate from learner records', () => {
+  const facilitator = context([], ['room_facilitator'], 'org');
+  assert.ok(keys(facilitator).includes('supervision-duties'));
+  assert.ok(!keys(facilitator).includes('released-grades'));
+  assert.ok(!keys(facilitator).includes('issued-transcripts'));
 });
