@@ -42,11 +42,11 @@ export function useEnrollmentApplicants() {
   function canSelect(personId: string) {
     return Boolean(
       personId &&
-        (personId === session?.actor.personId ||
-          (canRepresent &&
-            !authorities.loading &&
-            !authorities.error &&
-            dependents.some((item) => item.personId === personId))),
+      (personId === session?.actor.personId ||
+        (canRepresent &&
+          !authorities.loading &&
+          !authorities.error &&
+          dependents.some((item) => item.personId === personId))),
     );
   }
   return { authorities, dependents, canRepresent, canSelect };
