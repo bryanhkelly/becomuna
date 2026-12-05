@@ -241,6 +241,11 @@ const ReportCardsPage = lazy(() =>
     default: module.ReportCardsPage,
   })),
 );
+const ClassCredentialAdministrationPage = lazy(() =>
+  import('./pages/class-credential-administration-page.js').then((module) => ({
+    default: module.ClassCredentialAdministrationPage,
+  })),
+);
 const CredentialWalletPage = lazy(() =>
   import('./pages/award-records-page.js').then((module) => ({
     default: module.CredentialWalletPage,
@@ -1482,6 +1487,10 @@ export function App() {
           />
           <Route path="/classes" element={<ClassesPage />} />
           <Route path="/classes/:classId" element={<SharedClassPage />} />
+          <Route
+            path="/classes/:classId/credentials"
+            element={<ClassCredentialAdministrationPage />}
+          />
           <Route path="/class/:classId" element={<LegacyClassLink />} />
           <Route path="/enrollments" element={<EnrollmentsPage />} />
           <Route path="/registrar" element={<RegistrarPage />} />
