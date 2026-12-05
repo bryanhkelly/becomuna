@@ -140,6 +140,14 @@ try {
   );
   await ready(apiUrl + '/api/v1/health/ready', api);
   fixture('scripts/accept-synthetic-administrator.mjs');
+  execFileSync(
+    'psql',
+    [
+      '-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X', '-f',
+      'packages/database/schema/fixtures/study_groups_browser.sql',
+    ],
+    { stdio: 'inherit' },
+  );
   const vite = fileURLToPath(
     new URL('../node_modules/vite/bin/vite.js', import.meta.url),
   );
@@ -182,7 +190,12 @@ try {
   }
 
   const visited = new Set();
-  for (const persona of syntheticNativePersonas) {
+  // The teacher creates the group before the learner accepts its invitation.
+  const orderedPersonas = [
+    ...syntheticNativePersonas.filter((item) => item.key === 'teacher'),
+    ...syntheticNativePersonas.filter((item) => item.key !== 'teacher'),
+  ];
+  for (const persona of orderedPersonas) {
     const opened = await openSyntheticNativeSession({
       personaKey: persona.key,
       baseUrl: apiUrl,
@@ -223,6 +236,39 @@ try {
           fullPage: true,
         });
       }
+      if (persona.key === 'teacher' || persona.key === 'learner-harbor') {
+        const classId = '1000000b-0000-4000-8000-000000000007';
+        const role = persona.key === 'teacher' ? 'teaching' : 'learning';
+        const destination = `/${role}/classes/${classId}?view=study-groups`;
+        await page.goto(new URL(destination, webUrl).toString());
+        await assertWorkspace(page);
+        await page.getByRole('heading', { name: 'Study groups', exact: true }).waitFor();
+        if (persona.key === 'teacher') {
+          await page.getByLabel('Group name', { exact: true }).fill('Browser peer study');
+          await page.getByRole('button', { name: 'Create group', exact: true }).click();
+          await page.getByRole('heading', { name: 'Browser peer study', exact: true }).waitFor();
+          await page.getByRole('button', { name: 'Open group', exact: true }).click();
+          await page.getByLabel('Invite active class learner').selectOption('1000000b-0000-4000-8000-00000000000a');
+          await page.getByRole('button', { name: 'Send invitation', exact: true }).click();
+          await page.getByText('invited', { exact: true }).waitFor();
+        } else {
+          await page.getByLabel('Response', { exact: true }).selectOption('accept');
+          await page.getByRole('button', { name: 'Respond', exact: true }).click();
+          await page.getByRole('button', { name: 'Open group', exact: true }).click();
+          await page.getByLabel('Message', { exact: true }).fill('Browser collaboration acceptance.');
+          await page.getByRole('button', { name: 'Post message', exact: true }).click();
+          await page.getByText('Browser collaboration acceptance.', { exact: true }).waitFor();
+        }
+        for (const width of [390, 1440]) {
+          await inspect(page, persona.key + ' Study Groups', width);
+          await page.screenshot({
+            path: evidence + '/' + persona.key + '-study-groups-' + width + '.png',
+            fullPage: true,
+          });
+        }
+        coverage.push({ persona: persona.key, destination });
+        visited.add(destination);
+      }
       const destinations = await page
         .locator('nav[aria-label="Primary navigation"] a[href]')
         .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
@@ -258,6 +304,19 @@ try {
       await opened.logout();
     }
   }
+  const studyGroupReadback = execFileSync(
+    'psql',
+    [
+      '-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X', '-At', '-c',
+      `SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
+        JOIN study_group_posts p ON p.group_id=g.id
+        WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
+          AND g.title='Browser peer study' AND m.state='active'
+          AND p.body='Browser collaboration acceptance.'`,
+    ],
+    { encoding: 'utf8' },
+  ).trim();
+  assert.equal(studyGroupReadback, '1', 'Study Groups browser persistence');
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
   process.stdout.write(
     `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} distinct destinations, ${coverage.length} persona-route checks.\n`,
