@@ -51,3 +51,26 @@ export function requireSupportedMeetingUrl(value: string): string {
   }
   return href;
 }
+
+/** Client-side recognition only; it never verifies remote meeting metadata. */
+export function detectMeetingProvider(
+  value: string,
+): { provider: 'zoom' | 'teams' | 'google_meet'; label: string } | null {
+  try {
+    const url = new URL(requireSupportedMeetingUrl(value));
+    const host = url.hostname;
+    if (host === 'zoom.us' || host === 'zoomgov.com' ||
+        host.endsWith('.zoom.us') || host.endsWith('.zoomgov.com')) {
+      return { provider: 'zoom', label: 'Zoom' };
+    }
+    if (host === 'teams.microsoft.com' || host === 'teams.live.com') {
+      return { provider: 'teams', label: 'Microsoft Teams' };
+    }
+    if (host === 'meet.google.com') {
+      return { provider: 'google_meet', label: 'Google Meet' };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}

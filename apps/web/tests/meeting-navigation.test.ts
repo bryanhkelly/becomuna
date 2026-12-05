@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  detectMeetingProvider,
   requireSupportedMeetingUrl,
   safeMeetingUrl,
 } from '../src/lib/meeting-navigation.js';
@@ -58,4 +59,20 @@ void test('pasted conference links are recognized before a Class is scheduled', 
   ]) {
     assert.throws(() => requireSupportedMeetingUrl(url));
   }
+});
+
+void test('detects provider type without extracting or displaying meeting secrets', () => {
+  assert.deepEqual(
+    detectMeetingProvider('https://church.zoom.us/my/leader?pwd=sensitive'),
+    { provider: 'zoom', label: 'Zoom' },
+  );
+  assert.deepEqual(
+    detectMeetingProvider('https://teams.microsoft.com/l/meetup-join/abc/0?context=sensitive'),
+    { provider: 'teams', label: 'Microsoft Teams' },
+  );
+  assert.deepEqual(
+    detectMeetingProvider('https://meet.google.com/abc-defg-hij'),
+    { provider: 'google_meet', label: 'Google Meet' },
+  );
+  assert.equal(detectMeetingProvider('https://example.com'), null);
 });

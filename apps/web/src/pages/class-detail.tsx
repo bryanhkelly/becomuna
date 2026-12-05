@@ -12,6 +12,7 @@ import { attachExternalMeetingToEvent } from '@becomuna/sdk';
 import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { requireSupportedMeetingUrl } from '../lib/meeting-navigation.js';
+import { MeetingLinkField } from '../components/meeting-link-field.js';
 import { formText, OperationForm } from '../components/operation-form';
 import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -493,6 +494,14 @@ export function ClassDetailPage() {
                             description:
                               'Paste an existing meeting URL. Setup requires organization-wide management authority. If association fails, retry this unchanged form to finish the saved Session.',
                             placeholder: 'https://zoom.us/j/12345678901?pwd=…',
+                            renderControl: ({ id, value, onChange, disabled }: { id: string; value: unknown; onChange: (next: unknown) => void; disabled: boolean }) => (
+                              <MeetingLinkField
+                                id={id}
+                                value={formText(value)}
+                                onChange={onChange}
+                                disabled={disabled}
+                              />
+                            ),
                           },
                         ]
                       : []),
