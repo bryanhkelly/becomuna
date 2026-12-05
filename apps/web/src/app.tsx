@@ -13,6 +13,7 @@ import {
   Typography,
 } from '@becomuna/brentwood';
 import {
+  lazy,
   useEffect,
   useMemo,
   useState,
@@ -46,11 +47,7 @@ import { CompletionPage } from './pages/completion.js';
 import { ConferencesPage } from './pages/conferences-page.js';
 import { CurriculumPage } from './pages/curriculum.js';
 import { DashboardPage } from './pages/dashboard-page.js';
-import {
-  IntelligencePage,
-  ReportCenterPage,
-  StandardReportPage,
-} from './pages/intelligence-page.js';
+
 import { DeploymentDetailPage } from './pages/deployment-detail.js';
 import { DeploymentsPage } from './pages/deployments.js';
 import { DiscoveryPage } from './pages/discovery-page.js';
@@ -72,20 +69,12 @@ import {
   LearnerWorkPage,
   FamilyClassGradesPage,
 } from './pages/learner-work-page.js';
-import { LaunchEntryPage, LaunchWorkspacePage } from './pages/launch-page.js';
+
 import { NotificationsPage } from './pages/notifications-page.js';
 import { SurveyAdministrationPage } from './pages/survey-administration-page.js';
-import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
-import { WebsiteBrandPage } from './pages/website-brand-page.js';
-import { WebsiteTemplatesPage } from './pages/website-templates-page.js';
+
 import { NotFoundPage } from './pages/not-found-page.js';
-import { ProfessionalServicesPage } from './pages/professional-services-page.js';
-import { FundingWorkspacePage } from './pages/funding-workspace-page.js';
-import { InstitutionalPurchasingPage } from './pages/institutional-purchasing-page.js';
-import {
-  OrganizationBillingPage,
-  OrganizationInvoicePage,
-} from './pages/organization-billing-page.js';
+
 import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
 import { OverviewPage } from './pages/overview.js';
@@ -108,6 +97,49 @@ import { PersonalEventsPage } from './pages/personal-events-page.js';
 import { PersonalCalendarPage } from './pages/personal-calendar-page.js';
 import { ProfessionalProfilePage } from './pages/professional-profile-page.js';
 import { isPersonalContext } from './lib/personal-context.js';
+
+const IntelligencePage = lazy(() =>
+  import('./pages/intelligence-page.js').then((module) => ({ default: module.IntelligencePage })),
+);
+const ReportCenterPage = lazy(() =>
+  import('./pages/intelligence-page.js').then((module) => ({ default: module.ReportCenterPage })),
+);
+const StandardReportPage = lazy(() =>
+  import('./pages/intelligence-page.js').then((module) => ({ default: module.StandardReportPage })),
+);
+const LaunchEntryPage = lazy(() =>
+  import('./pages/launch-page.js').then((module) => ({ default: module.LaunchEntryPage })),
+);
+const LaunchWorkspacePage = lazy(() =>
+  import('./pages/launch-page.js').then((module) => ({ default: module.LaunchWorkspacePage })),
+);
+const CampaignsPage = lazy(() =>
+  import('./pages/campaigns-page.js').then((module) => ({ default: module.CampaignsPage })),
+);
+const CampaignDetailPage = lazy(() =>
+  import('./pages/campaigns-page.js').then((module) => ({ default: module.CampaignDetailPage })),
+);
+const WebsiteBrandPage = lazy(() =>
+  import('./pages/website-brand-page.js').then((module) => ({ default: module.WebsiteBrandPage })),
+);
+const WebsiteTemplatesPage = lazy(() =>
+  import('./pages/website-templates-page.js').then((module) => ({ default: module.WebsiteTemplatesPage })),
+);
+const ProfessionalServicesPage = lazy(() =>
+  import('./pages/professional-services-page.js').then((module) => ({ default: module.ProfessionalServicesPage })),
+);
+const FundingWorkspacePage = lazy(() =>
+  import('./pages/funding-workspace-page.js').then((module) => ({ default: module.FundingWorkspacePage })),
+);
+const InstitutionalPurchasingPage = lazy(() =>
+  import('./pages/institutional-purchasing-page.js').then((module) => ({ default: module.InstitutionalPurchasingPage })),
+);
+const OrganizationBillingPage = lazy(() =>
+  import('./pages/organization-billing-page.js').then((module) => ({ default: module.OrganizationBillingPage })),
+);
+const OrganizationInvoicePage = lazy(() =>
+  import('./pages/organization-billing-page.js').then((module) => ({ default: module.OrganizationInvoicePage })),
+);
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
