@@ -1833,6 +1833,63 @@ void test(
           JSON.stringify(correctedAttendance.error),
         );
 
+        const correctedAttendanceId = field(
+          correctedAttendance.data ?? {},
+          'attendanceId',
+        );
+        const attendanceReplay = await client.POST('/api/v1/daily-attendance', {
+          body: {
+            enrollmentId: IDS.fieldsEnrollment,
+            attendanceDate,
+            state: 'late',
+            priorAttendanceId: attendanceId,
+            presenceIds: ['f5000000-0000-4000-8000-00000000010b'],
+            idempotencyKey: 'milo-late-correction',
+          },
+        });
+        assert.equal(attendanceReplay.response.status, 200);
+        assert.equal(
+          field(attendanceReplay.data ?? {}, 'attendanceId'),
+          correctedAttendanceId,
+        );
+        const staleCorrection = await client.POST('/api/v1/daily-attendance', {
+          body: {
+            enrollmentId: IDS.fieldsEnrollment,
+            attendanceDate,
+            state: 'excused',
+            priorAttendanceId: attendanceId,
+            presenceIds: [],
+            idempotencyKey: 'milo-stale-correction',
+          },
+        });
+        assert.equal(staleCorrection.response.status, 422);
+        const attendanceRows: unknown = JSON.parse(
+          psql(
+            DATABASE,
+            `SELECT json_agg(json_build_object(
+                'id', id, 'state', state, 'isCurrent', is_current,
+                'supersedesId', supersedes_id
+              ) ORDER BY is_current)
+              FROM daily_attendance
+              WHERE enrollment_id='${IDS.fieldsEnrollment}'
+                AND attendance_date='${attendanceDate}'`,
+          ),
+        );
+        assert.deepEqual(attendanceRows, [
+          {
+            id: attendanceId,
+            state: 'present',
+            isCurrent: false,
+            supersedesId: null,
+          },
+          {
+            id: correctedAttendanceId,
+            state: 'late',
+            isCurrent: true,
+            supersedesId: attendanceId,
+          },
+        ]);
+
         const adopted = await client.POST('/api/v1/official-academic-grades', {
           body: {
             studentRecordId,

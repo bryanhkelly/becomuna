@@ -943,3 +943,29 @@ export function heartbeatDevice(
     [input.sessionId, input.digest, input.connectionId],
   );
 }
+
+export interface SessionAttendanceRow extends QueryResultRow {
+  revision_id: string;
+  participant_id: string;
+  learner_id: string;
+  state: string;
+  recorded_by: string;
+  observed_at: Date;
+  is_current: boolean;
+  supersedes_id: string | null;
+}
+
+export function sessionAttendanceHistory(
+  sql: Sql,
+  occurrenceId: string,
+  limit: number,
+  after: string | null,
+  subjectId: string | null,
+) {
+  return sql.query<SessionAttendanceRow>(
+    `SELECT revision_id, participant_id, learner_id, state, recorded_by,
+            observed_at, is_current, supersedes_id
+     FROM becomuna_auth.session_attendance_history($1,$2,$3,$4)`,
+    [occurrenceId, limit, after, subjectId],
+  );
+}

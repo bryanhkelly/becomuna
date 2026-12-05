@@ -195,6 +195,13 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireCommandAttribution(principal);
           requireWorkspaceSelection(principal);
+          if (principal.workspace.siteId) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An operation-wide attendance workspace is required.',
+            );
+          }
           const attendanceId = commandId(
             principal.actorPersonId,
             'daily-attendance',
@@ -211,6 +218,7 @@ export function createSisService(database: Database) {
             presenceIds: body.presenceIds,
           });
           receipt(result.rows[0]?.id, attendanceId);
+          // The persisted receipt projection is promoted with the forward migration.
           return {
             attendanceId,
             state: body.state,
@@ -399,6 +407,367 @@ export function createSisService(database: Database) {
               institutionId: row.institution_id,
               studentNumber: row.student_number,
               status: row.status,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    submitAttendanceExcuse(
+      credential: string,
+      attendanceId: string,
+      body: { reason: string; idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const requestId = commandId(
+            principal.actorPersonId,
+            'attendance-excuse',
+            body.idempotencyKey,
+          );
+          const result = await repository.submitAttendanceExcuse(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            attendanceId,
+            requestId,
+            reason: body.reason,
+          });
+          receipt(result.rows[0]?.id, requestId);
+          return { requestId, decision: 'pending' as const };
+        },
+      );
+    },
+    reviewAttendanceExcuse(
+      credential: string,
+      requestId: string,
+      body: {
+        operationId: string;
+        decision: 'approved' | 'denied';
+        reason: string;
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          if (principal.workspace.siteId) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An operation-wide attendance workspace is required.',
+            );
+          }
+          const reviewId = commandId(
+            principal.actorPersonId,
+            'attendance-excuse-review',
+            body.idempotencyKey,
+          );
+          const correctionId =
+            body.decision === 'approved'
+              ? commandId(
+                  principal.actorPersonId,
+                  'attendance-excuse-correction',
+                  body.idempotencyKey,
+                )
+              : null;
+          const result = await repository.reviewAttendanceExcuse(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            requestId,
+            reviewId,
+            operationId: body.operationId,
+            decision: body.decision,
+            reason: body.reason,
+            correctionId,
+          });
+          receipt(result.rows[0]?.id, reviewId);
+          return { requestId, reviewId, decision: body.decision, correctionId };
+        },
+      );
+    },
+    attendanceExcuses(
+      credential: string,
+      query: { learnerId?: string; operationId?: string; limit?: number; cursor?: string },
+      personal: boolean,
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          if (!personal) {
+            requireCommandAttribution(principal);
+            if (!query.operationId) {
+              throw new ApiError(400, 'invalid_request', 'Select an operation.');
+            }
+            requireOperation(principal, query.operationId);
+            if (principal.workspace.siteId) {
+              throw new ApiError(
+                403,
+                'forbidden',
+                'An operation-wide attendance workspace is required.',
+              );
+            }
+          }
+          if (
+            personal &&
+            query.learnerId &&
+            principal.grantKind !== 'self' &&
+            query.learnerId !== principal.representedPersonId
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const rows = await repository.attendanceExcuses(
+            sql,
+            personal ? query.learnerId ?? principal.representedPersonId : null,
+            query.operationId ?? null,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.request_id);
+          return {
+            items: page.items.map((row) => ({
+              requestId: row.request_id,
+              attendanceId: row.attendance_id,
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              operationId: row.operation_id,
+              attendanceDate: row.attendance_date,
+              requestActorId: row.request_actor_id,
+              requestReason: row.request_reason,
+              reviewId: row.review_id,
+              decision: row.review_decision,
+              reviewReason: row.review_reason,
+              reviewActorId: row.review_actor_id,
+              reviewable: row.reviewable,
+              requestedAt: row.requested_at.toISOString(),
+              reviewedAt: instant(row.reviewed_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    personalAttendance(
+      credential: string,
+      query: { learnerId?: string; operationId?: string; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          if (
+            query.learnerId &&
+            principal.grantKind !== 'self' &&
+            query.learnerId !== principal.representedPersonId
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const result = await repository.personalAttendance(
+            sql,
+            query.learnerId ?? principal.representedPersonId,
+            query.operationId ?? null,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              operationId: row.operation_id,
+              operationName: row.operation_name,
+              attendanceDate: row.attendance_date,
+              state: row.state,
+              recordedBy: row.recorded_by,
+              isCurrent: row.is_current,
+              supersedesId: row.supersedes_id,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    expectedAttendance(
+      credential: string,
+      query: {
+        operationId: string;
+        date: string;
+        limit?: number;
+        cursor?: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, query.operationId);
+          if (
+            principal.workspace.siteId ||
+            !principal.workspace.capabilities.includes('read_attendance')
+          ) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An authorized operation-wide attendance workspace is required.',
+            );
+          }
+          const limit = limitOf(query.limit);
+          const rows = await repository.expectedAttendance(
+            sql,
+            query.operationId,
+            query.date,
+            limit + 1,
+            query.cursor ? decodeCursor(query.cursor) : null,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
+          return {
+            items: page.items.map((row) => ({
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              deploymentId: row.deployment_id,
+              deploymentName: row.deployment_name,
+              siteIds: row.site_ids,
+              occurrenceIds: row.occurrence_ids,
+              attendanceId: row.attendance_id,
+              attendanceState: row.attendance_state,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    recordAttendanceBatch(
+      credential: string,
+      body: {
+        operationId: string;
+        date: string;
+        idempotencyKey: string;
+        entries: Omit<repository.AttendanceBatchEntry, 'attendanceId'>[];
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          if (principal.workspace.siteId) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An operation-wide attendance workspace is required.',
+            );
+          }
+          const batchId = commandId(
+            principal.actorPersonId,
+            'daily-attendance-batch',
+            body.idempotencyKey,
+          );
+          const entries = body.entries.map((entry) => ({
+            ...entry,
+            attendanceId: deterministicId([
+              'daily-attendance-batch-entry',
+              batchId,
+              entry.enrollmentId,
+            ]),
+          }));
+          const rows = await repository.recordAttendanceBatch(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            date: body.date,
+            batchId,
+            entries,
+          });
+          const ids = rows.rows[0]?.ids ?? [];
+          if (
+            ids.length !== entries.length ||
+            entries.some((entry) => !ids.includes(entry.attendanceId))
+          ) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Attendance batch receipt unavailable.',
+            );
+          }
+          return {
+            batchId,
+            items: entries.map((entry) => ({
+              enrollmentId: entry.enrollmentId,
+              attendanceId: entry.attendanceId,
+              state: entry.state,
+            })),
+          };
+        },
+      );
+    },
+    attendanceRecordingRoster(
+      credential: string,
+      query: {
+        operationId: string;
+        date: string;
+        limit?: number;
+        cursor?: string;
+      },
+      selectedSiteId?: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, query.operationId);
+          if (
+            selectedSiteId ||
+            !principal.workspace.capabilities.includes('read_attendance')
+          ) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An authorized operation-wide attendance workspace is required.',
+            );
+          }
+          const limit = limitOf(query.limit);
+          const rows = await repository.attendanceRecordingRoster(
+            sql,
+            query.operationId,
+            query.date,
+            limit + 1,
+            query.cursor ? decodeCursor(query.cursor) : null,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
+          return {
+            items: page.items.map((row) => ({
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              deploymentId: row.deployment_id,
+              deploymentName: row.deployment_name,
+              attendanceId: row.attendance_id,
+              attendanceState: row.attendance_state,
+              presenceIds: row.presence_ids,
             })),
             nextCursor: page.nextCursor,
           };

@@ -296,7 +296,7 @@ export function attendance(
   after: string | null,
 ) {
   return sql.query<AttendanceRow>(
-    `SELECT attendance_id AS id, enrollment_id, learner_id, attendance_date,
+    `SELECT attendance_id AS id, enrollment_id, learner_id, attendance_date::text,
             state, recorded_by, is_current, supersedes_id
      FROM becomuna_auth.my_daily_attendance($1,$2,$3)`,
     [operationId, limit, after],
@@ -476,5 +476,212 @@ export function restrictedRecords(
      FROM becomuna_auth.my_restricted_student_records($1,$2)
      ORDER BY record_type, record_id`,
     [operationId, personId],
+  );
+}
+
+export interface AttendanceRecordingRow extends QueryResultRow {
+  enrollment_id: string;
+  learner_id: string;
+  given_name: string;
+  family_name: string;
+  deployment_id: string;
+  deployment_name: string;
+  attendance_id: string | null;
+  attendance_state: string | null;
+  presence_ids: string[];
+}
+
+export function attendanceRecordingRoster(
+  sql: Sql,
+  operationId: string,
+  date: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AttendanceRecordingRow>(
+    `SELECT enrollment_id, learner_id, given_name, family_name,
+            deployment_id, deployment_name, attendance_id,
+            attendance_state, presence_ids
+     FROM becomuna_auth.daily_attendance_recording_roster($1,$2,$3,$4)`,
+    [operationId, date, limit, after],
+  );
+}
+
+export interface PersonalAttendanceRow extends AttendanceRow {
+  operation_id: string;
+  operation_name: string;
+}
+
+export function personalAttendance(
+  sql: Sql,
+  subjectId: string,
+  operationId: string | null,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<PersonalAttendanceRow>(
+    `SELECT attendance_id AS id, enrollment_id, learner_id, operation_id,
+            operation_name, attendance_date::text, state, recorded_by,
+            is_current, supersedes_id
+     FROM becomuna_auth.personal_daily_attendance($1,$2,$3,$4)`,
+    [subjectId, operationId, limit, after],
+  );
+}
+
+export interface AttendanceExcuseRow extends QueryResultRow {
+  request_id: string;
+  attendance_id: string;
+  enrollment_id: string;
+  learner_id: string;
+  operation_id: string;
+  attendance_date: string;
+  request_actor_id: string;
+  request_reason: string;
+  review_id: string | null;
+  review_decision: string;
+  review_reason: string | null;
+  review_actor_id: string | null;
+  reviewable: boolean;
+  requested_at: Date;
+  reviewed_at: Date | null;
+}
+
+export function submitAttendanceExcuse(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    requestId: string;
+    attendanceId: string;
+    reason: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.submit_attendance_excuse($1,$2,$3,$4,$5) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.requestId,
+      input.attendanceId,
+      input.reason,
+    ],
+  );
+}
+
+export function reviewAttendanceExcuse(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    requestId: string;
+    reviewId: string;
+    operationId: string;
+    decision: 'approved' | 'denied';
+    reason: string;
+    correctionId: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.review_attendance_excuse($1,$2,$3,$4,$5,$6,$7,$8) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.requestId,
+      input.reviewId,
+      input.operationId,
+      input.decision,
+      input.reason,
+      input.correctionId,
+    ],
+  );
+}
+
+export function attendanceExcuses(
+  sql: Sql,
+  subjectId: string | null,
+  operationId: string | null,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AttendanceExcuseRow>(
+    `SELECT request_id, attendance_id, enrollment_id, learner_id,
+            operation_id, attendance_date::text, request_actor_id,
+            request_reason, review_id, review_decision, review_reason,
+            review_actor_id, reviewable, requested_at, reviewed_at
+     FROM becomuna_auth.list_attendance_excuse_requests($1,$2,$3,$4)`,
+    [subjectId, operationId, limit, after],
+  );
+}
+
+export interface ExpectedAttendanceRow extends QueryResultRow {
+  enrollment_id: string;
+  learner_id: string;
+  given_name: string;
+  family_name: string;
+  deployment_id: string;
+  deployment_name: string;
+  site_ids: string[];
+  occurrence_ids: string[];
+  attendance_id: string | null;
+  attendance_state: string | null;
+}
+
+export function expectedAttendance(
+  sql: Sql,
+  operationId: string,
+  date: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ExpectedAttendanceRow>(
+    `SELECT enrollment_id, learner_id, given_name, family_name,
+            deployment_id, deployment_name, site_ids, occurrence_ids,
+            attendance_id, attendance_state
+     FROM becomuna_auth.expected_daily_attendance($1,$2,$3,$4)`,
+    [operationId, date, limit, after],
+  );
+}
+
+export interface AttendanceBatchEntry {
+  enrollmentId: string;
+  attendanceId: string;
+  state: string;
+  priorAttendanceId?: string | null;
+  presenceIds: string[];
+}
+
+export function recordAttendanceBatch(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    operationId: string;
+    date: string;
+    batchId: string;
+    entries: AttendanceBatchEntry[];
+  },
+) {
+  return sql.query<{ ids: string[] }>(
+    'SELECT becomuna_auth.record_daily_attendance_batch($1,$2,$3,$4,$5,$6::jsonb) AS ids',
+    [
+      input.sessionId,
+      input.digest,
+      input.operationId,
+      input.date,
+      input.batchId,
+      JSON.stringify(input.entries),
+    ],
+  );
+}
+
+export function attendanceReceipt(
+  sql: Sql,
+  sessionId: string,
+  digest: string,
+  attendanceId: string,
+) {
+  return sql.query<{ attendance_id: string; state: string; is_current: boolean }>(
+    'SELECT attendance_id, state, is_current FROM becomuna_auth.daily_attendance_receipt($1,$2,$3)',
+    [sessionId, digest, attendanceId],
   );
 }

@@ -1,49 +1,101 @@
 import {
+  Button,
   DirectoryTable,
   EmptyState,
+  Field,
+  Input,
   PageFrame,
   PageHeader,
+  Select,
   WorkspaceNotice,
   WorkspacePanel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
+import { iterateCollection, type paths } from '@becomuna/sdk';
+import { useMemo, useState } from 'react';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
-type DailyAttendance = {
-  id: string;
-  enrollmentId: string;
-  learnerId: string;
-  attendanceDate: string;
-  state: string;
-  recordedBy: string;
-  isCurrent: boolean;
-  supersedesId: string | null;
-};
+type DailyAttendance =
+  paths['/api/v1/daily-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
+
+type AttendanceState =
+  paths['/api/v1/daily-attendance']['post']['requestBody']['content']['application/json']['state'];
 
 export function AttendancePage() {
+  const { operationId, scopeKey } = useSession();
+  return <AttendanceWorkspace key={scopeKey} operationId={operationId} />;
+}
+
+function AttendanceWorkspace({ operationId }: { operationId: string }) {
   const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
+  const { headers, scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  const operationId = session?.workspace.operationId || '';
+  const [correctionId, setCorrectionId] = useState<string>();
+  const [confirmation, setConfirmation] = useState<string>();
+  const [dateFilter, setDateFilter] = useState('');
+  const [stateFilter, setStateFilter] = useState('');
+  const [historyFilter, setHistoryFilter] = useState('current');
+  const [formEpoch, setFormEpoch] = useState(0);
+  const canWrite =
+    session?.context.grantKind === 'self' &&
+    session.context.representedPersonId === session.actor.personId &&
+    session.workspace.capabilities.includes('write_attendance');
   const attendance = useSdkQuery(
     `${scopeKey}:attendance:daily`,
     async (signal) => {
       if (!operationId) throw new Error('Select an operation workspace first.');
-      const response = await client.GET('/api/v1/daily-attendance', {
-        headers,
-        signal,
-        params: { query: { operationId, limit: 100 } },
-      });
-      return unwrap(response);
+      return iterateCollection<DailyAttendance>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/daily-attendance', {
+              headers,
+              signal,
+              params: {
+                query: {
+                  operationId,
+                  limit: 50,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { maxPages: 10, signal },
+      );
     },
   );
+  const correction = attendance.data?.items.find(
+    (item) => item.id === correctionId && item.isCurrent,
+  );
+  const visibleRows = (attendance.data?.items ?? [])
+    .filter(
+      (item) =>
+        (!dateFilter || item.attendanceDate === dateFilter) &&
+        (!stateFilter || item.state === stateFilter) &&
+        (historyFilter === 'all' || item.isCurrent),
+    )
+    .sort((a, b) => b.attendanceDate.localeCompare(a.attendanceDate));
   const columns = useMemo<DirectoryColumn<DailyAttendance>[]>(
     () => [
+      {
+        id: 'action',
+        title: 'Action',
+        render: (item) =>
+          canWrite && item.isCurrent ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setConfirmation(undefined);
+                setCorrectionId(item.id);
+              }}
+            >
+              Correct
+            </Button>
+          ) : null,
+      },
       { id: 'date', title: 'Date', render: (item) => item.attendanceDate },
       { id: 'learner', title: 'Learner', render: (item) => item.learnerId },
       {
@@ -66,7 +118,7 @@ export function AttendancePage() {
         render: (item) => (item.isCurrent ? 'Current' : 'Superseded'),
       },
     ],
-    [],
+    [canWrite],
   );
 
   return (
@@ -91,10 +143,45 @@ export function AttendancePage() {
         title="Daily attendance"
         description="Only the records returned for the exact current actor, operation, and represented subject."
       >
+        <div className="form-grid">
+          <Field label="Attendance date">
+            <Input
+              type="date"
+              value={dateFilter}
+              onChange={(event) => setDateFilter(event.target.value)}
+            />
+          </Field>
+          <Field label="Attendance state">
+            <Select
+              value={stateFilter}
+              onChange={(event) => setStateFilter(event.target.value)}
+            >
+              <option value="">All states</option>
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+              <option value="late">Late</option>
+              <option value="excused">Excused</option>
+              <option value="partial">Partial</option>
+            </Select>
+          </Field>
+          <Field label="Revision visibility">
+            <Select
+              value={historyFilter}
+              onChange={(event) => setHistoryFilter(event.target.value)}
+            >
+              <option value="current">Current records</option>
+              <option value="all">All revisions</option>
+            </Select>
+          </Field>
+        </div>
+        <p>
+          {visibleRows.length} matching loaded records. This is not an
+          expected-attendance count or rate.
+        </p>
         <DirectoryTable
           label="Official daily attendance"
           caption="Authoritative day attendance and correction lineage."
-          rows={attendance.data?.items || []}
+          rows={visibleRows}
           columns={columns}
           rowKey={(item) => item.id}
           loading={attendance.loading ? 'Loading daily attendance.' : false}
@@ -104,84 +191,148 @@ export function AttendancePage() {
           onRetry={() => void attendance.refetch()}
           empty={
             <EmptyState
-              title="No daily attendance returned"
+              title="No matching daily attendance records"
               description="Missing attendance is not the same as an absent record."
             />
           }
         />
-        {attendance.data?.nextCursor ? (
+        {attendance.data && !attendance.data.complete ? (
           <WorkspaceNotice tone="attention">
-            More attendance records exist beyond this bounded read. Narrow the
-            authorized scope before relying on this list as exhaustive.
+            This is a partial attendance history. Additional authorized records
+            may exist.
           </WorkspaceNotice>
         ) : null}
       </WorkspacePanel>
-      <WorkspacePanel
-        title="Record or correct daily attendance"
-        description="Corrections require the prior attendance ID. The server validates evidence and supersession."
-      >
-        <OperationForm
-          fields={[
-            { name: 'enrollmentId', label: 'Enrollment ID', required: true },
-            {
-              name: 'attendanceDate',
-              label: 'Attendance date (YYYY-MM-DD)',
-              required: true,
-            },
-            {
-              name: 'state',
-              label: 'State',
-              required: true,
-              type: 'select',
-              options: [
-                { value: 'present', label: 'Present' },
-                { value: 'absent', label: 'Absent' },
-                { value: 'late', label: 'Late' },
-                { value: 'excused', label: 'Excused' },
-                { value: 'partial', label: 'Partial' },
-              ],
-            },
-            {
-              name: 'priorAttendanceId',
-              label: 'Prior attendance ID (correction)',
-            },
-            {
-              name: 'presenceIds',
-              label: 'Presence evidence IDs',
-              description:
-                'Comma-separated UUIDs. Submit none only when the canonical rule permits it.',
-              required: true,
-            },
-          ]}
-          submitLabel="Record attendance"
-          onSubmit={async (values) =>
-            unwrap(
-              await client.POST('/api/v1/daily-attendance', {
-                headers,
-                body: {
-                  enrollmentId: formText(values['enrollmentId']).trim(),
-                  attendanceDate: formText(values['attendanceDate']).trim(),
-                  state: formText(values['state']) as
-                    'present' | 'absent' | 'late' | 'excused' | 'partial',
-                  ...(formText(values['priorAttendanceId']).trim()
-                    ? {
-                        priorAttendanceId: formText(
-                          values['priorAttendanceId'],
-                        ).trim(),
-                      }
-                    : {}),
-                  presenceIds: formText(values['presenceIds'])
-                    .split(',')
-                    .map((item) => item.trim())
-                    .filter(Boolean),
-                  idempotencyKey: formText(values['idempotencyKey']),
-                },
-              }),
-            )
+      {confirmation ? (
+        <WorkspaceNotice tone="success">{confirmation}</WorkspaceNotice>
+      ) : null}
+      {operationId && canWrite ? (
+        <WorkspacePanel
+          title={
+            correctionId
+              ? 'Correct daily attendance'
+              : 'Record daily attendance'
           }
-          onSuccess={() => void attendance.refetch()}
-        />
-      </WorkspacePanel>
+          description="Select a current record above to correct it. The server validates evidence and supersession."
+        >
+          {correctionId ? (
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => setCorrectionId(undefined)}
+              >
+                Cancel correction
+              </Button>
+              {correction ? (
+                <p>
+                  Correcting {correction.attendanceDate} for learner{' '}
+                  {correction.learnerId}. Current state: {correction.state}.
+                </p>
+              ) : (
+                <WorkspaceNotice tone="attention">
+                  The selected revision is no longer available as a current
+                  record. Refresh the history and select the current revision.
+                </WorkspaceNotice>
+              )}
+            </>
+          ) : null}
+          {!correctionId || correction ? (
+            <OperationForm
+              key={correctionId ?? `new:${formEpoch}`}
+              fields={[
+                ...(!correction
+                  ? [
+                      {
+                        name: 'enrollmentId',
+                        label: 'Enrollment ID',
+                        required: true,
+                      },
+                      {
+                        name: 'attendanceDate',
+                        label: 'Attendance date (YYYY-MM-DD)',
+                        required: true,
+                      },
+                    ]
+                  : []),
+                {
+                  name: 'state',
+                  label: 'State',
+                  required: true,
+                  type: 'select',
+                  initialValue: correction?.state ?? '',
+                  options: [
+                    { value: 'present', label: 'Present' },
+                    { value: 'absent', label: 'Absent' },
+                    { value: 'late', label: 'Late' },
+                    { value: 'excused', label: 'Excused' },
+                    { value: 'partial', label: 'Partial' },
+                  ],
+                },
+                {
+                  name: 'presenceIds',
+                  label: 'Presence evidence IDs',
+                  description:
+                    'Comma-separated UUIDs. Required for present, late or partial; leave blank for absent or excused.',
+                },
+              ]}
+              submitLabel={correction ? 'Save correction' : 'Record attendance'}
+              onSubmit={async (values) => {
+                const state = formText(values['state']) as AttendanceState;
+                const presenceIds = formText(values['presenceIds'])
+                  .split(',')
+                  .map((item) => item.trim())
+                  .filter(Boolean);
+                const needsPresence =
+                  state === 'present' ||
+                  state === 'late' ||
+                  state === 'partial';
+                if (needsPresence && presenceIds.length === 0) {
+                  throw new Error(
+                    'This attendance state requires presence evidence.',
+                  );
+                }
+                if (!needsPresence && presenceIds.length > 0) {
+                  throw new Error(
+                    'Absent and excused records cannot include presence evidence.',
+                  );
+                }
+                if (new Set(presenceIds).size !== presenceIds.length) {
+                  throw new Error('Presence evidence IDs must be unique.');
+                }
+                return unwrap(
+                  await client.POST('/api/v1/daily-attendance', {
+                    headers,
+                    body: {
+                      enrollmentId:
+                        correction?.enrollmentId ??
+                        formText(values['enrollmentId']).trim(),
+                      attendanceDate:
+                        correction?.attendanceDate ??
+                        formText(values['attendanceDate']).trim(),
+                      state,
+                      ...(correction
+                        ? { priorAttendanceId: correction.id }
+                        : {}),
+                      presenceIds,
+                      idempotencyKey: formText(values['idempotencyKey']),
+                    },
+                  }),
+                );
+              }}
+              onSuccess={() => {
+                setConfirmation(
+                  correction
+                    ? 'Correction accepted by the server.'
+                    : 'Attendance accepted by the server.',
+                );
+                setCorrectionId(undefined);
+                setFormEpoch((epoch) => epoch + 1);
+                void attendance.refetch();
+              }}
+            />
+          ) : null}
+        </WorkspacePanel>
+      ) : null}
     </PageFrame>
   );
 }
