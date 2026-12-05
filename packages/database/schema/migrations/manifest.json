@@ -448,6 +448,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0045-classroom-polls and recorded its artifact checksum",
       "skippedMessage": "skipped 0045-classroom-polls; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0046-student-safeguarding-lifecycle",
+      "sql": "0046-student-safeguarding-lifecycle.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "002ff0ba4eca1291d84509d66612d9d10839843db93abaa9dce5ccf4974ca0e8",
+      "artifact": "../forward/0046-student-safeguarding-lifecycle.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0046-student-safeguarding-lifecycle and recorded its artifact checksum",
+      "skippedMessage": "skipped 0046-student-safeguarding-lifecycle; recorded checksum matches the forward artifact"
     }
   ]
 }
