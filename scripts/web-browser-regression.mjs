@@ -43,11 +43,8 @@ const fixtureEnv = {
 
 // Match the restricted runtime role setup in the canonical API integration suite.
 mkdirSync(evidence, { recursive: true });
-execFileSync(
-  'psql',
-  ['-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X'],
-  {
-    input: `DO $$ BEGIN
+execFileSync('psql', ['-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X'], {
+  input: `DO $$ BEGIN
       CREATE ROLE becomuna_api_runtime LOGIN PASSWORD '${runtimePassword}'
         NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT;
     EXCEPTION WHEN duplicate_object THEN
@@ -56,9 +53,8 @@ execFileSync(
     END $$;
     GRANT becomuna_app TO becomuna_api_runtime;
     GRANT CONNECT ON DATABASE becomuna_test_migration TO becomuna_api_runtime;`,
-    stdio: ['pipe', 'inherit', 'inherit'],
-  },
-);
+  stdio: ['pipe', 'inherit', 'inherit'],
+});
 
 const children = [];
 const coverage = [];
@@ -183,7 +179,12 @@ try {
   execFileSync(
     'psql',
     [
-      '-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X', '-f',
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-f',
       'packages/database/schema/fixtures/study_groups_browser.sql',
     ],
     { stdio: 'inherit' },
@@ -263,27 +264,78 @@ try {
         const destination = `/${role}/classes/${classId}?view=study-groups`;
         await page.goto(new URL(destination, webUrl).toString());
         await assertWorkspace(page);
-        await page.getByRole('heading', { name: 'Study groups', exact: true }).waitFor();
+        await page
+          .getByRole('heading', { name: 'Study groups', exact: true })
+          .waitFor();
         if (persona.key === 'teacher') {
-          await page.getByLabel('Group name', { exact: true }).fill('Browser peer study');
-          await page.getByRole('button', { name: 'Create group', exact: true }).click();
-          await page.getByRole('heading', { name: 'Browser peer study', exact: true }).waitFor();
-          await page.getByRole('button', { name: 'Open group', exact: true }).click();
-          await page.getByLabel('Invite active class learner').selectOption('1000000b-0000-4000-8000-00000000000a');
-          await page.getByRole('button', { name: 'Send invitation', exact: true }).click();
+          await page
+            .getByLabel('Group name', { exact: true })
+            .fill('Browser peer study');
+          await page
+            .getByRole('button', { name: 'Create group', exact: true })
+            .click();
+          await page
+            .getByRole('heading', { name: 'Browser peer study', exact: true })
+            .waitFor();
+          await page
+            .getByRole('button', { name: 'Open group', exact: true })
+            .click();
+          await page
+            .getByLabel('Invite active class learner')
+            .selectOption('1000000b-0000-4000-8000-00000000000a');
+          await page
+            .getByRole('button', { name: 'Send invitation', exact: true })
+            .click();
           await page.getByText('invited', { exact: true }).waitFor();
+          await page.getByText('No messages yet.', { exact: true }).waitFor();
+          await page
+            .getByLabel('Message', { exact: true })
+            .fill('Browser instructor discussion prompt.');
+          await page
+            .getByRole('button', { name: 'Post message', exact: true })
+            .click();
+          await page
+            .getByText('Browser instructor discussion prompt.', { exact: true })
+            .waitFor();
         } else {
-          await page.getByLabel('Response', { exact: true }).selectOption('accept');
-          await page.getByRole('button', { name: 'Respond', exact: true }).click();
-          await page.getByRole('button', { name: 'Open group', exact: true }).click();
-          await page.getByLabel('Message', { exact: true }).fill('Browser collaboration acceptance.');
-          await page.getByRole('button', { name: 'Post message', exact: true }).click();
-          await page.getByText('Browser collaboration acceptance.', { exact: true }).waitFor();
+          await page
+            .getByLabel('Response', { exact: true })
+            .selectOption('accept');
+          await page
+            .getByRole('button', { name: 'Respond', exact: true })
+            .click();
+          await page
+            .getByRole('button', { name: 'Open group', exact: true })
+            .click();
+          await page
+            .getByText('Browser instructor discussion prompt.', { exact: true })
+            .waitFor();
+          await page
+            .getByLabel('Message', { exact: true })
+            .fill('Browser collaboration acceptance.');
+          await page
+            .getByRole('button', { name: 'Post message', exact: true })
+            .click();
+          await page
+            .getByText('Browser collaboration acceptance.', { exact: true })
+            .waitFor();
+          const discussionMessages = await page.locator('p').allTextContents();
+          const promptIndex = discussionMessages.indexOf(
+            'Browser instructor discussion prompt.',
+          );
+          const replyIndex = discussionMessages.indexOf(
+            'Browser collaboration acceptance.',
+          );
+          assert.ok(
+            promptIndex >= 0 && replyIndex > promptIndex,
+            'Instructor prompt precedes learner reply in the discussion',
+          );
         }
         for (const width of [390, 1440]) {
           await inspect(page, persona.key + ' Study Groups', width);
           await page.screenshot({
-            path: evidence + '/' + persona.key + '-study-groups-' + width + '.png',
+            path:
+              evidence + '/' + persona.key + '-study-groups-' + width + '.png',
             fullPage: true,
           });
         }
@@ -328,16 +380,26 @@ try {
   const studyGroupReadback = execFileSync(
     'psql',
     [
-      '-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X', '-At', '-c',
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-At',
+      '-c',
       `SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
         JOIN study_group_posts p ON p.group_id=g.id
         WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
           AND g.title='Browser peer study' AND m.state='active'
-          AND p.body='Browser collaboration acceptance.'`,
+          AND p.body IN ('Browser instructor discussion prompt.', 'Browser collaboration acceptance.')`,
     ],
     { encoding: 'utf8' },
   ).trim();
-  assert.equal(studyGroupReadback, '1', 'Study Groups browser persistence');
+  assert.equal(
+    studyGroupReadback,
+    '2',
+    'Study Groups cross-role browser persistence',
+  );
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
   process.stdout.write(
     `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} distinct destinations, ${coverage.length} persona-route checks.\n`,
