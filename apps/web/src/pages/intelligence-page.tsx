@@ -4,663 +4,486 @@ import {
   EmptyState,
   PageFrame,
   PageHeader,
-  ReportChart,
+  QueryState,
   StatCard,
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
-import {
-  collectEvidence,
-  invoiceBalances,
-  summarizeEvidencePage,
-} from '../lib/intelligence-evidence.js';
+import { collectLearningClasses } from '../lib/learner-data.js';
+import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession, type SessionData } from '../lib/session.js';
+import {
+  relevantReports,
+  reportingDomains,
+  reportingLevel,
+  type ReportDefinition,
+  type LiveReader,
+} from '../lib/reporting-catalog.js';
+import { useSession } from '../lib/session.js';
 
-type View =
-  'executive' | 'geography' | 'partnerships' | 'impact' | 'engagement';
-type EvidenceRow = {
+type Row = {
   id: string;
-  label: string;
+  title: string;
   state: string;
   detail: string;
   href?: string;
-  invoice?: {
-    currency: string;
-    total: string;
-    allocated: string;
-    outstanding: string;
-  };
 };
-type EvidencePage = { items: EvidenceRow[]; nextCursor: string | null };
-type LoadEvidence = (
-  signal: AbortSignal,
-  cursor: string | undefined,
-) => Promise<EvidencePage>;
 
-const views: { id: View; title: string; path: string }[] = [
-  { id: 'executive', title: 'Executive overview', path: '/intelligence' },
-  {
-    id: 'geography',
-    title: 'Geographic intelligence',
-    path: '/intelligence/geography',
-  },
-  {
-    id: 'partnerships',
-    title: 'Partnerships and funding',
-    path: '/intelligence/partnerships',
-  },
-  { id: 'impact', title: 'Community impact', path: '/intelligence/impact' },
-  { id: 'engagement', title: 'Engagement', path: '/intelligence/engagement' },
-];
+type Result = { items: Row[]; nextCursor: string | null };
 
-function access(session: SessionData | undefined) {
-  const capabilities = session?.workspace.capabilities ?? [];
-  const institutional = Boolean(session?.workspace.organizationId);
-  return {
-    management: institutional && capabilities.includes('manage_organization'),
-    finance: institutional && capabilities.includes('read_finance'),
-    programs:
-      institutional &&
-      (capabilities.includes('write_catalog') ||
-        capabilities.includes('write_enrollment')),
-    enrollment: institutional && capabilities.includes('write_enrollment'),
-  };
+function ReportingNavigation() {
+  return (
+    <nav className="action-row" aria-label="Reporting navigation">
+      <NavLink to="/intelligence" end>
+        My intelligence
+      </NavLink>
+      <NavLink to="/reports">My reports</NavLink>
+    </nav>
+  );
 }
 
-export function canUseIntelligence(session: SessionData | undefined): boolean {
-  const permissions = access(session);
-  return permissions.management || permissions.finance || permissions.programs;
+function ReportCards({ reports }: { reports: readonly ReportDefinition[] }) {
+  return (
+    <div className="dashboard-grid">
+      {reports.map((report) => (
+        <WorkspacePanel
+          key={report.key}
+          title={report.title}
+          description={report.description}
+        >
+          <p>{report.reader ? 'Connected source' : 'Governed service pending'}</p>
+          <Button asChild variant="outline">
+            <Link to={`/reports/${report.key}`}>
+              {report.reader ? 'Open report' : 'View report definition'}
+            </Link>
+          </Button>
+        </WorkspacePanel>
+      ))}
+    </div>
+  );
 }
 
-function allowedView(view: View, permissions: ReturnType<typeof access>) {
-  switch (view) {
-    case 'executive':
-      return (
-        permissions.management || permissions.finance || permissions.programs
-      );
-    case 'geography':
-    case 'engagement':
-      return permissions.management;
-    case 'partnerships':
-      return permissions.management || permissions.finance;
-    case 'impact':
-      return permissions.programs;
-  }
+function ReportingHome({ catalog = false }: { catalog?: boolean }) {
+  const { session, operationId } = useSession();
+  const { domain } = useParams();
+  const [search, setSearch] = useState('');
+  if (!session) return null;
+  const reports = relevantReports(session);
+  const selectedDomain = reportingDomains.find((item) => item.key === domain);
+  const availableDomains = reportingDomains.filter((item) =>
+    reports.some((report) => report.domain === item.key),
+  );
+  const filtered = reports.filter(
+    (report) =>
+      (!domain || report.domain === domain) &&
+      (report.title + ' ' + report.description)
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  const level = reportingLevel(session);
+  const scope = [
+    session.workspace.organizationName,
+    session.workspace.operationName || (operationId ? 'Selected operation' : ''),
+    session.workspace.siteName,
+  ]
+    .filter(Boolean)
+    .join(' / ');
+  return (
+    <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
+      <PageHeader
+        eyebrow={level}
+        title={
+          catalog
+            ? 'My reports'
+            : (selectedDomain?.title ?? 'My intelligence')
+        }
+        subtitle={scope || 'Current account context'}
+      />
+      <ReportingNavigation />
+      <WorkspacePanel
+        title="Reporting context"
+        description="Your available reporting experiences follow the current account and workspace."
+      >
+        <p>
+          Represented person: {session.context.givenName}{' '}
+          {session.context.familyName}
+        </p>
+        <p>
+          Roles: {session.workspace.roles.join(', ') || 'Personal account'}
+        </p>
+        <p>
+          Change your account or workspace using the existing context switcher.
+          Reporting access is always rechecked by the source API.
+        </p>
+      </WorkspacePanel>
+      <nav className="action-row" aria-label="Intelligence domains">
+        <NavLink to="/intelligence" end>
+          Overview
+        </NavLink>
+        {availableDomains.map((item) => (
+          <NavLink key={item.key} to={`/intelligence/${item.key}`}>
+            {item.title}
+          </NavLink>
+        ))}
+      </nav>
+      {domain && !availableDomains.some((item) => item.key === domain) ? (
+        <EmptyState
+          title="Domain unavailable"
+          description="This domain is not relevant to the active reporting context."
+        />
+      ) : (
+        <>
+          {catalog ? (
+            <label>
+              Find a report
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search report titles and descriptions"
+              />
+            </label>
+          ) : null}
+          {!catalog && !domain ? (
+            <>
+              <WorkspacePanel
+                title="Ready to use"
+                description="Reports connected to canonical source reads."
+              >
+                {filtered.some((report) => report.reader) ? (
+                  <ReportCards reports={filtered.filter((report) => report.reader)} />
+                ) : (
+                  <EmptyState title="No connected reports for this context yet" />
+                )}
+              </WorkspacePanel>
+              <WorkspacePanel
+                title="Intelligence domains"
+                description="Governed analytics will appear here as the reporting service is released."
+              >
+                <div className="action-row">
+                  {availableDomains.map((item) => (
+                    <Button key={item.key} asChild variant="outline">
+                      <Link to={`/intelligence/${item.key}`}>{item.title}</Link>
+                    </Button>
+                  ))}
+                </div>
+              </WorkspacePanel>
+            </>
+          ) : filtered.length ? (
+            <ReportCards reports={filtered} />
+          ) : (
+            <EmptyState title="No matching reports" />
+          )}
+        </>
+      )}
+    </PageFrame>
+  );
 }
 
-function EvidencePanel({
-  source,
-  title,
-  description,
-  load,
-  destination,
-}: {
-  source: string;
-  title: string;
-  description: string;
-  load: LoadEvidence;
-  destination: string;
-}) {
-  const { scopeKey } = useSession();
+export function IntelligencePage() {
+  return <ReportingHome />;
+}
+
+export function ReportCenterPage() {
+  return <ReportingHome catalog />;
+}
+
+function timestamp(value: string | null): string {
+  return value ? new Date(value).toLocaleString() : 'Not recorded';
+}
+
+function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
+  const { context } = useApiContext();
+  const { session, headers, scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
-  const [focusedState, setFocusedState] = useState<string | null>(null);
-  const [inventory, setInventory] = useState(false);
   const query = useSdkQuery(
-    `${scopeKey}:intelligence:${source}:${inventory ? 'inventory' : cursor ?? 'first'}`,
-    async (signal) => {
-      if (inventory) {
-        const result = await collectEvidence(load, signal);
-        return { ...result, nextCursor: null };
+    `${scopeKey}:report:${reader}:${cursor ?? 'first'}`,
+    async (signal): Promise<Result> => {
+      const params = { query: { limit: 25, ...(cursor ? { cursor } : {}) } };
+      switch (reader) {
+        case 'participation': {
+          if (!isPersonalContext(session)) throw new Error('Select your own account.');
+          const result = unwrap(
+            await client.GET('/api/v1/me/participation', { signal, params }),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: result.items.map((row) => ({
+              id: row.id,
+              title: row.title,
+              state: row.state,
+              detail: `${row.creditMode} · ${row.deliveryMode} · ${timestamp(row.startsAt)}`,
+            })),
+          };
+        }
+        case 'events': {
+          if (!isPersonalContext(session)) throw new Error('Select your own account.');
+          const result = unwrap(
+            await client.GET('/api/v1/me/events', { signal, params }),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: result.items.map((row) => ({
+              id: row.id,
+              title: row.title,
+              state: row.registrationState,
+              detail: `${row.eventState} · ${timestamp(row.startsAt)}`,
+            })),
+          };
+        }
+        case 'teaching': {
+          const result = unwrap(
+            await client.GET('/api/v1/teaching-classes', { headers, signal, params }),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: result.items.map((row) => ({
+              id: row.id,
+              title: row.title,
+              state: row.state,
+              detail: row.deliveryMode,
+              href: `/teaching/classes/${row.id}`,
+            })),
+          };
+        }
+        case 'facilitation': {
+          const result = unwrap(
+            await client.GET('/api/v1/facilitated-sessions', { headers, signal, params }),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: result.items.map((row) => ({
+              id: row.id,
+              title: row.title,
+              state: row.state,
+              detail: `Scheduled: ${timestamp(row.startsAt)} · Actual: ${timestamp(row.actualStart)} to ${timestamp(row.actualEnd)}`,
+              href: `/sessions/${row.id}`,
+            })),
+          };
+        }
+        case 'dependents': {
+          if (!isPersonalContext(session)) throw new Error('Select your own account.');
+          const result = unwrap(
+            await client.GET('/api/v1/dependents', { headers, signal, params }),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: result.items.map((row) => ({
+              id: row.id,
+              title: `${row.givenName} ${row.familyName}`,
+              state: 'Relationship record',
+              detail: `${timestamp(row.validFrom)} to ${row.validTo ? timestamp(row.validTo) : 'open'}`,
+              href: '/family',
+            })),
+          };
+        }
       }
-      const result = await load(signal, cursor);
-      return { ...result, pages: 1, complete: false };
     },
   );
-  const page = query.loading || query.error ? undefined : query.data;
-  const { points, selectedState, rows } = summarizeEvidencePage(
-    page?.items ?? [],
-    focusedState,
-  );
-  const unit = inventory ? 'bounded read' : 'page';
-  const invoices = rows.flatMap((row) => (row.invoice ? [row.invoice] : []));
-  let balances: ReturnType<typeof invoiceBalances> | undefined;
-  let balanceError = false;
-  try {
-    balances = invoiceBalances(invoices);
-  } catch {
-    balanceError = true;
-  }
-
+  const data = query.loading || query.error ? undefined : query.data;
   return (
-    <WorkspacePanel
-      title={title}
-      description={description}
-      actions={
-        <Button asChild variant="ghost" size="sm">
-          <Link to={destination}>Open source workspace</Link>
-        </Button>
-      }
-    >
-      <p>
-        Source: {source}. Current authorized records, not a historical or
-        certified aggregate.
-      </p>
-      <div className="action-row">
-        <Button
-          type="button"
-          variant="outline"
-          disabled={query.loading}
-          onClick={() => {
-            setFocusedState(null);
-            setCursors([undefined]);
-            setInventory((current) => !current);
-          }}
-        >
-          {inventory ? 'Return to page view' : 'Read up to 250 records'}
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          disabled={query.loading}
-          onClick={() => void query.refetch()}
-        >
-          Refresh source
-        </Button>
-      </div>
-      {page && inventory ? (
-        <WorkspaceNotice tone={page.complete ? 'info' : 'attention'}>
-          {page.complete
-            ? 'Reached the end of the authorized live inventory.'
-            : 'Read limit reached. Additional records may exist.'}{' '}
-          Read {page.pages} API pages. This is not a transactional snapshot.
-        </WorkspaceNotice>
-      ) : null}
-      {page ? (
-        <div className="record-stack">
-          <div className="dashboard-grid">
-            <StatCard
-              label={`Records in this ${unit}`}
-              value={page.items.length}
-              hint={
-                inventory
-                  ? page.complete
-                    ? 'End of live inventory reached'
-                    : 'Read limit reached'
-                  : page.nextCursor
-                    ? 'More records available'
-                    : 'Last page'
-              }
-            />
-            <StatCard
-              label={`Lifecycle states in this ${unit}`}
-              value={points.length}
-              hint="Not a population-wide measure"
-            />
-            <StatCard
-              label="Records in current focus"
-              value={rows.length}
-              hint={selectedState ?? 'All returned states'}
-            />
-          </div>
-          {points.length && points.length <= 60 ? (
-            <ReportChart
-              spec={{
-                kind: 'comparison',
-                title: title + ' by state',
-                description: 'Counts of records in the current bounded read only.',
-                valueLabel: 'Returned records',
-                format: 'count',
-                points,
-              }}
-              interaction={{
-                selectedId: selectedState,
-                onSelectionChange: setFocusedState,
-              }}
-              definitions="Each returned record contributes once. No historical, cross-owner, or unique-person aggregate is implied."
-            />
-          ) : null}
-          {balanceError ? (
-            <WorkspaceNotice tone="attention">
-              Invoice balances unavailable. The source returned an invalid amount
-              or currency.
-            </WorkspaceNotice>
-          ) : null}
-          {balances?.length ? (
-            <DirectoryTable
-              label="Invoice balances by currency"
-              caption="Exact amounts for the focused returned invoices only. No currency conversion or cash-receipt inference."
-              rows={balances}
-              rowKey={(row) => row.currency}
-              columns={[
-                {
-                  id: 'currency',
-                  title: 'Currency',
-                  render: (row) => row.currency,
-                },
-                { id: 'count', title: 'Invoices', render: (row) => row.count },
-                { id: 'total', title: 'Total', render: (row) => row.total },
-                {
-                  id: 'allocated',
-                  title: 'Allocated',
-                  render: (row) => row.allocated,
-                },
-                {
-                  id: 'outstanding',
-                  title: 'Outstanding',
-                  render: (row) => row.outstanding,
-                },
-              ]}
-            />
-          ) : null}
-        </div>
-      ) : null}
+    <WorkspacePanel title="Source evidence">
       <DirectoryTable
-        label={title}
-        caption="Operational evidence for the active workspace. Returned record counts are not certified totals."
-        rows={rows}
+        label="Report records"
+        caption="Authorized records in the active context. No population totals are inferred."
+        rows={data?.items ?? []}
         rowKey={(row) => row.id}
         columns={[
           {
-            id: 'record',
+            id: 'title',
             title: 'Record',
             render: (row) =>
-              row.href ? <Link to={row.href}>{row.label}</Link> : row.label,
+              row.href ? <Link to={row.href}>{row.title}</Link> : row.title,
           },
           { id: 'state', title: 'State', render: (row) => row.state },
           { id: 'detail', title: 'Details', render: (row) => row.detail },
         ]}
-        loading={query.loading ? 'Reading authorized evidence.' : false}
+        loading={query.loading ? 'Loading report evidence.' : false}
         {...(query.error
           ? {
-              error:
-                query.error instanceof Error
-                  ? query.error.message
-                  : 'Evidence could not be loaded.',
+              error: query.error instanceof Error
+                ? query.error.message
+                : 'Report unavailable.',
             }
           : {})}
         onRetry={() => void query.refetch()}
-        empty={
-          <EmptyState
-            title="No records returned"
-            description="This is not a verified zero for a reporting metric."
-          />
-        }
+        empty={<EmptyState title="No records returned" />}
       />
-      {page && !inventory ? (
-        <div className="action-row">
-          <span>
-            Page {cursors.length} · {rows.length} of {page.items.length} records
-          </span>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={cursors.length === 1}
-            onClick={() => {
-              setFocusedState(null);
-              setCursors((current) => current.slice(0, -1));
-            }}
-          >
-            Previous
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!page.nextCursor || cursors.includes(page.nextCursor)}
-            onClick={() => {
-              if (page.nextCursor && !cursors.includes(page.nextCursor)) {
-                setFocusedState(null);
-                setCursors((current) => [
-                  ...current,
-                  page.nextCursor ?? undefined,
-                ]);
-              }
-            }}
-          >
-            Next
-          </Button>
-        </div>
-      ) : null}
+      <div className="action-row">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={query.loading || cursors.length === 1}
+          onClick={() => setCursors((current) => current.slice(0, -1))}
+        >
+          Previous
+        </Button>
+        <span>Page {cursors.length}</span>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={query.loading || !data?.nextCursor || cursors.includes(data.nextCursor)}
+          onClick={() => {
+            if (data?.nextCursor && !cursors.includes(data.nextCursor)) {
+              setCursors((current) => [...current, data.nextCursor ?? undefined]);
+            }
+          }}
+        >
+          Next
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+          Refresh
+        </Button>
+      </div>
     </WorkspacePanel>
   );
 }
 
-function Unavailable({ children }: { children: string }) {
+function ClassProgress({ classId }: { classId: string }) {
+  const { context } = useApiContext();
+  const { scopeKey, headers } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const progress = useSdkQuery(
+    `${scopeKey}:report:learning-progress:${classId}`,
+    async (signal) => ({
+      value: unwrap(
+        await client.GET('/api/v1/classes/{classId}/learning-progress', {
+          headers,
+          signal,
+          params: { path: { classId } },
+        }),
+      ),
+      readAt: new Date().toISOString(),
+    }),
+  );
+  const data = progress.loading || progress.error ? undefined : progress.data;
   return (
-    <WorkspaceNotice tone="attention">
-      {children} Governed reporting results are unavailable until the canonical
-      reporting API and disclosure controls are accepted. No estimate or zero is
-      substituted.
-    </WorkspaceNotice>
+    <WorkspacePanel title="Class learning progress">
+      <QueryState
+        loading={progress.loading ? 'Loading verified learning progress.' : undefined}
+        error={progress.error instanceof Error ? progress.error.message : undefined}
+        onRetry={() => void progress.refetch()}
+      >
+        {data ? (
+          <>
+            <p>Current Class enrollment progress. Read at {timestamp(data.readAt)}.</p>
+            <div className="dashboard-grid">
+              <StatCard
+                label="Completed activities"
+                value={`${data.value.completedActivityCount} / ${data.value.activityCount}`}
+                hint="Server-computed curriculum activity counts"
+              />
+              <StatCard
+                label="Verified learning minutes"
+                value={data.value.verifiedLearningMinutes}
+                hint="Verified learning time, not active study time"
+              />
+              <StatCard
+                label="Active study seconds"
+                value={data.value.activeStudySeconds}
+                hint="Server-computed study activity time"
+              />
+            </div>
+            <Link to={`/learning/classes/${classId}`}>Open Class evidence</Link>
+          </>
+        ) : null}
+      </QueryState>
+    </WorkspacePanel>
   );
 }
 
-export function IntelligencePage({ view }: { view: View }) {
+function ProgressReport() {
   const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
+  const { scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  const permissions = access(session);
-  const organizationId = session?.workspace.organizationId ?? '';
-  const organization = `/organizations/${organizationId}`;
-  const selected = views.find((item) => item.id === view);
-  const executive = view === 'executive';
-  const pagination = (cursor: string | undefined) => ({
-    limit: 25,
-    ...(cursor ? { cursor } : {}),
-  });
-
-  if (!allowedView(view, permissions)) {
-    return (
-      <PageFrame id="main-content" tabIndex={-1}>
-        <PageHeader title="Intelligence unavailable" />
+  const [params] = useSearchParams();
+  const classId = params.get('classId');
+  const classes = useSdkQuery(`${scopeKey}:report:progress-classes`, (signal) =>
+    collectLearningClasses({ api: context, client }, signal),
+  );
+  const data = classes.loading || classes.error ? undefined : classes.data;
+  const selected = data?.items.find((item) => item.id === classId);
+  return (
+    <>
+      <WorkspacePanel title="Select a Class">
+        <QueryState
+          loading={classes.loading ? 'Loading authorized Classes.' : undefined}
+          error={classes.error instanceof Error ? classes.error.message : undefined}
+          onRetry={() => void classes.refetch()}
+          isEmpty={data?.complete === true && data.items.length === 0}
+          empty={<EmptyState title="No authorized Classes" />}
+        >
+          <ul className="workspace-list">
+            {data?.items.map((item) => (
+              <li key={item.id}>
+                <Link to={`/reports/learning-progress?classId=${item.id}`}>
+                  {item.title}
+                </Link>
+                <span>{item.state}</span>
+              </li>
+            ))}
+          </ul>
+          {data && !data.complete ? (
+            <WorkspaceNotice tone="attention">
+              Additional Classes may exist. Narrow the current workspace.
+            </WorkspaceNotice>
+          ) : null}
+        </QueryState>
+      </WorkspacePanel>
+      {selected ? (
+        <ClassProgress key={selected.id} classId={selected.id} />
+      ) : classId && data ? (
         <WorkspaceNotice tone="info">
-          Select a workspace with the required institutional capabilities.
+          This Class is not in the returned authorized collection.
         </WorkspaceNotice>
-      </PageFrame>
-    );
-  }
+      ) : null}
+    </>
+  );
+}
 
+export function StandardReportPage() {
+  const { reportKey } = useParams();
+  const { session, scopeKey } = useSession();
+  const report = session
+    ? relevantReports(session).find((item) => item.key === reportKey)
+    : undefined;
   return (
     <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
       <PageHeader
-        eyebrow="Reporting and intelligence"
-        title={selected?.title ?? 'Intelligence'}
-        subtitle={session?.workspace.organizationName ?? 'Authorized workspace'}
+        eyebrow="My reports"
+        title={report?.title ?? 'Report unavailable'}
+        subtitle={report?.description ?? 'Not available in the active context.'}
       />
-      <nav className="institutional-navigation" aria-label="Intelligence views">
-        {views
-          .filter((item) => allowedView(item.id, permissions))
-          .map((item) => (
-            <NavLink key={item.id} to={item.path} end>
-              {item.title}
-            </NavLink>
-          ))}
-      </nav>
-      <WorkspaceNotice tone="info">
-        Operational evidence only. Results use your active organization,
-        operation, site and account context through the canonical SDK. Source
-        reads are live, paginated and independently authorized; they are not a
-        consistent reporting snapshot.
-      </WorkspaceNotice>
-      {executive ? (
-        <Unavailable>
-          Executive outcomes, national reach, comparisons and targets:
-        </Unavailable>
-      ) : view === 'geography' ? (
-        <Unavailable>
-          Regional coverage, geographic boundaries and cross-site opportunity
-          metrics:
-        </Unavailable>
-      ) : view === 'partnerships' ? (
-        <Unavailable>
-          Grant commitments, reconciled receipts and cross-owner funding
-          outcomes:
-        </Unavailable>
-      ) : view === 'impact' ? (
-        <Unavailable>
-          Unique learners, verified learning time, attendance rates and
-          completion outcomes:
-        </Unavailable>
+      <ReportingNavigation />
+      {report ? (
+        <>
+          <WorkspacePanel title="Report definition">
+            <p>Definition version: {report.version}</p>
+            <p>{report.source ?? 'Governed reporting service required'}</p>
+            {report.metrics.length ? (
+              <p>Planned governed measures: {report.metrics.join(', ')}</p>
+            ) : null}
+          </WorkspacePanel>
+          {report.reader === 'progress' ? (
+            <ProgressReport key={scopeKey} />
+          ) : report.reader ? (
+            <SourceReport key={`${scopeKey}:${report.key}`} reader={report.reader} />
+          ) : (
+            <WorkspaceNotice tone="info">
+              Governed reporting execution is not yet available. No substitute
+              population count, estimate or zero is displayed.
+            </WorkspaceNotice>
+          )}
+        </>
       ) : (
-        <Unavailable>
-          Delivery rates, recipient reach and survey outcomes:
-        </Unavailable>
+        <EmptyState title="Select a report from your catalog" />
       )}
-      <div className="record-stack" key={`${scopeKey}:${view}`}>
-        {permissions.management && (executive || view === 'geography') ? (
-          <>
-            <EvidencePanel
-              source="listOperations"
-              title="Operations"
-              description="Current operation inventory, not operations created during a reporting period."
-              destination={organization}
-              load={async (signal, cursor) => {
-                const result = unwrap(
-                  await client.GET(
-                    '/api/v1/organizations/{organizationId}/operations',
-                    {
-                      headers,
-                      signal,
-                      params: {
-                        path: { organizationId },
-                        query: pagination(cursor),
-                      },
-                    },
-                  ),
-                );
-                return {
-                  nextCursor: result.nextCursor,
-                  items: result.items.map((row) => ({
-                    id: row.id,
-                    label: row.name,
-                    state: row.status,
-                    detail: row.kind,
-                  })),
-                };
-              }}
-            />
-            <EvidencePanel
-              source="listSites"
-              title="Sites"
-              description="Site inventory and local timezones; timezone is not a geographic assignment."
-              destination={organization}
-              load={async (signal, cursor) => {
-                const result = unwrap(
-                  await client.GET(
-                    '/api/v1/organizations/{organizationId}/sites',
-                    {
-                      headers,
-                      signal,
-                      params: {
-                        path: { organizationId },
-                        query: pagination(cursor),
-                      },
-                    },
-                  ),
-                );
-                return {
-                  nextCursor: result.nextCursor,
-                  items: result.items.map((row) => ({
-                    id: row.id,
-                    label: row.name,
-                    state: row.status,
-                    detail: `${row.kind} · ${row.timezone}`,
-                  })),
-                };
-              }}
-            />
-          </>
-        ) : null}
-        {permissions.management && (executive || view === 'partnerships') ? (
-          <EvidencePanel
-            source="listAffiliations"
-            title="Institutional relationships"
-            description="Relationship lifecycle records. Membership does not grant reporting access."
-            destination={`${organization}/relationships`}
-            load={async (signal, cursor) => {
-              const result = unwrap(
-                await client.GET(
-                  '/api/v1/organizations/{organizationId}/affiliations',
-                  {
-                    headers,
-                    signal,
-                    params: {
-                      path: { organizationId },
-                      query: pagination(cursor),
-                    },
-                  },
-                ),
-              );
-              return {
-                nextCursor: result.nextCursor,
-                items: result.items.map((row) => ({
-                  id: row.id,
-                  label: row.typeCode,
-                  state: row.state,
-                  detail: `${row.sourceKind} → ${row.targetKind} · ${row.validFrom ?? 'Not effective'} to ${row.validTo ?? 'open'}`,
-                })),
-              };
-            }}
-          />
-        ) : null}
-        {permissions.finance && (executive || view === 'partnerships') ? (
-          <EvidencePanel
-            source="listOrganizationInvoices"
-            title="Invoices"
-            description="Invoice balances as returned by the billing API, not funding commitments or cash receipts."
-            destination={`${organization}/billing`}
-            load={async (signal, cursor) => {
-              const result = unwrap(
-                await client.GET(
-                  '/api/v1/organizations/{organizationId}/invoices',
-                  {
-                    headers,
-                    signal,
-                    params: {
-                      path: { organizationId },
-                      query: pagination(cursor),
-                    },
-                  },
-                ),
-              );
-              return {
-                nextCursor: result.nextCursor,
-                items: result.items.map((row) => ({
-                  id: row.id,
-                  label: row.id,
-                  state: row.state,
-                  detail: `${row.currency} ${row.outstanding} outstanding of ${row.total}`,
-                  href: `${organization}/billing/${row.id}`,
-                  invoice: {
-                    currency: row.currency,
-                    total: row.total,
-                    allocated: row.allocated,
-                    outstanding: row.outstanding,
-                  },
-                })),
-              };
-            }}
-          />
-        ) : null}
-        {permissions.programs && (executive || view === 'impact') ? (
-          <EvidencePanel
-            source="listPrograms"
-            title="Programs"
-            description="Visible program catalog records, not program participation or outcomes."
-            destination="/catalog"
-            load={async (signal, cursor) => {
-              const result = unwrap(
-                await client.GET('/api/v1/programs', {
-                  headers,
-                  signal,
-                  params: { query: pagination(cursor) },
-                }),
-              );
-              return {
-                nextCursor: result.nextCursor,
-                items: result.items.map((row) => ({
-                  id: row.id,
-                  label: row.title,
-                  state: row.status,
-                  detail: 'Catalog record',
-                })),
-              };
-            }}
-          />
-        ) : null}
-        {permissions.programs && (executive || view === 'impact') ? (
-          <EvidencePanel
-            source="listDeployments"
-            title="Program deployments"
-            description="Current delivery deployments, not completed classes."
-            destination="/deployments"
-            load={async (signal, cursor) => {
-              const result = unwrap(
-                await client.GET('/api/v1/deployments', {
-                  headers,
-                  signal,
-                  params: { query: pagination(cursor) },
-                }),
-              );
-              return {
-                nextCursor: result.nextCursor,
-                items: result.items.map((row) => ({
-                  id: row.id,
-                  label: row.name,
-                  state: row.state,
-                  detail: 'Deployment record',
-                  href: `/deployments/${row.id}`,
-                })),
-              };
-            }}
-          />
-        ) : null}
-        {permissions.enrollment && (executive || view === 'impact') ? (
-          <EvidencePanel
-            source="listEnrollmentPlacements"
-            title="Class enrollment placements"
-            description="Credit and noncredit placement records, not unique learners or verified completions."
-            destination="/enrollments"
-            load={async (signal, cursor) => {
-              const result = unwrap(
-                await client.GET('/api/v1/enrollments', {
-                  headers,
-                  signal,
-                  params: { query: pagination(cursor) },
-                }),
-              );
-              return {
-                nextCursor: result.nextCursor,
-                items: result.items.map((row) => ({
-                  id: row.classEnrollmentId,
-                  label: row.classEnrollmentId,
-                  state: row.state,
-                  detail: row.creditMode,
-                  href: `/classes/${row.classId}`,
-                })),
-              };
-            }}
-          />
-        ) : null}
-        {permissions.management && (executive || view === 'engagement') ? (
-          <EvidencePanel
-            source="listOrganizationCampaigns"
-            title="Campaigns"
-            description="Campaign lifecycle records, not message delivery or recipient reach."
-            destination={`${organization}/campaigns`}
-            load={async (signal, cursor) => {
-              const result = unwrap(
-                await client.GET(
-                  '/api/v1/organizations/{organizationId}/campaigns',
-                  {
-                    headers,
-                    signal,
-                    params: {
-                      path: { organizationId },
-                      query: pagination(cursor),
-                    },
-                  },
-                ),
-              );
-              return {
-                nextCursor: result.nextCursor,
-                items: result.items.map((row) => ({
-                  id: row.id,
-                  label: row.title,
-                  state: row.state,
-                  detail: row.scheduledAt ?? 'Not scheduled',
-                  href: `${organization}/campaigns/${row.id}`,
-                })),
-              };
-            }}
-          />
-        ) : null}
-      </div>
     </PageFrame>
   );
 }
