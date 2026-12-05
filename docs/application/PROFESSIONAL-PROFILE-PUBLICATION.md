@@ -1,18 +1,17 @@
 # Professional identity and featured people
 
-Status: implemented database candidate; not allocated, applied, or accepted.
+Status: canonical migration `0048-professional-profile-publication` prepared following isolated PostgreSQL 18 command and publication scenario acceptance. Primary application and full repository CI remain separate gates.
 This is a single shared professional presentation capability, not a second
 identity, personnel, qualification, curriculum, or website CMS.
 
-The candidate in `packages/database/schema/candidates/professional-profile-publication.sql`
+The forward migration in `packages/database/schema/forward/0048-professional-profile-publication.sql`
 introduces immutable person-owned presentation versions and the restricted
 self-service save/read commands. It references existing canonical persons,
 consent scopes, consents, and website revisions. No existing numbered migration
 is changed. The accompanying SQL scenario exercises authenticated self-service save/read,
 replay, stale-write rejection, pinned publication, cross-organization denial,
 malformed inputs, direct injection, runtime privileges, and revocation. The
-existing database scenario runner executes the unallocated candidate only on
-its disposable test database. No deployment or acceptance is asserted.
+existing database scenario runner exercises the migrated schema on its disposable test database. The isolated command/projection scenario passed on PostgreSQL 18; the primary database was not changed.
 
 ## First vertical slice and integration boundary
 
@@ -64,9 +63,7 @@ field named `featuredPeople` is not proof of publication consent.
 
 ## Integration gate
 
-WS-00 must allocate the next unused migration, reconcile the canonical model
-and compiled schema, and verify the complete candidate against the latest
-main on an isolated disposable database. Do not apply to primary without
+The canonical model, compiler output, forward migration, ledger wrapper and manifest are reconciled. Full fresh/upgrade catalog and API acceptance remain required. Do not apply to primary without
 owner-authorized migration. Test real authenticated commands, self-context
 denial, same-key replay, changed payload, competing expected heads, website
 draft/approval/publication, independent persisted readback and withdrawal.

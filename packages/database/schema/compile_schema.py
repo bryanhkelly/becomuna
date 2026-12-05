@@ -19,6 +19,7 @@ SQL_PATH = ROOT / "schema" / "schema.sql"
 TYPE_SQL = {
     "uuid": "uuid",
     "uuid[]": "uuid[]",
+    "text[]": "text[]",
     "timestamptz": "timestamptz",
     "text": "text",
     "jsonb": "jsonb",

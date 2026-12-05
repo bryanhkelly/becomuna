@@ -35195,6 +35195,138 @@
           "predicate": "physical_presence_id IS NOT NULL"
         }
       ]
+    },
+    "professional_profile_versions": {
+      "domain": "01 Foundation",
+      "meaning": "Immutable professional presentation version owned by the canonical person",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "professional_title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "biography",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "expertise",
+          "type": "text[]",
+          "nullable": false,
+          "default": "'{}'::text[]"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "person_id",
+          "revision"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "professional_profile_versions_revision_check",
+          "kind": "check",
+          "expression": "revision > 0"
+        },
+        {
+          "name": "professional_profile_versions_display_name_check",
+          "kind": "check",
+          "expression": "char_length(btrim(display_name)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "professional_profile_versions_professional_title_check",
+          "kind": "check",
+          "expression": "char_length(btrim(professional_title)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "professional_profile_versions_biography_check",
+          "kind": "check",
+          "expression": "char_length(biography) <= 4000"
+        },
+        {
+          "name": "professional_profile_versions_expertise_check",
+          "kind": "check",
+          "expression": "cardinality(expertise) <= 20 AND array_position(expertise, NULL) IS NULL"
+        }
+      ],
+      "constraints": [
+        "Professional presentation is independent of staff assignment, operational profile and verified qualification."
+      ],
+      "index_candidates": [],
+      "verbs": "Write and read through restricted professional profile commands only.",
+      "history": "Immutable presentation and release evidence; publish a new version or append a new consent decision.",
+      "security": "RLS enabled, no direct application or runtime privileges; public content only through current consent-filtered projection."
+    },
+    "professional_profile_publication_releases": {
+      "domain": "01 Foundation",
+      "meaning": "Immutable release of a specific professional profile version to a website under a canonical consent decision",
+      "columns": [
+        {
+          "name": "consent_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "consents.id"
+        },
+        {
+          "name": "profile_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "professional_profile_versions.id"
+        },
+        {
+          "name": "website_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "websites.id"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [],
+      "structured_constraints": [],
+      "constraints": [
+        "The grant must match the canonical person, specific profile version, website, site scope and current consent decision."
+      ],
+      "index_candidates": [
+        "website_id"
+      ],
+      "verbs": "Write and read through restricted professional profile commands only.",
+      "history": "Immutable presentation and release evidence; publish a new version or append a new consent decision.",
+      "security": "RLS enabled, no direct application or runtime privileges; public content only through current consent-filtered projection."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -35628,6 +35760,8 @@
     "external_resource_versions": "module",
     "external_resource_grants": "module",
     "virtual_meetings": "module",
-    "event_virtual_meetings": "module"
+    "event_virtual_meetings": "module",
+    "professional_profile_versions": "core",
+    "professional_profile_publication_releases": "module"
   }
 }

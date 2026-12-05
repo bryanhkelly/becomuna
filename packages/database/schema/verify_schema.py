@@ -26,6 +26,7 @@ from compile_schema import MODEL_PATH, SQL_PATH, compile_sql  # noqa: E402
 TYPE_SQL = {
     "uuid": "uuid",
     "uuid[]": "uuid[]",
+    "text[]": "text[]",
     "timestamptz": "timestamp with time zone",
     "text": "text",
     "jsonb": "jsonb",
@@ -81,6 +82,8 @@ PROTECTED = {
     "verified_learning_time",
 }
 PRIVATE_EVIDENCE = {
+    "professional_profile_versions",
+    "professional_profile_publication_releases",
     "asset_derivatives",
     "institution_lifecycle_events",
     "enrollment_lifecycle_events",
@@ -89,6 +92,11 @@ PRIVATE_EVIDENCE = {
     "instruction_location_evidence",
 }
 EXPECTED_TRIGGERS = {
+    ("session_activity_releases", "classroom_poll_release"),
+    ("session_activity_responses", "classroom_poll_response"),
+    ("professional_profile_versions", "professional_profile_version_immutable"),
+    ("professional_profile_publication_releases", "professional_profile_release_immutable"),
+    ("website_revisions", "website_professional_profiles_guard"),
     ("field_trip_participants", "field_trip_participants_pin_scope"),
     ("study_group_members", "study_group_members_pin_class"),
     ("study_group_attendance", "study_group_attendance_pin_group"),
