@@ -20,6 +20,19 @@ const awardKind = {
 } as const;
 
 export const learningProjections = {
+  teacherPeriodCheckpoints: collectionSchemaOf(recordSchemaOf({
+    id: uuidSchema, title: text, periodTitle: text, windowStart: nullableInstant, windowEnd: nullableInstant,
+  })),
+  teacherPeriodPreview: collectionSchemaOf(recordSchemaOf({
+    id: uuidSchema, learnerName: text, policyId: nullableUuid,
+    result: { type: 'object', additionalProperties: true, nullable: true },
+    blockers: { type: 'array', items: recordSchemaOf({ itemId: nullableUuid, title: nullableText, reason: text }) },
+    previewToken: text, priorOutcomeId: nullableUuid,
+    state: { type: 'string', enum: ['ready','blocked','finalized','correction_ready'] },
+  })),
+  teacherPeriodFinalization: recordSchemaOf({
+    finalized: { type: 'array', items: recordSchemaOf({ enrollmentId: uuidSchema, outcomeId: uuidSchema }) },
+  }),
   learnerCredentialGrants: collectionSchemaOf(
     recordSchemaOf({
       id: uuidSchema,
