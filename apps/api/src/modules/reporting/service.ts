@@ -45,6 +45,26 @@ function isReviewState(value: unknown): value is ReviewState {
 
 export function createReportingService(database: Database) {
   return {
+    executiveScorecard(credential: string, organizationId: string, start: string, end: string, currency: string) {
+      return execute(database, credential, organizationId, true, async (sql, actor) => {
+        const result = await repository.executiveScorecard(sql, actor, start, end, currency);
+        return { periodStart: start, periodEndExclusive: end, currency, items: result.rows.map(row => {
+          if (row.value_text !== null && row.state !== 'approved_internal_only') {
+            throw new ApiError(503, 'unavailable', 'The scorecard disclosure could not be verified.');
+          }
+          return {
+            metricCode: row.metric_code,
+            metricVersionId: row.metric_version_id,
+            unit: row.unit,
+            population: row.population,
+            observationId: row.observation_id,
+            value: row.value_text,
+            state: row.state,
+            capturedAt: row.captured_at?.toISOString() ?? null,
+          };
+        }) };
+      });
+    },
     observationStatus(credential: string, organizationId: string, observationId: string) {
       return execute(database, credential, organizationId, true, async (sql, actor) => {
         const result = await repository.observationStatus(sql, actor, observationId);
