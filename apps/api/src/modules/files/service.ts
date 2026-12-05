@@ -492,6 +492,87 @@ export function createFileUploadService(
       return { assetId: row.asset_id, url, expiresInSeconds: 60 };
     },
 
+    async classroomRehearsalMedia(
+      credential: string,
+      occurrenceId: string,
+      assetId?: string,
+    ) {
+      const rows = await withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const scope = (
+            await sql.query<{
+              organization_id: string;
+              operation_id: string;
+              site_id: string | null;
+            }>(
+              "SELECT * FROM becomuna_auth.instruction_resource_scope('occurrence',$1)",
+              [occurrenceId],
+            )
+          ).rows[0];
+          if (
+            !scope ||
+            principal.workspace.state !== 'resolved' ||
+            !classInWorkspace(principal, scope) ||
+            (principal.workspace.siteId !== null &&
+              principal.workspace.siteId !== scope.site_id)
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const allowed = (
+            await sql.query<{ allowed: boolean }>(
+              'SELECT becomuna_auth.instruction_classroom_rehearsal_allowed($1) AS allowed',
+              [occurrenceId],
+            )
+          ).rows[0]?.allowed;
+          if (!allowed) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return (
+            await sql.query<{
+              asset_id: string;
+              upload_id: string;
+              activity_id: string;
+              title: string;
+              content_type: string;
+              byte_size: number;
+              organization_id: string;
+              sha256: string;
+            }>(
+              'SELECT * FROM becomuna_auth.instruction_classroom_rehearsal_media($1,$2)',
+              [occurrenceId, assetId ?? null],
+            )
+          ).rows;
+        },
+      );
+      if (assetId === undefined) {
+        return {
+          items: rows.map((row) => ({
+            assetId: row.asset_id,
+            activityId: row.activity_id,
+            title: row.title,
+            contentType: row.content_type,
+          })),
+        };
+      }
+      const row = requireVisibleResult(rows);
+      const url = requireStorage().createDownload(
+        {
+          organizationId: row.organization_id,
+          assetId: row.upload_id,
+          contentType: row.content_type,
+          size: row.byte_size,
+          sha256: row.sha256,
+        },
+        60,
+      );
+      return { assetId: row.asset_id, url, expiresInSeconds: 60 };
+    },
+
     async downloadClassroomMedia(
       credential: string,
       runId: string,
