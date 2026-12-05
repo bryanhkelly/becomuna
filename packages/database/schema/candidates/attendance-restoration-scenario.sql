@@ -130,6 +130,28 @@ BEGIN
   IF EXISTS(SELECT 1 FROM becomuna_auth.my_daily_attendance(op,100,NULL))
     OR EXISTS(SELECT 1 FROM becomuna_auth.daily_attendance_recording_roster(op,day,100,NULL))
   THEN RAISE EXCEPTION 'outsider received attendance'; END IF;
+  -- Personal history must not depend on a resolved staff workspace.
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
+  PERFORM set_config('becomuna.workspace_operation_ids','',true);
+  PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+  IF (SELECT count(*) FROM becomuna_auth.personal_daily_attendance(learner,NULL,100,NULL))<>2
+    OR EXISTS(SELECT 1 FROM becomuna_auth.personal_daily_attendance(sibling,NULL,100,NULL))
+    OR EXISTS(SELECT 1 FROM becomuna_auth.personal_daily_attendance(learner,gen_random_uuid(),100,NULL))
+  THEN RAISE EXCEPTION 'personal self scope or operation filtering failed'; END IF;
+  IF (SELECT count(*) FROM becomuna_auth.personal_daily_attendance(learner,NULL,1,NULL))<>1
+    OR (SELECT count(*) FROM becomuna_auth.personal_daily_attendance(
+      learner,NULL,100,(SELECT attendance_id FROM becomuna_auth.personal_daily_attendance(learner,NULL,1,NULL))))<>1
+  THEN RAISE EXCEPTION 'personal attendance pagination failed'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',guardian::text,true);
+  IF (SELECT count(*) FROM becomuna_auth.personal_daily_attendance(learner,NULL,100,NULL))<>2
+    OR EXISTS(SELECT 1 FROM becomuna_auth.personal_daily_attendance(sibling,NULL,100,NULL))
+  THEN RAISE EXCEPTION 'personal guardian scope failed'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',denied_guardian::text,true);
+  IF EXISTS(SELECT 1 FROM becomuna_auth.personal_daily_attendance(learner,NULL,100,NULL))
+  THEN RAISE EXCEPTION 'personal conference-only guardian leaked attendance'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',registrar::text,true);
+  IF EXISTS(SELECT 1 FROM becomuna_auth.personal_daily_attendance(learner,NULL,100,NULL))
+  THEN RAISE EXCEPTION 'personal attendance improperly inherited staff authority'; END IF;
   RESET ROLE;
 
   IF (SELECT count(*) FROM daily_attendance WHERE enrollment_id=en AND attendance_date=day)<>2
@@ -145,6 +167,7 @@ BEGIN
   THEN RAISE EXCEPTION 'revoked registrar received attendance'; END IF;
   PERFORM set_config('becomuna.actor_person_id',guardian::text,true);
   IF EXISTS(SELECT 1 FROM becomuna_auth.my_daily_attendance(op,100,NULL))
+    OR EXISTS(SELECT 1 FROM becomuna_auth.personal_daily_attendance(learner,NULL,100,NULL))
   THEN RAISE EXCEPTION 'revoked guardian received attendance'; END IF;
   RESET ROLE;
 
