@@ -981,3 +981,29 @@ export function revokeLearnerGradebookAccess(
     ],
   );
 }
+
+export interface SourceBackedCredentialRow extends QueryResultRow {
+  id: string;
+  credential_version_id: string;
+  person_id: string;
+  issuer_id: string;
+  issued_at: Date;
+  expires_at: Date | null;
+  revoked_at: Date | null;
+  supersedes_id: string | null;
+  status: 'current' | 'expired' | 'revoked' | 'superseded' | 'source_invalid';
+}
+
+export function sourceBackedCredentials(
+  sql: Sql,
+  issuerId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SourceBackedCredentialRow>(
+    `SELECT issuance_id AS id, credential_version_id, person_id, issuer_id,
+            issued_at, expires_at, revoked_at, supersedes_id, status
+     FROM becomuna_auth.my_source_backed_credentials($1,$2,$3)`,
+    [issuerId, limit, after],
+  );
+}
