@@ -9,7 +9,7 @@ Verified checkpoint: `2b17dad9d64ff92e635da6726ba85f12754f867e`, [verify 4741246
 - Phase 02 accepted at `909cc11`; see [02-EVIDENCE](docs/api/phases/02-EVIDENCE.md).
 - Phase 03 accepted at `44751f9`; see [03-EVIDENCE](docs/api/phases/03-EVIDENCE.md).
 - Phase 04 component alignment is active; see [directive](docs/api/phases/04-COMPONENT-ALIGNMENT.md) and [evidence](docs/api/phases/04-EVIDENCE.md). No aligned baseline tag has been issued.
-- Main manifest contains 31 migrations, through `0031-campaign-delivery-receipts`; the generated OpenAPI contains 287 operations.
+- Main manifest contains 31 migrations, through `0031-campaign-delivery-receipts`; the generated OpenAPI contains 316 operations.
 - Primary `becomuna_v1` (`br-quiet-surf-bedh51zp`) records 22 migrations, through `0022-versioned-site-media`. Isolated Phase 04 branch `br-cool-salad-begljlym` records all 31. Both ledgers were independently compared against the checkpoint manifest with zero model/schema checksum mismatches. Primary advancement requires explicit owner authorization.
 - URL management, Go Links and external-resource work is assigned to its separate implementation owner. Coordinate any overlapping contracts and migration IDs; do not infer an available migration ID from a historical note.
 - Preserve `api-consolidated-v1.0` at `32b8ba0` and `api-functional-baseline-v1.0` at `44751f9`.

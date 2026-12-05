@@ -37352,7 +37352,7 @@ CREATE FUNCTION becomuna_auth.save_my_professional_profile(
   p_session uuid, p_digest text, p_version uuid, p_expected_head uuid,
   p_name text, p_title text, p_biography text, p_expertise text[]
 ) RETURNS TABLE(id uuid, revision integer)
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE actor uuid; head public.professional_profile_versions%ROWTYPE;
         prior public.professional_profile_versions%ROWTYPE;
 BEGIN
@@ -37403,12 +37403,12 @@ BEGIN
           prior.id, clock_timestamp(), jsonb_build_object('revision', prior.revision), p_session);
   RETURN QUERY SELECT prior.id, prior.revision;
 END;
-$;
+$$;
 
 CREATE FUNCTION becomuna_auth.my_professional_profile(p_session uuid, p_digest text)
 RETURNS TABLE(id uuid, revision integer, display_name text, professional_title text,
               biography text, expertise text[])
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE actor uuid;
 BEGIN
   actor := becomuna_auth.require_command_actor(p_session, p_digest);
@@ -37418,7 +37418,7 @@ BEGIN
   JOIN public.persons p ON p.id = v.person_id AND p.status = 'active'
   WHERE v.person_id = actor ORDER BY v.revision DESC LIMIT 1;
 END;
-$;
+$$;
 
 -- The website stores references, never copies of private personnel records.
 -- An exact current, self-granted, site-scoped website-publication consent is required.
@@ -37426,7 +37426,7 @@ $;
 CREATE FUNCTION becomuna_auth.professional_profile_consent_projection(
   p_website uuid, p_selection jsonb
 ) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE result jsonb;
 BEGIN
   IF jsonb_typeof(p_selection) IS DISTINCT FROM 'object' THEN RETURN NULL; END IF;
@@ -37463,14 +37463,14 @@ BEGIN
     AND (c.expires_at IS NULL OR c.expires_at > statement_timestamp());
   RETURN result;
 END;
-$;
+$$;
 
 -- Only the self-context command actor may pin a release for their own profile.
 -- Reusing a consent decision for another website or version conflicts.
 CREATE FUNCTION becomuna_auth.release_my_professional_profile(
   p_session uuid, p_digest text, p_website uuid, p_profile_version uuid, p_consent uuid
 ) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $
+SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE actor uuid; existing public.professional_profile_publication_releases%ROWTYPE;
 BEGIN
   actor := becomuna_auth.require_command_actor(p_session, p_digest);
@@ -37503,7 +37503,7 @@ BEGIN
           p_profile_version, clock_timestamp(), jsonb_build_object('websiteId', p_website), p_session);
   RETURN p_consent;
 END;
-$;
+$$;
 
 -- Consent is a separate, explicit decision for professional presentation, not
 -- a reuse of enrollment, a site story, or general permission to publish.
@@ -37636,13 +37636,13 @@ $revoke_profile$;
 CREATE FUNCTION becomuna_auth.professional_profile_website_projection(
   p_website uuid, p_selection jsonb
 ) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $
+SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT becomuna_auth.professional_profile_consent_projection(p_website, p_selection)
   FROM public.professional_profile_publication_releases r
   WHERE r.website_id = p_website
     AND r.consent_id::text = lower(p_selection->>'consentId')
     AND r.profile_version_id::text = lower(p_selection->>'profileVersionId')
-$;
+$$;
 
 -- Authorized website managers can discover the exact profile versions released
 -- to this website. Internal operational profiles are never returned.
@@ -37651,7 +37651,7 @@ CREATE FUNCTION becomuna_auth.list_website_professional_profiles(
   p_limit integer, p_after uuid
 ) RETURNS TABLE(consent_id uuid, profile_version_id uuid, profile jsonb)
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $
+SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE target uuid;
 BEGIN
   target := becomuna_auth.ws06_launch_scope(p_organization, p_operation, p_site);
@@ -37677,13 +37677,13 @@ BEGIN
     AND (p_after IS NULL OR r.consent_id > p_after)
   ORDER BY r.consent_id LIMIT p_limit;
 END;
-$;
+$$;
 
 -- Existing website creation/approval/publication commands still own their lifecycle.
 -- Validate references at the persisted revision boundary, including approval/publish.
 CREATE FUNCTION becomuna_auth.validate_website_professional_profiles()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog, public, pg_temp AS $
+SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE selection jsonb;
 BEGIN
   -- A revoked profile must not block retirement of historical website evidence.
@@ -37708,7 +37708,7 @@ BEGIN
   END LOOP;
   RETURN NEW;
 END;
-$;
+$$;
 
 CREATE TRIGGER website_professional_profiles_guard
 BEFORE INSERT OR UPDATE OF content, state ON public.website_revisions
@@ -37718,7 +37718,7 @@ FOR EACH ROW EXECUTE FUNCTION becomuna_auth.validate_website_professional_profil
 -- original immutable selection evidence for authorized publication history only.
 CREATE OR REPLACE FUNCTION becomuna_auth.ws06_disclosable_website_content(p_website uuid, p_content jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE
-SET search_path = pg_catalog, public, pg_temp AS $
+SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE projected jsonb; people jsonb;
 BEGIN
   projected := p_content - 'featuredProfileSelections' - 'featuredPeople';
@@ -37743,7 +37743,7 @@ BEGIN
   END IF;
   RETURN projected;
 END;
-$;
+$$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.save_my_professional_profile(uuid,text,uuid,uuid,text,text,text,text[]) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.my_professional_profile(uuid,text) FROM PUBLIC;
