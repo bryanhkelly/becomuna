@@ -63,7 +63,7 @@ jobs:
           npm run contracts:generate
           npm run sdk:generate
           git hash-object packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
-          git --no-pager diff --unified=3 -- packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
+          git --no-pager diff --stat -- packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
       - uses: actions/upload-artifact@v4
         with:
           name: attendance-generated-contracts
