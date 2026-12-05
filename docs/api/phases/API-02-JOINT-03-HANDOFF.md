@@ -22,6 +22,9 @@ attendance ID and supersession lineage, learner self retrieval, permitted
 and denied guardian retrieval, revoked staff permission and foreign operation
 isolation, using the canonical API and independent persisted readback.
 
-API-02 continues with learner self retrieval under existing authorization.
-That scenario does not close registrar retrieval. No schema or authorization
-change is included in this handoff.
+Run 47471113219 also returned HTTP 404 for authenticated learner-b in the
+Fields workspace. Investigate the API requireOperationWorkspace gate and
+learner operation membership resolution before the restricted read executes.
+Both attendance retrieval cases remain open. The academic consumption
+candidate is isolated from these blocked cases; it does not certify either.
+No schema or authorization change is included in this handoff.
