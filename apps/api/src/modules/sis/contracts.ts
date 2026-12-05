@@ -126,7 +126,18 @@ export const sisProjections = {
       id: uuidSchema,
       studentRecordId: uuidSchema,
       learnerId: uuidSchema,
-      snapshot: { type: 'object', additionalProperties: true },
+      snapshot: recordSchemaOf({
+        student_number: text,
+        grades: {
+          type: 'array',
+          items: recordSchemaOf({
+            grade_id: uuidSchema,
+            class_id: uuidSchema,
+            result: {},
+            credits: { type: 'number' },
+          }),
+        },
+      }),
       issuedAt: nullableInstant,
       supersedesId: nullableUuid,
     }),

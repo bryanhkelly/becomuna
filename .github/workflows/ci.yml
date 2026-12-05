@@ -45,6 +45,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      - name: Generate canonical contracts for candidate reconciliation
+        run: |
+          npm run build -w @becomuna/api
+          npm run contracts:generate
+          npm run sdk:generate
+          git diff --no-color -- packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts | base64 -w0 | fold -w 8000 | sed 's/^/GENPATCH:/'
+          sha256sum packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
       - run: npm run lint
       - run: npm run format
       - run: npm run typecheck
