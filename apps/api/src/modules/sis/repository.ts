@@ -575,18 +575,20 @@ export function reviewAttendanceExcuse(
     digest: string;
     requestId: string;
     reviewId: string;
+    operationId: string;
     decision: 'approved' | 'denied';
     reason: string;
     correctionId: string | null;
   },
 ) {
   return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.review_attendance_excuse($1,$2,$3,$4,$5,$6,$7) AS id',
+    'SELECT becomuna_auth.review_attendance_excuse($1,$2,$3,$4,$5,$6,$7,$8) AS id',
     [
       input.sessionId,
       input.digest,
       input.requestId,
       input.reviewId,
+      input.operationId,
       input.decision,
       input.reason,
       input.correctionId,
