@@ -76,7 +76,12 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
       WHEN EXISTS (
         SELECT 1 FROM public.credential_outcome_evidence pin
         JOIN public.class_outcomes o ON o.id=pin.outcome_id
-        WHERE pin.issuance_id=i.id AND NOT o.is_current
+        JOIN public.class_enrollments ce ON ce.id=o.class_enrollment_id
+        JOIN public.operations op ON op.id=ce.operation_id
+        WHERE pin.issuance_id=i.id AND (
+          NOT o.is_current OR ce.person_id<>i.person_id
+          OR op.operator_id<>i.issuer_id OR o.decided_at>i.issued_at
+        )
       ) THEN 'source_invalid'
       WHEN EXISTS (
         SELECT 1 FROM public.credential_time_pins pin
@@ -89,6 +94,9 @@ SET search_path=pg_catalog,public,pg_temp AS $credential_status$
           OR e.person_id<>i.person_id OR op.operator_id<>i.issuer_id
           OR vt.verified_at>i.issued_at
         )
+      ) THEN 'source_invalid'
+      WHEN NOT v.requires_completion AND NOT EXISTS (
+        SELECT 1 FROM public.credential_time_pins pin WHERE pin.issuance_id=i.id
       ) THEN 'source_invalid'
       WHEN v.minimum_verified_minutes IS NOT NULL AND (
         SELECT coalesce(sum(vt.minutes),0)
