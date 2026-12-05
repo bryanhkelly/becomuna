@@ -195,6 +195,13 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireCommandAttribution(principal);
           requireWorkspaceSelection(principal);
+          if (principal.workspace.siteId) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An operation-wide attendance workspace is required.',
+            );
+          }
           const attendanceId = commandId(
             principal.actorPersonId,
             'daily-attendance',
@@ -211,10 +218,21 @@ export function createSisService(database: Database) {
             presenceIds: body.presenceIds,
           });
           receipt(result.rows[0]?.id, attendanceId);
+          const persisted = (
+            await repository.attendanceReceipt(
+              sql,
+              principal.sessionId,
+              principal.digest,
+              attendanceId,
+            )
+          ).rows[0];
+          if (persisted?.attendance_id !== attendanceId) {
+            throw new ApiError(503, 'unavailable', 'Attendance receipt unavailable.');
+          }
           return {
             attendanceId,
-            state: body.state,
-            isCurrent: true as const,
+            state: persisted.state,
+            isCurrent: persisted.is_current,
           };
         },
       );
