@@ -40,6 +40,20 @@ function requireScope(principal: Principal, scope: LaunchScope) {
   }
 }
 
+// Public and bearer-preview content must not expose the internal subject
+// or consent identifiers used to authorize a site story. Staff publication
+// history retains the original versioned evidence.
+function publicWebsiteContent(content: Record<string, unknown>) {
+  const story = content['siteStory'];
+  if (!story || typeof story !== 'object' || Array.isArray(story)) {
+    return content;
+  }
+  const projected = { ...(story as Record<string, unknown>) };
+  delete projected['consentId'];
+  delete projected['subjectId'];
+  return { ...content, siteStory: projected };
+}
+
 export function createLaunchService(
   database: Database,
   signMedia?: SiteMediaSigner,
@@ -954,7 +968,7 @@ export function createLaunchService(
         websiteId: row.website_id,
         revisionId: row.revision_id,
         revision: row.revision,
-        content: row.content,
+        content: publicWebsiteContent(row.content),
         templateContract: row.template_contract,
         brandTokens: row.brand_tokens,
         expiresAt: row.expires_at.toISOString(),
@@ -970,7 +984,7 @@ export function createLaunchService(
         publicationId: row.publication_id,
         revisionId: row.revision_id,
         revision: row.revision,
-        content: row.content,
+        content: publicWebsiteContent(row.content),
         templateContract: row.template_contract,
         brandTokens: row.brand_tokens,
         publishedAt: row.published_at.toISOString(),
