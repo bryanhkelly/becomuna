@@ -288,9 +288,9 @@ export async function loadPersonalCalendar(
       return;
     }
     const key =
-      source === 'learning' || source === 'teaching' || source === 'facilitation'
-        ? 'class:' + row.id
-        : source + ':' + row.id;
+      source === 'conference' || source === 'supervision'
+        ? source + ':' + row.id
+        : 'class:' + row.id;
     if (events.has(key)) return;
     events.set(key, {
       id: row.id,
@@ -373,8 +373,10 @@ export async function loadPersonalCalendar(
     throw new Error('Calendar workspace changed');
   }
   return {
-    items: [...events.values()].sort((a, b) =>
-      Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id),
+    items: [...events.values()].sort(
+      (a, b) =>
+        Date.parse(a.startsAt) - Date.parse(b.startsAt) ||
+        a.id.localeCompare(b.id),
     ),
     complete,
   };
