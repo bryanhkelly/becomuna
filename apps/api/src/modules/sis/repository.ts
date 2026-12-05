@@ -518,3 +518,45 @@ export function reportCardGrades(
     [operationId, learnerId, limit, after],
   );
 }
+
+export interface ReportCardPreviewRow extends QueryResultRow {
+  enrollment_id: string;
+  learner_id: string;
+  learner_name: string;
+  student_record_id: string | null;
+  outcome_id: string | null;
+  prior_grade_id: string | null;
+  result: Record<string, unknown> | null;
+  state: 'student_record_missing' | 'grade_not_finalized' | 'published' | 'correction_ready' | 'ready';
+}
+
+export interface ReportCardPublicationRow {
+  enrollmentId: string;
+  studentRecordId: string;
+  outcomeId: string;
+  priorGradeId: string | null;
+}
+
+export interface ReportCardPeriodScope {
+  sessionId: string;
+  digest: string;
+  operationId: string;
+  classId: string;
+  checkpointId: string;
+}
+
+export function reportCardPeriodPreview(sql: Sql, scope: ReportCardPeriodScope, limit: number, after: string | null) {
+  return sql.query<ReportCardPreviewRow>(
+    'SELECT * FROM becomuna_auth.report_card_period_preview($1,$2,$3,$4,$5,$6,$7)',
+    [scope.sessionId, scope.digest, scope.operationId, scope.classId, scope.checkpointId, limit, after],
+  );
+}
+
+export function publishReportCardPeriod(
+  sql: Sql, scope: ReportCardPeriodScope, rows: (ReportCardPublicationRow & { gradeId: string })[],
+) {
+  return sql.query<{ grade_id: string; enrollment_id: string }>(
+    'SELECT * FROM becomuna_auth.publish_report_card_period($1,$2,$3,$4,$5,$6::jsonb)',
+    [scope.sessionId, scope.digest, scope.operationId, scope.classId, scope.checkpointId, JSON.stringify(rows)],
+  );
+}
