@@ -1292,7 +1292,8 @@ void test(
       assert.equal(historicalLearner.data?.openConnectionCount, null);
       assert.ok(
         historicalLearner.data?.activities.every(
-          (item) => item.responseCount === null && item.pollResults.length === 0,
+          (item) =>
+            item.responseCount === null && item.pollResults.length === 0,
         ),
       );
       await signIn('outsider');
