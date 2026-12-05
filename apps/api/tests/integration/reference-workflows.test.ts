@@ -297,6 +297,164 @@ void test(
     };
 
     try {
+      await test('SG-01 authenticated study group lifecycle through generated SDK', async () => {
+        const classId = IDS.writing;
+        const enrollmentId = 'f1000000-0000-4000-8000-000000000035';
+        const headers = {
+          'x-becomuna-organization': IDS.harbor,
+          'x-becomuna-operation': IDS.harborOperation,
+        };
+        const cls = { headers, params: { path: { classId } } };
+        // Synthetic adult evidence; do not infer permission from enrollment.
+        psql(
+          DATABASE,
+          `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
+           VALUES(gen_random_uuid(),'${IDS.ada}','${IDS.harborOperation}','Ada','2000-01-01')
+           ON CONFLICT(person_id,operation_id) DO UPDATE SET birth_date=excluded.birth_date;
+           INSERT INTO role_permissions(id,role_id,permission_id)
+           SELECT gen_random_uuid(),r.id,p.id FROM roles r CROSS JOIN permissions p
+           WHERE r.id='f1000000-0000-4000-8000-000000000073' AND p.code='manage_delivery'
+           ON CONFLICT(role_id,permission_id) DO NOTHING;`,
+        );
+        await signIn('learner-a');
+        const proposed = await client.POST(
+          '/api/v1/classes/{classId}/study-group-creation-requests',
+          {
+            ...cls,
+            body: {
+              enrollmentId,
+              title: 'SDK peer practice',
+              description: 'Synthetic authenticated acceptance.',
+              groupKind: 'peer_learning',
+              capacity: 2,
+              idempotencyKey: 'sg-01-proposal',
+            },
+          },
+        );
+        assert.equal(proposed.response.status, 200, JSON.stringify(proposed.error));
+        const requestId = proposed.data?.requestId;
+        assert.ok(requestId);
+        const decision = {
+          headers,
+          params: { path: { classId, requestId } },
+          body: {
+            action: 'approve' as const,
+            reason: 'Approved synthetic practice.',
+            idempotencyKey: 'sg-01-approval',
+          },
+        };
+        const selfApproval = await client.POST(
+          '/api/v1/classes/{classId}/study-group-creation-requests/{requestId}/decision',
+          decision,
+        );
+        assert.ok([403, 404].includes(selfApproval.response.status));
+        await signIn('teacher-a');
+        const approved = await client.POST(
+          '/api/v1/classes/{classId}/study-group-creation-requests/{requestId}/decision',
+          decision,
+        );
+        assert.equal(approved.response.status, 200, JSON.stringify(approved.error));
+        const groupId = approved.data?.groupId;
+        assert.ok(groupId);
+        const replay = await client.POST(
+          '/api/v1/classes/{classId}/study-group-creation-requests/{requestId}/decision',
+          decision,
+        );
+        assert.deepEqual(replay.data, approved.data);
+        const group = { headers, params: { path: { classId, groupId } } };
+        const start = new Date(Date.now() + 6 * 3600000).toISOString();
+        const end = new Date(Date.now() + 7 * 3600000).toISOString();
+        const scheduled = await client.POST(
+          '/api/v1/classes/{classId}/study-groups/{groupId}/sessions',
+          {
+            ...group,
+            body: {
+              calendarId: IDS.harborCalendar,
+              title: 'Practice session',
+              startsAt: start,
+              endsAt: end,
+              idempotencyKey: 'sg-01-schedule',
+            },
+          },
+        );
+        assert.equal(scheduled.response.status, 200, JSON.stringify(scheduled.error));
+        const occurrenceId = scheduled.data?.occurrenceId;
+        assert.ok(occurrenceId);
+        await signIn('learner-a');
+        const before = await client.GET('/api/v1/classes/{classId}/study-groups', cls);
+        assert.equal(before.response.status, 200);
+        assert.ok(!before.data?.items.some((item) => item.groupId === groupId));
+        const invites = await client.GET('/api/v1/classes/{classId}/study-group-invitations', cls);
+        assert.equal(invites.response.status, 200);
+        const invite = invites.data?.items.find((item) => item.groupId === groupId);
+        assert.ok(invite);
+        const joined = await client.POST(
+          '/api/v1/classes/{classId}/study-groups/{groupId}/membership-actions',
+          {
+            ...group,
+            body: { enrollmentId, memberId: invite.memberId, action: 'accept', idempotencyKey: 'sg-01-accept' },
+          },
+        );
+        assert.equal(joined.response.status, 200, JSON.stringify(joined.error));
+        const detail = await client.GET('/api/v1/classes/{classId}/study-groups/{groupId}', group);
+        assert.equal(detail.response.status, 200);
+        assert.equal(detail.data?.activeMembers, 1);
+        assert.equal(detail.data?.canManage, false);
+        const schedule = await client.GET('/api/v1/classes/{classId}/study-groups/{groupId}/sessions', group);
+        const occurrence = schedule.data?.items.find((item) => item.occurrenceId === occurrenceId);
+        assert.ok(occurrence?.headEventId);
+        const calendar = await client.GET('/api/v1/me/calendar', {
+          params: { query: { startsAt: new Date(Date.now() - 3600000).toISOString(), endsAt: end } },
+        });
+        assert.equal(calendar.response.status, 200);
+        assert.ok(calendar.data?.items.some((item) => item.id === occurrence.eventId));
+        const post = await client.POST('/api/v1/classes/{classId}/study-groups/{groupId}/posts', {
+          ...group,
+          body: { body: 'Synthetic peer discussion.', idempotencyKey: 'sg-01-post' },
+        });
+        assert.equal(post.response.status, 200, JSON.stringify(post.error));
+        const postId = post.data?.postId;
+        assert.ok(postId);
+        const moderation = {
+          headers,
+          params: { path: { classId, groupId, postId } },
+          body: { reason: 'Synthetic moderation.', idempotencyKey: 'sg-01-moderate' },
+        };
+        const denied = await client.POST('/api/v1/classes/{classId}/study-groups/{groupId}/posts/{postId}/moderation', moderation);
+        assert.ok([403, 404].includes(denied.response.status));
+        await signIn('teacher-a');
+        const hidden = await client.POST('/api/v1/classes/{classId}/study-groups/{groupId}/posts/{postId}/moderation', moderation);
+        assert.equal(hidden.response.status, 200, JSON.stringify(hidden.error));
+        const cancel = await client.POST('/api/v1/classes/{classId}/study-groups/{groupId}/sessions/{occurrenceId}/transitions', {
+          headers,
+          params: { path: { classId, groupId, occurrenceId } },
+          body: { action: 'cancel', expectedHead: occurrence.headEventId, reason: 'Synthetic cancellation.', idempotencyKey: 'sg-01-cancel' },
+        });
+        assert.equal(cancel.response.status, 200, JSON.stringify(cancel.error));
+        await signIn('learner-a');
+        const posts = await client.GET('/api/v1/classes/{classId}/study-groups/{groupId}/posts', group);
+        assert.equal(posts.response.status, 200);
+        assert.ok(!posts.data?.items.some((item) => item.postId === postId));
+        await signIn('learner-b');
+        const cross = await client.GET('/api/v1/classes/{classId}/study-groups/{groupId}', group);
+        assert.ok([403, 404].includes(cross.response.status));
+        assert.equal(
+          psql(DATABASE, `SELECT count(*) FROM study_group_creation_requests WHERE id='${requestId}' AND state='approved' AND group_id='${groupId}'`).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(DATABASE, `SELECT count(*) FROM study_group_posts WHERE id='${postId}' AND hidden_at IS NOT NULL`).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(DATABASE, `SELECT count(*) FROM calendar_events WHERE id='${occurrence.eventId}' AND state='cancelled'`).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(DATABASE, `SELECT count(*) FROM study_group_members WHERE group_id='${groupId}' AND state='active'`).trim(),
+          '1',
+        );
+      });
       await test('CARE-01 authenticated safeguarding receipt, triage and closure', async () => {
         const learner = await signIn('learner-b');
         assert.ok(learner?.credential);
