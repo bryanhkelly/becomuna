@@ -998,6 +998,9 @@ export interface SourceBackedCredentialRow extends QueryResultRow {
   issuer_name: string | null;
   class_title: string | null;
   recipient_name: string | null;
+  deployment_id: string | null;
+  award_source: 'class_completion' | 'program_completion' | 'verified_activity_time' | null;
+  verified_minutes: string | null;
 }
 
 export function sourceBackedCredentials(
@@ -1011,7 +1014,8 @@ export function sourceBackedCredentials(
   return sql.query<SourceBackedCredentialRow>(
     `SELECT issuance_id AS id, credential_version_id, person_id, issuer_id,
             issued_at, expires_at, revoked_at, supersedes_id, status,
-            award_kind, title, class_id, issuer_name, class_title, recipient_name
+            award_kind, title, class_id, issuer_name, class_title, recipient_name,
+            deployment_id, award_source, verified_minutes
      FROM becomuna_auth.my_source_backed_credentials($1,$2,$3,NULL,$4,$5)`,
     [issuerId, limit, after, recipientId, operationId],
   );
@@ -1248,3 +1252,107 @@ export function revokeLearnerCredentialAccess(
   );
 }
 
+
+export interface DeploymentAwardDraftInput extends AwardDraftInput {
+  requiredClassIds: string[];
+  minimumVerifiedMinutes?: number | null;
+}
+
+export interface DeploymentAwardIssueInput {
+  versionId: string;
+  enrollmentId: string;
+  priorIssuanceId?: string | null;
+  idempotencyKey: string;
+}
+
+export interface DeploymentAwardVersionRow extends AwardVersionRow {
+  required_class_ids: string[];
+  minimum_minutes: string | null;
+}
+
+export function deploymentAwardCommandScope(
+  sql: Sql, command: Command, deploymentId: string, permission: AwardPermission,
+) {
+  return sql.query<{ organization_id: string; operation_id: string }>(
+    'SELECT organization_id, operation_id FROM becomuna_auth.deployment_award_command_scope($1,$2,$3,$4)',
+    [command.sessionId, command.digest, deploymentId, permission],
+  );
+}
+
+export function deploymentAwardVersions(
+  sql: Sql, command: Command, deploymentId: string, permission: AwardPermission,
+  limit: number, after: string | null,
+) {
+  return sql.query<DeploymentAwardVersionRow>(
+    'SELECT * FROM becomuna_auth.deployment_award_versions($1,$2,$3,$4,$5,$6)',
+    [command.sessionId, command.digest, deploymentId, permission, limit, after],
+  );
+}
+
+export function deploymentAwardClasses(
+  sql: Sql, command: Command, deploymentId: string, permission: AwardPermission,
+  limit: number, after: string | null,
+) {
+  return sql.query<{ class_id: string; title: string }>(
+    'SELECT * FROM becomuna_auth.deployment_award_classes($1,$2,$3,$4,$5,$6)',
+    [command.sessionId, command.digest, deploymentId, permission, limit, after],
+  );
+}
+
+export function deploymentAwardEligibleEnrollments(
+  sql: Sql, command: Command, deploymentId: string, versionId: string, limit: number, after: string | null,
+) {
+  return sql.query<{ enrollment_id: string; learner_id: string; learner_name: string }>(
+    'SELECT * FROM becomuna_auth.deployment_award_eligible_enrollments($1,$2,$3,$4,$5,$6)',
+    [command.sessionId, command.digest, deploymentId, versionId, limit, after],
+  );
+}
+
+export function deploymentAwardIssuances(
+  sql: Sql, command: Command, deploymentId: string,
+  permission: 'issue_learning_credential' | 'revoke_learning_credential',
+  limit: number, after: string | null,
+) {
+  return sql.query<AwardIssuanceRow>(
+    'SELECT * FROM becomuna_auth.deployment_award_issuances($1,$2,$3,$4,$5,$6)',
+    [command.sessionId, command.digest, deploymentId, permission, limit, after],
+  );
+}
+
+export function createDeploymentAwardDraft(
+  sql: Sql, command: Command, deploymentId: string, definitionId: string,
+  versionId: string, body: DeploymentAwardDraftInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.create_deployment_award_draft($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id',
+    [command.sessionId, command.digest, deploymentId, definitionId, versionId, body.revision,
+      body.title, body.kind, body.requiredClassIds, body.minimumVerifiedMinutes ?? null],
+  );
+}
+
+export function transitionDeploymentAwardVersion(
+  sql: Sql, command: Command, deploymentId: string, versionId: string, state: 'published' | 'retired',
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.transition_deployment_award_version($1,$2,$3,$4,$5) AS id',
+    [command.sessionId, command.digest, deploymentId, versionId, state],
+  );
+}
+
+export function issueDeploymentAward(
+  sql: Sql, command: Command, deploymentId: string, issuanceId: string, body: DeploymentAwardIssueInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.issue_deployment_award($1,$2,$3,$4,$5,$6,$7) AS id',
+    [command.sessionId, command.digest, deploymentId, body.versionId, body.enrollmentId, issuanceId, body.priorIssuanceId ?? null],
+  );
+}
+
+export function revokeDeploymentAward(
+  sql: Sql, command: Command, deploymentId: string, issuanceId: string, reason: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.revoke_deployment_award($1,$2,$3,$4,$5) AS id',
+    [command.sessionId, command.digest, deploymentId, issuanceId, reason],
+  );
+}
