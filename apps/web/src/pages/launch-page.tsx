@@ -191,6 +191,9 @@ function LaunchWorkspace({
   const params = { path: { ...scope, launchId } };
   const key = `${scopeKey}:launch:${launchHref(scope, launchId)}`;
   const [cursor, setCursor] = useState<string>();
+  const [historyCursor, setHistoryCursor] = useState<string>();
+  const [completing, setCompleting] = useState<string>();
+  const [taskError, setTaskError] = useState<string>();
   const overview = useSdkQuery(`${key}:overview`, async (signal) =>
     unwrap(
       await client.GET(
@@ -225,10 +228,55 @@ function LaunchWorkspace({
       ),
   );
 
+  const history = useSdkQuery(
+    `${key}:history:${historyCursor || 'first'}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/task-history',
+          {
+            headers,
+            signal,
+            params: {
+              ...params,
+              query: {
+                limit: 50,
+                ...(historyCursor ? { cursor: historyCursor } : {}),
+              },
+            },
+          },
+        ),
+      ),
+  );
+
+  async function completeTask(taskId: string) {
+    if (completing || !window.confirm('Mark this launch task complete?')) {
+      return;
+    }
+    setCompleting(taskId);
+    setTaskError(undefined);
+    try {
+      unwrap(
+        await client.POST(
+          '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks/{taskId}/completion',
+          { headers, params: { path: { ...params.path, taskId } } },
+        ),
+      );
+      refresh();
+    } catch (error) {
+      setTaskError(
+        error instanceof Error ? error.message : 'Task was not completed.',
+      );
+    } finally {
+      setCompleting(undefined);
+    }
+  }
+
   function refresh() {
     void overview.refetch();
     void readiness.refetch();
     void tasks.refetch();
+    void history.refetch();
   }
 
   const stages = overview.data?.stages;
@@ -313,6 +361,11 @@ function LaunchWorkspace({
             </QueryState>
           </WorkspacePanel>
           <WorkspacePanel title="Launch tasks">
+            {taskError ? (
+              <WorkspaceNotice tone="danger" announcement="assertive">
+                {taskError}
+              </WorkspaceNotice>
+            ) : null}
             <QueryState
               loading={tasks.loading ? 'Loading tasks.' : undefined}
               error={
@@ -327,6 +380,21 @@ function LaunchWorkspace({
                   <li key={task.id}>
                     <strong>{task.title}</strong>
                     <span>{task.state}</span>
+                    <small>Task reference: {task.id}</small>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        Boolean(completing) ||
+                        tasks.loading ||
+                        task.state === 'completed'
+                      }
+                      loading={completing === task.id}
+                      onClick={() => void completeTask(task.id)}
+                    >
+                      Mark complete
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -344,6 +412,90 @@ function LaunchWorkspace({
                   variant="outline"
                   disabled={!tasks.data?.nextCursor || tasks.loading}
                   onClick={() => setCursor(tasks.data?.nextCursor || undefined)}
+                >
+                  Next page
+                </Button>
+              </div>
+            </QueryState>
+          </WorkspacePanel>
+          <WorkspacePanel title="Task dependencies">
+            <OperationForm
+              fields={[
+                {
+                  name: 'taskId',
+                  label: 'Task reference',
+                  required: true,
+                },
+                {
+                  name: 'prerequisiteId',
+                  label: 'Prerequisite task reference',
+                  required: true,
+                },
+              ]}
+              submitLabel="Add prerequisite"
+              onSubmit={async (values) =>
+                unwrap(
+                  await client.POST(
+                    '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/tasks/{taskId}/dependencies',
+                    {
+                      headers,
+                      params: {
+                        path: {
+                          ...params.path,
+                          taskId: formText(values['taskId']).trim(),
+                        },
+                      },
+                      body: {
+                        prerequisiteId: formText(
+                          values['prerequisiteId'],
+                        ).trim(),
+                        idempotencyKey: formText(values['idempotencyKey']),
+                      },
+                    },
+                  ),
+                )
+              }
+              onSuccess={refresh}
+            />
+          </WorkspacePanel>
+          <WorkspacePanel title="Task history">
+            <QueryState
+              loading={history.loading ? 'Loading task history.' : undefined}
+              error={
+                history.error instanceof Error
+                  ? history.error.message
+                  : undefined
+              }
+              onRetry={() => void history.refetch()}
+              isEmpty={!history.loading && history.data?.items.length === 0}
+              empty={<EmptyState title="No task history" kind="records" />}
+            >
+              <ul className="workspace-list">
+                {history.data?.items.map((event) => (
+                  <li key={event.id}>
+                    <strong>{event.action}</strong>
+                    <span>{new Date(event.occurredAt).toLocaleString()}</span>
+                    <small>Task: {event.taskId}</small>
+                    <small>Actor: {event.actorId}</small>
+                  </li>
+                ))}
+              </ul>
+              <div className="action-row">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!historyCursor || history.loading}
+                  onClick={() => setHistoryCursor(undefined)}
+                >
+                  First page
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!history.data?.nextCursor || history.loading}
+                  onClick={() =>
+                    setHistoryCursor(history.data?.nextCursor || undefined)
+                  }
                 >
                   Next page
                 </Button>
