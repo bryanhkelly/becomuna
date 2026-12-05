@@ -1,4 +1,5 @@
 import {
+  Button,
   DirectoryTable,
   EmptyState,
   PageFrame,
@@ -10,7 +11,7 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -139,6 +140,36 @@ function CredentialResults({ issuerId }: { issuerId: string }) {
       ),
   );
   const items = (records.data?.items ?? []).filter((item) => item.kind !== null);
+  const [downloadingId, setDownloadingId] = useState<string>();
+  const [downloadError, setDownloadError] = useState<string>();
+
+  async function download(item: Credential) {
+    if (downloadingId || item.status !== 'current') return;
+    setDownloadingId(item.id);
+    setDownloadError(undefined);
+    try {
+      const artifact = unwrap(await client.GET(
+        '/api/v1/issuers/{issuerId}/credentials/{issuanceId}/artifact',
+        { headers, params: { path: { issuerId, issuanceId: item.id } } },
+      ));
+      if (artifact.issuanceId !== item.id) throw new Error('Credential artifact mismatch.');
+      const bytes = Uint8Array.from(atob(artifact.contentBase64), (char) => char.charCodeAt(0));
+      const checksum = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)))
+        .map((byte) => byte.toString(16).padStart(2, '0')).join('');
+      if (checksum !== artifact.sha256) throw new Error('Credential artifact integrity check failed.');
+      const url = URL.createObjectURL(new Blob([bytes], { type: artifact.contentType }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = artifact.filename;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setDownloadError(error instanceof Error ? error.message : 'Unable to download the credential.');
+      void records.refetch();
+    } finally {
+      setDownloadingId(undefined);
+    }
+  }
   return (
     <QueryState
       loading={records.loading ? 'Loading your certificates and badges.' : undefined}
@@ -150,6 +181,7 @@ function CredentialResults({ issuerId }: { issuerId: string }) {
       {records.data && !records.data.complete ? (
         <WorkspaceNotice tone="attention">Additional credential records may exist.</WorkspaceNotice>
       ) : null}
+      {downloadError ? <WorkspaceNotice tone="danger">{downloadError}</WorkspaceNotice> : null}
       <div className="page-stack">
         {items.map((item) => (
           <WorkspacePanel key={item.id} title={item.title ?? 'Credential record'}
@@ -161,6 +193,12 @@ function CredentialResults({ issuerId }: { issuerId: string }) {
             {item.expiresAt ? <p>Expires: {dateLabel(item.expiresAt)}</p> : null}
             {item.revokedAt ? <p>Revoked: {dateLabel(item.revokedAt)}</p> : null}
             {item.supersedesId ? <p>Replacement issuance</p> : null}
+            {item.status === 'current' ? (
+              <Button type="button" variant="secondary" disabled={Boolean(downloadingId)}
+                loading={downloadingId === item.id} onClick={() => void download(item)}>
+                {item.kind === 'digital_badge' ? 'Download badge (SVG)' : 'Download certificate (PDF)'}
+              </Button>
+            ) : null}
             {item.status !== 'current' ? (
               <WorkspaceNotice tone="attention">Historical record. This credential is not currently valid.</WorkspaceNotice>
             ) : null}
