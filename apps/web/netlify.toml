@@ -1,7 +1,7 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
 
 [build]
-  command = "npm run build -w @becomuna/web"
+  command = "npm run build:web"
   publish = "apps/web/dist"
 
 [[redirects]]

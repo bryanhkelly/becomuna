@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     # Playwright 1.58 does not support Ubuntu 26.04; retain real PDF acceptance.
@@ -38,11 +42,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
+          cache: npm
       - uses: actions/setup-python@v5
         with:
           python-version-file: .python-version
       - name: Install PostgreSQL client and media processor
         run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg
+      - name: Verify runtime and repository configuration
+        run: npm run init
       - name: Enforce approved Brentwood artifact and zero visual overrides
         run: npm run brentwood:check
       - name: Install exact dependency tree
@@ -51,7 +58,9 @@ jobs:
         run: |
           rm -rf packages/sdk/dist apps/web/dist
           npm run build -w @becomuna/web
-          test -f apps/web/dist/index.html
+          npm run release:artifact:check
+      - name: Release tooling regression tests
+        run: node --test scripts/release.test.mjs
       - run: npm run lint
       - name: Check formatting and report exact corrections
         run: |
@@ -97,3 +106,11 @@ jobs:
       - run: npm run architecture:check
       - run: npm run foundation:accept
       - run: npm run smoke
+      - name: Verify release artifact integrity
+        run: npm run release:artifact:check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-${{ github.sha }}
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 14
