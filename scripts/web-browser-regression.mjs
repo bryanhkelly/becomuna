@@ -388,7 +388,8 @@ try {
       '-At',
       '-c',
       `SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
-        JOIN study_group_posts p ON p.group_id=g.id
+        JOIN communication_threads t ON t.study_group_id=g.id
+        JOIN communication_messages p ON p.thread_id=t.id
         WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
           AND g.title='Browser peer study' AND m.state='active'
           AND p.body IN ('Browser instructor discussion prompt.', 'Browser collaboration acceptance.')`,
