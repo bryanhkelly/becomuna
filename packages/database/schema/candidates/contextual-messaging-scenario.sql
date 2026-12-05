@@ -17,6 +17,7 @@ DECLARE op uuid:='00000000-0000-4000-8000-000000000004';
  learner uuid:='d3000000-0000-4000-8000-000000000004';
  guardian uuid:='d3000000-0000-4000-8000-000000000005';
  adult uuid:='d3000000-0000-4000-8000-000000000006';
+ registrar uuid:='d3000000-0000-4000-8000-000000000060';
  cal uuid:='d3000000-0000-4000-8000-000000000007';
  policy uuid:='d3000000-0000-4000-8000-000000000008';
  clref uuid:=gen_random_uuid(); orgref uuid; rid uuid:=gen_random_uuid();
@@ -24,7 +25,7 @@ DECLARE op uuid:='00000000-0000-4000-8000-000000000004';
 BEGIN
  INSERT INTO persons(id,given_name,family_name,status) VALUES
  (teacher,'Test','Teacher','active'),(learner,'Test','Learner','active'),
- (guardian,'Test','Guardian','active'),(adult,'Test','Adult','active');
+ (guardian,'Test','Guardian','active'),(adult,'Test','Adult','active'),(registrar,'Test','Registrar','active');
  INSERT INTO deployments(id,operation_id,offering_version_id,name,state,starts_at,ends_at)
  VALUES(dep,op,'00000000-0000-4000-8000-000000000008','Study group integration fixture','active',now()-interval '1 day',now()+interval '30 days');
  INSERT INTO operating_authorizations(id,operation_id,issuer_id,kind,valid_from,state,deployment_id)
@@ -42,7 +43,9 @@ BEGIN
  (gen_random_uuid(),adult,op,'Test Adult',(current_date-interval '25 years')::date),
  (gen_random_uuid(),teacher,op,'Test Teacher',(current_date-interval '35 years')::date);
  INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
- VALUES('d3000000-0000-4000-8000-00000000000d',guardian,learner,'{"instruction":true}',teacher,now()-interval '1 hour');
+ VALUES('d3000000-0000-4000-8000-00000000000d',guardian,learner,'{"instruction":true,"enrollment":true}',teacher,now()-interval '1 hour');
+ INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+ VALUES('d3000000-0000-4000-8000-000000000061',guardian,adult,'{"instruction":true}',teacher,now()-interval '1 hour');
  INSERT INTO entity_refs(id,class_id,kind) VALUES(clref,cls,'class');
  SELECT id INTO orgref FROM entity_refs WHERE kind='organization' AND organization_id=org LIMIT 1;
  IF orgref IS NULL THEN
@@ -56,12 +59,15 @@ BEGIN
  END LOOP;
  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
  VALUES(gen_random_uuid(),teacher,rid,orgref,now()-interval '1 hour');
+ INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+ SELECT gen_random_uuid(),registrar,r.id,orgref,now()-interval '1 hour' FROM roles r WHERE r.code='registrar';
+ IF NOT FOUND THEN RAISE EXCEPTION 'canonical registrar role absent'; END IF;
  INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from)
  VALUES(gen_random_uuid(),cls,teacher,'teacher',now()-interval '1 hour');
  INSERT INTO calendars(id,operation_id,name,timezone) VALUES(cal,op,'Study Groups fixture calendar','UTC');
  INSERT INTO consent_scopes(id,controller_id,scope_id,purpose,policy_version)
  VALUES(policy,org,clref,'study_group_participation','fixture-policy-v1');
- FOR k,p IN SELECT * FROM (VALUES ('teacher',teacher),('learner',learner),('guardian',guardian),('adult',adult)) f LOOP
+ FOR k,p IN SELECT * FROM (VALUES ('teacher',teacher),('learner',learner),('guardian',guardian),('adult',adult),('registrar',registrar)) f LOOP
   a:=gen_random_uuid();g:=gen_random_uuid();sess:=gen_random_uuid();
   INSERT INTO accounts(id,status) VALUES(a,'active');
   INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from) VALUES(g,a,p,'self',now()-interval '1 hour');
@@ -118,6 +124,15 @@ DECLARE f record;
  grp uuid:='d3000000-0000-4000-8000-000000000040';
  group_post uuid:=gen_random_uuid(); group_event uuid:=gen_random_uuid(); group_member uuid:=gen_random_uuid();
  common_group_thread uuid; nested_reply uuid:=gen_random_uuid(); nested_event uuid:=gen_random_uuid();
+ guardian uuid:='d3000000-0000-4000-8000-000000000005';
+ registrar uuid:='d3000000-0000-4000-8000-000000000060';
+ authority_id uuid:='d3000000-0000-4000-8000-00000000000d';
+ second_authority uuid:='d3000000-0000-4000-8000-000000000061';
+ family_thread uuid:=gen_random_uuid(); family_message uuid:=gen_random_uuid();
+ family_reply uuid:=gen_random_uuid(); family_event uuid:=gen_random_uuid();
+ office_thread uuid:=gen_random_uuid(); office_message uuid:=gen_random_uuid();
+ learner_office_thread uuid:=gen_random_uuid(); learner_office_message uuid:=gen_random_uuid();
+
 BEGIN
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
@@ -162,6 +177,36 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ -- An authenticated guardian receives their own correspondence, not their
+ -- learner's private conversation or Class discussion privileges.
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.class_message_contacts(f.session_id,f.digest,cls) c
+   WHERE c.person_id=guardian AND NOT c.direct_allowed
+   AND c.guardian_contexts @> jsonb_build_array(jsonb_build_object('guardianAuthorityId',authority_id)))
+ THEN RAISE EXCEPTION 'teacher guardian relationship missing'; END IF;
+ PERFORM becomuna_auth.start_private_class_thread(f.session_id,f.digest,cls,guardian,family_thread,family_message,gen_random_uuid(),gen_random_uuid(),family_event,'Family correspondence','Teacher family note',authority_id);
+ BEGIN
+  PERFORM becomuna_auth.start_private_class_thread(f.session_id,f.digest,cls,guardian,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Unpinned','Not permitted');
+  RAISE EXCEPTION 'guardian correspondence without authority accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='guardian';
+ PERFORM set_config('becomuna.actor_person_id',guardian::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,family_thread) WHERE message_id=family_message AND body='Teacher family note')
+ OR EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) WHERE thread_id=thread)
+ THEN RAISE EXCEPTION 'guardian correspondence visibility incorrect'; END IF;
+ PERFORM becomuna_auth.post_internal_thread_message(f.session_id,f.digest,family_thread,family_reply,gen_random_uuid(),'Guardian response',family_message);
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='registrar';
+ PERFORM set_config('becomuna.actor_person_id',registrar::text,true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.class_message_contacts(f.session_id,f.digest,cls) c WHERE c.person_id=learner AND c.direct_allowed)
+ OR NOT EXISTS(SELECT 1 FROM becomuna_auth.class_message_contacts(f.session_id,f.digest,cls) c WHERE c.person_id=guardian
+ AND c.guardian_contexts @> jsonb_build_array(jsonb_build_object('guardianAuthorityId',authority_id))
+ AND NOT c.guardian_contexts @> jsonb_build_array(jsonb_build_object('guardianAuthorityId',second_authority)))
+ THEN RAISE EXCEPTION 'registrar contacts do not respect enrollment purpose'; END IF;
+ PERFORM becomuna_auth.start_private_class_thread(f.session_id,f.digest,cls,guardian,office_thread,office_message,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Office correspondence','Enrollment office note',authority_id);
+ PERFORM becomuna_auth.start_private_class_thread(f.session_id,f.digest,cls,learner,learner_office_thread,learner_office_message,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Learner correspondence','Registration office note');
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) WHERE thread_id IN(thread,family_thread))
+ THEN RAISE EXCEPTION 'registrar sees unrelated private correspondence'; END IF;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',teacher::text,true);
  PERFORM becomuna_auth.study_group_membership_action(f.session_id,f.digest,cls,grp,'d3000000-0000-4000-8000-00000000000c',group_member,gen_random_uuid(),'invite');
  PERFORM becomuna_auth.create_study_group_post(f.session_id,f.digest,cls,grp,group_post,group_event,'Unified group message');
  PERFORM becomuna_auth.create_study_group_post(f.session_id,f.digest,cls,grp,group_post,group_event,'Unified group message');
@@ -270,6 +315,32 @@ BEGIN
  IF (SELECT count(*) FROM communication_read_states rs WHERE rs.message_id IN (first_message,reply))<>1
  OR NOT EXISTS(SELECT 1 FROM communication_read_states rs WHERE rs.message_id=first_message AND rs.person_id=learner)
  THEN RAISE EXCEPTION 'independent read receipt mismatch'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM communication_threads t WHERE t.id=family_thread AND t.guardian_authority_id=authority_id)
+ OR NOT EXISTS(SELECT 1 FROM communication_messages m WHERE m.id=family_reply AND m.sender_id=guardian AND m.reply_to_id=family_message)
+ OR NOT EXISTS(SELECT 1 FROM communication_threads t WHERE t.id=office_thread AND t.guardian_authority_id=authority_id)
+ THEN RAISE EXCEPTION 'guardian authority or actor evidence mismatch'; END IF;
+ SET LOCAL ROLE becomuna_app;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',teacher::text,true);
+ PERFORM becomuna_auth.revoke_guardian_authority(f.session_id,f.digest,authority_id);
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='guardian';
+ PERFORM set_config('becomuna.actor_person_id',guardian::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) WHERE thread_id IN(family_thread,office_thread))
+ OR NOT EXISTS(SELECT 1 FROM becomuna_auth.class_message_contacts(f.session_id,f.digest,cls) c WHERE c.person_id=teacher
+ AND c.guardian_contexts @> jsonb_build_array(jsonb_build_object('guardianAuthorityId',second_authority)))
+ THEN RAISE EXCEPTION 'revoked family authority survived via different dependent'; END IF;
+ BEGIN
+  PERFORM becomuna_auth.list_internal_thread_messages(f.session_id,f.digest,family_thread);
+  RAISE EXCEPTION 'revoked guardian thread remained readable';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ RESET ROLE;
+ UPDATE role_assignments SET revoked_at=now() WHERE person_id=registrar AND revoked_at IS NULL;
+ SET LOCAL ROLE becomuna_app;
+ SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
+ PERFORM set_config('becomuna.actor_person_id',learner::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.list_my_internal_threads(f.session_id,f.digest) WHERE thread_id=learner_office_thread)
+ THEN RAISE EXCEPTION 'revoked registrar assignment retained correspondence'; END IF;
+ RESET ROLE;
  UPDATE class_staff_assignments SET valid_to=now() WHERE class_id=cls AND person_id=teacher;
  SET LOCAL ROLE becomuna_app;
  SELECT * INTO f FROM sg_collaboration_fixture WHERE kind='learner';
