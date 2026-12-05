@@ -64,7 +64,9 @@ function SubmissionReview({ klass }: { klass: TeachingClass }) {
   const summary = data
     ? submissionReviewCounts(data.items, data.complete)
     : null;
-  const rows = [...new Map((data?.items ?? []).map((row) => [row.id, row])).values()];
+  const rows = [
+    ...new Map((data?.items ?? []).map((row) => [row.id, row])).values(),
+  ];
   const selected = summary?.points.some((point) => point.id === focus)
     ? focus
     : null;
@@ -76,18 +78,20 @@ function SubmissionReview({ klass }: { klass: TeachingClass }) {
     aggregation: 'One record per submission ID; latest revision from source',
     scope: klass.title,
     period: 'Current projection, not a historical period',
-    timeBasis: 'Current evaluation head; read time does not establish freshness',
+    timeBasis:
+      'Current evaluation head; read time does not establish freshness',
     asOf: data?.readAt ?? 'Unavailable',
     source: 'GET /api/v1/classes/{classId}/submissions',
     verification: 'Canonical current source read, not a certified observation',
-    missingValues: 'Counts withheld when read is incomplete or duplicates occur.',
+    missingValues:
+      'Counts withheld when read is incomplete or duplicates occur.',
   };
   return (
     <WorkspacePanel title="Submission review and release evidence">
       <p>
         Review current evaluation heads for this Class. These are submissions,
-        not all assignment recipients. An unreleased head does not prove that
-        a learner has never received a grade.
+        not all assignment recipients. An unreleased head does not prove that a
+        learner has never received a grade.
       </p>
       {data && !summary ? (
         <WorkspaceNotice tone="attention">
@@ -97,12 +101,17 @@ function SubmissionReview({ klass }: { klass: TeachingClass }) {
       ) : null}
       {summary ? (
         <>
-          <StatCard label="Submission records" value={summary.total} measureContext={measure} />
+          <StatCard
+            label="Submission records"
+            value={summary.total}
+            measureContext={measure}
+          />
           <ReportChart
             spec={{
               kind: 'comparison',
               title: 'Evaluation review stages',
-              description: 'Mutually exclusive current evaluation head classifications.',
+              description:
+                'Mutually exclusive current evaluation head classifications.',
               valueLabel: 'Submissions',
               format: 'count',
               points: summary.points,
@@ -123,9 +132,17 @@ function SubmissionReview({ klass }: { klass: TeachingClass }) {
             title: 'Learner',
             render: (row) => `${row.givenName} ${row.familyName}`,
           },
-          { id: 'state', title: 'Submission state', render: (row) => row.state },
+          {
+            id: 'state',
+            title: 'Submission state',
+            render: (row) => row.state,
+          },
           { id: 'stage', title: 'Evaluation head', render: reviewStage },
-          { id: 'revision', title: 'Submission revision', render: (row) => row.revision },
+          {
+            id: 'revision',
+            title: 'Submission revision',
+            render: (row) => row.revision,
+          },
           {
             id: 'release',
             title: 'Head released',
@@ -138,7 +155,11 @@ function SubmissionReview({ klass }: { klass: TeachingClass }) {
         empty={<EmptyState title="No matching submission records" />}
       />
       <div className="action-row">
-        <Button type="button" variant="outline" onClick={() => void query.refetch()}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void query.refetch()}
+        >
           Refresh
         </Button>
         <Link to={`/teaching/classes/${klass.id}?view=assignments`}>
@@ -169,7 +190,9 @@ export function InstructorReviewReport() {
     ),
   );
   const data = query.loading || query.error ? undefined : query.data;
-  const classes = [...new Map((data?.items ?? []).map((row) => [row.id, row])).values()];
+  const classes = [
+    ...new Map((data?.items ?? []).map((row) => [row.id, row])).values(),
+  ];
   const selected = classId
     ? classes.find((row) => row.id === classId)
     : data?.complete && classes.length === 1
@@ -226,41 +249,59 @@ export function FacilitatorPeriodReport() {
   const range = personalCalendarMonth(month.year, month.month);
   const priorRange = personalCalendarMonth(month.year, month.month - 1);
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const query = useSdkQuery(`${scopeKey}:report:facilitation-period`, async (signal) => {
-    const result = await iterateCollection<Session>(
-      async (cursor) =>
-        unwrap(
-          await client.GET('/api/v1/facilitated-sessions', {
-            headers,
-            signal,
-            params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
-          }),
-        ),
-      { signal, maxPages: 10 },
-    );
-    return { ...result, readAt: new Date().toISOString() };
-  });
+  const query = useSdkQuery(
+    `${scopeKey}:report:facilitation-period`,
+    async (signal) => {
+      const result = await iterateCollection<Session>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/facilitated-sessions', {
+              headers,
+              signal,
+              params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
+            }),
+          ),
+        { signal, maxPages: 10 },
+      );
+      return { ...result, readAt: new Date().toISOString() };
+    },
+  );
   const data = query.loading || query.error ? undefined : query.data;
   const current = data
     ? sessionPeriod(data.items, data.complete, range.startsAt, range.endsAt)
     : null;
-  const prior = data && compare
-    ? sessionPeriod(data.items, data.complete, priorRange.startsAt, priorRange.endsAt)
-    : null;
+  const prior =
+    data && compare
+      ? sessionPeriod(
+          data.items,
+          data.complete,
+          priorRange.startsAt,
+          priorRange.endsAt,
+        )
+      : null;
   const measure = {
     id: 'instruction.facilitated-session-occurrences',
-    definition: 'Assigned session occurrences whose scheduled start falls within the month.',
+    definition:
+      'Assigned session occurrences whose scheduled start falls within the month.',
     unit: 'count' as const,
-    population: 'Sessions assigned to the current facilitator in the active workspace',
+    population:
+      'Sessions assigned to the current facilitator in the active workspace',
     aggregation: 'Distinct session IDs; complete current projection required',
     scope: session?.workspace.organizationName ?? 'Active workspace',
     period: range.label,
     timeBasis: `Scheduled start in ${timezone}; end exclusive`,
     asOf: data?.readAt ?? 'Unavailable',
     source: 'GET /api/v1/facilitated-sessions',
-    verification: 'Current assigned session projection; not verified attendance or staff hours',
-    missingValues: 'Incomplete, duplicate or invalid source dates withhold period counts.',
-    ...(compare ? { comparison: 'Previous month from the same current assignment projection' } : {}),
+    verification:
+      'Current assigned session projection; not verified attendance or staff hours',
+    missingValues:
+      'Incomplete, duplicate or invalid source dates withhold period counts.',
+    ...(compare
+      ? {
+          comparison:
+            'Previous month from the same current assignment projection',
+        }
+      : {}),
   };
 
   function moveMonth(amount: number) {
@@ -284,16 +325,25 @@ export function FacilitatorPeriodReport() {
         <Button type="button" variant="outline" onClick={() => moveMonth(1)}>
           Next month
         </Button>
-        <Button type="button" variant={compare ? 'secondary' : 'outline'} aria-pressed={compare} onClick={() => setCompare(!compare)}>
+        <Button
+          type="button"
+          variant={compare ? 'secondary' : 'outline'}
+          aria-pressed={compare}
+          onClick={() => setCompare(!compare)}
+        >
           Compare previous month
         </Button>
-        <Button type="button" variant="ghost" onClick={() => void query.refetch()}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => void query.refetch()}
+        >
           Refresh
         </Button>
       </div>
       <p>
-        Month membership uses scheduled start, not actual delivery time.
-        Actual timestamp presence is evidence only, not proof of attendance,
+        Month membership uses scheduled start, not actual delivery time. Actual
+        timestamp presence is evidence only, not proof of attendance,
         completion, or individual facilitator working hours.
       </p>
       {data && !current ? (
@@ -308,19 +358,44 @@ export function FacilitatorPeriodReport() {
             label="Assigned session occurrences"
             value={current.total}
             measureContext={measure}
-            {...(prior ? { comparison: { current: current.total, prior: prior.total, basis: priorRange.label, format: 'count' as const } } : {})}
+            {...(prior
+              ? {
+                  comparison: {
+                    current: current.total,
+                    prior: prior.total,
+                    basis: priorRange.label,
+                    format: 'count' as const,
+                  },
+                }
+              : {})}
           />
           <ReportChart
             spec={{
               kind: 'comparison',
               title: 'Actual timestamp evidence',
-              description: 'Assigned occurrences classified by recorded actual start and end.',
+              description:
+                'Assigned occurrences classified by recorded actual start and end.',
               valueLabel: 'Sessions',
               format: 'count',
               points: current.points,
-              ...(prior ? { comparisonSeries: [{ id: 'prior', label: priorRange.label, points: prior.points }] } : {}),
+              ...(prior
+                ? {
+                    comparisonSeries: [
+                      {
+                        id: 'prior',
+                        label: priorRange.label,
+                        points: prior.points,
+                      },
+                    ],
+                  }
+                : {}),
             }}
-            measureContext={{ ...measure, id: 'instruction.session-timestamp-coverage', definition: 'Count of assigned sessions by actual timestamp completeness.' }}
+            measureContext={{
+              ...measure,
+              id: 'instruction.session-timestamp-coverage',
+              definition:
+                'Count of assigned sessions by actual timestamp completeness.',
+            }}
             interaction={{ selectedId: selected, onSelectionChange: setFocus }}
           />
         </>
@@ -328,20 +403,44 @@ export function FacilitatorPeriodReport() {
       <DirectoryTable
         label="Assigned session evidence"
         caption="Only sessions in the validated selected month. Open the source report for unfiltered evidence."
-        rows={(current?.items ?? []).filter((row) => !selected || recordedInterval(row) === selected)}
+        rows={(current?.items ?? []).filter(
+          (row) => !selected || recordedInterval(row) === selected,
+        )}
         rowKey={(row) => row.id}
         columns={[
-          { id: 'title', title: 'Session', render: (row) => <Link to={`/sessions/${row.id}`}>{row.title}</Link> },
+          {
+            id: 'title',
+            title: 'Session',
+            render: (row) => (
+              <Link to={`/sessions/${row.id}`}>{row.title}</Link>
+            ),
+          },
           { id: 'state', title: 'State', render: (row) => row.state },
-          { id: 'start', title: 'Scheduled start', render: (row) => new Date(row.startsAt).toLocaleString() },
-          { id: 'evidence', title: 'Actual timestamp evidence', render: recordedInterval },
+          {
+            id: 'start',
+            title: 'Scheduled start',
+            render: (row) => new Date(row.startsAt).toLocaleString(),
+          },
+          {
+            id: 'evidence',
+            title: 'Actual timestamp evidence',
+            render: recordedInterval,
+          },
         ]}
         loading={query.loading ? 'Loading assigned sessions.' : false}
         {...(query.error ? { error: errorMessage(query.error) } : {})}
         onRetry={() => void query.refetch()}
-        empty={<EmptyState title={current ? 'No matching sessions' : 'Period evidence unavailable'} />}
+        empty={
+          <EmptyState
+            title={
+              current ? 'No matching sessions' : 'Period evidence unavailable'
+            }
+          />
+        }
       />
-      <Link to="/reports/facilitated-sessions">Open assigned session source report</Link>
+      <Link to="/reports/facilitated-sessions">
+        Open assigned session source report
+      </Link>
     </WorkspacePanel>
   );
 }
