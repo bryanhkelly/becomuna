@@ -296,7 +296,7 @@ export function attendance(
   after: string | null,
 ) {
   return sql.query<AttendanceRow>(
-    `SELECT attendance_id AS id, enrollment_id, learner_id, attendance_date,
+    `SELECT attendance_id AS id, enrollment_id, learner_id, attendance_date::text,
             state, recorded_by, is_current, supersedes_id
      FROM becomuna_auth.my_daily_attendance($1,$2,$3)`,
     [operationId, limit, after],
