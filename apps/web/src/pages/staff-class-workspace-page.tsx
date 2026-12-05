@@ -23,6 +23,7 @@ import { useSession } from '../lib/session.js';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { ReportingLinks } from '../components/reporting-links.js';
+import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
@@ -446,6 +447,11 @@ export function StaffClassWorkspacePage() {
   );
 
   const tabs = [
+    ...(canTeach ? [{
+      id: 'study-groups',
+      label: 'Study groups',
+      content: <StudyGroupsPanel key={`${scopeKey}:${classId}`} classId={classId} staff roster={roster.data?.items ?? []} />,
+    }] : []),
     {
       id: 'overview',
       label: 'Overview',

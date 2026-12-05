@@ -25,6 +25,7 @@ import {
 } from 'react-router-dom';
 import { apiHeaders, createApi, requestId, unwrap } from '../lib/api.js';
 import { ReportingLinks } from '../components/reporting-links.js';
+import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 import { useApiContext } from '../lib/api-context.js';
 import {
   listPrivateNotes,
@@ -1384,6 +1385,11 @@ export function ClassWorkspacePage() {
           id: 'schedule',
           label: 'Schedule',
           content: <SchedulePanel sessions={workspace.data.schedule} />,
+        },
+        {
+          id: 'study-groups',
+          label: 'Study groups',
+          content: <StudyGroupsPanel key={`${scopeKey}:${classId}`} classId={classId} enrollmentId={workspace.data.progress.classEnrollmentId} />,
         },
         {
           id: 'tracks',
