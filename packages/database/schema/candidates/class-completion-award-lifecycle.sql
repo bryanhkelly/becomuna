@@ -4,17 +4,48 @@
 ALTER TABLE public.credential_versions
   ADD COLUMN award_kind text,
   ADD COLUMN award_class_id uuid REFERENCES public.classes(id),
+  ADD COLUMN award_deployment_id uuid REFERENCES public.deployments(id),
   ADD COLUMN award_author_id uuid REFERENCES public.persons(id),
   ADD COLUMN award_approver_id uuid REFERENCES public.persons(id),
   ADD CONSTRAINT credential_versions_class_award_shape CHECK (
-    (award_kind IS NULL AND award_class_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL)
+    (award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL)
     OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge')
-        AND award_class_id IS NOT NULL AND award_author_id IS NOT NULL
-        AND requires_completion AND minimum_verified_minutes IS NULL
+        AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL
+        AND ((award_class_id IS NOT NULL AND requires_completion AND minimum_verified_minutes IS NULL)
+          OR (award_deployment_id IS NOT NULL AND ((requires_completion AND minimum_verified_minutes IS NULL)
+            OR (NOT requires_completion AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes>0))))
         AND ((state='draft' AND award_approver_id IS NULL)
           OR (state IN ('published','retired') AND award_approver_id IS NOT NULL
               AND award_approver_id<>award_author_id)))
   );
+ALTER TABLE public.credential_issuances ADD COLUMN award_enrollment_id uuid REFERENCES public.enrollments(id);
+-- Required native Class pins are part of the immutable deployment credential version.
+CREATE TABLE public.credential_version_class_requirements (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  credential_version_id uuid NOT NULL REFERENCES public.credential_versions(id),
+  class_id uuid NOT NULL REFERENCES public.classes(id),
+  UNIQUE(credential_version_id,class_id)
+);
+ALTER TABLE public.credential_version_class_requirements ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.credential_version_class_requirements FROM PUBLIC,becomuna_app;
+
+CREATE FUNCTION becomuna_auth.guard_credential_class_requirement()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+BEGIN
+  IF TG_OP<>'INSERT' THEN
+    RAISE EXCEPTION 'credential requirements are immutable' USING ERRCODE='check_violation';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.credential_versions v JOIN public.classes c ON c.id=NEW.class_id
+    WHERE v.id=NEW.credential_version_id AND v.award_deployment_id=c.deployment_id AND v.state='draft'
+      AND NOT EXISTS(SELECT 1 FROM public.credential_issuances i WHERE i.credential_version_id=v.id)) THEN
+    RAISE EXCEPTION 'credential requirement scope mismatch' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END $;
+CREATE TRIGGER credential_class_requirement_guard BEFORE INSERT OR UPDATE OR DELETE ON public.credential_version_class_requirements
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_credential_class_requirement();
+REVOKE ALL ON FUNCTION becomuna_auth.guard_credential_class_requirement() FROM PUBLIC,becomuna_app;
 -- No role receives these permissions implicitly. Provision only through the
 -- canonical grant mechanism with separately approved issuer authority.
 INSERT INTO public.permissions(id,code)
