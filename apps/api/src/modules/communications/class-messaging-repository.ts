@@ -6,6 +6,8 @@ type ThreadContext = readonly [string, string, string, string];
 export interface ContactRow {
   person_id: string;
   display_name: string;
+  direct_allowed: boolean;
+  guardian_contexts: { guardianAuthorityId: string; dependentName: string }[];
 }
 
 export interface PrivateThreadRow {
@@ -83,6 +85,7 @@ export function startPrivate(
   context: ClassContext,
   input: {
     recipientId: string;
+    guardianAuthorityId: string | null;
     threadId: string;
     messageId: string;
     authorMemberId: string;
@@ -93,7 +96,7 @@ export function startPrivate(
   },
 ) {
   return sql.query<{ id: string }>(
-    'SELECT becomuna_auth.start_private_class_thread($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id',
+    'SELECT becomuna_auth.start_private_class_thread($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS id',
     [
       ...context,
       input.recipientId,
@@ -104,6 +107,7 @@ export function startPrivate(
       input.eventId,
       input.subject,
       input.body,
+      input.guardianAuthorityId,
     ],
   );
 }
