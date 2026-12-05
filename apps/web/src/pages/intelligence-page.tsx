@@ -40,6 +40,7 @@ import {
   FacilitatorPeriodReport,
   InstructorReviewReport,
 } from './instruction-reports.js';
+import { ExecutiveScorecard } from './executive-scorecard.js';
 import { PersonalPeriodReport } from './personal-period-report.js';
 
 type Row = {
@@ -73,11 +74,11 @@ function ReportCards({ reports }: { reports: readonly ReportDefinition[] }) {
           description={report.description}
         >
           <p>
-            {report.reader ? 'Connected source' : 'Governed service pending'}
+            {report.key === 'executive-scorecard' ? 'Governed scorecard' : report.reader ? 'Connected source' : 'Governed service pending'}
           </p>
           <Button asChild variant="outline">
             <Link to={`/reports/${report.key}`}>
-              {report.reader ? 'Open report' : 'View report definition'}
+              {report.reader || report.key === 'executive-scorecard' ? 'Open report' : 'View report definition'}
             </Link>
           </Button>
         </WorkspacePanel>
@@ -107,14 +108,14 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
   const filtered = reports.filter(
     (report) =>
       (!domain || report.domain === domain) &&
-      (!catalog || availability === 'all' || Boolean(report.reader)) &&
+      (!catalog || availability === 'all' || Boolean(report.reader) || report.key === 'executive-scorecard') &&
       (report.title + ' ' + report.description)
         .toLowerCase()
         .includes(search.trim().toLowerCase()),
   );
   const connected = filtered.filter(
     (report) =>
-      report.reader &&
+      (report.reader || report.key === 'executive-scorecard') &&
       (priorities[0] === 'personal' || report.domain !== priorities[0]),
   );
   const level = reportingLevel(session);
@@ -805,7 +806,9 @@ export function StandardReportPage() {
               <p>Planned governed measures: {report.metrics.join(', ')}</p>
             ) : null}
           </WorkspacePanel>
-          {report.reader === 'progress' ||
+          {report.key === 'executive-scorecard' ? (
+            <ExecutiveScorecard key={scopeKey} />
+          ) : report.reader === 'progress' ||
           report.reader === 'assignments' ||
           report.reader === 'grades' ? (
             <ClassReport
