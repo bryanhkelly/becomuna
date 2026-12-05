@@ -199,6 +199,7 @@ export function ClassroomConnectPage() {
     if (!connectionId) return;
     const controller = new AbortController();
     let timer: number | undefined;
+    let expiry: number | undefined;
     async function ping() {
       if (!connectionId || controller.signal.aborted) return;
       try {
@@ -207,13 +208,22 @@ export function ClassroomConnectPage() {
             '/api/v1/session-device-connections/{connectionId}/heartbeat',
             {
               headers,
-              signal: controller.signal,
+              signal: AbortSignal.any([
+                controller.signal,
+                AbortSignal.timeout(10000),
+              ]),
               params: { path: { connectionId } },
             },
           ),
         );
         if (!controller.signal.aborted) {
           setHeartbeat({ connectionId, confirmed: true });
+          if (expiry !== undefined) window.clearTimeout(expiry);
+          expiry = window.setTimeout(() => {
+            if (!controller.signal.aborted) {
+              setHeartbeat({ connectionId, confirmed: false });
+            }
+          }, 45000);
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -229,6 +239,7 @@ export function ClassroomConnectPage() {
     return () => {
       controller.abort();
       if (timer !== undefined) window.clearTimeout(timer);
+      if (expiry !== undefined) window.clearTimeout(expiry);
     };
   }, [client, connectionId, headers]);
   const ready =
