@@ -22,6 +22,9 @@ const capture = {
   filters: {},
 };
 const cases = [
+  { method: 'GET', suffix: '/metrics' },
+  { method: 'GET', suffix: '/metrics/' + id + '/grants' },
+  { method: 'GET', suffix: '/observations/' + id },
   { method: 'POST', suffix: '/observations', payload: capture },
   { method: 'POST', suffix: '/coverage-proposals', payload: {
     observationId: id, scopeId: id, state: 'complete',
@@ -82,7 +85,7 @@ void test('reporting routes are registered in canonical OpenAPI', async () => {
     const operations = Object.entries(paths)
       .filter(([path]) => path.includes('/reporting/'))
       .flatMap(([, item]) => [item?.get, item?.post].filter(Boolean));
-    assert.equal(operations.length, 7);
+    assert.equal(operations.length, 10);
     for (const operation of operations) {
       assert.deepEqual(operation?.security, [{ bearerAuth: [] }]);
     }
