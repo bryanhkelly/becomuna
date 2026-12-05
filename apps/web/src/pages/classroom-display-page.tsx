@@ -60,7 +60,9 @@ export function ClassroomDisplayPage() {
           }}
         >
           {classroom.error || (!classroom.loading && !state) ? (
-            <p>Classroom display unavailable. Check the authorized workspace.</p>
+            <p>
+              Classroom display unavailable. Check the authorized workspace.
+            </p>
           ) : !state ? (
             <p>Checking classroom…</p>
           ) : state.state !== 'running' ? (
