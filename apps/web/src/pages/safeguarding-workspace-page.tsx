@@ -305,8 +305,8 @@ export function SafeguardingWorkspacePage() {
   const { context } = useApiContext();
   const { session, operationId, scopeKey } = useSession();
   const params = useParams();
-  const caseId = decodeUuidPathParam(params.caseId ?? '');
-  const personId = decodeUuidPathParam(params.personId ?? '');
+  const caseId = decodeUuidPathParam(params['caseId'] ?? '');
+  const personId = decodeUuidPathParam(params['personId'] ?? '');
   const authorized =
     session?.context.grantKind === 'self' &&
     session.context.representedPersonId === session.actor.personId &&
@@ -332,7 +332,7 @@ export function SafeguardingWorkspacePage() {
           An authorized operation-level safeguarding workspace in your own
           account context is required.
         </WorkspaceNotice>
-      ) : params.caseId ? (
+      ) : params['caseId'] ? (
         caseId && personId ? (
           <CaseWorkspace
             key={scopeKey + ':' + caseId + ':' + personId}
