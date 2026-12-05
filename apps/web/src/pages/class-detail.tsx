@@ -7,8 +7,9 @@ import {
   RecordHeader,
   RecordLayout,
   WorkspacePanel,
+  WorkspaceNotice,
 } from '@becomuna/brentwood';
-import { attachExternalMeetingToEvent } from '@becomuna/sdk';
+import { attachExternalMeetingToEvent, iterateCollection } from '@becomuna/sdk';
 import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { requireSupportedMeetingUrl } from '../lib/meeting-navigation.js';
@@ -33,19 +34,27 @@ export function ClassDetailPage() {
     `class-meeting-grants:${context.organizationId}:${canRegisterMeeting}`,
     async () => {
       if (!canRegisterMeeting || !context.organizationId) {
-        return { items: [], nextCursor: null };
+        return { items: [], complete: true, nextCursor: null };
       }
-      return unwrap(
-        await api.GET(
-          '/api/v1/organizations/{organizationId}/external-resource-grants',
-          {
-            headers: { 'x-becomuna-organization': context.organizationId },
-            params: {
-              path: { organizationId: context.organizationId },
-              query: { direction: 'received', limit: 99 },
-            },
-          },
-        ),
+      return iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await api.GET(
+              '/api/v1/organizations/{organizationId}/external-resource-grants',
+              {
+                headers: { 'x-becomuna-organization': context.organizationId },
+                params: {
+                  path: { organizationId: context.organizationId },
+                  query: {
+                    direction: 'received',
+                    limit: 99,
+                    ...(cursor ? { cursor } : {}),
+                  },
+                },
+              },
+            ),
+          ),
+        { maxPages: 10 },
       );
     },
   );
@@ -491,6 +500,18 @@ export function ClassDetailPage() {
                 title="Schedule a Class occurrence"
                 description="Schedule an authorized Class Session. Organization managers may optionally attach an existing Zoom, Teams, or Google Meet link without creating a separate Class or enrollment."
               >
+                {canRegisterMeeting && grantedMeetings.error ? (
+                  <WorkspaceNotice tone="attention">
+                    Shared meeting options could not be loaded. Refresh before
+                    selecting a national or partner meeting.
+                  </WorkspaceNotice>
+                ) : null}
+                {grantedMeetings.data?.complete === false ? (
+                  <WorkspaceNotice tone="attention">
+                    Only part of the shared meeting catalog was loaded.
+                    Refresh or narrow the list before choosing a meeting.
+                  </WorkspaceNotice>
+                ) : null}
                 <OperationForm
                   compact
                   fields={[
@@ -550,7 +571,7 @@ export function ClassDetailPage() {
                                   type: 'select' as const,
                                   options: sharedMeetings.map((grant) => ({
                                     value: grant.grantId,
-                                    label: `${grant.provider.toUpperCase()} · ${grant.title || 'Partner meeting'}`,
+                                    label: `${grant.provider.toUpperCase()} · ${grant.title || 'Partner meeting'} · ${grant.grantId.slice(0, 8)}`,
                                   })),
                                 },
                               ]
