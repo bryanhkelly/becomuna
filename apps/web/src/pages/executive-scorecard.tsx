@@ -75,7 +75,7 @@ export function ExecutiveScorecard() {
                     id: row.metricVersionId,
                     definition: row.population,
                     population: row.population,
-                    unit: row.unit === 'minutes' ? 'minutes' : row.unit === 'currency' ? 'currency' : 'count',
+                    unit: row.unit === 'minutes' ? 'minutes' : row.unit === 'currency' ? 'decimal' : 'count',
                     aggregation: 'Canonical persisted metric observation',
                     scope: session?.workspace.organizationName ?? 'Selected organization',
                     period: range.start + ' to ' + range.end + ' (exclusive)',
@@ -87,7 +87,7 @@ export function ExecutiveScorecard() {
                   }}/>
               ))}
             </div>
-            <DirectoryTable label="Scorecard evidence" rows={data.items}
+            <DirectoryTable label="Scorecard evidence" caption="Persisted metric observations and governance states." rows={data.items}
               rowKey={row => row.metricCode}
               columns={[
                 { id: 'metric', title: 'Measure', render: row => labels[row.metricCode] ?? row.metricCode },
