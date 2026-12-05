@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, URL } from 'node:url';
@@ -90,6 +90,11 @@ function fixture(script) {
 async function inspect(page, label, width) {
   await page.setViewportSize({ width, height: 900 });
   await page.locator('main').first().waitFor({ state: 'visible' });
+  await page.locator('main h1').first().waitFor({ state: 'visible' });
+  await page.evaluate(() => globalThis.document.fonts.ready);
+  await page.evaluate(
+    () => new Promise((resolve) => globalThis.requestAnimationFrame(resolve)),
+  );
   const layout = await page.evaluate(() => ({
     mainCount: globalThis.document.querySelectorAll('main').length,
     headingCount: globalThis.document.querySelectorAll('main h1').length,
@@ -172,6 +177,7 @@ try {
   }
 
   const visited = new Set();
+  const coverage = [];
   for (const persona of syntheticNativePersonas) {
     const opened = await openSyntheticNativeSession({
       personaKey: persona.key,
@@ -216,22 +222,30 @@ try {
       const destinations = await page
         .locator('nav[aria-label="Primary navigation"] a[href]')
         .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+      const personaDestinations = new Set();
       for (const destination of new Set(destinations)) {
         if (
           !destination ||
           !destination.startsWith('/') ||
           destination.startsWith('//') ||
           destination === '/' ||
-          visited.has(destination)
+          personaDestinations.has(destination)
         ) {
           continue;
         }
         await page.goto(new URL(destination, webUrl).toString());
         await assertWorkspace(page);
+        const routeKey = destination.replace(/[^a-zA-Z0-9-]+/g, '_');
         for (const width of [390, 1440]) {
           await inspect(page, persona.key + ' ' + destination, width);
+          await page.screenshot({
+            path: evidence + '/' + persona.key + routeKey + '-' + width + '.png',
+            fullPage: true,
+          });
         }
+        personaDestinations.add(destination);
         visited.add(destination);
+        coverage.push({ persona: persona.key, destination });
       }
       assert.deepEqual(pageErrors, [], persona.key + ': browser errors');
     } finally {
@@ -240,8 +254,12 @@ try {
     }
   }
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
+  writeFileSync(
+    evidence + '/coverage.json',
+    JSON.stringify({ personas: syntheticNativePersonas.length, coverage }, null, 2),
+  );
   process.stdout.write(
-    `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} authorized navigation destinations.\n`,
+    `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} distinct destinations, ${coverage.length} persona-route checks.\n`,
   );
 } finally {
   await browser?.close();
