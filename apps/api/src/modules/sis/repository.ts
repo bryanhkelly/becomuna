@@ -673,3 +673,15 @@ export function recordAttendanceBatch(
     ],
   );
 }
+
+export function attendanceReceipt(
+  sql: Sql,
+  sessionId: string,
+  digest: string,
+  attendanceId: string,
+) {
+  return sql.query<{ attendance_id: string; state: string; is_current: boolean }>(
+    'SELECT attendance_id, state, is_current FROM becomuna_auth.daily_attendance_receipt($1,$2,$3)',
+    [sessionId, digest, attendanceId],
+  );
+}
