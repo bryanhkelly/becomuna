@@ -760,6 +760,49 @@ export function createLearningService(database: Database) {
         },
       );
     },
+    teacherPeriodCheckpoints(credential: string, classId: string, query: { limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        await requireTeacherWorkspace(sql, principal, classId);
+        const result = await repository.teacherPeriodCheckpoints(sql, principal, classId, limit + 1, query.cursor ? decodeCursor(query.cursor) : null);
+        const page = pageOf(result.rows, limit, (row) => row.checkpoint_id);
+        return { items: page.items.map((row) => ({ id: row.checkpoint_id, title: row.title, periodTitle: row.period_title,
+          windowStart: instant(row.window_start), windowEnd: instant(row.window_end) })), nextCursor: page.nextCursor };
+      });
+    },
+    teacherPeriodPreview(credential: string, classId: string, checkpointId: string, query: { limit?: number; cursor?: string }) {
+      const limit = limitOf(query.limit);
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        await requireTeacherWorkspace(sql, principal, classId);
+        const result = await repository.teacherPeriodPreview(sql, principal, classId, checkpointId, limit + 1, query.cursor ? decodeCursor(query.cursor) : null);
+        const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
+        return { items: page.items.map((row) => ({ id: row.enrollment_id, learnerName: row.learner_name,
+          policyId: row.policy_id, result: row.result, blockers: row.blockers.map((item) => ({ itemId: item.itemId ?? null, title: item.title ?? null, reason: item.reason })),
+          previewToken: row.preview_token, priorOutcomeId: row.prior_id, state: row.state })), nextCursor: page.nextCursor };
+      });
+    },
+    finalizeTeacherPeriodGrades(credential: string, classId: string, checkpointId: string, body: {
+      rows: { enrollmentId: string; previewToken: string; reason?: string | null }[];
+      idempotencyKey: string;
+    }) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        await requireTeacherWorkspace(sql, principal, classId);
+        if (new Set(body.rows.map((row) => row.enrollmentId)).size !== body.rows.length) {
+          throw new ApiError(422, 'validation_error', 'Duplicate learner enrollment.');
+        }
+        const finalized = [];
+        for (const row of [...body.rows].sort((a,b) => a.enrollmentId.localeCompare(b.enrollmentId))) {
+          const outcomeId = deterministicId(['teacher-period-grade', principal.actorPersonId, classId, checkpointId, body.idempotencyKey, row.enrollmentId]);
+          const result = await repository.finalizeTeacherPeriodGrade(sql, principal, classId, checkpointId, row.enrollmentId, outcomeId, row.previewToken, row.reason ?? null);
+          awardReceipt(result.rows[0]?.id, outcomeId);
+          finalized.push({ enrollmentId: row.enrollmentId, outcomeId });
+        }
+        return { finalized };
+      }, undefined, 'serializable');
+    },
     listLearnerCredentialGrants(
       credential: string,
       path: { organizationId: string; operationId: string },
