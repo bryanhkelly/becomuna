@@ -317,16 +317,13 @@ export async function loadPersonalCalendar(
     if (source === 'learning' || source === 'teaching') {
       for (const classId of classIds) {
         const schedule = await iterateCollection(async (cursor) => {
-          const result = await client.GET(
-            '/api/v1/classes/{classId}/schedule',
-            {
-              params: {
-                header,
-                path: { classId },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
-              },
+          const result = await client.GET('/api/v1/classes/{classId}/schedule', {
+            params: {
+              header,
+              path: { classId },
+              query: { limit: 50, ...(cursor ? { cursor } : {}) },
             },
-          );
+          });
           if (!result.data) throw new Error('Calendar unavailable');
           return result.data;
         });
