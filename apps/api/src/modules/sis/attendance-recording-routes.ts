@@ -61,6 +61,25 @@ const personalHistory = collectionSchemaOf(
   }),
 );
 
+const attendanceState = {
+  type: 'string',
+  enum: ['present', 'absent', 'late', 'excused', 'partial'],
+} as const;
+const expectedRoster = collectionSchemaOf(
+  recordSchemaOf({
+    enrollmentId: uuidSchema,
+    learnerId: uuidSchema,
+    givenName: { type: 'string' },
+    familyName: { type: 'string' },
+    deploymentId: uuidSchema,
+    deploymentName: { type: 'string' },
+    siteIds: { type: 'array', items: uuidSchema },
+    occurrenceIds: { type: 'array', items: uuidSchema },
+    attendanceId: nullableId,
+    attendanceState: { ...attendanceState, nullable: true },
+  }),
+);
+
 const roster = collectionSchemaOf(
   recordSchemaOf({
     enrollmentId: uuidSchema,
@@ -275,6 +294,106 @@ export function registerAttendanceRecordingRoutes(
           cursor?: string;
         },
         false,
+      );
+    },
+  );
+  app.get(
+    '/api/v1/daily-attendance/expected',
+    {
+      schema: {
+        operationId: 'listExpectedDailyAttendance',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          required: ['operationId', 'date'],
+          properties: {
+            ...pageQuerySchema.properties,
+            operationId: uuidSchema,
+            date: { type: 'string', format: 'date' },
+          },
+        },
+        response: { 200: expectedRoster, ...excuseErrors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.expectedAttendance(
+        bearerCredential(request.headers.authorization),
+        request.query as {
+          operationId: string;
+          date: string;
+          limit?: number;
+          cursor?: string;
+        },
+      );
+    },
+  );
+  app.post(
+    '/api/v1/daily-attendance/batches',
+    {
+      schema: {
+        operationId: 'recordDailyAttendanceBatch',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: recordSchemaOf({
+          operationId: uuidSchema,
+          date: { type: 'string', format: 'date' },
+          idempotencyKey: idempotencyKeySchema,
+          entries: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 50,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['enrollmentId', 'state', 'presenceIds'],
+              properties: {
+                enrollmentId: uuidSchema,
+                state: attendanceState,
+                priorAttendanceId: nullableId,
+                presenceIds: {
+                  type: 'array',
+                  maxItems: 99,
+                  uniqueItems: true,
+                  items: uuidSchema,
+                },
+              },
+            },
+          },
+        }),
+        response: {
+          200: recordSchemaOf({
+            batchId: uuidSchema,
+            items: {
+              type: 'array',
+              items: recordSchemaOf({
+                enrollmentId: uuidSchema,
+                attendanceId: uuidSchema,
+                state: attendanceState,
+              }),
+            },
+          }),
+          ...excuseErrors,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.recordAttendanceBatch(
+        bearerCredential(request.headers.authorization),
+        request.body as {
+          operationId: string;
+          date: string;
+          idempotencyKey: string;
+          entries: {
+            enrollmentId: string;
+            state: string;
+            priorAttendanceId?: string | null;
+            presenceIds: string[];
+          }[];
+        },
       );
     },
   );
