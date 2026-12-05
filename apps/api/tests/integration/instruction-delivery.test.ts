@@ -701,7 +701,11 @@ void test(
         '/api/v1/class-runs/{runId}/personal-device-connections',
         { params: { path: { runId } }, body: personalBody },
       );
-      assert.equal(personal.response.status, 200, JSON.stringify(personal.error));
+      assert.equal(
+        personal.response.status,
+        200,
+        JSON.stringify(personal.error),
+      );
       const personalReplay = await client.POST(
         '/api/v1/class-runs/{runId}/personal-device-connections',
         { params: { path: { runId } }, body: personalBody },
@@ -723,7 +727,10 @@ void test(
         { params: { path: { connectionId: personalBody.connectionId } } },
       );
       assert.equal(personalHeartbeat.response.status, 200);
-      assert.equal(personalHeartbeat.data?.connectionId, personalBody.connectionId);
+      assert.equal(
+        personalHeartbeat.data?.connectionId,
+        personalBody.connectionId,
+      );
       assert.equal(
         psql(
           DATABASE,
@@ -743,7 +750,10 @@ void test(
         '/api/v1/class-runs/{runId}/classroom',
         { params: { path: { runId } } },
       );
-      assert.equal(personalReadback.data?.connectionId, personalBody.connectionId);
+      assert.equal(
+        personalReadback.data?.connectionId,
+        personalBody.connectionId,
+      );
       await signIn('staff-a', true);
       const pollId = 'f3000000-0000-4000-8000-000000000049';
       const pollBody = {
@@ -768,10 +778,10 @@ void test(
         },
       );
       assert.equal(invalidPoll.response.status, 422);
-      const poll = await client.POST(
-        '/api/v1/class-runs/{runId}/activities',
-        { params: { path: { runId } }, body: pollBody },
-      );
+      const poll = await client.POST('/api/v1/class-runs/{runId}/activities', {
+        params: { path: { runId } },
+        body: pollBody,
+      });
       assert.equal(poll.response.status, 200);
       const staffConnections = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
@@ -805,7 +815,9 @@ void test(
         { params: { path: { runId } } },
       );
       assert.deepEqual(pollRead.data?.connections, []);
-      const ownPoll = pollRead.data?.activities.find((item) => item.id === pollId);
+      const ownPoll = pollRead.data?.activities.find(
+        (item) => item.id === pollId,
+      );
       assert.deepEqual(ownPoll?.options, ['Tablet', 'Phone']);
       assert.deepEqual(ownPoll?.pollResults, []);
       const voteBody = {
@@ -853,7 +865,8 @@ void test(
         { params: { path: { runId } } },
       );
       assert.deepEqual(
-        aggregate.data?.activities.find((item) => item.id === pollId)?.pollResults,
+        aggregate.data?.activities.find((item) => item.id === pollId)
+          ?.pollResults,
         [
           { option: 'Tablet', count: 1 },
           { option: 'Phone', count: 0 },
