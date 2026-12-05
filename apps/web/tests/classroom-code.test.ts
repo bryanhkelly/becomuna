@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import {
   classroomCodeFromFragment,
   classroomCodeFromInput,
+  classroomDisplayPairing,
+  classroomDisplayPath,
   classroomJoinPath,
   classroomJoinPathForRun,
   classroomJoinUrl,
@@ -89,4 +91,30 @@ void test('new pairing tokens use a 32-character alphabet and match the API mini
   assert.match(first, /^[A-HJ-NP-Z2-9]{16}$/);
   assert.match(second, /^[A-HJ-NP-Z2-9]{16}$/);
   assert.notEqual(first, second);
+});
+
+void test('projector pairing is fragment-only, run-scoped and time-bounded', () => {
+  const now = 1796479200000;
+  const expiresAt = now + 600000;
+  const origin = 'https://example.test';
+  const url = new URL(classroomDisplayPath(runId, code, expiresAt), origin);
+  assert.equal(url.pathname, '/classroom/display/' + runId);
+  assert.equal(url.search, '');
+  assert.deepEqual(classroomDisplayPairing(url.hash, runId, now), {
+    code,
+    expiresAt,
+  });
+  assert.equal(classroomDisplayPairing(url.hash, occurrenceId, now), undefined);
+  assert.equal(classroomDisplayPairing(url.hash, runId, expiresAt), undefined);
+  assert.equal(
+    classroomDisplayPairing(url.hash, runId, now - 600000),
+    undefined,
+  );
+  assert.equal(
+    classroomDisplayPairing(url.hash + '&extra=1', runId, now),
+    undefined,
+  );
+  assert.equal(classroomDisplayPairing('?code=' + code, runId, now), undefined);
+  assert.equal(classroomDisplayPath(runId), '/classroom/display/' + runId);
+  assert.throws(() => classroomDisplayPath(occurrenceId, code, expiresAt));
 });
