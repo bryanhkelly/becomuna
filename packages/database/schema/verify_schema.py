@@ -89,6 +89,8 @@ PRIVATE_EVIDENCE = {
     "instruction_location_evidence",
 }
 EXPECTED_TRIGGERS = {
+    ("study_group_members", "study_group_members_pin_class"),
+    ("study_group_attendance", "study_group_attendance_pin_group"),
     ("metric_definitions", "ws09a_freeze_metric_identity"),
     ("metric_observation_sources", "ws09a_no_pin_conversion"),
     ("metric_observation_sources", "ws09a_protect_source_pin"),
@@ -554,6 +556,8 @@ WHERE extname = 'btree_gist';
         for candidate in table.get("index_candidates") or []:
             if candidate != pk:
                 expected_plain.append(signature(f"on {name} {candidate}"))
+    # DB-01 measured composite calendar range and pagination index.
+    expected_plain.append(signature("on calendar_events calendar_id starts_at id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",

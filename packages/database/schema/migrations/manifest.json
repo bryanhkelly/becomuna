@@ -358,6 +358,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0036-reporting-foundation and recorded its artifact checksum",
       "skippedMessage": "skipped 0036-reporting-foundation; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0037-db01-structural-integrity",
+      "sql": "0037-db01-structural-integrity.sql",
+      "modelSha256": "604b4eeb317541171e5f54b4193cf2c2d9b08d06401e970ef274fadf77a8821c",
+      "schemaSha256": "36807340783f1ca5315af7610dcd9f7307ecc601618be24c868219ad92f28f78",
+      "artifact": "../forward/0037-db01-structural-integrity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0037-db01-structural-integrity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0037-db01-structural-integrity; recorded checksum matches the forward artifact"
     }
   ]
 }
