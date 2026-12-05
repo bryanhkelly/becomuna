@@ -11,6 +11,21 @@ import {
 import { bearerCredential } from '../../foundation/identity.js';
 import { createSisService } from './service.js';
 
+const personalHistory = collectionSchemaOf(
+  recordSchemaOf({
+    id: uuidSchema,
+    enrollmentId: uuidSchema,
+    learnerId: uuidSchema,
+    operationId: uuidSchema,
+    operationName: { type: 'string' },
+    attendanceDate: { type: 'string', format: 'date' },
+    state: { type: 'string' },
+    recordedBy: uuidSchema,
+    isCurrent: { type: 'boolean' },
+    supersedesId: { ...uuidSchema, nullable: true },
+  }),
+);
+
 const roster = collectionSchemaOf(
   recordSchemaOf({
     enrollmentId: uuidSchema,
@@ -33,6 +48,41 @@ export function registerAttendanceRecordingRoutes(
   database: Database,
 ): void {
   const service = createSisService(database);
+  app.get(
+    '/api/v1/me/daily-attendance',
+    {
+      schema: {
+        operationId: 'listMyDailyAttendance',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          properties: {
+            ...pageQuerySchema.properties,
+            operationId: uuidSchema,
+          },
+        },
+        response: {
+          200: personalHistory,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.personalAttendance(
+        bearerCredential(request.headers.authorization),
+        request.query as {
+          operationId?: string;
+          limit?: number;
+          cursor?: string;
+        },
+      );
+    },
+  );
   app.get(
     '/api/v1/daily-attendance/recording-roster',
     {
