@@ -126,3 +126,140 @@ REVOKE ALL ON FUNCTION becomuna_auth.report_card_period_scope(uuid,text,uuid,uui
  becomuna_auth.publish_report_card_period(uuid,text,uuid,uuid,uuid,jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.report_card_period_preview(uuid,text,uuid,uuid,uuid,integer,uuid),
  becomuna_auth.publish_report_card_period(uuid,text,uuid,uuid,uuid,jsonb) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.report_card_configuration_scope(
+ p_session uuid,p_digest text,p_operation uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE actor_id uuid;
+BEGIN
+ actor_id:=becomuna_auth.require_operation_actor(p_session,p_digest,p_operation,NULL,NULL,'issue_academic_record');
+ IF NOT EXISTS(SELECT 1 FROM public.operation_capabilities cap
+   WHERE cap.operation_id=p_operation AND cap.capability_code='institutional_academic_record' AND cap.enabled) THEN
+   RAISE EXCEPTION 'academic record capability unavailable' USING ERRCODE='insufficient_privilege';
+ END IF;
+ RETURN actor_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.list_report_card_periods(
+ p_session uuid,p_digest text,p_operation uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(period_id uuid,term_id uuid,term_name text,year_name text,code text,title text,
+ starts_on date,ends_on date,posting_opens_at timestamptz,posting_closes_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_auth.report_card_configuration_scope(p_session,p_digest,p_operation);
+ RETURN QUERY SELECT gp.id,t.id,t.name,y.name,gp.code,gp.title,gp.starts_on,gp.ends_on,gp.posting_opens_at,gp.posting_closes_at
+ FROM public.grading_periods gp JOIN public.academic_terms t ON t.id=gp.term_id
+ JOIN public.academic_years y ON y.id=t.year_id
+ WHERE y.operation_id=p_operation AND (p_after IS NULL OR gp.id>p_after)
+ ORDER BY gp.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+
+CREATE FUNCTION becomuna_auth.create_report_card_period(
+ p_session uuid,p_digest text,p_operation uuid,p_period uuid,p_term uuid,p_code text,p_title text,
+ p_starts date,p_ends date,p_opens timestamptz,p_closes timestamptz
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE actor_id uuid; term_row public.academic_terms%ROWTYPE; existing public.grading_periods%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.report_card_configuration_scope(p_session,p_digest,p_operation);
+ SELECT t.* INTO term_row FROM public.academic_terms t JOIN public.academic_years y ON y.id=t.year_id
+ WHERE t.id=p_term AND y.operation_id=p_operation FOR UPDATE OF t;
+ IF term_row.id IS NULL THEN RAISE EXCEPTION 'academic term unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ IF p_period IS NULL OR p_code IS NULL OR p_code !~ '^[a-zA-Z0-9_-]{1,40}$'
+ OR p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 200
+ OR p_starts IS NULL OR p_ends IS NULL OR NOT isfinite(p_starts) OR NOT isfinite(p_ends)
+ OR p_starts>p_ends OR p_starts<term_row.starts_on OR p_ends>term_row.ends_on
+ OR (p_opens IS NOT NULL AND NOT isfinite(p_opens)) OR (p_closes IS NOT NULL AND NOT isfinite(p_closes))
+ OR (p_opens IS NOT NULL AND p_closes IS NOT NULL AND p_opens>=p_closes) THEN
+  RAISE EXCEPTION 'invalid grading period' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO existing FROM public.grading_periods WHERE id=p_period;
+ IF FOUND THEN
+  IF existing.term_id<>p_term OR existing.code<>p_code OR existing.title<>btrim(p_title)
+   OR existing.starts_on<>p_starts OR existing.ends_on<>p_ends
+   OR existing.posting_opens_at IS DISTINCT FROM p_opens OR existing.posting_closes_at IS DISTINCT FROM p_closes THEN
+   RAISE EXCEPTION 'grading period replay conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN p_period;
+ END IF;
+ INSERT INTO public.grading_periods(id,term_id,code,title,starts_on,ends_on,posting_opens_at,posting_closes_at)
+ VALUES(p_period,p_term,p_code,btrim(p_title),p_starts,p_ends,p_opens,p_closes);
+ INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+ VALUES(gen_random_uuid(),actor_id,'report_card.period_created','grading_period',p_period,now(),'{}',p_session);
+ RETURN p_period;
+END $$;
+
+CREATE FUNCTION becomuna_auth.list_report_card_checkpoints(
+ p_session uuid,p_digest text,p_operation uuid,p_class uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(checkpoint_id uuid,period_id uuid,period_title text,title text,kind text,
+ window_start timestamptz,window_end timestamptz,posting_opens_at timestamptz,posting_closes_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_auth.report_card_configuration_scope(p_session,p_digest,p_operation);
+ IF NOT EXISTS(SELECT 1 FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id
+   WHERE c.id=p_class AND d.operation_id=p_operation) THEN
+   RAISE EXCEPTION 'Class unavailable' USING ERRCODE='insufficient_privilege';
+ END IF;
+ RETURN QUERY SELECT cp.id,gp.id,gp.title,cp.title,cp.kind,cp.window_start,cp.window_end,gp.posting_opens_at,gp.posting_closes_at
+ FROM public.class_grade_checkpoints cp JOIN public.grading_periods gp ON gp.id=cp.grading_period_id
+ JOIN public.academic_terms t ON t.id=gp.term_id JOIN public.academic_years y ON y.id=t.year_id
+ WHERE cp.class_id=p_class AND y.operation_id=p_operation AND (p_after IS NULL OR cp.id>p_after)
+ ORDER BY cp.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+
+CREATE FUNCTION becomuna_auth.create_report_card_checkpoint(
+ p_session uuid,p_digest text,p_operation uuid,p_class uuid,p_checkpoint uuid,p_period uuid,p_code text,p_title text,
+ p_kind text,p_timezone text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE actor_id uuid; gp public.grading_periods%ROWTYPE; existing public.class_grade_checkpoints%ROWTYPE;
+  start_at timestamptz; end_at timestamptz; dep_id uuid;
+BEGIN
+ actor_id:=becomuna_auth.report_card_configuration_scope(p_session,p_digest,p_operation);
+ SELECT c.deployment_id INTO dep_id FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id
+  WHERE c.id=p_class AND d.operation_id=p_operation AND c.state IN ('planned','active','completed') FOR UPDATE OF c;
+ SELECT g.* INTO gp FROM public.grading_periods g JOIN public.academic_terms t ON t.id=g.term_id
+  JOIN public.academic_years y ON y.id=t.year_id WHERE g.id=p_period AND y.operation_id=p_operation;
+ IF dep_id IS NULL OR gp.id IS NULL THEN RAISE EXCEPTION 'Class or period unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ -- The operator chooses one explicit local calendar zone from the deployment sites.
+ -- For online deployments without sites, require a valid IANA zone explicitly.
+ IF p_timezone IS NULL OR NOT EXISTS(SELECT 1 FROM pg_timezone_names WHERE name=p_timezone)
+ OR (EXISTS(SELECT 1 FROM public.deployment_sites WHERE deployment_id=dep_id)
+ AND NOT EXISTS(SELECT 1 FROM public.deployment_sites ds JOIN public.sites s ON s.id=ds.site_id
+    WHERE ds.deployment_id=dep_id AND s.timezone=p_timezone)) THEN
+   RAISE EXCEPTION 'grading calendar timezone unavailable' USING ERRCODE='check_violation';
+ END IF;
+ start_at:=gp.starts_on::timestamp AT TIME ZONE p_timezone;
+ end_at:=(gp.ends_on+1)::timestamp AT TIME ZONE p_timezone;
+ IF p_checkpoint IS NULL OR p_code IS NULL OR p_code !~ '^[a-zA-Z0-9_-]{1,40}$'
+  OR p_title IS NULL OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 200
+  OR p_kind IS NULL OR p_kind NOT IN ('interim','final') THEN
+  RAISE EXCEPTION 'invalid grade checkpoint' USING ERRCODE='check_violation';
+ END IF;
+ SELECT * INTO existing FROM public.class_grade_checkpoints WHERE id=p_checkpoint;
+ IF FOUND THEN
+  IF existing.class_id<>p_class OR existing.grading_period_id IS DISTINCT FROM p_period OR existing.code<>p_code
+  OR existing.title<>btrim(p_title) OR existing.kind<>p_kind OR existing.window_start IS DISTINCT FROM start_at
+  OR existing.window_end IS DISTINCT FROM end_at THEN
+   RAISE EXCEPTION 'checkpoint replay conflict' USING ERRCODE='unique_violation';
+  END IF;
+  RETURN p_checkpoint;
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.class_grade_checkpoints cp WHERE cp.class_id=p_class AND cp.grading_period_id=p_period) THEN
+  RAISE EXCEPTION 'Class already has a checkpoint for this period' USING ERRCODE='unique_violation';
+ END IF;
+ INSERT INTO public.class_grade_checkpoints(id,class_id,code,title,kind,window_start,window_end,grading_period_id)
+ VALUES(p_checkpoint,p_class,p_code,btrim(p_title),p_kind,start_at,end_at,p_period);
+ INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+ VALUES(gen_random_uuid(),actor_id,'report_card.checkpoint_created','class_grade_checkpoint',p_checkpoint,now(),
+   jsonb_build_object('timezone',p_timezone),p_session);
+ RETURN p_checkpoint;
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.report_card_configuration_scope(uuid,text,uuid),
+ becomuna_auth.list_report_card_periods(uuid,text,uuid,integer,uuid),
+ becomuna_auth.create_report_card_period(uuid,text,uuid,uuid,uuid,text,text,date,date,timestamptz,timestamptz),
+ becomuna_auth.list_report_card_checkpoints(uuid,text,uuid,uuid,integer,uuid),
+ becomuna_auth.create_report_card_checkpoint(uuid,text,uuid,uuid,uuid,uuid,text,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_report_card_periods(uuid,text,uuid,integer,uuid),
+ becomuna_auth.create_report_card_period(uuid,text,uuid,uuid,uuid,text,text,date,date,timestamptz,timestamptz),
+ becomuna_auth.list_report_card_checkpoints(uuid,text,uuid,uuid,integer,uuid),
+ becomuna_auth.create_report_card_checkpoint(uuid,text,uuid,uuid,uuid,uuid,text,text,text,text) TO becomuna_app;
