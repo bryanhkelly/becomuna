@@ -239,7 +239,8 @@ try {
         for (const width of [390, 1440]) {
           await inspect(page, persona.key + ' ' + destination, width);
           await page.screenshot({
-            path: evidence + '/' + persona.key + routeKey + '-' + width + '.png',
+            path:
+              evidence + '/' + persona.key + routeKey + '-' + width + '.png',
             fullPage: true,
           });
         }
@@ -256,7 +257,11 @@ try {
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
   writeFileSync(
     evidence + '/coverage.json',
-    JSON.stringify({ personas: syntheticNativePersonas.length, coverage }, null, 2),
+    JSON.stringify(
+      { personas: syntheticNativePersonas.length, coverage },
+      null,
+      2,
+    ),
   );
   process.stdout.write(
     `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} distinct destinations, ${coverage.length} persona-route checks.\n`,

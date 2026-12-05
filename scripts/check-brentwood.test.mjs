@@ -46,7 +46,10 @@ test('Brentwood gate accepts layout composition and rejects override regressions
     mkdirSync(join(fixture, 'scripts'), { recursive: true });
     mkdirSync(src, { recursive: true });
     copyFileSync(join(repo, 'scripts/check-brentwood.mjs'), script);
-    copyFileSync(join(repo, 'package-lock.json'), join(fixture, 'package-lock.json'));
+    copyFileSync(
+      join(repo, 'package-lock.json'),
+      join(fixture, 'package-lock.json'),
+    );
     copyFileSync(
       join(repo, 'apps/web/package.json'),
       join(fixture, 'apps/web/package.json'),
@@ -72,10 +75,18 @@ test('Brentwood gate accepts layout composition and rejects override regressions
       '.bg-card { display: grid; }',
       'Application CSS targets Brentwood class',
     );
-    reject(app, '<div className="text-sm" />;', 'unknown or visual utility class');
+    reject(
+      app,
+      '<div className="text-sm" />;',
+      'unknown or visual utility class',
+    );
     reject(app, '<div className={classes} />;', 'dynamic classes');
     reject(app, '<div style={styles} />;', 'dynamic inline styles');
-    reject(app, '<div style={{ color: "red" }} />;', 'non-layout inline property');
+    reject(
+      app,
+      '<div style={{ color: "red" }} />;',
+      'non-layout inline property',
+    );
     reject(app, '<button>Save</button>;', 'canonical Brentwood form controls');
     reject(app, 'window.confirm("Proceed?");', 'Brentwood ActionDialog');
     reject(
