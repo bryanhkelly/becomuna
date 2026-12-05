@@ -998,7 +998,7 @@ export function createInstructionService(database: Database) {
     recordAttendance(
       credential: string,
       participantId: string,
-      body: { revisionId: string; expectedHead?: string | null; state: string },
+      body: { revisionId: string; expectedHead?: string | null; state: string; runId?: string | null; explanation?: string | null },
     ) {
       return withPrincipal(
         database,
@@ -1012,13 +1012,16 @@ export function createInstructionService(database: Database) {
             'participant',
             participantId,
           );
-          const row = await repository.recordAttendance(sql, {
+          const row = await repository.recordVerifiedSessionAttendance(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
             participantId,
             revisionId: body.revisionId,
             expectedHead: body.expectedHead ?? null,
             state: body.state,
+            runId: body.runId ?? null,
+            explanation: body.explanation ?? null,
+            siteId: principal.workspace.siteId,
           });
           const receipt = row.rows[0];
           if (receipt?.id !== body.revisionId) {
