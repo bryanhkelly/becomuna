@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import {
+  attachExternalMeetingToEvent,
   becomunaError,
   createBecomunaClient,
   credentialStore,
@@ -2107,6 +2108,54 @@ void test(
           { params: { path: resourcePath } },
         );
         assert.equal(learner.response.status, 404);
+
+        // Shared SDK uses the same commands and verifies the persisted
+        // resource, meeting, association and idempotent replay.
+        const managedEventId = 'f3200000-0000-4000-8000-000000000315';
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             VALUES ('${managedEventId}','${IDS.harborCalendar}',
+               'Managed external meeting','meeting',now()+interval '20 minutes',
+               now()+interval '80 minutes','scheduled');`,
+        );
+        const managedInput = {
+          organizationId: IDS.harbor,
+          eventId: managedEventId,
+          url: 'https://zoom.us/j/22345678901?pwd=other-synthetic-secret',
+          idempotencyKey: 'managed-meeting-integration-01',
+        };
+        const managedReceipt = await attachExternalMeetingToEvent(
+          client,
+          managedInput,
+        );
+        assert.equal(managedReceipt.eventId, managedEventId);
+        assert.deepEqual(
+          await attachExternalMeetingToEvent(client, managedInput),
+          managedReceipt,
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM event_virtual_meetings
+             WHERE id='${managedReceipt.associationId}'
+               AND event_id='${managedEventId}'
+               AND meeting_id='${managedReceipt.meetingId}'
+               AND resource_version_id='${managedReceipt.versionId}'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM external_resource_versions
+             WHERE id='${managedReceipt.versionId}'
+               AND access_envelope IS NOT NULL
+               AND access_fingerprint IS NOT NULL
+               AND access_envelope NOT LIKE '%other-synthetic-secret%'`,
+          ).trim(),
+          '1',
+        );
 
         // National owner distributes one meeting to another operation.
         await signIn('staff-a');
