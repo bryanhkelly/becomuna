@@ -1190,3 +1190,59 @@ export function awardIssuances(
     [command.sessionId, command.digest, classId, permission, limit, after],
   );
 }
+
+export interface LearnerCredentialGrantInput {
+  classEnrollmentId: string;
+  granteeId: string;
+  roleAssignmentId: string;
+  permission: 'issue_learning_credential' | 'revoke_learning_credential';
+  evidenceVersionId: string;
+  validTo: string;
+  attestation: string;
+  idempotencyKey: string;
+}
+
+export function grantLearnerCredentialAccess(
+  sql: Sql,
+  scope: GrantScope,
+  grantId: string,
+  body: LearnerCredentialGrantInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.grant_learner_credential_access($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) AS id',
+    [
+      scope.sessionId,
+      scope.digest,
+      scope.organizationId,
+      scope.operationId,
+      grantId,
+      body.classEnrollmentId,
+      body.granteeId,
+      body.roleAssignmentId,
+      body.permission,
+      body.evidenceVersionId,
+      body.validTo,
+      body.attestation,
+    ],
+  );
+}
+
+export function revokeLearnerCredentialAccess(
+  sql: Sql,
+  scope: GrantScope,
+  grantId: string,
+  reason: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.revoke_learner_credential_access($1,$2,$3,$4,$5,$6) AS id',
+    [
+      scope.sessionId,
+      scope.digest,
+      scope.organizationId,
+      scope.operationId,
+      grantId,
+      reason,
+    ],
+  );
+}
+
