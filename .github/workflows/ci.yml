@@ -59,8 +59,10 @@ jobs:
           rm -rf packages/sdk/dist apps/web/dist
           npm run build -w @becomuna/web
           npm run release:artifact:check
+      - name: Report compressed frontend bundle sizes
+        run: npm run release:bundle
       - name: Release tooling regression tests
-        run: node --test scripts/release.test.mjs
+        run: node --test scripts/release.test.mjs scripts/bundle-budget.test.mjs
       - run: npm run lint
       - name: Check formatting and report exact corrections
         run: |

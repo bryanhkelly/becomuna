@@ -46,3 +46,13 @@ provider-triggered builds. Before enabling artifact promotion, configure
 protected environments, pinned deployment tooling, production approval,
 deployment serialization and rollback permissions. Verify environment-specific
 configuration before sharing an artifact across providers.
+
+## Performance and dependency security
+
+Run `npm run release:bundle` after the web build to measure the gzip size of
+initial JavaScript and every emitted JavaScript/CSS chunk. The initial
+measurement follows static dependencies and excludes lazy route imports.
+CI records the report. The proposed budgets (250 KB initial JavaScript,
+150 KB per route chunk) are observational until an accepted baseline exists.
+Run `npm run security:audit` to check production dependencies at high severity.
+Registry access is required; investigate findings before promoting releases.

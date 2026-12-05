@@ -47,7 +47,9 @@
     "build:web:prepare": "npm run build:api && npm run contracts:check && npm run sdk:check && npm run brentwood:check && npm run build -w @becomuna/sdk",
     "release:verify": "npm run check && node --test scripts/release.test.mjs && npm run release:artifact:check",
     "release:artifact:check": "node scripts/release.mjs verify",
-    "deploy:verify": "node scripts/release.mjs live"
+    "deploy:verify": "node scripts/release.mjs live",
+    "release:bundle": "node scripts/bundle-budget.mjs",
+    "security:audit": "npm audit --omit=dev --audit-level=high"
   },
   "devDependencies": {
     "@eslint/js": "9.39.3",
