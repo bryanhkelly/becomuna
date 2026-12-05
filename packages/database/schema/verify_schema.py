@@ -216,6 +216,7 @@ def signature(text: str) -> tuple[str, ...]:
 
     text = re.sub(r"'(?:''|[^'])*'", hold, text)
     text = re.sub(r"[(),]", " ", text)
+    text = re.sub(r"\s*(<>|!=|<=|>=|->>|->|=|<|>)\s*", r" \1 ", text)
     text = re.sub(r"\s+", " ", text).strip()
     tokens = []
     for token in text.split():
