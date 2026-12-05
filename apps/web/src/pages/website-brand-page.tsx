@@ -414,6 +414,7 @@ function WebsiteRevision({
           onSuccess={() => void publications.refetch()}
         />
       </WorkspacePanel>
+      <WebsiteDistribution scope={scope} websiteId={websiteId} />
       <WorkspacePanel title="Publication history">
         <QueryState
           loading={publications.loading ? 'Loading publications.' : undefined}
@@ -603,5 +604,136 @@ function WebsitePreview({
         {preview ? <WebsiteContent {...preview} /> : null}
       </QueryState>
     </WorkspacePanel>
+  );
+}
+
+function WebsiteDistribution({
+  scope,
+  websiteId,
+}: {
+  scope: SiteScope;
+  websiteId: string;
+}) {
+  const { context } = useApiContext();
+  const client = useMemo(() => createApi(context), [context]);
+  const headers = { 'x-becomuna-organization': scope.organizationId };
+  const path = { ...scope, websiteId };
+  const [linkId, setLinkId] = useState('');
+  return (
+    <>
+      <WorkspacePanel
+        title="Website domain"
+        description="Request a hostname. Registration does not establish ownership, DNS configuration, TLS, or domain activation."
+      >
+        <OperationForm
+          fields={[
+            { name: 'hostname', label: 'Hostname', required: true },
+          ]}
+          submitLabel="Request domain"
+          onSubmit={async (values) =>
+            unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/domains',
+                {
+                  headers,
+                  params: { path },
+                  body: {
+                    hostname: formText(values['hostname']).trim().toLowerCase(),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                },
+              ),
+            )
+          }
+        />
+      </WorkspacePanel>
+      <WorkspacePanel
+        title="Create Go Link"
+        description="A managed code resolves only under the canonical publication and expiration rules. The API validates the destination."
+      >
+        <OperationForm
+          fields={[
+            { name: 'code', label: 'Link code', required: true },
+            {
+              name: 'destination',
+              label: 'Local destination path',
+              required: true,
+            },
+            {
+              name: 'expiresAt',
+              label: 'Expiration (optional, local time)',
+              type: 'datetime-local',
+            },
+          ]}
+          submitLabel="Create Go Link"
+          onSubmit={async (values) => {
+            const code = formText(values['code']).trim();
+            const destination = formText(values['destination']).trim();
+            const expiresAt = formText(values['expiresAt']);
+            const expiration = expiresAt ? new Date(expiresAt) : null;
+            if (!/^[A-Za-z0-9_-]{6,80}$/.test(code)) {
+              throw new Error('Use a 6–80 character link code.');
+            }
+            if (!/^\/(learn|apply|events)\/[A-Za-z0-9/_-]+$/.test(destination)) {
+              throw new Error('Use a local learning, application, or event path.');
+            }
+            if (expiration && (!Number.isFinite(expiration.getTime()) || expiration.getTime() <= Date.now())) {
+              throw new Error('Choose a future expiration.');
+            }
+            const record = unwrap(
+              await client.POST(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links',
+                {
+                  headers,
+                  params: { path },
+                  body: {
+                    code,
+                    destination,
+                    expiresAt: expiration?.toISOString() ?? null,
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                },
+              ),
+            );
+            setLinkId(record.id);
+            return record;
+          }}
+        />
+      </WorkspacePanel>
+      <WorkspacePanel title="Revoke Go Link">
+        <OperationForm
+          key={linkId}
+          fields={[
+            {
+              name: 'linkId',
+              label: 'Go Link reference',
+              initialValue: linkId,
+              required: true,
+            },
+            {
+              name: 'confirmed',
+              label: 'Confirm revocation',
+              type: 'checkbox',
+            },
+          ]}
+          submitTone="danger"
+          submitLabel="Revoke Go Link"
+          onSubmit={async (values) => {
+            if (!values['confirmed']) throw new Error('Confirm revocation first.');
+            return unwrap(
+              await client.DELETE(
+                '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/go-links/{linkId}',
+                {
+                  headers,
+                  params: {
+                    path: { ...path, linkId: formText(values['linkId']).trim() },
+                  },
+                },
+              ),
+            );
+          }}
+        />
+      </WorkspacePanel>
+    </>
   );
 }
