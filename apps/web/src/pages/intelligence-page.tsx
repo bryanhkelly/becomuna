@@ -16,6 +16,7 @@ import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { collectLearningClasses } from '../lib/learner-data.js';
+import { currentAttendance, representedRecords } from '../lib/learner-records.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import {
@@ -221,17 +222,138 @@ function timestamp(value: string | null): string {
   return value ? new Date(value).toLocaleString() : 'Not recorded';
 }
 
-function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
+type ClassReader = 'progress' | 'assignments' | 'grades';
+
+function SourceReport({
+  reader,
+  classId,
+}: {
+  reader: Exclude<LiveReader, 'progress'>;
+  classId?: string;
+}) {
   const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
+  const { session, headers, scopeKey, operationId } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
   const query = useSdkQuery(
-    `${scopeKey}:report:${reader}:${cursor ?? 'first'}`,
+    `${scopeKey}:report:${reader}:${classId ?? ''}:${operationId}:${cursor ?? 'first'}`,
     async (signal): Promise<Result> => {
       const params = { query: { limit: 25, ...(cursor ? { cursor } : {}) } };
+      const learnerId = session?.context.representedPersonId;
+      const caps = session?.workspace.capabilities ?? [];
+      if (
+        ['assignments', 'grades', 'attendance-records', 'transcripts'].includes(reader) &&
+        (!learnerId ||
+          (isPersonalContext(session) && !caps.includes('read_learner')))
+      ) {
+        throw new Error('Select the learner account context to view this report.');
+      }
       switch (reader) {
+        case 'assignments': {
+          if (!classId) throw new Error('Select an authorized Class.');
+          const result = unwrap(
+            await client.GET('/api/v1/classes/{classId}/assignments', {
+              headers,
+              signal,
+              params: { ...params, path: { classId } },
+            }),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: result.items.map((row) => ({
+              id: row.id,
+              title: row.title,
+              state: 'Published',
+              detail: row.dueAt ? timestamp(row.dueAt) : 'No due date',
+            })),
+          };
+        }
+        case 'grades': {
+          if (!classId || !learnerId)
+            throw new Error('Select an authorized learner and Class.');
+          const result = unwrap(
+            await client.GET(
+              '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
+              {
+                headers,
+                signal,
+                params: { ...params, path: { learnerId, classId } },
+              },
+            ),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: result.items.filter((row) => row.releasedAt).map((row) => ({
+              id: row.id,
+              title: row.title,
+              state: 'Released',
+              detail: `${row.points ?? 'Not scored'} / ${row.maxPoints ?? 'Not specified'} · ${timestamp(row.releasedAt)}${row.feedback ? ' · ' + row.feedback : ''}`,
+            })),
+          };
+        }
+        case 'attendance-records': {
+          if (!operationId || !learnerId)
+            throw new Error('Select an authorized operation and learner.');
+          const result = unwrap(
+            await client.GET('/api/v1/daily-attendance', {
+              headers,
+              signal,
+              params: { query: { ...params.query, operationId } },
+            }),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: currentAttendance(result.items, learnerId).map((row) => ({
+              id: row.id,
+              title: row.attendanceDate,
+              state: row.state,
+              detail: row.supersedesId ? 'Corrected record' : 'Current record',
+            })),
+          };
+        }
+        case 'transcripts': {
+          if (!operationId || !learnerId)
+            throw new Error('Select an authorized operation and learner.');
+          const result = unwrap(
+            await client.GET('/api/v1/academic-transcripts', {
+              headers,
+              signal,
+              params: { query: { ...params.query, operationId } },
+            }),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: representedRecords(result.items, learnerId)
+              .filter((row) => row.issuedAt)
+              .map((row) => ({
+                id: row.id,
+                title: 'Official transcript',
+                state: row.supersedesId ? 'Corrected issuance' : 'Initial issuance',
+                detail: timestamp(row.issuedAt),
+                href: isPersonalContext(session) ? '/learning/records' : '/family/records',
+              })),
+          };
+        }
+        case 'supervision': {
+          const result = unwrap(
+            await client.GET('/api/v1/supervision-assignments', {
+              headers,
+              signal,
+              params,
+            }),
+          );
+          return {
+            nextCursor: result.nextCursor,
+            items: result.items.map((row) => ({
+              id: row.id,
+              title: row.spaceName,
+              state: row.releasedAt ? 'Released assignment' : 'Assigned',
+              detail: `${row.role} · ${timestamp(row.startsAt)} to ${timestamp(row.endsAt)}`,
+              href: '/facilitation',
+            })),
+          };
+        }
         case 'participation': {
           if (!isPersonalContext(session))
             throw new Error('Select your own account.');
@@ -350,7 +472,7 @@ function SourceReport({ reader }: { reader: Exclude<LiveReader, 'progress'> }) {
             }
           : {})}
         onRetry={() => void query.refetch()}
-        empty={<EmptyState title="No records returned" />}
+        empty={<EmptyState title="No matching records on this page" />}
       />
       <div className="action-row">
         <Button
@@ -453,13 +575,19 @@ function ClassProgress({ classId }: { classId: string }) {
   );
 }
 
-function ProgressReport() {
+function ClassReport({
+  reader,
+  reportKey,
+}: {
+  reader: ClassReader;
+  reportKey: string;
+}) {
   const { context } = useApiContext();
   const { scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [params] = useSearchParams();
   const classId = params.get('classId');
-  const classes = useSdkQuery(`${scopeKey}:report:progress-classes`, (signal) =>
+  const classes = useSdkQuery(`${scopeKey}:report:authorized-classes`, (signal) =>
     collectLearningClasses({ api: context, client }, signal),
   );
   const data = classes.loading || classes.error ? undefined : classes.data;
@@ -479,7 +607,7 @@ function ProgressReport() {
           <ul className="workspace-list">
             {data?.items.map((item) => (
               <li key={item.id}>
-                <Link to={`/reports/learning-progress?classId=${item.id}`}>
+                <Link to={`/reports/${reportKey}?classId=${item.id}`}>
                   {item.title}
                 </Link>
                 <span>{item.state}</span>
@@ -494,7 +622,15 @@ function ProgressReport() {
         </QueryState>
       </WorkspacePanel>
       {selected ? (
-        <ClassProgress key={selected.id} classId={selected.id} />
+        reader === 'progress' ? (
+          <ClassProgress key={selected.id} classId={selected.id} />
+        ) : (
+          <SourceReport
+            key={`${reader}:${selected.id}`}
+            reader={reader}
+            classId={selected.id}
+          />
+        )
       ) : classId && data ? (
         <WorkspaceNotice tone="info">
           This Class is not in the returned authorized collection.
@@ -527,8 +663,14 @@ export function StandardReportPage() {
               <p>Planned governed measures: {report.metrics.join(', ')}</p>
             ) : null}
           </WorkspacePanel>
-          {report.reader === 'progress' ? (
-            <ProgressReport key={scopeKey} />
+          {report.reader === 'progress' ||
+          report.reader === 'assignments' ||
+          report.reader === 'grades' ? (
+            <ClassReport
+              key={`${scopeKey}:${report.key}`}
+              reader={report.reader}
+              reportKey={report.key}
+            />
           ) : report.reader ? (
             <SourceReport
               key={`${scopeKey}:${report.key}`}
