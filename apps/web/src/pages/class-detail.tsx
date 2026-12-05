@@ -10,7 +10,7 @@ import {
 } from '@becomuna/brentwood';
 import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { safeMeetingUrl } from '../lib/meeting-navigation.js';
+import { requireSupportedMeetingUrl } from '../lib/meeting-navigation.js';
 import { formText, OperationForm } from '../components/operation-form';
 import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -501,7 +501,7 @@ export function ClassDetailPage() {
                     };
                     if (!previous) meetingScheduleRequests.current.set(key, ids);
                     const meetingUrl = formText(values['meetingUrl']).trim();
-                    if (meetingUrl) safeMeetingUrl(meetingUrl);
+                    if (meetingUrl) requireSupportedMeetingUrl(meetingUrl);
                     const session = unwrap(
                       await api.POST('/api/v1/classes/{classId}/sessions', {
                         params: { path: { classId } },
