@@ -124,6 +124,15 @@ BEGIN
  OR EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,site,day,100,NULL) r
    WHERE r.participant_id=participant_b AND r.can_record)
  THEN RAISE EXCEPTION 'site roster failed program/individual authority'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.session_attendance_verification_context(occ_a) r
+   WHERE r.requires_verification AND r.verification_open AND r.run_id=run_a AND r.closes_at>now())
+ OR NOT EXISTS(SELECT 1 FROM becomuna_auth.session_attendance_verification_context(occ_b) r
+   WHERE r.requires_verification AND NOT r.verification_open AND r.run_id=run_b AND r.closes_at<now())
+ THEN RAISE EXCEPTION 'verification context did not reflect exact open and expired windows'; END IF;
+ PERFORM set_config('becomuna.actor_person_id',outsider::text,true);
+ IF EXISTS(SELECT 1 FROM becomuna_auth.session_attendance_verification_context(occ_a))
+ THEN RAISE EXCEPTION 'outsider received verification context'; END IF;
+ PERFORM set_config('becomuna.actor_person_id',staff::text,true);
  IF EXISTS(SELECT 1 FROM becomuna_auth.site_session_attendance_roster(op,other_site,day,100,NULL))
  THEN RAISE EXCEPTION 'different site roster exposed'; END IF;
  BEGIN
