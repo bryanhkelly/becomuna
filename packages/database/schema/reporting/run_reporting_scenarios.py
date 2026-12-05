@@ -7,6 +7,7 @@ No production migration or primary database access.
 """
 from __future__ import annotations
 
+import difflib
 import os
 import shutil
 import subprocess
@@ -110,12 +111,27 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="becomuna-reporting-") as directory:
         psql_file(compile_candidate(Path(directory)), FRESH)
     core(FRESH)
+    catalog_mismatch = False
     for query in (PUBLIC_CATALOG, (REPORTING / "catalog-fingerprints.sql").read_text()):
         fresh = run(query, FRESH)
         upgraded = run(query, UPGRADE)
         if not fresh or fresh != upgraded:
-            raise SystemExit(f"reporting catalog mismatch:\nfresh:\n{fresh}\nupgrade:\n{upgraded}")
-        print(fresh, flush=True)
+            catalog_mismatch = True
+            print(f"reporting catalog mismatch:\nfresh:\n{fresh}\nupgrade:\n{upgraded}", flush=True)
+            detail = """
+SELECT c.relname, k.conname, k.contype, pg_get_constraintdef(k.oid),
+       k.convalidated, k.condeferrable, k.condeferred
+FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid
+WHERE c.relnamespace='becomuna_reporting'::regnamespace
+ORDER BY c.relname,k.conname,k.contype,pg_get_constraintdef(k.oid);
+"""
+            print("".join(difflib.unified_diff(
+                run(detail, FRESH).splitlines(keepends=True),
+                run(detail, UPGRADE).splitlines(keepends=True),
+                fromfile="fresh constraints", tofile="upgraded constraints",
+            )), flush=True)
+        else:
+            print(fresh, flush=True)
     for name in (UPGRADE, FRESH):
         if run(PRIVACY, name).strip() != "1":
             raise SystemExit(f"private reporting schema exposed: {name}")
@@ -130,6 +146,8 @@ def main() -> None:
         for scenario in ORDER:
             psql_file(REPORTING / f"ws09a-{scenario}-scenario.sql", name)
             print(f"{name}: {scenario} passed", flush=True)
+    if catalog_mismatch:
+        raise SystemExit("reporting catalog mismatch: scenario execution does not waive equivalence")
     print("Reporting staged fresh and populated upgrade acceptance passed", flush=True)
 
 
