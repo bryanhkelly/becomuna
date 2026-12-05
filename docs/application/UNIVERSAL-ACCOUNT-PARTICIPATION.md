@@ -1,0 +1,57 @@
+# Universal account participation contract
+
+## Decision
+
+One person identity across organizations, with a self-account personal workspace
+independent of institutional roles. Personal records are authorized by the
+authenticated actor and applicable record-specific policies, not the currently
+selected organization. Delegated guardian and institutional authority stay
+separate. No client-side removal of scope controls on institutional APIs.
+
+## Verified starting point
+
+- The canonical identity service distinguishes account, actor, represented
+  subject, self/other grant, and selected organization/operation/site.
+- `becomuna_auth.my_classes` in `packages/database/schema/security.sql`
+  selects Class enrollments by `ce.person_id = becomuna_auth.actor()` without
+  an organization predicate. Its API list uses cursor pagination and returns
+  Class placement data, not full participation outcomes or organization names.
+- Existing workspace dashboard, instructional and calendar projections have
+  institutional selection semantics. They must not be silently repurposed.
+- The initial `/me/activity` page reads the actor-bound Class list without
+  institutional selection headers and does not claim event or credential
+  coverage, organization attribution, or unrestricted historical content.
+
+## Required vertical slices
+
+1. Explicit self-context API authorization; deny delegated or forged personal
+   requests. Keep actor and represented person distinct.
+2. Canonical personal participation projection with stable participation
+   identity, source record, provider/organizer attribution, type, lifecycle,
+   dates and released evidence. Preserve distinct attempts and registrations.
+   No duplicate authoritative participation tables or inference of attendance.
+3. Date-range-based personal calendar across authorized experiences. Keep
+   institutional calendars separately scoped; do not leak invitation details.
+4. Common Events capability, registration, session attendance, completion,
+   credentials and relevant commerce/communications. See EVENTS-RECOVERY.md.
+5. Personal home, learning, events, activity and credential routes using
+   explicit personal authorization, with scoped resource handoffs. Default
+   ordinary learners to personal home only after these contracts are verified.
+6. Retention and revocation: past participation remains visible where policy
+   permits; a revoked institutional grant must not grant access to staff
+   records, private content or unreleased grades. Guardian access is purpose
+   bound and never an automatic copy of the adult's personal rights.
+
+## Acceptance
+
+Use two independent organizations, a person with historical and current
+credit/noncredit placements and event registrations in both, another person
+with overlapping memberships, a guardian grant and an institutional staff
+grant. Verify personal reads without organization selection, complete paging,
+multiple attempts, cross-org source attribution, scope isolation, revocation,
+released outcomes, calendar recurrence/cancellation, and exact detail route
+authorization. Verify institutional views cannot read the other organization
+or the learner's unrelated history. Do not mark complete until authenticated
+API/SDK scenarios and persisted independent readback pass.
+
+Launch Studio is outside the application-wiring workstream.

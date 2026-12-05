@@ -78,6 +78,9 @@ import { StaffClassWorkspacePage } from './pages/staff-class-workspace-page.js';
 import { StudentServicesPage } from './pages/student-services-page.js';
 import { TeachingDashboardPage } from './pages/teaching-dashboard-page.js';
 
+import { PersonalActivityPage } from './pages/personal-activity-page.js';
+import { isPersonalContext } from './lib/personal-context.js';
+
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (
     event.button !== 0 ||
@@ -317,6 +320,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   const canAdministerAccounts =
     session.workspace.capabilities.includes('administer_accounts');
   const canLearn = session.workspace.capabilities.includes('read_learner');
+  const canViewPersonalActivity = isPersonalContext(session);
   const canTeach = session.workspace.roles.some((role) =>
     /teacher|instructor|educator/i.test(role),
   );
@@ -371,6 +375,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             href: '/notifications',
             current: location.pathname === '/notifications',
           },
+          ...(canViewPersonalActivity
+            ? [
+                {
+                  id: 'personal-activity',
+                  label: 'My Activity',
+                  icon: <ProductIcon name="evidence" />,
+                  href: '/me/activity',
+                  current: location.pathname === '/me/activity',
+                },
+              ]
+            : []),
           ...(canUseCalendar
             ? [
                 {
@@ -644,6 +659,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       canAdministerAccounts,
       canAdministerPrograms,
       canLearn,
+      canViewPersonalActivity,
       canTeach,
       canScore,
       instructional,
@@ -811,6 +827,7 @@ export function App() {
       <RouteFocus />
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
+        <Route path="/me/activity" element={<PersonalActivityPage />} />
         <Route
           path="/learning"
           element={
