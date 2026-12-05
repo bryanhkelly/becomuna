@@ -14,6 +14,8 @@ interface AwardSnapshot extends QueryResultRow {
   class_title: string;
   recipient_name: string;
   issued_at: Date;
+  award_source: 'class_completion' | 'program_completion' | 'verified_activity_time';
+  verified_minutes: string | null;
 }
 
 const pdfRenderer = createPdfDocumentRenderer();
@@ -55,16 +57,19 @@ export function badgeDocument(award: AwardSnapshot): RenderedDocument {
 
 export function certificateContent(award: AwardSnapshot): DocumentContent {
   return {
-    title: 'Certificate of completion',
+    title: award.award_source === 'verified_activity_time' ? 'Certificate of participation' : 'Certificate of completion',
     issuer: award.issuer_name,
     accentColor: '#101d39',
     sections: [
       {
         heading: award.recipient_name,
         paragraphs: [
-          'Has completed the learning experience identified below.',
+          award.award_source === 'verified_activity_time'
+            ? 'Has completed independently verified learning activity.'
+            : 'Has completed the learning experience identified below.',
           award.title,
           award.class_title,
+          ...(award.verified_minutes ? ['Verified learning minutes: ' + award.verified_minutes] : []),
           'Issued ' + award.issued_at.toISOString().slice(0, 10),
           'Credential record: ' + award.issuance_id,
           'This document recognizes completion; it does not independently confer academic credit.',
@@ -95,7 +100,7 @@ export function createPrivateAwardArtifactService(
         throw new ApiError(404, 'not_found', 'The current credential was not found.');
       }
       const result = await sql.query<AwardSnapshot>(
-        `SELECT issuance_id,award_kind,title,issuer_name,class_title,recipient_name,issued_at
+        `SELECT issuance_id,award_kind,title,issuer_name,class_title,recipient_name,issued_at,award_source,verified_minutes
          FROM becomuna_auth.my_source_backed_credentials($1,1,NULL,$2,$3,$4)
          WHERE status='current' AND award_kind IN ('completion_certificate','digital_badge')`,
         [issuerId, issuanceId, principal.representedPersonId, operationId ?? principal.workspace.operationId ?? null],
