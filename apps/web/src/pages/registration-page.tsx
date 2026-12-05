@@ -7,6 +7,7 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
+import type { paths } from '@becomuna/sdk';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
@@ -20,6 +21,13 @@ import {
 import { useSession } from '../lib/session.js';
 
 type CreditMode = 'credit' | 'noncredit' | 'audit';
+type Readback =
+  paths['/api/v1/classes/{classId}/registration/people/{personId}']['get']['responses'][200]['content']['application/json'];
+type WaitlistEntry = Readback['waitlistEntries'][number];
+
+function isCreditMode(value: string | null): value is CreditMode {
+  return value === 'credit' || value === 'noncredit' || value === 'audit';
+}
 
 export function RegistrationPage() {
   const { classId = '' } = useParams();
@@ -65,263 +73,254 @@ function RegistrationJourney({ classId }: { classId: string }) {
         !authorities.error &&
         dependents.some((item) => item.personId === selectedPerson))),
   );
+  const readback = useSdkQuery(
+    `${scopeKey}:registration:${classId}:${personId || ''}:${authorizedSelection}`,
+    async (signal) => {
+      if (!personId || !authorizedSelection) return null;
+      return unwrap(
+        await client.GET(
+          '/api/v1/classes/{classId}/registration/people/{personId}',
+          {
+            headers,
+            signal,
+            params: { path: { classId, personId } },
+          },
+        ),
+      );
+    },
+  );
   const [creditMode, setCreditMode] = useState<CreditMode>('noncredit');
-  const [reservationId, setReservationId] = useState<string>();
+  const [acknowledged, setAcknowledged] = useState('');
   const [pending, setPending] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
-  const [confirmedPeople, setConfirmedPeople] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const [waitlistedPeople, setWaitlistedPeople] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const ownEnrollment = useSdkQuery(
-    `${scopeKey}:registration:own-enrollment:${classId}`,
-    async (signal) => {
-      const response = await client.GET(
-        '/api/v1/classes/{classId}/learning-progress',
-        {
-          headers,
-          signal,
-          params: { path: { classId } },
-        },
-      );
-      if (response.response.status === 404) return null;
-      return unwrap(response);
-    },
-  );
-  const confirmed = Boolean(
-    personId &&
-    (confirmedPeople.has(personId) ||
-      (!selectedPerson && ownEnrollment.data?.classEnrollmentId)),
-  );
-  const waitlisted = Boolean(personId && waitlistedPeople.has(personId));
-
-  function markConfirmed(id: string) {
-    setConfirmedPeople((current) => new Set([...current, id]));
-    setWaitlistedPeople((current) => {
-      const next = new Set(current);
-      next.delete(id);
-      return next;
-    });
-    void ownEnrollment.refetch();
-  }
   const inFlight = useRef(false);
   const replayKeys = useRef(new Map<string, string>());
 
-  function begin(action: string) {
-    if (inFlight.current) return false;
+  const data = readback.data;
+  const currentWindow = data?.windowId;
+  const policy =
+    data?.consentVersion && data.consentText && data.consentDigest
+      ? {
+          version: data.consentVersion,
+          text: data.consentText,
+          digest: data.consentDigest,
+        }
+      : null;
+  const policyKey = JSON.stringify([
+    personId,
+    currentWindow,
+    policy?.version,
+    policy?.digest,
+  ]);
+  const consentReady = Boolean(
+    data &&
+    (!data.consentDigest || (policy && data.currentConsentId)),
+  );
+  const activePlacement = data?.enrollmentPlacements.find(
+    (item) => item.state === 'active',
+  );
+  const pendingPlacement = data?.enrollmentPlacements.find(
+    (item) => item.state === 'pending',
+  );
+  const liveEntry = data?.waitlistEntries.find(
+    (item) =>
+      item.windowId === currentWindow &&
+      (item.state === 'waiting' || item.state === 'offered'),
+  );
+  const ready = Boolean(
+    session &&
+    authorizedSelection &&
+    data &&
+    !registration.loading &&
+    !registration.error &&
+    !readback.loading &&
+    !readback.error &&
+    !pending,
+  );
+  const actions = registrationActions({
+    ready:
+      ready &&
+      consentReady &&
+      !activePlacement &&
+      !pendingPlacement &&
+      !liveEntry &&
+      (creditMode !== 'credit' || Boolean(registration.data?.creditEligible)),
+    windowState: currentWindow ? registration.data?.windowState : 'closed',
+    remaining: registration.data?.remaining,
+    reservationId: undefined,
+  });
+
+  function intentKey(action: string, detail: string) {
+    return JSON.stringify([action, classId, personId, detail]);
+  }
+
+  async function run(
+    action: string,
+    detail: string,
+    execute: (idempotencyKey: string) => Promise<string>,
+  ) {
+    if (!ready || inFlight.current) return;
     inFlight.current = true;
     setPending(action);
     setError(undefined);
     setMessage(undefined);
-    return true;
+    const key = intentKey(action, detail);
+    let idempotencyKey = replayKeys.current.get(key);
+    if (!idempotencyKey) {
+      idempotencyKey = requestId();
+      replayKeys.current.set(key, idempotencyKey);
+    }
+    try {
+      setMessage(await execute(idempotencyKey));
+      replayKeys.current.delete(key);
+    } catch (cause) {
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : 'The registration request could not be completed.',
+      );
+    } finally {
+      // Do not allow another action until the server projection has refreshed.
+      readback.setData(undefined);
+      await Promise.all([readback.refetch(), registration.refetch()]);
+      inFlight.current = false;
+      setPending(undefined);
+    }
   }
 
-  function finish() {
-    inFlight.current = false;
-    setPending(undefined);
+  async function acceptConsent() {
+    if (!personId || !policy || acknowledged !== policyKey) return;
+    await run('consent', policyKey, async (idempotencyKey) => {
+      const result = unwrap(
+        await client.POST('/api/v1/enrollment-consents', {
+          headers,
+          body: {
+            personId,
+            classId,
+            consentVersion: policy.version,
+            consentDigest: policy.digest,
+            acceptedConsent: true,
+            idempotencyKey,
+          },
+        }),
+      );
+      setAcknowledged('');
+      return `Consent decision: ${result.decision}.`;
+    });
   }
 
-  function intentKey(action: string) {
-    const intent = JSON.stringify([
-      action,
-      classId,
-      personId,
-      creditMode,
-      reservationId,
-    ]);
-    const existing = replayKeys.current.get(intent);
-    if (existing) return existing;
-    const next = requestId();
-    replayKeys.current.set(intent, next);
-    return next;
-  }
-
-  function resetSelection() {
-    setMessage(undefined);
-    setError(undefined);
+  async function revokeConsent() {
+    const consentId = data?.currentConsentId;
+    if (!consentId || !window.confirm('Revoke this enrollment consent?'))
+      return;
+    await run('revoke', consentId, async (idempotencyKey) => {
+      const result = unwrap(
+        await client.POST('/api/v1/enrollment-consents/{consentId}/revocation', {
+          headers,
+          params: { path: { consentId } },
+          body: { idempotencyKey },
+        }),
+      );
+      setAcknowledged('');
+      return `Consent decision: ${result.decision}.`;
+    });
   }
 
   async function enroll() {
-    if (!session || !personId || !authorizedSelection || !begin('enroll'))
-      return;
-    try {
+    if (!personId || !actions.enroll) return;
+    await run('enroll', creditMode, async (idempotencyKey) => {
       const result = unwrap(
         await client.POST('/api/v1/class-enrollments', {
           headers,
-          body: {
-            personId,
-            classId,
-            creditMode,
-            idempotencyKey: intentKey('enroll'),
-          },
+          body: { personId, classId, creditMode, idempotencyKey },
         }),
       );
-      if (result.state === 'active') markConfirmed(personId);
-      setMessage(`Enrollment status: ${result.state}.`);
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Registration could not be completed.',
-      );
-      await registration.refetch();
-    } finally {
-      finish();
-    }
+      return `Enrollment status: ${result.state}.`;
+    });
   }
 
   async function holdSeat() {
-    if (!session || !personId || !authorizedSelection || !begin('hold')) return;
-    try {
+    if (!personId || !actions.enroll) return;
+    await run('hold', creditMode, async (idempotencyKey) => {
       const result = unwrap(
         await client.POST('/api/v1/seat-reservations', {
           headers,
-          body: {
-            personId,
-            classId,
-            creditMode,
-            idempotencyKey: intentKey('hold'),
-          },
+          body: { personId, classId, creditMode, idempotencyKey },
         }),
       );
-      setReservationId(
-        result.state === 'held' ? result.reservationId : undefined,
-      );
-      setMessage(`Seat reservation is ${result.state}.`);
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : 'The seat could not be held.',
-      );
-    } finally {
-      finish();
-    }
+      return `Seat reservation status: ${result.state}.`;
+    });
   }
 
   async function joinWaitlist() {
-    if (!session || !personId || !authorizedSelection || !begin('waitlist'))
-      return;
-    try {
+    if (!personId || !actions.waitlist) return;
+    await run('waitlist', creditMode, async (idempotencyKey) => {
       const result = unwrap(
         await client.POST('/api/v1/waitlist-entries', {
           headers,
-          body: {
-            personId,
-            classId,
-            creditMode,
-            idempotencyKey: intentKey('waitlist'),
-          },
+          body: { personId, classId, creditMode, idempotencyKey },
         }),
       );
-      if (result.state === 'waiting' || result.state === 'offered') {
-        setWaitlistedPeople((current) => new Set([...current, personId]));
-      }
-      setMessage(`Waitlist status: ${result.state}.`);
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The waitlist could not be joined.',
-      );
-    } finally {
-      finish();
-    }
+      return `Waitlist status: ${result.state}.`;
+    });
   }
 
-  async function releaseSeat() {
-    if (!reservationId || !begin('release')) return;
-    try {
-      const result = unwrap(
-        await client.POST('/api/v1/seat-reservations/{reservationId}/release', {
-          headers,
-          params: { path: { reservationId } },
-        }),
-      );
-      setReservationId(undefined);
-      replayKeys.current.clear();
-      setMessage(`Reservation is ${result.state}.`);
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The held seat could not be released.',
-      );
-    } finally {
-      finish();
-    }
-  }
-
-  async function claimSeat() {
+  async function claimSeat(entry: WaitlistEntry, reservationId: string) {
+    const mode = entry.creditMode;
+    if (!personId || !isCreditMode(mode) || !consentReady) return;
     if (
-      !session ||
-      !personId ||
-      !authorizedSelection ||
-      !reservationId ||
-      !begin('claim')
+      entry.windowId !== currentWindow ||
+      entry.state !== 'offered' ||
+      !entry.reservations.some(
+        (item) => item.reservationId === reservationId && item.unexpiredHold,
+      ) ||
+      activePlacement ||
+      pendingPlacement
     )
       return;
-    try {
+    await run('claim', reservationId, async (idempotencyKey) => {
       const result = unwrap(
         await client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
           headers,
           params: { path: { reservationId } },
           body: {
             personId,
-            creditMode,
-            idempotencyKey: intentKey('claim'),
+            creditMode: mode,
+            ...(entry.admissionOfferId
+              ? { admissionOfferId: entry.admissionOfferId }
+              : {}),
+            ...(entry.repeatAuthorizationId
+              ? { repeatAuthorizationId: entry.repeatAuthorizationId }
+              : {}),
+            idempotencyKey,
           },
         }),
       );
-      setReservationId(undefined);
-      if (result.reservationState === 'consumed') markConfirmed(personId);
-      setMessage(
-        result.reservationState === 'consumed'
-          ? `Enrollment confirmed (${result.creditMode}).`
-          : `Reservation ${result.reservationState}.`,
-      );
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The reservation could not be claimed.',
-      );
-    } finally {
-      finish();
-    }
+      return result.reservationState === 'consumed'
+        ? 'Enrollment confirmed. Your placement will appear below.'
+        : `Reservation status: ${result.reservationState}.`;
+    });
   }
 
-  const ready = Boolean(
-    session &&
-    authorizedSelection &&
-    !registration.loading &&
-    !registration.error &&
-    (Boolean(selectedPerson) ||
-      (!ownEnrollment.loading && !ownEnrollment.error)) &&
-    !pending &&
-    !confirmed &&
-    !waitlisted &&
-    (creditMode !== 'credit' || registration.data?.creditEligible),
-  );
-  const actions = registrationActions({
-    ready,
-    windowState: registration.data?.windowState,
-    remaining: registration.data?.remaining,
-    reservationId,
-  });
+  async function releaseSeat(reservationId: string) {
+    await run('release', reservationId, async () => {
+      const result = unwrap(
+        await client.POST('/api/v1/seat-reservations/{reservationId}/release', {
+          headers,
+          params: { path: { reservationId } },
+        }),
+      );
+      return `Reservation status: ${result.state}.`;
+    });
+  }
 
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
       <PageHeader
         eyebrow="Class registration"
         title={registration.data?.title || 'Check registration'}
-        subtitle="Choose who is attending, review availability, and confirm participation."
+        subtitle="Choose who is attending, review requirements, and confirm participation."
         actions={
           <Button asChild variant="secondary">
             <Link to="/discover">Back to discovery</Link>
@@ -330,7 +329,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
       />
       <QueryState
         loading={
-          registration.loading ? 'Loading registration status.' : undefined
+          registration.loading ? 'Loading Class availability.' : undefined
         }
         error={
           registration.error instanceof Error
@@ -340,201 +339,228 @@ function RegistrationJourney({ classId }: { classId: string }) {
         onRetry={() => void registration.refetch()}
       >
         {registration.data ? (
-          <WorkspacePanel title="Current availability">
+          <WorkspacePanel title="Class availability">
             <RecordFacts
               columns={2}
               items={[
-                { label: 'Class state', value: registration.data.state },
-                {
-                  label: 'Registration',
-                  value: registration.data.windowState || 'Closed',
-                },
-                {
-                  label: 'Audience',
-                  value: registration.data.audience || 'Not configured',
-                },
-                {
-                  label: 'Remaining',
-                  value: registration.data.remaining ?? 'Not limited',
-                },
-                { label: 'Occupied', value: registration.data.occupied },
-                { label: 'Held', value: registration.data.held },
-                {
-                  label: 'Credit eligibility',
-                  value: registration.data.creditEligible
-                    ? 'Eligible'
-                    : 'Noncredit',
-                },
-                {
-                  label: 'Entitlement',
-                  value: registration.data.entitlementRequired
-                    ? 'Required'
-                    : 'Not required',
-                },
+                { label: 'Registration', value: currentWindow ? 'Open' : 'Not open' },
+                { label: 'Audience', value: registration.data.audience || 'Not configured' },
+                { label: 'Seats remaining', value: registration.data.remaining ?? 'Not limited' },
+                { label: 'Credit eligibility', value: registration.data.creditEligible ? 'Eligible' : 'Noncredit' },
               ]}
             />
           </WorkspacePanel>
         ) : null}
-        <WorkspaceNotice tone="attention">
-          Registration is subject to the current eligibility and consent rules.
-          If required consent has not been recorded, registration cannot
-          proceed. Online consent collection is not yet available here.
-        </WorkspaceNotice>
-        {registration.data?.entitlementRequired ? (
-          <WorkspaceNotice tone="attention">
-            This offering requires an existing valid entitlement. If you have
-            already been sponsored or paid, you can request registration. The
-            server verifies your entitlement. Online checkout is not yet
-            available here.
-          </WorkspaceNotice>
-        ) : null}
-        <WorkspacePanel title="Register for this Class">
-          <div className="form-stack">
-            {canRepresent ? (
-              <>
-                <label>
-                  Who is attending?
-                  <select
-                    value={selectedPerson}
-                    disabled={Boolean(pending || reservationId)}
-                    onChange={(event) => {
-                      setSelectedPerson(event.target.value);
-                      resetSelection();
-                    }}
-                  >
-                    <option value="">Myself</option>
-                    {dependents.map((item) => (
-                      <option key={item.personId} value={item.personId}>
-                        {item.givenName} {item.familyName}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {authorities.loading ? <p>Checking family authority…</p> : null}
-                {authorities.error ? (
-                  <WorkspaceNotice tone="attention">
-                    Family authority could not be loaded.
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => void authorities.refetch()}
-                    >
-                      Retry
-                    </Button>
-                  </WorkspaceNotice>
-                ) : null}
-              </>
-            ) : null}
+        {canRepresent ? (
+          <WorkspacePanel title="Who is attending?">
             <label>
-              Participation mode
+              Learner
               <select
-                value={creditMode}
-                disabled={Boolean(
-                  pending || reservationId || confirmed || waitlisted,
-                )}
+                value={selectedPerson}
+                disabled={Boolean(pending)}
                 onChange={(event) => {
-                  setCreditMode(event.target.value as CreditMode);
-                  resetSelection();
+                  setSelectedPerson(event.target.value);
+                  setCreditMode('noncredit');
+                  setAcknowledged('');
+                  setMessage(undefined);
+                  setError(undefined);
                 }}
               >
-                {registration.data?.creditEligible ? (
-                  <option value="credit">Credit</option>
-                ) : null}
-                <option value="noncredit">Noncredit</option>
-                <option value="audit">Audit</option>
+                <option value="">Myself</option>
+                {dependents.map((item) => (
+                  <option key={item.personId} value={item.personId}>
+                    {item.givenName} {item.familyName}
+                  </option>
+                ))}
               </select>
             </label>
-            <div className="inline-actions">
-              <Button
-                type="button"
-                onClick={() => void enroll()}
-                loading={pending === 'enroll'}
-                disabled={!actions.enroll}
-              >
-                Register now
-              </Button>
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={() => void holdSeat()}
-                loading={pending === 'hold'}
-                disabled={!actions.enroll}
-              >
-                Hold a seat
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => void joinWaitlist()}
-                loading={pending === 'waitlist'}
-                disabled={!actions.waitlist}
-              >
-                Join waitlist
-              </Button>
-              {reservationId ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => void claimSeat()}
-                    loading={pending === 'claim'}
-                    disabled={!actions.claim}
-                  >
-                    Claim held seat
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => void releaseSeat()}
-                    loading={pending === 'release'}
-                    disabled={Boolean(pending)}
-                  >
-                    Release seat
-                  </Button>
-                </>
-              ) : null}
-            </div>
-            {!selectedPerson && ownEnrollment.error ? (
+            {authorities.loading ? <p>Checking family authority…</p> : null}
+            {authorities.error ? (
               <WorkspaceNotice tone="attention">
-                Existing enrollment could not be checked. Retry before
-                submitting another request.
+                Family authority could not be loaded.
                 <Button
                   type="button"
                   variant="secondary"
-                  onClick={() => void ownEnrollment.refetch()}
+                  onClick={() => void authorities.refetch()}
                 >
-                  Retry enrollment check
+                  Retry
                 </Button>
               </WorkspaceNotice>
             ) : null}
-            {confirmed ? (
-              <WorkspaceNotice tone="success">
-                Active enrollment confirmed for this learner.
-              </WorkspaceNotice>
-            ) : null}
-            {waitlisted && !confirmed ? (
-              <WorkspaceNotice tone="info">
-                A waitlist request was recorded during this visit. Promotion is
-                determined by the server.
-              </WorkspaceNotice>
-            ) : null}
-            {confirmed ? (
-              <Button asChild variant="secondary">
-                <Link to={selectedPerson ? '/family' : '/learning'}>
-                  {selectedPerson ? 'Return to family' : 'Go to My Learning'}
-                </Link>
-              </Button>
-            ) : null}
-            {message ? (
-              <WorkspaceNotice tone="success">{message}</WorkspaceNotice>
-            ) : null}
-            {error ? (
-              <WorkspaceNotice tone="danger" announcement="assertive">
-                {error}
-              </WorkspaceNotice>
-            ) : null}
-          </div>
-        </WorkspacePanel>
+          </WorkspacePanel>
+        ) : null}
+        <QueryState
+          loading={readback.loading ? 'Checking registration records.' : undefined}
+          error={readback.error instanceof Error ? readback.error.message : undefined}
+          onRetry={() => void readback.refetch()}
+        >
+          {data ? (
+            <>
+              {policy ? (
+                <WorkspacePanel title="Registration consent">
+                  <p>Policy version: {policy.version}</p>
+                  <p style={{ whiteSpace: 'pre-wrap' }}>{policy.text}</p>
+                  {data.currentConsentId ? (
+                    <>
+                      <WorkspaceNotice tone="success">
+                        Current consent is recorded for this learner.
+                      </WorkspaceNotice>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={!ready}
+                        loading={pending === 'revoke'}
+                        onClick={() => void revokeConsent()}
+                      >
+                        Revoke consent
+                      </Button>
+                    </>
+                  ) : (
+                    <div className="form-stack">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={acknowledged === policyKey}
+                          disabled={!ready}
+                          onChange={(event) =>
+                            setAcknowledged(event.target.checked ? policyKey : '')
+                          }
+                        />
+                        I have read and accept this registration policy for the selected learner.
+                      </label>
+                      <Button
+                        type="button"
+                        disabled={!ready || acknowledged !== policyKey}
+                        loading={pending === 'consent'}
+                        onClick={() => void acceptConsent()}
+                      >
+                        Record consent
+                      </Button>
+                    </div>
+                  )}
+                </WorkspacePanel>
+              ) : data.consentDigest ? (
+                <WorkspaceNotice tone="attention">
+                  The required consent policy is unavailable. Registration is blocked.
+                </WorkspaceNotice>
+              ) : null}
+              {registration.data?.entitlementRequired ? (
+                <WorkspaceNotice tone="attention">
+                  This offering requires a valid entitlement. Existing sponsorship or payment can be verified by the server. Online checkout is not yet available here.
+                </WorkspaceNotice>
+              ) : null}
+              <WorkspacePanel title="Registration status">
+                {activePlacement ? (
+                  <>
+                    <WorkspaceNotice tone="success">
+                      Active enrollment confirmed ({activePlacement.creditMode}).
+                    </WorkspaceNotice>
+                    <Button asChild variant="secondary">
+                      <Link to={selectedPerson ? '/family' : '/learning'}>
+                        {selectedPerson ? 'Return to family' : 'Go to My Learning'}
+                      </Link>
+                    </Button>
+                  </>
+                ) : pendingPlacement ? (
+                  <WorkspaceNotice tone="info">
+                    Enrollment is pending. This is not yet active participation.
+                  </WorkspaceNotice>
+                ) : (
+                  <p>No active enrollment is recorded for this learner.</p>
+                )}
+                {data.enrollmentPlacements
+                  .filter((item) => item.state !== 'active' && item.state !== 'pending')
+                  .map((item) => (
+                    <p key={item.classEnrollmentId}>
+                      Prior placement: {item.state} ({item.creditMode})
+                    </p>
+                  ))}
+                {data.waitlistEntries.map((entry) => (
+                  <div key={entry.waitlistId} className="form-stack">
+                    <p>Waitlist status: {entry.state} — {new Date(entry.queuedAt).toLocaleString()}</p>
+                    {entry.reservations.map((reservation) => (
+                      <div key={reservation.reservationId} className="form-stack">
+                        <p>
+                          Seat: {reservation.state === 'held' && !reservation.unexpiredHold ? 'expired hold' : reservation.state}
+                          {reservation.state === 'held'
+                            ? ` (expires ${new Date(reservation.expiresAt).toLocaleString()})`
+                            : ''}
+                        </p>
+                        {reservation.state === 'held' ? (
+                          <div className="inline-actions">
+                            {reservation.unexpiredHold && entry.windowId === currentWindow && entry.state === 'offered' ? (
+                              <Button
+                                type="button"
+                                disabled={!ready || !consentReady || Boolean(activePlacement || pendingPlacement) || !isCreditMode(entry.creditMode)}
+                                loading={pending === 'claim'}
+                                onClick={() => void claimSeat(entry, reservation.reservationId)}
+                              >
+                                Claim seat
+                              </Button>
+                            ) : null}
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              disabled={!ready}
+                              loading={pending === 'release'}
+                              onClick={() => void releaseSeat(reservation.reservationId)}
+                            >
+                              Release seat
+                            </Button>
+                            {!isCreditMode(entry.creditMode) ? (
+                              <p>Original participation mode is unavailable. Contact the registrar before claiming.</p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                ))}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={Boolean(pending)}
+                  onClick={() => void readback.refetch()}
+                >
+                  Refresh status
+                </Button>
+              </WorkspacePanel>
+              {!activePlacement && !pendingPlacement && !liveEntry && currentWindow ? (
+                <WorkspacePanel title="Register for this Class">
+                  <div className="form-stack">
+                    <label>
+                      Participation mode
+                      <select
+                        value={creditMode}
+                        disabled={!ready}
+                        onChange={(event) => setCreditMode(event.target.value as CreditMode)}
+                      >
+                        {registration.data?.creditEligible ? <option value="credit">Credit</option> : null}
+                        <option value="noncredit">Noncredit</option>
+                        <option value="audit">Audit</option>
+                      </select>
+                    </label>
+                    <div className="inline-actions">
+                      <Button type="button" disabled={!actions.enroll} loading={pending === 'enroll'} onClick={() => void enroll()}>
+                        Register now
+                      </Button>
+                      <Button type="button" variant="secondary" disabled={!actions.enroll} loading={pending === 'hold'} onClick={() => void holdSeat()}>
+                        Hold a seat
+                      </Button>
+                      <Button type="button" variant="secondary" disabled={!actions.waitlist} loading={pending === 'waitlist'} onClick={() => void joinWaitlist()}>
+                        Join waitlist
+                      </Button>
+                    </div>
+                  </div>
+                </WorkspacePanel>
+              ) : null}
+            </>
+          ) : null}
+        </QueryState>
+        {message ? <WorkspaceNotice tone="success">{message}</WorkspaceNotice> : null}
+        {error ? (
+          <WorkspaceNotice tone="danger" announcement="assertive">{error}</WorkspaceNotice>
+        ) : null}
       </QueryState>
     </PageFrame>
   );
