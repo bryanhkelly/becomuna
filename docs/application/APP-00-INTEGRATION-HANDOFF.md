@@ -89,7 +89,7 @@ Representative Harbor identifiers:
 - Operation: `10000000-0000-4000-8000-000000003001`
 - Site: `10000000-0000-4000-8000-000000002001`
 
-Persona emails end in `@example.invalid`. Private access codes, invitation secrets, API credentials, and tokens are never committed. The foundation owns three native development commands: `auth:bootstrap-native-personas`, `auth:activate-native-personas`, and `auth:open-native-persona`. The first is a guarded one-time operator bootstrap; the latter two use only canonical HTTP/SDK operations. Role acceptance and every subsequent business mutation remain canonical API operations.
+Persona emails end in `@example.invalid`. Production access codes, invitation secrets, API credentials, and tokens are never committed. The API test fixture contains one public disposable credential pair by design; it is inert outside a `becomuna_test_*` fixture. The foundation owns three native development commands: `auth:bootstrap-native-personas`, `auth:activate-native-personas`, and `auth:open-native-persona`. The first is a guarded disposable operator bootstrap; the latter two use only canonical HTTP/SDK operations. Role acceptance and every subsequent business mutation remain canonical API operations.
 
 ## Local activation
 

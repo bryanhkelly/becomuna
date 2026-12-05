@@ -91,11 +91,9 @@ try {
     assert.ok(preflight.rows[0].invited || preflight.rows[0].bound);
     const login = preflight.rows[0].bound
       ? await api.POST('/api/v1/auth/sessions', {
-          headers: { 'x-becomuna-organization': persona.organizationId },
           body: { email, accessCode },
         })
       : await api.POST('/api/v1/auth/registrations', {
-          headers: { 'x-becomuna-organization': persona.organizationId },
           body: {
             email,
             invitationCode: syntheticInvitationCode(bootstrapSecret, persona),
@@ -185,10 +183,10 @@ try {
         WHERE person_id::text LIKE '10000000-0000-4000-8000-0000000010%'
         AND valid_from<=now() AND revoked_at IS NULL) AS active_assignments`,
   );
-  assert.equal(persisted.rows[0].active_accounts, 10);
-  assert.equal(persisted.rows[0].native_credentials, 10);
-  assert.equal(persisted.rows[0].native_identities, 10);
-  assert.equal(persisted.rows[0].active_assignments, 19);
+  assert.equal(Number(persisted.rows[0].active_accounts), 10);
+  assert.equal(Number(persisted.rows[0].native_credentials), 10);
+  assert.equal(Number(persisted.rows[0].native_identities), 10);
+  assert.equal(Number(persisted.rows[0].active_assignments), 20);
   process.stdout.write('Synthetic native sessions for all personas passed.\n');
 } finally {
   try {

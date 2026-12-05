@@ -72,7 +72,7 @@ Owner-controlled scripts in the repository root:
 
 | Command                                             | Purpose                                                                                                                                               |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run auth:bootstrap-native-personas`            | Prepare deterministic native invitations for the ten reserved synthetic personas after migration `0038-native-access`                                 |
+| `npm run auth:bootstrap-native-personas`            | Prepare deterministic invitations for pending disposable personas and bind native credentials to already-active reserved synthetic personas           |
 | `npm run auth:activate-native-personas`             | Accept/reopen each native session, accept each persona's role assignments through the generated API, verify independent persisted state, and sign out |
 | `npm run auth:open-native-persona -- <persona-key>` | Open and display sanitized session/workspace metadata for one persona, then revoke the session                                                        |
 
@@ -91,7 +91,7 @@ Reserved persona keys:
 - `platform-administrator`
 - `unrelated-tenant-administrator`
 
-Required owner inputs are listed in `.env.example`. Populated bootstrap secrets and the centrally managed synthetic access code remain environment-only. The scripts require `BECOMUNA_ALLOW_SYNTHETIC_BOOTSTRAP=1`, an exact approved database host, and an approved `DATABASE_URL` target. They refuse remote HTTP API URLs and missing SSL for non-local database targets.
+Required owner inputs are listed in `.env.example`. Populated bootstrap secrets and the centrally managed synthetic access code remain environment-only. The scripts require `BECOMUNA_ALLOW_SYNTHETIC_BOOTSTRAP=1`, `BECOMUNA_DISPOSABLE=1`, an exact approved database host, and an explicitly named `becomuna_test_*` target. They refuse primary or non-test databases, remote HTTP API URLs, and missing SSL for non-local database targets.
 
 Feature test code imports the shared helper or uses the common web component. It does not implement provider login, token issuance, credential validation, a second client, or a direct database session.
 

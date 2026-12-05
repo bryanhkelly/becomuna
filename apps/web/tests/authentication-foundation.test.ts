@@ -18,6 +18,8 @@ void test('the app shell uses the common authentication component', () => {
   assert.ok(
     app.includes('acceptInvitation(email, invitationCode, accessCode)'),
   );
+  assert.ok(app.includes('operations.length'));
+  assert.ok(app.includes('selectOperation(id)'));
   assert.doesNotMatch(app, /lib\/oidc|beginOidcSignIn|oidcAvailable/);
 });
 
@@ -32,7 +34,8 @@ void test('the downstream authentication contract hides provider credentials', (
     standardContract,
     /idToken|providerCredential|completeExternalSignIn|native\/sessions/,
   );
-  assert.doesNotMatch(app, /auth\/callback|AuthCallbackPage/);
+  assert.match(app, /path="\/auth\/callback" element={<AuthCallbackPage \/>}/);
+  assert.doesNotMatch(app, /beginOidcSignIn|finishOidcSignIn|lib\/oidc/);
 });
 
 void test('application pages do not acquire external identity credentials', () => {

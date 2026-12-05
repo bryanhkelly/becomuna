@@ -29,7 +29,9 @@ The lockfile contains the exact Brentwood file package, exact `@becomuna/sdk` wo
 
 ## Browser verification
 
-The real Vite application is served with only `VITE_API_BASE_URL`; native email/access-code sign-in and invitation acceptance are rendered by APP-00 without any OIDC client endpoint. The optional adapter callback is not registered in the active native application routes and no provider state is consumed by downstream routes. No API response is mocked.
+The real Vite application was served with only `VITE_API_BASE_URL`; native email/access-code sign-in and invitation acceptance render without any OIDC client endpoint. The optional callback is registered only in the APP-00 root manifest and no provider state is consumed by downstream routes. No API response is mocked.
+
+On the disposable localhost runtime, the fixture Platform Super Administrator signed in natively, restored the canonical session, selected Harbor Learning Center through the shared APP-00 workspace switcher, and rendered real authorized teaching-class data. Sam's roles resolved as `registrar`, `teacher`, `organization_administrator`, and `platform_operator` from the server projection.
 
 At 320, 390, 768, 1280, and 1440 CSS pixels, the document reported:
 
@@ -68,6 +70,18 @@ The shared commands are `npm run auth:bootstrap-native-personas`, `npm run auth:
 
 For each browser mutation, capture sanitized operation/correlation/resource IDs and run independent database readback on the same approved target. External-provider activation remains a separate optional APP-00 test.
 
+## Authenticated acceptance
+
+Executed against disposable `becomuna_test_ws01` with the real PostgreSQL catalog, restricted runtime role, canonical Fastify API, generated SDK, and Vite application:
+
+- Migration `0038-native-access` applied through the canonical runner and replayed deterministically.
+- The existing WS-01 suite plus the APP-00 native journey passed 11 tests, including platform login, invitation registration, session validation and expiry, disabled-account denial, logout, relogin, rate limiting, and an authorized directory transaction.
+- All ten reserved synthetic personas activated through the owner-gated APP-00 scripts, reopened through `openSyntheticNativeSession()`, and revoked cleanly.
+- The Platform Super Administrator retained `organization_administrator` and `platform_operator`; its unrelated-tenant read remained `404`.
+- The browser signed in as the fixture Platform Super Administrator, selected Harbor through the shared workspace switcher, and rendered real teaching-class and dashboard projections.
+
+External identity-provider configuration is not a gate. No primary database mutation or production credential was used.
+
 ## Main integration status
 
-The implementation and common native authentication contract are integrated on local `main` in `ff47131` and `7cebb1f`; local `main` remains ahead of `origin/main` because no remote push was requested. Acceptance still requires execution against the approved disposable target; external identity-provider configuration is not a gate. Generated OpenAPI/SDK artifacts were produced from API source, while database authority and the Brentwood source package remain unchanged.
+The common native authentication contract and verified follow-up are integrated on local `main`. Generated OpenAPI/SDK artifacts are regenerated from the API source, while database authority and the Brentwood source package remain unchanged.

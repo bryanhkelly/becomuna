@@ -21,6 +21,7 @@ import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthentication, useSession } from './lib/session.js';
 import { AttendancePage } from './pages/attendance-page.js';
 import { AssessmentScoringPage } from './pages/assessment-scoring-page.js';
+import { AuthCallbackPage } from './pages/auth-callback-page.js';
 import { CatalogPage } from './pages/catalog.js';
 import { ClassDetailPage } from './pages/class-detail.js';
 import { ClassWorkspacePage } from './pages/class-workspace-page.js';
@@ -533,7 +534,14 @@ export function App() {
       </PageFrame>
     );
   }
-  if (!session) return <SignInPage />;
+  if (!session) {
+    return (
+      <Routes>
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route path="*" element={<SignInPage />} />
+      </Routes>
+    );
+  }
 
   return (
     <AuthenticatedShell>
