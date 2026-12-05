@@ -271,3 +271,45 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.revoke_learner_credential_access(uuid,text,uuid,uuid,uuid,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.revoke_learner_credential_access(uuid,text,uuid,uuid,uuid,text) TO becomuna_app;
+
+-- Manager-only readback of the same grants, including revoked/expired history.
+-- This read deliberately does not call the mutating staff placement lock helper.
+CREATE FUNCTION becomuna_auth.list_learner_credential_grants(
+ p_session uuid,p_digest text,p_organization uuid,p_operation uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(grant_id uuid,learner_id uuid,learner_name text,grantee_id uuid,grantee_name text,
+ class_id uuid,class_title text,permission text,role_assignment_id uuid,evidence_version_id uuid,
+ valid_from timestamptz,valid_to timestamptz,revoked_at timestamptz,state text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+ PERFORM becomuna_auth.require_workspace_operation(p_operation);
+ IF NOT EXISTS(SELECT 1 FROM public.operations o JOIN public.entity_refs er
+   ON er.operation_id=o.id AND er.kind='operation'
+   WHERE o.id=p_operation AND o.operator_id=p_organization AND o.status='active'
+    AND becomuna_auth.actor_covers(er.id,'manage_organization')) THEN
+   RAISE EXCEPTION 'credential grant management unavailable' USING ERRCODE='insufficient_privilege';
+ END IF;
+ RETURN QUERY SELECT g.id,g.subject_id,concat_ws(' ',learner.given_name,learner.family_name),
+  g.grantee_id,concat_ws(' ',grantee.given_name,grantee.family_name),c.id,c.title,perm.code,
+  g.role_assignment_id,g.evidence_id,g.valid_from,g.valid_to,g.revoked_at,
+  CASE WHEN g.revoked_at IS NOT NULL OR ra.revoked_at IS NOT NULL THEN 'revoked'
+       WHEN g.valid_to<=transaction_timestamp() OR ra.valid_to<=transaction_timestamp() THEN 'expired'
+       WHEN g.valid_from>transaction_timestamp() OR ra.valid_from>transaction_timestamp() THEN 'pending'
+       WHEN grantee.status<>'active' OR NOT EXISTS(SELECT 1 FROM public.role_permissions rp
+          WHERE rp.role_id=ra.role_id AND rp.permission_id=g.permission_id) THEN 'inactive'
+       ELSE 'active' END
+ FROM public.individual_access_grants g
+ JOIN public.entity_refs er ON er.id=g.scope_id AND er.kind='class'
+ JOIN public.classes c ON c.id=er.class_id
+ JOIN public.deployments d ON d.id=c.deployment_id
+ JOIN public.permissions perm ON perm.id=g.permission_id
+ JOIN public.role_assignments ra ON ra.id=g.role_assignment_id
+ JOIN public.persons learner ON learner.id=g.subject_id
+ JOIN public.persons grantee ON grantee.id=g.grantee_id
+ WHERE d.operation_id=p_operation AND g.purpose='credential_administration'
+  AND g.basis='institutional_duty' AND perm.code IN ('issue_learning_credential','revoke_learning_credential')
+  AND (p_after IS NULL OR g.id>p_after)
+ ORDER BY g.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.list_learner_credential_grants(uuid,text,uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_learner_credential_grants(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
