@@ -87,3 +87,32 @@ export function personalEvents(sql: Sql, limit: number, after: string | null) {
     [limit, after],
   );
 }
+
+export interface PersonalCalendarRow extends QueryResultRow {
+  event_id: string;
+  title: string;
+  source_kind: 'learning' | 'event';
+  event_state: string;
+  organization_id: string;
+  organization_name: string;
+  operation_id: string;
+  starts_at: Date;
+  ends_at: Date;
+  timezone: string;
+}
+
+export function personalCalendar(
+  sql: Sql,
+  start: string,
+  end: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<PersonalCalendarRow>(
+    `SELECT event_id, title, source_kind, event_state,
+            organization_id, organization_name, operation_id,
+            starts_at, ends_at, timezone
+     FROM becomuna_auth.my_calendar_range($1, $2, $3, $4)`,
+    [start, end, limit, after],
+  );
+}

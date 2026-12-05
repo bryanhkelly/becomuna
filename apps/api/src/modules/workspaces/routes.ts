@@ -8,6 +8,7 @@ import {
 } from '../../foundation/http.js';
 import {
   highlightProjection,
+  personalCalendarProjection,
   personalEventProjection,
   personalParticipationProjection,
   workspaceProjection,
@@ -62,6 +63,43 @@ export function registerWorkspaceRoutes(
       return service.personalEvents(
         bearerCredential(request.headers.authorization),
         request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+  app.get(
+    '/api/v1/me/calendar',
+    {
+      schema: {
+        operationId: 'listMyCalendar',
+        tags: ['Workspaces'],
+        security: [{ bearerAuth: [] }],
+        querystring: {
+          ...pageQuerySchema,
+          required: ['startsAt', 'endsAt'],
+          properties: {
+            ...pageQuerySchema.properties,
+            startsAt: { type: 'string', format: 'date-time' },
+            endsAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        response: {
+          200: personalCalendarProjection,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('cache-control', 'private, no-store');
+      return service.personalCalendar(
+        bearerCredential(request.headers.authorization),
+        request.query as {
+          startsAt: string;
+          endsAt: string;
+          limit?: number;
+          cursor?: string;
+        },
       );
     },
   );

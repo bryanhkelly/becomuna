@@ -418,6 +418,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0042-personal-event-participation and recorded its artifact checksum",
       "skippedMessage": "skipped 0042-personal-event-participation; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0043-personal-calendar",
+      "sql": "0043-personal-calendar.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "c8007337f2f007b14998a35a139e24816f38db20c966871c4795ce0e3e672ec9",
+      "artifact": "../forward/0043-personal-calendar.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0043-personal-calendar and recorded its artifact checksum",
+      "skippedMessage": "skipped 0043-personal-calendar; recorded checksum matches the forward artifact"
     }
   ]
 }

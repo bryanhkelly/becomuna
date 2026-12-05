@@ -116,3 +116,18 @@ export const personalEventProjection = collectionSchemaOf(
     timezone: text,
   }),
 );
+
+export const personalCalendarProjection = collectionSchemaOf(
+  recordSchemaOf({
+    id: uuidSchema,
+    title: text,
+    source: { type: 'string', enum: ['learning', 'event'] },
+    state: text,
+    organizationId: uuidSchema,
+    organizationName: text,
+    operationId: uuidSchema,
+    startsAt: { type: 'string', format: 'date-time' },
+    endsAt: { type: 'string', format: 'date-time' },
+    timezone: text,
+  }),
+);

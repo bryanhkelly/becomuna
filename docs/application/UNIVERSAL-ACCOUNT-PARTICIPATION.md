@@ -86,3 +86,21 @@ are not inferred or restored by this read. Class and event histories have
 independent stable cursors. An authenticated two-organization integration
 scenario is part of the existing reference suite. Primary migration remains
 subject to verified acceptance.
+
+## Universal personal calendar
+
+Migration 0043 adds a date-range projection of canonical calendar occurrences
+for the authenticated self. The read includes eligible Class sessions and
+person-linked community event registrations. A registration cancellation
+excludes that person's event, whereas cancellation of a scheduled event remains
+visible. One canonical calendar event ID appears at most once, even if multiple
+placements or registrations establish access. Historical Class visibility is
+bounded by the effective placement dates; it does not imply attendance.
+
+The self-only `GET /api/v1/me/calendar` endpoint accepts a positive range of
+up to 93 days and paginates by canonical event UUID. My Calendar requests the
+selected month and sorts the collected pages by start time. It reports
+incomplete reads rather than claiming all records are present. The existing
+institutional calendar remains unchanged. Personal invitations, conference
+bookings, staff duties, generic event administration, and other participation
+sources are not yet included in this projection.

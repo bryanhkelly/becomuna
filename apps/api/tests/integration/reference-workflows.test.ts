@@ -2306,6 +2306,36 @@ void test(
           ).trim(),
           '2',
         );
+        const range = {
+          startsAt: new Date(Date.now() - 3 * 86400000).toISOString(),
+          endsAt: new Date(Date.now() + 3 * 86400000).toISOString(),
+        };
+        const calendar = await client.GET('/api/v1/me/calendar', {
+          params: { query: range },
+        });
+        assert.equal(calendar.response.status, 200);
+        const calendarItems = calendar.data?.items ?? [];
+        assert.ok(
+          calendarItems.some(
+            (item) => item.id === id(1) && item.organizationId === IDS.harbor,
+          ),
+        );
+        assert.ok(
+          calendarItems.some(
+            (item) => item.id === id(2) && item.organizationId === IDS.fields,
+          ),
+        );
+        assert.ok(calendarItems.some((item) => item.source === 'learning'));
+        assert.equal(
+          new Set(calendarItems.map((item) => item.id)).size,
+          calendarItems.length,
+        );
+        const invalidRange = await client.GET('/api/v1/me/calendar', {
+          params: {
+            query: { startsAt: range.endsAt, endsAt: range.startsAt },
+          },
+        });
+        assert.equal(invalidRange.response.status, 400);
         await signIn('learner-b');
         const other = await client.GET('/api/v1/me/events');
         assert.equal(other.response.status, 200);
@@ -2321,6 +2351,10 @@ void test(
         credentials.replace(delegated.data?.credential ?? '');
         const denied = await client.GET('/api/v1/me/events');
         assert.equal(denied.response.status, 403);
+        const deniedCalendar = await client.GET('/api/v1/me/calendar', {
+          params: { query: range },
+        });
+        assert.equal(deniedCalendar.response.status, 403);
       });
     } finally {
       await app.close();

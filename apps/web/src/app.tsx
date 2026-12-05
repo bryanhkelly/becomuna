@@ -96,6 +96,7 @@ import { TeachingDashboardPage } from './pages/teaching-dashboard-page.js';
 
 import { PersonalActivityPage } from './pages/personal-activity-page.js';
 import { PersonalEventsPage } from './pages/personal-events-page.js';
+import { PersonalCalendarPage } from './pages/personal-calendar-page.js';
 import { isPersonalContext } from './lib/personal-context.js';
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -426,6 +427,13 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   icon: <ProductIcon name="calendar" />,
                   href: '/me/events',
                   current: location.pathname === '/me/events',
+                },
+                {
+                  id: 'personal-calendar',
+                  label: 'My Calendar',
+                  icon: <ProductIcon name="calendar" />,
+                  href: '/me/calendar',
+                  current: location.pathname === '/me/calendar',
                 },
               ]
             : []),
@@ -944,6 +952,7 @@ export function App() {
         <Route path="/reports" element={<Navigate to="/intelligence" replace />} />
         <Route path="/me/activity" element={<PersonalActivityPage />} />
         <Route path="/me/events" element={<PersonalEventsPage />} />
+        <Route path="/me/calendar" element={<PersonalCalendarPage />} />
         <Route
           path="/learning"
           element={

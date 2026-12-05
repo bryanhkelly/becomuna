@@ -32,6 +32,23 @@ export function requirePersonalParticipation(
   }
 }
 
+export function validatePersonalCalendarRange(start: string, end: string) {
+  const from = Date.parse(start);
+  const until = Date.parse(end);
+  if (
+    !Number.isFinite(from) ||
+    !Number.isFinite(until) ||
+    until <= from ||
+    until - from > 93 * 24 * 60 * 60 * 1000
+  ) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Choose a calendar range of up to 93 days.',
+    );
+  }
+}
+
 export function createWorkspaceService(database: Database) {
   return {
     personalParticipation(
@@ -97,6 +114,50 @@ export function createWorkspaceService(database: Database) {
               title: row.title,
               registrationState: row.registration_state,
               eventState: row.event_state,
+              organizationId: row.organization_id,
+              organizationName: row.organization_name,
+              operationId: row.operation_id,
+              startsAt: row.starts_at.toISOString(),
+              endsAt: row.ends_at.toISOString(),
+              timezone: row.timezone,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    personalCalendar(
+      credential: string,
+      query: {
+        startsAt: string;
+        endsAt: string;
+        limit?: number;
+        cursor?: string;
+      },
+    ) {
+      validatePersonalCalendarRange(query.startsAt, query.endsAt);
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requirePersonalParticipation(principal);
+          const rows = await repository.personalCalendar(
+            sql,
+            query.startsAt,
+            query.endsAt,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.event_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.event_id,
+              title: row.title,
+              source: row.source_kind,
+              state: row.event_state,
               organizationId: row.organization_id,
               organizationName: row.organization_name,
               operationId: row.operation_id,
