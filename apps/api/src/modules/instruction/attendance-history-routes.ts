@@ -51,6 +51,36 @@ export function registerSessionAttendanceReadRoutes(
 ): void {
   const service = createInstructionService(database);
   app.get(
+    '/api/v1/class-sessions/:occurrenceId/attendance-verification',
+    {
+      schema: {
+        operationId: 'getSessionAttendanceVerification',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({ occurrenceId: uuidSchema }),
+        response: {
+          200: recordSchemaOf({
+            requiresVerification: { type: 'boolean' },
+            runId: { ...uuidSchema, nullable: true },
+            closesAt: { type: 'string', format: 'date-time', nullable: true },
+            verificationOpen: { type: 'boolean' },
+          }),
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.attendanceVerificationContext(
+        bearerCredential(request.headers.authorization),
+        (request.params as { occurrenceId: string }).occurrenceId,
+      );
+    },
+  );
+  app.get(
     '/api/v1/operations/:operationId/sites/:siteId/session-attendance',
     {
       schema: {
