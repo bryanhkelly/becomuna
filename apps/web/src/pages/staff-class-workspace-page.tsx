@@ -714,7 +714,10 @@ export function StaffClassWorkspacePage() {
           </Button>
         }
       />
-      {canTeach && !submissions.loading && !submissions.error && submissions.data ? (
+      {canTeach &&
+      !submissions.loading &&
+      !submissions.error &&
+      submissions.data ? (
         <ReportingLinks reportKeys={['instructor-review']} classId={classId} />
       ) : null}
       <ContentTabs
