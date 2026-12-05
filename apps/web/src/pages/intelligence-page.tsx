@@ -14,7 +14,8 @@ import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession, type SessionData } from '../lib/session.js';
 
-type View = 'executive' | 'geography' | 'partnerships' | 'impact' | 'engagement';
+type View =
+  'executive' | 'geography' | 'partnerships' | 'impact' | 'engagement';
 type EvidenceRow = {
   id: string;
   label: string;
@@ -30,8 +31,16 @@ type LoadEvidence = (
 
 const views: { id: View; title: string; path: string }[] = [
   { id: 'executive', title: 'Executive overview', path: '/intelligence' },
-  { id: 'geography', title: 'Geographic intelligence', path: '/intelligence/geography' },
-  { id: 'partnerships', title: 'Partnerships and funding', path: '/intelligence/partnerships' },
+  {
+    id: 'geography',
+    title: 'Geographic intelligence',
+    path: '/intelligence/geography',
+  },
+  {
+    id: 'partnerships',
+    title: 'Partnerships and funding',
+    path: '/intelligence/partnerships',
+  },
   { id: 'impact', title: 'Community impact', path: '/intelligence/impact' },
   { id: 'engagement', title: 'Engagement', path: '/intelligence/engagement' },
 ];
@@ -42,10 +51,10 @@ function access(session: SessionData | undefined) {
   return {
     management: institutional && capabilities.includes('manage_organization'),
     finance: institutional && capabilities.includes('read_finance'),
-    programs: institutional && (
-      capabilities.includes('write_catalog') ||
-      capabilities.includes('write_enrollment')
-    ),
+    programs:
+      institutional &&
+      (capabilities.includes('write_catalog') ||
+        capabilities.includes('write_enrollment')),
     enrollment: institutional && capabilities.includes('write_enrollment'),
   };
 }
@@ -58,7 +67,9 @@ export function canUseIntelligence(session: SessionData | undefined): boolean {
 function allowedView(view: View, permissions: ReturnType<typeof access>) {
   switch (view) {
     case 'executive':
-      return permissions.management || permissions.finance || permissions.programs;
+      return (
+        permissions.management || permissions.finance || permissions.programs
+      );
     case 'geography':
     case 'engagement':
       return permissions.management;
@@ -101,7 +112,10 @@ function EvidencePanel({
         </Button>
       }
     >
-      <p>Source: {source}. Current authorized records, not a historical or certified aggregate.</p>
+      <p>
+        Source: {source}. Current authorized records, not a historical or
+        certified aggregate.
+      </p>
       <DirectoryTable
         label={title}
         caption="Operational evidence for the active workspace. Page counts are not totals."
@@ -111,21 +125,34 @@ function EvidencePanel({
           {
             id: 'record',
             title: 'Record',
-            render: (row) => row.href ? <Link to={row.href}>{row.label}</Link> : row.label,
+            render: (row) =>
+              row.href ? <Link to={row.href}>{row.label}</Link> : row.label,
           },
           { id: 'state', title: 'State', render: (row) => row.state },
           { id: 'detail', title: 'Details', render: (row) => row.detail },
         ]}
         loading={query.loading ? 'Reading authorized evidence.' : false}
-        {...(query.error ? {
-          error: query.error instanceof Error ? query.error.message : 'Evidence could not be loaded.',
-        } : {})}
+        {...(query.error
+          ? {
+              error:
+                query.error instanceof Error
+                  ? query.error.message
+                  : 'Evidence could not be loaded.',
+            }
+          : {})}
         onRetry={() => void query.refetch()}
-        empty={<EmptyState title="No records returned" description="This is not a verified zero for a reporting metric." />}
+        empty={
+          <EmptyState
+            title="No records returned"
+            description="This is not a verified zero for a reporting metric."
+          />
+        }
       />
       {page ? (
         <div className="action-row">
-          <span>Page {cursors.length} · {page.items.length} records shown</span>
+          <span>
+            Page {cursors.length} · {page.items.length} records shown
+          </span>
           <Button
             type="button"
             variant="outline"
@@ -140,7 +167,10 @@ function EvidencePanel({
             disabled={!page.nextCursor || cursors.includes(page.nextCursor)}
             onClick={() => {
               if (page.nextCursor && !cursors.includes(page.nextCursor)) {
-                setCursors((current) => [...current, page.nextCursor ?? undefined]);
+                setCursors((current) => [
+                  ...current,
+                  page.nextCursor ?? undefined,
+                ]);
               }
             }}
           >
@@ -156,7 +186,8 @@ function Unavailable({ children }: { children: string }) {
   return (
     <WorkspaceNotice tone="attention">
       {children} Governed reporting results are unavailable until the canonical
-      reporting API and disclosure controls are accepted. No estimate or zero is substituted.
+      reporting API and disclosure controls are accepted. No estimate or zero is
+      substituted.
     </WorkspaceNotice>
   );
 }
@@ -194,25 +225,43 @@ export function IntelligencePage({ view }: { view: View }) {
         subtitle={session?.workspace.organizationName ?? 'Authorized workspace'}
       />
       <nav className="institutional-navigation" aria-label="Intelligence views">
-        {views.filter((item) => allowedView(item.id, permissions)).map((item) => (
-          <NavLink key={item.id} to={item.path} end>{item.title}</NavLink>
-        ))}
+        {views
+          .filter((item) => allowedView(item.id, permissions))
+          .map((item) => (
+            <NavLink key={item.id} to={item.path} end>
+              {item.title}
+            </NavLink>
+          ))}
       </nav>
       <WorkspaceNotice tone="info">
-        Operational evidence only. Results use your active organization, operation,
-        site and account context through the canonical SDK. Source reads are live,
-        paginated and independently authorized; they are not a consistent reporting snapshot.
+        Operational evidence only. Results use your active organization,
+        operation, site and account context through the canonical SDK. Source
+        reads are live, paginated and independently authorized; they are not a
+        consistent reporting snapshot.
       </WorkspaceNotice>
       {executive ? (
-        <Unavailable>Executive outcomes, national reach, comparisons and targets:</Unavailable>
+        <Unavailable>
+          Executive outcomes, national reach, comparisons and targets:
+        </Unavailable>
       ) : view === 'geography' ? (
-        <Unavailable>Regional coverage, geographic boundaries and cross-site opportunity metrics:</Unavailable>
+        <Unavailable>
+          Regional coverage, geographic boundaries and cross-site opportunity
+          metrics:
+        </Unavailable>
       ) : view === 'partnerships' ? (
-        <Unavailable>Grant commitments, reconciled receipts and cross-owner funding outcomes:</Unavailable>
+        <Unavailable>
+          Grant commitments, reconciled receipts and cross-owner funding
+          outcomes:
+        </Unavailable>
       ) : view === 'impact' ? (
-        <Unavailable>Unique learners, verified learning time, attendance rates and completion outcomes:</Unavailable>
+        <Unavailable>
+          Unique learners, verified learning time, attendance rates and
+          completion outcomes:
+        </Unavailable>
       ) : (
-        <Unavailable>Delivery rates, recipient reach and survey outcomes:</Unavailable>
+        <Unavailable>
+          Delivery rates, recipient reach and survey outcomes:
+        </Unavailable>
       )}
       <div className="record-stack" key={`${scopeKey}:${view}`}>
         {permissions.management && (executive || view === 'geography') ? (
@@ -223,14 +272,26 @@ export function IntelligencePage({ view }: { view: View }) {
               description="Current operation inventory, not operations created during a reporting period."
               destination={organization}
               load={async (signal, cursor) => {
-                const result = unwrap(await client.GET('/api/v1/organizations/{organizationId}/operations', {
-                  headers, signal,
-                  params: { path: { organizationId }, query: pagination(cursor) },
-                }));
+                const result = unwrap(
+                  await client.GET(
+                    '/api/v1/organizations/{organizationId}/operations',
+                    {
+                      headers,
+                      signal,
+                      params: {
+                        path: { organizationId },
+                        query: pagination(cursor),
+                      },
+                    },
+                  ),
+                );
                 return {
                   nextCursor: result.nextCursor,
                   items: result.items.map((row) => ({
-                    id: row.id, label: row.name, state: row.status, detail: row.kind,
+                    id: row.id,
+                    label: row.name,
+                    state: row.status,
+                    detail: row.kind,
                   })),
                 };
               }}
@@ -241,14 +302,25 @@ export function IntelligencePage({ view }: { view: View }) {
               description="Site inventory and local timezones; timezone is not a geographic assignment."
               destination={organization}
               load={async (signal, cursor) => {
-                const result = unwrap(await client.GET('/api/v1/organizations/{organizationId}/sites', {
-                  headers, signal,
-                  params: { path: { organizationId }, query: pagination(cursor) },
-                }));
+                const result = unwrap(
+                  await client.GET(
+                    '/api/v1/organizations/{organizationId}/sites',
+                    {
+                      headers,
+                      signal,
+                      params: {
+                        path: { organizationId },
+                        query: pagination(cursor),
+                      },
+                    },
+                  ),
+                );
                 return {
                   nextCursor: result.nextCursor,
                   items: result.items.map((row) => ({
-                    id: row.id, label: row.name, state: row.status,
+                    id: row.id,
+                    label: row.name,
+                    state: row.status,
                     detail: `${row.kind} · ${row.timezone}`,
                   })),
                 };
@@ -263,14 +335,25 @@ export function IntelligencePage({ view }: { view: View }) {
             description="Relationship lifecycle records. Membership does not grant reporting access."
             destination={`${organization}/relationships`}
             load={async (signal, cursor) => {
-              const result = unwrap(await client.GET('/api/v1/organizations/{organizationId}/affiliations', {
-                headers, signal,
-                params: { path: { organizationId }, query: pagination(cursor) },
-              }));
+              const result = unwrap(
+                await client.GET(
+                  '/api/v1/organizations/{organizationId}/affiliations',
+                  {
+                    headers,
+                    signal,
+                    params: {
+                      path: { organizationId },
+                      query: pagination(cursor),
+                    },
+                  },
+                ),
+              );
               return {
                 nextCursor: result.nextCursor,
                 items: result.items.map((row) => ({
-                  id: row.id, label: row.typeCode, state: row.state,
+                  id: row.id,
+                  label: row.typeCode,
+                  state: row.state,
                   detail: `${row.sourceKind} → ${row.targetKind} · ${row.validFrom ?? 'Not effective'} to ${row.validTo ?? 'open'}`,
                 })),
               };
@@ -284,14 +367,25 @@ export function IntelligencePage({ view }: { view: View }) {
             description="Invoice balances as returned by the billing API, not funding commitments or cash receipts."
             destination={`${organization}/billing`}
             load={async (signal, cursor) => {
-              const result = unwrap(await client.GET('/api/v1/organizations/{organizationId}/invoices', {
-                headers, signal,
-                params: { path: { organizationId }, query: pagination(cursor) },
-              }));
+              const result = unwrap(
+                await client.GET(
+                  '/api/v1/organizations/{organizationId}/invoices',
+                  {
+                    headers,
+                    signal,
+                    params: {
+                      path: { organizationId },
+                      query: pagination(cursor),
+                    },
+                  },
+                ),
+              );
               return {
                 nextCursor: result.nextCursor,
                 items: result.items.map((row) => ({
-                  id: row.id, label: row.id, state: row.state,
+                  id: row.id,
+                  label: row.id,
+                  state: row.state,
                   detail: `${row.currency} ${row.outstanding} outstanding of ${row.total}`,
                   href: `${organization}/billing/${row.id}`,
                 })),
@@ -306,13 +400,20 @@ export function IntelligencePage({ view }: { view: View }) {
             description="Visible program catalog records, not program participation or outcomes."
             destination="/catalog"
             load={async (signal, cursor) => {
-              const result = unwrap(await client.GET('/api/v1/programs', {
-                headers, signal, params: { query: pagination(cursor) },
-              }));
+              const result = unwrap(
+                await client.GET('/api/v1/programs', {
+                  headers,
+                  signal,
+                  params: { query: pagination(cursor) },
+                }),
+              );
               return {
                 nextCursor: result.nextCursor,
                 items: result.items.map((row) => ({
-                  id: row.id, label: row.title, state: row.status, detail: 'Catalog record',
+                  id: row.id,
+                  label: row.title,
+                  state: row.status,
+                  detail: 'Catalog record',
                 })),
               };
             }}
@@ -325,14 +426,21 @@ export function IntelligencePage({ view }: { view: View }) {
             description="Credit and noncredit placement records, not unique learners or verified completions."
             destination="/enrollments"
             load={async (signal, cursor) => {
-              const result = unwrap(await client.GET('/api/v1/enrollments', {
-                headers, signal, params: { query: pagination(cursor) },
-              }));
+              const result = unwrap(
+                await client.GET('/api/v1/enrollments', {
+                  headers,
+                  signal,
+                  params: { query: pagination(cursor) },
+                }),
+              );
               return {
                 nextCursor: result.nextCursor,
                 items: result.items.map((row) => ({
-                  id: row.classEnrollmentId, label: row.classEnrollmentId,
-                  state: row.state, detail: row.creditMode, href: `/classes/${row.classId}`,
+                  id: row.classEnrollmentId,
+                  label: row.classEnrollmentId,
+                  state: row.state,
+                  detail: row.creditMode,
+                  href: `/classes/${row.classId}`,
                 })),
               };
             }}
@@ -345,14 +453,25 @@ export function IntelligencePage({ view }: { view: View }) {
             description="Campaign lifecycle records, not message delivery or recipient reach."
             destination={`${organization}/campaigns`}
             load={async (signal, cursor) => {
-              const result = unwrap(await client.GET('/api/v1/organizations/{organizationId}/campaigns', {
-                headers, signal,
-                params: { path: { organizationId }, query: pagination(cursor) },
-              }));
+              const result = unwrap(
+                await client.GET(
+                  '/api/v1/organizations/{organizationId}/campaigns',
+                  {
+                    headers,
+                    signal,
+                    params: {
+                      path: { organizationId },
+                      query: pagination(cursor),
+                    },
+                  },
+                ),
+              );
               return {
                 nextCursor: result.nextCursor,
                 items: result.items.map((row) => ({
-                  id: row.id, label: row.title, state: row.state,
+                  id: row.id,
+                  label: row.title,
+                  state: row.state,
                   detail: row.scheduledAt ?? 'Not scheduled',
                   href: `${organization}/campaigns/${row.id}`,
                 })),
