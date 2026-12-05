@@ -22,6 +22,7 @@ import { useAuthentication, useSession } from './lib/session.js';
 import { AttendancePage } from './pages/attendance-page.js';
 import { AssessmentScoringPage } from './pages/assessment-scoring-page.js';
 import { AuthCallbackPage } from './pages/auth-callback-page.js';
+import { CalendarPage, calendarSources } from './pages/calendar-page.js';
 import { CatalogPage } from './pages/catalog.js';
 import { ClassDetailPage } from './pages/class-detail.js';
 import { ClassWorkspacePage } from './pages/class-workspace-page.js';
@@ -311,6 +312,8 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         capability,
       ),
   );
+  const canUseCalendar = Boolean(session.workspace.organizationId) &&
+    calendarSources(session.workspace.capabilities, session.workspace.roles).length > 0;
   const groups = useMemo<ProductNavigationGroup[]>(
     () => [
       {
@@ -331,6 +334,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             href: '/notifications',
             current: location.pathname === '/notifications',
           },
+          ...(canUseCalendar
+            ? [
+                {
+                  id: 'calendar',
+                  label: 'Calendar',
+                  icon: <ProductIcon name="calendar" />,
+                  href: '/calendar',
+                  current: location.pathname === '/calendar',
+                },
+              ]
+            : []),
           ...(canLearn
             ? [
                 {
@@ -511,6 +525,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       canLearn,
       canManageOrganizations,
       canUseConferences,
+      canUseCalendar,
       canUseFamily,
       canUseRegistrarRecords,
       canUseStudentServices,
@@ -609,6 +624,7 @@ export function App() {
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
         <Route path="/learning" element={<MyLearningPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
         <Route
