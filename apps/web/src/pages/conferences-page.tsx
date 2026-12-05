@@ -6,6 +6,7 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
   type DirectoryColumn,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { OperationForm, formText } from '../components/operation-form.js';
@@ -74,9 +75,9 @@ function ConferenceSlotsResult({ result }: { result: unknown }) {
               ? new Date(slot.endsAt).toLocaleString()
               : 'No end time'}
           </span>
-          <span className="status-label">
+          <StatusBadge>
             {slot.remaining} of {slot.capacity} remaining
-          </span>
+          </StatusBadge>
           <code>{slot.id}</code>
         </li>
       ))}
@@ -104,7 +105,7 @@ function ConferenceNotesResult({ result }: { result: unknown }) {
     <ul className="workspace-list">
       {value.items.map((note) => (
         <li key={note.id}>
-          <span className="status-label">{note.visibility}</span>
+          <StatusBadge>{note.visibility}</StatusBadge>
           <strong>{note.authorId}</strong>
           {note.createdAt ? (
             <small>{new Date(note.createdAt).toLocaleString()}</small>

@@ -6,6 +6,7 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -89,7 +90,7 @@ export function DashboardPage() {
                   <ul className="workspace-list">
                     {learningClasses.map((item) => (
                       <li key={item.id}>
-                        <span className="status-label">{item.state}</span>
+                        <StatusBadge>{item.state}</StatusBadge>
                         <Link to={`/learning/classes/${item.details.classId}`}>
                           <strong>{item.title}</strong>
                         </Link>
@@ -111,7 +112,7 @@ export function DashboardPage() {
                 <ul className="workspace-list">
                   {sections.map((item) => (
                     <li key={`${item.kind}-${item.id}`}>
-                      <span className="status-label">{item.state}</span>
+                      <StatusBadge>{item.state}</StatusBadge>
                       <strong>{item.title}</strong>
                       <small>{item.kind.replaceAll('_', ' ')}</small>
                     </li>

@@ -14,7 +14,7 @@
   },
   "packageManager": "npm@11.19.1",
   "scripts": {
-    "build": "npm run build -w @becomuna/api && npm run contracts:check && npm run sdk:check && npm run build -w @becomuna/sdk && npm run build -w @becomuna/web",
+    "build": "npm run build:web",
     "typecheck": "npm run typecheck -w @becomuna/api && npm run typecheck -w @becomuna/sdk && npm run typecheck -w @becomuna/web",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --check .",
@@ -38,8 +38,19 @@
     "foundation:accept": "node --test scripts/operation-access.test.mjs && node scripts/check-foundation-registry.mjs --acceptance",
     "test:integration": "npm run test:integration -w @becomuna/api",
     "smoke": "node scripts/smoke.mjs",
-    "check": "npm run lint && npm run format && npm run typecheck && npm run architecture:check && npm run brentwood:check && npm run foundation:check && npm run db:verify && npm run build && npm test && npm run smoke",
-    "brentwood:check": "node scripts/check-brentwood.mjs"
+    "test:browser": "node scripts/web-browser-regression.mjs",
+    "check": "npm run lint && npm run format && npm run build -w @becomuna/sdk && npm run typecheck && npm run architecture:check && npm run brentwood:check && npm run foundation:check && npm run db:verify && npm run build && npm test && npm run smoke",
+    "brentwood:check": "node scripts/check-brentwood.mjs",
+    "init": "node scripts/release.mjs doctor --full",
+    "doctor": "node scripts/release.mjs doctor",
+    "build:api": "npm run build -w @becomuna/api",
+    "build:web": "npm run build -w @becomuna/web",
+    "build:web:prepare": "npm run build:api && npm run contracts:check && npm run sdk:check && npm run brentwood:check && npm run build -w @becomuna/sdk",
+    "release:verify": "npm run check && node --test scripts/release.test.mjs && npm run release:artifact:check",
+    "release:artifact:check": "node scripts/release.mjs verify",
+    "deploy:verify": "node scripts/release.mjs live",
+    "release:bundle": "node scripts/bundle-budget.mjs",
+    "security:audit": "npm audit --omit=dev --audit-level=high"
   },
   "devDependencies": {
     "@eslint/js": "9.39.3",

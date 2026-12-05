@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "prebuild": "npm --prefix ../.. run build:web:prepare",
+    "postbuild": "node ../../scripts/release.mjs manifest"
   },
   "dependencies": {
     "@becomuna/brentwood": "file:vendor/becomuna-brentwood-1.0.0-alpha.1.tgz",

@@ -8942,6 +8942,36 @@
             "active",
             "closed"
           ]
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "nullable": false,
+          "default": "20"
+        },
+        {
+          "name": "guardian_consent_scope_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "consent_scopes.id"
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false,
+          "default": "''"
+        },
+        {
+          "name": "group_kind",
+          "type": "text",
+          "nullable": false,
+          "default": "'study_circle'"
+        },
+        {
+          "name": "settings_revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
         }
       ],
       "constraints": [],
@@ -8956,6 +8986,21 @@
           "name": "study_groups_state_allowed",
           "kind": "check",
           "expression": "state IN ('active', 'closed')"
+        },
+        {
+          "name": "study_groups_capacity_check",
+          "kind": "check",
+          "expression": "capacity BETWEEN 1 AND 200"
+        },
+        {
+          "name": "study_groups_group_kind_check",
+          "kind": "check",
+          "expression": "group_kind IN ('study_circle','exam_preparation','tutoring','project_team','peer_learning')"
+        },
+        {
+          "name": "study_groups_settings_revision_check",
+          "kind": "check",
+          "expression": "settings_revision>=1"
         }
       ],
       "unique": [
@@ -8997,6 +9042,12 @@
           "name": "class_id",
           "type": "uuid",
           "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'active'"
         }
       ],
       "unique": [
@@ -9043,6 +9094,11 @@
             "id",
             "class_id"
           ]
+        },
+        {
+          "name": "study_group_members_state_check",
+          "kind": "check",
+          "expression": "state IN ('invited','active','left','revoked','declined')"
         }
       ]
     },
@@ -9078,6 +9134,22 @@
           "name": "body",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "hidden_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "hidden_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "hidden_reason",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -9087,7 +9159,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "study_group_post_moderation_complete",
+          "kind": "check",
+          "expression": "(hidden_at IS NULL AND hidden_by IS NULL AND hidden_reason IS NULL) OR (hidden_at IS NOT NULL AND hidden_by IS NOT NULL AND hidden_reason IS NOT NULL)"
+        }
+      ]
     },
     "academic_years": {
       "domain": "04 SIS and operations",
@@ -26794,6 +26873,12 @@
           "name": "group_id",
           "type": "uuid",
           "nullable": false
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "1"
         }
       ],
       "constraints": [
@@ -26844,6 +26929,11 @@
             "id",
             "group_id"
           ]
+        },
+        {
+          "name": "study_group_attendance_revision_check",
+          "kind": "check",
+          "expression": "revision>=1"
         }
       ]
     },
@@ -35333,6 +35423,161 @@
       "verbs": "Write and read through restricted professional profile commands only.",
       "history": "Immutable presentation and release evidence; publish a new version or append a new consent decision.",
       "security": "RLS enabled, no direct application or runtime privileges; public content only through current consent-filtered projection."
+    },
+    "study_group_creation_requests": {
+      "domain": "03 LMS and participation",
+      "meaning": "Learner study group proposal and staff decision",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        },
+        {
+          "name": "requester_enrollment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "group_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "group_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "decision_reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "constraints": [
+        "One pending proposal per class enrollment; staff approval atomically creates the group and invitation."
+      ],
+      "index_candidates": [
+        "class_id"
+      ],
+      "verbs": "Request, approve, reject, withdraw, read scoped proposals.",
+      "history": "Retain decisions and exact replay receipts.",
+      "security": "Restricted commands and scoped projections only; no direct app table grants.",
+      "unique": [
+        [
+          "group_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "study_group_creation_requests_title_check",
+          "kind": "check",
+          "expression": "char_length(btrim(title)) BETWEEN 1 AND 160"
+        },
+        {
+          "name": "study_group_creation_requests_description_check",
+          "kind": "check",
+          "expression": "char_length(description)<=4000"
+        },
+        {
+          "name": "study_group_creation_requests_group_kind_check",
+          "kind": "check",
+          "expression": "group_kind IN ('study_circle','exam_preparation','tutoring','project_team','peer_learning')"
+        },
+        {
+          "name": "study_group_creation_requests_capacity_check",
+          "kind": "check",
+          "expression": "capacity BETWEEN 1 AND 200"
+        },
+        {
+          "name": "study_group_creation_requests_state_check",
+          "kind": "check",
+          "expression": "state IN ('requested','approved','rejected','withdrawn')"
+        },
+        {
+          "name": "study_group_request_enrollment_class",
+          "kind": "foreign_key",
+          "columns": [
+            "requester_enrollment_id",
+            "class_id"
+          ],
+          "target_table": "class_enrollments",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        },
+        {
+          "name": "study_group_request_group_class",
+          "kind": "foreign_key",
+          "columns": [
+            "group_id",
+            "class_id"
+          ],
+          "target_table": "study_groups",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        },
+        {
+          "name": "study_group_request_decision",
+          "kind": "check",
+          "expression": "(state='requested' AND group_id IS NULL AND decided_by IS NULL AND decided_at IS NULL AND decision_reason IS NULL) OR (state='approved' AND group_id IS NOT NULL AND decided_by IS NOT NULL AND decided_at IS NOT NULL AND decision_reason IS NOT NULL) OR (state IN ('rejected','withdrawn') AND group_id IS NULL AND decided_by IS NOT NULL AND decided_at IS NOT NULL AND decision_reason IS NOT NULL)"
+        },
+        {
+          "name": "study_group_request_one_pending",
+          "kind": "partial_unique",
+          "columns": [
+            "requester_enrollment_id"
+          ],
+          "predicate": "state='requested'"
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
@@ -35768,6 +36013,7 @@
     "virtual_meetings": "module",
     "event_virtual_meetings": "module",
     "professional_profile_versions": "core",
-    "professional_profile_publication_releases": "module"
+    "professional_profile_publication_releases": "module",
+    "study_group_creation_requests": "module"
   }
 }

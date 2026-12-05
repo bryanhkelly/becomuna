@@ -1,0 +1,255 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdirSync } from 'node:fs';
+import process from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath, URL } from 'node:url';
+import { chromium } from 'playwright';
+import { openSyntheticNativeSession } from './synthetic-native-session.mjs';
+import {
+  syntheticNativeEmail,
+  syntheticNativePersonas,
+} from './synthetic-native-personas.mjs';
+
+// Reuse the migrated, seeded CI database and the shared native-auth fixtures.
+// Never run against a deployment or a shared database.
+assert.equal(process.env.BECOMUNA_DISPOSABLE, '1');
+const owner = new URL(process.env.MIGRATION_DATABASE_URL || '');
+assert.ok(['localhost', '127.0.0.1'].includes(owner.hostname));
+assert.equal(owner.pathname, '/becomuna_test_migration');
+assert.equal(owner.username, 'postgres');
+assert.equal(owner.port || '5432', '5432');
+
+const apiUrl = 'http://127.0.0.1:3418';
+const webUrl = 'http://127.0.0.1:4173';
+const evidence = '/tmp/becomuna-brentwood-browser';
+const runtimePassword = randomBytes(24).toString('hex');
+const accessCode = randomBytes(24).toString('hex');
+const runtime = new URL(owner);
+runtime.username = 'becomuna_api_runtime';
+runtime.password = runtimePassword;
+const fixtureEnv = {
+  ...process.env,
+  BECOMUNA_ALLOW_SYNTHETIC_BOOTSTRAP: '1',
+  BECOMUNA_BOOTSTRAP_DB_HOST: owner.hostname,
+  BECOMUNA_BOOTSTRAP_DB_NAME: 'becomuna_test_migration',
+  BECOMUNA_BOOTSTRAP_DB_OWNER: 'postgres',
+  BECOMUNA_SYNTHETIC_BOOTSTRAP_SECRET: randomBytes(32).toString('hex'),
+  BECOMUNA_SYNTHETIC_ACCESS_CODE: accessCode,
+  BECOMUNA_SYNTHETIC_API_URL: apiUrl,
+};
+
+execFileSync(
+  'psql',
+  [
+    '-d',
+    owner.toString(),
+    '-v',
+    'ON_ERROR_STOP=1',
+    '-X',
+    '-c',
+    `ALTER ROLE becomuna_api_runtime LOGIN PASSWORD '${runtimePassword}'`,
+  ],
+  { stdio: 'inherit' },
+);
+mkdirSync(evidence, { recursive: true });
+
+const children = [];
+function start(args, env, cwd) {
+  const child = spawn(process.execPath, args, {
+    env,
+    cwd,
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  children.push(child);
+  return child;
+}
+
+async function ready(url, child) {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
+    assert.equal(child.exitCode, null, 'Server exited before readiness.');
+    try {
+      if ((await globalThis.fetch(url)).ok) return;
+    } catch {
+      // The real server is still starting.
+    }
+    await delay(100);
+  }
+  throw new Error('Server did not become ready: ' + url);
+}
+
+function fixture(script) {
+  execFileSync(process.execPath, [script], {
+    env: fixtureEnv,
+    stdio: 'inherit',
+  });
+}
+
+async function inspect(page, label, width) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.locator('main').first().waitFor({ state: 'visible' });
+  const layout = await page.evaluate(() => ({
+    mainCount: globalThis.document.querySelectorAll('main').length,
+    headingCount: globalThis.document.querySelectorAll('main h1').length,
+    width: globalThis.document.documentElement.clientWidth,
+    scrollWidth: globalThis.document.documentElement.scrollWidth,
+  }));
+  assert.equal(layout.mainCount, 1, label + ': main landmark');
+  assert.equal(layout.headingCount, 1, label + ': page heading');
+  assert.ok(
+    layout.scrollWidth <= layout.width + 1,
+    label + ': horizontal overflow at ' + width,
+  );
+}
+
+async function assertWorkspace(page) {
+  await page.locator('[data-product-shell]').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor();
+}
+
+let browser;
+try {
+  fixture('scripts/bootstrap-synthetic-administrator.mjs');
+  const api = start(
+    ['apps/api/dist/index.js'],
+    {
+      ...process.env,
+      NODE_ENV: 'test',
+      HOST: '127.0.0.1',
+      PORT: '3418',
+      LOG_LEVEL: 'fatal',
+      DATABASE_URL: runtime.toString(),
+      DATABASE_NAME: 'becomuna_test_migration',
+      RUNTIME_ROLE: 'becomuna_api_runtime',
+      APP_ROLE: 'becomuna_app',
+      CORS_ORIGINS: webUrl,
+    },
+    process.cwd(),
+  );
+  await ready(apiUrl + '/api/v1/health/ready', api);
+  fixture('scripts/accept-synthetic-administrator.mjs');
+  const vite = fileURLToPath(
+    new URL('../node_modules/vite/bin/vite.js', import.meta.url),
+  );
+  const web = start(
+    [vite, '--host', '127.0.0.1', '--port', '4173', '--strictPort'],
+    { ...process.env, VITE_API_BASE_URL: apiUrl },
+    'apps/web',
+  );
+  await ready(webUrl, web);
+  browser = await chromium.launch({ headless: true });
+
+  const auth = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+  try {
+    const page = await auth.newPage();
+    await page.goto(webUrl);
+    await page
+      .getByRole('heading', { name: 'Sign in to your workspace' })
+      .waitFor();
+    for (const width of [320, 390, 768, 1280, 1440]) {
+      await inspect(page, 'Native sign-in', width);
+    }
+    await page
+      .getByRole('button', { name: 'Accept invitation', exact: true })
+      .click();
+    await page.getByLabel('Invitation code').waitFor();
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    const learner = syntheticNativePersonas[0];
+    await page.getByLabel('Email').fill(syntheticNativeEmail(learner.personId));
+    await page.getByLabel('Private access code').fill(accessCode);
+    await page.locator('form').getByRole('button', { name: 'Sign in' }).click();
+    await assertWorkspace(page);
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page
+      .getByRole('heading', { name: 'Sign in to your workspace' })
+      .waitFor();
+  } finally {
+    await auth.close();
+  }
+
+  const visited = new Set();
+  for (const persona of syntheticNativePersonas) {
+    const opened = await openSyntheticNativeSession({
+      personaKey: persona.key,
+      baseUrl: apiUrl,
+      accessCode,
+    });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    try {
+      const page = await context.newPage();
+      const pageErrors = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      await page.goto(webUrl);
+      await page.evaluate(
+        ({ credential, configuration }) => {
+          globalThis.sessionStorage.setItem('becomuna.app.token', credential);
+          globalThis.localStorage.setItem(
+            'becomuna.app.context',
+            JSON.stringify(configuration),
+          );
+        },
+        {
+          credential: opened.credentials.accessToken(),
+          configuration: {
+            baseUrl: apiUrl,
+            organizationId: opened.session.workspace.organizationId || '',
+            operationId: opened.session.workspace.operationId || '',
+            siteId: opened.session.workspace.siteId || '',
+          },
+        },
+      );
+      await page.reload();
+      await assertWorkspace(page);
+      for (const width of [390, 1440]) {
+        await inspect(page, persona.key + ' home', width);
+        await page.screenshot({
+          path: evidence + '/' + persona.key + '-' + width + '.png',
+          fullPage: true,
+        });
+      }
+      const destinations = await page
+        .locator('nav[aria-label="Primary navigation"] a[href]')
+        .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+      for (const destination of new Set(destinations)) {
+        if (
+          !destination ||
+          !destination.startsWith('/') ||
+          destination.startsWith('//') ||
+          destination === '/' ||
+          visited.has(destination)
+        ) {
+          continue;
+        }
+        await page.goto(new URL(destination, webUrl).toString());
+        await assertWorkspace(page);
+        for (const width of [390, 1440]) {
+          await inspect(page, persona.key + ' ' + destination, width);
+        }
+        visited.add(destination);
+      }
+      assert.deepEqual(pageErrors, [], persona.key + ': browser errors');
+    } finally {
+      await context.close();
+      await opened.logout();
+    }
+  }
+  assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
+  process.stdout.write(
+    `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} authorized navigation destinations.\n`,
+  );
+} finally {
+  await browser?.close();
+  for (const child of children.reverse()) {
+    if (child.exitCode === null && child.signalCode === null) {
+      const stopped = once(child, 'exit');
+      child.kill('SIGTERM');
+      await stopped;
+    }
+  }
+}

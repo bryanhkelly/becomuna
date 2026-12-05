@@ -6,6 +6,7 @@ import {
   QueryState,
   WorkspaceNotice,
   WorkspacePanel,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -77,7 +78,7 @@ function SupervisionAssignmentItem({
 
   return (
     <li>
-      <span className="status-label">{role}</span>
+      <StatusBadge>{role}</StatusBadge>
       <strong>{spaceName}</strong>
       <span>{dateTime(startsAt)}</span>
       <small>Through {dateTime(endsAt)}</small>
@@ -215,7 +216,7 @@ export function TeachingDashboardPage({
               <ul className="workspace-list">
                 {teaching.data?.items.map((item) => (
                   <li key={item.id}>
-                    <span className="status-label">{item.state}</span>
+                    <StatusBadge>{item.state}</StatusBadge>
                     <Link
                       to={`/teaching/classes/${item.id}${view === 'grades' ? '?view=grades' : ''}`}
                     >
@@ -276,7 +277,7 @@ export function TeachingDashboardPage({
               <ul className="workspace-list">
                 {facilitated.data?.items.map((item) => (
                   <li key={item.id}>
-                    <span className="status-label">{item.state}</span>
+                    <StatusBadge>{item.state}</StatusBadge>
                     <Link to={`/sessions/${item.id}`}>
                       <strong>{item.title}</strong>
                     </Link>

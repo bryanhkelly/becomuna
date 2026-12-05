@@ -437,7 +437,7 @@ void test(
         ).response.status,
         200,
       );
-      const token = 'ws03-shared-pairing-token';
+      const token = 'ABCD2345EFGH6789';
       assert.equal(
         (
           await client.POST('/api/v1/class-runs/{runId}/pairing', {

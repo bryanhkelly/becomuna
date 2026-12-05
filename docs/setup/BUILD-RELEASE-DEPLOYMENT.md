@@ -1,0 +1,58 @@
+# Build, release and deployment standard
+
+Clone the repository and check out the intended commit. Use the exact Node,
+npm and Python versions in package.json and .python-version. Run
+`npm run init`, then `npm ci` at the repository root. For web-only
+environments use `npm run doctor`. Keep credentials outside Git.
+
+## Build and verify
+
+- `npm run build` and `npm run build:web` use the same dependency-aware build.
+- `npm run build:api` builds only the API.
+- The web prebuild checks canonical contracts, SDK and Brentwood.
+- `npm run release:verify` runs local quality gates and artifact checks.
+- CI also exercises database and authenticated integration acceptance against
+  disposable PostgreSQL 18, never production.
+- The release manifest records source revision, cleanliness and SHA-256
+  digests of the lockfile, contract and emitted assets. CI uploads the
+  verified artifact under its revision.
+
+## Provider settings
+
+| Setting           | Netlify             | Cloudflare                           |
+| ----------------- | ------------------- | ------------------------------------ |
+| Base directory    | Repository root     | Repository root                      |
+| Package directory | apps/web            | Not applicable                       |
+| Build             | npm run build:web   | npm run build:web                    |
+| Publish/deploy    | apps/web/dist       | cd apps/web && npx wrangler deploy   |
+| Production branch | main                | main                                 |
+
+Confirm the Netlify package directory and Cloudflare dashboard settings.
+The Worker name must match the existing project. Set VITE_API_BASE_URL to
+the intended HTTPS API endpoint; never put secrets in VITE_ variables.
+Preview and staging must use isolated APIs and databases. Build jobs must
+not have production database migration credentials.
+
+## Deployment acceptance and recovery
+
+Run `npm run deploy:verify -- https://WEB_HOST COMMIT_SHA https://API_HOST`
+after publishing. This checks the live revision, SPA fallback, JS/CSS hashes
+and API readiness. It does not replace authenticated browser acceptance.
+Restore a previously verified compatible artifact if acceptance fails;
+never automatically reverse database migrations.
+
+CI artifact upload does not configure provider credentials or disable
+provider-triggered builds. Before enabling artifact promotion, configure
+protected environments, pinned deployment tooling, production approval,
+deployment serialization and rollback permissions. Verify environment-specific
+configuration before sharing an artifact across providers.
+
+## Performance and dependency security
+
+Run `npm run release:bundle` after the web build to measure the gzip size of
+initial JavaScript and every emitted JavaScript/CSS chunk. The initial
+measurement follows static dependencies and excludes lazy route imports.
+CI records the report. The proposed budgets (250 KB initial JavaScript,
+150 KB per route chunk) are observational until an accepted baseline exists.
+Run `npm run security:audit` to check production dependencies at high severity.
+Registry access is required; investigate findings before promoting releases.

@@ -89,7 +89,7 @@ export function ClassesPage() {
                   id: 'title',
                   title: 'Class',
                   render: (row) => (
-                    <Link className="text-link" to={`/classes/${row.id}`}>
+                    <Link to={`/classes/${row.id}`}>
                       <strong>{row.title}</strong>
                     </Link>
                   ),
@@ -124,12 +124,7 @@ export function ClassesPage() {
                   id: 'deployment',
                   title: 'Deployment',
                   render: (row) => (
-                    <Link
-                      className="text-link"
-                      to={`/deployments/${row.deploymentId}`}
-                    >
-                      Open
-                    </Link>
+                    <Link to={`/deployments/${row.deploymentId}`}>Open</Link>
                   ),
                 },
               ]}

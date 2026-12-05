@@ -3,6 +3,7 @@ import {
   PageHeader,
   WorkspaceNotice,
   WorkspacePanel,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -44,7 +45,7 @@ function RestrictedRecordsResult({ result }: { result: unknown }) {
     return <p>No restricted records were authorized for this subject.</p>;
   }
   return (
-    <div className="restricted-record-results">
+    <div className="record-stack">
       <p>
         <strong>{value.records.length}</strong> authorized record
         {value.records.length === 1 ? '' : 's'} for{' '}
@@ -53,7 +54,7 @@ function RestrictedRecordsResult({ result }: { result: unknown }) {
       <ul className="workspace-list">
         {value.records.map((record) => (
           <li key={record.recordId}>
-            <span className="status-label">{record.recordType}</span>
+            <StatusBadge>{record.recordType}</StatusBadge>
             <strong>{record.state}</strong>
             {record.recordType === 'safeguarding_case' ? (
               <Link

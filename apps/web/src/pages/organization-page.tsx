@@ -10,6 +10,7 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
   type DirectoryColumn,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -145,9 +146,7 @@ export function OrganizationPage() {
                 subtitle={
                   record.data.legalName || 'Authorized organization record'
                 }
-                status={
-                  <span className="status-label">{record.data.status}</span>
-                }
+                status={<StatusBadge>{record.data.status}</StatusBadge>}
                 focusOnMount
                 breadcrumbs={
                   <nav aria-label="Breadcrumb">

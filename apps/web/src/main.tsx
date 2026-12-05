@@ -1,7 +1,8 @@
 import '@becomuna/brentwood/styles.css';
 import './app.css';
 import './styles.css';
-import { StrictMode } from 'react';
+import { StrictMode, Suspense } from 'react';
+import { Typography } from '@becomuna/brentwood';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './app.js';
@@ -16,7 +17,15 @@ createRoot(root).render(
     <BrowserRouter>
       <ApiContextProvider>
         <SessionProvider>
-          <App />
+          <Suspense
+            fallback={
+              <Typography as="p" variant="caption" tone="muted">
+                Loading workspace…
+              </Typography>
+            }
+          >
+            <App />
+          </Suspense>
         </SessionProvider>
       </ApiContextProvider>
     </BrowserRouter>

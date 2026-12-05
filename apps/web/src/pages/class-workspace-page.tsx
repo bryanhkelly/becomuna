@@ -10,6 +10,10 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
   StatusBadge,
+  FileSelectionField,
+  Input,
+  Textarea,
+  Field,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useEffect, useMemo, useState } from 'react';
@@ -291,13 +295,12 @@ function LessonNotes({
         onRetry={() => void notes.refetch()}
       >
         <div className="form-stack">
-          <label>
-            Note
-            <textarea
+          <Field label="Note">
+            <Textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
-          </label>
+          </Field>
           <div>
             <Button type="button" onClick={() => void save()} loading={pending}>
               Save private note
@@ -711,21 +714,18 @@ function AssignmentSubmission({
         </WorkspaceNotice>
       ) : null}
       <div className="form-stack">
-        <label>
-          Submission response
-          <textarea
+        <Field label="Submission response">
+          <Textarea
             value={response}
             onChange={(event) => setResponse(event.target.value)}
           />
-        </label>
-        <label>
-          Attachment
-          <input
-            type="file"
-            onChange={(event) => setFile(event.target.files?.[0])}
-            disabled={!context.operationId}
-          />
-        </label>
+        </Field>
+        <FileSelectionField
+          label="Attachment"
+          file={file ?? null}
+          onChange={(selected) => setFile(selected ?? undefined)}
+          disabled={!context.operationId}
+        />
         <div>
           <Button
             type="button"
@@ -936,13 +936,12 @@ function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
       </WorkspaceNotice>
       {!attemptId ? (
         <div className="form-stack">
-          <label>
-            Authorized administration ID
-            <input
+          <Field label="Authorized administration ID">
+            <Input
               value={administrationId}
               onChange={(event) => setAdministrationId(event.target.value)}
             />
-          </label>
+          </Field>
           <div>
             <Button
               type="button"
@@ -960,9 +959,8 @@ function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
             <article className="activity-item" key={item.itemId}>
               <h3>Item {item.position}</h3>
               <pre className="prompt-block">{promptOf(item.prompt)}</pre>
-              <label className="form-stack">
-                Response
-                <textarea
+              <Field label="Response">
+                <Textarea
                   value={responses[item.itemId] || ''}
                   onChange={(event) =>
                     setResponses((current) => ({
@@ -971,7 +969,7 @@ function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
                     }))
                   }
                 />
-              </label>
+              </Field>
               <div className="action-row">
                 <Button
                   type="button"

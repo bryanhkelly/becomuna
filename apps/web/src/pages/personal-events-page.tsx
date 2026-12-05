@@ -5,6 +5,7 @@ import {
   PageHeader,
   QueryState,
   WorkspaceNotice,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { createApi, unwrap } from '../lib/api.js';
@@ -65,9 +66,9 @@ export function PersonalEventHistory() {
             <li key={item.id}>
               <strong>{item.title}</strong>
               <small>{item.organizationName}</small>
-              <span className="status-label">
+              <StatusBadge>
                 Registration: {item.registrationState.replaceAll('_', ' ')}
-              </span>
+              </StatusBadge>
               <small>Event: {item.eventState.replaceAll('_', ' ')}</small>
               <time dateTime={item.startsAt}>
                 {eventDate(item.startsAt, item.timezone)}

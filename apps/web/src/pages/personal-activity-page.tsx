@@ -5,6 +5,7 @@ import {
   PageHeader,
   QueryState,
   WorkspaceNotice,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -59,7 +60,7 @@ function PersonalClassHistory() {
         <ul className="workspace-list">
           {history.data?.items.map((item) => (
             <li key={item.id}>
-              <span className="status-label">{item.state}</span>
+              <StatusBadge>{item.state}</StatusBadge>
               <strong>{item.title}</strong>
               <small>
                 {item.creditMode} · {item.deliveryMode}

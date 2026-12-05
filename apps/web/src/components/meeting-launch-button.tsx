@@ -1,4 +1,4 @@
-import { Button, WorkspaceNotice } from '@becomuna/brentwood';
+import { Button, WorkspaceNotice, Typography } from '@becomuna/brentwood';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   meetingAvailability,
@@ -104,9 +104,9 @@ export function MeetingLaunchButton({
         </Button>
       </div>
       {availability?.message ? (
-        <p className="text-sm text-muted-foreground" role="status">
+        <Typography as="p" variant="caption" tone="muted" role="status">
           {availability.message}
-        </p>
+        </Typography>
       ) : null}
       {error ? (
         <WorkspaceNotice tone="danger" announcement="assertive">
