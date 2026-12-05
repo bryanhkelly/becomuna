@@ -199,9 +199,7 @@ export async function loadMyLearning(
     });
     const completed = activities.items
       .filter((activity) => activity.completedAt !== null)
-      .sort((a, b) =>
-        (b.completedAt ?? '').localeCompare(a.completedAt ?? ''),
-      );
+      .sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
     const next = activities.items.find((activity) => !activity.completedAt);
     items.push({
       class: entry,
@@ -287,9 +285,7 @@ export async function loadPersonalCalendar(
         return { items: [], nextCursor: result.data.nextCursor };
       }
       if (source === 'conference') {
-        const result = await client.GET('/api/v1/conference-bookings', {
-          params,
-        });
+        const result = await client.GET('/api/v1/conference-bookings', { params });
         if (!result.data) throw new Error('Calendar unavailable');
         for (const row of result.data.items) add(source, row);
         return { items: [], nextCursor: result.data.nextCursor };
@@ -308,9 +304,7 @@ export async function loadPersonalCalendar(
         }
         return { items: [], nextCursor: result.data.nextCursor };
       }
-      const result = await client.GET('/api/v1/facilitated-sessions', {
-        params,
-      });
+      const result = await client.GET('/api/v1/facilitated-sessions', { params });
       if (!result.data) throw new Error('Calendar unavailable');
       for (const row of result.data.items) add(source, row);
       return { items: [], nextCursor: result.data.nextCursor };
@@ -319,16 +313,13 @@ export async function loadPersonalCalendar(
     if (source === 'learning' || source === 'teaching') {
       for (const classId of classIds) {
         const schedule = await iterateCollection(async (cursor) => {
-          const result = await client.GET(
-            '/api/v1/classes/{classId}/schedule',
-            {
-              params: {
-                header,
-                path: { classId },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
-              },
+          const result = await client.GET('/api/v1/classes/{classId}/schedule', {
+            params: {
+              header,
+              path: { classId },
+              query: { limit: 50, ...(cursor ? { cursor } : {}) },
             },
-          );
+          });
           if (!result.data) throw new Error('Calendar unavailable');
           return result.data;
         });
