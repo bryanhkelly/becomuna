@@ -198,3 +198,19 @@ GRANT EXECUTE ON FUNCTION
  becomuna_auth.update_study_group_settings(uuid,text,uuid,uuid,uuid,integer,text,text,text,integer),
  becomuna_auth.get_study_group_detail(uuid,text,uuid,uuid),
  becomuna_auth.list_study_group_calendars(uuid,text,uuid,integer,uuid) TO becomuna_app;
+
+-- A specific request is read through the same class/actor boundary as its
+-- collection. Staff use this read to derive the canonical membership identity.
+CREATE FUNCTION becomuna_auth.get_study_group_creation_request(
+ p_session uuid,p_digest text,p_class uuid,p_request uuid
+) RETURNS TABLE(request_id uuid,enrollment_id uuid,state text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE staff boolean;
+BEGIN
+ staff:=becomuna_auth.study_group_class_context(p_session,p_digest,p_class,false);
+ RETURN QUERY SELECT req.id,req.requester_enrollment_id,req.state
+ FROM study_group_creation_requests req JOIN class_enrollments ce ON ce.id=req.requester_enrollment_id
+ WHERE req.id=p_request AND req.class_id=p_class AND (staff OR ce.person_id=becomuna_auth.actor());
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.get_study_group_creation_request(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.get_study_group_creation_request(uuid,text,uuid,uuid) TO becomuna_app;
