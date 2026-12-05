@@ -153,7 +153,10 @@ export const reportCatalog: readonly ReportDefinition[] = [
     'Published assignments and due dates for an authorized Class.',
     ['learner'],
     [],
-    { reader: 'assignments', source: 'GET /api/v1/classes/{classId}/assignments' },
+    {
+      reader: 'assignments',
+      source: 'GET /api/v1/classes/{classId}/assignments',
+    },
   ),
   definition(
     'released-grades',
@@ -404,6 +407,8 @@ export function primaryReportingDomains(session: ReportingContext): Domain[] {
   if (audiences.has('learner') || audiences.has('family'))
     domains.add('learning');
   if (audiences.has('personal')) domains.add('personal');
-  const available = new Set(relevantReports(session).map((report) => report.domain));
+  const available = new Set(
+    relevantReports(session).map((report) => report.domain),
+  );
   return [...domains].filter((domain) => available.has(domain));
 }
