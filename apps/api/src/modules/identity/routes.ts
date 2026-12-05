@@ -62,6 +62,7 @@ export function registerIdentityRoutes(
   app: FastifyInstance,
   service: IdentityService,
 ): void {
+  registerProfessionalProfileRoutes(app, service);
   app.post(
     '/api/v1/auth/sessions',
     {

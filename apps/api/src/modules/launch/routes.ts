@@ -82,6 +82,7 @@ export function registerLaunchRoutes(
   signMedia?: SiteMediaSigner,
 ) {
   const service = createLaunchService(database, signMedia);
+  registerReleasedProfessionalProfileRoutes(app, service);
   app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(
     base,
     {

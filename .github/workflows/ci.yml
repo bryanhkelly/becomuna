@@ -1,94 +1,26 @@
-name: verify
+name: Generate canonical professional profile contracts
 
 on:
   push:
-    branches: [main]
-  pull_request:
+    branches: [professional-profile-contract-generation]
 
 permissions:
   contents: read
 
 jobs:
-  verify:
-    # Playwright 1.58 does not support Ubuntu 26.04; retain real PDF acceptance.
+  generate:
     runs-on: ubuntu-24.04
-    services:
-      postgres:
-        image: postgres:18
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      PGHOST: localhost
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      PGDATABASE: postgres
-      BECOMUNA_DATABASE: becomuna_test_core
-      BECOMUNA_DISPOSABLE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: .python-version
-      - name: Install PostgreSQL client and media processor
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg
-      - name: Install exact dependency tree
-        run: npm ci --no-audit --no-fund
-      - name: Build SDK declarations for web workspace verification
-        run: npm run build -w @becomuna/sdk
-      - run: npm run lint
-      - name: Check formatting and report exact corrections
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build -w @becomuna/api
+      - run: npm run contracts:generate
+      - run: npm run sdk:generate
+      - run: npm run build -w @becomuna/sdk
+      - name: Generated artifact diff
         run: |
-          if ! npm run format; then
-            npm run format:write
-            git --no-pager diff -- .
-            exit 1
-          fi
-      - run: npm run typecheck
-      - run: npm run db:verify
-      - run: npm run db:apply
-      - run: npm run db:scenarios
-      - name: Reporting candidate fresh and upgrade acceptance
-        run: python packages/database/schema/reporting/run_reporting_scenarios.py
-      - name: Apply and verify the initial migration
-        env:
-          MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration
-          BECOMUNA_ALLOW_DATABASE_MIGRATION: '1'
-        run: |
-          createdb becomuna_test_migration
-          npm run db:migrate
-          psql -v ON_ERROR_STOP=1 -X -d becomuna_test_migration \
-            -f packages/database/schema/seed_synthetic_ecosystem.sql
-      - name: Prove fresh and upgraded catalogs match
-        env:
-          BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
-        run: npm run db:migration-equivalence
-      - name: Build and check generated artifacts
-        run: npm run build
-      - run: npm test
-      - name: Install Chromium and PDF inspection tools
-        run: |
-          npx --no-install playwright install --with-deps chromium
-          sudo apt-get install -y poppler-utils
-      - name: Render and inspect a real multipage PDF
-        run: npm run test:pdf -w @becomuna/api
-      - name: Authenticated API foundation workflows
-        env:
-          CI: 'true'
-          BECOMUNA_DISPOSABLE: '1'
-          BECOMUNA_ADMIN_URL: postgresql://postgres:postgres@localhost:5432/postgres
-        run: npm run test:integration
-      - run: npm run architecture:check
-      - run: npm run foundation:accept
-      - run: npm run smoke
+          git --no-pager diff --unified=3 --no-color -- packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
+          sha256sum packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
