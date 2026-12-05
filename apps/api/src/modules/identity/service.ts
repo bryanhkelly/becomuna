@@ -1,4 +1,4 @@
-import type { Database } from '../../foundation/database.js';
+import type { Database, Sql } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
 import {
   createSessionCredential,
@@ -12,6 +12,13 @@ import {
   pageOf,
 } from '../../foundation/http.js';
 import {
+  digestInvitationCode,
+  digestRateLimitScope,
+  hashAccessCode,
+  normalizeAccessEmail,
+  verifyAccessCode,
+} from '../../foundation/native-access.js';
+import {
   projectWorkspace,
   requireCommandAttribution,
   withPrincipal,
@@ -21,10 +28,22 @@ import {
 } from '../../foundation/context.js';
 import * as repository from './repository.js';
 
+export type AuthenticationCredentials =
+  { idToken: string } | { email: string; accessCode: string };
+
 export interface IdentityService {
-  open(
-    idToken: string,
+  authenticate(
+    credentials: AuthenticationCredentials,
+    clientAddress: string,
     organizationId?: string,
+  ): Promise<Record<string, unknown>>;
+  acceptInvitation(
+    input: {
+      email: string;
+      invitationCode: string;
+      accessCode: string;
+    },
+    clientAddress: string,
   ): Promise<Record<string, unknown>>;
   current(
     credential: string,
@@ -47,69 +66,224 @@ export interface IdentityService {
   ): Promise<Record<string, unknown>>;
 }
 
+const NATIVE_ISSUER = 'urn:becomuna:native';
+const NATIVE_ATTEMPT_LIMIT = 5;
+const NATIVE_ATTEMPT_WINDOW_SECONDS = 15 * 60;
+const NATIVE_SESSION_MILLISECONDS = 8 * 60 * 60 * 1000;
+
+function invalidNativeCredentials(): ApiError {
+  return new ApiError(
+    401,
+    'unauthenticated',
+    'The email or private access code was not accepted.',
+  );
+}
+
 export function createIdentityService(
   database: Database,
   verifier: IdentityVerifier | undefined,
 ): IdentityService {
-  return {
-    async open(idToken: string, organizationId?: string) {
-      if (!verifier) {
-        throw new ApiError(
-          503,
-          'unavailable',
-          'Identity verification is unavailable.',
-        );
-      }
-      const identity = await verifier.verify(idToken);
-      const credential = createSessionCredential();
-      const opened = await database.run({ readOnly: false }, async (sql) => {
-        const result = await repository.openSession(sql, {
-          issuer: identity.issuer,
-          subject: identity.subject,
-          digest: credential.digest,
-          expiresAt: identity.expiresAt,
-          sessionId: newId(),
-          contextId: newId(),
+  async function openSessionOnSql(
+    sql: Sql,
+    input: {
+      issuer: string;
+      subject: string;
+      expiresAt: Date;
+      authenticationMethod: 'oidc' | 'password';
+      organizationId?: string;
+    },
+  ) {
+    const credential = createSessionCredential();
+    const open =
+      input.authenticationMethod === 'password'
+        ? repository.openNativeSession(sql, {
+            issuer: input.issuer,
+            subject: input.subject,
+            digest: credential.digest,
+            expiresAt: input.expiresAt,
+            sessionId: newId(),
+            contextId: newId(),
+          })
+        : repository.openSession(sql, {
+            issuer: input.issuer,
+            subject: input.subject,
+            digest: credential.digest,
+            expiresAt: input.expiresAt,
+            sessionId: newId(),
+            contextId: newId(),
+          });
+    const row = (await open).rows[0];
+    if (!row) {
+      throw new ApiError(403, 'forbidden', 'The identity is not authorized.');
+    }
+    await sql.query(`SELECT set_config('becomuna.actor_person_id', $1, true)`, [
+      row.person_id,
+    ]);
+    const workspaces = await repository.listWorkspaces(sql);
+    const projected = projectWorkspace(workspaces.rows, input.organizationId);
+    return {
+      credential: credential.credential,
+      ...sessionBody(
+        {
+          accountId: row.account_id,
+          personId: row.person_id,
+          givenName: row.given_name,
+          familyName: row.family_name,
+          sessionId: row.session_id,
+          expiresAt: instant(row.expires_at) ?? '',
+          authenticationMethod: input.authenticationMethod,
+          representedPersonId: row.person_id,
+          representedGivenName: row.given_name,
+          representedFamilyName: row.family_name,
+          grantId: row.grant_id,
+          grantKind: 'self',
+          purpose: null,
+        },
+        projected,
+      ),
+    };
+  }
+
+  async function claimAttempts(
+    kind: 'login' | 'registration',
+    email: string,
+    clientAddress: string,
+  ) {
+    const attempts = [newId(), newId()];
+    const scopes = [
+      digestRateLimitScope(`${kind}:email:${email}`),
+      digestRateLimitScope(`${kind}:address:${clientAddress}`),
+    ];
+    const allowed = await database.run({ readOnly: false }, async (sql) => {
+      for (let index = 0; index < attempts.length; index += 1) {
+        const claimed = await repository.claimNativeLoginAttempt(sql, {
+          id: attempts[index] ?? '',
+          scope: scopes[index] ?? '',
+          limit: NATIVE_ATTEMPT_LIMIT,
+          windowSeconds: NATIVE_ATTEMPT_WINDOW_SECONDS,
         });
-        const row = result.rows[0];
-        if (!row) {
+        if (!claimed.rows[0]?.allowed) return false;
+      }
+      return true;
+    });
+    if (!allowed) {
+      throw new ApiError(
+        429,
+        'rate_limited',
+        'Too many access attempts. Try again later.',
+      );
+    }
+    return attempts;
+  }
+
+  async function releaseAttempts(attempts: readonly string[]) {
+    await database.run({ readOnly: false }, async (sql) => {
+      for (const attempt of attempts) {
+        await repository.releaseNativeLoginAttempt(sql, attempt);
+      }
+    });
+  }
+
+  return {
+    async authenticate(credentials, clientAddress, organizationId) {
+      if ('idToken' in credentials) {
+        if (!verifier) {
           throw new ApiError(
-            403,
-            'forbidden',
-            'The identity is not authorized.',
+            503,
+            'unavailable',
+            'Identity verification is unavailable.',
           );
         }
-        await sql.query(
-          `SELECT set_config('becomuna.actor_person_id', $1, true)`,
-          [row.person_id],
-        );
-        const workspaces = await repository.listWorkspaces(sql);
-        return {
-          row,
-          projected: projectWorkspace(workspaces.rows, organizationId),
-        };
-      });
-      return {
-        credential: credential.credential,
-        ...sessionBody(
-          {
-            accountId: opened.row.account_id,
-            personId: opened.row.person_id,
-            givenName: opened.row.given_name,
-            familyName: opened.row.family_name,
-            sessionId: opened.row.session_id,
-            expiresAt: instant(opened.row.expires_at) ?? '',
+        const identity = await verifier.verify(credentials.idToken);
+        return database.run({ readOnly: false }, (sql) =>
+          openSessionOnSql(sql, {
+            issuer: identity.issuer,
+            subject: identity.subject,
+            expiresAt: identity.expiresAt,
             authenticationMethod: 'oidc',
-            representedPersonId: opened.row.person_id,
-            representedGivenName: opened.row.given_name,
-            representedFamilyName: opened.row.family_name,
-            grantId: opened.row.grant_id,
-            grantKind: 'self',
-            purpose: null,
-          },
-          opened.projected,
-        ),
-      };
+            ...(organizationId ? { organizationId } : {}),
+          }),
+        );
+      }
+      const input = credentials;
+      let email: string;
+      try {
+        email = normalizeAccessEmail(input.email);
+      } catch {
+        throw invalidNativeCredentials();
+      }
+      const attempts = await claimAttempts('login', email, clientAddress);
+      const found = await database.run({ readOnly: false }, async (sql) => {
+        const result = await repository.findNativeAccessCredential(sql, email);
+        return result.rows[0];
+      });
+      const accepted = await verifyAccessCode(
+        input.accessCode,
+        found?.credential_hash,
+      );
+      if (
+        !accepted ||
+        !found ||
+        found.account_status !== 'active' ||
+        found.disabled_at ||
+        (found.expires_at && found.expires_at.getTime() <= Date.now())
+      ) {
+        throw invalidNativeCredentials();
+      }
+      try {
+        const session = await database.run({ readOnly: false }, (sql) =>
+          openSessionOnSql(sql, {
+            issuer: NATIVE_ISSUER,
+            subject: email,
+            expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
+            authenticationMethod: 'password',
+            ...(organizationId ? { organizationId } : {}),
+          }),
+        );
+        await releaseAttempts(attempts);
+        return session;
+      } catch (error) {
+        if (error instanceof ApiError && error.statusCode >= 500) throw error;
+        throw invalidNativeCredentials();
+      }
+    },
+
+    async acceptInvitation(input, clientAddress) {
+      let email: string;
+      try {
+        email = normalizeAccessEmail(input.email);
+      } catch {
+        throw invalidNativeCredentials();
+      }
+      const attempts = await claimAttempts(
+        'registration',
+        email,
+        clientAddress,
+      );
+      const credentialHash = await hashAccessCode(input.accessCode);
+      try {
+        const session = await database.run({ readOnly: false }, async (sql) => {
+          const accepted = await repository.acceptNativeAccessInvitation(sql, {
+            email,
+            tokenDigest: digestInvitationCode(input.invitationCode),
+            credentialId: newId(),
+            identityId: newId(),
+            credentialHash,
+          });
+          if (!accepted.rows[0]) throw invalidNativeCredentials();
+          return openSessionOnSql(sql, {
+            issuer: NATIVE_ISSUER,
+            subject: email,
+            expiresAt: new Date(Date.now() + NATIVE_SESSION_MILLISECONDS),
+            authenticationMethod: 'password',
+          });
+        });
+        await releaseAttempts(attempts);
+        return session;
+      } catch (error) {
+        if (error instanceof ApiError && error.statusCode >= 500) throw error;
+        throw invalidNativeCredentials();
+      }
     },
 
     async current(credential: string, organizationId?: string) {

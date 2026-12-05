@@ -368,6 +368,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0037-db01-structural-integrity and recorded its artifact checksum",
       "skippedMessage": "skipped 0037-db01-structural-integrity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0038-native-access",
+      "sql": "0038-native-access.sql",
+      "modelSha256": "294681967b25eb118ea6fbe118f02eda49e49aa0ce1c63a946fdc3785e5532bc",
+      "schemaSha256": "ceefb6829700c884cfba1e1df02fd1a0da1e7399c67cb6b6617e6b6141226d48",
+      "artifact": "../forward/0038-native-access.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0038-native-access and recorded its artifact checksum",
+      "skippedMessage": "skipped 0038-native-access; recorded checksum matches the forward artifact"
     }
   ]
 }

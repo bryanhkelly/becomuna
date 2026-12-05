@@ -77,6 +77,8 @@ const invitationRecord = recordSchemaOf({
   scopeId: uuidSchema,
   email: text,
   state: text,
+  invitationCode: { type: 'string', minLength: 24, maxLength: 128 },
+  invitationExpiresAt: { type: 'string', format: 'date-time' },
 });
 const identityBindingRecord = recordSchemaOf({
   id: uuidSchema,

@@ -2024,6 +2024,138 @@ void test(
         const uma = await signIn('outsider');
         assert.equal(uma?.personId, IDS.uma);
       });
+
+      await test('APP00 native platform administrator and invitation session', async () => {
+        const platformLogin = await client.POST('/api/v1/auth/sessions', {
+          headers: { 'X-Becomuna-Organization': IDS.harbor },
+          body: {
+            email: 'staff-a@example.invalid',
+            accessCode: 'Becomuna-Dev-2026!',
+          },
+        });
+        assert.equal(platformLogin.response.status, 201);
+        assert.equal(platformLogin.data?.authenticationMethod, 'password');
+        assert.ok(platformLogin.data?.workspace.roles.includes('platform_operator'));
+        const platformExpires = new Date(
+          platformLogin.data?.expiresAt ?? 0,
+        ).getTime();
+        assert.ok(platformExpires > Date.now());
+        assert.ok(platformExpires <= Date.now() + 8 * 60 * 60 * 1000 + 1_000);
+        credentials.replace(platformLogin.data?.credential ?? '');
+
+        const validatedPlatformSession = await client.GET(
+          '/api/v1/auth/sessions/current',
+        );
+        assert.equal(validatedPlatformSession.response.status, 200);
+        assert.equal(validatedPlatformSession.data?.personId, IDS.sam);
+
+        const invited = await client.POST(
+          '/api/v1/organizations/{organizationId}/invitations',
+          {
+            params: { path: { organizationId: IDS.org } },
+            body: {
+              assignmentId: 'f3000000-0000-4000-8000-000000000001',
+              personId: 'f3000000-0000-4000-8000-000000000002',
+              accountId: 'f3000000-0000-4000-8000-000000000003',
+              grantId: 'f3000000-0000-4000-8000-000000000004',
+              contactId: 'f3000000-0000-4000-8000-000000000005',
+              givenName: 'Native',
+              familyName: 'Registrar',
+              email: 'native.registrar@example.test',
+              roleCode: 'registrar',
+              scopeKind: 'operation',
+              scopeId: IDS.operation,
+            },
+          },
+        );
+        assert.equal(invited.response.status, 201);
+        const invitationCode = invited.data?.invitationCode;
+        assert.ok(invitationCode);
+        const invitationExpires = new Date(
+          invited.data?.invitationExpiresAt ?? 0,
+        ).getTime();
+        assert.ok(invitationExpires > Date.now());
+        assert.ok(invitationExpires <= Date.now() + 7 * 24 * 60 * 60 * 1000 + 1_000);
+
+        const registration = await client.POST('/api/v1/auth/registrations', {
+          body: {
+            email: 'native.registrar@example.test',
+            invitationCode,
+            accessCode: 'Native-Registrar-2026!',
+          },
+        });
+        assert.equal(registration.response.status, 201);
+        assert.equal(registration.data?.authenticationMethod, 'password');
+        assert.ok(registration.data?.expiresAt);
+        credentials.replace(registration.data?.credential ?? '');
+
+        const registeredSession = await client.GET(
+          '/api/v1/auth/sessions/current',
+        );
+        assert.equal(registeredSession.response.status, 200);
+        assert.equal(
+          registeredSession.data?.personId,
+          'f3000000-0000-4000-8000-000000000002',
+        );
+        const accepted = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          {
+            params: {
+              path: {
+                assignmentId: 'f3000000-0000-4000-8000-000000000001',
+              },
+            },
+          },
+        );
+        assert.equal(accepted.response.status, 200);
+
+        const directory = await client.GET(
+          '/api/v1/organizations/{organizationId}/people',
+          { params: { path: { organizationId: IDS.org } } },
+        );
+        assert.equal(directory.response.status, 200);
+        assert.ok(
+          directory.data?.items.some(
+            (row) =>
+              text(row, 'personId') ===
+              'f3000000-0000-4000-8000-000000000002',
+          ),
+        );
+
+        const deniedLogin = await client.POST('/api/v1/auth/sessions', {
+          body: {
+            email: 'disabled-user@example.invalid',
+            accessCode: 'Becomuna-Dev-2026!',
+          },
+        });
+        assert.equal(deniedLogin.response.status, 401);
+
+        await client.DELETE('/api/v1/auth/sessions/current');
+        credentials.replace('');
+        const revokedSession = await client.GET('/api/v1/auth/sessions/current');
+        assert.equal(revokedSession.response.status, 401);
+        const reusableLogin = await client.POST('/api/v1/auth/sessions', {
+          body: {
+            email: 'native.registrar@example.test',
+            accessCode: 'Native-Registrar-2026!',
+          },
+        });
+        assert.equal(reusableLogin.response.status, 201);
+        credentials.replace(reusableLogin.data?.credential ?? '');
+        let rateLimited = false;
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+          const rejected = await client.POST('/api/v1/auth/sessions', {
+            body: {
+              email: 'rate-limit@example.invalid',
+              accessCode: 'deliberately-wrong-code',
+            },
+          });
+          assert.ok([401, 429].includes(rejected.response.status));
+          rateLimited ||= rejected.response.status === 429;
+        }
+        assert.equal(rateLimited, true);
+      });
+
       await test('Permanent ecosystem SDK acceptance', async () => {
         const seed = fileURLToPath(
           new URL(

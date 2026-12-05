@@ -30,7 +30,7 @@ export interface paths {
         };
         /**
          * Report process readiness
-         * @description Readiness fails when the restricted database or identity verifier is not available. Liveness does not call either dependency.
+         * @description Readiness fails when the restricted database required for native authentication is unavailable. OIDC verification is optional. Liveness does not call the database.
          */
         get: operations["getReadiness"];
         put?: never;
@@ -51,6 +51,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["createAuthSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptAccessInvitation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4441,8 +4457,11 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    idToken: string;
-                };
+                    idToken?: string;
+                    /** Format: email */
+                    email?: string;
+                    accessCode?: string;
+                } & (unknown | unknown);
             };
         };
         responses: {
@@ -4539,6 +4558,193 @@ export interface operations {
             };
             /** @description Default Response */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    acceptAccessInvitation: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    invitationCode: string;
+                    accessCode: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        credential?: string;
+                        accountId: string;
+                        personId: string;
+                        givenName: string;
+                        familyName: string;
+                        sessionId: string;
+                        expiresAt: string;
+                        authenticationMethod: string;
+                        context: {
+                            grantId: string;
+                            representedPersonId: string;
+                            givenName: string;
+                            familyName: string;
+                            grantKind: string;
+                            purpose?: string | null;
+                        };
+                        actor: {
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                        };
+                        representation: {
+                            grantId: string;
+                            personId: string;
+                            givenName: string;
+                            familyName: string;
+                            grantKind: string;
+                            purpose?: string | null;
+                        };
+                        workspace: {
+                            /** @enum {string} */
+                            state: "none" | "resolved" | "selection_required";
+                            organizationId: string | null;
+                            organizationName: string | null;
+                            operationId: string | null;
+                            operationName: string | null;
+                            siteId: string | null;
+                            siteName: string | null;
+                            roles: string[];
+                            capabilities: string[];
+                        };
+                        organizations: {
+                            organizationId: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6111,6 +6317,9 @@ export interface operations {
                         scopeId: string;
                         email: string;
                         state: string;
+                        invitationCode: string;
+                        /** Format: date-time */
+                        invitationExpiresAt: string;
                     };
                 };
             };

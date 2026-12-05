@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import cors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import { identityConfigured, type Config } from './config.js';
@@ -122,6 +123,15 @@ export async function createApp(
         })
       : undefined);
 
+  const configuredOrigins = config.CORS_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const corsOrigins =
+    configuredOrigins.length > 0
+      ? configuredOrigins
+      : config.NODE_ENV === 'development'
+        ? ['http://127.0.0.1:5173', 'http://localhost:5173']
+        : [];
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
@@ -134,6 +144,10 @@ export async function createApp(
         'request.headers["x-becomuna-preview-token"]',
         'req.body.idToken',
         'request.body.idToken',
+        'req.body.accessCode',
+        'request.body.accessCode',
+        'req.body.invitationCode',
+        'request.body.invitationCode',
         'req.body.url',
         'request.body.url',
       ],
@@ -144,6 +158,22 @@ export async function createApp(
 
   app.addHook('onClose', async () => {
     await database.close();
+  });
+
+  await app.register(cors, {
+    origin: corsOrigins.length > 0 ? corsOrigins : false,
+    credentials: false,
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+      'authorization',
+      'content-type',
+      'idempotency-key',
+      'x-becomuna-organization',
+      'x-becomuna-operation',
+      'x-becomuna-site',
+      'x-request-id',
+    ],
+    maxAge: 600,
   });
 
   await app.register(swagger, {
@@ -324,7 +354,7 @@ export async function createApp(
         operationId: 'getReadiness',
         summary: 'Report process readiness',
         description:
-          'Readiness fails when the restricted database or identity verifier is not available. Liveness does not call either dependency.',
+          'Readiness fails when the restricted database required for native authentication is unavailable. OIDC verification is optional. Liveness does not call the database.',
         tags: ['Health'],
         response: {
           200: readyResponseSchema,
@@ -335,15 +365,14 @@ export async function createApp(
     },
     async (_request, reply) => {
       const databaseReady = await database.readiness();
-      const identityReady = Boolean(verifier);
       const dependencies = [
         { name: 'database', state: databaseReady.ok ? 'ready' : 'unavailable' },
         {
           name: 'identity',
-          state: identityReady ? 'configured' : 'unavailable',
+          state: databaseReady.ok ? 'configured' : 'unavailable',
         },
       ];
-      if (!databaseReady.ok || !identityReady) {
+      if (!databaseReady.ok) {
         return reply
           .status(503)
           .send({ status: 'unavailable' as const, dependencies });

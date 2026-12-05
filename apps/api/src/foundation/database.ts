@@ -220,7 +220,7 @@ export function createDatabase(target: DatabaseTarget): Database {
              AND current_user = $${roleIndex + 2}
              AND has_function_privilege(
                current_user,
-               'becomuna_auth.open_oidc_session(text,text,text,timestamptz,uuid,uuid)',
+               'becomuna_auth.open_native_session(text,text,text,timestamptz,uuid,uuid)',
                'EXECUTE')
              AND NOT has_table_privilege(current_user, 'public.persons', 'INSERT')
              AS ready`,

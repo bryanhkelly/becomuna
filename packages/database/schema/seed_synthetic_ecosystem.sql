@@ -265,6 +265,43 @@ BEGIN
 END
 $$;
 
+-- Alex is the disposable Platform Super Administrator and can establish
+-- organizations and administer global account state after accepting this role.
+-- The platform scope anchors the global permission on the Becomuna Platform.
+-- Never restore an accepted or revoked assignment on seed replay.
+DO $$
+DECLARE
+  platform_role uuid;
+  platform_ref uuid;
+BEGIN
+  platform_role := becomuna_auth.ensure_role(
+    'platform_operator',
+    'Platform Super Administrator'
+  );
+  PERFORM becomuna_auth.ensure_role_permission(
+    platform_role,
+    'establish_organization'
+  );
+  PERFORM becomuna_auth.ensure_role_permission(
+    platform_role,
+    'administer_accounts'
+  );
+  SELECT id INTO STRICT platform_ref
+  FROM entity_refs
+  WHERE kind='organization'
+    AND organization_id='10000000-0000-4000-8000-000000000001';
+  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+  VALUES (
+    '10000008-0000-4000-8000-000000001009',
+    '10000000-0000-4000-8000-000000001009',
+    platform_role,
+    platform_ref,
+    'infinity'
+  )
+  ON CONFLICT DO NOTHING;
+END
+$$;
+
 -- Alex can administer the explicitly named synthetic organizations after
 -- accepting these invitations. The unrelated tenant remains out of scope.
 -- Never restore an accepted or revoked assignment on seed replay.

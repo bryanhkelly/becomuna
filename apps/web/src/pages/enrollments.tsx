@@ -1,0 +1,655 @@
+import {
+  Button,
+  DirectoryTable,
+  EmptyState,
+  QueryState,
+  WorkspaceNotice,
+  WorkspacePanel,
+  WorkspaceShell,
+} from '@becomuna/brentwood';
+import { Link } from 'react-router-dom';
+import { OperationForm } from '../components/operation-form';
+import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { useApiContext } from '../lib/api-context';
+import { useApiQuery } from '../lib/use-api-query';
+
+const creditModes = [
+  { value: 'noncredit', label: 'Noncredit' },
+  { value: 'credit', label: 'Credit' },
+  { value: 'audit', label: 'Audit' },
+];
+
+export function EnrollmentsPage() {
+  const { context, configured } = useApiContext();
+  const api = createApi(context);
+  const query = useApiQuery(
+    `enrollments:${context.organizationId}:${context.operationId}`,
+    async () =>
+      unwrap(
+        await api.GET('/api/v1/enrollments', {
+          params: { query: { limit: 100 } },
+          headers: apiHeaders(context),
+        }),
+      ),
+  );
+  const refresh = query.refresh;
+
+  return (
+    <WorkspaceShell
+      eyebrow="APP-02 / Enrollment operations"
+      title="Admissions, capacity, and participation"
+      subtitle="Application, approval, consent, reservation, enrollment, and active participation remain distinct lifecycle facts."
+      width="wide"
+      actions={
+        <Button type="button" variant="secondary" onClick={refresh}>
+          Refresh
+        </Button>
+      }
+    >
+      {!configured ? (
+        <EmptyState
+          title="Connect an authorized session"
+          description="Enrollment projections and commands require a verified actor and scoped operation."
+        />
+      ) : (
+        <QueryState
+          loading={
+            query.loading ? 'Loading enrollment placements...' : undefined
+          }
+          error={query.error instanceof Error ? query.error.message : undefined}
+          onRetry={refresh}
+        >
+          <WorkspacePanel
+            title="Enrollment placements"
+            description="History and class placement readback for the current actor scope."
+          >
+            <DirectoryTable
+              label="Enrollment placements"
+              caption="Authoritative enrollment and native Class placement facts."
+              rows={query.data?.items ?? []}
+              rowKey={(row) => row.classEnrollmentId}
+              columns={[
+                {
+                  id: 'enrollment',
+                  title: 'Enrollment',
+                  render: (row) => <code>{row.enrollmentId}</code>,
+                },
+                {
+                  id: 'class',
+                  title: 'Class placement',
+                  render: (row) => (
+                    <Link className="text-link" to={`/classes/${row.classId}`}>
+                      <code>{row.classEnrollmentId}</code>
+                    </Link>
+                  ),
+                },
+                {
+                  id: 'state',
+                  title: 'State',
+                  render: (row) => (
+                    <span className="status-pill">{row.state}</span>
+                  ),
+                },
+                { id: 'mode', title: 'Mode', render: (row) => row.creditMode },
+                {
+                  id: 'deployment',
+                  title: 'Deployment',
+                  render: (row) => <code>{row.deploymentId}</code>,
+                },
+              ]}
+              empty={
+                <EmptyState
+                  title="No enrollment placements"
+                  description="A decision, seat hold, or waitlist entry is not an enrollment."
+                />
+              }
+            />
+            {query.data?.nextCursor ? (
+              <WorkspaceNotice tone="attention">
+                More placements exist. The current read is bounded to 100
+                records; narrow the authorized scope before continuing.
+              </WorkspaceNotice>
+            ) : null}
+          </WorkspacePanel>
+
+          <WorkspaceNotice tone="info">
+            Consent acceptance and revocation belong to the represented
+            authorized learner or representative. This operator console does not
+            collect it on their behalf.
+          </WorkspaceNotice>
+          <div className="operations-grid">
+            <WorkspacePanel title="Submit application">
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'deploymentId',
+                    label: 'Deployment ID',
+                    required: true,
+                  },
+                  { name: 'personId', label: 'Person ID', required: true },
+                ]}
+                submitLabel="Submit application"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST('/api/v1/applications', {
+                      headers: apiHeaders(context),
+                      body: {
+                        deploymentId: String(values['deploymentId']),
+                        personId: String(values['personId']),
+                        idempotencyKey: requestId(),
+                      },
+                    }),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel
+              title="Decide application"
+              description="Approval does not guarantee a seat or entitlement."
+            >
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'applicationId',
+                    label: 'Application ID',
+                    required: true,
+                  },
+                  {
+                    name: 'decision',
+                    label: 'Decision',
+                    required: true,
+                    type: 'select',
+                    options: [
+                      { value: 'admit', label: 'Admit' },
+                      { value: 'deny', label: 'Deny' },
+                      { value: 'waitlist', label: 'Waitlist' },
+                      { value: 'defer', label: 'Defer' },
+                    ],
+                  },
+                  {
+                    name: 'reason',
+                    label: 'Reason',
+                    required: true,
+                    type: 'textarea',
+                  },
+                ]}
+                submitLabel="Record decision"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST(
+                      '/api/v1/applications/{applicationId}/decisions',
+                      {
+                        params: {
+                          path: {
+                            applicationId: String(values['applicationId']),
+                          },
+                        },
+                        headers: apiHeaders(context),
+                        body: {
+                          decision: String(values['decision']) as
+                            'admit' | 'deny' | 'waitlist' | 'defer',
+                          reason: String(values['reason']),
+                          idempotencyKey: requestId(),
+                        },
+                      },
+                    ),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel
+              title="Enroll in Class"
+              description="Uses the common credit/noncredit participation lifecycle."
+            >
+              <OperationForm
+                compact
+                fields={[
+                  { name: 'personId', label: 'Person ID', required: true },
+                  { name: 'classId', label: 'Class ID', required: true },
+                  {
+                    name: 'creditMode',
+                    label: 'Participation mode',
+                    required: true,
+                    type: 'select',
+                    initialValue: 'noncredit',
+                    options: creditModes,
+                  },
+                  { name: 'admissionOfferId', label: 'Admission offer ID' },
+                  {
+                    name: 'repeatAuthorizationId',
+                    label: 'Repeat authorization ID',
+                  },
+                ]}
+                submitLabel="Enroll"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST('/api/v1/class-enrollments', {
+                      headers: apiHeaders(context),
+                      body: {
+                        personId: String(values['personId']),
+                        classId: String(values['classId']),
+                        creditMode: String(values['creditMode']) as
+                          'credit' | 'noncredit' | 'audit',
+                        ...(String(values['admissionOfferId'])
+                          ? {
+                              admissionOfferId: String(
+                                values['admissionOfferId'],
+                              ),
+                            }
+                          : {}),
+                        ...(String(values['repeatAuthorizationId'])
+                          ? {
+                              repeatAuthorizationId: String(
+                                values['repeatAuthorizationId'],
+                              ),
+                            }
+                          : {}),
+                        idempotencyKey: requestId(),
+                      },
+                    }),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel
+              title="Hold a seat"
+              description="The returned reservation is authoritative. No client timer is inferred."
+            >
+              <OperationForm
+                compact
+                fields={[
+                  { name: 'personId', label: 'Person ID', required: true },
+                  { name: 'classId', label: 'Class ID', required: true },
+                  {
+                    name: 'creditMode',
+                    label: 'Participation mode',
+                    required: true,
+                    type: 'select',
+                    initialValue: 'noncredit',
+                    options: creditModes,
+                  },
+                  { name: 'admissionOfferId', label: 'Admission offer ID' },
+                  {
+                    name: 'repeatAuthorizationId',
+                    label: 'Repeat authorization ID',
+                  },
+                ]}
+                submitLabel="Hold seat"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST('/api/v1/seat-reservations', {
+                      headers: apiHeaders(context),
+                      body: {
+                        personId: String(values['personId']),
+                        classId: String(values['classId']),
+                        creditMode: String(values['creditMode']) as
+                          'credit' | 'noncredit' | 'audit',
+                        ...(String(values['admissionOfferId'])
+                          ? {
+                              admissionOfferId: String(
+                                values['admissionOfferId'],
+                              ),
+                            }
+                          : {}),
+                        ...(String(values['repeatAuthorizationId'])
+                          ? {
+                              repeatAuthorizationId: String(
+                                values['repeatAuthorizationId'],
+                              ),
+                            }
+                          : {}),
+                        idempotencyKey: requestId(),
+                      },
+                    }),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel title="Join waitlist">
+              <OperationForm
+                compact
+                fields={[
+                  { name: 'personId', label: 'Person ID', required: true },
+                  { name: 'classId', label: 'Class ID', required: true },
+                  {
+                    name: 'creditMode',
+                    label: 'Participation mode',
+                    required: true,
+                    type: 'select',
+                    initialValue: 'noncredit',
+                    options: creditModes,
+                  },
+                ]}
+                submitLabel="Join waitlist"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST('/api/v1/waitlist-entries', {
+                      headers: apiHeaders(context),
+                      body: {
+                        personId: String(values['personId']),
+                        classId: String(values['classId']),
+                        creditMode: String(values['creditMode']) as
+                          'credit' | 'noncredit' | 'audit',
+                        idempotencyKey: requestId(),
+                      },
+                    }),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel
+              title="Claim held seat"
+              description="Rechecks current consent, authority, replay state, and reservation state server-side."
+            >
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'reservationId',
+                    label: 'Reservation ID',
+                    required: true,
+                  },
+                  { name: 'personId', label: 'Person ID', required: true },
+                  {
+                    name: 'creditMode',
+                    label: 'Participation mode',
+                    required: true,
+                    type: 'select',
+                    initialValue: 'noncredit',
+                    options: creditModes,
+                  },
+                  { name: 'admissionOfferId', label: 'Admission offer ID' },
+                  {
+                    name: 'repeatAuthorizationId',
+                    label: 'Repeat authorization ID',
+                  },
+                ]}
+                submitLabel="Claim seat"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST(
+                      '/api/v1/seat-reservations/{reservationId}/claim',
+                      {
+                        params: {
+                          path: {
+                            reservationId: String(values['reservationId']),
+                          },
+                        },
+                        headers: apiHeaders(context),
+                        body: {
+                          personId: String(values['personId']),
+                          creditMode: String(values['creditMode']) as
+                            'credit' | 'noncredit' | 'audit',
+                          ...(String(values['admissionOfferId'])
+                            ? {
+                                admissionOfferId: String(
+                                  values['admissionOfferId'],
+                                ),
+                              }
+                            : {}),
+                          ...(String(values['repeatAuthorizationId'])
+                            ? {
+                                repeatAuthorizationId: String(
+                                  values['repeatAuthorizationId'],
+                                ),
+                              }
+                            : {}),
+                          idempotencyKey: requestId(),
+                        },
+                      },
+                    ),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel
+              title="Release held seat"
+              description="Promotion, if any, comes only from the authoritative response."
+            >
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'reservationId',
+                    label: 'Reservation ID',
+                    required: true,
+                  },
+                ]}
+                submitLabel="Release seat"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST(
+                      '/api/v1/seat-reservations/{reservationId}/release',
+                      {
+                        params: {
+                          path: {
+                            reservationId: String(values['reservationId']),
+                          },
+                        },
+                        headers: apiHeaders(context),
+                      },
+                    ),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel title="Withdraw Class enrollment">
+              <OperationForm
+                compact
+                submitTone="danger"
+                fields={[
+                  {
+                    name: 'classEnrollmentId',
+                    label: 'Class enrollment ID',
+                    required: true,
+                  },
+                ]}
+                submitLabel="Withdraw"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST(
+                      '/api/v1/class-enrollments/{classEnrollmentId}/withdrawal',
+                      {
+                        params: {
+                          path: {
+                            classEnrollmentId: String(
+                              values['classEnrollmentId'],
+                            ),
+                          },
+                        },
+                        headers: apiHeaders(context),
+                      },
+                    ),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel
+              title="Transfer enrollment"
+              description="Preserves source and destination lineage; the target must independently permit placement."
+            >
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'classEnrollmentId',
+                    label: 'Source enrollment ID',
+                    required: true,
+                  },
+                  {
+                    name: 'targetClassId',
+                    label: 'Target Class ID',
+                    required: true,
+                  },
+                ]}
+                submitLabel="Transfer"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST(
+                      '/api/v1/class-enrollments/{classEnrollmentId}/transfer',
+                      {
+                        params: {
+                          path: {
+                            classEnrollmentId: String(
+                              values['classEnrollmentId'],
+                            ),
+                          },
+                        },
+                        headers: apiHeaders(context),
+                        body: {
+                          targetClassId: String(values['targetClassId']),
+                          idempotencyKey: requestId(),
+                        },
+                      },
+                    ),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel
+              title="Authorize repeat"
+              description="Creates a distinct permitted attempt without duplicating the learner."
+            >
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'priorClassEnrollmentId',
+                    label: 'Prior Class enrollment ID',
+                    required: true,
+                  },
+                ]}
+                submitLabel="Authorize repeat"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST('/api/v1/class-repeat-authorizations', {
+                      headers: apiHeaders(context),
+                      body: {
+                        priorClassEnrollmentId: String(
+                          values['priorClassEnrollmentId'],
+                        ),
+                        idempotencyKey: requestId(),
+                      },
+                    }),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel title="Open cohort">
+              <OperationForm
+                compact
+                fields={[
+                  {
+                    name: 'deploymentId',
+                    label: 'Deployment ID',
+                    required: true,
+                  },
+                  { name: 'code', label: 'Cohort code', required: true },
+                  { name: 'title', label: 'Cohort title', required: true },
+                  { name: 'capacity', label: 'Capacity', type: 'number' },
+                ]}
+                submitLabel="Open cohort"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST('/api/v1/cohorts', {
+                      headers: apiHeaders(context),
+                      body: {
+                        deploymentId: String(values['deploymentId']),
+                        code: String(values['code']),
+                        title: String(values['title']),
+                        capacity: Number(values['capacity']) || null,
+                        idempotencyKey: requestId(),
+                      },
+                    }),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel
+              title="Join cohort"
+              description="Membership does not grant Class access or create participation unless the API does so."
+            >
+              <OperationForm
+                compact
+                fields={[
+                  { name: 'cohortId', label: 'Cohort ID', required: true },
+                  {
+                    name: 'enrollmentId',
+                    label: 'Enrollment ID',
+                    required: true,
+                  },
+                ]}
+                submitLabel="Join cohort"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST('/api/v1/cohorts/{cohortId}/members', {
+                      params: {
+                        path: { cohortId: String(values['cohortId']) },
+                      },
+                      headers: apiHeaders(context),
+                      body: {
+                        enrollmentId: String(values['enrollmentId']),
+                        idempotencyKey: requestId(),
+                      },
+                    }),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+
+            <WorkspacePanel title="Associate cohort Class">
+              <OperationForm
+                compact
+                fields={[
+                  { name: 'cohortId', label: 'Cohort ID', required: true },
+                  { name: 'classId', label: 'Class ID', required: true },
+                ]}
+                submitLabel="Associate Class"
+                onSubmit={async (values) =>
+                  unwrap(
+                    await api.POST('/api/v1/cohorts/{cohortId}/classes', {
+                      params: {
+                        path: { cohortId: String(values['cohortId']) },
+                      },
+                      headers: apiHeaders(context),
+                      body: {
+                        classId: String(values['classId']),
+                        idempotencyKey: requestId(),
+                      },
+                    }),
+                  )
+                }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+          </div>
+        </QueryState>
+      )}
+    </WorkspaceShell>
+  );
+}

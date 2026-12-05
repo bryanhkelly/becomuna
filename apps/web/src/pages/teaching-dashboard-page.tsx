@@ -1,0 +1,276 @@
+import {
+  Button,
+  EmptyState,
+  PageFrame,
+  PageHeader,
+  QueryState,
+  WorkspaceNotice,
+  WorkspacePanel,
+} from '@becomuna/brentwood';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { createApi, requestId, unwrap } from '../lib/api.js';
+import { useApiContext } from '../lib/api-context.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useSession } from '../lib/session.js';
+
+function messageOf(error: unknown): string | undefined {
+  return error instanceof Error ? error.message : undefined;
+}
+
+function dateTime(value: string): string {
+  return new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(value));
+}
+
+function SupervisionAssignmentItem({
+  supervisionStaffId,
+  role,
+  spaceName,
+  startsAt,
+  endsAt,
+  releasedAt,
+}: {
+  supervisionStaffId: string;
+  role: string;
+  spaceName: string;
+  startsAt: string;
+  endsAt: string;
+  releasedAt: string | null;
+}) {
+  const { context } = useApiContext();
+  const { headers } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const [pending, setPending] = useState<'check_in' | 'check_out'>();
+  const [receipt, setReceipt] = useState<string>();
+  const [error, setError] = useState<string>();
+
+  async function recordDuty(action: 'check_in' | 'check_out') {
+    setPending(action);
+    setError(undefined);
+    try {
+      const result = unwrap(
+        await client.POST(
+          '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
+          {
+            headers,
+            params: { path: { supervisionStaffId } },
+            body: {
+              eventId: requestId(),
+              requestId: requestId(),
+              action,
+            },
+          },
+        ),
+      );
+      setReceipt(`${result.action} receipt ${result.eventId}`);
+    } catch (cause) {
+      setError(messageOf(cause) || 'The supervision duty was not recorded.');
+    } finally {
+      setPending(undefined);
+    }
+  }
+
+  return (
+    <li>
+      <span className="status-label">{role}</span>
+      <strong>{spaceName}</strong>
+      <span>{dateTime(startsAt)}</span>
+      <small>Through {dateTime(endsAt)}</small>
+      <small>{releasedAt ? 'Released assignment' : 'Active assignment'}</small>
+      <div className="action-row">
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => void recordDuty('check_in')}
+          loading={pending === 'check_in'}
+          disabled={Boolean(releasedAt)}
+        >
+          Check in for duty
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => void recordDuty('check_out')}
+          loading={pending === 'check_out'}
+          disabled={Boolean(releasedAt)}
+        >
+          Check out of duty
+        </Button>
+      </div>
+      {receipt ? <small>{receipt}</small> : null}
+      {error ? (
+        <WorkspaceNotice tone="danger" announcement="assertive">
+          {error}
+        </WorkspaceNotice>
+      ) : null}
+    </li>
+  );
+}
+
+export function TeachingDashboardPage() {
+  const { context } = useApiContext();
+  const { session, headers, scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const teaching = useSdkQuery(`${scopeKey}:teaching-classes`, async (signal) =>
+    unwrap(
+      await client.GET('/api/v1/teaching-classes', {
+        headers,
+        signal,
+        params: { query: { limit: 50 } },
+      }),
+    ),
+  );
+  const facilitated = useSdkQuery(
+    `${scopeKey}:facilitated-sessions`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/facilitated-sessions', {
+          headers,
+          signal,
+          params: { query: { limit: 50 } },
+        }),
+      ),
+  );
+  const supervision = useSdkQuery(
+    `${scopeKey}:supervision-assignments`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/supervision-assignments', {
+          headers,
+          signal,
+          params: { query: { limit: 50 } },
+        }),
+      ),
+  );
+  const highlights = useSdkQuery(
+    `${scopeKey}:teaching-dashboard-highlights`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/dashboard-highlights', {
+          headers,
+          signal,
+        }),
+      ),
+  );
+
+  return (
+    <PageFrame id="main-content" width="dashboard" tabIndex={-1}>
+      <PageHeader
+        eyebrow="Teaching workspace"
+        title={`${session?.actor.givenName || 'Staff'}'s teaching day`}
+        subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
+      />
+      <div className="dashboard-grid">
+        <WorkspacePanel
+          title="Teaching Classes"
+          description="Native Classes where this actor has accepted teaching authority."
+        >
+          <QueryState
+            loading={teaching.loading ? 'Loading teaching Classes.' : undefined}
+            error={messageOf(teaching.error)}
+            onRetry={() => void teaching.refetch()}
+            isEmpty={!teaching.loading && !teaching.data?.items.length}
+            empty={<EmptyState title="No teaching Classes" />}
+          >
+            <ul className="workspace-list">
+              {teaching.data?.items.map((item) => (
+                <li key={item.id}>
+                  <span className="status-label">{item.state}</span>
+                  <Link to={`/classes/${item.id}`}>
+                    <strong>{item.title}</strong>
+                  </Link>
+                  <small>{item.deliveryMode}</small>
+                  <small>
+                    {item.startsAt ? dateTime(item.startsAt) : 'No start time'}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          </QueryState>
+        </WorkspacePanel>
+        <WorkspacePanel
+          title="Facilitated sessions"
+          description="Scheduled and active runs where this actor has facilitation authority."
+        >
+          <QueryState
+            loading={
+              facilitated.loading ? 'Loading facilitated sessions.' : undefined
+            }
+            error={messageOf(facilitated.error)}
+            onRetry={() => void facilitated.refetch()}
+            isEmpty={!facilitated.loading && !facilitated.data?.items.length}
+            empty={<EmptyState title="No facilitated sessions" />}
+          >
+            <ul className="workspace-list">
+              {facilitated.data?.items.map((item) => (
+                <li key={item.id}>
+                  <span className="status-label">{item.state}</span>
+                  <Link to={`/sessions/${item.id}`}>
+                    <strong>{item.title}</strong>
+                  </Link>
+                  <small>{dateTime(item.startsAt)}</small>
+                  <small>Class {item.classId}</small>
+                </li>
+              ))}
+            </ul>
+          </QueryState>
+        </WorkspacePanel>
+        <WorkspacePanel
+          title="Room supervision"
+          description="Scheduled room assignments. Duty or handoff acceptance is recorded separately."
+        >
+          <QueryState
+            loading={
+              supervision.loading
+                ? 'Loading supervision assignments.'
+                : undefined
+            }
+            error={messageOf(supervision.error)}
+            onRetry={() => void supervision.refetch()}
+            isEmpty={!supervision.loading && !supervision.data?.items.length}
+            empty={<EmptyState title="No supervision assignments" />}
+          >
+            <ul className="workspace-list">
+              {supervision.data?.items.map((item) => (
+                <SupervisionAssignmentItem
+                  key={item.id}
+                  supervisionStaffId={item.id}
+                  role={item.role}
+                  spaceName={item.spaceName}
+                  startsAt={item.startsAt}
+                  endsAt={item.endsAt}
+                  releasedAt={item.releasedAt}
+                />
+              ))}
+            </ul>
+          </QueryState>
+        </WorkspacePanel>
+        <WorkspacePanel
+          title="Authorized highlights"
+          description="Real workspace highlights returned for the current staff context."
+        >
+          <QueryState
+            loading={highlights.loading ? 'Loading highlights.' : undefined}
+            error={messageOf(highlights.error)}
+            onRetry={() => void highlights.refetch()}
+            isEmpty={!highlights.loading && !highlights.data?.items.length}
+            empty={<EmptyState title="No current highlights" />}
+          >
+            <ul className="workspace-list">
+              {highlights.data?.items.map((item) => (
+                <li key={item.id}>
+                  <strong>{item.title}</strong>
+                  {item.link ? <a href={item.link}>Open highlight</a> : null}
+                </li>
+              ))}
+            </ul>
+          </QueryState>
+        </WorkspacePanel>
+      </div>
+    </PageFrame>
+  );
+}

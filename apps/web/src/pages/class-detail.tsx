@@ -1,0 +1,750 @@
+import {
+  Button,
+  DirectoryTable,
+  EmptyState,
+  QueryState,
+  RecordFacts,
+  RecordHeader,
+  RecordLayout,
+  WorkspacePanel,
+} from '@becomuna/brentwood';
+import { Link, useParams } from 'react-router-dom';
+import { formText, OperationForm } from '../components/operation-form';
+import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { useApiContext } from '../lib/api-context';
+import { useApiQuery } from '../lib/use-api-query';
+
+export function ClassDetailPage() {
+  const { classId = '' } = useParams();
+  const { context, configured } = useApiContext();
+  const api = createApi(context);
+  const query = useApiQuery(
+    `class:${classId}:${context.operationId}:${context.organizationId}`,
+    async () => {
+      const common = {
+        params: { path: { classId } },
+        headers: apiHeaders(context),
+      };
+      const [registration, curriculum, roster, tracks, schedule] =
+        await Promise.all([
+          api.GET('/api/v1/classes/{classId}/registration', common),
+          api.GET('/api/v1/classes/{classId}/curriculum', common),
+          api.GET('/api/v1/classes/{classId}/roster', {
+            ...common,
+            params: { ...common.params, query: { limit: 100 } },
+          }),
+          api.GET('/api/v1/classes/{classId}/instructional-tracks', common),
+          api.GET('/api/v1/classes/{classId}/schedule', {
+            ...common,
+            params: { ...common.params, query: { limit: 100 } },
+          }),
+        ]);
+      return {
+        registration: unwrap(registration),
+        curriculum: unwrap(curriculum),
+        roster: unwrap(roster),
+        tracks: unwrap(tracks),
+        schedule: unwrap(schedule),
+      };
+    },
+  );
+
+  if (!configured) {
+    return (
+      <div className="page-pad">
+        <EmptyState
+          title="Connect an authorized session"
+          description="A Class detail requires a verified actor and operation context."
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-pad">
+      <QueryState
+        loading={query.loading ? 'Loading the Class record...' : undefined}
+        error={query.error instanceof Error ? query.error.message : undefined}
+        onRetry={query.refresh}
+      >
+        <RecordLayout
+          header={
+            <RecordHeader
+              eyebrow="Native Class"
+              title={query.data?.registration.title || 'Class record'}
+              subtitle={
+                <>
+                  <code>{classId}</code> · immutable curriculum and registration
+                  projections
+                </>
+              }
+              status={
+                <span className="status-pill">
+                  {query.data?.registration.windowState || 'not open'}
+                </span>
+              }
+              actions={
+                <>
+                  <Link className="button-link" to="/classes">
+                    Back to directory
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={query.refresh}
+                  >
+                    Refresh
+                  </Button>
+                </>
+              }
+            />
+          }
+          main={
+            <div className="record-stack">
+              <WorkspacePanel title="Operational registration">
+                <RecordFacts
+                  columns={3}
+                  items={[
+                    {
+                      label: 'Window state',
+                      value:
+                        query.data?.registration.windowState ||
+                        'Not configured',
+                    },
+                    {
+                      label: 'Audience',
+                      value:
+                        query.data?.registration.audience || 'Not configured',
+                    },
+                    {
+                      label: 'Delivery mode',
+                      value: query.data?.registration.deliveryMode || '-',
+                    },
+                    {
+                      label: 'Capacity',
+                      value: query.data?.registration.capacity ?? 'Unbounded',
+                    },
+                    {
+                      label: 'Occupied',
+                      value: query.data?.registration.occupied ?? '-',
+                    },
+                    {
+                      label: 'Held',
+                      value: query.data?.registration.held ?? '-',
+                    },
+                    {
+                      label: 'Remaining',
+                      value:
+                        query.data?.registration.remaining ?? 'Not limited',
+                    },
+                    {
+                      label: 'Sessions',
+                      value: query.data?.registration.sessionCount ?? '-',
+                    },
+                    {
+                      label: 'Entitlement required',
+                      value: query.data?.registration.entitlementRequired
+                        ? 'Yes'
+                        : 'No',
+                    },
+                  ]}
+                />
+              </WorkspacePanel>
+
+              <WorkspacePanel
+                title="Pinned curriculum"
+                description="This version does not change silently when a newer curriculum is published."
+              >
+                <RecordFacts
+                  columns={2}
+                  items={[
+                    {
+                      label: 'Course',
+                      value:
+                        query.data?.curriculum.courseTitle || 'Not adopted',
+                    },
+                    {
+                      label: 'Course version',
+                      value: (
+                        <code>
+                          {query.data?.curriculum.courseVersionId || '-'}
+                        </code>
+                      ),
+                    },
+                    {
+                      label: 'Adoption',
+                      value: (
+                        <code>
+                          {query.data?.curriculum.classAdoptionId ||
+                            query.data?.curriculum.adoptionId ||
+                            '-'}
+                        </code>
+                      ),
+                    },
+                    {
+                      label: 'State',
+                      value: query.data?.curriculum.withdrawn
+                        ? 'Withdrawn; existing pin preserved'
+                        : query.data?.curriculum.pinned
+                          ? 'Pinned'
+                          : 'Not pinned',
+                    },
+                  ]}
+                />
+              </WorkspacePanel>
+
+              <WorkspacePanel
+                title="Roster"
+                description="Enrollment facts only. No inferred attendance, grade, completion, or academic award."
+              >
+                <DirectoryTable
+                  label="Authorized Class roster"
+                  caption="People currently returned by the authoritative Class roster projection."
+                  rows={query.data?.roster.items ?? []}
+                  rowKey={(row) => row.id}
+                  columns={[
+                    {
+                      id: 'person',
+                      title: 'Learner',
+                      render: (row) => (
+                        <strong>
+                          {row.givenName} {row.familyName}
+                        </strong>
+                      ),
+                    },
+                    {
+                      id: 'personId',
+                      title: 'Person ID',
+                      render: (row) => <code>{row.personId}</code>,
+                    },
+                    {
+                      id: 'state',
+                      title: 'State',
+                      render: (row) => (
+                        <span className="status-pill">{row.state}</span>
+                      ),
+                    },
+                    {
+                      id: 'mode',
+                      title: 'Mode',
+                      render: (row) => row.creditMode,
+                    },
+                  ]}
+                  empty={
+                    <EmptyState
+                      title="No placements"
+                      description="Approved applications and seats are not enrollments; a completed enrollment will appear here."
+                    />
+                  }
+                />
+              </WorkspacePanel>
+
+              <WorkspacePanel
+                title="Instructional schedule"
+                description="Planned and actual Class-session records. Times are displayed in this browser's local timezone."
+              >
+                <DirectoryTable
+                  label="Authorized Class schedule"
+                  caption="Authoritative occurrence state and timing for the current Class."
+                  rows={query.data?.schedule.items ?? []}
+                  rowKey={(row) => row.id}
+                  columns={[
+                    {
+                      id: 'session',
+                      title: 'Session',
+                      render: (row) => (
+                        <strong>{row.title || 'Class session'}</strong>
+                      ),
+                    },
+                    {
+                      id: 'state',
+                      title: 'State',
+                      render: (row) => (
+                        <span className="status-pill">{row.state}</span>
+                      ),
+                    },
+                    {
+                      id: 'planned',
+                      title: 'Planned',
+                      render: (row) =>
+                        row.startsAt
+                          ? `${new Date(row.startsAt).toLocaleString()} to ${row.endsAt ? new Date(row.endsAt).toLocaleString() : 'unspecified'}`
+                          : 'Not scheduled',
+                    },
+                    {
+                      id: 'actual',
+                      title: 'Actual',
+                      render: (row) =>
+                        row.actualStart
+                          ? `${new Date(row.actualStart).toLocaleString()}${row.actualEnd ? ` to ${new Date(row.actualEnd).toLocaleString()}` : ''}`
+                          : 'Not started',
+                    },
+                    {
+                      id: 'id',
+                      title: 'Occurrence',
+                      render: (row) => <code>{row.id}</code>,
+                    },
+                  ]}
+                  empty={<EmptyState title="No scheduled occurrences" />}
+                />
+              </WorkspacePanel>
+
+              <WorkspacePanel
+                title="Instructional tracks"
+                description="Track choice does not replace enrollment, grade, or history."
+              >
+                <DirectoryTable
+                  label="Class instructional tracks"
+                  caption="Approved tracks adopted by this native Class."
+                  rows={query.data?.tracks.items ?? []}
+                  rowKey={(row) => row.trackAdoptionId}
+                  columns={[
+                    {
+                      id: 'title',
+                      title: 'Track',
+                      render: (row) => <strong>{row.title}</strong>,
+                    },
+                    {
+                      id: 'version',
+                      title: 'Version',
+                      render: (row) => <code>{row.trackVersionId}</code>,
+                    },
+                    {
+                      id: 'choice',
+                      title: 'Learner choice',
+                      render: (row) =>
+                        row.learnerChoiceEnabled ? 'Enabled' : 'Assigned',
+                    },
+                    {
+                      id: 'switch',
+                      title: 'Switching',
+                      render: (row) =>
+                        row.switchingEnabled ? 'Enabled' : 'Locked',
+                    },
+                  ]}
+                  empty={
+                    <EmptyState
+                      title="No instructional tracks"
+                      description="Publish an approved track for this Class when one is required."
+                    />
+                  }
+                />
+              </WorkspacePanel>
+            </div>
+          }
+          rail={
+            <div className="rail-stack">
+              <WorkspacePanel title="Registration window">
+                <OperationForm
+                  compact
+                  fields={[
+                    {
+                      name: 'open',
+                      label: 'Registration open',
+                      required: true,
+                      type: 'checkbox',
+                      initialValue:
+                        query.data?.registration.windowState === 'open',
+                    },
+                    {
+                      name: 'audience',
+                      label: 'Audience',
+                      required: true,
+                      type: 'select',
+                      initialValue: query.data?.registration.audience || 'open',
+                      options: [
+                        { value: 'enrolled', label: 'Already enrolled' },
+                        { value: 'invited', label: 'Invited' },
+                        { value: 'open', label: 'Open' },
+                      ],
+                    },
+                  ]}
+                  submitLabel="Set registration"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await api.POST('/api/v1/classes/{classId}/registration', {
+                        params: { path: { classId } },
+                        headers: apiHeaders(context),
+                        body: {
+                          open: Boolean(values['open']),
+                          audience: String(values['audience']) as
+                            'enrolled' | 'invited' | 'open',
+                          idempotencyKey: requestId(),
+                        },
+                      }),
+                    )
+                  }
+                  onSuccess={query.refresh}
+                />
+              </WorkspacePanel>
+              <WorkspacePanel
+                title="Assign instructional staff"
+                description="Enter identities from APP-01's authorized placement records. This client does not guess available people or grant authority."
+              >
+                <OperationForm
+                  compact
+                  fields={[
+                    { name: 'personId', label: 'Person ID', required: true },
+                    {
+                      name: 'assignmentId',
+                      label: 'Operation staff assignment ID',
+                      required: true,
+                    },
+                    {
+                      name: 'role',
+                      label: 'Class role',
+                      required: true,
+                      type: 'select',
+                      initialValue: 'teacher',
+                      options: [
+                        { value: 'teacher', label: 'Teacher' },
+                        { value: 'instructor', label: 'Instructor' },
+                        { value: 'facilitator', label: 'Facilitator' },
+                        { value: 'tutor', label: 'Tutor' },
+                        { value: 'assistant', label: 'Assistant' },
+                        { value: 'grader', label: 'Grader' },
+                      ],
+                    },
+                    {
+                      name: 'validFrom',
+                      label: 'Valid from',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                    {
+                      name: 'validTo',
+                      label: 'Valid until',
+                      type: 'datetime-local',
+                    },
+                  ]}
+                  submitLabel="Assign staff"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await api.POST(
+                        '/api/v1/classes/{classId}/staff-assignments',
+                        {
+                          params: { path: { classId } },
+                          headers: apiHeaders(context),
+                          body: {
+                            personId: String(values['personId']),
+                            assignmentId: String(values['assignmentId']),
+                            role: String(values['role']) as
+                              | 'teacher'
+                              | 'instructor'
+                              | 'facilitator'
+                              | 'tutor'
+                              | 'assistant'
+                              | 'grader',
+                            validFrom: new Date(
+                              formText(values['validFrom']),
+                            ).toISOString(),
+                            validTo: formText(values['validTo'])
+                              ? new Date(
+                                  formText(values['validTo']),
+                                ).toISOString()
+                              : null,
+                          },
+                        },
+                      ),
+                    )
+                  }
+                />
+              </WorkspacePanel>
+              <WorkspacePanel
+                title="Schedule a Class occurrence"
+                description="Calendar identity is supplied by the accepted scheduling owner. Conflicts are resolved by the API."
+              >
+                <OperationForm
+                  compact
+                  fields={[
+                    {
+                      name: 'calendarId',
+                      label: 'Calendar ID',
+                      required: true,
+                    },
+                    { name: 'title', label: 'Session title', required: true },
+                    {
+                      name: 'startsAt',
+                      label: 'Starts at',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                    {
+                      name: 'endsAt',
+                      label: 'Ends at',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                  ]}
+                  submitLabel="Schedule occurrence"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await api.POST('/api/v1/classes/{classId}/sessions', {
+                        params: { path: { classId } },
+                        headers: apiHeaders(context),
+                        body: {
+                          occurrenceId: requestId(),
+                          eventId: requestId(),
+                          calendarId: String(values['calendarId']),
+                          title: String(values['title']),
+                          startsAt: new Date(
+                            String(values['startsAt']),
+                          ).toISOString(),
+                          endsAt: new Date(
+                            String(values['endsAt']),
+                          ).toISOString(),
+                        },
+                      }),
+                    )
+                  }
+                  onSuccess={query.refresh}
+                />
+              </WorkspacePanel>
+              <WorkspacePanel
+                title="Reserve instruction room"
+                description="Use an exact accepted space ID. Reservation state does not prove actual staff or learner presence."
+              >
+                <OperationForm
+                  compact
+                  fields={[
+                    {
+                      name: 'occurrenceId',
+                      label: 'Occurrence ID',
+                      required: true,
+                    },
+                    { name: 'spaceId', label: 'Space ID', required: true },
+                  ]}
+                  submitLabel="Reserve room"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await api.POST(
+                        '/api/v1/class-sessions/{occurrenceId}/room-reservations',
+                        {
+                          params: {
+                            path: {
+                              occurrenceId: String(values['occurrenceId']),
+                            },
+                          },
+                          headers: apiHeaders(context),
+                          body: {
+                            spaceId: String(values['spaceId']),
+                            reservationId: requestId(),
+                          },
+                        },
+                      ),
+                    )
+                  }
+                  onSuccess={query.refresh}
+                />
+              </WorkspacePanel>
+              <WorkspacePanel
+                title="Reschedule occurrence"
+                description="Expected start and end provide conflict protection; the server applies the change."
+              >
+                <OperationForm
+                  compact
+                  fields={[
+                    {
+                      name: 'occurrenceId',
+                      label: 'Occurrence ID',
+                      required: true,
+                    },
+                    {
+                      name: 'expectedStart',
+                      label: 'Expected start',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                    {
+                      name: 'expectedEnd',
+                      label: 'Expected end',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                    {
+                      name: 'startsAt',
+                      label: 'New start',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                    {
+                      name: 'endsAt',
+                      label: 'New end',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                  ]}
+                  submitLabel="Reschedule"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await api.POST(
+                        '/api/v1/class-sessions/{occurrenceId}/reschedule',
+                        {
+                          params: {
+                            path: {
+                              occurrenceId: String(values['occurrenceId']),
+                            },
+                          },
+                          headers: apiHeaders(context),
+                          body: {
+                            expectedStart: new Date(
+                              String(values['expectedStart']),
+                            ).toISOString(),
+                            expectedEnd: new Date(
+                              String(values['expectedEnd']),
+                            ).toISOString(),
+                            startsAt: new Date(
+                              String(values['startsAt']),
+                            ).toISOString(),
+                            endsAt: new Date(
+                              String(values['endsAt']),
+                            ).toISOString(),
+                          },
+                        },
+                      ),
+                    )
+                  }
+                  onSuccess={query.refresh}
+                />
+              </WorkspacePanel>
+              <WorkspacePanel
+                title="Cancel occurrence"
+                description="Cancellation changes schedule state only. It does not invent attendance or grade outcomes."
+              >
+                <OperationForm
+                  compact
+                  fields={[
+                    {
+                      name: 'occurrenceId',
+                      label: 'Occurrence ID',
+                      required: true,
+                    },
+                    {
+                      name: 'expectedStart',
+                      label: 'Expected start',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                    {
+                      name: 'expectedEnd',
+                      label: 'Expected end',
+                      required: true,
+                      type: 'datetime-local',
+                    },
+                  ]}
+                  submitLabel="Cancel occurrence"
+                  submitTone="danger"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await api.POST(
+                        '/api/v1/class-sessions/{occurrenceId}/cancel',
+                        {
+                          params: {
+                            path: {
+                              occurrenceId: String(values['occurrenceId']),
+                            },
+                          },
+                          headers: apiHeaders(context),
+                          body: {
+                            expectedStart: new Date(
+                              String(values['expectedStart']),
+                            ).toISOString(),
+                            expectedEnd: new Date(
+                              String(values['expectedEnd']),
+                            ).toISOString(),
+                          },
+                        },
+                      ),
+                    )
+                  }
+                  onSuccess={query.refresh}
+                />
+              </WorkspacePanel>
+              <WorkspacePanel
+                title="Versioned consent policy"
+                description="Learners or authorized representatives accept consent through their own persona workflow."
+              >
+                <OperationForm
+                  compact
+                  fields={[
+                    {
+                      name: 'consentVersion',
+                      label: 'Consent version',
+                      required: true,
+                    },
+                    {
+                      name: 'consentText',
+                      label: 'Consent text',
+                      required: true,
+                      type: 'textarea',
+                    },
+                    { name: 'consentDigest', label: 'Digest', required: true },
+                  ]}
+                  submitLabel="Publish policy"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await api.POST(
+                        '/api/v1/classes/{classId}/registration/consent-policy',
+                        {
+                          params: { path: { classId } },
+                          headers: apiHeaders(context),
+                          body: {
+                            consentVersion: String(values['consentVersion']),
+                            consentText: String(values['consentText']),
+                            consentDigest: String(values['consentDigest']),
+                            idempotencyKey: requestId(),
+                          },
+                        },
+                      ),
+                    )
+                  }
+                />
+              </WorkspacePanel>
+              <WorkspacePanel title="Publish instructional track">
+                <OperationForm
+                  compact
+                  fields={[
+                    { name: 'title', label: 'Track title', required: true },
+                    {
+                      name: 'learnerChoiceEnabled',
+                      label: 'Learner choice enabled',
+                      type: 'checkbox',
+                    },
+                    {
+                      name: 'switchingEnabled',
+                      label: 'Track switching enabled',
+                      type: 'checkbox',
+                    },
+                  ]}
+                  submitLabel="Publish track"
+                  onSubmit={async (values) =>
+                    unwrap(
+                      await api.POST(
+                        '/api/v1/classes/{classId}/instructional-tracks',
+                        {
+                          params: { path: { classId } },
+                          headers: apiHeaders(context),
+                          body: {
+                            title: String(values['title']),
+                            learnerChoiceEnabled: Boolean(
+                              values['learnerChoiceEnabled'],
+                            ),
+                            switchingEnabled: Boolean(
+                              values['switchingEnabled'],
+                            ),
+                            idempotencyKey: requestId(),
+                          },
+                        },
+                      ),
+                    )
+                  }
+                  onSuccess={query.refresh}
+                />
+              </WorkspacePanel>
+            </div>
+          }
+        />
+      </QueryState>
+    </div>
+  );
+}
