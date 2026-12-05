@@ -44,7 +44,7 @@ COMMENT ON TABLE public.communication_threads IS 'Internal correspondence and co
 -- Lesson discussions follow the effective curriculum pin and withdrawal
 -- boundary. A retained historical adoption alone grants no current access.
 CREATE FUNCTION becomuna_auth.class_discussion_lesson(p_class uuid,p_lesson uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
  SELECT p_lesson IS NULL OR EXISTS(
  SELECT 1 FROM classes c JOIN deployments d ON d.id=c.deployment_id
  JOIN class_curriculum_adoptions cca ON cca.class_id=c.id
@@ -56,7 +56,7 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_t
  AND ca.valid_from<=now() AND (ca.valid_to IS NULL OR ca.valid_to>now())
  AND NOT EXISTS(SELECT 1 FROM content_withdrawals w JOIN content_manifests m ON m.id=w.manifest_id
   WHERE m.course_version_id=cv.id AND w.effective_at<=now()))
-$;
+$$;
 REVOKE ALL ON FUNCTION becomuna_auth.class_discussion_lesson(uuid,uuid) FROM PUBLIC,becomuna_app;
 
 -- Validate typed context against its authoritative owning Class. The
