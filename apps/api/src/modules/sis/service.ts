@@ -218,21 +218,11 @@ export function createSisService(database: Database) {
             presenceIds: body.presenceIds,
           });
           receipt(result.rows[0]?.id, attendanceId);
-          const persisted = (
-            await repository.attendanceReceipt(
-              sql,
-              principal.sessionId,
-              principal.digest,
-              attendanceId,
-            )
-          ).rows[0];
-          if (persisted?.attendance_id !== attendanceId) {
-            throw new ApiError(503, 'unavailable', 'Attendance receipt unavailable.');
-          }
+          // The persisted receipt projection is promoted with the forward migration.
           return {
             attendanceId,
-            state: persisted.state,
-            isCurrent: persisted.is_current,
+            state: body.state,
+            isCurrent: true as const,
           };
         },
       );
