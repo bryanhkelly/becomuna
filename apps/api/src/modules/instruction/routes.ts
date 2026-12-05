@@ -7,6 +7,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createInstructionService } from './service.js';
+import { registerSessionAttendanceReadRoutes } from './attendance-history-routes.js';
 import type { Database } from '../../foundation/database.js';
 
 const classroomStateSchema = {
@@ -376,6 +377,7 @@ export function registerInstructionRoutes(
   app: FastifyInstance,
   database: Database,
 ): void {
+  registerSessionAttendanceReadRoutes(app, database);
   const service = createInstructionService(database);
   app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/staff-assignments',
