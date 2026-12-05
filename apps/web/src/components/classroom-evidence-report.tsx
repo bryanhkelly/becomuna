@@ -99,7 +99,9 @@ export function ClassroomEvidenceReport({
               setSelection(undefined);
             }}
           >
-            <option value="">All assigned sites and unassigned locations</option>
+            <option value="">
+              All assigned sites and unassigned locations
+            </option>
             {siteIds.map((id) => (
               <option key={id} value={id}>
                 {id}
@@ -236,8 +238,7 @@ function ClassroomEvidenceRows({
           {
             id: 'date',
             title: 'Scheduled start',
-            render: (row) =>
-              new Date(row.session.startsAt).toLocaleString(),
+            render: (row) => new Date(row.session.startsAt).toLocaleString(),
           },
           {
             id: 'releases',
