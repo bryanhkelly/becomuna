@@ -22,6 +22,7 @@ const capture = {
   filters: {},
 };
 const cases = [
+  { method: 'GET', suffix: '/executive-scorecard?start=2025-01-01&end=2025-02-01&currency=USD' },
   { method: 'GET', suffix: '/metrics' },
   { method: 'GET', suffix: '/metrics/' + id + '/grants' },
   { method: 'GET', suffix: '/observations/' + id },
@@ -85,7 +86,7 @@ void test('reporting routes are registered in canonical OpenAPI', async () => {
     const operations = Object.entries(paths)
       .filter(([path]) => path.includes('/reporting/'))
       .flatMap(([, item]) => [item?.get, item?.post].filter(Boolean));
-    assert.equal(operations.length, 10);
+    assert.equal(operations.length, 11);
     for (const operation of operations) {
       assert.deepEqual(operation?.security, [{ bearerAuth: [] }]);
     }
