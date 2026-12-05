@@ -30,7 +30,10 @@ const contactProjection = recordSchemaOf({
   directAllowed: boolean,
   guardianContexts: {
     type: 'array',
-    items: recordSchemaOf({ guardianAuthorityId: uuidSchema, dependentName: text }),
+    items: recordSchemaOf({
+      guardianAuthorityId: uuidSchema,
+      dependentName: text,
+    }),
   },
 });
 const discussionProjection = recordSchemaOf({
