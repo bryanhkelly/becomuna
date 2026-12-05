@@ -42,7 +42,7 @@ void test('the current resource retains its own state', () => {
   assert.equal(queryStateForKey(state.key, state), state);
 });
 
-test('refresh waits for readback and a newer refresh settles superseded callers', async () => {
+void test('refresh waits for readback and a newer refresh settles superseded callers', async () => {
   const queue = createQueryRefreshQueue();
   const first = queue.request();
   const second = queue.request();
@@ -57,7 +57,7 @@ test('refresh waits for readback and a newer refresh settles superseded callers'
   assert.equal(complete, true);
 });
 
-test('older completion cannot settle a newer refresh and scope cleanup cancels it', async () => {
+void test('older completion cannot settle a newer refresh and scope cleanup cancels it', async () => {
   const queue = createQueryRefreshQueue();
   const first = queue.request();
   const second = queue.request();
