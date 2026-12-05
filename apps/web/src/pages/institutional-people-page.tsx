@@ -679,46 +679,6 @@ export function InstitutionalPeoplePage() {
               }}
             />
           </WorkspacePanel>
-          <WorkspacePanel title="Global account administration">
-            <WorkspaceNotice tone="attention">
-              This command changes account status across all organizations. The
-              API must independently authorize the actor; organization access
-              alone is not treated as authority.
-            </WorkspaceNotice>
-            <OperationForm
-              fields={[
-                { name: 'personId', label: 'Person ID', required: true },
-                {
-                  name: 'status',
-                  label: 'Global status',
-                  type: 'select',
-                  options: [
-                    { value: 'active', label: 'Active' },
-                    { value: 'disabled', label: 'Disabled' },
-                  ],
-                  required: true,
-                },
-              ]}
-              submitLabel="Set global status"
-              submitTone="danger"
-              onSubmit={async (values) => {
-                const response = await client.POST(
-                  '/api/v1/account-administration/{personId}/status',
-                  {
-                    headers,
-                    params: {
-                      path: { personId: formText(values['personId']) },
-                    },
-                    body: {
-                      status: formText(values['status']) as
-                        'active' | 'disabled',
-                    },
-                  },
-                );
-                return unwrap(response);
-              }}
-            />
-          </WorkspacePanel>
         </div>
       ) : null}
     </PageFrame>

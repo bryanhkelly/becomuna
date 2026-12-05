@@ -67,6 +67,7 @@ import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
 import { OverviewPage } from './pages/overview.js';
 import { GoLinkPage } from './pages/go-link-page.js';
+import { PlatformAccountsPage } from './pages/platform-accounts-page.js';
 import { PublicWebsitePage } from './pages/public-website-page.js';
 import { RegistrationPage } from './pages/registration-page.js';
 import { RegistrarPage } from './pages/registrar-page.js';
@@ -309,6 +310,8 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
     'manage_organization',
   );
   const canReadFinance = session.workspace.capabilities.includes('read_finance');
+  const canAdministerAccounts =
+    session.workspace.capabilities.includes('administer_accounts');
   const canLearn = session.workspace.capabilities.includes('read_learner');
   const canTeach = session.workspace.roles.some((role) => /teacher|instructor|educator/i.test(role));
   const canScore = session.workspace.roles.some((role) => /teacher|scorer|assessor/i.test(role));
@@ -435,6 +438,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   icon: <ProductIcon name="overview" />,
                   href: `/organizations/${session.workspace.organizationId}/billing`,
                   current: location.pathname.includes('/billing'),
+                },
+              ]
+            : []),
+          ...(canAdministerAccounts
+            ? [
+                {
+                  id: 'platform-accounts',
+                  label: 'Platform accounts',
+                  icon: <ProductIcon name="organization" />,
+                  href: '/platform/accounts',
+                  current: location.pathname === '/platform/accounts',
                 },
               ]
             : []),
@@ -590,6 +604,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         : []),
     ],
     [
+      canAdministerAccounts,
       canAdministerPrograms,
       canLearn,
       canTeach,
@@ -818,6 +833,7 @@ export function App() {
         <Route path="/student-services" element={<StudentServicesPage />} />
         <Route path="/completion" element={<CompletionPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
+        <Route path="/platform/accounts" element={<PlatformAccountsPage />} />
         <Route
           path="/organizations/:organizationId/billing"
           element={<OrganizationBillingPage />}
