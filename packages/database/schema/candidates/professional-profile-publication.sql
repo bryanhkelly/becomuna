@@ -1,0 +1,203 @@
+-- Unallocated candidate: integrate through WS-00 after isolated acceptance.
+-- One canonical person, immutable professional presentation versions. Private by default.
+CREATE TABLE public.professional_profile_versions (
+  id uuid PRIMARY KEY,
+  person_id uuid NOT NULL REFERENCES public.persons(id),
+  revision integer NOT NULL CHECK (revision > 0),
+  display_name text NOT NULL CHECK (char_length(btrim(display_name)) BETWEEN 1 AND 200),
+  professional_title text NOT NULL CHECK (char_length(btrim(professional_title)) BETWEEN 1 AND 200),
+  biography text NOT NULL CHECK (char_length(biography) <= 4000),
+  expertise text[] NOT NULL DEFAULT '{}',
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  UNIQUE (person_id, revision),
+  CHECK (cardinality(expertise) <= 20 AND array_position(expertise, NULL) IS NULL)
+);
+
+ALTER TABLE public.professional_profile_versions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.professional_profile_versions FROM PUBLIC, becomuna_app;
+
+-- Editing a profile never changes employment, a role assignment, or a qualification.
+-- The canonical command actor, not a supplied person ID, owns this self-service write.
+CREATE FUNCTION becomuna_auth.save_my_professional_profile(
+  p_session uuid, p_digest text, p_version uuid, p_expected_head uuid,
+  p_name text, p_title text, p_biography text, p_expertise text[]
+) RETURNS TABLE(id uuid, revision integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE actor uuid; head public.professional_profile_versions%ROWTYPE;
+        prior public.professional_profile_versions%ROWTYPE;
+BEGIN
+  actor := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF p_version IS NULL OR p_name IS NULL OR p_title IS NULL
+     OR p_biography IS NULL OR p_expertise IS NULL
+     OR char_length(btrim(p_name)) NOT BETWEEN 1 AND 200
+     OR char_length(btrim(p_title)) NOT BETWEEN 1 AND 200
+     OR char_length(p_biography) > 4000 OR cardinality(p_expertise) > 20
+     OR EXISTS (SELECT 1 FROM unnest(p_expertise) AS item(value)
+                WHERE value IS NULL OR char_length(btrim(value)) NOT BETWEEN 1 AND 100)
+  THEN
+    RAISE EXCEPTION 'invalid professional profile' USING ERRCODE = '23514';
+  END IF;
+  PERFORM 1 FROM public.persons p WHERE p.id = actor AND p.status = 'active' FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'professional profile unavailable' USING ERRCODE = '42501';
+  END IF;
+  SELECT v.* INTO prior FROM public.professional_profile_versions v WHERE v.id = p_version;
+  IF FOUND THEN
+    IF prior.person_id IS DISTINCT FROM actor
+       OR prior.display_name IS DISTINCT FROM btrim(p_name)
+       OR prior.professional_title IS DISTINCT FROM btrim(p_title)
+       OR prior.biography IS DISTINCT FROM p_biography
+       OR prior.expertise IS DISTINCT FROM p_expertise
+       OR p_expected_head IS DISTINCT FROM (
+         SELECT v.id FROM public.professional_profile_versions v
+         WHERE v.person_id = actor AND v.revision = prior.revision - 1
+       )
+    THEN
+      RAISE EXCEPTION 'professional profile payload conflict' USING ERRCODE = '23505';
+    END IF;
+    RETURN QUERY SELECT prior.id, prior.revision;
+    RETURN;
+  END IF;
+  SELECT v.* INTO head FROM public.professional_profile_versions v
+    WHERE v.person_id = actor ORDER BY v.revision DESC LIMIT 1;
+  IF p_expected_head IS DISTINCT FROM head.id THEN
+    RAISE EXCEPTION 'professional profile revision conflict' USING ERRCODE = '40001';
+  END IF;
+  INSERT INTO public.professional_profile_versions
+    (id, person_id, revision, display_name, professional_title, biography, expertise)
+  VALUES (p_version, actor, coalesce(head.revision, 0) + 1, btrim(p_name),
+          btrim(p_title), p_biography, p_expertise)
+  RETURNING professional_profile_versions.* INTO prior;
+  RETURN QUERY SELECT prior.id, prior.revision;
+END;
+$$;
+
+CREATE FUNCTION becomuna_auth.my_professional_profile(p_session uuid, p_digest text)
+RETURNS TABLE(id uuid, revision integer, display_name text, professional_title text,
+              biography text, expertise text[])
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE actor uuid;
+BEGIN
+  actor := becomuna_auth.require_command_actor(p_session, p_digest);
+  RETURN QUERY SELECT v.id, v.revision, v.display_name, v.professional_title,
+                      v.biography, v.expertise
+  FROM public.professional_profile_versions v
+  JOIN public.persons p ON p.id = v.person_id AND p.status = 'active'
+  WHERE v.person_id = actor ORDER BY v.revision DESC LIMIT 1;
+END;
+$$;
+
+-- The website stores references, never copies of private personnel records.
+-- An exact current, self-granted, site-scoped website-publication consent is required.
+-- A consent for one organization's site cannot authorize another site's publication.
+CREATE FUNCTION becomuna_auth.professional_profile_website_projection(
+  p_website uuid, p_selection jsonb
+) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE result jsonb;
+BEGIN
+  IF jsonb_typeof(p_selection) IS DISTINCT FROM 'object' THEN RETURN NULL; END IF;
+  IF EXISTS (SELECT 1 FROM jsonb_object_keys(p_selection) AS k(key)
+             WHERE key NOT IN ('profileVersionId', 'consentId', 'role')) THEN
+    RETURN NULL;
+  END IF;
+  IF coalesce(p_selection->>'role', '') NOT IN
+       ('teacher','faculty','instructor','speaker','mentor','facilitator','leader','expert','author','advisor')
+  THEN RETURN NULL; END IF;
+  SELECT jsonb_build_object(
+    'displayName', v.display_name, 'title', v.professional_title,
+    'biography', v.biography, 'expertise', to_jsonb(v.expertise),
+    'role', p_selection->>'role'
+  ) INTO result
+  FROM public.professional_profile_versions v
+  JOIN public.persons p ON p.id = v.person_id AND p.status = 'active'
+  JOIN public.consents c ON c.subject_id = v.person_id AND c.actor_id = v.person_id
+  JOIN public.consent_scopes s ON s.id = c.consent_scope_id
+  JOIN public.websites w ON w.id = p_website
+  WHERE v.id::text = lower(p_selection->>'profileVersionId')
+    AND c.id::text = lower(p_selection->>'consentId')
+    AND c.decision = 'granted' AND c.is_current
+    AND c.purpose = 'website_publication' AND s.purpose = c.purpose
+    AND c.policy_revision = s.policy_version
+    AND s.controller_id = w.owner_id
+    AND (s.recipient_id IS NULL OR s.recipient_id = w.owner_id)
+    AND s.scope_id IS NOT NULL AND EXISTS (
+      SELECT 1 FROM public.website_bindings b
+      WHERE b.website_id = w.id AND b.entity_id = s.scope_id
+    )
+    AND c.recorded_at >= v.created_at
+    AND c.recorded_at <= statement_timestamp()
+    AND (c.expires_at IS NULL OR c.expires_at > statement_timestamp());
+  RETURN result;
+END;
+$$;
+
+-- Existing website creation/approval/publication commands still own their lifecycle.
+-- Validate references at the persisted revision boundary, including approval/publish.
+CREATE FUNCTION becomuna_auth.validate_website_professional_profiles()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE selection jsonb;
+BEGIN
+  IF NEW.content ? 'featuredPeople' THEN
+    RAISE EXCEPTION 'featuredPeople is a read-only public projection' USING ERRCODE = '23514';
+  END IF;
+  IF NOT (NEW.content ? 'featuredProfileSelections') THEN RETURN NEW; END IF;
+  IF jsonb_typeof(NEW.content->'featuredProfileSelections') IS DISTINCT FROM 'array' THEN
+    RAISE EXCEPTION 'invalid featured profile selections' USING ERRCODE = '23514';
+  END IF;
+  IF jsonb_array_length(NEW.content->'featuredProfileSelections') > 30 THEN
+    RAISE EXCEPTION 'too many featured profile selections' USING ERRCODE = '23514';
+  END IF;
+  FOR selection IN SELECT value FROM jsonb_array_elements(NEW.content->'featuredProfileSelections')
+  LOOP
+    IF becomuna_auth.professional_profile_website_projection(NEW.website_id, selection) IS NULL THEN
+      RAISE EXCEPTION 'featured profile requires current publication consent' USING ERRCODE = '23514';
+    END IF;
+  END LOOP;
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER website_professional_profiles_guard
+BEFORE INSERT OR UPDATE OF content, state ON public.website_revisions
+FOR EACH ROW EXECUTE FUNCTION becomuna_auth.validate_website_professional_profiles();
+
+-- Re-evaluate publication consent on every public or bearer-preview read. Retain
+-- original immutable selection evidence for authorized publication history only.
+CREATE OR REPLACE FUNCTION becomuna_auth.ws06_disclosable_website_content(p_website uuid, p_content jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE projected jsonb; people jsonb;
+BEGIN
+  projected := p_content - 'featuredProfileSelections' - 'featuredPeople';
+  IF p_content ? 'siteStory' THEN
+    IF NOT becomuna_auth.ws06_site_story_consent_current(p_website, p_content) THEN
+      projected := projected - 'siteStory';
+    ELSE
+      projected := projected #- '{siteStory,consentId}' #- '{siteStory,subjectId}';
+    END IF;
+  END IF;
+  IF jsonb_typeof(p_content->'featuredProfileSelections') = 'array' THEN
+    SELECT coalesce(jsonb_agg(approved.value ORDER BY selection.ordinality), '[]'::jsonb)
+      INTO people
+    FROM jsonb_array_elements(p_content->'featuredProfileSelections') WITH ORDINALITY AS selection(value, ordinality)
+    CROSS JOIN LATERAL (
+      SELECT becomuna_auth.professional_profile_website_projection(p_website, selection.value) AS value
+    ) approved
+    WHERE approved.value IS NOT NULL;
+    IF jsonb_array_length(people) > 0 THEN
+      projected := projected || jsonb_build_object('featuredPeople', people);
+    END IF;
+  END IF;
+  RETURN projected;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.save_my_professional_profile(uuid,text,uuid,uuid,text,text,text,text[]) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.my_professional_profile(uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.professional_profile_website_projection(uuid,jsonb) FROM PUBLIC, becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.validate_website_professional_profiles() FROM PUBLIC, becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.ws06_disclosable_website_content(uuid,jsonb) FROM PUBLIC, becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.save_my_professional_profile(uuid,text,uuid,uuid,text,text,text,text[]) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.my_professional_profile(uuid,text) TO becomuna_app;

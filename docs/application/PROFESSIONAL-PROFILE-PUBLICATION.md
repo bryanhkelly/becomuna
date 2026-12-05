@@ -1,0 +1,56 @@
+# Professional identity and featured people
+
+Status: implemented database candidate; not allocated, applied, or accepted.
+This is a single shared professional presentation capability, not a second
+identity, personnel, qualification, curriculum, or website CMS.
+
+The candidate in `packages/database/schema/candidates/professional-profile-publication.sql`
+introduces immutable person-owned presentation versions and the restricted
+self-service save/read commands. It references existing canonical persons,
+consent scopes, consents, and website revisions. No existing numbered migration
+is changed. The accompanying SQL scenario exercises pinned publication,
+cross-organization denial, malformed inputs, direct injection, runtime
+privileges, and revocation. The scenario must run on a disposable database.
+
+## First vertical slice and integration boundary
+
+- Save a self-owned version using the command actor, an idempotent version
+  identity, and an expected head. Editing a biography does not confer a staff
+  role or verify qualifications.
+- Website content stores ordered `featuredProfileSelections` referencing
+  immutable profile versions and exact site-scoped publication consent.
+  `featuredPeople` is a derived, allowlisted public projection only. The
+  existing website draft/approval/publication lifecycle stays authoritative.
+- Existing website story disclosure is preserved. Public and preview reads
+  omit the internal references and re-evaluate consent on each read.
+- Portraits are intentionally not in this slice. Existing activated media
+  and media releases must both be checked before signing or rendering a
+  professional portrait, including after rights withdrawal. Do not use a
+  general website image list to bypass this check.
+
+## Integration gate
+
+WS-00 must allocate the next unused migration, reconcile the canonical model
+and compiled schema, and verify the complete candidate against the latest
+main on an isolated disposable database. Do not apply to primary without
+owner-authorized migration. Test real authenticated commands, self-context
+denial, same-key replay, changed payload, competing expected heads, website
+draft/approval/publication, independent persisted readback and withdrawal.
+
+After that gate, expose the restricted commands in the existing identity or
+organization module through canonical HTTP routes and regenerate OpenAPI and
+SDK. Use the same professional profile editor for teacher, instructor,
+facilitator and other professional self experiences. Add approved contributor
+selection to institutional program and offering-version management, preserving
+the native Class and actual teacher assignments. Guest speakers and external
+contributors without logins require a separately authorized delegated capture
+and consent flow, not fabricated accounts or teacher assignments.
+
+Launch Studio should select authorized pinned profiles from the same catalog,
+not require copying biographies. Use the same projection and Brentwood
+components for program, class, event, institutional leadership, websites and
+marketing; context roles and order do not imply operational access.
+Credential claims must distinguish self-reported descriptions from verified
+professional qualifications. Cross-institution reuse requires explicit
+publication authorization. Do not advertise these remaining capabilities as
+implemented until the corresponding scenario and UI are verified.

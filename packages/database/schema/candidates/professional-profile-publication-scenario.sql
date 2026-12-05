@@ -1,0 +1,86 @@
+-- Candidate acceptance; install professional-profile-publication.sql on a disposable database first.
+-- Roll back all fixture data. No production or shared-environment execution.
+BEGIN;
+DO $$
+BEGIN
+  IF current_database() NOT LIKE 'becomuna_test_%' THEN
+    RAISE EXCEPTION 'professional profile acceptance requires disposable database';
+  END IF;
+END $$;
+
+INSERT INTO public.organizations(id,name,status) VALUES
+ ('f9100000-0000-4000-8000-000000000001','Profile fixture','active'),
+ ('f9100000-0000-4000-8000-000000000002','Other fixture','active');
+INSERT INTO public.persons(id,given_name,family_name,status) VALUES
+ ('f9100000-0000-4000-8000-000000000003','Fixture','Teacher','active');
+INSERT INTO public.sites(id,name,kind,timezone,status,owner_id) VALUES
+ ('f9100000-0000-4000-8000-000000000004','Fixture site','virtual','UTC','active','f9100000-0000-4000-8000-000000000001'),
+ ('f9100000-0000-4000-8000-000000000005','Other site','virtual','UTC','active','f9100000-0000-4000-8000-000000000002');
+INSERT INTO public.entity_refs(id,site_id,kind) VALUES
+ ('f9100000-0000-4000-8000-000000000006','f9100000-0000-4000-8000-000000000004','site'),
+ ('f9100000-0000-4000-8000-000000000007','f9100000-0000-4000-8000-000000000005','site');
+INSERT INTO public.websites(id,owner_id,name,status) VALUES
+ ('f9100000-0000-4000-8000-000000000008','f9100000-0000-4000-8000-000000000001','Fixture site','active'),
+ ('f9100000-0000-4000-8000-000000000009','f9100000-0000-4000-8000-000000000002','Other site','active');
+INSERT INTO public.website_bindings(id,website_id,entity_id) VALUES
+ ('f9100000-0000-4000-8000-000000000010','f9100000-0000-4000-8000-000000000008','f9100000-0000-4000-8000-000000000006'),
+ ('f9100000-0000-4000-8000-000000000011','f9100000-0000-4000-8000-000000000009','f9100000-0000-4000-8000-000000000007');
+INSERT INTO public.professional_profile_versions(id,person_id,revision,display_name,professional_title,biography,expertise,created_at) VALUES
+ ('f9100000-0000-4000-8000-000000000012','f9100000-0000-4000-8000-000000000003',1,'Fixture Teacher','Instructor','Approved biography',ARRAY['Leadership'],now()-interval '1 hour'),
+ ('f9100000-0000-4000-8000-000000000013','f9100000-0000-4000-8000-000000000003',2,'Fixture Teacher','Updated title','New biography',ARRAY['Leadership'],now()+interval '1 hour');
+INSERT INTO public.consent_scopes(id,controller_id,scope_id,purpose,policy_version) VALUES
+ ('f9100000-0000-4000-8000-000000000014','f9100000-0000-4000-8000-000000000001','f9100000-0000-4000-8000-000000000006','website_publication','v1');
+INSERT INTO public.consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,consent_scope_id)
+VALUES ('f9100000-0000-4000-8000-000000000015','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000003','website_publication','v1','granted',now(),'f9100000-0000-4000-8000-000000000014');
+
+DO $$
+DECLARE website uuid := 'f9100000-0000-4000-8000-000000000008';
+        other_website uuid := 'f9100000-0000-4000-8000-000000000009';
+        selection jsonb := '{"profileVersionId":"f9100000-0000-4000-8000-000000000012","consentId":"f9100000-0000-4000-8000-000000000015","role":"faculty"}';
+        content jsonb; published jsonb;
+BEGIN
+  content := jsonb_build_object('identity','Fixture','featuredProfileSelections',jsonb_build_array(selection));
+  published := becomuna_auth.ws06_disclosable_website_content(website,content);
+  IF published->'featuredPeople'->0->>'title' IS DISTINCT FROM 'Instructor'
+     OR published ? 'featuredProfileSelections'
+     OR published->'featuredPeople'->0 ? 'consentId'
+     OR published->'featuredPeople'->0 ? 'personId' THEN
+    RAISE EXCEPTION 'pinned public projection failed';
+  END IF;
+  IF becomuna_auth.ws06_disclosable_website_content(other_website,content) ? 'featuredPeople' THEN
+    RAISE EXCEPTION 'foreign publication scope leaked';
+  END IF;
+  IF becomuna_auth.professional_profile_website_projection(website,
+     selection || '{"profileVersionId":"f9100000-0000-4000-8000-000000000013"}') IS NOT NULL THEN
+    RAISE EXCEPTION 'newer profile was disclosed with earlier consent';
+  END IF;
+  IF becomuna_auth.professional_profile_website_projection(website,selection || '{"birthDate":"2000-01-01"}') IS NOT NULL
+     OR becomuna_auth.professional_profile_website_projection(website,selection - 'consentId') IS NOT NULL
+     OR becomuna_auth.professional_profile_website_projection(website,'null') IS NOT NULL THEN
+    RAISE EXCEPTION 'malformed selection was disclosed';
+  END IF;
+  IF becomuna_auth.ws06_disclosable_website_content(website,'{"featuredPeople":[{"displayName":"injected"}]}') ? 'featuredPeople' THEN
+    RAISE EXCEPTION 'untrusted direct projection was disclosed';
+  END IF;
+  IF has_table_privilege('becomuna_app','public.professional_profile_versions','SELECT')
+     OR has_table_privilege('becomuna_app','public.professional_profile_versions','INSERT')
+     OR has_function_privilege('becomuna_app','becomuna_auth.professional_profile_website_projection(uuid,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'private profile storage or resolver accessible directly';
+  END IF;
+END $$;
+
+-- Canonical withdrawal replaces the consent head; do not delete history.
+UPDATE public.consents SET is_current = false
+WHERE id = 'f9100000-0000-4000-8000-000000000015';
+INSERT INTO public.consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,consent_scope_id,supersedes_id)
+VALUES ('f9100000-0000-4000-8000-000000000016','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000003','website_publication','v1','revoked',clock_timestamp(),'f9100000-0000-4000-8000-000000000014','f9100000-0000-4000-8000-000000000015');
+DO $$
+BEGIN
+  IF becomuna_auth.ws06_disclosable_website_content(
+    'f9100000-0000-4000-8000-000000000008',
+    '{"featuredProfileSelections":[{"profileVersionId":"f9100000-0000-4000-8000-000000000012","consentId":"f9100000-0000-4000-8000-000000000015","role":"faculty"}]}'
+  ) ? 'featuredPeople' THEN
+    RAISE EXCEPTION 'revoked profile remained visible';
+  END IF;
+END $$;
+ROLLBACK;
