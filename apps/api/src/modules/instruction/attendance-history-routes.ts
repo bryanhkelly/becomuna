@@ -10,6 +10,27 @@ import {
 import { bearerCredential } from '../../foundation/identity.js';
 import { createInstructionService } from './service.js';
 
+const siteRoster = collectionSchemaOf(
+  recordSchemaOf({
+    participantId: uuidSchema,
+    occurrenceId: uuidSchema,
+    classId: uuidSchema,
+    classTitle: { type: 'string' },
+    enrollmentId: uuidSchema,
+    learnerId: uuidSchema,
+    givenName: { type: 'string' },
+    familyName: { type: 'string' },
+    startsAt: { type: 'string', format: 'date-time' },
+    endsAt: { type: 'string', format: 'date-time' },
+    sessionState: { type: 'string' },
+    revisionId: { ...uuidSchema, nullable: true },
+    attendanceState: { type: 'string', nullable: true },
+    runId: { ...uuidSchema, nullable: true },
+    verificationClosesAt: { type: 'string', format: 'date-time', nullable: true },
+    canRecord: { type: 'boolean' },
+  }),
+);
+
 const history = collectionSchemaOf(
   recordSchemaOf({
     revisionId: uuidSchema,
@@ -29,6 +50,40 @@ export function registerSessionAttendanceReadRoutes(
   database: Database,
 ): void {
   const service = createInstructionService(database);
+  app.get(
+    '/api/v1/operations/:operationId/sites/:siteId/session-attendance',
+    {
+      schema: {
+        operationId: 'listSiteSessionAttendance',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf({ operationId: uuidSchema, siteId: uuidSchema }),
+        querystring: {
+          ...pageQuerySchema,
+          required: ['date'],
+          properties: {
+            ...pageQuerySchema.properties,
+            date: { type: 'string', format: 'date' },
+          },
+        },
+        response: {
+          200: siteRoster,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.siteSessionAttendanceRoster(
+        bearerCredential(request.headers.authorization),
+        request.params as { operationId: string; siteId: string },
+        request.query as { date: string; limit?: number; cursor?: string },
+      );
+    },
+  );
   app.get(
     '/api/v1/class-sessions/:occurrenceId/attendance',
     {
