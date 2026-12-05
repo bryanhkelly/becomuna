@@ -146,9 +146,7 @@ export function OrganizationPage() {
                 subtitle={
                   record.data.legalName || 'Authorized organization record'
                 }
-                status={
-                  <StatusBadge>{record.data.status}</StatusBadge>
-                }
+                status={<StatusBadge>{record.data.status}</StatusBadge>}
                 focusOnMount
                 breadcrumbs={
                   <nav aria-label="Breadcrumb">

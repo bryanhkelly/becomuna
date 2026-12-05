@@ -178,9 +178,7 @@ export function CalendarPage() {
             <ul className="workspace-list">
               {events.map((event) => (
                 <li key={`${event.source}:${event.id}`}>
-                  <StatusBadge>
-                    {event.state.replaceAll('_', ' ')}
-                  </StatusBadge>
+                  <StatusBadge>{event.state.replaceAll('_', ' ')}</StatusBadge>
                   <Link to={calendarEventPath(event)}>
                     <strong>{event.title}</strong>
                   </Link>

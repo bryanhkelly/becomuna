@@ -455,7 +455,13 @@ function ClassroomConnect() {
               void connect();
             }}
           >
-            <Field label={runId ? "Pairing code or join link" : "Classroom join link or code"}>
+            <Field
+              label={
+                runId
+                  ? 'Pairing code or join link'
+                  : 'Classroom join link or code'
+              }
+            >
               <Input
                 id={fieldId + '-code'}
                 value={code}
