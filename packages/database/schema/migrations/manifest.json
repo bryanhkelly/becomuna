@@ -388,6 +388,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0039-db01-field-trip-scope and recorded its artifact checksum",
       "skippedMessage": "skipped 0039-db01-field-trip-scope; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0040-joint03-guardian-website-consent",
+      "sql": "0040-joint03-guardian-website-consent.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "dc2623ee30b7b229dbd9a481387cb0a24cf36d597c45587a59fd80c4a8d5fa7d",
+      "artifact": "../forward/0040-joint03-guardian-website-consent.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0040-joint03-guardian-website-consent and recorded its artifact checksum",
+      "skippedMessage": "skipped 0040-joint03-guardian-website-consent; recorded checksum matches the forward artifact"
     }
   ]
 }

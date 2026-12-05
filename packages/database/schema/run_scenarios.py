@@ -26,6 +26,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "authorization.sql",
     ROOT / "schema" / "scenarios" / "authorized_commands.sql",
     ROOT / "schema" / "scenarios" / "persona_operations.sql",
+    ROOT / "schema" / "candidates" / "joint03-acceptance.sql",
     ROOT / "schema" / "scenarios" / "grade_release.sql",
     ROOT / "schema" / "scenarios" / "delivery_lifecycle.sql",
     ROOT / "schema" / "scenarios" / "assessed_delivery.sql",

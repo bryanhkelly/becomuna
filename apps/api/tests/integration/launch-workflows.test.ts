@@ -1424,6 +1424,39 @@ void test(
       });
       assert.equal(anonymousWebsite.statusCode, 200);
 
+      // Withdrawal must affect the next public read without rewriting history.
+      scalar(
+        `BEGIN;
+         UPDATE consents SET is_current=false WHERE id='${IDS.siteStoryConsent}';
+         INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,
+           decision,recorded_at,consent_scope_id,supersedes_id)
+         VALUES(gen_random_uuid(),'${IDS.outsider}','${IDS.outsider}',
+           'site_story','2026-ws06','revoked',now(),
+           '${IDS.siteStoryConsentScope}','${IDS.siteStoryConsent}');
+         COMMIT;`,
+      );
+      const afterConsentWithdrawal = await client.GET(
+        '/api/v1/public/websites/{hostname}',
+        { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      );
+      assert.equal(afterConsentWithdrawal.response.status, 200);
+      assert.equal(
+        'siteStory' in (afterConsentWithdrawal.data?.content ?? {}),
+        false,
+      );
+      assert.equal(
+        afterConsentWithdrawal.data?.content['identity'],
+        publicContent.identity,
+      );
+      assert.deepEqual(
+        JSON.parse(
+          scalar(
+            `SELECT content FROM website_revisions WHERE id='${revisionId}'`,
+          ),
+        ),
+        pinnedContent,
+      );
+
       const websiteForm = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/forms',
         {
