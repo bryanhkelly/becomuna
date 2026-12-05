@@ -24,7 +24,9 @@ type CreditMode = 'credit' | 'noncredit' | 'audit';
 export function RegistrationPage() {
   const { classId = '' } = useParams();
   const { scopeKey } = useSession();
-  return <RegistrationJourney key={`${scopeKey}:${classId}`} classId={classId} />;
+  return (
+    <RegistrationJourney key={`${scopeKey}:${classId}`} classId={classId} />
+  );
 }
 
 function RegistrationJourney({ classId }: { classId: string }) {
@@ -57,11 +59,11 @@ function RegistrationJourney({ classId }: { classId: string }) {
   const personId = selectedPerson || session?.actor.personId;
   const authorizedSelection = Boolean(
     personId &&
-      (!selectedPerson ||
-        (canRepresent &&
-          !authorities.loading &&
-          !authorities.error &&
-          dependents.some((item) => item.personId === selectedPerson))),
+    (!selectedPerson ||
+      (canRepresent &&
+        !authorities.loading &&
+        !authorities.error &&
+        dependents.some((item) => item.personId === selectedPerson))),
   );
   const [creditMode, setCreditMode] = useState<CreditMode>('noncredit');
   const [reservationId, setReservationId] = useState<string>();
@@ -256,13 +258,13 @@ function RegistrationJourney({ classId }: { classId: string }) {
 
   const ready = Boolean(
     session &&
-      authorizedSelection &&
-      !registration.loading &&
-      !registration.error &&
-      !pending &&
-      !confirmed &&
-      !waitlisted &&
-      (creditMode !== 'credit' || registration.data?.creditEligible),
+    authorizedSelection &&
+    !registration.loading &&
+    !registration.error &&
+    !pending &&
+    !confirmed &&
+    !waitlisted &&
+    (creditMode !== 'credit' || registration.data?.creditEligible),
   );
   const actions = registrationActions({
     ready,
