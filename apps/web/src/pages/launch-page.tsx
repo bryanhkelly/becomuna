@@ -1,4 +1,5 @@
 import {
+  ActionDialog,
   Button,
   EmptyState,
   PageFrame,
@@ -193,6 +194,7 @@ function LaunchWorkspace({
   const [cursor, setCursor] = useState<string>();
   const [historyCursor, setHistoryCursor] = useState<string>();
   const [completing, setCompleting] = useState<string>();
+  const [confirmTask, setConfirmTask] = useState<string>();
   const [taskError, setTaskError] = useState<string>();
   const overview = useSdkQuery(`${key}:overview`, async (signal) =>
     unwrap(
@@ -250,7 +252,7 @@ function LaunchWorkspace({
   );
 
   async function completeTask(taskId: string) {
-    if (completing || !window.confirm('Mark this launch task complete?')) {
+    if (completing) {
       return;
     }
     setCompleting(taskId);
@@ -262,6 +264,7 @@ function LaunchWorkspace({
           { headers, params: { path: { ...params.path, taskId } } },
         ),
       );
+      setConfirmTask(undefined);
       refresh();
     } catch (error) {
       setTaskError(
@@ -396,7 +399,7 @@ function LaunchWorkspace({
                         task.state === 'completed'
                       }
                       loading={completing === task.id}
-                      onClick={() => void completeTask(task.id)}
+                      onClick={() => setConfirmTask(task.id)}
                     >
                       Mark complete
                     </Button>
@@ -531,6 +534,21 @@ function LaunchWorkspace({
           </WorkspacePanel>
         </>
       ) : null}
+      <ActionDialog
+        open={Boolean(confirmTask)}
+        title="Mark launch task complete?"
+        description="Confirm completion of the selected launch task."
+        confirmLabel="Mark complete"
+        pending={Boolean(completing)}
+        onConfirm={() => {
+          if (confirmTask) void completeTask(confirmTask);
+        }}
+        onClose={() => setConfirmTask(undefined)}
+      >
+        {taskError ? (
+          <WorkspaceNotice tone="danger">{taskError}</WorkspaceNotice>
+        ) : null}
+      </ActionDialog>
     </PageFrame>
   );
 }

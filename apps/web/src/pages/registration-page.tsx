@@ -1,5 +1,7 @@
 import {
   Button,
+  Field,
+  Select,
   PageFrame,
   PageHeader,
   QueryState,
@@ -392,9 +394,8 @@ function RegistrationJourney({ classId }: { classId: string }) {
           <div className="form-stack">
             {canRepresent ? (
               <>
-                <label>
-                  Who is attending?
-                  <select
+                <Field label="Who is attending?">
+                  <Select
                     value={selectedPerson}
                     disabled={Boolean(pending || reservationId)}
                     onChange={(event) => {
@@ -408,8 +409,8 @@ function RegistrationJourney({ classId }: { classId: string }) {
                         {item.givenName} {item.familyName}
                       </option>
                     ))}
-                  </select>
-                </label>
+                  </Select>
+                </Field>
                 {authorities.loading ? <p>Checking family authority…</p> : null}
                 {authorities.error ? (
                   <WorkspaceNotice tone="attention">
@@ -425,9 +426,8 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 ) : null}
               </>
             ) : null}
-            <label>
-              Participation mode
-              <select
+            <Field label="Participation mode">
+              <Select
                 value={creditMode}
                 disabled={Boolean(
                   pending || reservationId || confirmed || waitlisted,
@@ -442,8 +442,8 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 ) : null}
                 <option value="noncredit">Noncredit</option>
                 <option value="audit">Audit</option>
-              </select>
-            </label>
+              </Select>
+            </Field>
             <div className="inline-actions">
               <Button
                 type="button"

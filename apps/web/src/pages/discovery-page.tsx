@@ -5,6 +5,7 @@ import {
   PageHeader,
   QueryState,
   WorkspaceNotice,
+  WorkspacePanel,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -81,13 +82,12 @@ export function DiscoveryPage() {
             <h2>Published programs</h2>
             <div className="discovery-grid">
               {discovery.data?.programs.map((program) => (
-                <article className="discovery-card" key={program.id}>
-                  <span className="status-pill">{program.status}</span>
-                  <h2>{program.title}</h2>
+                <WorkspacePanel key={program.id} title={program.title}>
+                  <p>{program.status}</p>
                   <p>
                     Program record <code>{program.id}</code>
                   </p>
-                </article>
+                </WorkspacePanel>
               ))}
             </div>
           </div>
@@ -95,16 +95,15 @@ export function DiscoveryPage() {
             <h2>Deployed Classes</h2>
             <div className="discovery-grid">
               {discovery.data?.deployments.items.map((deployment) => (
-                <article className="discovery-card" key={deployment.id}>
-                  <span className="status-pill">{deployment.state}</span>
-                  <h2>{deployment.name}</h2>
+                <WorkspacePanel key={deployment.id} title={deployment.name}>
+                  <p>{deployment.state}</p>
                   <p>
                     Offering <code>{deployment.offeringVersionId}</code>
                   </p>
                   <Button asChild variant="outline">
                     <Link to={`/discover/${deployment.id}`}>View Classes</Link>
                   </Button>
-                </article>
+                </WorkspacePanel>
               ))}
             </div>
           </div>

@@ -1,10 +1,11 @@
 import {
   Button,
+  DashboardLayout,
+  DashboardPanel,
   EmptyState,
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspacePanel,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
@@ -72,89 +73,93 @@ export function DashboardPage() {
           />
         }
       >
-        <div className="dashboard-grid">
-          <WorkspacePanel
-            title="My Classes"
-            description="Native Class placements authorized for the active account context."
-            actions={
-              <Button asChild variant="ghost" size="sm">
-                <Link to="/learning">View all</Link>
-              </Button>
-            }
-          >
-            {learningClasses.length ? (
-              <ul className="workspace-list">
-                {learningClasses.map((item) => (
-                  <li key={item.id}>
-                    <span className="status-label">{item.state}</span>
-                    <Link to={`/learning/classes/${item.details.classId}`}>
+        <DashboardLayout
+          primary={
+            <>
+              <DashboardPanel
+                title="My Classes"
+                description="Native Class placements authorized for the active account context."
+                action={
+                  <Button asChild variant="ghost" size="sm">
+                    <Link to="/learning">View all</Link>
+                  </Button>
+                }
+              >
+                {learningClasses.length ? (
+                  <ul className="workspace-list">
+                    {learningClasses.map((item) => (
+                      <li key={item.id}>
+                        <span className="status-label">{item.state}</span>
+                        <Link to={`/learning/classes/${item.details.classId}`}>
+                          <strong>{item.title}</strong>
+                        </Link>
+                        <small>{item.details.creditMode}</small>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    title="No current Classes"
+                    description="Confirmed learning placements will appear from the authorized workspace projection."
+                  />
+                )}
+              </DashboardPanel>
+              <DashboardPanel
+                title="Authorized work"
+                description="Other records and activities returned for this exact workspace."
+              >
+                <ul className="workspace-list">
+                  {sections.map((item) => (
+                    <li key={`${item.kind}-${item.id}`}>
+                      <span className="status-label">{item.state}</span>
                       <strong>{item.title}</strong>
-                    </Link>
-                    <small>{item.details.creditMode}</small>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState
-                title="No current Classes"
-                description="Confirmed learning placements will appear from the authorized workspace projection."
-              />
-            )}
-          </WorkspacePanel>
-          <WorkspacePanel
-            title="Authorized work"
-            description="Other records and activities returned for this exact workspace."
-          >
-            <ul className="workspace-list">
-              {sections.map((item) => (
-                <li key={`${item.kind}-${item.id}`}>
-                  <span className="status-label">{item.state}</span>
-                  <strong>{item.title}</strong>
-                  <small>{item.kind.replaceAll('_', ' ')}</small>
-                </li>
-              ))}
-            </ul>
-          </WorkspacePanel>
-          <WorkspacePanel
-            title="Highlights"
-            description="Authorized workspace highlights."
-          >
-            <QueryState
-              loading={highlights.loading ? 'Loading highlights.' : undefined}
-              error={
-                highlights.error instanceof Error
-                  ? highlights.error.message
-                  : undefined
-              }
-              onRetry={() => void highlights.refetch()}
-              isEmpty={
-                !highlights.loading && highlights.data?.items.length === 0
-              }
-              empty={
-                <EmptyState title="No current highlights" kind="records" />
-              }
-            >
-              <ul className="workspace-list">
-                {highlights.data?.items.map((item) => (
-                  <li key={item.id}>
-                    <strong>{item.title}</strong>
-                    {item.link ? <a href={item.link}>Open highlight</a> : null}
-                  </li>
-                ))}
-              </ul>
-            </QueryState>
-          </WorkspacePanel>
-          {session?.workspace.capabilities.includes('manage_organization') ? (
-            <WorkspacePanel
-              title="Administration"
-              description="Supported organization actions."
-            >
-              <Button asChild variant="outline">
-                <Link to="/organizations">View organizations</Link>
-              </Button>
-            </WorkspacePanel>
-          ) : null}
-        </div>
+                      <small>{item.kind.replaceAll('_', ' ')}</small>
+                    </li>
+                  ))}
+                </ul>
+              </DashboardPanel>
+              <DashboardPanel
+                title="Highlights"
+                description="Authorized workspace highlights."
+              >
+                <QueryState
+                  loading={highlights.loading ? 'Loading highlights.' : undefined}
+                  error={
+                    highlights.error instanceof Error
+                      ? highlights.error.message
+                      : undefined
+                  }
+                  onRetry={() => void highlights.refetch()}
+                  isEmpty={
+                    !highlights.loading && highlights.data?.items.length === 0
+                  }
+                  empty={
+                    <EmptyState title="No current highlights" kind="records" />
+                  }
+                >
+                  <ul className="workspace-list">
+                    {highlights.data?.items.map((item) => (
+                      <li key={item.id}>
+                        <strong>{item.title}</strong>
+                        {item.link ? <a href={item.link}>Open highlight</a> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </QueryState>
+              </DashboardPanel>
+              {session?.workspace.capabilities.includes('manage_organization') ? (
+                <DashboardPanel
+                  title="Administration"
+                  description="Supported organization actions."
+                >
+                  <Button asChild variant="outline">
+                    <Link to="/organizations">View organizations</Link>
+                  </Button>
+                </DashboardPanel>
+              ) : null}
+            </>
+          }
+        />
       </QueryState>
     </PageFrame>
   );

@@ -1,9 +1,11 @@
 import {
+  ActionDialog,
   Button,
   EmptyState,
   PageFrame,
   PageHeader,
   QueryState,
+  WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
@@ -509,6 +511,7 @@ function WebsitePreview({
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const path = { ...scope, websiteId };
   const [grant, setGrant] = useState<PreviewGrant>();
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [preview, setPreview] = useState<{
     content: Record<string, unknown>;
     brandTokens: Record<string, unknown>;
@@ -537,7 +540,7 @@ function WebsitePreview({
     }
   }
   async function revoke() {
-    if (!grant || loading || !window.confirm('Revoke this preview grant?')) {
+    if (!grant || loading) {
       return;
     }
     setLoading(true);
@@ -551,6 +554,7 @@ function WebsitePreview({
         ),
       );
       setGrant(undefined);
+      setConfirmRevoke(false);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Revocation failed.');
     } finally {
@@ -623,12 +627,26 @@ function WebsitePreview({
             type="button"
             variant="destructive"
             disabled={loading}
-            onClick={() => void revoke()}
+            onClick={() => setConfirmRevoke(true)}
           >
             Revoke preview
           </Button>
         </div>
       ) : null}
+      <ActionDialog
+        open={confirmRevoke}
+        title="Revoke this preview grant?"
+        description="The current preview link will no longer grant access."
+        confirmLabel="Revoke preview"
+        destructive
+        pending={loading}
+        onConfirm={() => void revoke()}
+        onClose={() => setConfirmRevoke(false)}
+      >
+        {error ? (
+          <WorkspaceNotice tone="danger">{error}</WorkspaceNotice>
+        ) : null}
+      </ActionDialog>
       <QueryState
         loading={loading ? 'Checking preview authorization.' : undefined}
         error={error}
