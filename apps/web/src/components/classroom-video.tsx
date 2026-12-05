@@ -1,5 +1,5 @@
 import { Button, WorkspaceNotice, WorkspacePanel } from '@becomuna/brentwood';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -20,6 +20,8 @@ export function ClassroomVideo({
   const [blocked, setBlocked] = useState(false);
   const [mediaError, setMediaError] = useState(false);
   const [muted, setMuted] = useState(true);
+  const [retries, setRetries] = useState(0);
+  const observed = useMemo(() => performance.now(), [playback]);
   const assetId = playback.assetId;
   const source = useSdkQuery(
     `${scopeKey}:classroom-media:${runId}:${assetId}`,
@@ -38,33 +40,40 @@ export function ClassroomVideo({
     },
   );
 
-  function synchronize() {
+  const synchronize = useCallback(() => {
     const video = videoRef.current;
     if (!video || !Number.isFinite(video.duration)) return;
-    const target = Math.min(video.duration, projectedPosition(playback));
+    const target = Math.min(
+      video.duration,
+      projectedPosition(playback, performance.now() - observed),
+    );
     if (Math.abs(video.currentTime - target) > 1.25 || !playback.playing) {
       video.currentTime = target;
     }
     if (playback.playing && target < video.duration) {
-      void video.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
+      void video
+        .play()
+        .then(() => setBlocked(false))
+        .catch(() => setBlocked(true));
     } else {
       video.pause();
     }
-  }
+  }, [observed, playback]);
 
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !Number.isFinite(video.duration)) return;
-    const target = Math.min(video.duration, projectedPosition(playback));
-    if (Math.abs(video.currentTime - target) > 1.25 || !playback.playing) {
-      video.currentTime = target;
-    }
-    if (playback.playing && target < video.duration) {
-      void video.play().then(() => setBlocked(false)).catch(() => setBlocked(true));
-    } else {
-      video.pause();
-    }
-  }, [playback, source.data]);
+    synchronize();
+  }, [synchronize, source.data]);
+
+  const { error, loading, refetch } = source;
+  useEffect(() => {
+    if ((!error && !mediaError) || loading || retries >= 3) return;
+    const timer = window.setTimeout(() => {
+      setRetries((count) => count + 1);
+      setMediaError(false);
+      void refetch();
+    }, 1000 * 2 ** retries);
+    return () => window.clearTimeout(timer);
+  }, [error, loading, mediaError, refetch, retries]);
 
   return (
     <WorkspacePanel title={playback.title}>
@@ -73,7 +82,7 @@ export function ClassroomVideo({
           Video unavailable. Request a fresh authorized video link.
         </WorkspaceNotice>
       ) : null}
-      {source.data && !mediaError ? (
+      {source.data && !mediaError && !source.loading ? (
         <video
           ref={videoRef}
           src={source.data}
@@ -82,6 +91,7 @@ export function ClassroomVideo({
           playsInline
           preload="metadata"
           onLoadedMetadata={synchronize}
+          onPlaying={() => setRetries(0)}
           onError={() => setMediaError(true)}
           style={{ width: '100%', maxHeight: '70vh' }}
         />
@@ -99,6 +109,7 @@ export function ClassroomVideo({
           <Button
             type="button"
             onClick={() => {
+              setRetries(0);
               setMediaError(false);
               source.setData(undefined);
               void source.refetch();
