@@ -106,6 +106,7 @@ VALUES('d3000000-0000-4000-8000-000000000041','d3000000-0000-4000-8000-000000000
 \ir internal-communications-foundation.sql
 \ir contextual-messaging.sql
 \ir class-discussions.sql
+\ir session-chat.sql
 \ir internal-inbox.sql
 
 DO $check$
