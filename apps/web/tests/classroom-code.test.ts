@@ -136,8 +136,14 @@ void test('native sign-in preserves only a valid classroom fragment', () => {
     classroomFragmentAfterSignIn(display.pathname, display.hash, expiresAt),
     '',
   );
-  assert.equal(classroomFragmentAfterSignIn(join.pathname, join.hash), join.hash);
-  assert.equal(classroomFragmentAfterSignIn(join.pathname, '#code=invalid'), '');
+  assert.equal(
+    classroomFragmentAfterSignIn(join.pathname, join.hash),
+    join.hash,
+  );
+  assert.equal(
+    classroomFragmentAfterSignIn(join.pathname, '#code=invalid'),
+    '',
+  );
   assert.equal(classroomFragmentAfterSignIn('/reports', display.hash, now), '');
   assert.equal(
     classroomFragmentAfterSignIn(
