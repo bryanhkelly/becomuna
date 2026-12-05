@@ -32,6 +32,7 @@ import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
+import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -954,23 +955,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 <h2>{session.title}</h2>
                 {running ? (
                   <>
-                    {releasedPrompt ? (
-                      <div>
-                        <h3>{releasedPrompt.title}</h3>
-                        <p
-                          style={{
-                            whiteSpace: 'pre-wrap',
-                            overflowWrap: 'anywhere',
-                          }}
-                        >
-                          {releasedPrompt.body}
-                        </p>
-                      </div>
-                    ) : (
-                      <p>
-                        Ready for instruction. No open activity is recorded.
-                      </p>
-                    )}
+                    {state && <ClassroomPresentationContent state={state} />}
                     {joinCode && (
                       <div>
                         <h3>Join Classroom Connect</h3>
