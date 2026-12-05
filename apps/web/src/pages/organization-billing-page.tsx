@@ -1,0 +1,214 @@
+import {
+  Button,
+  EmptyState,
+  PageFrame,
+  PageHeader,
+  QueryState,
+  WorkspacePanel,
+} from '@becomuna/brentwood';
+import { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { createApi, unwrap } from '../lib/api.js';
+import { useApiContext } from '../lib/api-context.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useSession } from '../lib/session.js';
+
+function FinanceUnavailable() {
+  return (
+    <PageFrame id="main-content" tabIndex={-1}>
+      <EmptyState title="Finance workspace unavailable" kind="records" />
+    </PageFrame>
+  );
+}
+
+export function OrganizationBillingPage() {
+  const { organizationId = '' } = useParams();
+  const { session, scopeKey } = useSession();
+  if (
+    !session?.workspace.capabilities.includes('read_finance') ||
+    session.workspace.organizationId !== organizationId
+  ) {
+    return <FinanceUnavailable />;
+  }
+  return (
+    <BillingDirectory
+      key={`${scopeKey}:${organizationId}`}
+      organizationId={organizationId}
+    />
+  );
+}
+
+function BillingDirectory({ organizationId }: { organizationId: string }) {
+  const { context } = useApiContext();
+  const { scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const [cursor, setCursor] = useState<string>();
+  const invoices = useSdkQuery(
+    `${scopeKey}:billing:${organizationId}:${cursor || 'first'}`,
+    async (signal) =>
+      unwrap(
+        await client.GET('/api/v1/organizations/{organizationId}/invoices', {
+          headers: { 'x-becomuna-organization': organizationId },
+          signal,
+          params: {
+            path: { organizationId },
+            query: { limit: 50, ...(cursor ? { cursor } : {}) },
+          },
+        }),
+      ),
+  );
+  return (
+    <PageFrame id="main-content" width="wide" tabIndex={-1}>
+      <PageHeader
+        eyebrow="Institutional administration"
+        title="Billing"
+        subtitle="Authorized invoice records, payments allocated and outstanding balances."
+      />
+      <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
+      <WorkspacePanel title="Invoices">
+        <QueryState
+          loading={invoices.loading ? 'Loading invoices.' : undefined}
+          error={
+            invoices.error instanceof Error
+              ? invoices.error.message
+              : undefined
+          }
+          onRetry={() => void invoices.refetch()}
+          isEmpty={!invoices.loading && invoices.data?.items.length === 0}
+          empty={<EmptyState title="No available invoices" kind="records" />}
+        >
+          <ul className="workspace-list">
+            {invoices.data?.items.map((invoice) => (
+              <li key={invoice.id}>
+                <Link
+                  to={`/organizations/${organizationId}/billing/${invoice.id}`}
+                >
+                  {invoice.issuerName} · {invoice.state}
+                </Link>
+                <p>Payer: {invoice.payerName || 'Not disclosed'}</p>
+                <p>
+                  Total: {invoice.currency} {invoice.total} · Outstanding:{' '}
+                  {invoice.currency} {invoice.outstanding}
+                </p>
+                <small>
+                  {invoice.issuedAt
+                    ? new Date(invoice.issuedAt).toLocaleDateString()
+                    : 'Not issued'}
+                </small>
+              </li>
+            ))}
+          </ul>
+          <div className="action-row">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!cursor || invoices.loading}
+              onClick={() => setCursor(undefined)}
+            >
+              First page
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!invoices.data?.nextCursor || invoices.loading}
+              onClick={() => setCursor(invoices.data?.nextCursor || undefined)}
+            >
+              Next page
+            </Button>
+          </div>
+        </QueryState>
+      </WorkspacePanel>
+    </PageFrame>
+  );
+}
+
+export function OrganizationInvoicePage() {
+  const { organizationId = '', invoiceId = '' } = useParams();
+  const { session, scopeKey } = useSession();
+  if (
+    !session?.workspace.capabilities.includes('read_finance') ||
+    session.workspace.organizationId !== organizationId
+  ) {
+    return <FinanceUnavailable />;
+  }
+  return (
+    <InvoiceDetail
+      key={`${scopeKey}:${organizationId}:${invoiceId}`}
+      organizationId={organizationId}
+      invoiceId={invoiceId}
+    />
+  );
+}
+
+function InvoiceDetail({
+  organizationId,
+  invoiceId,
+}: {
+  organizationId: string;
+  invoiceId: string;
+}) {
+  const { context } = useApiContext();
+  const { scopeKey } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const invoice = useSdkQuery(
+    `${scopeKey}:billing:${organizationId}:${invoiceId}`,
+    async (signal) => {
+      const record = unwrap(
+        await client.GET('/api/v1/invoices/{invoiceId}', {
+          headers: { 'x-becomuna-organization': organizationId },
+          params: { path: { invoiceId } },
+          signal,
+        }),
+      );
+      if (
+        record.issuerId !== organizationId &&
+        record.payerOrganizationId !== organizationId
+      ) {
+        throw new Error('Invoice unavailable in this organization.');
+      }
+      return record;
+    },
+  );
+  const record = invoice.data;
+  return (
+    <PageFrame id="main-content" width="wide" tabIndex={-1}>
+      <PageHeader eyebrow="Billing" title="Invoice details" />
+      <Link to={`/organizations/${organizationId}/billing`}>
+        Back to invoices
+      </Link>
+      <QueryState
+        loading={invoice.loading ? 'Loading invoice.' : undefined}
+        error={invoice.error instanceof Error ? invoice.error.message : undefined}
+        onRetry={() => void invoice.refetch()}
+      >
+        {record ? (
+          <>
+            <WorkspacePanel title={record.issuerName}>
+              <p>State: {record.state}</p>
+              <p>Invoice reference: {record.id}</p>
+              <p>Total: {record.currency} {record.total}</p>
+              <p>Allocated: {record.currency} {record.allocated}</p>
+              <p>Outstanding: {record.currency} {record.outstanding}</p>
+            </WorkspacePanel>
+            <WorkspacePanel title="Invoice lines">
+              {record.lines.length ? (
+                <ul className="workspace-list">
+                  {record.lines.map((line) => (
+                    <li key={line.id}>
+                      <strong>{line.description || 'Invoice line'}</strong>
+                      <p>Amount: {line.amount === null ? 'Unavailable' : record.currency + ' ' + line.amount}</p>
+                      <p>Allocated: {line.allocated === null ? 'Unavailable' : record.currency + ' ' + line.allocated}</p>
+                      <p>Outstanding: {line.outstanding === null ? 'Unavailable' : record.currency + ' ' + line.outstanding}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState title="No invoice lines" kind="records" />
+              )}
+            </WorkspacePanel>
+          </>
+        ) : null}
+      </QueryState>
+    </PageFrame>
+  );
+}

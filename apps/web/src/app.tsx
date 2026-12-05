@@ -307,6 +307,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   const canManageOrganizations = session.workspace.capabilities.includes(
     'manage_organization',
   );
+  const canReadFinance = session.workspace.capabilities.includes('read_finance');
   const canLearn = session.workspace.capabilities.includes('read_learner');
   const canUseFamily = session.workspace.capabilities.includes(
     'guardian_relationship',
@@ -405,6 +406,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   icon: <ProductIcon name="search" />,
                   href: '/discover',
                   current: location.pathname.startsWith('/discover'),
+                },
+              ]
+            : []),
+          ...(canReadFinance && session.workspace.organizationId
+            ? [
+                {
+                  id: 'billing',
+                  label: 'Billing',
+                  icon: <ProductIcon name="overview" />,
+                  href: `/organizations/${session.workspace.organizationId}/billing`,
+                  current: location.pathname.includes('/billing'),
                 },
               ]
             : []),
@@ -543,6 +555,7 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
       canAdministerPrograms,
       canLearn,
       canManageOrganizations,
+      canReadFinance,
       canUseConferences,
       canUseCalendar,
       canUseFamily,
@@ -730,6 +743,14 @@ export function App() {
         <Route path="/student-services" element={<StudentServicesPage />} />
         <Route path="/completion" element={<CompletionPage />} />
         <Route path="/organizations" element={<OrganizationsPage />} />
+        <Route
+          path="/organizations/:organizationId/billing"
+          element={<OrganizationBillingPage />}
+        />
+        <Route
+          path="/organizations/:organizationId/billing/:invoiceId"
+          element={<OrganizationInvoicePage />}
+        />
         <Route
           path="/organizations/:organizationId"
           element={<OrganizationPage />}
