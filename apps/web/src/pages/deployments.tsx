@@ -6,28 +6,64 @@ import {
   WorkspacePanel,
   WorkspaceShell,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
 import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { useApiQuery } from '../lib/use-api-query';
+import { useSdkQuery } from '../lib/query.js';
+import { useSession } from '../lib/session.js';
 
 export function DeploymentsPage() {
+  const { scopeKey } = useSession();
+  return <DeploymentWorkspace key={scopeKey} />;
+}
+
+function DeploymentWorkspace() {
   const { context, configured } = useApiContext();
+  const { scopeKey } = useSession();
   const [search] = useSearchParams();
   const api = createApi(context);
-  const query = useApiQuery(
-    `deployments:${context.organizationId}:${context.operationId}`,
-    async () => {
-      const page = unwrap(
+  const [cursor, setCursor] = useState<string>();
+  const [offeringCursor, setOfferingCursor] = useState<string>();
+  const query = useSdkQuery(
+    `${scopeKey}:deployments:${cursor || 'first'}`,
+    async (signal) =>
+      unwrap(
         await api.GET('/api/v1/deployments', {
-          params: { query: { limit: 100 } },
+          params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
           headers: apiHeaders(context),
+          signal,
         }),
-      );
-      return page;
-    },
+      ),
   );
+  const offerings = useSdkQuery(
+    `${scopeKey}:deployment-offerings:${offeringCursor || 'first'}`,
+    async (signal) =>
+      unwrap(
+        await api.GET('/api/v1/offerings', {
+          params: {
+            query: {
+              limit: 50,
+              ...(offeringCursor ? { cursor: offeringCursor } : {}),
+            },
+          },
+          headers: apiHeaders(context),
+          signal,
+        }),
+      ),
+  );
+  const offeringOptions = (offerings.data?.items || [])
+    .filter((item) => item.versionState === 'published')
+    .map((item) => ({
+      label: item.title + ' (revision ' + item.revision + ')',
+      value: item.offeringVersionId,
+    }));
+  const selected = search.get('offering') || '';
+  function refresh() {
+    void query.refetch();
+    void offerings.refetch();
+  }
 
   return (
     <WorkspaceShell
@@ -36,7 +72,7 @@ export function DeploymentsPage() {
       subtitle="Local operating authority is a separate fact from publication, qualification, entitlement, or site discovery."
       width="wide"
       actions={
-        <Button type="button" variant="secondary" onClick={query.refresh}>
+        <Button type="button" variant="secondary" onClick={refresh}>
           Refresh
         </Button>
       }
@@ -50,7 +86,7 @@ export function DeploymentsPage() {
         <QueryState
           loading={query.loading ? 'Loading deployments...' : undefined}
           error={query.error instanceof Error ? query.error.message : undefined}
-          onRetry={query.refresh}
+          onRetry={refresh}
         >
           <WorkspacePanel
             title="Deployments"
@@ -108,25 +144,55 @@ export function DeploymentsPage() {
                 />
               }
             />
+            <div className="action-row">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!cursor || query.loading}
+                onClick={() => setCursor(undefined)}
+              >
+                First page
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!query.data?.nextCursor || query.loading}
+                onClick={() => setCursor(query.data?.nextCursor || undefined)}
+              >
+                Next page
+              </Button>
+            </div>
           </WorkspacePanel>
 
           <WorkspacePanel
             title="Deploy an offering"
             description="Only a verified offering version and approved institutional authorization may be deployed."
           >
+            <QueryState
+              loading={offerings.loading ? 'Loading offering versions.' : undefined}
+              error={
+                offerings.error instanceof Error
+                  ? offerings.error.message
+                  : undefined
+              }
+              onRetry={() => void offerings.refetch()}
+            >
+              {!offerings.loading &&
+              !offerings.error &&
+              context.operationId &&
+              offeringOptions.length ? (
             <OperationForm
+              key={`${offeringCursor || 'first'}:${selected}`}
               fields={[
                 {
-                  name: 'operationId',
-                  label: 'Operation ID',
-                  required: true,
-                  initialValue: context.operationId,
-                },
-                {
                   name: 'offeringVersionId',
-                  label: 'Offering version ID',
+                  label: 'Published offering version',
+                  type: 'select',
+                  options: offeringOptions,
                   required: true,
-                  initialValue: search.get('offering') || '',
+                  initialValue: offeringOptions.some(
+                    (option) => option.value === selected,
+                  ) ? selected : '',
                 },
                 {
                   name: 'authorizationId',
@@ -149,28 +215,66 @@ export function DeploymentsPage() {
                 },
               ]}
               submitLabel="Deploy offering"
-              onSubmit={async (values) =>
-                unwrap(
+              onSubmit={async (values) => {
+                const offeringVersionId = String(values['offeringVersionId']);
+                if (!offeringOptions.some((option) => option.value === offeringVersionId)) {
+                  throw new Error('Select an available published offering version.');
+                }
+                const startsAt = new Date(String(values['startsAt']));
+                const endsAt = new Date(String(values['endsAt']));
+                if (!(endsAt.getTime() > startsAt.getTime())) {
+                  throw new Error('End time must follow start time.');
+                }
+                return unwrap(
                   await api.POST('/api/v1/deployments', {
                     headers: apiHeaders(context),
                     body: {
-                      operationId: String(values['operationId']),
-                      offeringVersionId: String(values['offeringVersionId']),
+                      operationId: context.operationId,
+                      offeringVersionId,
                       ...(String(values['authorizationId'])
                         ? { authorizationId: String(values['authorizationId']) }
                         : {}),
                       name: String(values['name']),
-                      startsAt: new Date(
-                        String(values['startsAt']),
-                      ).toISOString(),
-                      endsAt: new Date(String(values['endsAt'])).toISOString(),
+                      startsAt: startsAt.toISOString(),
+                      endsAt: endsAt.toISOString(),
                       idempotencyKey: String(values['idempotencyKey']),
                     },
                   }),
-                )
-              }
-              onSuccess={query.refresh}
+                );
+              }}
+              onSuccess={() => {
+                setCursor(undefined);
+                refresh();
+              }}
             />
+              ) : null}
+              {!context.operationId ? (
+                <EmptyState title="Select an authorized operation" />
+              ) : null}
+              {!offerings.loading && !offerings.error && !offeringOptions.length ? (
+                <EmptyState title="No published offering versions on this page" />
+              ) : null}
+              <div className="action-row">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!offeringCursor || offerings.loading}
+                  onClick={() => setOfferingCursor(undefined)}
+                >
+                  First offerings page
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!offerings.data?.nextCursor || offerings.loading}
+                  onClick={() =>
+                    setOfferingCursor(offerings.data?.nextCursor || undefined)
+                  }
+                >
+                  Next offerings page
+                </Button>
+              </div>
+            </QueryState>
           </WorkspacePanel>
         </QueryState>
       )}
