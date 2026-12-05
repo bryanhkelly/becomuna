@@ -41,7 +41,7 @@ import {
 import { DashboardPage } from './pages/dashboard-page.js';
 
 import { ClassroomDisplayPage } from './pages/classroom-display-page.js';
-import { classroomJoinPath } from './lib/classroom-code.js';
+import { classroomFragmentAfterSignIn } from './lib/classroom-code.js';
 
 import { NotFoundPage } from './pages/not-found-page.js';
 
@@ -377,8 +377,10 @@ function SignInPage() {
       } else {
         await signIn(email, accessCode);
       }
-      const fragment =
-        location.pathname === classroomJoinPath ? location.hash : '';
+      const fragment = classroomFragmentAfterSignIn(
+        location.pathname,
+        location.hash,
+      );
       await navigate(`${location.pathname}${location.search}${fragment}`, {
         replace: true,
       });
