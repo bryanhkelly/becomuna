@@ -8,6 +8,7 @@ import {
   RecordLayout,
   WorkspacePanel,
 } from '@becomuna/brentwood';
+import { attachExternalMeetingToEvent } from '@becomuna/sdk';
 import { useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { requireSupportedMeetingUrl } from '../lib/meeting-navigation.js';
@@ -532,57 +533,14 @@ export function ClassDetailPage() {
                     );
                     if (meetingUrl) {
                       const organizationId = context.organizationId;
-                      const organizationHeaders = {
-                        'x-becomuna-organization': organizationId,
-                      };
-                      // All operations use the canonical SDK and restricted
-                      // database commands; no direct meeting URL is persisted
-                      // in the Class or calendar projection.
-                      const resource = unwrap(
-                        await api.POST(
-                          '/api/v1/organizations/{organizationId}/external-resources',
-                          {
-                            headers: organizationHeaders,
-                            params: { path: { organizationId } },
-                            body: {
-                              url: meetingUrl,
-                              idempotencyKey: key + ':resource',
-                            },
-                          },
-                        ),
-                      );
-                      const meeting = unwrap(
-                        await api.POST(
-                          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/virtual-meetings',
-                          {
-                            headers: organizationHeaders,
-                            params: {
-                              path: {
-                                organizationId,
-                                resourceId: resource.resourceId,
-                              },
-                            },
-                            body: { idempotencyKey: key + ':meeting' },
-                          },
-                        ),
-                      );
-                      unwrap(
-                        await api.POST(
-                          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
-                          {
-                            headers: organizationHeaders,
-                            params: {
-                              path: { organizationId, eventId: ids.eventId },
-                            },
-                            body: {
-                              meetingId: meeting.meetingId,
-                              versionId: resource.versionId,
-                              grantId: null,
-                              idempotencyKey: key + ':association',
-                            },
-                          },
-                        ),
-                      );
+                      // The shared SDK uses canonical resource commands and
+                      // preserves stage identifiers for replay after failures.
+                      await attachExternalMeetingToEvent(api, {
+                        organizationId,
+                        eventId: ids.eventId,
+                        url: meetingUrl,
+                        idempotencyKey: key,
+                      });
                     }
                     meetingScheduleRequests.current.delete(key);
                     return {
