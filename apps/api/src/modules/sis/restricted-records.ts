@@ -3,7 +3,11 @@ import type { RestrictedRecordRow } from './repository.js';
 
 type CarePrincipal = Pick<
   Principal,
-  'actorPersonId' | 'representedPersonId' | 'grantKind' | 'purpose' | 'workspace'
+  | 'actorPersonId'
+  | 'representedPersonId'
+  | 'grantKind'
+  | 'purpose'
+  | 'workspace'
 >;
 
 const permissions: Readonly<Record<string, string>> = {
@@ -38,7 +42,7 @@ export function projectRestrictedRecords(
     const personal =
       subject &&
       (self ||
-        (principal.grantKind === 'guardian' &&
+        (principal.grantKind === 'delegated_representation' &&
           ((row.record_type === 'health_visit' &&
             principal.purpose === 'health') ||
             (row.record_type === 'support_plan' &&

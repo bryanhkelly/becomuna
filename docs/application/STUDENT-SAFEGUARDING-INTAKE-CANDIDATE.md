@@ -31,3 +31,17 @@ and that operation-wide responder can triage once with exact replay, changed
 payload conflict, and persisted case/event linkage. Verify concurrent intake
 and triage and independent readback. No production migration or deployment
 until those tests pass.
+
+## Executed isolated evidence (December 5, 2026)
+
+PostgreSQL 18, Neon branch `br-odd-paper-bezg6tnb`, ledger through 0020.
+The candidate DDL and synthetic scenario ran in nested rollback-only
+subtransactions. Successful assertions: learner, guardian and Class teacher
+submission; exact replay; changed-payload rejection; own receipt; unrelated
+receipt absence; unrelated subject rejection; learner triage denial; revoked
+guardian denial; no reporter case grant; operation-wide responder queue;
+triage linkage and exact triage replay. An independent read confirmed the
+candidate function was absent afterward and zero synthetic Care fixture
+persons remained. New branch creation was refused by Neon (branch limit).
+No durable schema or production changes were made. This is not current-head
+migration, concurrency, facilitator, cross-site, HTTP or browser acceptance.

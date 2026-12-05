@@ -47,19 +47,31 @@ void test('learner receives no internal narratives or safeguarding case rows', (
   );
   assert.deepEqual(
     result.map((row) => [row.recordId, row.details]),
-    [['health', {}], ['support', {}]],
+    [
+      ['health', {}],
+      ['support', {}],
+    ],
   );
 });
 
 void test('guardian projection is purpose-bound even with dual staff roles', () => {
-  const guardian = principal('adult', 'learner', 'guardian', 'health', [
-    'write_safeguarding',
-    'read_student_support',
-    'read_student_health',
-  ]);
+  const guardian = principal(
+    'adult',
+    'learner',
+    'delegated_representation',
+    'health',
+    ['write_safeguarding', 'read_student_support', 'read_student_health'],
+  );
   assert.deepEqual(
     projectRestrictedRecords(guardian, 'learner', rows),
-    [{ recordType: 'health_visit', recordId: 'health', state: 'recorded', details: {} }],
+    [
+      {
+        recordType: 'health_visit',
+        recordId: 'health',
+        state: 'recorded',
+        details: {},
+      },
+    ],
   );
   assert.deepEqual(projectRestrictedRecords(guardian, 'other', rows), []);
 });
