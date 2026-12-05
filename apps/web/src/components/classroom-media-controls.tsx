@@ -34,10 +34,24 @@ export function ClassroomMediaControls({
   const seekPosition = Number(seek);
   const canControl = state.state === 'running' && state.role === 'facilitator';
 
-  async function send(assetId: string, command: Command, positionSeconds: number) {
-    if (!canControl || pending || !Number.isFinite(positionSeconds) ||
-        positionSeconds < 0 || positionSeconds > 86400) return;
-    const body = { assetId, command, positionSeconds: Math.round(positionSeconds * 100) / 100 };
+  async function send(
+    assetId: string,
+    command: Command,
+    positionSeconds: number,
+  ) {
+    if (
+      !canControl ||
+      pending ||
+      !Number.isFinite(positionSeconds) ||
+      positionSeconds < 0 ||
+      positionSeconds > 86400
+    )
+      return;
+    const body = {
+      assetId,
+      command,
+      positionSeconds: Math.round(positionSeconds * 100) / 100,
+    };
     const next =
       attempt?.assetId === body.assetId &&
       attempt.command === body.command &&
@@ -58,7 +72,9 @@ export function ClassroomMediaControls({
       setAttempt(undefined);
       onAccepted();
     } catch {
-      setError('Playback command not confirmed. Retry or refresh classroom state.');
+      setError(
+        'Playback command not confirmed. Retry or refresh classroom state.',
+      );
       onAccepted();
     } finally {
       setPending(false);
@@ -74,10 +90,15 @@ export function ClassroomMediaControls({
         <div className="form-stack">
           <label>
             Session video
-            <select value={selection} onChange={(event) => setSelection(event.target.value)}>
+            <select
+              value={selection}
+              onChange={(event) => setSelection(event.target.value)}
+            >
               <option value="">Choose a video</option>
               {state.media.map((item) => (
-                <option key={item.assetId} value={item.assetId}>{item.title}</option>
+                <option key={item.assetId} value={item.assetId}>
+                  {item.title}
+                </option>
               ))}
             </select>
           </label>
@@ -90,12 +111,21 @@ export function ClassroomMediaControls({
           </Button>
           {current && (
             <>
-              <p>{current.title} · {current.playing ? 'Playing' : 'Paused'} · {Math.round(projectedPosition(current))} seconds</p>
+              <p>
+                {current.title} · {current.playing ? 'Playing' : 'Paused'} ·{' '}
+                {Math.round(projectedPosition(current))} seconds
+              </p>
               <div className="action-row">
                 <Button
                   type="button"
                   disabled={!canControl || pending || current.playing}
-                  onClick={() => void send(current.assetId, 'play', projectedPosition(current))}
+                  onClick={() =>
+                    void send(
+                      current.assetId,
+                      'play',
+                      projectedPosition(current),
+                    )
+                  }
                 >
                   Play
                 </Button>
@@ -103,20 +133,39 @@ export function ClassroomMediaControls({
                   type="button"
                   variant="secondary"
                   disabled={!canControl || pending || !current.playing}
-                  onClick={() => void send(current.assetId, 'pause', projectedPosition(current))}
+                  onClick={() =>
+                    void send(
+                      current.assetId,
+                      'pause',
+                      projectedPosition(current),
+                    )
+                  }
                 >
                   Pause
                 </Button>
               </div>
               <label>
                 Seek to seconds
-                <input type="number" min={0} max={86400} step={1} value={seek}
-                  onChange={(event) => setSeek(event.target.value)} />
+                <input
+                  type="number"
+                  min={0}
+                  max={86400}
+                  step={1}
+                  value={seek}
+                  onChange={(event) => setSeek(event.target.value)}
+                />
               </label>
               <Button
                 type="button"
                 variant="secondary"
-                disabled={!canControl || pending || !seek.trim() || !Number.isFinite(seekPosition) || seekPosition < 0 || seekPosition > 86400}
+                disabled={
+                  !canControl ||
+                  pending ||
+                  !seek.trim() ||
+                  !Number.isFinite(seekPosition) ||
+                  seekPosition < 0 ||
+                  seekPosition > 86400
+                }
                 onClick={() => void send(current.assetId, 'seek', seekPosition)}
               >
                 Seek
@@ -125,7 +174,9 @@ export function ClassroomMediaControls({
           )}
         </div>
       ) : (
-        <p>No rights-cleared video is assigned to this instructional session.</p>
+        <p>
+          No rights-cleared video is assigned to this instructional session.
+        </p>
       )}
       {error && <WorkspaceNotice tone="danger">{error}</WorkspaceNotice>}
     </WorkspacePanel>
