@@ -18,6 +18,7 @@ SQL_PATH = ROOT / "schema" / "schema.sql"
 
 TYPE_SQL = {
     "uuid": "uuid",
+    "uuid[]": "uuid[]",
     "timestamptz": "timestamptz",
     "text": "text",
     "jsonb": "jsonb",
@@ -141,7 +142,17 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
         for unique in table.get("unique") or []:
             if any(column not in known for column in unique):
                 raise SystemExit(f"{name} unique key references a missing column: {unique}")
-            unique_name = pg_name(f"{name}_{'_'.join(unique)}_key", used)
+            # Preserve the names recorded by the immutable 0038 migration.
+            frozen_unique_names = {
+                ("credential_outcome_evidence", ("issuance_id", "outcome_id")):
+                    "credential_outcome_evidence_issuance_outcome_key",
+                ("support_plans", ("id", "person_id", "operation_id")):
+                    "support_plans_id_person_operation_key",
+            }
+            unique_name = pg_name(
+                frozen_unique_names.get((name, tuple(unique)), f"{name}_{'_'.join(unique)}_key"),
+                used,
+            )
             cols = ", ".join(q(column) for column in unique)
             body.append(f"  CONSTRAINT {q(unique_name)} UNIQUE ({cols})")
         for constraint in table.get("structured_constraints") or []:
@@ -178,9 +189,10 @@ def compile_sql(model: dict, model_bytes: bytes) -> str:
                 if any(column not in known for column in constraint["columns"]):
                     raise SystemExit(f"{cname} indexes a missing column")
                 cols = ", ".join(q(column) for column in constraint["columns"])
+                nulls = "NULLS NOT DISTINCT " if constraint.get("nulls_not_distinct") else ""
                 partials.append(
                     f"CREATE UNIQUE INDEX {q(cname)} ON {q(name)} ({cols}) "
-                    f"WHERE ({constraint['predicate']});"
+                    f"{nulls}WHERE ({constraint['predicate']});"
                 )
             else:
                 raise SystemExit(f"unknown constraint kind {kind}")

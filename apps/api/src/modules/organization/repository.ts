@@ -303,6 +303,40 @@ export function inviteStaff(
   );
 }
 
+export function issueNativeInvitation(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    invitationId: string;
+    organizationId: string;
+    personId: string;
+    email: string;
+    tokenDigest: string;
+    expiresAt: Date;
+  },
+) {
+  return sql.query<{
+    invitation_id: string;
+    account_id: string;
+    person_id: string;
+    email: string;
+    expires_at: Date;
+  }>(
+    `SELECT invitation_id, account_id, person_id, email, expires_at
+     FROM becomuna_auth.issue_native_access_invitation($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.invitationId,
+      input.organizationId,
+      input.personId,
+      input.email,
+      input.tokenDigest,
+      input.expiresAt,
+    ],
+  );
+}
+
 export function bindIdentity(
   sql: Sql,
   input: {
@@ -870,6 +904,63 @@ export function setAccountStatus(
       input.organizationId,
       input.personId,
       input.status,
+    ],
+  );
+}
+
+interface FriendlySiteIdentityRow extends QueryResultRow {
+  organization_id: string;
+  site_id: string;
+  organization_slug: string;
+  site_slug: string;
+}
+
+export function claimFriendlySiteIdentity(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationId: string;
+    siteId: string;
+    organizationSlug: string;
+    siteSlug: string;
+  },
+) {
+  return sql.query<FriendlySiteIdentityRow>(
+    'SELECT * FROM becomuna_auth.claim_friendly_site_identity($1,$2,$3,$4,$5,$6)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationId,
+      input.siteId,
+      input.organizationSlug,
+      input.siteSlug,
+    ],
+  );
+}
+
+export function resolveFriendlySiteIdentity(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    organizationSlug: string;
+    siteSlug: string;
+    organizationId: string | null;
+    operationId: string | null;
+    siteId: string | null;
+  },
+) {
+  return sql.query<FriendlySiteIdentityRow>(
+    'SELECT * FROM becomuna_auth.resolve_friendly_site_identity($1,$2,$3,$4,$5,$6,$7)',
+    [
+      input.sessionId,
+      input.digest,
+      input.organizationSlug,
+      input.siteSlug,
+      input.organizationId,
+      input.operationId,
+      input.siteId,
     ],
   );
 }

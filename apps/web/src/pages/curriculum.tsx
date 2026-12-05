@@ -1,0 +1,339 @@
+import {
+  EmptyState,
+  WorkspaceNotice,
+  WorkspacePanel,
+  WorkspaceShell,
+} from '@becomuna/brentwood';
+import { OperationForm } from '../components/operation-form';
+import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { useApiContext } from '../lib/api-context';
+
+export function CurriculumPage() {
+  const { context, configured } = useApiContext();
+  const api = createApi(context);
+  if (!configured)
+    return (
+      <WorkspaceShell eyebrow="APP-02 / Curriculum" title="Curriculum Studio">
+        <EmptyState
+          title="Connect an authorized session"
+          description="Authoring, review, publication, and adoption are protected operations."
+        />
+      </WorkspaceShell>
+    );
+
+  return (
+    <WorkspaceShell
+      eyebrow="APP-02 / Curriculum"
+      title="Curriculum Studio"
+      subtitle="Governed asset rights, independent review, immutable versions, and explicit Class adoption."
+      width="wide"
+    >
+      <WorkspaceNotice tone="info">
+        Author and reviewer authority is enforced by the API. Publishing an
+        approved curriculum never silently repins an existing Class.
+      </WorkspaceNotice>
+      <div className="operations-grid">
+        <WorkspacePanel
+          title="Register content asset"
+          description="Use canonical file workflows to upload first; this command registers the returned storage key."
+        >
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'operationId',
+                label: 'Operation ID',
+                required: true,
+                initialValue: context.operationId,
+              },
+              { name: 'storageKey', label: 'Storage key', required: true },
+              { name: 'mimeType', label: 'MIME type', required: true },
+              { name: 'digest', label: 'Content digest', required: true },
+            ]}
+            submitLabel="Register asset"
+            onSubmit={async (values) =>
+              unwrap(
+                await api.POST('/api/v1/curriculum/assets', {
+                  headers: apiHeaders(context),
+                  body: {
+                    operationId: String(values['operationId']),
+                    storageKey: String(values['storageKey']),
+                    mimeType: String(values['mimeType']),
+                    digest: String(values['digest']),
+                    idempotencyKey: requestId(),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+
+        <WorkspacePanel title="Grant content rights">
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'operationId',
+                label: 'Operation ID',
+                required: true,
+                initialValue: context.operationId,
+              },
+              { name: 'assetId', label: 'Asset ID', required: true },
+            ]}
+            submitLabel="Grant rights"
+            onSubmit={async (values) =>
+              unwrap(
+                await api.POST('/api/v1/curriculum/rights', {
+                  headers: apiHeaders(context),
+                  body: {
+                    operationId: String(values['operationId']),
+                    assetId: String(values['assetId']),
+                    idempotencyKey: requestId(),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+
+        <WorkspacePanel
+          title="Author curriculum"
+          description="A draft is unapproved until an independent review succeeds."
+        >
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'operationId',
+                label: 'Operation ID',
+                required: true,
+                initialValue: context.operationId,
+              },
+              { name: 'title', label: 'Curriculum title', required: true },
+              { name: 'code', label: 'Course code', required: true },
+              {
+                name: 'revision',
+                label: 'Revision',
+                required: true,
+                type: 'number',
+                initialValue: 1,
+              },
+              {
+                name: 'units',
+                label: 'Units JSON',
+                required: true,
+                type: 'textarea',
+                initialValue: '[]',
+                description: 'Canonical curriculum unit array.',
+              },
+            ]}
+            submitLabel="Create draft"
+            onSubmit={async (values) => {
+              const units = JSON.parse(String(values['units'])) as unknown[];
+              if (!Array.isArray(units))
+                throw new Error('Units JSON must be an array.');
+              return unwrap(
+                await api.POST('/api/v1/curriculum/drafts', {
+                  headers: apiHeaders(context),
+                  body: {
+                    operationId: String(values['operationId']),
+                    title: String(values['title']),
+                    code: String(values['code']),
+                    revision: Number(values['revision']),
+                    units,
+                    idempotencyKey: requestId(),
+                  },
+                }),
+              );
+            }}
+          />
+        </WorkspacePanel>
+
+        <WorkspacePanel title="Independent review">
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'operationId',
+                label: 'Operation ID',
+                required: true,
+                initialValue: context.operationId,
+              },
+              {
+                name: 'courseVersionId',
+                label: 'Course version ID',
+                required: true,
+              },
+              {
+                name: 'decision',
+                label: 'Decision',
+                required: true,
+                type: 'select',
+                options: [
+                  { value: 'approved', label: 'Approve' },
+                  { value: 'rejected', label: 'Reject' },
+                ],
+              },
+            ]}
+            submitLabel="Record review"
+            onSubmit={async (values) =>
+              unwrap(
+                await api.POST('/api/v1/curriculum/reviews', {
+                  headers: apiHeaders(context),
+                  body: {
+                    operationId: String(values['operationId']),
+                    courseVersionId: String(values['courseVersionId']),
+                    decision: String(values['decision']) as
+                      'approved' | 'rejected',
+                    idempotencyKey: requestId(),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+
+        <WorkspacePanel
+          title="Publish curriculum"
+          description="Requires an accepted review and verified rights."
+        >
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'operationId',
+                label: 'Operation ID',
+                required: true,
+                initialValue: context.operationId,
+              },
+              {
+                name: 'courseVersionId',
+                label: 'Course version ID',
+                required: true,
+              },
+            ]}
+            submitLabel="Publish version"
+            onSubmit={async (values) =>
+              unwrap(
+                await api.POST('/api/v1/curriculum/publications', {
+                  headers: apiHeaders(context),
+                  body: {
+                    operationId: String(values['operationId']),
+                    courseVersionId: String(values['courseVersionId']),
+                    idempotencyKey: requestId(),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+
+        <WorkspacePanel
+          title="Adopt exact version"
+          description="Pins this version for a single native Class. It does not migrate existing learners."
+        >
+          <OperationForm
+            compact
+            fields={[
+              { name: 'classId', label: 'Class ID', required: true },
+              {
+                name: 'courseVersionId',
+                label: 'Published course version ID',
+                required: true,
+              },
+            ]}
+            submitLabel="Adopt for Class"
+            onSubmit={async (values) =>
+              unwrap(
+                await api.POST(
+                  '/api/v1/classes/{classId}/curriculum-adoptions',
+                  {
+                    params: { path: { classId: String(values['classId']) } },
+                    headers: apiHeaders(context),
+                    body: {
+                      courseVersionId: String(values['courseVersionId']),
+                      idempotencyKey: requestId(),
+                    },
+                  },
+                ),
+              )
+            }
+          />
+        </WorkspacePanel>
+
+        <WorkspacePanel
+          title="Withdraw curriculum"
+          description="Withdrawal is read explicitly; existing Class adoptions remain pinned."
+        >
+          <OperationForm
+            compact
+            submitTone="danger"
+            fields={[
+              {
+                name: 'courseVersionId',
+                label: 'Course version ID',
+                required: true,
+              },
+              {
+                name: 'reason',
+                label: 'Reason',
+                required: true,
+                type: 'textarea',
+              },
+            ]}
+            submitLabel="Withdraw version"
+            onSubmit={async (values) =>
+              unwrap(
+                await api.POST('/api/v1/curriculum/withdrawals', {
+                  headers: apiHeaders(context),
+                  body: {
+                    courseVersionId: String(values['courseVersionId']),
+                    reason: String(values['reason']),
+                    idempotencyKey: requestId(),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+
+        <WorkspacePanel
+          title="Publish local supplement"
+          description="A supplement is provider curriculum plus an approved local addition, not a replacement store."
+        >
+          <OperationForm
+            compact
+            fields={[
+              { name: 'classId', label: 'Class ID', required: true },
+              {
+                name: 'courseVersionId',
+                label: 'Course version ID',
+                required: true,
+              },
+              { name: 'title', label: 'Supplement title', required: true },
+            ]}
+            submitLabel="Publish supplement"
+            onSubmit={async (values) =>
+              unwrap(
+                await api.POST('/api/v1/curriculum/supplements', {
+                  headers: apiHeaders(context),
+                  body: {
+                    classId: String(values['classId']),
+                    courseVersionId: String(values['courseVersionId']),
+                    title: String(values['title']),
+                    idempotencyKey: requestId(),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+      </div>
+      <WorkspaceNotice tone="attention">
+        Blueprint authoring, import/export, teacher guides, and standards
+        mapping remain owner handoffs because this generated contract exposes no
+        supported write operation for them.
+      </WorkspaceNotice>
+    </WorkspaceShell>
+  );
+}

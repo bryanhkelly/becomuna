@@ -1,7 +1,9 @@
 import type { Database } from '../../foundation/database.js';
 import {
+  classInWorkspace,
   requireCommandAttribution,
   requireOrganizationLevelSelection,
+  requireWorkspaceSelection,
   withPrincipal,
   type Principal,
 } from '../../foundation/context.js';
@@ -10,8 +12,15 @@ import {
   requireMutationReceipt,
   requireVisibleResult,
 } from '../../foundation/errors.js';
+import {
+  decodeCursor,
+  instant,
+  limitOf,
+  pageOf,
+} from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
+  openResourceAccess,
   sealResourceAccess,
   type ResourceAccessContext,
   type ResourceAccessKeys,
@@ -64,6 +73,47 @@ export function prepareResourceRegistration(
       access.keys,
     ),
   };
+}
+
+export function prepareMeetingLaunch(
+  row: {
+    owner_id: string;
+    resource_id: string;
+    version_id: string;
+    provider: string;
+    canonical_url: string;
+    access_envelope: string | null;
+  },
+  accessKeys?: ResourceAccessKeys,
+): string {
+  try {
+    if (row.access_envelope && !accessKeys) {
+      throw new Error('Protected access unavailable');
+    }
+    const url =
+      row.access_envelope && accessKeys
+        ? openResourceAccess(
+            row.access_envelope,
+            {
+              organizationId: row.owner_id,
+              resourceId: row.resource_id,
+              versionId: row.version_id,
+            },
+            accessKeys,
+          )
+        : row.canonical_url;
+    const { descriptor } = resolveResourceUrl(url);
+    if (
+      descriptor.kind !== 'meeting' ||
+      descriptor.provider !== row.provider ||
+      descriptor.canonicalUrl !== row.canonical_url
+    ) {
+      throw new Error('Meeting destination unavailable');
+    }
+    return url;
+  } catch {
+    throw new ApiError(503, 'unavailable', 'Meeting access is unavailable.');
+  }
 }
 
 export function createResourceService(
@@ -168,6 +218,153 @@ export function createResourceService(
           );
           requireMutationReceipt(result.rows[0]?.id, meetingId);
           return { meetingId, resourceId };
+        },
+      );
+    },
+
+    listGrants(
+      credential: string,
+      organizationId: string,
+      query: {
+        direction: 'issued' | 'received';
+        limit?: number;
+        cursor?: string;
+      },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const context = command(principal, organizationId);
+          const result = await repository.listGrants(
+            sql,
+            context,
+            query.direction,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.grant_id);
+          return {
+            items: page.items.map((row) => ({
+              grantId: row.grant_id,
+              resourceId: row.resource_id,
+              ownerId: row.owner_id,
+              granteeId: row.grantee_id,
+              purpose: row.purpose,
+              validFrom: instant(row.valid_from),
+              validTo: instant(row.valid_to),
+              revokedAt: instant(row.revoked_at),
+              state: row.state,
+              provider: row.provider,
+              kind: row.resource_kind,
+              versionId: row.version_id,
+              meetingId: row.meeting_id,
+              title: row.title,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+
+    issueGrant(
+      credential: string,
+      organizationId: string,
+      resourceId: string,
+      body: repository.ResourceGrantInput & { idempotencyKey: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const context = command(principal, organizationId);
+          const grantId = deterministicId([
+            'external-resource-grant',
+            principal.actorPersonId,
+            organizationId,
+            body.idempotencyKey,
+          ]);
+          const result = await repository.issueGrant(
+            sql,
+            context,
+            resourceId,
+            grantId,
+            body,
+          );
+          requireMutationReceipt(result.rows[0]?.id, grantId);
+          return { grantId, resourceId };
+        },
+      );
+    },
+
+    revokeGrant(
+      credential: string,
+      organizationId: string,
+      resourceId: string,
+      grantId: string,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          const context = command(principal, organizationId);
+          const result = await repository.revokeGrant(
+            sql,
+            context,
+            resourceId,
+            grantId,
+          );
+          requireMutationReceipt(result.rows[0]?.id, grantId);
+          return { grantId, resourceId };
+        },
+      );
+    },
+
+    launchMeeting(credential: string, occurrenceId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const scope = (await repository.occurrenceScope(sql, occurrenceId))
+            .rows[0];
+          if (
+            !scope ||
+            !classInWorkspace(principal, scope) ||
+            (principal.workspace.siteId !== null &&
+              principal.workspace.siteId !== scope.site_id)
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const row = requireVisibleResult(
+            (
+              await repository.authorizeMeetingLaunch(
+                sql,
+                {
+                  sessionId: principal.sessionId,
+                  digest: principal.digest,
+                  organizationId: scope.organization_id,
+                },
+                occurrenceId,
+                scope.operation_id,
+                principal.workspace.siteId,
+              )
+            ).rows,
+          );
+          const url = prepareMeetingLaunch(row, accessKeys);
+          return {
+            occurrenceId,
+            meetingId: row.meeting_id,
+            provider: row.provider,
+            url,
+          };
         },
       );
     },

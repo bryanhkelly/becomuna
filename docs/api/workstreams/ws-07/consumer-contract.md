@@ -8,6 +8,28 @@
 - Surveys: published versions are immutable; response modes are identified, anonymous, or confidential. Identity escrow is never included in general projections.
 - Source facts for WS-09: notification/delivery identity, state, source aggregate, occurrence time, policy decision, and provider reference when an authenticated receipt exists. Anonymous survey identity links are never source facts.
 
+## Notification payload disposition
+
+The stable feed item envelope is typed; the nested payload remains a
+producer-specific JSON object. For a conference booking, the ordinary
+transactional producer records exactly the source, booking ID, producer
+event ID and event kind. It does not include private conference notes,
+contact addresses or a provider delivery receipt. Read state is independent
+of the original payload and transport state.
+
+The feed and mark-read owner commands authorize the actual authenticated
+recipient, not every staff member with access to the source Class or
+organization. UUID pagination is not chronological ordering. Archived
+notifications can remain in the recipient's feed; marking an archived
+notification read is not permitted.
+
+The expanded conference SDK journey checks the exact producer payload and
+recipient against independent database evidence, same-organization and
+foreign-person feed isolation and mark-read denial, unchanged unread state
+after denied commands, and stable replay of the authorized read operation.
+The test covers conference notifications, not every possible producer kind.
+Do not infer delivery, attendance or learner engagement from feed state.
+
 ## WS-09 operational source-fact handoff
 
 The following is a schema-grounded inventory of authoritative operational facts, not a reporting API or a metric definition. Each row identity is the named table's primary key; the listed fields describe join keys, state, timestamps and correction lineage. Use the current canonical model, verified owner commands and authorized reporting contracts. Do not read protected tables directly from a browser or general-purpose reporting endpoint.

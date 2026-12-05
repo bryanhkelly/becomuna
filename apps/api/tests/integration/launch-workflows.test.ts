@@ -543,7 +543,109 @@ void test(
         },
       );
       assert.equal(taskHistory.response.status, 200);
-      assert.ok((taskHistory.data?.items.length ?? 0) >= 6);
+      const persistedHistory: unknown = JSON.parse(
+        scalar(`SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'id', e.id, 'taskId', e.object_id, 'action', e.action,
+          'actorId', e.actor_id, 'details', e.details
+        ) ORDER BY e.id), '[]'::jsonb)
+        FROM audit_events e
+        WHERE e.object_type='work_task'
+          AND e.object_id IN ('${prerequisiteId}','${dependentId}')`),
+      );
+      const history = taskHistory.data?.items ?? [];
+      assert.equal(history.length, 6);
+      assert.equal(taskHistory.data?.nextCursor, null);
+      assert.deepEqual(
+        history.map(({ id, taskId, action, actorId, details }) => ({
+          id,
+          taskId,
+          action,
+          actorId,
+          details,
+        })),
+        persistedHistory,
+      );
+      assert.ok(history.every((item) => item.actorId === IDS.staff));
+      const expectedHistory = [
+        {
+          taskId: prerequisiteId,
+          action: 'launch_task.created',
+          details: {
+            launchId,
+            title: 'Establish facility evidence',
+            state: 'pending',
+          },
+        },
+        {
+          taskId: dependentId,
+          action: 'launch_task.created',
+          details: {
+            launchId,
+            title: 'Approve opening readiness',
+            state: 'pending',
+          },
+        },
+        {
+          taskId: prerequisiteId,
+          action: 'launch_task.assignee_changed',
+          details: { previousAssigneeId: null, assigneeId: IDS.staff },
+        },
+        {
+          taskId: dependentId,
+          action: 'launch_task_dependency.created',
+          details: {
+            dependencyId: text(dependency.data, 'id'),
+            prerequisiteId,
+          },
+        },
+        ...[prerequisiteId, dependentId].map((taskId) => ({
+          taskId,
+          action: 'launch_task.completed',
+          details: { previousState: 'pending', state: 'completed' },
+        })),
+      ];
+      for (const expected of expectedHistory) {
+        const matches = history.filter(
+          (item) =>
+            item.taskId === expected.taskId && item.action === expected.action,
+        );
+        assert.equal(matches.length, 1);
+        assert.deepEqual(matches[0]?.details, expected.details);
+      }
+
+      const historyPath =
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/task-history';
+      const pagedHistory: typeof history = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 3; page += 1) {
+        const result = await client.GET(historyPath, {
+          params: {
+            path: { ...path, launchId },
+            query: { limit: 2, ...(cursor ? { cursor } : {}) },
+          },
+          headers: harborHeaders,
+        });
+        assert.equal(result.response.status, 200);
+        assert.equal(result.data?.items.length, 2);
+        pagedHistory.push(...(result.data?.items ?? []));
+        cursor = result.data?.nextCursor ?? undefined;
+        assert.equal(Boolean(cursor), page < 2);
+      }
+      assert.deepEqual(pagedHistory, history);
+
+      await signIn('teacher-a');
+      const unrelatedHistory = await client.GET(historyPath, {
+        params: { path: { ...path, launchId } },
+        headers: harborHeaders,
+      });
+      assert.ok([403, 404].includes(unrelatedHistory.response.status));
+      await signIn('outsider');
+      const foreignHistory = await client.GET(historyPath, {
+        params: { path: { ...path, launchId } },
+        headers: harborHeaders,
+      });
+      assert.ok([403, 404].includes(foreignHistory.response.status));
+      await signIn('staff-a');
 
       const overview = await client.GET(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/overview',
@@ -792,6 +894,14 @@ void test(
       );
       assert.equal(conditional.response.status, 200);
       const conditionalId = text(conditional.data, 'id');
+      assert.deepEqual(
+        JSON.parse(
+          scalar(
+            `SELECT conditions FROM qualification_decisions WHERE id='${conditionalId}'`,
+          ),
+        ),
+        { review: 'annual' },
+      );
       assert.equal(value(conditional.data, 'isCurrent'), true);
       const authorizationsBeforeConditional = scalar(
         `SELECT count(*) FROM operating_authorizations
@@ -935,6 +1045,22 @@ void test(
         (item) => item.code === 'community-center',
       );
       assert.ok(template);
+      assert.deepEqual(
+        JSON.parse(
+          scalar(
+            `SELECT tokens FROM brand_versions WHERE id='${brandVersionId}'`,
+          ),
+        ),
+        brandBody.tokens,
+      );
+      assert.deepEqual(
+        template.contract,
+        JSON.parse(
+          scalar(
+            `SELECT contract FROM website_template_versions WHERE id='${template.versionId}'`,
+          ),
+        ),
+      );
 
       const website = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites',
@@ -997,6 +1123,31 @@ void test(
       });
       assert.equal(previewRead.response.status, 200);
       assert.equal(text(previewRead.data, 'revisionId'), revisionId);
+      const pinnedContent: unknown = JSON.parse(
+        scalar(
+          `SELECT content FROM website_revisions WHERE id='${revisionId}'`,
+        ),
+      );
+      const publicContent = {
+        identity: 'Harbor Community Learning',
+        about: 'A welcoming learning community.',
+        programs: ['Creative studios'],
+        audiences: ['adults', 'older-adults', 'families'],
+        contact: 'hello@harbor.example.test',
+        actions: ['/apply/community'],
+        siteStory: { title: 'A place to begin' },
+      };
+      assert.deepEqual(pinnedContent, {
+        ...publicContent,
+        siteStory: {
+          title: 'A place to begin',
+          consentId: IDS.siteStoryConsent,
+          subjectId: IDS.outsider,
+        },
+      });
+      assert.deepEqual(previewRead.data?.content, publicContent);
+      assert.deepEqual(previewRead.data?.templateContract, template.contract);
+      assert.deepEqual(previewRead.data?.brandTokens, brandBody.tokens);
       assert.equal(
         previewRead.response.headers.get('cache-control'),
         'no-store',
@@ -1133,6 +1284,19 @@ void test(
       );
       assert.equal(launchPackage.response.status, 200);
       const packageId = text(launchPackage.data, 'id');
+      assert.deepEqual(
+        JSON.parse(
+          scalar(
+            `SELECT content FROM marketing_package_releases WHERE package_id='${packageId}'`,
+          ),
+        ),
+        {
+          who: 'Families and adult learners',
+          what: 'Creative learning studios',
+          do: 'Attend an interest event',
+          how: '/apply/community',
+        },
+      );
       const packageReplay = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launch-packages',
         {
@@ -1222,6 +1386,27 @@ void test(
         'no-store',
       );
       assert.equal(publishedMedia.data?.revisionId, revisionId);
+      assert.deepEqual(publishedMedia.data?.content, publicContent);
+      assert.deepEqual(
+        publishedMedia.data?.templateContract,
+        template.contract,
+      );
+      assert.deepEqual(publishedMedia.data?.brandTokens, brandBody.tokens);
+      const publications = await client.GET(
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/publications',
+        {
+          params: { path: { ...path, websiteId } },
+          headers: harborHeaders,
+        },
+      );
+      assert.equal(publications.response.status, 200);
+      const published = publications.data?.items.find(
+        (item) => item.id === publicationId,
+      );
+      assert.ok(published);
+      assert.deepEqual(published.content, pinnedContent);
+      assert.deepEqual(published.templateContract, template.contract);
+      assert.deepEqual(published.brandTokens, brandBody.tokens);
       assert.deepEqual(
         publishedMedia.data?.media.map(({ source, purpose, assetId }) => ({
           source,
@@ -1238,6 +1423,39 @@ void test(
         url: '/api/v1/public/websites/harbor-launch.example.test',
       });
       assert.equal(anonymousWebsite.statusCode, 200);
+
+      // Withdrawal must affect the next public read without rewriting history.
+      scalar(
+        `BEGIN;
+         UPDATE consents SET is_current=false WHERE id='${IDS.siteStoryConsent}';
+         INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,
+           decision,recorded_at,consent_scope_id,supersedes_id)
+         VALUES(gen_random_uuid(),'${IDS.outsider}','${IDS.outsider}',
+           'site_story','2026-ws06','revoked',now(),
+           '${IDS.siteStoryConsentScope}','${IDS.siteStoryConsent}');
+         COMMIT;`,
+      );
+      const afterConsentWithdrawal = await client.GET(
+        '/api/v1/public/websites/{hostname}',
+        { params: { path: { hostname: 'harbor-launch.example.test' } } },
+      );
+      assert.equal(afterConsentWithdrawal.response.status, 200);
+      assert.equal(
+        'siteStory' in (afterConsentWithdrawal.data?.content ?? {}),
+        false,
+      );
+      assert.equal(
+        afterConsentWithdrawal.data?.content['identity'],
+        publicContent.identity,
+      );
+      assert.deepEqual(
+        JSON.parse(
+          scalar(
+            `SELECT content FROM website_revisions WHERE id='${revisionId}'`,
+          ),
+        ),
+        pinnedContent,
+      );
 
       const websiteForm = await client.POST(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/websites/{websiteId}/forms',
@@ -1256,6 +1474,15 @@ void test(
         },
       );
       assert.equal(websiteForm.response.status, 200);
+      const formVersionId = text(websiteForm.data, 'versionId');
+      assert.deepEqual(
+        JSON.parse(
+          scalar(
+            `SELECT configuration FROM website_form_versions WHERE id='${formVersionId}'`,
+          ),
+        ),
+        { fields: ['name', 'email', 'audience', 'interest'] },
+      );
       const deniedCapture = await client.POST(
         '/api/v1/public/website-forms/{formId}/versions/{versionId}/submissions',
         {
@@ -1296,6 +1523,14 @@ void test(
         },
       );
       assert.equal(capture.response.status, 200);
+      assert.deepEqual(
+        JSON.parse(
+          scalar(
+            `SELECT response FROM website_form_submissions WHERE form_version_id='${formVersionId}'`,
+          ),
+        ),
+        { audience: 'older-adults', interest: 'creative studio' },
+      );
       assert.equal(
         scalar('SELECT count(*) FROM website_form_submissions'),
         '1',

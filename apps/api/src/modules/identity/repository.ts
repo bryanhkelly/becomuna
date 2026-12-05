@@ -22,6 +22,89 @@ export interface ContextRow extends QueryResultRow {
   selected: boolean;
 }
 
+export function claimNativeLoginAttempt(
+  sql: Sql,
+  input: { id: string; scope: string; limit: number; windowSeconds: number },
+) {
+  return sql.query<{ allowed: boolean }>(
+    `SELECT becomuna_auth.claim_native_login_attempt($1, $2, $3, $4) AS allowed`,
+    [input.id, input.scope, input.limit, input.windowSeconds],
+  );
+}
+
+export function releaseNativeLoginAttempt(sql: Sql, id: string) {
+  return sql.query(`SELECT becomuna_auth.release_native_login_attempt($1)`, [
+    id,
+  ]);
+}
+
+export function findNativeAccessCredential(sql: Sql, email: string) {
+  return sql.query<{
+    account_id: string;
+    credential_hash: string;
+    expires_at: Date | null;
+    disabled_at: Date | null;
+    account_status: string;
+  }>(
+    `SELECT account_id, credential_hash, expires_at, disabled_at, account_status
+     FROM becomuna_auth.find_native_access_credential($1)`,
+    [email],
+  );
+}
+
+export function acceptNativeAccessInvitation(
+  sql: Sql,
+  input: {
+    email: string;
+    tokenDigest: string;
+    credentialId: string;
+    identityId: string;
+    credentialHash: string;
+  },
+) {
+  return sql.query<{
+    account_id: string;
+    person_id: string;
+    issuer: string;
+    subject: string;
+  }>(
+    `SELECT account_id, person_id, issuer, subject
+     FROM becomuna_auth.accept_native_access_invitation($1, $2, $3, $4, $5)`,
+    [
+      input.email,
+      input.tokenDigest,
+      input.credentialId,
+      input.identityId,
+      input.credentialHash,
+    ],
+  );
+}
+
+export function openNativeSession(
+  sql: Sql,
+  input: {
+    issuer: string;
+    subject: string;
+    digest: string;
+    expiresAt: Date;
+    sessionId: string;
+    contextId: string;
+  },
+): Promise<{ rows: OpenedSession[] }> {
+  return sql.query<OpenedSession>(
+    `SELECT session_id, account_id, person_id, given_name, family_name, grant_id, expires_at
+     FROM becomuna_auth.open_native_session($1, $2, $3, $4, $5, $6)`,
+    [
+      input.issuer,
+      input.subject,
+      input.digest,
+      input.expiresAt,
+      input.sessionId,
+      input.contextId,
+    ],
+  );
+}
+
 export function openSession(
   sql: Sql,
   input: {
@@ -142,8 +225,35 @@ export function revokeGuardianAuthority(
 
 export function listWorkspaces(sql: Sql): Promise<{ rows: WorkspaceRow[] }> {
   return sql.query<WorkspaceRow>(
-    `SELECT organization_id, organization_name, operation_id, operation_name,
+    `WITH workspace_rows AS (
+       SELECT organization_id, organization_name, operation_id, operation_name,
+              site_id, site_name, role_code, permission_code
+       FROM becomuna_auth.actor_workspaces()
+     ), expanded_operations AS (
+       SELECT workspace.organization_id, workspace.organization_name,
+              operation.id AS operation_id, operation.name AS operation_name,
+              NULL::uuid AS site_id, NULL::text AS site_name,
+              workspace.role_code, workspace.permission_code
+       FROM workspace_rows workspace
+       CROSS JOIN LATERAL becomuna_auth.list_operations(
+         workspace.organization_id, 100, NULL
+       ) operation
+       WHERE workspace.operation_id IS NULL AND workspace.site_id IS NULL
+         AND workspace.permission_code IN (
+           'manage_organization','read_catalog','write_catalog',
+           'write_enrollment','read_academic_record','issue_academic_record',
+           'read_attendance','write_attendance','read_custody_status',
+           'read_safeguarding','write_safeguarding','read_student_health',
+           'write_student_health','read_student_support','write_student_support',
+           'write_conference'
+         )
+     )
+     SELECT organization_id, organization_name, operation_id, operation_name,
             site_id, site_name, role_code, permission_code
-     FROM becomuna_auth.actor_workspaces()`,
+     FROM workspace_rows
+     UNION ALL
+     SELECT organization_id, organization_name, operation_id, operation_name,
+            site_id, site_name, role_code, permission_code
+     FROM expanded_operations`,
   );
 }

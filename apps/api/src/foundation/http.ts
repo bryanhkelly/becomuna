@@ -124,6 +124,48 @@ export const organizationSchema = {
   },
 } as const;
 
+// Purpose flags recognized by the current guardian owner commands. The
+// historical learning flag is retained for compatibility; it does not
+// substitute for the explicit instruction or gradebook permission flags.
+const guardianPurposeFlag = { type: 'boolean' } as const;
+export const guardianAuthorityScopeSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    attendance: guardianPurposeFlag,
+    conference: guardianPurposeFlag,
+    custody: guardianPurposeFlag,
+    enrollment: guardianPurposeFlag,
+    gradebook: guardianPurposeFlag,
+    health: guardianPurposeFlag,
+    instruction: guardianPurposeFlag,
+    learning: guardianPurposeFlag,
+    purchase: guardianPurposeFlag,
+    support: guardianPurposeFlag,
+  },
+} as const;
+
+// Run before Fastify/Ajv coercion: an authorization flag must be a JSON
+// boolean, never a string or number that is converted into one.
+export function assertGuardianAuthorityScope(value: unknown): void {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.entries(value).some(
+      ([key, flag]) =>
+        !Object.hasOwn(guardianAuthorityScopeSchema.properties, key) ||
+        typeof flag !== 'boolean',
+    )
+  ) {
+    throw new ApiError(
+      400,
+      'invalid_request',
+      'Guardian authority scope must contain recognized boolean purpose flags.',
+    );
+  }
+}
+
 export const idempotencyKeySchema = {
   type: 'string',
   pattern: '^[A-Za-z0-9._:-]{8,128}$',

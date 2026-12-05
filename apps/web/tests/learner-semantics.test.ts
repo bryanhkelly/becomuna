@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { CurriculumActivity } from '../src/lib/learner-data.js';
+import {
+  nextIncompleteActivity,
+  releasedGradeValue,
+} from '../src/lib/learner-rules.js';
+
+function activity(id: string, completedAt: string | null): CurriculumActivity {
+  return {
+    activityId: id,
+    lessonId: `lesson-${id}`,
+    lessonTitle: `Lesson ${id}`,
+    unitId: `unit-${id}`,
+    unitTitle: `Unit ${id}`,
+    title: `Activity ${id}`,
+    kind: 'reading',
+    configuration: {},
+    lessonPosition: 1,
+    activityPosition: 1,
+    completedAt,
+    assetIds: [],
+  };
+}
+
+void test('resume selects the next incomplete authoritative activity', () => {
+  const completed = activity('1', '2026-12-01T12:00:00Z');
+  const next = activity('2', null);
+  const later = activity('3', null);
+  assert.equal(nextIncompleteActivity([completed, next, later]), next);
+});
+
+void test('resume is undefined only when every returned activity is complete', () => {
+  assert.equal(
+    nextIncompleteActivity([
+      activity('1', '2026-12-01T12:00:00Z'),
+      activity('2', '2026-12-02T12:00:00Z'),
+    ]),
+    undefined,
+  );
+});
+
+void test('released zero points remain distinct from no grade', () => {
+  assert.equal(releasedGradeValue('0'), '0');
+  assert.equal(releasedGradeValue(null), 'No released grade');
+});

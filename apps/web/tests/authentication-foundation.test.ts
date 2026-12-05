@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import test from 'node:test';
+
+const root = new URL('../', import.meta.url);
+const app = readFileSync(new URL('src/app.tsx', root), 'utf8');
+const session = readFileSync(new URL('src/lib/session.tsx', root), 'utf8');
+const pages = readdirSync(new URL('src/pages', root), { withFileTypes: true })
+  .filter((entry) => entry.isFile() && entry.name.endsWith('.tsx'))
+  .map((entry) => ({
+    name: entry.name,
+    source: readFileSync(new URL(`src/pages/${entry.name}`, root), 'utf8'),
+  }));
+
+void test('the app shell uses the common authentication component', () => {
+  assert.match(app, /useAuthentication, useSession/);
+  assert.ok(app.includes('signIn(email, accessCode)'));
+  assert.ok(
+    app.includes('acceptInvitation(email, invitationCode, accessCode)'),
+  );
+  assert.ok(app.includes('operations.length'));
+  assert.ok(app.includes('selectOperation(id)'));
+  assert.doesNotMatch(app, /lib\/oidc|beginOidcSignIn|oidcAvailable/);
+});
+
+void test('the downstream authentication contract hides provider credentials', () => {
+  const standardContract = session.slice(
+    session.indexOf('interface AuthenticationValue'),
+    session.indexOf('interface ExternalAuthenticationValue'),
+  );
+  assert.match(standardContract, /signIn:/);
+  assert.match(standardContract, /acceptInvitation:/);
+  assert.doesNotMatch(
+    standardContract,
+    /idToken|providerCredential|completeExternalSignIn|native\/sessions/,
+  );
+  assert.match(app, /path="\/auth\/callback" element={<AuthCallbackPage \/>}/);
+  assert.doesNotMatch(app, /beginOidcSignIn|finishOidcSignIn|lib\/oidc/);
+});
+
+void test('application pages do not acquire external identity credentials', () => {
+  for (const page of pages.filter(
+    (entry) => entry.name !== 'auth-callback-page.tsx',
+  )) {
+    assert.doesNotMatch(
+      page.source,
+      /lib\/oidc|beginOidcSignIn|finishOidcSignIn|providerCredential|idToken/,
+      `${page.name} acquired provider credentials outside APP-00`,
+    );
+  }
+});

@@ -1,4 +1,4 @@
--- Unallocated candidate: extend the existing Go Link registry, preserving
+-- Extend the existing Go Link registry, preserving
 -- its global code uniqueness, historical IDs and website-specific API.
 ALTER TABLE public.website_go_links ALTER COLUMN website_id DROP NOT NULL;
 ALTER TABLE public.website_go_links ALTER COLUMN destination DROP NOT NULL;

@@ -1,13 +1,19 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
+  requireOrganizationLevelSelection,
+  type RequestSelection,
   withPrincipal,
 } from '../../foundation/context.js';
 import {
   ApiError,
   requireVisibleResult as one,
 } from '../../foundation/errors.js';
-import type { IdentityVerifier } from '../../foundation/identity.js';
+import { newId, type IdentityVerifier } from '../../foundation/identity.js';
+import {
+  createInvitationCode,
+  digestInvitationCode,
+} from '../../foundation/native-access.js';
 import {
   decodeCursor,
   instant,
@@ -238,6 +244,75 @@ export function createOrganizationService(
       );
     },
 
+    claimFriendlySiteIdentity(
+      credential: string,
+      organizationId: string,
+      siteId: string,
+      body: { organizationSlug: string; siteSlug: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOrganizationLevelSelection(principal, organizationId);
+          const row = one(
+            (
+              await repository.claimFriendlySiteIdentity(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationId,
+                siteId,
+                ...body,
+              })
+            ).rows,
+          );
+          return {
+            organizationId: row.organization_id,
+            siteId: row.site_id,
+            organizationSlug: row.organization_slug,
+            siteSlug: row.site_slug,
+          };
+        },
+      );
+    },
+
+    resolveFriendlySiteIdentity(
+      credential: string,
+      organizationSlug: string,
+      siteSlug: string,
+      selection: RequestSelection,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          const row = one(
+            (
+              await repository.resolveFriendlySiteIdentity(sql, {
+                sessionId: principal.sessionId,
+                digest: principal.digest,
+                organizationSlug,
+                siteSlug,
+                organizationId: selection.organizationId ?? null,
+                operationId: selection.operationId ?? null,
+                siteId: selection.siteId ?? null,
+              })
+            ).rows,
+          );
+          return {
+            organizationId: row.organization_id,
+            siteId: row.site_id,
+            organizationSlug: row.organization_slug,
+            siteSlug: row.site_slug,
+          };
+        },
+      );
+    },
+
     listSites(
       credential: string,
       organizationId: string,
@@ -336,6 +411,11 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
+      const invitationCode = createInvitationCode();
+      const invitationId = newId();
+      const invitationExpiresAt = new Date(
+        Date.now() + 7 * 24 * 60 * 60 * 1000,
+      );
       return withPrincipal(
         database,
         credential,
@@ -359,6 +439,17 @@ export function createOrganizationService(
             scopeId: body.scopeId,
           });
           const row = one(created.rows);
+          const issued = await repository.issueNativeInvitation(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            invitationId,
+            organizationId,
+            personId: row.person_id,
+            email: row.email,
+            tokenDigest: digestInvitationCode(invitationCode),
+            expiresAt: invitationExpiresAt,
+          });
+          const invitation = one(issued.rows);
           return {
             assignmentId: row.assignment_id,
             personId: row.person_id,
@@ -369,6 +460,8 @@ export function createOrganizationService(
             scopeId: row.scope_id,
             email: row.email,
             state: row.state,
+            invitationCode,
+            invitationExpiresAt: instant(invitation.expires_at),
           };
         },
       );

@@ -1,13 +1,16 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { readRequestSelection } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import {
   bearerCredential,
   type IdentityVerifier,
 } from '../../foundation/identity.js';
 import {
+  assertGuardianAuthorityScope,
   assertIdempotencyKey,
   collectionSchemaOf,
   errorSchema,
+  guardianAuthorityScopeSchema,
   pageQuerySchema,
   recordSchemaOf,
   selectedOrganization,
@@ -77,6 +80,8 @@ const invitationRecord = recordSchemaOf({
   scopeId: uuidSchema,
   email: text,
   state: text,
+  invitationCode: { type: 'string', minLength: 24, maxLength: 128 },
+  invitationExpiresAt: { type: 'string', format: 'date-time' },
 });
 const identityBindingRecord = recordSchemaOf({
   id: uuidSchema,
@@ -91,7 +96,6 @@ const nullableInstant = {
   format: 'date-time',
   nullable: true,
 } as const;
-const scope = { type: 'object', additionalProperties: true } as const;
 const roleAcceptance = recordSchemaOf({
   assignmentId: uuidSchema,
   state: text,
@@ -206,7 +210,7 @@ const guardianAuthority = recordSchemaOf({
   authorityId: uuidSchema,
   guardianId: uuidSchema,
   dependentId: uuidSchema,
-  scope,
+  scope: guardianAuthorityScopeSchema,
 });
 const profileFields = {
   id: uuidSchema,
@@ -1349,6 +1353,11 @@ export function registerOrganizationRoutes(
   app.post(
     '/api/v1/organizations/:organizationId/guardian-authorities',
     {
+      preValidation: (request, _reply, done) => {
+        const body = request.body as { scope?: unknown } | undefined;
+        assertGuardianAuthorityScope(body?.scope);
+        done();
+      },
       schema: {
         operationId: 'establishGuardianAuthority',
         tags: ['Organization'],
@@ -1362,7 +1371,7 @@ export function registerOrganizationRoutes(
             authorityId: uuidSchema,
             guardianId: uuidSchema,
             dependentId: uuidSchema,
-            scope: { type: 'object', additionalProperties: true },
+            scope: guardianAuthorityScopeSchema,
           },
         },
         response: {
@@ -1481,6 +1490,74 @@ export function registerOrganizationRoutes(
         params.operationId,
         selectedOrganization(request),
         request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+}
+
+/** Register with the allocated migration and generated contract. */
+export function registerFriendlySiteIdentityRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createOrganizationService(database, undefined);
+  const slug = {
+    type: 'string',
+    minLength: 1,
+    maxLength: 80,
+    pattern: '^[a-z0-9]+(-[a-z0-9]+)*$',
+  } as const;
+  const slugFields = { organizationSlug: slug, siteSlug: slug };
+  const identityFields = {
+    organizationId: uuidSchema,
+    siteId: uuidSchema,
+  };
+  const identityRecord = recordSchemaOf({ ...identityFields, ...slugFields });
+
+  app.post<{
+    Params: { organizationId: string; siteId: string };
+    Body: { organizationSlug: string; siteSlug: string };
+  }>(
+    '/api/v1/organizations/:organizationId/sites/:siteId/route-identity',
+    {
+      schema: {
+        operationId: 'claimFriendlySiteIdentity',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf(identityFields),
+        body: recordSchemaOf(slugFields),
+        response: { 200: identityRecord, ...writeErrors },
+      },
+    },
+    (request) =>
+      service.claimFriendlySiteIdentity(
+        credential(request),
+        request.params.organizationId,
+        request.params.siteId,
+        request.body,
+      ),
+  );
+
+  app.get<{
+    Params: { organizationSlug: string; siteSlug: string };
+  }>(
+    '/api/v1/site-route-identities/:organizationSlug/:siteSlug',
+    {
+      schema: {
+        operationId: 'resolveFriendlySiteIdentity',
+        tags: ['Organization'],
+        security: [{ bearerAuth: [] }],
+        params: recordSchemaOf(slugFields),
+        response: { 200: identityRecord, ...readErrors },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      return service.resolveFriendlySiteIdentity(
+        credential(request),
+        request.params.organizationSlug,
+        request.params.siteSlug,
+        readRequestSelection(request.headers),
       );
     },
   );

@@ -9,12 +9,15 @@ import {
   becomunaError,
   createBecomunaClient,
   credentialStore,
+  loadGuardianWorkspace,
   exportClassCalendar,
   iterateCollection,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
 import { createDatabase } from '../../src/foundation/database.js';
+import { registerManagedGoLinkRoutes } from '../../src/modules/launch/routes.js';
+import { registerFriendlySiteIdentityRoutes } from '../../src/modules/organization/routes.js';
 
 const DATABASE = 'becomuna_test_api';
 const ISSUER = 'https://identity.test.becomuna.local';
@@ -220,6 +223,19 @@ void test(
       response.end();
     });
     const jwksPort = await listen(jwks);
+    const resourceAccessKeys = {
+      keyId: 'fixture-key',
+      encryptionKey: Buffer.alloc(32, 1),
+      fingerprintKey: Buffer.alloc(32, 2),
+    };
+    const database = createDatabase({
+      connectionString: runtimeUrl,
+      runtimeRole: 'becomuna_api_runtime',
+      appRole: 'becomuna_app',
+      databaseName: DATABASE,
+      poolMax: 2,
+      allowOidcReadiness: true,
+    });
     const app = await createApp(
       loadConfig({
         NODE_ENV: 'test',
@@ -233,14 +249,10 @@ void test(
         OIDC_AUDIENCE: AUDIENCE,
         OIDC_JWKS_URI: `http://127.0.0.1:${jwksPort}/jwks`,
       }),
-      {
-        resourceAccessKeys: {
-          keyId: 'fixture-key',
-          encryptionKey: Buffer.alloc(32, 1),
-          fingerprintKey: Buffer.alloc(32, 2),
-        },
-      },
+      { database, resourceAccessKeys },
     );
+    registerFriendlySiteIdentityRoutes(app, database);
+    registerManagedGoLinkRoutes(app, database);
     await app.listen({ host: '127.0.0.1', port: 0 });
     const bound = app.server.address();
     if (!bound || typeof bound === 'string') {
@@ -249,10 +261,11 @@ void test(
     const apiPort = bound.port;
     const credentials = credentialStore();
     let workspaceOrganization: string | undefined;
-    const client = createBecomunaClient({
+    const sdkOptions = {
       baseUrl: `http://127.0.0.1:${apiPort}`,
       accessToken: credentials.accessToken,
-    });
+    };
+    const client = createBecomunaClient(sdkOptions);
     client.use({
       onRequest({ request }) {
         if (
@@ -1030,6 +1043,23 @@ void test(
         assert.ok(currentBooking);
         assert.equal(field(currentBooking, 'learnerId'), IDS.ada);
         assert.equal(field(currentBooking, 'state'), 'booked');
+        const family = await loadGuardianWorkspace(sdkOptions, IDS.harbor);
+        const dependent = family.items.find(
+          (item) => item.dependent.personId === IDS.ada,
+        );
+        assert.ok(dependent);
+        assert.deepEqual(
+          dependent.conferences.find((item) => item.id === bookingId),
+          currentBooking,
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM conference_bookings
+              WHERE id='${bookingId}' AND learner_id='${IDS.ada}'`,
+          ).trim(),
+          '1',
+        );
 
         await signIn('teacher-a');
         workspaceOrganization = IDS.harbor;
@@ -1125,6 +1155,62 @@ void test(
           (item) => item.payload['bookingId'] === bookingId,
         );
         assert.ok(notification);
+        assert.equal(notification.kind, 'reminder');
+        assert.equal(notification.state, 'unread');
+        const notificationId = notification.id;
+        const producerEventId = psql(
+          DATABASE,
+          `SELECT id FROM domain_events
+            WHERE aggregate_id='${bookingId}'
+              AND aggregate_type='conference_booking'
+              AND event_kind='conference.booking.created'`,
+        ).trim();
+        assert.ok(producerEventId);
+        assert.deepEqual(notification.payload, {
+          source: 'conference_booking',
+          eventId: producerEventId,
+          bookingId,
+          eventKind: 'conference.booking.created',
+        });
+        const persistedNotification: unknown = JSON.parse(
+          psql(
+            DATABASE,
+            `SELECT jsonb_build_object(
+               'personId', person_id, 'kind', kind,
+               'state', state, 'payload', payload
+             ) FROM notifications WHERE id='${notificationId}'`,
+          ),
+        );
+        assert.deepEqual(persistedNotification, {
+          personId: IDS.ruth,
+          kind: notification.kind,
+          state: notification.state,
+          payload: notification.payload,
+        });
+
+        for (const subject of ['teacher-a', 'learner-b']) {
+          await signIn(subject);
+          const otherFeed = await client.GET('/api/v1/me/notifications', {
+            params: { query: { limit: 99 } },
+          });
+          assert.equal(otherFeed.response.status, 200);
+          assert.ok(
+            otherFeed.data?.items.every((item) => item.id !== notificationId),
+          );
+          const deniedRead = await client.POST(
+            '/api/v1/me/notifications/{notificationId}/read',
+            { params: { path: { notificationId } } },
+          );
+          assert.equal(deniedRead.response.status, 404);
+        }
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT state FROM notifications WHERE id='${notificationId}'`,
+          ).trim(),
+          'unread',
+        );
+        await signIn('guardian-a');
         const read = await client.POST(
           '/api/v1/me/notifications/{notificationId}/read',
           {
@@ -1135,6 +1221,28 @@ void test(
         );
         assert.equal(read.response.status, 200);
         assert.equal(field(read.data ?? {}, 'state'), 'read');
+        const readReplay = await client.POST(
+          '/api/v1/me/notifications/{notificationId}/read',
+          { params: { path: { notificationId } } },
+        );
+        assert.equal(readReplay.response.status, 200);
+        assert.deepEqual(readReplay.data, read.data);
+        const updatedFeed = await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 10 } },
+        });
+        assert.equal(updatedFeed.response.status, 200);
+        assert.deepEqual(
+          updatedFeed.data?.items.find((item) => item.id === notificationId),
+          { ...notification, state: 'read' },
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notifications
+              WHERE id='${notificationId}' AND state='read'`,
+          ).trim(),
+          '1',
+        );
         const persisted = psql(
           DATABASE,
           `SELECT b.state, count(DISTINCT n.id), max(de.event_kind),
@@ -1444,6 +1552,51 @@ void test(
           isCurrent: true,
         });
 
+        const healthDetails = { observation: 'Synthetic health visit' };
+        const health = await client.POST('/api/v1/student-health-visits', {
+          body: {
+            operationId: IDS.fieldsOperation,
+            personId: IDS.milo,
+            occurredAt: new Date().toISOString(),
+            details: healthDetails,
+            idempotencyKey: 'milo-health-visit',
+          },
+        });
+        assert.equal(health.response.status, 200, JSON.stringify(health.error));
+        const healthId = field(health.data ?? {}, 'healthVisitId');
+        const goals = { milestones: ['Review writing plan'] };
+        const support = await client.POST('/api/v1/student-support-plans', {
+          body: {
+            operationId: IDS.fieldsOperation,
+            personId: IDS.milo,
+            goals,
+            idempotencyKey: 'milo-support-plan',
+          },
+        });
+        assert.equal(
+          support.response.status,
+          200,
+          JSON.stringify(support.error),
+        );
+        const supportId = field(support.data ?? {}, 'supportPlanId');
+        assert.deepEqual(
+          JSON.parse(
+            psql(
+              DATABASE,
+              `SELECT details FROM health_visits WHERE id='${healthId}'`,
+            ),
+          ),
+          healthDetails,
+        );
+        assert.deepEqual(
+          JSON.parse(
+            psql(
+              DATABASE,
+              `SELECT goals FROM support_plans WHERE id='${supportId}'`,
+            ),
+          ),
+          goals,
+        );
         const sensitive = await client.POST(
           '/api/v1/student-safeguarding-cases',
           {
@@ -1460,6 +1613,37 @@ void test(
           safeguardingCaseId: field(sensitive.data ?? {}, 'safeguardingCaseId'),
           state: 'open',
         });
+        const safeguardingId = field(
+          sensitive.data ?? {},
+          'safeguardingCaseId',
+        );
+        const scopedRecords = await client.GET(
+          '/api/v1/restricted-student-records',
+          {
+            params: {
+              query: {
+                operationId: IDS.fieldsOperation,
+                personId: IDS.milo,
+              },
+            },
+          },
+        );
+        assert.equal(scopedRecords.response.status, 200);
+        assert.deepEqual(
+          scopedRecords.data?.records.find(
+            (item) => item.recordId === safeguardingId,
+          )?.details,
+          { category: 'restricted-integration-test' },
+        );
+        assert.deepEqual(
+          JSON.parse(
+            psql(
+              DATABASE,
+              `SELECT details FROM safeguarding_cases WHERE id='${safeguardingId}'`,
+            ),
+          ),
+          { category: 'restricted-integration-test' },
+        );
         const custody = await client.POST('/api/v1/student-custody-holds', {
           body: {
             operationId: IDS.fieldsOperation,
@@ -1493,6 +1677,47 @@ void test(
           personId: IDS.milo,
           records: [],
         });
+
+        await signIn('teacher-b');
+        workspaceOrganization = IDS.fields;
+        const query = { operationId: IDS.fieldsOperation };
+        const students = await client.GET('/api/v1/academic-students', {
+          params: { query },
+        });
+        assert.equal(students.response.status, 200);
+        const studentProjection = students.data?.items.find(
+          (item) => item.id === studentRecordId,
+        );
+        assert.ok(studentProjection);
+        assert.equal(studentProjection.personId, IDS.milo);
+        assert.equal(studentProjection.studentNumber, 'FIELDS-2026-0001');
+
+        const transcripts = await client.GET('/api/v1/academic-transcripts', {
+          params: { query },
+        });
+        assert.equal(transcripts.response.status, 200);
+        const correctedIssuanceId = field(
+          transcriptCorrection.data ?? {},
+          'issuanceId',
+        );
+        const issued = transcripts.data?.items.find(
+          (item) => item.id === correctedIssuanceId,
+        );
+        assert.ok(issued);
+        assert.equal(issued.studentRecordId, studentRecordId);
+        assert.equal(issued.learnerId, IDS.milo);
+        assert.equal(issued.supersedesId, issuanceId);
+        const persistedSnapshot = psql(
+          DATABASE,
+          `SELECT snapshot::text FROM academic_record_issuances
+             WHERE id='${correctedIssuanceId}'`,
+        ).trim();
+        assert.deepEqual(issued.snapshot, JSON.parse(persistedSnapshot));
+        assert.equal(issued.snapshot.student_number, 'FIELDS-2026-0001');
+        assert.equal(issued.snapshot.grades.length, 1);
+        assert.equal(issued.snapshot.grades[0]?.class_id, IDS.fieldsClass);
+        assert.deepEqual(issued.snapshot.grades[0]?.result, { grade: 'A-' });
+        assert.equal(issued.snapshot.grades[0]?.credits, 1);
 
         const formalRead = psql(
           DATABASE,
@@ -1886,6 +2111,391 @@ void test(
           { params: { path: resourcePath } },
         );
         assert.equal(learner.response.status, 404);
+
+        // National owner distributes one meeting to another operation.
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const grantBody = {
+          granteeId: IDS.fields,
+          purpose: 'meeting' as const,
+          validFrom: new Date(Date.now() - 60_000).toISOString(),
+          validTo: null,
+          idempotencyKey: 'resource-grant-reference-01',
+        };
+        const grantParams = {
+          path: { organizationId: IDS.harbor, resourceId },
+        };
+        const issued = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants',
+          { params: grantParams, body: grantBody },
+        );
+        assert.equal(issued.response.status, 200);
+        const grant = issued.data;
+        assert.ok(grant?.grantId);
+        const issuedAgain = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants',
+          { params: grantParams, body: grantBody },
+        );
+        assert.equal(issuedAgain.response.status, 200);
+        assert.deepEqual(issuedAgain.data, grant);
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const discoveryParams = {
+          path: { organizationId: IDS.fields },
+          query: { direction: 'received' as const },
+        };
+        const received = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resource-grants',
+          { params: discoveryParams },
+        );
+        assert.equal(received.response.status, 200);
+        const discovery = received.data;
+        assert.equal(discovery?.items.length, 1);
+        assert.equal(discovery?.items[0]?.grantId, grant.grantId);
+        assert.equal(discovery?.items[0]?.meetingId, meetingId);
+        assert.equal(discovery?.items[0]?.versionId, versionId);
+        assert.equal(
+          JSON.stringify(discovery).includes('synthetic-secret'),
+          false,
+        );
+
+        // Arrange a live local occurrence using existing Class enrollment.
+        const localEvent = 'f3200000-0000-4000-8000-000000000101';
+        const occurrenceId = 'f3200000-0000-4000-8000-000000000102';
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+             VALUES ('${localEvent}','f1000000-0000-4000-8000-000000000041',
+               'Shared meeting','instruction',now()-interval '1 minute',
+               now()+interval '1 hour','scheduled');
+           INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+             VALUES ('${occurrenceId}','${IDS.fieldsClass}','online_live',
+               '${localEvent}','scheduled');`,
+        );
+        const localAssociation = await client.POST(
+          '/api/v1/organizations/{organizationId}/calendar-events/{eventId}/virtual-meetings',
+          {
+            params: {
+              path: { organizationId: IDS.fields, eventId: localEvent },
+            },
+            body: {
+              meetingId,
+              versionId,
+              grantId: grant.grantId,
+              idempotencyKey: 'resource-association-local-01',
+            },
+          },
+        );
+        assert.equal(localAssociation.response.status, 200);
+        const launchPath =
+          '/api/v1/class-sessions/{occurrenceId}/meeting-launch';
+        const launchParams = { path: { occurrenceId } };
+        const unauthorized = await client.POST(launchPath, {
+          params: launchParams,
+        });
+        assert.equal(unauthorized.response.status, 404);
+        const learnerB = await signIn('learner-b');
+        assert.equal(learnerB?.workspace.state, 'none');
+        const launched = await client.POST(launchPath, {
+          params: launchParams,
+        });
+        assert.equal(launched.response.status, 200);
+        assert.equal(
+          launched.response.headers.get('cache-control'),
+          'private, no-store',
+        );
+        assert.equal(
+          launched.response.headers.get('referrer-policy'),
+          'no-referrer',
+        );
+        assert.deepEqual(launched.data, {
+          occurrenceId,
+          meetingId,
+          provider: 'zoom',
+          url: body.url,
+        });
+
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
+        const revoked = await client.POST(
+          '/api/v1/organizations/{organizationId}/external-resources/{resourceId}/grants/{grantId}/revoke',
+          {
+            params: {
+              path: { ...grantParams.path, grantId: grant.grantId },
+            },
+          },
+        );
+        assert.equal(revoked.response.status, 200);
+        await signIn('learner-b');
+        const denied = await client.POST(launchPath, {
+          params: launchParams,
+        });
+        assert.equal(denied.response.status, 404);
+        await signIn('outsider');
+        workspaceOrganization = IDS.fields;
+        const hidden = await client.GET(
+          '/api/v1/organizations/{organizationId}/external-resource-grants',
+          { params: discoveryParams },
+        );
+        assert.equal(hidden.response.status, 200);
+        assert.deepEqual(hidden.data, { items: [], nextCursor: null });
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE action='meeting.launch.authorized'
+                 AND object_id='${occurrenceId}' AND actor_id='${IDS.milo}'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM external_resource_grants
+               WHERE id='${grant.grantId}' AND revoked_at IS NOT NULL`,
+          ).trim(),
+          '1',
+        );
+      });
+      await test('REF-09 friendly site identity and scope', async () => {
+        const owner = await signIn('staff-a');
+        assert.ok(owner?.credential);
+        const siteId = 'f1000000-0000-4000-8000-000000000004';
+        const orgPath = `/api/v1/organizations/${IDS.harbor}`;
+        const claimPath = `${orgPath}/sites/${siteId}/route-identity`;
+        const slug = {
+          organizationSlug: 'harbor-network',
+          siteSlug: 'main-hall',
+        };
+        const lookupPath =
+          '/api/v1/site-route-identities/harbor-network/main-hall';
+        async function request(
+          method: string,
+          url: string,
+          credential: string,
+          selection: Record<string, string> = {},
+          payload?: object,
+        ) {
+          return fetch('http://127.0.0.1:' + apiPort + url, {
+            method,
+            headers: {
+              authorization: 'Bearer ' + credential,
+              ...selection,
+              ...(payload ? { 'content-type': 'application/json' } : {}),
+            },
+            ...(payload ? { body: JSON.stringify(payload) } : {}),
+          });
+        }
+        const ownerSelection = { 'x-becomuna-organization': IDS.harbor };
+        const claimed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          slug,
+        );
+        assert.equal(claimed.status, 200);
+        const identity = {
+          organizationId: IDS.harbor,
+          siteId,
+          ...slug,
+        };
+        assert.deepEqual(await claimed.json(), identity);
+        const replay = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          slug,
+        );
+        assert.equal(replay.status, 200);
+        assert.deepEqual(await replay.json(), identity);
+        const renamed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          { ...slug, siteSlug: 'new-hall' },
+        );
+        assert.equal(renamed.status, 409);
+        const narrowed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          {
+            ...ownerSelection,
+            'x-becomuna-operation': IDS.harborOperation,
+          },
+          slug,
+        );
+        assert.equal(narrowed.status, 403);
+        const resolved = await request(
+          'GET',
+          lookupPath,
+          owner.credential,
+          ownerSelection,
+        );
+        assert.equal(resolved.status, 200);
+        assert.deepEqual(await resolved.json(), identity);
+        const cacheControl = resolved.headers.get('cache-control');
+        assert.equal(cacheControl, 'private, no-store');
+        const outsider = await signIn('outsider');
+        assert.ok(outsider?.credential);
+        const hidden = await request(
+          'GET',
+          lookupPath,
+          outsider.credential,
+          { 'x-becomuna-organization': IDS.fields },
+        );
+        assert.equal(hidden.status, 404);
+        const learner = await signIn('learner-a');
+        assert.ok(learner?.credential);
+        const privateRoute = await request(
+          'GET',
+          lookupPath,
+          learner.credential,
+        );
+        assert.equal(privateRoute.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT o.route_slug || '/' || s.route_slug
+               FROM organizations o JOIN sites s ON s.owner_id=o.id
+               WHERE o.id='${IDS.harbor}' AND s.id='${siteId}'`,
+          ).trim(),
+          'harbor-network/main-hall',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE action='route.site.claimed' AND object_id='${siteId}'`,
+          ).trim(),
+          '1',
+        );
+      });
+      await test('REF-10 managed Go Link lifecycle and visibility', async () => {
+        const owner = await signIn('staff-a');
+        assert.ok(owner?.credential);
+        const org = IDS.harbor;
+        const siteId = 'f1000000-0000-4000-8000-000000000004';
+        const path = '/api/v1/organizations/' + org + '/go-links';
+        const code = 'fixture-http-managed-site';
+        const destinationPath = '/api/v1/go/' + code + '/destination';
+        const baseUrl = 'http://127.0.0.1:' + apiPort;
+        const payload = {
+          code,
+          title: 'Harbor Hall link',
+          siteId,
+          classId: null,
+          startsAt: new Date(Date.now() - 60000).toISOString(),
+          expiresAt: new Date(Date.now() + 3600000).toISOString(),
+          idempotencyKey: 'managed-go-link-reference-01',
+        };
+        async function request(
+          method: string,
+          route: string,
+          credential: string,
+          organization: string,
+          body?: object,
+        ) {
+          return fetch(baseUrl + route, {
+            method,
+            headers: {
+              authorization: 'Bearer ' + credential,
+              'x-becomuna-organization': organization,
+              ...(body ? { 'content-type': 'application/json' } : {}),
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+          });
+        }
+        const create = await request(
+          'POST',
+          path,
+          owner.credential,
+          org,
+          payload,
+        );
+        assert.equal(create.status, 200);
+        const result = (await create.json()) as { id: string };
+        assert.ok(result.id);
+        const replay = await request(
+          'POST',
+          path,
+          owner.credential,
+          org,
+          payload,
+        );
+        assert.equal(replay.status, 200);
+        assert.deepEqual(await replay.json(), result);
+        const resolved = await fetch(baseUrl + destinationPath);
+        assert.equal(resolved.status, 200);
+        assert.equal(resolved.headers.get('cache-control'), 'no-store');
+        assert.deepEqual(await resolved.json(), {
+          id: result.id,
+          kind: 'site',
+          websiteId: null,
+          destination: null,
+          siteId,
+          classId: null,
+        });
+        const list = await request(
+          'GET',
+          path + '?search=' + code,
+          owner.credential,
+          org,
+        );
+        assert.equal(list.status, 200);
+        const page = (await list.json()) as { items: { id: string }[] };
+        assert.equal(page.items.length, 1);
+        assert.equal(page.items[0]?.id, result.id);
+        const outsider = await signIn('outsider');
+        assert.ok(outsider?.credential);
+        const foreign = await request(
+          'GET',
+          path,
+          outsider.credential,
+          IDS.fields,
+        );
+        assert.ok(foreign.status === 403 || foreign.status === 404);
+        const transition = path + '/' + result.id + '/transitions';
+        for (const action of ['pause', 'resume', 'revoke'] as const) {
+          const changed = await request(
+            'POST',
+            transition,
+            owner.credential,
+            org,
+            { action },
+          );
+          assert.equal(changed.status, 200);
+          const publicLink = await fetch(baseUrl + destinationPath);
+          assert.equal(publicLink.status, action === 'resume' ? 200 : 404);
+        }
+        const denied = await request(
+          'POST',
+          transition,
+          owner.credential,
+          org,
+          { action: 'resume' },
+        );
+        assert.equal(denied.status, 409);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM website_go_links
+               WHERE id='${result.id}' AND state='disabled'
+                 AND revoked_at IS NOT NULL AND site_id='${siteId}'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE object_id='${result.id}' AND action='go_link.created'`,
+          ).trim(),
+          '1',
+        );
       });
     } finally {
       await app.close();

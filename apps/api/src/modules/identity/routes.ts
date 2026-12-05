@@ -5,6 +5,7 @@ import {
   collectionSchemaOf,
   contextGrantSchema,
   errorSchema,
+  guardianAuthorityScopeSchema,
   organizationSchema,
   recordSchemaOf,
   representationSchema,
@@ -68,24 +69,75 @@ export function registerIdentityRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['idToken'],
           properties: {
             idToken: { type: 'string', minLength: 20, maxLength: 8192 },
+            email: { type: 'string', format: 'email', maxLength: 320 },
+            accessCode: { type: 'string', minLength: 12, maxLength: 256 },
           },
+          oneOf: [
+            { required: ['idToken'] },
+            { required: ['email', 'accessCode'] },
+          ],
         },
         response: {
           201: sessionSchema,
           400: errorSchema,
           401: errorSchema,
           403: errorSchema,
+          429: errorSchema,
+          503: errorSchema,
         },
       },
     },
     async (request, reply) => {
-      const body = request.body as { idToken: string };
+      const body = request.body as
+        { idToken: string } | { email: string; accessCode: string };
       return reply
         .status(201)
-        .send(await service.open(body.idToken, selectedOrganization(request)));
+        .send(
+          await service.authenticate(
+            body,
+            request.ip,
+            selectedOrganization(request),
+          ),
+        );
+    },
+  );
+
+  app.post(
+    '/api/v1/auth/registrations',
+    {
+      schema: {
+        operationId: 'acceptAccessInvitation',
+        tags: ['Identity'],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['email', 'invitationCode', 'accessCode'],
+          properties: {
+            email: { type: 'string', format: 'email', maxLength: 320 },
+            invitationCode: { type: 'string', minLength: 24, maxLength: 128 },
+            accessCode: { type: 'string', minLength: 12, maxLength: 256 },
+          },
+        },
+        response: {
+          201: sessionSchema,
+          400: errorSchema,
+          401: errorSchema,
+          429: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        email: string;
+        invitationCode: string;
+        accessCode: string;
+      };
+      return reply
+        .status(201)
+        .send(await service.acceptInvitation(body, request.ip));
     },
   );
 
@@ -219,7 +271,7 @@ export function registerIdentityRoutes(
               personId: uuidSchema,
               givenName: { type: 'string' },
               familyName: { type: 'string' },
-              scope: { type: 'object', additionalProperties: true },
+              scope: guardianAuthorityScopeSchema,
               verifiedBy: uuidSchema,
               validFrom: { type: 'string', nullable: true },
               validTo: { type: 'string', nullable: true },

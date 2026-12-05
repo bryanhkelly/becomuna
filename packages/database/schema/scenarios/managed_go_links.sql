@@ -80,6 +80,10 @@ INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id
 INSERT INTO sites(id,name,kind,timezone,status,owner_id) VALUES
  ('f3400000-0000-4000-8000-000000000070','Owner hall','physical','UTC','active','f3400000-0000-4000-8000-000000000001'),
  ('f3400000-0000-4000-8000-000000000071','Local hall','physical','UTC','active','f3400000-0000-4000-8000-000000000002');
+INSERT INTO websites(id,owner_id,name,status) VALUES
+ ('f3400000-0000-4000-8000-000000000090','f3400000-0000-4000-8000-000000000001','Legacy website','active');
+INSERT INTO website_go_links(id,website_id,code,destination,state) VALUES
+ ('f3400000-0000-4000-8000-000000000091','f3400000-0000-4000-8000-000000000090','legacy-code-1','/learn/legacy','active');
 SET LOCAL ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','f3400000-0000-4000-8000-000000000003',true);
 DO $$
@@ -89,6 +93,19 @@ BEGIN
   IF (SELECT count(*) FROM becomuna_auth.resolve_managed_go_link('fixture-site-1') r WHERE r.site_id='f3400000-0000-4000-8000-000000000070' AND r.kind='site')<>1 THEN
     RAISE EXCEPTION 'site link did not resolve';
   END IF;
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-site-1') r
+    WHERE r.kind='site' AND r.site_id='f3400000-0000-4000-8000-000000000070'
+      AND r.website_id IS NULL AND r.destination IS NULL AND r.class_id IS NULL) THEN
+    RAISE EXCEPTION 'unified site destination projection failed';
+  END IF;
+  IF EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('legacy-code-1')) THEN
+    RAISE EXCEPTION 'unpublished legacy website link resolved';
+  END IF;
+  BEGIN
+    PERFORM becomuna_auth.create_managed_go_link('f3400000-0000-4000-8000-000000000032','fixture-managed-3','f3400000-0000-4000-8000-000000000001','f3400000-0000-4000-8000-000000000092','legacy-code-1','Legacy collision','f3400000-0000-4000-8000-000000000070',NULL,now(),NULL);
+    RAISE EXCEPTION 'legacy code collision accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
   IF EXISTS(SELECT 1 FROM becomuna_auth.ws06_resolve_go_link('fixture-site-1')) THEN
     RAISE EXCEPTION 'legacy resolver accepted nonwebsite link';
   END IF;
@@ -98,7 +115,7 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   PERFORM becomuna_auth.transition_managed_go_link('f3400000-0000-4000-8000-000000000032','fixture-managed-3','f3400000-0000-4000-8000-000000000001','f3400000-0000-4000-8000-000000000080','pause');
-  IF EXISTS(SELECT 1 FROM becomuna_auth.resolve_managed_go_link('fixture-site-1')) THEN
+  IF EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-site-1')) THEN
     RAISE EXCEPTION 'paused link resolved';
   END IF;
   PERFORM becomuna_auth.transition_managed_go_link('f3400000-0000-4000-8000-000000000032','fixture-managed-3','f3400000-0000-4000-8000-000000000001','f3400000-0000-4000-8000-000000000080','resume');
@@ -134,6 +151,11 @@ BEGIN
   PERFORM becomuna_auth.create_managed_go_link('f3400000-0000-4000-8000-000000000036','fixture-managed-4','f3400000-0000-4000-8000-000000000002','f3400000-0000-4000-8000-000000000084','fixture-class-1','Local class',NULL,'f3400000-0000-4000-8000-000000000056',now(),NULL);
   IF (SELECT count(*) FROM becomuna_auth.resolve_managed_go_link('fixture-class-1') r WHERE r.class_id='f3400000-0000-4000-8000-000000000056' AND r.kind='class')<>1 THEN
     RAISE EXCEPTION 'Class link did not resolve';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.resolve_go_link_destination('fixture-class-1') r
+    WHERE r.kind='class' AND r.class_id='f3400000-0000-4000-8000-000000000056'
+      AND r.site_id IS NULL AND r.website_id IS NULL AND r.destination IS NULL) THEN
+    RAISE EXCEPTION 'unified Class destination projection failed';
   END IF;
   IF (SELECT count(*) FROM becomuna_auth.list_managed_go_links('f3400000-0000-4000-8000-000000000036','fixture-managed-4','f3400000-0000-4000-8000-000000000002',50,NULL,NULL))<>1 THEN
     RAISE EXCEPTION 'owner listing leaked foreign links';

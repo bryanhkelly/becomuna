@@ -1,0 +1,282 @@
+:root {
+  color: #191b1f;
+  background: #f4f2ed;
+}
+
+body {
+  margin: 0;
+}
+
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: 1rem;
+  z-index: 100;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+}
+
+.page-stack,
+.rail-stack,
+.record-stack,
+.catalog-stack,
+.context-controls {
+  display: grid;
+  gap: 1rem;
+}
+
+.class-grid,
+.discovery-grid,
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+
+.class-card,
+.discovery-card,
+.activity-item {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #c9c8c2;
+  background: #fff;
+  border-radius: 6px;
+}
+
+.class-card h2,
+.discovery-card h2,
+.activity-item h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.class-card p,
+.discovery-card p,
+.activity-item p {
+  margin: 0.35rem 0;
+}
+
+.card-actions,
+.action-row,
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.status-pill,
+.tag {
+  display: inline-flex;
+  border: 1px solid #bbb9b2;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+}
+
+.sign-in-panel,
+.account-summary {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.page-pad,
+.sign-in-panel {
+  padding: 1rem;
+}
+
+.text-action,
+.text-link,
+.button-link {
+  color: #1f4f45;
+}
+
+.learner-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem);
+  gap: 1.5rem;
+}
+
+.curriculum-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.curriculum-list button {
+  width: 100%;
+  text-align: left;
+}
+
+.meta-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.meta-list > div {
+  display: grid;
+  grid-template-columns: minmax(6rem, 0.35fr) minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.meta-list dt {
+  font-weight: 700;
+}
+
+.meta-list dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.form-stack {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.form-stack label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 650;
+}
+
+.form-stack textarea,
+.form-stack input,
+.form-stack select {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+
+.form-stack textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+
+.prompt-block,
+.response-block {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.review-item,
+.review-form,
+.pairing-receipt {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.review-form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.review-form label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 650;
+}
+
+.review-item pre,
+.pairing-receipt code {
+  max-width: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.workspace-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-list li {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-block: 0.45rem;
+  border-bottom: 1px solid #d7d5ce;
+}
+
+.workspace-list li:last-child {
+  border-bottom: 0;
+}
+
+.status-label {
+  color: #4a504c;
+  font-family: 'JetBrains Mono Variable', monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+}
+
+.pagination-controls {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  padding-top: 1rem;
+}
+
+.institutional-navigation,
+.directory-filters {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.institutional-navigation {
+  padding: 0.5rem 0 0.75rem;
+  border-bottom: 1px solid #d7d5ce;
+}
+
+.institutional-navigation a {
+  color: #176660;
+  font-weight: 650;
+  text-underline-offset: 0.2rem;
+}
+
+.directory-filters {
+  padding-bottom: 1rem;
+}
+
+.directory-filters > * {
+  min-width: min(16rem, 100%);
+}
+
+.account-summary strong,
+.account-summary span {
+  overflow-wrap: anywhere;
+}
+
+.result-json {
+  max-width: 100%;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+
+@media (max-width: 768px) {
+  .dashboard-grid,
+  .learner-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .meta-list > div {
+    grid-template-columns: 1fr;
+  }
+}

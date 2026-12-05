@@ -23,6 +23,7 @@ export interface DatabaseTarget {
   appRole: string;
   databaseName?: string;
   poolMax: number;
+  allowOidcReadiness?: boolean;
 }
 
 export interface Database {
@@ -218,10 +219,12 @@ export function createDatabase(target: DatabaseTarget): Database {
              ${migrationChecks}
              AND session_user = $${roleIndex + 1}
              AND current_user = $${roleIndex + 2}
-             AND has_function_privilege(
-               current_user,
-               'becomuna_auth.open_oidc_session(text,text,text,timestamptz,uuid,uuid)',
-               'EXECUTE')
+             AND (
+               COALESCE(has_function_privilege(current_user,
+                 to_regprocedure('becomuna_auth.open_native_session(text,text,text,timestamptz,uuid,uuid)'), 'EXECUTE'), false)
+               OR (${target.allowOidcReadiness === true} AND COALESCE(has_function_privilege(current_user,
+                 to_regprocedure('becomuna_auth.open_oidc_session(text,text,text,timestamptz,uuid,uuid)'), 'EXECUTE'), false))
+             )
              AND NOT has_table_privilege(current_user, 'public.persons', 'INSERT')
              AS ready`,
           [

@@ -220,6 +220,50 @@
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
       "security": "Owner and resource scope; deny by default; no implicit relationship access"
     },
+    "native_login_attempts": {
+      "domain": "01 Foundation",
+      "meaning": "Bounded native authentication throttling record",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "scope_digest",
+          "type": "text",
+          "nullable": false
+        }
+      ],
+      "unique": [],
+      "constraints": [],
+      "index_candidates": [
+        "scope_digest",
+        "expires_at"
+      ],
+      "verbs": "Claim login attempt; retain only for bounded rate-limit window",
+      "history": "Ephemeral and non-content-bearing; delete after bounded retention",
+      "security": "Digest-only anti-abuse record; no public read access",
+      "structured_constraints": [
+        {
+          "name": "native_login_attempts_expiry",
+          "kind": "check",
+          "expression": "expires_at > created_at"
+        }
+      ]
+    },
     "account_person_grants": {
       "domain": "01 Foundation",
       "meaning": "Explicit account access to person context",
@@ -587,7 +631,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "household_memberships_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "person_relationships": {
       "domain": "01 Foundation",
@@ -657,6 +708,11 @@
           "name": "person_relationships_kind_allowed",
           "kind": "check",
           "expression": "kind IN ('parent', 'guardian', 'sibling', 'spouse', 'dependent', 'emergency_contact', 'other')"
+        },
+        {
+          "name": "person_relationships_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ]
     },
@@ -726,7 +782,19 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads",
+      "structured_constraints": [
+        {
+          "name": "guardian_authority_distinct_parties",
+          "kind": "check",
+          "expression": "(guardian_id <> dependent_id)"
+        },
+        {
+          "name": "guardian_authority_valid_interval",
+          "kind": "check",
+          "expression": "((valid_to IS NULL) OR (valid_to > valid_from))"
+        }
+      ]
     },
     "consents": {
       "domain": "01 Foundation",
@@ -1144,7 +1212,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "site_organizations_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "operation_sites": {
       "domain": "01 Foundation",
@@ -1194,7 +1269,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "operation_sites_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "operation_authorities": {
       "domain": "01 Foundation",
@@ -1249,7 +1331,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "operation_authorities_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "spaces": {
       "domain": "01 Foundation",
@@ -1327,6 +1416,11 @@
           "name": "spaces_status_allowed",
           "kind": "check",
           "expression": "status IN ('active', 'unavailable', 'retired')"
+        },
+        {
+          "name": "spaces_capacity_minimum",
+          "kind": "check",
+          "expression": "capacity >= 0"
         }
       ]
     },
@@ -1894,6 +1988,11 @@
           "name": "relationships_state_allowed",
           "kind": "check",
           "expression": "state IN ('proposed', 'accepted', 'rejected', 'expired', 'revoked')"
+        },
+        {
+          "name": "relationships_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ]
     },
@@ -1956,7 +2055,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "relationship_agreements_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ]
     },
     "roles": {
       "domain": "01 Foundation",
@@ -2141,7 +2247,13 @@
           "person_id"
         ]
       ],
-      "structured_constraints": []
+      "structured_constraints": [
+        {
+          "name": "role_assignments_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "authority_grants": {
       "domain": "01 Foundation",
@@ -2210,7 +2322,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "authority_grants_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "reporting_grants": {
       "domain": "01 Foundation",
@@ -2548,6 +2667,11 @@
           "name": "program_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "program_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -2680,6 +2804,11 @@
           "name": "offering_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "offering_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -2799,6 +2928,11 @@
           "name": "course_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "course_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -2849,7 +2983,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "course_units_position_minimum",
+          "kind": "check",
+          "expression": "position >= 1"
+        }
+      ]
     },
     "lessons": {
       "domain": "02 Distribution and curriculum",
@@ -2898,7 +3039,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "lessons_position_minimum",
+          "kind": "check",
+          "expression": "position >= 1"
+        }
+      ]
     },
     "activities": {
       "domain": "02 Distribution and curriculum",
@@ -2972,6 +3120,11 @@
           "name": "activities_kind_allowed",
           "kind": "check",
           "expression": "kind IN ('reading', 'video', 'exercise', 'discussion', 'project', 'practice', 'other')"
+        },
+        {
+          "name": "activities_position_minimum",
+          "kind": "check",
+          "expression": "position >= 1"
         }
       ]
     },
@@ -3029,7 +3182,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "offering_courses_position_minimum",
+          "kind": "check",
+          "expression": "position >= 1"
+        }
+      ]
     },
     "assets": {
       "domain": "02 Distribution and curriculum",
@@ -3240,7 +3400,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "activity_assets_position_minimum",
+          "kind": "check",
+          "expression": "position >= 1"
+        }
+      ]
     },
     "competencies": {
       "domain": "02 Distribution and curriculum",
@@ -3353,6 +3520,11 @@
           "name": "competency_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "competency_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -3471,6 +3643,11 @@
           "name": "content_licenses_status_allowed",
           "kind": "check",
           "expression": "status IN ('pending', 'active', 'expired', 'revoked')"
+        },
+        {
+          "name": "content_licenses_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ]
     },
@@ -3559,6 +3736,11 @@
           ],
           "predicate": null,
           "requires_extension": "btree_gist"
+        },
+        {
+          "name": "course_adoptions_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ]
     },
@@ -3702,6 +3884,11 @@
           ],
           "predicate": null,
           "requires_extension": "btree_gist"
+        },
+        {
+          "name": "presentation_approvals_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ]
     },
@@ -3776,6 +3963,11 @@
           "name": "distribution_agreements_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'active', 'expired', 'terminated')"
+        },
+        {
+          "name": "distribution_agreements_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ]
     },
@@ -3849,6 +4041,11 @@
           "name": "deployments_state_allowed",
           "kind": "check",
           "expression": "state IN ('planned', 'active', 'completed', 'cancelled')"
+        },
+        {
+          "name": "deployments_positive_duration",
+          "kind": "check",
+          "expression": "ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at"
         }
       ],
       "unique": [
@@ -4391,6 +4588,16 @@
           "name": "classes_delivery_mode_allowed",
           "kind": "check",
           "expression": "delivery_mode IN ('onsite', 'online_live', 'self_paced', 'blended', 'facilitated')"
+        },
+        {
+          "name": "classes_capacity_minimum",
+          "kind": "check",
+          "expression": "capacity >= 0"
+        },
+        {
+          "name": "classes_positive_duration",
+          "kind": "check",
+          "expression": "ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at"
         }
       ]
     },
@@ -4465,6 +4672,11 @@
           ],
           "predicate": null,
           "requires_extension": "btree_gist"
+        },
+        {
+          "name": "class_curriculum_adoptions_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ],
       "unique": [
@@ -4568,6 +4780,11 @@
           "name": "class_staff_assignments_role_allowed",
           "kind": "check",
           "expression": "role IN ('teacher', 'instructor', 'facilitator', 'tutor', 'assistant', 'grader')"
+        },
+        {
+          "name": "class_staff_assignments_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ],
       "unique": [
@@ -5302,7 +5519,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "session_activities_position_minimum",
+          "kind": "check",
+          "expression": "position >= 1"
+        }
+      ]
     },
     "learner_activity_events": {
       "domain": "03 LMS and participation",
@@ -5559,7 +5783,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Immutable after release; new revision for changes",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "assignment_revisions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ]
     },
     "assignment_recipients": {
       "domain": "03 LMS and participation",
@@ -5665,6 +5896,11 @@
           "name": "submissions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'submitted', 'returned', 'reviewed', 'withdrawn')"
+        },
+        {
+          "name": "submissions_attempt_no_minimum",
+          "kind": "check",
+          "expression": "attempt_no >= 1"
         }
       ]
     },
@@ -5720,7 +5956,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Immutable after release; new revision for changes",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "submission_revisions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ]
     },
     "submission_assets": {
       "domain": "03 LMS and participation",
@@ -5918,6 +6161,16 @@
           "name": "item_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "item_versions_max_points_nonnegative",
+          "kind": "check",
+          "expression": "max_points >= 0"
+        },
+        {
+          "name": "item_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -6067,6 +6320,11 @@
           "name": "assessment_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "assessment_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -6140,6 +6398,11 @@
             "assessment_version_id",
             "id"
           ]
+        },
+        {
+          "name": "assessment_version_items_position_minimum",
+          "kind": "check",
+          "expression": "position >= 1"
         }
       ]
     },
@@ -6610,6 +6873,11 @@
             "id",
             "attempt_id"
           ]
+        },
+        {
+          "name": "assessment_responses_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -6731,6 +6999,16 @@
             "attempt_id",
             "attempt_item_id"
           ]
+        },
+        {
+          "name": "assessment_item_scores_points_nonnegative",
+          "kind": "check",
+          "expression": "points >= 0"
+        },
+        {
+          "name": "assessment_item_scores_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -6806,7 +7084,23 @@
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
       "security": "Owner and resource scope; deny by default; no implicit relationship access",
-      "structured_constraints": []
+      "structured_constraints": [
+        {
+          "name": "assessment_results_max_points_nonnegative",
+          "kind": "check",
+          "expression": "max_points >= 0"
+        },
+        {
+          "name": "assessment_results_points_nonnegative",
+          "kind": "check",
+          "expression": "points >= 0"
+        },
+        {
+          "name": "assessment_results_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ]
     },
     "grading_scales": {
       "domain": "03 LMS and participation",
@@ -6929,6 +7223,11 @@
           "name": "grading_scale_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "grading_scale_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -7039,6 +7338,11 @@
           "name": "grading_policy_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "grading_policy_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -7110,6 +7414,11 @@
           ],
           "predicate": null,
           "requires_extension": "btree_gist"
+        },
+        {
+          "name": "class_grading_policies_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ]
     },
@@ -7208,6 +7517,11 @@
           "name": "rubric_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "rubric_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -7258,7 +7572,19 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "rubric_criteria_position_minimum",
+          "kind": "check",
+          "expression": "position >= 1"
+        },
+        {
+          "name": "rubric_criteria_max_points_nonnegative",
+          "kind": "check",
+          "expression": "max_points >= 0"
+        }
+      ]
     },
     "gradebook_items": {
       "domain": "03 LMS and participation",
@@ -7393,6 +7719,16 @@
             "class_id",
             "purpose"
           ]
+        },
+        {
+          "name": "gradebook_items_max_points_minimum",
+          "kind": "check",
+          "expression": "max_points >= 0"
+        },
+        {
+          "name": "gradebook_items_weight_minimum",
+          "kind": "check",
+          "expression": "weight >= 0"
         }
       ]
     },
@@ -7776,6 +8112,16 @@
             "id",
             "administration_id"
           ]
+        },
+        {
+          "name": "evaluation_revisions_points_minimum",
+          "kind": "check",
+          "expression": "points >= 0"
+        },
+        {
+          "name": "evaluation_revisions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -7833,7 +8179,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "rubric_scores_points_nonnegative",
+          "kind": "check",
+          "expression": "points >= 0"
+        }
+      ]
     },
     "competency_evidence": {
       "domain": "03 LMS and participation",
@@ -8376,6 +8729,11 @@
           "name": "credential_versions_minutes_nonnegative",
           "kind": "check",
           "expression": "minimum_verified_minutes IS NULL OR minimum_verified_minutes >= 0"
+        },
+        {
+          "name": "credential_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -8497,6 +8855,11 @@
           "name": "credential_issuances_no_self",
           "kind": "check",
           "expression": "supersedes_id IS NULL OR supersedes_id <> id"
+        },
+        {
+          "name": "credential_issuances_revocation_order",
+          "kind": "check",
+          "expression": "revoked_at IS NULL OR revoked_at>=issued_at"
         }
       ]
     },
@@ -8536,7 +8899,13 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "issuance_id",
+          "outcome_id"
+        ]
+      ]
     },
     "study_groups": {
       "domain": "03 LMS and participation",
@@ -8588,6 +8957,12 @@
           "kind": "check",
           "expression": "state IN ('active', 'closed')"
         }
+      ],
+      "unique": [
+        [
+          "id",
+          "class_id"
+        ]
       ]
     },
     "study_group_members": {
@@ -8617,12 +8992,21 @@
           "type": "uuid",
           "nullable": false,
           "references": "class_enrollments.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false
         }
       ],
       "unique": [
         [
           "group_id",
           "class_enrollment_id"
+        ],
+        [
+          "id",
+          "group_id"
         ]
       ],
       "constraints": [],
@@ -8632,7 +9016,35 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "study_group_members_group_class",
+          "kind": "foreign_key",
+          "columns": [
+            "group_id",
+            "class_id"
+          ],
+          "target_table": "study_groups",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        },
+        {
+          "name": "study_group_members_enrollment_class",
+          "kind": "foreign_key",
+          "columns": [
+            "class_enrollment_id",
+            "class_id"
+          ],
+          "target_table": "class_enrollments",
+          "target_columns": [
+            "id",
+            "class_id"
+          ]
+        }
+      ]
     },
     "study_group_posts": {
       "domain": "03 LMS and participation",
@@ -8904,7 +9316,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "academic_placements_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "official_academic_grades": {
       "domain": "04 SIS and operations",
@@ -9274,6 +9693,11 @@
             "id",
             "operator_id"
           ]
+        },
+        {
+          "name": "credit_awards_credits_nonnegative",
+          "kind": "check",
+          "expression": "credits >= 0"
         }
       ]
     },
@@ -9491,6 +9915,11 @@
           "name": "graduation_requirements_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "graduation_requirements_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -9834,6 +10263,11 @@
           "name": "calendar_events_state_allowed",
           "kind": "check",
           "expression": "state IN ('scheduled', 'cancelled', 'completed')"
+        },
+        {
+          "name": "calendar_events_positive_interval",
+          "kind": "check",
+          "expression": "ends_at>starts_at"
         }
       ]
     },
@@ -9921,7 +10355,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "availability_windows_positive_duration",
+          "kind": "check",
+          "expression": "ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at"
+        }
+      ]
     },
     "resource_reservations": {
       "domain": "04 SIS and operations",
@@ -9988,6 +10429,11 @@
           "name": "resource_reservations_state_allowed",
           "kind": "check",
           "expression": "state IN ('held', 'confirmed', 'released', 'cancelled')"
+        },
+        {
+          "name": "resource_reservations_positive_duration",
+          "kind": "check",
+          "expression": "ends_at IS NULL OR starts_at IS NULL OR ends_at > starts_at"
         }
       ]
     },
@@ -10073,6 +10519,11 @@
           "name": "professional_qualifications_state_allowed",
           "kind": "check",
           "expression": "state IN ('pending', 'verified', 'rejected', 'expired', 'revoked')"
+        },
+        {
+          "name": "professional_qualifications_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ]
     },
@@ -10137,7 +10588,13 @@
           "operation_id"
         ]
       ],
-      "structured_constraints": []
+      "structured_constraints": [
+        {
+          "name": "staff_assignments_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "supervision_blocks": {
       "domain": "04 SIS and operations",
@@ -10515,6 +10972,11 @@
             "person_id"
           ],
           "predicate": "departed_at IS NULL"
+        },
+        {
+          "name": "physical_presence_positive_duration",
+          "kind": "check",
+          "expression": "departed_at IS NULL OR arrived_at IS NULL OR departed_at > arrived_at"
         }
       ]
     },
@@ -10776,6 +11238,13 @@
           "collector_id",
           "dependent_id"
         ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "pickup_authorizations_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
       ]
     },
     "custody_holds": {
@@ -10831,7 +11300,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads",
+      "structured_constraints": [
+        {
+          "name": "custody_holds_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "pickup_events": {
       "domain": "04 SIS and operations",
@@ -11063,7 +11539,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "conference_slots_capacity_nonnegative",
+          "kind": "check",
+          "expression": "capacity >= 0"
+        }
+      ]
     },
     "conference_bookings": {
       "domain": "04 SIS and operations",
@@ -11260,6 +11743,13 @@
           "kind": "check",
           "expression": "state IN ('draft', 'active', 'completed', 'closed')"
         }
+      ],
+      "unique": [
+        [
+          "id",
+          "person_id",
+          "operation_id"
+        ]
       ]
     },
     "support_actions": {
@@ -11381,7 +11871,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads",
+      "structured_constraints": [
+        {
+          "name": "accommodations_positive_validity",
+          "kind": "check",
+          "expression": "valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "health_profiles": {
       "domain": "04 SIS and operations",
@@ -11534,7 +12031,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Restricted: explicit need-to-know, scoped access and audited reads"
+      "security": "Restricted: explicit need-to-know, scoped access and audited reads",
+      "structured_constraints": [
+        {
+          "name": "medication_authorizations_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "medication_administrations": {
       "domain": "04 SIS and operations",
@@ -11643,6 +12147,12 @@
           "kind": "check",
           "expression": "state IN ('planned', 'authorized', 'completed', 'cancelled')"
         }
+      ],
+      "unique": [
+        [
+          "id",
+          "operation_id"
+        ]
       ]
     },
     "field_trip_participants": {
@@ -11690,6 +12200,16 @@
             "absent",
             "withdrawn"
           ]
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false
         }
       ],
       "constraints": [],
@@ -11706,6 +12226,45 @@
           "name": "field_trip_participants_state_allowed",
           "kind": "check",
           "expression": "state IN ('invited', 'confirmed', 'attended', 'absent', 'withdrawn')"
+        },
+        {
+          "name": "field_trip_participants_enrollment_deployment",
+          "kind": "foreign_key",
+          "columns": [
+            "enrollment_id",
+            "deployment_id"
+          ],
+          "target_table": "enrollments",
+          "target_columns": [
+            "id",
+            "deployment_id"
+          ]
+        },
+        {
+          "name": "field_trip_participants_deployment_operation",
+          "kind": "foreign_key",
+          "columns": [
+            "deployment_id",
+            "operation_id"
+          ],
+          "target_table": "deployments",
+          "target_columns": [
+            "id",
+            "operation_id"
+          ]
+        },
+        {
+          "name": "field_trip_participants_trip_operation",
+          "kind": "foreign_key",
+          "columns": [
+            "trip_id",
+            "operation_id"
+          ],
+          "target_table": "field_trips",
+          "target_columns": [
+            "id",
+            "operation_id"
+          ]
         }
       ]
     },
@@ -11816,6 +12375,11 @@
           "name": "brand_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "brand_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -11964,6 +12528,11 @@
           "name": "website_template_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "website_template_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -12206,6 +12775,11 @@
           "name": "website_revisions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'approved', 'published', 'retired')"
+        },
+        {
+          "name": "website_revisions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -12305,7 +12879,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Restricted rights and consent evidence; audited authorized access."
+      "security": "Restricted rights and consent evidence; audited authorized access.",
+      "structured_constraints": [
+        {
+          "name": "media_releases_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        }
+      ]
     },
     "website_publications": {
       "domain": "05 Websites CRM launch",
@@ -13795,6 +14376,13 @@
           "task_id",
           "prerequisite_id"
         ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "work_task_dependencies_distinct_tasks",
+          "kind": "check",
+          "expression": "task_id<>prerequisite_id"
+        }
       ]
     },
     "jurisdictions": {
@@ -13953,6 +14541,11 @@
           "name": "requirement_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "requirement_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -14167,6 +14760,11 @@
           "name": "operating_authorizations_state_allowed",
           "kind": "check",
           "expression": "state IN ('pending', 'approved', 'denied', 'suspended', 'expired', 'revoked')"
+        },
+        {
+          "name": "operating_authorizations_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ],
       "unique": []
@@ -14616,6 +15214,12 @@
             "cancelled",
             "refunded"
           ]
+        },
+        {
+          "name": "requested_deployment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "deployments.id"
         }
       ],
       "unique": [
@@ -14636,7 +15240,8 @@
         "price_id",
         "currency",
         "beneficiary_person_id",
-        "beneficiary_organization_id"
+        "beneficiary_organization_id",
+        "requested_deployment_id"
       ],
       "verbs": "fulfill, cancel, refund",
       "history": "Immutable price snapshot after submission",
@@ -15503,7 +16108,19 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "revenue_share_agreements_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "revenue_share_agreements_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ]
     },
     "partner_payables": {
       "domain": "06 Commerce partnerships intelligence",
@@ -15578,6 +16195,11 @@
           "name": "partner_payables_state_allowed",
           "kind": "check",
           "expression": "state IN ('pending', 'approved', 'paid', 'cancelled')"
+        },
+        {
+          "name": "partner_payables_amount_nonnegative",
+          "kind": "check",
+          "expression": "amount >= 0"
         }
       ]
     },
@@ -15862,6 +16484,16 @@
             "applicant_id",
             "currency"
           ]
+        },
+        {
+          "name": "funding_award_positive_amount",
+          "kind": "check",
+          "expression": "(amount > (0)::numeric)"
+        },
+        {
+          "name": "funding_awards_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ],
       "unique": [
@@ -15927,7 +16559,13 @@
           "deployment_id"
         ]
       ],
-      "structured_constraints": []
+      "structured_constraints": [
+        {
+          "name": "funding_allocations_amount_nonnegative",
+          "kind": "check",
+          "expression": "amount >= 0"
+        }
+      ]
     },
     "funding_claims": {
       "domain": "06 Commerce partnerships intelligence",
@@ -16255,6 +16893,11 @@
           "name": "geographic_relationships_kind_allowed",
           "kind": "check",
           "expression": "kind IN ('contains', 'overlaps', 'belongs_to')"
+        },
+        {
+          "name": "geographic_relationships_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
         }
       ]
     },
@@ -16558,7 +17201,18 @@
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Effective dates and revocation; no overwrite of historical interval",
       "security": "Owner and resource scope; deny by default; no implicit relationship access",
-      "structured_constraints": []
+      "structured_constraints": [
+        {
+          "name": "attribution_rules_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "attribution_rules_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ]
     },
     "participation_attributions": {
       "domain": "06 Commerce partnerships intelligence",
@@ -16669,7 +17323,7 @@
         {
           "name": "value",
           "type": "numeric(18,6)",
-          "nullable": false
+          "nullable": true
         },
         {
           "name": "period_start",
@@ -16706,6 +17360,65 @@
           "name": "input_digest",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "capture_contract",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "capture_state",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "capture_fact_count",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "capture_owner_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "capture_currency",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "capture_key",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "supersedes_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "metric_observations.id"
+        },
+        {
+          "name": "capture_filters",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        {
+          "name": "capture_grant_ids",
+          "type": "uuid[]",
+          "nullable": false,
+          "default": "'{}'::uuid[]"
+        },
+        {
+          "name": "capture_grant_evidence",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "capture_disclosure_floor",
+          "type": "integer",
+          "nullable": true
         }
       ],
       "constraints": [
@@ -16724,6 +17437,12 @@
         [
           "id",
           "metric_version_id"
+        ],
+        [
+          "capture_key"
+        ],
+        [
+          "supersedes_id"
         ]
       ],
       "structured_constraints": [
@@ -16741,6 +17460,27 @@
           "name": "metric_observations_period",
           "kind": "check",
           "expression": "period_end >= period_start"
+        },
+        {
+          "name": "metric_observations_capture_context",
+          "kind": "check",
+          "expression": "(capture_contract IS NULL AND capture_owner_id IS NULL AND capture_currency IS NULL AND capture_key IS NULL AND supersedes_id IS NULL AND capture_state IS NULL AND capture_fact_count IS NULL AND value IS NOT NULL) OR (capture_contract IS NOT NULL AND capture_contract = 'ws09a-v1' AND capture_owner_id IS NOT NULL AND capture_key IS NOT NULL AND capture_state IS NOT NULL AND capture_fact_count IS NOT NULL AND capture_fact_count >= 0 AND (supersedes_id IS NULL OR supersedes_id <> id) AND ((capture_state = 'available' AND value IS NOT NULL AND capture_fact_count > 0) OR (capture_state = 'unavailable' AND value IS NULL AND capture_fact_count = 0 AND population_count = 0)))"
+        },
+        {
+          "name": "ws09a_one_union_aware_capture_root",
+          "kind": "partial_unique",
+          "columns": [
+            "capture_owner_id",
+            "scope_id",
+            "metric_version_id",
+            "period_start",
+            "period_end",
+            "capture_currency",
+            "capture_filters",
+            "capture_grant_ids"
+          ],
+          "nulls_not_distinct": true,
+          "predicate": "capture_contract='ws09a-v1' AND supersedes_id IS NULL"
         }
       ]
     },
@@ -16929,7 +17669,14 @@
       ],
       "verbs": "author, release, retire",
       "history": "Immutable after release; new revision for changes",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "document_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        }
+      ]
     },
     "audit_events": {
       "domain": "07 Shared infrastructure",
@@ -17247,6 +17994,11 @@
           "name": "registration_windows_consent_pair",
           "kind": "check",
           "expression": "(consent_version IS NULL AND consent_text IS NULL AND consent_digest IS NULL) OR (consent_version IS NOT NULL AND btrim(consent_version) <> '' AND consent_text IS NOT NULL AND char_length(btrim(consent_text)) >= 25 AND consent_digest IS NOT NULL AND consent_digest ~ '^[a-f0-9]{64}$')"
+        },
+        {
+          "name": "registration_windows_capacity_minimum",
+          "kind": "check",
+          "expression": "capacity >= 0"
         }
       ]
     },
@@ -17421,6 +18173,11 @@
           "name": "instructional_track_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'in_review', 'published', 'retired')"
+        },
+        {
+          "name": "instructional_track_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -17812,6 +18569,11 @@
           "name": "curriculum_pack_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'in_review', 'published', 'retired')"
+        },
+        {
+          "name": "curriculum_pack_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -17868,6 +18630,13 @@
           "pack_version_id",
           "position"
         ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "curriculum_pack_courses_position_minimum",
+          "kind": "check",
+          "expression": "position >= 1"
+        }
       ]
     },
     "curriculum_pack_adoptions": {
@@ -18083,6 +18852,11 @@
           "name": "curriculum_supplement_revisions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'in_review', 'published', 'retired')"
+        },
+        {
+          "name": "curriculum_supplement_revisions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -18191,6 +18965,11 @@
           "name": "academic_framework_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "academic_framework_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -19746,6 +20525,21 @@
           "name": "support_referrals_state_allowed",
           "kind": "check",
           "expression": "state IN ('open', 'accepted', 'in_progress', 'completed', 'declined', 'closed')"
+        },
+        {
+          "name": "support_referrals_plan_subject_operation",
+          "kind": "foreign_key",
+          "columns": [
+            "plan_id",
+            "person_id",
+            "operation_id"
+          ],
+          "target_table": "support_plans",
+          "target_columns": [
+            "id",
+            "person_id",
+            "operation_id"
+          ]
         }
       ]
     },
@@ -20173,6 +20967,11 @@
           "name": "survey_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "survey_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -20811,6 +21610,11 @@
           "name": "qualification_versions_purpose_allowed",
           "kind": "check",
           "expression": "purpose IN ('base', 'program_fit')"
+        },
+        {
+          "name": "qualification_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -21431,6 +22235,11 @@
           "name": "deployment_blueprint_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "deployment_blueprint_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -21656,6 +22465,11 @@
           "name": "marketing_package_releases_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "marketing_package_releases_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -22248,6 +23062,11 @@
           "name": "funding_applications_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'submitted', 'approved', 'denied', 'withdrawn')"
+        },
+        {
+          "name": "funding_applications_amount_nonnegative",
+          "kind": "check",
+          "expression": "amount >= 0"
         }
       ],
       "unique": [
@@ -22340,6 +23159,11 @@
             "award_id"
           ],
           "predicate": "state = 'approved'"
+        },
+        {
+          "name": "funding_budget_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -22401,7 +23225,13 @@
           "budget_version_id"
         ]
       ],
-      "structured_constraints": []
+      "structured_constraints": [
+        {
+          "name": "funding_budget_lines_limit_amount_nonnegative",
+          "kind": "check",
+          "expression": "limit_amount >= 0"
+        }
+      ]
     },
     "funding_claim_lines": {
       "domain": "06 Commerce partnerships intelligence",
@@ -22702,6 +23532,11 @@
           "name": "funding_disbursements_reconciliation",
           "kind": "check",
           "expression": "state <> 'reconciled' OR (reconciliation_evidence_id IS NOT NULL AND reconciled_by IS NOT NULL AND reconciled_at IS NOT NULL)"
+        },
+        {
+          "name": "funding_disbursement_positive_amount",
+          "kind": "check",
+          "expression": "(amount > (0)::numeric)"
         }
       ]
     },
@@ -23319,6 +24154,11 @@
           "name": "professional_compensation_terms_basis_allowed",
           "kind": "check",
           "expression": "basis IN ('hour', 'session', 'engagement', 'learner')"
+        },
+        {
+          "name": "professional_compensation_terms_rate_nonnegative",
+          "kind": "check",
+          "expression": "rate >= 0"
         }
       ]
     },
@@ -23805,6 +24645,11 @@
           "name": "website_form_versions_state_allowed",
           "kind": "check",
           "expression": "state IN ('draft', 'published', 'retired')"
+        },
+        {
+          "name": "website_form_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -23936,6 +24781,102 @@
           "name": "deduplication_namespace",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "verified_learning_time_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "verified_learning_time.id"
+        },
+        {
+          "name": "assessment_result_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "assessment_results.id"
+        },
+        {
+          "name": "credit_award_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "credit_awards.id"
+        },
+        {
+          "name": "official_grade_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "official_academic_grades.id"
+        },
+        {
+          "name": "class_session_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_sessions.id"
+        },
+        {
+          "name": "launch_workflow_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "launch_workflows.id"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "relationships.id"
+        },
+        {
+          "name": "funding_award_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "funding_awards.id"
+        },
+        {
+          "name": "payment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "payments.id"
+        },
+        {
+          "name": "refund_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "refunds.id"
+        },
+        {
+          "name": "campaign_recipient_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "campaign_recipients.id"
+        },
+        {
+          "name": "campaign_delivery_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "campaign_deliveries.id"
         }
       ],
       "constraints": [
@@ -23949,7 +24890,23 @@
         "session_attendance_id",
         "outcome_id",
         "survey_response_id",
-        "funding_disbursement_id"
+        "funding_disbursement_id",
+        "organization_id",
+        "site_id",
+        "operation_id",
+        "class_enrollment_id",
+        "verified_learning_time_id",
+        "assessment_result_id",
+        "credit_award_id",
+        "official_grade_id",
+        "class_session_id",
+        "launch_workflow_id",
+        "relationship_id",
+        "funding_award_id",
+        "payment_id",
+        "refund_id",
+        "campaign_recipient_id",
+        "campaign_delivery_id"
       ],
       "verbs": "pin",
       "history": "Append-only evidence; corrections preserve predecessor and actor; retention policy applies.",
@@ -23974,13 +24931,77 @@
         [
           "observation_id",
           "funding_disbursement_id"
+        ],
+        [
+          "observation_id",
+          "organization_id"
+        ],
+        [
+          "observation_id",
+          "site_id"
+        ],
+        [
+          "observation_id",
+          "operation_id"
+        ],
+        [
+          "observation_id",
+          "class_enrollment_id"
+        ],
+        [
+          "observation_id",
+          "verified_learning_time_id"
+        ],
+        [
+          "observation_id",
+          "assessment_result_id"
+        ],
+        [
+          "observation_id",
+          "credit_award_id"
+        ],
+        [
+          "observation_id",
+          "official_grade_id"
+        ],
+        [
+          "observation_id",
+          "class_session_id"
+        ],
+        [
+          "observation_id",
+          "launch_workflow_id"
+        ],
+        [
+          "observation_id",
+          "relationship_id"
+        ],
+        [
+          "observation_id",
+          "funding_award_id"
+        ],
+        [
+          "observation_id",
+          "payment_id"
+        ],
+        [
+          "observation_id",
+          "refund_id"
+        ],
+        [
+          "observation_id",
+          "campaign_recipient_id"
+        ],
+        [
+          "observation_id",
+          "campaign_delivery_id"
         ]
       ],
       "structured_constraints": [
         {
           "name": "metric_observation_sources_exactly_one",
           "kind": "check",
-          "expression": "num_nonnulls(enrollment_id,session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id) = 1"
+          "expression": "num_nonnulls(enrollment_id,session_attendance_id,outcome_id,survey_response_id,funding_disbursement_id,organization_id,site_id,operation_id,class_enrollment_id,verified_learning_time_id,assessment_result_id,credit_award_id,official_grade_id,class_session_id,launch_workflow_id,relationship_id,funding_award_id,payment_id,refund_id,campaign_recipient_id,campaign_delivery_id) = 1"
         }
       ]
     },
@@ -24583,6 +25604,11 @@
           "name": "completion_policy_versions_time",
           "kind": "check",
           "expression": "(requires_verified_time = true AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes >= 0) OR (requires_verified_time = false AND minimum_verified_minutes IS NULL)"
+        },
+        {
+          "name": "completion_policy_versions_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
         }
       ]
     },
@@ -24634,7 +25660,30 @@
       ],
       "verbs": "assign, replace",
       "history": "Stable record; audit consequential changes.",
-      "security": "Owner and resource scope; deny by default."
+      "security": "Owner and resource scope; deny by default.",
+      "structured_constraints": [
+        {
+          "name": "class_completion_policy_nonoverlap",
+          "kind": "exclusion",
+          "requires_extension": "btree_gist",
+          "method": "gist",
+          "elements": [
+            {
+              "expression": "class_id",
+              "operator": "="
+            },
+            {
+              "expression": "tstzrange(valid_from, valid_to, '[)'::text)",
+              "operator": "&&"
+            }
+          ]
+        },
+        {
+          "name": "class_completion_policy_positive_interval",
+          "kind": "check",
+          "expression": "((valid_to IS NULL) OR (valid_to > valid_from))"
+        }
+      ]
     },
     "academic_course_specifications": {
       "domain": "04 SIS and operations",
@@ -25684,6 +26733,10 @@
       "unique": [
         [
           "event_id"
+        ],
+        [
+          "id",
+          "group_id"
         ]
       ]
     },
@@ -25730,6 +26783,11 @@
             "absent",
             "excused"
           ]
+        },
+        {
+          "name": "group_id",
+          "type": "uuid",
+          "nullable": false
         }
       ],
       "constraints": [
@@ -25754,6 +26812,32 @@
           "name": "study_group_attendance_state_allowed",
           "kind": "check",
           "expression": "state IN ('present', 'absent', 'excused')"
+        },
+        {
+          "name": "study_group_attendance_session_group",
+          "kind": "foreign_key",
+          "columns": [
+            "session_id",
+            "group_id"
+          ],
+          "target_table": "study_group_sessions",
+          "target_columns": [
+            "id",
+            "group_id"
+          ]
+        },
+        {
+          "name": "study_group_attendance_member_group",
+          "kind": "foreign_key",
+          "columns": [
+            "member_id",
+            "group_id"
+          ],
+          "target_table": "study_group_members",
+          "target_columns": [
+            "id",
+            "group_id"
+          ]
         }
       ]
     },
@@ -33357,6 +34441,758 @@
           "name": "event_virtual_meetings_detachment_order",
           "kind": "check",
           "expression": "detached_at IS NULL OR detached_at >= attached_at"
+        }
+      ]
+    },
+    "institution_lifecycle_events": {
+      "domain": "01 Foundation",
+      "meaning": "Recorded institutional lifecycle transitions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "operations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "prior_status",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "actor_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "organization_id",
+        "operation_id",
+        "site_id",
+        "owner_id",
+        "actor_context_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Recorded state only; no historical ownership reconstruction.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "institution_lifecycle_events_check",
+          "kind": "check",
+          "expression": "(num_nonnulls(organization_id, operation_id, site_id) = 1)"
+        },
+        {
+          "name": "institution_lifecycle_events_check1",
+          "kind": "check",
+          "expression": "((organization_id IS NULL) OR (organization_id = owner_id))"
+        },
+        {
+          "name": "institution_lifecycle_events_check2",
+          "kind": "check",
+          "expression": "(((event_kind = 'transition'::text) AND (prior_status IS NOT NULL) AND (prior_status <> status) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (prior_status IS NULL) AND (revision = 1)))"
+        },
+        {
+          "name": "institution_lifecycle_events_check3",
+          "kind": "check",
+          "expression": "(((organization_id IS NOT NULL) AND (status = ANY (ARRAY['draft'::text, 'active'::text, 'suspended'::text, 'retired'::text]))) OR ((operation_id IS NOT NULL) AND (status = ANY (ARRAY['proposed'::text, 'authorized'::text, 'active'::text, 'suspended'::text, 'closed'::text]))) OR ((site_id IS NOT NULL) AND (status = ANY (ARRAY['draft'::text, 'active'::text, 'suspended'::text, 'closed'::text]))))"
+        },
+        {
+          "name": "institution_lifecycle_events_event_kind_check",
+          "kind": "check",
+          "expression": "(event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'transition'::text]))"
+        },
+        {
+          "name": "institution_lifecycle_events_revision_check",
+          "kind": "check",
+          "expression": "(revision > 0)"
+        },
+        {
+          "name": "institution_lifecycle_operation_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "operation_id",
+            "revision"
+          ],
+          "predicate": "operation_id IS NOT NULL"
+        },
+        {
+          "name": "institution_lifecycle_organization_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "organization_id",
+            "revision"
+          ],
+          "predicate": "organization_id IS NOT NULL"
+        },
+        {
+          "name": "institution_lifecycle_site_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "site_id",
+            "revision"
+          ],
+          "predicate": "site_id IS NOT NULL"
+        }
+      ]
+    },
+    "enrollment_lifecycle_events": {
+      "domain": "03 LMS and participation",
+      "meaning": "Recorded program and Class enrollment transitions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "class_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "deployment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "deployments.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "classes.id"
+        },
+        {
+          "name": "previous_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "previous_class_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "class_enrollments.id"
+        },
+        {
+          "name": "admission_offer_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "admission_offers.id"
+        },
+        {
+          "name": "consent_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "consents.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "credit_mode",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ends_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "actor_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "enrollment_id",
+        "class_enrollment_id",
+        "person_id",
+        "deployment_id",
+        "operation_id",
+        "owner_id",
+        "class_id",
+        "previous_enrollment_id",
+        "previous_class_enrollment_id",
+        "admission_offer_id",
+        "consent_id",
+        "actor_context_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Preserve separate program and Class grains and predecessor identity.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "enrollment_lifecycle_events_check",
+          "kind": "check",
+          "expression": "(((event_kind = 'changed'::text) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (revision = 1)))"
+        },
+        {
+          "name": "enrollment_lifecycle_events_check1",
+          "kind": "check",
+          "expression": "(((class_enrollment_id IS NULL) AND (class_id IS NULL) AND (credit_mode IS NULL) AND (previous_class_enrollment_id IS NULL) AND (consent_id IS NULL)) OR ((class_enrollment_id IS NOT NULL) AND (class_id IS NOT NULL) AND (credit_mode IS NOT NULL) AND (previous_enrollment_id IS NULL) AND (admission_offer_id IS NULL)))"
+        },
+        {
+          "name": "enrollment_lifecycle_events_credit_mode_check",
+          "kind": "check",
+          "expression": "(credit_mode = ANY (ARRAY['credit'::text, 'noncredit'::text, 'audit'::text]))"
+        },
+        {
+          "name": "enrollment_lifecycle_events_event_kind_check",
+          "kind": "check",
+          "expression": "(event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'changed'::text]))"
+        },
+        {
+          "name": "enrollment_lifecycle_events_revision_check",
+          "kind": "check",
+          "expression": "(revision > 0)"
+        },
+        {
+          "name": "enrollment_lifecycle_events_state_check",
+          "kind": "check",
+          "expression": "(state = ANY (ARRAY['pending'::text, 'active'::text, 'withdrawn'::text, 'transferred'::text, 'completed'::text, 'cancelled'::text]))"
+        },
+        {
+          "name": "enrollment_lifecycle_class_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "class_enrollment_id",
+            "revision"
+          ],
+          "predicate": "class_enrollment_id IS NOT NULL"
+        },
+        {
+          "name": "enrollment_lifecycle_program_revision",
+          "kind": "partial_unique",
+          "columns": [
+            "enrollment_id",
+            "revision"
+          ],
+          "predicate": "class_enrollment_id IS NULL"
+        }
+      ]
+    },
+    "relationship_lifecycle_events": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Recorded formal relationship state transitions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationships.id"
+        },
+        {
+          "name": "source_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "target_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "type_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationship_types.id"
+        },
+        {
+          "name": "proposed_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "accepted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "actor_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "relationship_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "relationship_id",
+        "source_id",
+        "target_id",
+        "type_id",
+        "proposed_by",
+        "accepted_by",
+        "actor_context_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Preserve proposed, accepted and revoked evidence; not an access grant.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "relationship_lifecycle_events_check",
+          "kind": "check",
+          "expression": "(source_id <> target_id)"
+        },
+        {
+          "name": "relationship_lifecycle_events_check1",
+          "kind": "check",
+          "expression": "((state <> 'accepted'::text) OR (accepted_by IS NOT NULL))"
+        },
+        {
+          "name": "relationship_lifecycle_events_check2",
+          "kind": "check",
+          "expression": "(((event_kind = 'changed'::text) AND (revision > 1)) OR ((event_kind = ANY (ARRAY['baseline'::text, 'created'::text])) AND (revision = 1)))"
+        },
+        {
+          "name": "relationship_lifecycle_events_event_kind_check",
+          "kind": "check",
+          "expression": "(event_kind = ANY (ARRAY['baseline'::text, 'created'::text, 'changed'::text]))"
+        },
+        {
+          "name": "relationship_lifecycle_events_revision_check",
+          "kind": "check",
+          "expression": "(revision > 0)"
+        },
+        {
+          "name": "relationship_lifecycle_events_state_check",
+          "kind": "check",
+          "expression": "(state = ANY (ARRAY['proposed'::text, 'accepted'::text, 'rejected'::text, 'expired'::text, 'revoked'::text]))"
+        }
+      ]
+    },
+    "tag_assignment_events": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Recorded operational tag assignment and removal",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "assignment_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "entity_refs.id"
+        },
+        {
+          "name": "tag_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "tags.id"
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        },
+        {
+          "name": "actor_context_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "assignment_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "entity_id",
+        "tag_id",
+        "owner_id",
+        "actor_context_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Preserve assignment evidence; tags confer no access.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "tag_assignment_events_check",
+          "kind": "check",
+          "expression": "((event_kind <> 'baseline'::text) OR (revision = 1))"
+        },
+        {
+          "name": "tag_assignment_events_check1",
+          "kind": "check",
+          "expression": "((event_kind <> 'removed'::text) OR (revision > 1))"
+        },
+        {
+          "name": "tag_assignment_events_event_kind_check",
+          "kind": "check",
+          "expression": "(event_kind = ANY (ARRAY['baseline'::text, 'assigned'::text, 'removed'::text]))"
+        },
+        {
+          "name": "tag_assignment_events_revision_check",
+          "kind": "check",
+          "expression": "(revision > 0)"
+        }
+      ]
+    },
+    "instruction_location_evidence": {
+      "domain": "03 LMS and participation",
+      "meaning": "Recorded instructional location evidence",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "evidence_kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "physical_presence_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "physical_presence.id"
+        },
+        {
+          "name": "connection_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_device_connections.id"
+        },
+        {
+          "name": "run_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_delivery_runs.id"
+        },
+        {
+          "name": "duty_event_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "supervision_duty_events.id"
+        },
+        {
+          "name": "participant_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_participants.id"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "operation_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "operations.id"
+        },
+        {
+          "name": "operator_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "sites.id"
+        },
+        {
+          "name": "site_owner_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "space_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "spaces.id"
+        },
+        {
+          "name": "block_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "supervision_blocks.id"
+        },
+        {
+          "name": "registered_device_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "site_device_registrations.id"
+        },
+        {
+          "name": "device_policy_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "site_device_policies.id"
+        },
+        {
+          "name": "occurred_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [],
+      "constraints": [
+        "Capture source evidence within the authoritative operational transaction."
+      ],
+      "index_candidates": [
+        "physical_presence_id",
+        "connection_id",
+        "run_id",
+        "duty_event_id",
+        "participant_id",
+        "enrollment_id",
+        "person_id",
+        "operation_id",
+        "operator_id",
+        "site_id",
+        "site_owner_id",
+        "space_id",
+        "block_id",
+        "registered_device_id",
+        "device_policy_id"
+      ],
+      "verbs": "Capture and read only through authorized mechanisms.",
+      "history": "Separate observed room presence, facilitator check-in and registered device association from attendance.",
+      "security": "Owner-only append evidence; deny raw application and runtime grants.",
+      "structured_constraints": [
+        {
+          "name": "instruction_location_evidence_check",
+          "kind": "check",
+          "expression": "(((evidence_kind = ANY (ARRAY['room_arrival'::text, 'room_departure'::text])) AND (physical_presence_id IS NOT NULL) AND (enrollment_id IS NOT NULL) AND (block_id IS NOT NULL) AND (space_id IS NOT NULL) AND (connection_id IS NULL) AND (run_id IS NULL) AND (duty_event_id IS NULL) AND (participant_id IS NULL) AND (registered_device_id IS NULL) AND (device_policy_id IS NULL)) OR ((evidence_kind = 'registered_device_connection'::text) AND (physical_presence_id IS NULL) AND (connection_id IS NOT NULL) AND (run_id IS NOT NULL) AND (participant_id IS NOT NULL) AND (enrollment_id IS NOT NULL) AND (registered_device_id IS NOT NULL) AND (device_policy_id IS NOT NULL) AND (duty_event_id IS NULL) AND (block_id IS NULL) AND (space_id IS NULL)) OR ((evidence_kind = 'facilitator_check_in_at_run_start'::text) AND (physical_presence_id IS NULL) AND (connection_id IS NULL) AND (run_id IS NOT NULL) AND (duty_event_id IS NOT NULL) AND (block_id IS NOT NULL) AND (space_id IS NOT NULL) AND (participant_id IS NULL) AND (enrollment_id IS NULL) AND (registered_device_id IS NULL) AND (device_policy_id IS NULL)))"
+        },
+        {
+          "name": "instruction_location_evidence_evidence_kind_check",
+          "kind": "check",
+          "expression": "(evidence_kind = ANY (ARRAY['room_arrival'::text, 'room_departure'::text, 'registered_device_connection'::text, 'facilitator_check_in_at_run_start'::text]))"
+        },
+        {
+          "name": "instruction_location_connection",
+          "kind": "partial_unique",
+          "columns": [
+            "connection_id"
+          ],
+          "predicate": "connection_id IS NOT NULL"
+        },
+        {
+          "name": "instruction_location_facilitator",
+          "kind": "partial_unique",
+          "columns": [
+            "run_id",
+            "block_id"
+          ],
+          "predicate": "duty_event_id IS NOT NULL"
+        },
+        {
+          "name": "instruction_location_room_event",
+          "kind": "partial_unique",
+          "columns": [
+            "physical_presence_id",
+            "evidence_kind"
+          ],
+          "predicate": "physical_presence_id IS NOT NULL"
         }
       ]
     }

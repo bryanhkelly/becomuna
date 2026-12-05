@@ -1,4 +1,8 @@
-import { recordSchemaOf, uuidSchema } from '../../foundation/http.js';
+import {
+  guardianAuthorityScopeSchema,
+  recordSchemaOf,
+  uuidSchema,
+} from '../../foundation/http.js';
 
 const text = { type: 'string' } as const;
 const nullableText = { ...text, nullable: true } as const;
@@ -43,7 +47,7 @@ const workspace = recordSchemaOf({
       }),
       dependents: section({
         personId: uuidSchema,
-        scope: { type: 'object', additionalProperties: true },
+        scope: guardianAuthorityScopeSchema,
       }),
       admissions: section({ personId: uuidSchema, deploymentId: uuidSchema }),
       academic_records: section({

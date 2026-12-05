@@ -1,0 +1,690 @@
+import {
+  Button,
+  Field,
+  Input,
+  PageFrame,
+  ProductContextSwitcher,
+  ProductIcon,
+  ProductShell,
+  WorkspaceNotice,
+  type ProductNavigationGroup,
+  type ProductNavigationItem,
+} from '@becomuna/brentwood';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { useAuthentication, useSession } from './lib/session.js';
+import { AttendancePage } from './pages/attendance-page.js';
+import { AssessmentScoringPage } from './pages/assessment-scoring-page.js';
+import { AuthCallbackPage } from './pages/auth-callback-page.js';
+import { CatalogPage } from './pages/catalog.js';
+import { ClassDetailPage } from './pages/class-detail.js';
+import { ClassWorkspacePage } from './pages/class-workspace-page.js';
+import { ClassesPage } from './pages/classes.js';
+import { CompletionPage } from './pages/completion.js';
+import { ConferencesPage } from './pages/conferences-page.js';
+import { CurriculumPage } from './pages/curriculum.js';
+import { DashboardPage } from './pages/dashboard-page.js';
+import { DeploymentDetailPage } from './pages/deployment-detail.js';
+import { DeploymentsPage } from './pages/deployments.js';
+import { DiscoveryPage } from './pages/discovery-page.js';
+import { DiscoveryDetailPage } from './pages/discovery-detail-page.js';
+import { EnrollmentsPage } from './pages/enrollments.js';
+import { FacilitatorSessionPage } from './pages/facilitator-session-page.js';
+import { FamilyPage } from './pages/family-page.js';
+import { InstitutionalPeoplePage } from './pages/institutional-people-page.js';
+import { InstitutionalRelationshipsPage } from './pages/institutional-relationships-page.js';
+import { InstitutionalSettingsPage } from './pages/institutional-settings-page.js';
+import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
+import { MyLearningPage } from './pages/my-learning-page.js';
+import { LaunchEntryPage, LaunchWorkspacePage } from './pages/launch-page.js';
+import { NotificationsPage } from './pages/notifications-page.js';
+import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
+import { WebsiteBrandPage } from './pages/website-brand-page.js';
+import { WebsiteTemplatesPage } from './pages/website-templates-page.js';
+import { NotFoundPage } from './pages/not-found-page.js';
+import { OrganizationPage } from './pages/organization-page.js';
+import { OrganizationsPage } from './pages/organizations-page.js';
+import { OverviewPage } from './pages/overview.js';
+import { RegistrationPage } from './pages/registration-page.js';
+import { RegistrarPage } from './pages/registrar-page.js';
+import { StaffClassWorkspacePage } from './pages/staff-class-workspace-page.js';
+import { StudentServicesPage } from './pages/student-services-page.js';
+import { TeachingDashboardPage } from './pages/teaching-dashboard-page.js';
+
+function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  );
+}
+
+function SignInPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { error } = useSession();
+  const { signIn, acceptInvitation } = useAuthentication();
+  const [mode, setMode] = useState<'existing' | 'invitation'>('existing');
+  const [email, setEmail] = useState('');
+  const [accessCode, setAccessCode] = useState('');
+  const [invitationCode, setInvitationCode] = useState('');
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    try {
+      if (mode === 'invitation') {
+        await acceptInvitation(email, invitationCode, accessCode);
+      } else {
+        await signIn(email, accessCode);
+      }
+      await navigate(`${location.pathname}${location.search}`, {
+        replace: true,
+      });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <PageFrame id="main-content" width="reading" tabIndex={-1}>
+      <div className="sign-in-panel">
+        <p className="page-kicker">Becomuna</p>
+        <h1 tabIndex={-1}>Sign in to your workspace</h1>
+        <p>
+          Native access establishes the same canonical session, roles, and
+          workspace context used by every application workstream.
+        </p>
+        <div className="action-row" aria-label="Access method">
+          <Button
+            type="button"
+            variant={mode === 'existing' ? 'outline-selected' : 'outline'}
+            onClick={() => setMode('existing')}
+          >
+            Sign in
+          </Button>
+          <Button
+            type="button"
+            variant={mode === 'invitation' ? 'outline-selected' : 'outline'}
+            onClick={() => setMode('invitation')}
+          >
+            Accept invitation
+          </Button>
+        </div>
+        <form className="form-stack" onSubmit={(event) => void submit(event)}>
+          <Field label="Email" required>
+            <Input
+              autoComplete="email"
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </Field>
+          {mode === 'invitation' ? (
+            <Field label="Invitation code" required>
+              <Input
+                autoComplete="one-time-code"
+                required
+                minLength={24}
+                maxLength={128}
+                value={invitationCode}
+                onChange={(event) => setInvitationCode(event.target.value)}
+              />
+            </Field>
+          ) : null}
+          <Field label="Private access code" required>
+            <Input
+              autoComplete={
+                mode === 'invitation' ? 'new-password' : 'current-password'
+              }
+              type="password"
+              required
+              minLength={12}
+              maxLength={256}
+              value={accessCode}
+              onChange={(event) => setAccessCode(event.target.value)}
+            />
+          </Field>
+          {error ? (
+            <WorkspaceNotice tone="danger">{error.message}</WorkspaceNotice>
+          ) : null}
+          <Button type="submit" loading={pending}>
+            {mode === 'invitation' ? 'Accept access invitation' : 'Sign in'}
+          </Button>
+        </form>
+      </div>
+    </PageFrame>
+  );
+}
+
+function RouteFocus() {
+  const location = useLocation();
+  useEffect(() => {
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('#main-content h1')?.focus();
+    });
+  }, [location.pathname]);
+  return null;
+}
+
+function ContextControls() {
+  const {
+    session,
+    contexts,
+    operations,
+    contextPending,
+    selectContext,
+    selectOrganization,
+    selectOperation,
+    operationId,
+    error,
+  } = useSession();
+  const navigate = useNavigate();
+  if (!session) return null;
+
+  async function confirmChange(action: () => Promise<void>, label: string) {
+    if (
+      !window.confirm(
+        `Switch to ${label}? Unfinished work on this page will be left behind.`,
+      )
+    ) {
+      return;
+    }
+    await action();
+    await navigate('/', { replace: true });
+  }
+
+  return (
+    <div className="context-controls">
+      <ProductContextSwitcher
+        label="Workspace"
+        kind="workspace"
+        options={session.organizations.map((item) => ({
+          id: item.organizationId,
+          label: item.name,
+        }))}
+        value={session.workspace.organizationId || ''}
+        disabled={contextPending || session.organizations.length < 2}
+        state={
+          error
+            ? { kind: 'failed', detail: error.message }
+            : contextPending
+              ? { kind: 'pending' }
+              : { kind: 'idle' }
+        }
+        onChange={(id) => {
+          const option = session.organizations.find(
+            (item) => item.organizationId === id,
+          );
+          if (option) {
+            void confirmChange(() => selectOrganization(id), option.name);
+          }
+        }}
+      />
+      {operations.length ? (
+        <ProductContextSwitcher
+          label="Operation"
+          kind="workspace"
+          options={operations.map((item) => ({
+            id: item.id,
+            label: item.name,
+          }))}
+          value={operationId}
+          disabled={contextPending || operations.length < 2}
+          state={contextPending ? { kind: 'pending' } : { kind: 'idle' }}
+          onChange={(id) => {
+            const option = operations.find((item) => item.id === id);
+            if (option) {
+              if (
+                !window.confirm(
+                  `Switch to ${option.name}? Unfinished work on this page will be left behind.`,
+                )
+              ) {
+                return;
+              }
+              selectOperation(id);
+              void navigate('/', { replace: true });
+            }
+          }}
+        />
+      ) : null}
+      <ProductContextSwitcher
+        label="Account context"
+        kind="account"
+        options={contexts.map((item) => ({
+          id: item.grantId,
+          label: `${item.givenName} ${item.familyName}`,
+          detail: item.purpose || item.grantKind,
+        }))}
+        value={session.context.grantId}
+        disabled={contextPending || contexts.length < 2}
+        state={contextPending ? { kind: 'pending' } : { kind: 'idle' }}
+        onChange={(id) => {
+          const option = contexts.find((item) => item.grantId === id);
+          if (option) {
+            void confirmChange(
+              () => selectContext(id),
+              `${option.givenName} ${option.familyName}`,
+            );
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+function AuthenticatedShell({ children }: { children: ReactNode }) {
+  const { session, signOut } = useSession();
+  const location = useLocation();
+  const navigate = useNavigate();
+  if (!session) return null;
+  const canManageOrganizations = session.workspace.capabilities.includes(
+    'manage_organization',
+  );
+  const canLearn = session.workspace.capabilities.includes('read_learner');
+  const canUseFamily = session.workspace.capabilities.includes(
+    'guardian_relationship',
+  );
+  const canAdministerPrograms =
+    session.workspace.capabilities.includes('write_catalog') ||
+    session.workspace.capabilities.includes('write_enrollment');
+  const canUseConferences =
+    canUseFamily || session.workspace.capabilities.includes('write_conference');
+  const canUseRegistrarRecords = session.workspace.capabilities.some(
+    (capability) =>
+      /^(read|write|issue)_academic_record$/.test(capability) ||
+      /^(read|write)_attendance$/.test(capability),
+  );
+  const canUseStudentServices = session.workspace.capabilities.some(
+    (capability) =>
+      /^(read|write)_(custody_status|safeguarding|student_health|student_support)$/.test(
+        capability,
+      ),
+  );
+  const groups = useMemo<ProductNavigationGroup[]>(
+    () => [
+      {
+        id: 'workspace',
+        label: 'Workspace',
+        items: [
+          {
+            id: 'home',
+            label: 'Home',
+            icon: <ProductIcon name="home" />,
+            href: '/',
+            current: location.pathname === '/',
+          },
+          {
+            id: 'notifications',
+            label: 'Notifications',
+            icon: <ProductIcon name="overview" />,
+            href: '/notifications',
+            current: location.pathname === '/notifications',
+          },
+          ...(canLearn
+            ? [
+                {
+                  id: 'learning',
+                  label: 'My Learning',
+                  icon: <ProductIcon name="class" />,
+                  href: '/learning',
+                  current: location.pathname.startsWith('/learning'),
+                },
+              ]
+            : []),
+          ...(canUseFamily
+            ? [
+                {
+                  id: 'family',
+                  label: 'Family',
+                  icon: <ProductIcon name="people" />,
+                  href: '/family',
+                  current: location.pathname.startsWith('/family'),
+                },
+              ]
+            : []),
+          ...(canUseConferences
+            ? [
+                {
+                  id: 'conferences',
+                  label: 'Conferences',
+                  icon: <ProductIcon name="calendar" />,
+                  href: '/conferences',
+                  current: location.pathname.startsWith('/conferences'),
+                },
+              ]
+            : []),
+          ...(session.workspace.organizationId
+            ? [
+                {
+                  id: 'discover',
+                  label: 'Discover',
+                  icon: <ProductIcon name="search" />,
+                  href: '/discover',
+                  current: location.pathname.startsWith('/discover'),
+                },
+              ]
+            : []),
+          ...(canManageOrganizations && session.workspace.organizationId
+            ? [
+                {
+                  id: 'campaigns',
+                  label: 'Campaigns',
+                  icon: <ProductIcon name="overview" />,
+                  href: `/organizations/${session.workspace.organizationId}/campaigns`,
+                  current: location.pathname.includes('/campaigns'),
+                },
+                {
+                  id: 'website-templates',
+                  label: 'Website templates',
+                  icon: <ProductIcon name="site" />,
+                  href: '/website-templates',
+                  current: location.pathname === '/website-templates',
+                },
+              ]
+            : []),
+          ...(canManageOrganizations
+            ? [
+                {
+                  id: 'organizations',
+                  label: 'Organizations',
+                  icon: <ProductIcon name="organization" />,
+                  href: '/organizations',
+                  current: location.pathname.startsWith('/organizations'),
+                },
+              ]
+            : []),
+        ],
+      },
+      ...(canAdministerPrograms
+        ? [
+            {
+              id: 'programs',
+              label: 'Program administration',
+              items: [
+                {
+                  id: 'program-overview',
+                  label: 'APP-02 overview',
+                  icon: <ProductIcon name="overview" />,
+                  href: '/programs',
+                  current: location.pathname.startsWith('/programs'),
+                },
+                {
+                  id: 'catalog',
+                  label: 'Catalog',
+                  icon: <ProductIcon name="program" />,
+                  href: '/catalog',
+                  current: location.pathname.startsWith('/catalog'),
+                },
+                {
+                  id: 'curriculum',
+                  label: 'Curriculum',
+                  icon: <ProductIcon name="evidence" />,
+                  href: '/curriculum',
+                  current: location.pathname.startsWith('/curriculum'),
+                },
+                {
+                  id: 'deployments',
+                  label: 'Deployments',
+                  icon: <ProductIcon name="site" />,
+                  href: '/deployments',
+                  current: location.pathname.startsWith('/deployments'),
+                },
+                {
+                  id: 'classes',
+                  label: 'Classes',
+                  icon: <ProductIcon name="class" />,
+                  href: '/classes',
+                  current: location.pathname === '/classes',
+                },
+                {
+                  id: 'enrollments',
+                  label: 'Admissions and capacity',
+                  icon: <ProductIcon name="people" />,
+                  href: '/enrollments',
+                  current: location.pathname.startsWith('/enrollments'),
+                },
+                {
+                  id: 'completion',
+                  label: 'Completion policy',
+                  icon: <ProductIcon name="assessment" />,
+                  href: '/completion',
+                  current: location.pathname.startsWith('/completion'),
+                },
+              ],
+            },
+          ]
+        : []),
+      ...(canUseRegistrarRecords || canUseStudentServices
+        ? [
+            {
+              id: 'student-records',
+              label: 'Student records',
+              items: [
+                ...(canUseRegistrarRecords
+                  ? [
+                      {
+                        id: 'registrar',
+                        label: 'Registrar records',
+                        icon: <ProductIcon name="evidence" />,
+                        href: '/registrar',
+                        current: location.pathname.startsWith('/registrar'),
+                      },
+                      {
+                        id: 'attendance',
+                        label: 'Official attendance',
+                        icon: <ProductIcon name="calendar" />,
+                        href: '/attendance',
+                        current: location.pathname.startsWith('/attendance'),
+                      },
+                    ]
+                  : []),
+                ...(canUseStudentServices
+                  ? [
+                      {
+                        id: 'student-services',
+                        label: 'Restricted services',
+                        icon: <ProductIcon name="people" />,
+                        href: '/student-services',
+                        current:
+                          location.pathname.startsWith('/student-services'),
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          ]
+        : []),
+    ],
+    [
+      canAdministerPrograms,
+      canLearn,
+      canManageOrganizations,
+      canUseConferences,
+      canUseFamily,
+      canUseRegistrarRecords,
+      canUseStudentServices,
+      location.pathname,
+      session.workspace.organizationId,
+    ],
+  );
+
+  function navigateApp(
+    item: ProductNavigationItem,
+    event: MouseEvent<HTMLAnchorElement>,
+  ) {
+    if (modifiedClick(event)) return;
+    event.preventDefault();
+    void navigate(item.href);
+  }
+
+  return (
+    <>
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
+      <ProductShell
+        groups={groups}
+        onNavigate={navigateApp}
+        context={<ContextControls />}
+        account={
+          <div className="account-summary">
+            <strong>{`${session.actor.givenName} ${session.actor.familyName}`}</strong>
+            <span>
+              {session.workspace.roles.join(', ') || 'No workspace role'}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void signOut()}
+            >
+              Sign out
+            </Button>
+          </div>
+        }
+      >
+        {children}
+      </ProductShell>
+    </>
+  );
+}
+
+function DashboardRoute() {
+  const { session } = useSession();
+  const instructional = session?.workspace.roles.some((role) =>
+    /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
+      role,
+    ),
+  );
+  return instructional ? <TeachingDashboardPage /> : <DashboardPage />;
+}
+
+function SharedClassPage() {
+  const { session } = useSession();
+  const administrative = session?.workspace.roles.some((role) =>
+    /admin|registrar|operator/i.test(role),
+  );
+  const instructional = session?.workspace.roles.some((role) =>
+    /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
+      role,
+    ),
+  );
+  if (administrative) return <ClassDetailPage />;
+  return instructional ? <StaffClassWorkspacePage /> : <ClassWorkspacePage />;
+}
+
+export function App() {
+  const { session, restoring, scopeKey } = useSession();
+
+  if (restoring) {
+    return (
+      <PageFrame id="main-content" tabIndex={-1}>
+        <h1 tabIndex={-1}>Restoring your session</h1>
+      </PageFrame>
+    );
+  }
+  if (!session) {
+    return (
+      <Routes>
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route path="*" element={<SignInPage />} />
+      </Routes>
+    );
+  }
+
+  return (
+    <AuthenticatedShell key={scopeKey}>
+      <RouteFocus />
+      <Routes>
+        <Route path="/" element={<DashboardRoute />} />
+        <Route path="/learning" element={<MyLearningPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
+        <Route
+          path="/organizations/:organizationId/operations/:operationId/sites/:siteId/website"
+          element={<WebsiteBrandPage />}
+        />
+        <Route
+          path="/organizations/:organizationId/sites/:siteId/launch"
+          element={<LaunchEntryPage />}
+        />
+        <Route
+          path="/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId"
+          element={<LaunchWorkspacePage />}
+        />
+        <Route
+          path="/organizations/:organizationId/campaigns"
+          element={<CampaignsPage />}
+        />
+        <Route
+          path="/organizations/:organizationId/campaigns/:campaignId"
+          element={<CampaignDetailPage />}
+        />
+        <Route path="/family" element={<FamilyPage />} />
+        <Route path="/conferences" element={<ConferencesPage />} />
+        <Route path="/discover" element={<DiscoveryPage />} />
+        <Route
+          path="/discover/:deploymentId"
+          element={<DiscoveryDetailPage />}
+        />
+        <Route path="/register/:classId" element={<RegistrationPage />} />
+        <Route
+          path="/sessions/:occurrenceId"
+          element={<FacilitatorSessionPage />}
+        />
+        <Route
+          path="/assessment-scoring/:scoringAssignmentId"
+          element={<AssessmentScoringPage />}
+        />
+        <Route path="/programs" element={<OverviewPage />} />
+        <Route path="/catalog" element={<CatalogPage />} />
+        <Route path="/curriculum" element={<CurriculumPage />} />
+        <Route path="/deployments" element={<DeploymentsPage />} />
+        <Route
+          path="/deployments/:deploymentId"
+          element={<DeploymentDetailPage />}
+        />
+        <Route path="/classes" element={<ClassesPage />} />
+        <Route path="/classes/:classId" element={<SharedClassPage />} />
+        <Route path="/enrollments" element={<EnrollmentsPage />} />
+        <Route path="/registrar" element={<RegistrarPage />} />
+        <Route path="/attendance" element={<AttendancePage />} />
+        <Route path="/student-services" element={<StudentServicesPage />} />
+        <Route path="/completion" element={<CompletionPage />} />
+        <Route path="/organizations" element={<OrganizationsPage />} />
+        <Route
+          path="/organizations/:organizationId"
+          element={<OrganizationPage />}
+        />
+        <Route
+          path="/organizations/:organizationId/people"
+          element={<InstitutionalPeoplePage />}
+        />
+        <Route
+          path="/organizations/:organizationId/relationships"
+          element={<InstitutionalRelationshipsPage />}
+        />
+        <Route
+          path="/organizations/:organizationId/classification"
+          element={<InstitutionalTagsPage />}
+        />
+        <Route
+          path="/organizations/:organizationId/settings"
+          element={<InstitutionalSettingsPage />}
+        />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </AuthenticatedShell>
+  );
+}

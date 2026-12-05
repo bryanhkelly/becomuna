@@ -436,10 +436,13 @@ void test(
 
       psql(
         DATABASE,
-        `UPDATE consents
-         SET recorded_at = now() - interval '2 minutes',
-             expires_at = now() - interval '1 minute'
-         WHERE id='${renewedId}' AND is_current`,
+        `UPDATE consents SET is_current=false WHERE id='${renewedId}' AND is_current;
+         INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,decision,
+           recorded_at,is_current,supersedes_id,expires_at,consent_scope_id)
+         SELECT gen_random_uuid(),subject_id,actor_id,purpose,policy_revision,decision,
+           now(),true,id,now()+interval '100 milliseconds',consent_scope_id
+         FROM consents WHERE id='${renewedId}';
+         SELECT pg_sleep(0.15)`,
       );
       const repeatClass = await client.POST('/api/v1/classes', {
         body: {
@@ -500,6 +503,15 @@ void test(
       });
       assert.equal(strict.response.status, 200, JSON.stringify(strict.error));
       const strictId = value(strict.data, 'policyId');
+      assert.deepEqual(
+        JSON.parse(
+          psql(
+            DATABASE,
+            `SELECT rules FROM completion_policy_versions WHERE id='${strictId}'`,
+          ),
+        ),
+        { recognition: 'verified-time' },
+      );
       const adoptedStrict = await client.POST(
         '/api/v1/classes/{classId}/completion-policy-adoptions',
         {
@@ -596,6 +608,20 @@ void test(
       );
       assert.equal(corrected.response.status, 200);
       const correctedId = value(corrected.data, 'outcomeId');
+      assert.deepEqual(
+        JSON.parse(
+          psql(
+            DATABASE,
+            `SELECT jsonb_agg(jsonb_build_object('id', id, 'result', result)
+               ORDER BY decided_at) FROM class_outcomes
+               WHERE class_enrollment_id='${IDS.writingEnrollment}'`,
+          ),
+        ),
+        [
+          { id: outcomeId, result: { callerStatus: 'ignored' } },
+          { id: correctedId, result: { recognition: 'corrected' } },
+        ],
+      );
       assert.notEqual(correctedId, outcomeId);
       assert.equal(
         psql(

@@ -45,12 +45,22 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y postgresql-client ffmpeg
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      - name: Build SDK declarations for web workspace verification
+        run: npm run build -w @becomuna/sdk
       - run: npm run lint
-      - run: npm run format
+      - name: Check formatting and report exact corrections
+        run: |
+          if ! npm run format; then
+            npm run format:write
+            git --no-pager diff -- .
+            exit 1
+          fi
       - run: npm run typecheck
       - run: npm run db:verify
       - run: npm run db:apply
       - run: npm run db:scenarios
+      - name: Reporting candidate fresh and upgrade acceptance
+        run: python packages/database/schema/reporting/run_reporting_scenarios.py
       - name: Apply and verify the initial migration
         env:
           MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration
