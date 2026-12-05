@@ -91,7 +91,7 @@ export function registerFileUploadRoutes(
 ): void {
   const service = createFileUploadService(database, storage, scanner);
 
-  const awards = createPrivateAwardArtifactService(database);
+  const awards = createPrivateAwardArtifactService(database, storage, scanner);
   app.get<{
     Params: { issuerId: string; issuanceId: string };
     Querystring: { operationId?: string };
