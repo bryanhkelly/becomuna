@@ -56,6 +56,7 @@ import { InstitutionalRelationshipsPage } from './pages/institutional-relationsh
 import { InstitutionalSettingsPage } from './pages/institutional-settings-page.js';
 import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
 import { MyLearningPage } from './pages/my-learning-page.js';
+import { LearnerWorkPage, FamilyClassGradesPage } from './pages/learner-work-page.js';
 import { LaunchEntryPage, LaunchWorkspacePage } from './pages/launch-page.js';
 import { NotificationsPage } from './pages/notifications-page.js';
 import { CampaignsPage, CampaignDetailPage } from './pages/campaigns-page.js';
@@ -309,6 +310,9 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
   );
   const canReadFinance = session.workspace.capabilities.includes('read_finance');
   const canLearn = session.workspace.capabilities.includes('read_learner');
+  const canTeach = session.workspace.roles.some((role) => /teacher|instructor|educator/i.test(role));
+  const canScore = session.workspace.roles.some((role) => /teacher|scorer|assessor/i.test(role));
+  const instructional = session.workspace.roles.some((role) => /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(role));
   const canUseFamily = session.workspace.capabilities.includes(
     'guardian_relationship',
   );
@@ -372,7 +376,21 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
                   label: 'My Learning',
                   icon: <ProductIcon name="class" />,
                   href: '/learning',
-                  current: location.pathname.startsWith('/learning'),
+                  current: location.pathname === '/learning' || location.pathname.startsWith('/learning/classes/'),
+                },
+                {
+                  id: 'learning-assignments',
+                  label: 'Assignments',
+                  icon: <ProductIcon name="assessment" />,
+                  href: '/learning/assignments',
+                  current: location.pathname === '/learning/assignments',
+                },
+                {
+                  id: 'learning-grades',
+                  label: 'Released grades',
+                  icon: <ProductIcon name="evidence" />,
+                  href: '/learning/grades',
+                  current: location.pathname === '/learning/grades',
                 },
               ]
             : []),
@@ -451,6 +469,26 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             : []),
         ],
       },
+      ...(instructional
+        ? [{
+            id: 'instructional',
+            label: 'Instructional workspace',
+            items: [
+              ...(canTeach ? [{
+                id: 'teaching', label: 'Teaching Classes', icon: <ProductIcon name="class" />,
+                href: '/teaching', current: location.pathname === '/teaching' || location.pathname.startsWith('/teaching/classes/'),
+              }] : []),
+              ...(canScore ? [{
+                id: 'teaching-grades', label: 'Gradebook', icon: <ProductIcon name="assessment" />,
+                href: '/teaching/gradebook', current: location.pathname === '/teaching/gradebook',
+              }] : []),
+              {
+                id: 'facilitation', label: 'Sessions and room duties', icon: <ProductIcon name="calendar" />,
+                href: '/facilitation', current: location.pathname === '/facilitation' || location.pathname.startsWith('/sessions/'),
+              },
+            ],
+          }]
+        : []),
       ...(canAdministerPrograms
         ? [
             {
@@ -554,6 +592,9 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
     [
       canAdministerPrograms,
       canLearn,
+      canTeach,
+      canScore,
+      instructional,
       canManageOrganizations,
       canReadFinance,
       canUseConferences,
@@ -604,6 +645,26 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
         {children}
       </ProductShell>
     </>
+  );
+}
+
+function RoleWorkspaceRoute({ kind, children }: {
+  kind: 'learner' | 'family' | 'instructional' | 'teacher' | 'scorer';
+  children: ReactNode;
+}) {
+  const { session } = useSession();
+  const roles = session?.workspace.roles ?? [];
+  const capabilities = session?.workspace.capabilities ?? [];
+  const allowed = kind === 'learner' ? capabilities.includes('read_learner')
+    : kind === 'family' ? capabilities.includes('guardian_relationship')
+    : kind === 'teacher' ? roles.some((role) => /teacher|instructor|educator/i.test(role))
+    : kind === 'scorer' ? roles.some((role) => /teacher|scorer|assessor/i.test(role))
+    : roles.some((role) => /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(role));
+  return allowed ? <>{children}</> : (
+    <PageFrame id="main-content" tabIndex={-1}>
+      <h1 tabIndex={-1}>Workspace unavailable</h1>
+      <WorkspaceNotice tone="info">Switch to an authorized account context to open this workspace.</WorkspaceNotice>
+    </PageFrame>
   );
 }
 
@@ -682,7 +743,21 @@ export function App() {
       <RouteFocus />
       <Routes>
         <Route path="/" element={<DashboardRoute />} />
-        <Route path="/learning" element={<MyLearningPage />} />
+        <Route path="/learning" element={<RoleWorkspaceRoute kind="learner"><MyLearningPage /></RoleWorkspaceRoute>} />
+        <Route path="/learning/assignments" element={<RoleWorkspaceRoute kind="learner"><LearnerWorkPage view="assignments" /></RoleWorkspaceRoute>} />
+        <Route path="/learning/grades" element={<RoleWorkspaceRoute kind="learner"><LearnerWorkPage view="grades" /></RoleWorkspaceRoute>} />
+        <Route path="/learning/classes/:classId" element={<RoleWorkspaceRoute kind="learner"><ClassWorkspacePage /></RoleWorkspaceRoute>} />
+        <Route path="/family/classes/:classId/grades" element={<RoleWorkspaceRoute kind="family"><FamilyClassGradesPage /></RoleWorkspaceRoute>} />
+        <Route path="/teaching" element={<RoleWorkspaceRoute kind="teacher"><TeachingDashboardPage /></RoleWorkspaceRoute>} />
+        <Route path="/teaching/gradebook" element={<RoleWorkspaceRoute kind="scorer"><TeachingDashboardPage /></RoleWorkspaceRoute>} />
+        <Route path="/teaching/classes/:classId" element={<RoleWorkspaceRoute kind="instructional"><StaffClassWorkspacePage /></RoleWorkspaceRoute>} />
+        <Route path="/facilitation" element={<RoleWorkspaceRoute kind="instructional"><TeachingDashboardPage /></RoleWorkspaceRoute>} />
+        <Route path="/student" element={<Navigate to="/" replace />} />
+        <Route path="/student/courses" element={<Navigate to="/learning" replace />} />
+        <Route path="/student/assignments" element={<Navigate to="/learning/assignments" replace />} />
+        <Route path="/student/notifications" element={<Navigate to="/notifications" replace />} />
+        <Route path="/guardian/students" element={<Navigate to="/family" replace />} />
+        <Route path="/teacher/gradebook" element={<Navigate to="/teaching/gradebook" replace />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route
           path="/calendar/:source/:eventId"
@@ -710,7 +785,7 @@ export function App() {
           path="/organizations/:organizationId/campaigns/:campaignId"
           element={<CampaignDetailPage />}
         />
-        <Route path="/family" element={<FamilyPage />} />
+        <Route path="/family" element={<RoleWorkspaceRoute kind="family"><FamilyPage /></RoleWorkspaceRoute>} />
         <Route path="/conferences" element={<ConferencesPage />} />
         <Route path="/discover" element={<DiscoveryPage />} />
         <Route
@@ -720,11 +795,11 @@ export function App() {
         <Route path="/register/:classId" element={<RegistrationPage />} />
         <Route
           path="/sessions/:occurrenceId"
-          element={<FacilitatorSessionPage />}
+          element={<RoleWorkspaceRoute kind="instructional"><FacilitatorSessionPage /></RoleWorkspaceRoute>}
         />
         <Route
           path="/assessment-scoring/:scoringAssignmentId"
-          element={<AssessmentScoringPage />}
+          element={<RoleWorkspaceRoute kind="scorer"><AssessmentScoringPage /></RoleWorkspaceRoute>}
         />
         <Route path="/programs" element={<OverviewPage />} />
         <Route path="/catalog" element={<CatalogPage />} />
