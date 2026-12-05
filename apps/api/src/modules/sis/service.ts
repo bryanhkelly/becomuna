@@ -579,6 +579,125 @@ export function createSisService(database: Database) {
         },
       );
     },
+    expectedAttendance(
+      credential: string,
+      query: {
+        operationId: string;
+        date: string;
+        limit?: number;
+        cursor?: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, query.operationId);
+          if (
+            principal.workspace.siteId ||
+            !principal.workspace.capabilities.includes('read_attendance')
+          ) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An authorized operation-wide attendance workspace is required.',
+            );
+          }
+          const limit = limitOf(query.limit);
+          const rows = await repository.expectedAttendance(
+            sql,
+            query.operationId,
+            query.date,
+            limit + 1,
+            query.cursor ? decodeCursor(query.cursor) : null,
+          );
+          const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
+          return {
+            items: page.items.map((row) => ({
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              deploymentId: row.deployment_id,
+              deploymentName: row.deployment_name,
+              siteIds: row.site_ids,
+              occurrenceIds: row.occurrence_ids,
+              attendanceId: row.attendance_id,
+              attendanceState: row.attendance_state,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
+    recordAttendanceBatch(
+      credential: string,
+      body: {
+        operationId: string;
+        date: string;
+        idempotencyKey: string;
+        entries: Omit<repository.AttendanceBatchEntry, 'attendanceId'>[];
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, body.operationId);
+          if (principal.workspace.siteId) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An operation-wide attendance workspace is required.',
+            );
+          }
+          const batchId = commandId(
+            principal.actorPersonId,
+            'daily-attendance-batch',
+            body.idempotencyKey,
+          );
+          const entries = body.entries.map((entry) => ({
+            ...entry,
+            attendanceId: deterministicId([
+              'daily-attendance-batch-entry',
+              batchId,
+              entry.enrollmentId,
+            ]),
+          }));
+          const rows = await repository.recordAttendanceBatch(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            operationId: body.operationId,
+            date: body.date,
+            batchId,
+            entries,
+          });
+          const ids = rows.rows[0]?.ids ?? [];
+          if (
+            ids.length !== entries.length ||
+            entries.some((entry) => !ids.includes(entry.attendanceId))
+          ) {
+            throw new ApiError(
+              503,
+              'unavailable',
+              'Attendance batch receipt unavailable.',
+            );
+          }
+          return {
+            batchId,
+            items: entries.map((entry) => ({
+              enrollmentId: entry.enrollmentId,
+              attendanceId: entry.attendanceId,
+              state: entry.state,
+            })),
+          };
+        },
+      );
+    },
     attendanceRecordingRoster(
       credential: string,
       query: {
