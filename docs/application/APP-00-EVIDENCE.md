@@ -1,6 +1,6 @@
 # APP-00 application evidence
 
-Recorded against Becomuna baseline `b1add1403be972caace17e63d1f6ab1d7ca6df9f` on December 4, 2026. Working-tree application changes are not represented by a new committed revision.
+Recorded from Becomuna baseline `b1add1403be972caace17e63d1f6ab1d7ca6df9f` on December 4, 2026. The native authentication foundation and final handoff corrections are integrated on local `main` as `ff47131` and `7cebb1f`.
 
 ## Package and code verification
 
@@ -50,7 +50,7 @@ Representative reviewed screenshots:
 
 - `npm run lint` passed.
 - All API, SDK, and web typechecks passed.
-- Architecture validation passed for 111 product files.
+- Architecture validation passed for 112 product files.
 - Foundation registry validation passed.
 - Database schema compilation matched logical model digest `294681967b25`.
 - SDK tests (10), web tests (10), and native access tests (3) passed.
@@ -70,4 +70,4 @@ For each browser mutation, capture sanitized operation/correlation/resource IDs 
 
 ## Main integration status
 
-The implementation and common native authentication contract are present in the integrated working tree. Acceptance still requires execution against the approved disposable target; external identity-provider configuration is not a gate. Generated OpenAPI/SDK artifacts are regenerated from the API source, while database authority and the Brentwood source package remain unchanged.
+The implementation and common native authentication contract are integrated on local `main` in `ff47131` and `7cebb1f`; local `main` remains ahead of `origin/main` because no remote push was requested. Acceptance still requires execution against the approved disposable target; external identity-provider configuration is not a gate. Generated OpenAPI/SDK artifacts were produced from API source, while database authority and the Brentwood source package remain unchanged.
