@@ -22,8 +22,8 @@ disposition is not a claim of production acceptance.
 The existing contract-alignment test now scans every JSON request and 2xx
 response (properties, items and composition branches). It rejects new
 unregistered open/empty schema paths or unreviewed narrowing. Current
-generated baseline is 291 operations, zero duplicate IDs, 31 operations with
-41 intentionally retained or candidate flexible paths. The three guardian
+generated baseline is 316 operations, zero duplicate IDs, 36 operations with
+43 intentionally retained or candidate flexible paths. The three guardian
 operations no longer have open scope objects; the transcript's nested grade
 result remains flexible. The current generator contains no schema references;
 the scanner fails closed if references are introduced without resolution.

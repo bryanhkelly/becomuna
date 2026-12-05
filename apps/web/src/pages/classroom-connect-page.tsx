@@ -179,10 +179,7 @@ function ClassroomConnect() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const normalizedCode = classroomCodeFromInput(
-    code,
-    window.location.origin,
-  );
+  const normalizedCode = classroomCodeFromInput(code, window.location.origin);
   const parsed = parseClassroomCode(normalizedCode);
   const remembered = new URLSearchParams(location.search).get('run');
   const runId =

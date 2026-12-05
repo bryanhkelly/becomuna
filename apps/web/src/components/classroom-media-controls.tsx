@@ -127,7 +127,12 @@ export function ClassroomMediaControls({
               <div className="action-row">
                 <Button
                   type="button"
-                  disabled={!canControl || pending || Boolean(attempt) || current.playing}
+                  disabled={
+                    !canControl ||
+                    pending ||
+                    Boolean(attempt) ||
+                    current.playing
+                  }
                   onClick={() =>
                     void send(
                       current.assetId,
@@ -144,7 +149,12 @@ export function ClassroomMediaControls({
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!canControl || pending || Boolean(attempt) || !current.playing}
+                  disabled={
+                    !canControl ||
+                    pending ||
+                    Boolean(attempt) ||
+                    !current.playing
+                  }
                   onClick={() =>
                     void send(
                       current.assetId,

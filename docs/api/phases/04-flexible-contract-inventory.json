@@ -140,6 +140,22 @@
     "status": "candidate"
   },
   {
+    "operationId": "listSafeguardingIntake",
+    "fields": ["200.items[].report"],
+    "disposition": "restricted",
+    "owner": "WS-05",
+    "rationale": "Exact submitted observation evidence is preserved only inside authorized operation/case scope and is not a generic business record.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "readSafeguardingCaseIntake",
+    "fields": ["200.items[].report"],
+    "disposition": "restricted",
+    "owner": "WS-05",
+    "rationale": "Exact submitted observation evidence is preserved only inside authorized operation/case scope and is not a generic business record.",
+    "status": "candidate"
+  },
+  {
     "operationId": "listRestrictedStudentRecords",
     "fields": ["200.records[].details"],
     "disposition": "restricted",

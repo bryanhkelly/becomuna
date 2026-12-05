@@ -107,7 +107,10 @@ const settings = {
   idempotencyKey: idempotencyKeySchema,
 } as const;
 const classParams = recordSchemaOf({ classId: uuidSchema });
-const groupParams = recordSchemaOf({ classId: uuidSchema, groupId: uuidSchema });
+const groupParams = recordSchemaOf({
+  classId: uuidSchema,
+  groupId: uuidSchema,
+});
 const requestParams = recordSchemaOf({
   classId: uuidSchema,
   requestId: uuidSchema,
@@ -174,11 +177,16 @@ function withActor<T>(
   readOnly: boolean,
   work: (sql: Sql, principal: Principal) => Promise<T>,
 ) {
-  return withPrincipal(database, credential, readOnly, async (sql, principal) => {
-    requireCommandAttribution(principal);
-    requireWorkspaceSelection(principal);
-    return work(sql, principal);
-  });
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) => {
+      requireCommandAttribution(principal);
+      requireWorkspaceSelection(principal);
+      return work(sql, principal);
+    },
+  );
 }
 
 function args(principal: Principal, classId: string) {
@@ -283,11 +291,7 @@ export function createStudyGroupProposalService(database: Database) {
           ? deterministicId(['study-group-created', groupId])
           : null;
         const memberId = groupId
-          ? deterministicId([
-              'study-group-member',
-              groupId,
-              row.enrollment_id,
-            ])
+          ? deterministicId(['study-group-member', groupId, row.enrollment_id])
           : null;
         const inviteEvent = memberId
           ? deterministicId(['study-group-proposal-invited', memberId])
