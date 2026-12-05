@@ -236,6 +236,16 @@ const ClassroomConnectPage = lazy(() =>
     default: module.ClassroomConnectPage,
   })),
 );
+const ReportCardsPage = lazy(() =>
+  import('./pages/award-records-page.js').then((module) => ({
+    default: module.ReportCardsPage,
+  })),
+);
+const CredentialWalletPage = lazy(() =>
+  import('./pages/award-records-page.js').then((module) => ({
+    default: module.CredentialWalletPage,
+  })),
+);
 const LearnerRecordsPage = lazy(() =>
   import('./pages/learner-records-page.js').then((module) => ({
     default: module.LearnerRecordsPage,
@@ -1264,6 +1274,30 @@ export function App() {
             element={
               <RoleWorkspaceRoute kind="learner">
                 <LearnerRecordsPage view="attendance" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/report-cards"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <ReportCardsPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/credentials"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <CredentialWalletPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/family/report-cards"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <ReportCardsPage family />
               </RoleWorkspaceRoute>
             }
           />
