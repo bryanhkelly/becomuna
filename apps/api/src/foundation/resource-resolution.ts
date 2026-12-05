@@ -121,10 +121,13 @@ export function resolveResourceUrl(input: string): ResourceResolution {
     }
     const personal = path.match(/^\/my\/([A-Za-z0-9._-]{1,200})\/?$/);
     if (personal?.[1]) {
-      return make('zoom', 'meeting', host + ':personal:' + personal[1].toLowerCase(), url.origin + path, [
-        'external',
-        'sdk_candidate',
-      ]);
+      return make(
+        'zoom',
+        'meeting',
+        host + ':personal:' + personal[1].toLowerCase(),
+        url.origin + path,
+        ['external', 'sdk_candidate'],
+      );
     }
     if (/^\/rec\/(?:share|play)\//.test(path)) {
       return make('zoom', 'recording', digest(url.href), url.origin);
