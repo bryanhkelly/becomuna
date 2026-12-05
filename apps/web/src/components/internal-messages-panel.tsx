@@ -340,11 +340,13 @@ function ThreadHistory({
   refreshInbox,
   title,
   live = false,
+  allowPost = true,
 }: {
   thread: Thread;
   refreshInbox: () => void;
   title?: string;
   live?: boolean;
+  allowPost?: boolean;
 }) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
@@ -403,7 +405,7 @@ function ThreadHistory({
             }))}
             complete={history.data.complete}
             allowReplies
-            {...(thread.canPost
+            {...(thread.canPost && allowPost
               ? {
                   onPost: async (
                     body: string,
@@ -602,6 +604,7 @@ function AuthorizedSessionConversation({
           thread={thread}
           title="Classroom chat"
           live={live}
+          allowPost={live}
           refreshInbox={() => void inbox.refetch()}
         />
       ) : inbox.data ? (
@@ -638,7 +641,7 @@ export function SessionConversation({
   }
   return (
     <AuthorizedSessionConversation
-      key={`${scopeKey}:${runId}`}
+      key={`${scopeKey}:${runId}:${live}`}
       runId={runId}
       live={live}
     />
