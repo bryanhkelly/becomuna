@@ -461,6 +461,20 @@ void test(
         assert.equal(post.response.status, 200, JSON.stringify(post.error));
         const postId = post.data?.postId;
         assert.ok(postId);
+        const inbox = await client.GET('/api/v1/me/communication-threads', {
+          headers,
+        });
+        assert.equal(inbox.response.status, 200);
+        const thread = inbox.data?.items.find(
+          (item) => item.studyGroupId === groupId,
+        );
+        assert.ok(thread);
+        const history = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path: { threadId: thread.threadId } } },
+        );
+        assert.equal(history.response.status, 200);
+        assert.ok(history.data?.items.some((item) => item.messageId === postId));
         const moderation = {
           headers,
           params: { path: { classId, groupId, postId } },
@@ -517,7 +531,7 @@ void test(
         assert.equal(
           psql(
             DATABASE,
-            `SELECT count(*) FROM study_group_posts WHERE id='${postId}' AND hidden_at IS NOT NULL`,
+            `SELECT count(*) FROM communication_messages m JOIN communication_threads t ON t.id=m.thread_id WHERE m.id='${postId}' AND t.study_group_id='${groupId}' AND m.hidden_at IS NOT NULL`,
           ).trim(),
           '1',
         );
@@ -534,6 +548,112 @@ void test(
             `SELECT count(*) FROM study_group_members WHERE group_id='${groupId}' AND state='active'`,
           ).trim(),
           '1',
+        );
+      });
+      await test('COM-01 authenticated internal correspondence through generated SDK', async () => {
+        const classId = IDS.writing;
+        const headers = {
+          'x-becomuna-organization': IDS.harbor,
+          'x-becomuna-operation': IDS.harborOperation,
+        };
+        await signIn('teacher-a');
+        const contacts = await client.GET(
+          '/api/v1/classes/{classId}/message-contacts',
+          { headers, params: { path: { classId } } },
+        );
+        assert.equal(contacts.response.status, 200);
+        assert.ok(
+          contacts.data?.items.some(
+            (contact) => contact.personId === IDS.ada && contact.directAllowed,
+          ),
+        );
+        const request = {
+          headers,
+          params: { path: { classId } },
+          body: {
+            recipientId: IDS.ada,
+            subject: 'Synthetic class correspondence',
+            body: 'Please review the writing assignment.',
+            idempotencyKey: 'com-01-start-private',
+          },
+        };
+        const created = await client.POST(
+          '/api/v1/classes/{classId}/private-threads',
+          request,
+        );
+        assert.equal(created.response.status, 200, JSON.stringify(created.error));
+        const threadId = created.data?.threadId;
+        assert.ok(threadId);
+        const replay = await client.POST(
+          '/api/v1/classes/{classId}/private-threads',
+          request,
+        );
+        assert.equal(replay.response.status, 200);
+        assert.equal(replay.data?.threadId, threadId);
+        await signIn('learner-a');
+        const inbox = await client.GET('/api/v1/me/communication-threads', {
+          headers,
+        });
+        assert.equal(inbox.response.status, 200);
+        assert.ok(
+          inbox.data?.items.some(
+            (item) => item.threadId === threadId && item.unreadCount === 1,
+          ),
+        );
+        const path = { threadId };
+        const history = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path } },
+        );
+        assert.equal(history.response.status, 200);
+        const first = history.data?.items.find(
+          (item) => item.body === request.body.body,
+        );
+        assert.ok(first?.unread);
+        const read = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/read',
+          { headers, params: { path: { threadId, messageId: first.messageId } } },
+        );
+        assert.equal(read.response.status, 200);
+        const reply = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          {
+            headers,
+            params: { path },
+            body: {
+              body: 'I reviewed the assignment.',
+              replyToId: first.messageId,
+              idempotencyKey: 'com-01-reply',
+            },
+          },
+        );
+        assert.equal(reply.response.status, 200, JSON.stringify(reply.error));
+        const replyId = reply.data?.messageId;
+        assert.ok(replyId);
+        await signIn('teacher-a');
+        const returned = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path } },
+        );
+        assert.equal(returned.response.status, 200);
+        assert.ok(
+          returned.data?.items.some(
+            (item) =>
+              item.messageId === replyId && item.replyToId === first.messageId,
+          ),
+        );
+        await signIn('learner-b');
+        const denied = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path } },
+        );
+        assert.ok([403, 404].includes(denied.response.status));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM communication_messages WHERE thread_id='${threadId}'`,
+          ).trim(),
+          '2',
         );
       });
       await test('CARE-01 authenticated safeguarding receipt, triage and closure', async () => {
