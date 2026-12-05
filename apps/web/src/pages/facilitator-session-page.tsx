@@ -20,7 +20,11 @@ import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
-import { classroomJoinUrl } from '../lib/classroom-code.js';
+import {
+  classroomJoinPathForRun,
+  classroomJoinUrl,
+  createClassroomPairingToken,
+} from '../lib/classroom-code.js';
 import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
@@ -187,9 +191,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }
 
   async function copyJoinCode() {
-    if (!joinCode) return;
+    if (!joinCode || !pairingToken) return;
     try {
-      await navigator.clipboard.writeText(joinCode);
+      await navigator.clipboard.writeText(pairingToken);
       setNotice('Classroom join code copied.');
     } catch {
       setError('Copy was not available. Select and copy the code manually.');
@@ -266,7 +270,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     setPending('pairing');
     setError(undefined);
     try {
-      const token = requestId();
+      const token = createClassroomPairingToken();
       const startedAt = Date.now();
       const result = unwrap(
         await client.POST('/api/v1/class-runs/{runId}/pairing', {
@@ -822,8 +826,16 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
             >
               {joinCode ? (
                 <div className="pairing-receipt">
-                  <span className="status-label">Classroom join code</span>
-                  <code style={{ overflowWrap: 'anywhere' }}>{joinCode}</code>
+                  <span className="status-label">Classroom pairing code</span>
+                  <code>{pairingToken?.match(/.{1,4}/g)?.join(' ')}</code>
+                  <p>Open this classroom before entering the pairing code.</p>
+                  {activeRunId && (
+                    <Button asChild variant="secondary">
+                      <Link to={classroomJoinPathForRun(activeRunId)}>
+                        Classroom entry page
+                      </Link>
+                    </Button>
+                  )}
                   <small>Expires in {pairingRemaining} seconds.</small>
                   <div>
                     <Button
@@ -846,9 +858,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 <p>No unexpired pairing code is available in this console.</p>
               )}
               <p>
-                Learners open the join link or Classroom Connect from My
-                Learning, sign in to their own account, and select an eligible
-                device.
+                Learners scan the QR code or open the full join link. They can
+                also open the classroom entry page and enter the pairing code.
+                Sign-in and eligible device selection are still required.
               </p>
               <WorkspaceNotice tone="attention">
                 Device policies determine whether personal or registered devices
@@ -924,7 +936,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                             overflowWrap: 'anywhere',
                           }}
                         >
-                          {joinCode}
+                          {pairingToken?.match(/.{1,4}/g)?.join(' ')}
                         </code>
                         <p>Code expires in {pairingRemaining} seconds.</p>
                       </div>
