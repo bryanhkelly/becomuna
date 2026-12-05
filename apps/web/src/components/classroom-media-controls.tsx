@@ -1,5 +1,12 @@
-import { Button, WorkspaceNotice, WorkspacePanel } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import {
+  Button,
+  Field,
+  Input,
+  Select,
+  WorkspaceNotice,
+  WorkspacePanel,
+} from '@becomuna/brentwood';
+import { useId, useMemo, useState } from 'react';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { projectedPosition } from '../lib/classroom-playback.js';
@@ -15,6 +22,7 @@ export function ClassroomMediaControls({
   state: ClassroomState;
   onAccepted: () => void;
 }) {
+  const fieldId = useId();
   const { context } = useApiContext();
   const { headers } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -30,6 +38,7 @@ export function ClassroomMediaControls({
     requestId: string;
   }>();
   const current = state.playback;
+  const observedAt = useMemo(() => performance.now(), [current]);
   const selected = state.media.find((item) => item.assetId === selection);
   const seekPosition = Number(seek);
   const canControl = state.state === 'running' && state.role === 'facilitator';
@@ -52,12 +61,11 @@ export function ClassroomMediaControls({
       command,
       positionSeconds: Math.round(positionSeconds * 100) / 100,
     };
-    const next =
-      attempt?.assetId === body.assetId &&
-      attempt.command === body.command &&
-      attempt.positionSeconds === body.positionSeconds
-        ? attempt
-        : { ...body, eventId: requestId(), requestId: requestId() };
+    const next = attempt ?? {
+      ...body,
+      eventId: requestId(),
+      requestId: requestId(),
+    };
     setAttempt(next);
     setPending(true);
     setError('');
@@ -73,7 +81,7 @@ export function ClassroomMediaControls({
       onAccepted();
     } catch {
       setError(
-        'Playback command not confirmed. Retry or refresh classroom state.',
+        'Playback command not confirmed. Retry the same command to reconcile it.',
       );
       onAccepted();
     } finally {
@@ -88,9 +96,10 @@ export function ClassroomMediaControls({
     >
       {state.media.length ? (
         <div className="form-stack">
-          <label>
-            Session video
-            <select
+          <Field label="Session video">
+            <Select
+              id={fieldId + '-video'}
+              disabled={pending || Boolean(attempt)}
               value={selection}
               onChange={(event) => setSelection(event.target.value)}
             >
@@ -100,11 +109,11 @@ export function ClassroomMediaControls({
                   {item.title}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
           <Button
             type="button"
-            disabled={!selected || !canControl || pending}
+            disabled={!selected || !canControl || pending || Boolean(attempt)}
             onClick={() => selected && void send(selected.assetId, 'pause', 0)}
           >
             Load video
@@ -118,12 +127,12 @@ export function ClassroomMediaControls({
               <div className="action-row">
                 <Button
                   type="button"
-                  disabled={!canControl || pending || current.playing}
+                  disabled={!canControl || pending || Boolean(attempt) || current.playing}
                   onClick={() =>
                     void send(
                       current.assetId,
                       'play',
-                      projectedPosition(current),
+                      projectedPosition(current, performance.now() - observedAt),
                     )
                   }
                 >
@@ -132,21 +141,22 @@ export function ClassroomMediaControls({
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!canControl || pending || !current.playing}
+                  disabled={!canControl || pending || Boolean(attempt) || !current.playing}
                   onClick={() =>
                     void send(
                       current.assetId,
                       'pause',
-                      projectedPosition(current),
+                      projectedPosition(current, performance.now() - observedAt),
                     )
                   }
                 >
                   Pause
                 </Button>
               </div>
-              <label>
-                Seek to seconds
-                <input
+              <Field label="Seek to seconds">
+                <Input
+                  id={fieldId + '-seek'}
+                  disabled={pending || Boolean(attempt)}
                   type="number"
                   min={0}
                   max={86400}
@@ -154,13 +164,14 @@ export function ClassroomMediaControls({
                   value={seek}
                   onChange={(event) => setSeek(event.target.value)}
                 />
-              </label>
+              </Field>
               <Button
                 type="button"
                 variant="secondary"
                 disabled={
                   !canControl ||
                   pending ||
+                  Boolean(attempt) ||
                   !seek.trim() ||
                   !Number.isFinite(seekPosition) ||
                   seekPosition < 0 ||
@@ -179,6 +190,18 @@ export function ClassroomMediaControls({
         </p>
       )}
       {error && <WorkspaceNotice tone="danger">{error}</WorkspaceNotice>}
+      {attempt && (
+        <Button
+          type="button"
+          loading={pending}
+          disabled={!canControl || pending}
+          onClick={() =>
+            void send(attempt.assetId, attempt.command, attempt.positionSeconds)
+          }
+        >
+          Retry playback command
+        </Button>
+      )}
     </WorkspacePanel>
   );
 }
