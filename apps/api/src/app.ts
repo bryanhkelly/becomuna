@@ -41,7 +41,11 @@ import {
   loadResourceAccessKeys,
   type ResourceAccessKeys,
 } from './foundation/resource-access.js';
-import { registerResourceRoutes } from './modules/resources/routes.js';
+import {
+  registerClassSessionMeetingLaunchRoute,
+  registerResourceGrantRoutes,
+  registerResourceRoutes,
+} from './modules/resources/routes.js';
 import { registerSurveyRoutes } from './modules/surveys/routes.js';
 import { registerSisRoutes } from './modules/sis/routes.js';
 import { registerWorkspaceRoutes } from './modules/workspaces/routes.js';
@@ -378,11 +382,11 @@ export async function createApp(
       : undefined,
   );
 
-  registerResourceRoutes(
-    app,
-    database,
-    overrides.resourceAccessKeys ?? loadResourceAccessKeys(),
-  );
+  const resourceAccessKeys =
+    overrides.resourceAccessKeys ?? loadResourceAccessKeys();
+  registerResourceRoutes(app, database, resourceAccessKeys);
+  registerResourceGrantRoutes(app, database);
+  registerClassSessionMeetingLaunchRoute(app, database, resourceAccessKeys);
 
   return app;
 }
