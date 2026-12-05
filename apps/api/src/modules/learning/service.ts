@@ -760,6 +760,41 @@ export function createLearningService(database: Database) {
         },
       );
     },
+    listLearnerCredentialGrants(
+      credential: string,
+      path: { organizationId: string; operationId: string },
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        const scope = requireLearnerGrantScope(principal, path);
+        if (principal.workspace.siteId) {
+          throw new ApiError(403, 'forbidden', 'Choose an operation workspace.');
+        }
+        const result = await repository.listLearnerCredentialGrants(sql, scope, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.grant_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.grant_id,
+            learnerId: row.learner_id,
+            learnerName: row.learner_name,
+            granteeId: row.grantee_id,
+            granteeName: row.grantee_name,
+            classId: row.class_id,
+            classTitle: row.class_title,
+            permission: row.permission,
+            roleAssignmentId: row.role_assignment_id,
+            evidenceVersionId: row.evidence_version_id,
+            validFrom: instant(row.valid_from),
+            validTo: instant(row.valid_to),
+            revokedAt: instant(row.revoked_at),
+            state: row.state,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
     grantLearnerCredentialAccess(
       credential: string,
       path: { organizationId: string; operationId: string },
