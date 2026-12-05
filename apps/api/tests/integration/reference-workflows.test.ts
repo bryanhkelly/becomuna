@@ -1161,7 +1161,7 @@ void test(
         for (const subject of ['teacher-a', 'learner-b']) {
           await signIn(subject);
           const otherFeed = await client.GET('/api/v1/me/notifications', {
-            params: { query: { limit: 100 } },
+            params: { query: { limit: 99 } },
           });
           assert.equal(otherFeed.response.status, 200);
           assert.ok(
