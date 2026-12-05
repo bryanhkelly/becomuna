@@ -6,6 +6,7 @@ import {
   PageHeader,
   QueryState,
   WorkspacePanel,
+  WorkspaceNotice,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
@@ -289,6 +290,110 @@ function CampaignDetail({
                     ),
                   )
                 }
+                onSuccess={refresh}
+              />
+            </WorkspacePanel>
+          ) : null}
+          {record.data.state === 'draft' && message.data && !message.error ? (
+            <WorkspacePanel
+              title="Schedule campaign"
+              description="The server freezes the approved audience and message revision. Actual delivery is handled separately by the dispatch worker."
+            >
+              <OperationForm
+                fields={[
+                  {
+                    name: 'listId',
+                    label: 'Authorized mailing list reference',
+                    required: true,
+                  },
+                  {
+                    name: 'scheduledAt',
+                    label: 'Schedule (local date and time)',
+                    type: 'datetime-local',
+                    required: true,
+                  },
+                  {
+                    name: 'confirmed',
+                    label: 'Confirm the message, recipient list and schedule',
+                    type: 'checkbox',
+                  },
+                ]}
+                submitLabel="Schedule campaign"
+                onSubmit={async (values) => {
+                  if (!values['confirmed']) {
+                    throw new Error('Confirm campaign details first.');
+                  }
+                  const scheduledAt = new Date(
+                    formText(values['scheduledAt']),
+                  );
+                  if (
+                    !Number.isFinite(scheduledAt.getTime()) ||
+                    scheduledAt.getTime() <= Date.now()
+                  ) {
+                    throw new Error('Choose a future date and time.');
+                  }
+                  return unwrap(
+                    await client.POST(
+                      '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/schedule',
+                      {
+                        headers,
+                        params,
+                        body: {
+                          listId: formText(values['listId']).trim(),
+                          scheduledAt: scheduledAt.toISOString(),
+                        },
+                      },
+                    ),
+                  );
+                }}
+                onSuccess={refresh}
+                successLabel="Campaign scheduled. No delivery receipt has been established."
+              />
+              <WorkspaceNotice tone="info">
+                Mailing list and sender directories are not yet available
+                through the canonical API. Use only independently confirmed
+                organization-owned references.
+              </WorkspaceNotice>
+            </WorkspacePanel>
+          ) : null}
+          {record.data.state === 'scheduled' ? (
+            <WorkspacePanel
+              title="Prepare recipient delivery"
+              description="Prepare a single recipient already in the frozen audience. Consent and suppression are evaluated by the API."
+            >
+              <OperationForm
+                fields={[
+                  {
+                    name: 'recipientId',
+                    label: 'Campaign recipient reference',
+                    required: true,
+                  },
+                  {
+                    name: 'confirmed',
+                    label: 'Confirm preparation of this delivery',
+                    type: 'checkbox',
+                  },
+                ]}
+                submitLabel="Prepare delivery"
+                onSubmit={async (values) => {
+                  if (!values['confirmed']) {
+                    throw new Error('Confirm delivery preparation first.');
+                  }
+                  return unwrap(
+                    await client.POST(
+                      '/api/v1/organizations/{organizationId}/campaigns/{campaignId}/delivery-intents',
+                      {
+                        headers,
+                        params,
+                        body: {
+                          recipientId: formText(values['recipientId']).trim(),
+                          deliveryId: formText(values['idempotencyKey']),
+                        },
+                      },
+                    ),
+                  );
+                }}
+                successLabel="Delivery decision recorded, not provider acceptance."
                 onSuccess={refresh}
               />
             </WorkspacePanel>
