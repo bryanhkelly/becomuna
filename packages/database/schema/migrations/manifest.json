@@ -383,7 +383,7 @@
       "version": "0039-db01-field-trip-scope",
       "sql": "0039-db01-field-trip-scope.sql",
       "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
-      "schemaSha256": "60956b65100d1f2ad3edeefd5529f57590efbbb8cd258bacde951a41bfa42e04",
+      "schemaSha256": "7ef3134b2cc6a4260dd28db26fcd91b0e4efa4340c9c332533b4e65c92ef89c5",
       "artifact": "../forward/0039-db01-field-trip-scope.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0039-db01-field-trip-scope and recorded its artifact checksum",
