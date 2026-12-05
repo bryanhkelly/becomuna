@@ -543,7 +543,75 @@ void test(
         },
       );
       assert.equal(taskHistory.response.status, 200);
-      assert.ok((taskHistory.data?.items.length ?? 0) >= 6);
+      const persistedHistory: unknown = JSON.parse(
+        scalar(`SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'id', e.id, 'taskId', e.object_id, 'action', e.action,
+          'actorId', e.actor_id, 'details', e.details
+        ) ORDER BY e.id), '[]'::jsonb)
+        FROM audit_events e
+        WHERE e.object_type='work_task'
+          AND e.object_id IN ('${prerequisiteId}','${dependentId}')`),
+      );
+      const history = taskHistory.data?.items ?? [];
+      assert.equal(history.length, 6);
+      assert.equal(taskHistory.data?.nextCursor, null);
+      assert.deepEqual(
+        history.map(({ id, taskId, action, actorId, details }) => ({
+          id,
+          taskId,
+          action,
+          actorId,
+          details,
+        })),
+        persistedHistory,
+      );
+      assert.ok(history.every((item) => item.actorId === IDS.staff));
+      assert.deepEqual(
+        history.find((item) => item.action === 'launch_task.assignee_changed')
+          ?.details,
+        { previousAssigneeId: null, assigneeId: IDS.staff },
+      );
+      const completions = history.filter(
+        (item) => item.action === 'launch_task.completed',
+      );
+      assert.equal(completions.length, 2);
+      assert.ok(
+        completions.every((item) => item.details['state'] === 'completed'),
+      );
+
+      const historyPath =
+        '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/task-history';
+      const pagedHistory: typeof history = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 3; page += 1) {
+        const result = await client.GET(historyPath, {
+          params: {
+            path: { ...path, launchId },
+            query: { limit: 2, ...(cursor ? { cursor } : {}) },
+          },
+          headers: harborHeaders,
+        });
+        assert.equal(result.response.status, 200);
+        assert.equal(result.data?.items.length, 2);
+        pagedHistory.push(...(result.data?.items ?? []));
+        cursor = result.data?.nextCursor ?? undefined;
+        assert.equal(Boolean(cursor), page < 2);
+      }
+      assert.deepEqual(pagedHistory, history);
+
+      await signIn('teacher-a');
+      const unrelatedHistory = await client.GET(historyPath, {
+        params: { path: { ...path, launchId } },
+        headers: harborHeaders,
+      });
+      assert.ok([403, 404].includes(unrelatedHistory.response.status));
+      await signIn('outsider');
+      const foreignHistory = await client.GET(historyPath, {
+        params: { path: { ...path, launchId } },
+        headers: harborHeaders,
+      });
+      assert.ok([403, 404].includes(foreignHistory.response.status));
+      await signIn('staff-a');
 
       const overview = await client.GET(
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/overview',
