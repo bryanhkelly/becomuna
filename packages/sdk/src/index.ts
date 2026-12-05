@@ -471,7 +471,11 @@ export async function loadGuardianWorkspace(
 /** Released grades for a selected dependent and known Class. */
 export async function loadDependentGrades(
   options: BecomunaClientOptions,
-  input: Readonly<{ organizationId: string; learnerId: string; classId: string }>,
+  input: Readonly<{
+    organizationId: string;
+    learnerId: string;
+    classId: string;
+  }>,
 ) {
   const token = options.accessToken?.();
   if (!token) throw new Error('Dependent grades unavailable');
