@@ -44,6 +44,10 @@ const roleOptions = [
   'guardian',
   'partner_administrator',
   'organization_administrator',
+  'credential_author',
+  'credential_approver',
+  'credential_issuer',
+  'credential_revoker',
 ].map((value) => ({ value, label: value.replaceAll('_', ' ') }));
 
 const scopeOptions = [
