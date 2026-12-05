@@ -37473,6 +37473,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 cursor?: string;
+                sessionRunId?: string;
             };
             header?: {
                 "x-becomuna-organization"?: string;
@@ -37495,10 +37496,11 @@ export interface operations {
                             threadId: string;
                             subject: string;
                             /** @enum {string} */
-                            threadKind: "private" | "class_discussion" | "lesson_discussion" | "study_group";
+                            threadKind: "private" | "class_discussion" | "lesson_discussion" | "study_group" | "session_chat";
                             classId: string;
                             lessonId: string | null;
                             studyGroupId: string | null;
+                            sessionRunId: string | null;
                             /** @enum {string} */
                             state: "open" | "locked" | "closed";
                             /** Format: date-time */

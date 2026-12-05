@@ -83721,6 +83721,15 @@
               "type": "string",
               "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
             },
+            "in": "query",
+            "name": "sessionRunId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+            },
             "in": "header",
             "name": "x-becomuna-organization",
             "required": false
@@ -83774,6 +83783,7 @@
                           "classId",
                           "lessonId",
                           "studyGroupId",
+                          "sessionRunId",
                           "state",
                           "lastMessageAt",
                           "unreadCount",
@@ -83794,7 +83804,8 @@
                               "private",
                               "class_discussion",
                               "lesson_discussion",
-                              "study_group"
+                              "study_group",
+                              "session_chat"
                             ]
                           },
                           "classId": {
@@ -83809,6 +83820,13 @@
                             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
                           },
                           "studyGroupId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                          },
+                          "sessionRunId": {
                             "type": [
                               "string",
                               "null"
