@@ -18,13 +18,13 @@ Status: partial implementation; not accepted or production-ready.
 
 ## Coverage and acceptance
 
-| Scenario | Existing implementation inspected | Required acceptance still open |
-| --- | --- | --- |
-| Grades 6–12 | Applications, decisions, credit placements, registrar records | Guardian intake, forms/evidence review, offer acceptance, school entry and exit, downstream roster and SIS |
-| Summer | Deployment, Class, capacity, guardian registration | Seasonal dates, minor consent, multiple children, waitlist promotion, roster, withdrawal |
-| After-school | Same deployment and placement commands | Recurring participation, guardian consent, site eligibility, attendance and pickup integration |
-| Adult and older adult | Discovery and registration, noncredit/audit, capacity | Current consent, self-registration, cross-provider authority, paid/sponsored entitlement, completion |
-| All | Reservations, waitlist, transfer, repeat, cohorts | Persisted readback, denied access, concurrency, replay, correction, notifications and reporting |
+| Scenario              | Existing implementation inspected                             | Required acceptance still open                                                                             |
+| --------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Grades 6–12           | Applications, decisions, credit placements, registrar records | Guardian intake, forms/evidence review, offer acceptance, school entry and exit, downstream roster and SIS |
+| Summer                | Deployment, Class, capacity, guardian registration            | Seasonal dates, minor consent, multiple children, waitlist promotion, roster, withdrawal                   |
+| After-school          | Same deployment and placement commands                        | Recurring participation, guardian consent, site eligibility, attendance and pickup integration             |
+| Adult and older adult | Discovery and registration, noncredit/audit, capacity         | Current consent, self-registration, cross-provider authority, paid/sponsored entitlement, completion       |
+| All                   | Reservations, waitlist, transfer, repeat, cohorts             | Persisted readback, denied access, concurrency, replay, correction, notifications and reporting            |
 
 The existing integration test source includes credit and noncredit placements,
 guardian enrollment, and independent SQL assertions. Source inspection is not
@@ -58,3 +58,14 @@ No new database objects, routes, SDK operations or design-system components.
 - No migration allocated or applied; primary remains unchanged.
 - Integration owner must review current main and all applicable gates before
   merging. This checkpoint does not satisfy the restoration definition of done.
+
+## First CI result
+
+Run [47531024268](https://github.com/bryanhkelly/becomuna/actions/runs/47531024268)
+failed both gates. The enrollment page was unchanged by Prettier; this
+register and the shared study-group browser script required formatting.
+The browser build reached production sign-in checks, but the native
+synthetic authentication bootstrap failed because the required migration
+ledger row was missing. Authenticated enrollment acceptance did not run.
+Do not bypass the bootstrap or the migration ledger check. Coordinate the
+shared CI and migration remediation with the integration owner.
