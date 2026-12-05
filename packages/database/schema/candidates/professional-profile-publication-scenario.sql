@@ -67,28 +67,45 @@ BEGIN
   END IF;
 END $$;
 RESET ROLE;
+-- An unrelated website-story consent must not authorize professional publication.
 INSERT INTO public.consent_scopes(id,controller_id,scope_id,purpose,policy_version) VALUES
  ('f9100000-0000-4000-8000-000000000014','f9100000-0000-4000-8000-000000000001','f9100000-0000-4000-8000-000000000006','website_publication','v1');
 INSERT INTO public.consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,consent_scope_id)
-VALUES ('f9100000-0000-4000-8000-000000000015','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000003','website_publication','v1','granted',clock_timestamp(),'f9100000-0000-4000-8000-000000000014');
-
--- A generic site consent without an explicit version release is not sufficient.
+VALUES ('f9100000-0000-4000-8000-000000000018','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000003','website_publication','v1','granted',clock_timestamp(),'f9100000-0000-4000-8000-000000000014');
 DO $$
 BEGIN
-  IF becomuna_auth.professional_profile_website_projection(
+  IF becomuna_auth.professional_profile_consent_projection(
      'f9100000-0000-4000-8000-000000000008',
-     '{"profileVersionId":"f9100000-0000-4000-8000-000000000012","consentId":"f9100000-0000-4000-8000-000000000015","role":"faculty"}'
-  ) IS NOT NULL THEN RAISE EXCEPTION 'unreleased profile was visible'; END IF;
+     '{"profileVersionId":"f9100000-0000-4000-8000-000000000012","consentId":"f9100000-0000-4000-8000-000000000018","role":"faculty"}'
+  ) IS NOT NULL THEN RAISE EXCEPTION 'unrelated site consent authorized professional publication'; END IF;
 END $$;
 SET LOCAL ROLE becomuna_app;
-SELECT becomuna_auth.release_my_professional_profile(
-  'f9100000-0000-4000-8000-000000000022',repeat('a',64),
-  'f9100000-0000-4000-8000-000000000008','f9100000-0000-4000-8000-000000000012',
-  'f9100000-0000-4000-8000-000000000015');
-SELECT becomuna_auth.release_my_professional_profile(
-  'f9100000-0000-4000-8000-000000000022',repeat('a',64),
-  'f9100000-0000-4000-8000-000000000008','f9100000-0000-4000-8000-000000000012',
-  'f9100000-0000-4000-8000-000000000015');
+DO $$
+DECLARE session_id uuid := 'f9100000-0000-4000-8000-000000000022';
+        website uuid := 'f9100000-0000-4000-8000-000000000008';
+        version_id uuid := 'f9100000-0000-4000-8000-000000000012';
+        consent_id uuid := 'f9100000-0000-4000-8000-000000000015';
+BEGIN
+  BEGIN
+    PERFORM becomuna_auth.grant_my_professional_profile_publication(
+      session_id,repeat('a',64),website,version_id,consent_id,NULL,false);
+    RAISE EXCEPTION 'publication without explicit acceptance succeeded';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  IF becomuna_auth.grant_my_professional_profile_publication(
+      session_id,repeat('a',64),website,version_id,consent_id,NULL,true) IS DISTINCT FROM consent_id
+     OR becomuna_auth.grant_my_professional_profile_publication(
+      session_id,repeat('a',64),website,version_id,consent_id,NULL,true) IS DISTINCT FROM consent_id THEN
+    RAISE EXCEPTION 'publication grant or replay failed';
+  END IF;
+  BEGIN
+    PERFORM becomuna_auth.grant_my_professional_profile_publication(
+      session_id,repeat('a',64),website,version_id,
+      'f9100000-0000-4000-8000-000000000019',NULL,true);
+    RAISE EXCEPTION 'stale consent replacement succeeded';
+  EXCEPTION WHEN serialization_failure THEN NULL;
+  END;
+END $$;
 SELECT * FROM becomuna_auth.save_my_professional_profile(
   'f9100000-0000-4000-8000-000000000022',repeat('a',64),
   'f9100000-0000-4000-8000-000000000013','f9100000-0000-4000-8000-000000000012',
@@ -127,16 +144,21 @@ BEGIN
   IF has_table_privilege('becomuna_app','public.professional_profile_versions','SELECT')
      OR has_table_privilege('becomuna_app','public.professional_profile_versions','INSERT')
      OR has_table_privilege('becomuna_app','public.professional_profile_publication_releases','SELECT')
+     OR has_function_privilege('becomuna_app','becomuna_auth.release_my_professional_profile(uuid,text,uuid,uuid,uuid)','EXECUTE')
      OR has_function_privilege('becomuna_app','becomuna_auth.professional_profile_website_projection(uuid,jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'private profile storage or resolver accessible directly';
   END IF;
 END $$;
 
--- Canonical withdrawal replaces the consent head; do not delete history.
-UPDATE public.consents SET is_current = false
-WHERE id = 'f9100000-0000-4000-8000-000000000015';
-INSERT INTO public.consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,consent_scope_id,supersedes_id)
-VALUES ('f9100000-0000-4000-8000-000000000016','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000003','website_publication','v1','revoked',clock_timestamp(),'f9100000-0000-4000-8000-000000000014','f9100000-0000-4000-8000-000000000015');
+-- Withdrawal must be an authenticated command, not a direct update.
+SET LOCAL ROLE becomuna_app;
+SELECT becomuna_auth.revoke_my_professional_profile_publication(
+  'f9100000-0000-4000-8000-000000000022',repeat('a',64),
+  'f9100000-0000-4000-8000-000000000015','f9100000-0000-4000-8000-000000000016');
+SELECT becomuna_auth.revoke_my_professional_profile_publication(
+  'f9100000-0000-4000-8000-000000000022',repeat('a',64),
+  'f9100000-0000-4000-8000-000000000015','f9100000-0000-4000-8000-000000000016');
+RESET ROLE;
 DO $$
 BEGIN
   IF becomuna_auth.ws06_disclosable_website_content(

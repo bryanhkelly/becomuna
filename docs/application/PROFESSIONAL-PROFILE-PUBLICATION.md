@@ -23,7 +23,16 @@ its disposable test database. No deployment or acceptance is asserted.
   immutable profile versions and exact site-scoped publication consent. A separate
   immutable release binds a specific canonical consent decision to exactly one
   profile version and website. The subject must authorize the release in self
-  context. Website managers can list only current, released versions.
+  context using an explicit professional-profile publication grant. The grant
+  and immutable release are atomic; a dedicated consent purpose avoids
+  overwriting or repurposing other website, enrollment or story permissions.
+  Withdrawal appends a new canonical consent decision and invalidates the
+  previous release. Same-key replay returns the original receipt, not new
+  permission. A replacement uses the expected current decision and explicitly
+  supersedes that site's earlier release. Website managers can list only
+  current, released versions. The first slice supports one current release
+  per person and site, rather than independent releases to multiple websites
+  at a single site.
   `featuredPeople` is a derived, allowlisted public projection only. The
   existing website draft/approval/publication lifecycle stays authoritative.
 - Existing website story disclosure is preserved. Public and preview reads
@@ -32,6 +41,13 @@ its disposable test database. No deployment or acceptance is asserted.
   and media releases must both be checked before signing or rendering a
   professional portrait, including after rights withdrawal. Do not use a
   general website image list to bypass this check.
+
+The v1 consent screen must disclose that the selected immutable name, title,
+biography and expertise may be displayed on the named public website until
+withdrawn; published copies already viewed by others cannot be recalled.
+The server must present the exact profile version and destination before
+requesting acceptance. No prechecked grant and no implicit consent from
+employment or program enrollment.
 
 ## Integration gate
 
