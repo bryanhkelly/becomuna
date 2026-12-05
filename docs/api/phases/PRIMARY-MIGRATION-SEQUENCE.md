@@ -39,6 +39,7 @@ merge, primary recorded 22/22 matching manifest entries and isolated branch
 Migrations 0023 and 0024 are merged and isolated-verified but not applied to
 primary; apply in order only on explicit owner instruction. The next unused
 migration ID is 0025. The canonical manifest remains authoritative.
+
 ## December 4, 2026 operational baseline alignment
 
 Owner-authorized integration and migration pass completed on December 4, 2026,
@@ -73,4 +74,3 @@ complete its own canonical model, numbered migration and acceptance before
 reporting deployment. At the recorded baseline, the next unused migration
 slot is `0036`; allocation must be coordinated with the reporting integration
 owner.
-
