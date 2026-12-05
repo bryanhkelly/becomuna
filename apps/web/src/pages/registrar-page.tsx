@@ -206,7 +206,7 @@ export function RegistrarPage() {
               />
             }
           />
-        {placements.data && !placements.data.complete ? (
+          {placements.data && !placements.data.complete ? (
             <WorkspaceNotice tone="attention">
               More placements exist beyond the bounded collection. The displayed
               records are not the entire history.
