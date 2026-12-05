@@ -70,8 +70,43 @@ function RegistrationJourney({ classId }: { classId: string }) {
   const [pending, setPending] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
-  const [confirmed, setConfirmed] = useState(false);
-  const [waitlisted, setWaitlisted] = useState(false);
+  const [confirmedPeople, setConfirmedPeople] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [waitlistedPeople, setWaitlistedPeople] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const ownEnrollment = useSdkQuery(
+    `${scopeKey}:registration:own-enrollment:${classId}`,
+    async (signal) => {
+      const response = await client.GET(
+        '/api/v1/classes/{classId}/learning-progress',
+        {
+          headers,
+          signal,
+          params: { path: { classId } },
+        },
+      );
+      if (response.response.status === 404) return null;
+      return unwrap(response);
+    },
+  );
+  const confirmed = Boolean(
+    personId &&
+    (confirmedPeople.has(personId) ||
+      (!selectedPerson && ownEnrollment.data?.classEnrollmentId)),
+  );
+  const waitlisted = Boolean(personId && waitlistedPeople.has(personId));
+
+  function markConfirmed(id: string) {
+    setConfirmedPeople((current) => new Set([...current, id]));
+    setWaitlistedPeople((current) => {
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+    void ownEnrollment.refetch();
+  }
   const inFlight = useRef(false);
   const replayKeys = useRef(new Map<string, string>());
 
@@ -105,8 +140,6 @@ function RegistrationJourney({ classId }: { classId: string }) {
   }
 
   function resetSelection() {
-    setConfirmed(false);
-    setWaitlisted(false);
     setMessage(undefined);
     setError(undefined);
   }
@@ -126,7 +159,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
           },
         }),
       );
-      setConfirmed(result.state === 'active');
+      if (result.state === 'active') markConfirmed(personId);
       setMessage(`Enrollment status: ${result.state}.`);
       await registration.refetch();
     } catch (cause) {
@@ -155,7 +188,9 @@ function RegistrationJourney({ classId }: { classId: string }) {
           },
         }),
       );
-      setReservationId(result.reservationId);
+      setReservationId(
+        result.state === 'held' ? result.reservationId : undefined,
+      );
       setMessage(`Seat reservation is ${result.state}.`);
       await registration.refetch();
     } catch (cause) {
@@ -182,7 +217,9 @@ function RegistrationJourney({ classId }: { classId: string }) {
           },
         }),
       );
-      setWaitlisted(true);
+      if (result.state === 'waiting' || result.state === 'offered') {
+        setWaitlistedPeople((current) => new Set([...current, personId]));
+      }
       setMessage(`Waitlist status: ${result.state}.`);
       await registration.refetch();
     } catch (cause) {
@@ -242,8 +279,8 @@ function RegistrationJourney({ classId }: { classId: string }) {
         }),
       );
       setReservationId(undefined);
-      setConfirmed(true);
-      setMessage(`Registration confirmed (${result.creditMode}).`);
+      if (result.reservationState === 'claimed') markConfirmed(personId);
+      setMessage(`Reservation ${result.reservationState} (${result.creditMode}).`);
       await registration.refetch();
     } catch (cause) {
       setError(
@@ -261,6 +298,8 @@ function RegistrationJourney({ classId }: { classId: string }) {
     authorizedSelection &&
     !registration.loading &&
     !registration.error &&
+    (Boolean(selectedPerson) ||
+      (!ownEnrollment.loading && !ownEnrollment.error)) &&
     !pending &&
     !confirmed &&
     !waitlisted &&
@@ -450,6 +489,30 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 </>
               ) : null}
             </div>
+            {!selectedPerson && ownEnrollment.error ? (
+              <WorkspaceNotice tone="attention">
+                Existing enrollment could not be checked. Retry before
+                submitting another request.
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => void ownEnrollment.refetch()}
+                >
+                  Retry enrollment check
+                </Button>
+              </WorkspaceNotice>
+            ) : null}
+            {confirmed ? (
+              <WorkspaceNotice tone="success">
+                Active enrollment confirmed for this learner.
+              </WorkspaceNotice>
+            ) : null}
+            {waitlisted && !confirmed ? (
+              <WorkspaceNotice tone="info">
+                A waitlist request was recorded during this visit. Promotion
+                is determined by the server.
+              </WorkspaceNotice>
+            ) : null}
             {confirmed ? (
               <Button asChild variant="secondary">
                 <Link to={selectedPerson ? '/family' : '/learning'}>
