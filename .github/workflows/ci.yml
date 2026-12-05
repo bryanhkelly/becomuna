@@ -56,6 +56,22 @@ jobs:
           npm run brentwood:test
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      # Temporary generation workspace only: never merge this workflow change.
+      - name: Generate attendance contracts and SDK with canonical generators
+        run: |
+          npm run build:api
+          npm run contracts:generate
+          npm run sdk:generate
+          git hash-object packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
+          git --no-pager diff --unified=3 -- packages/contracts/openapi/openapi.json packages/sdk/src/generated/schema.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: attendance-generated-contracts
+          path: |
+            packages/contracts/openapi/openapi.json
+            packages/sdk/src/generated/schema.ts
+          if-no-files-found: error
+          retention-days: 7
       - name: Verify clean standalone web deployment build
         run: |
           rm -rf packages/sdk/dist apps/web/dist
