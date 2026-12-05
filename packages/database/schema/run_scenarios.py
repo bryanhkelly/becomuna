@@ -63,6 +63,10 @@ def main() -> None:
     psql_file(ROOT / "schema" / "candidates" / "professional-profile-publication.sql", database)
     psql_file(ROOT / "schema" / "candidates" / "professional-profile-publication-scenario.sql", database)
     print("professional profile publication candidate scenarios passed")
+    # Study Groups candidate installs its commands and fixtures within one
+    # rollback-only transaction; it never advances a production migration.
+    psql_file(ROOT / "schema" / "candidates" / "study-group-class-lifecycle-scenario.sql", database)
+    print("study group class lifecycle candidate scenarios passed")
     print(
         "scenarios passed database="
         + database
