@@ -275,8 +275,24 @@ export async function loadPersonalCalendar(
       endsAt: string | null;
     },
   ) {
-    if (!row.title || !row.startsAt || !row.endsAt) return;
-    events.set(source + ':' + row.id, {
+    if (!row.title && !row.startsAt && !row.endsAt) return;
+    if (
+      !row.title ||
+      !row.startsAt ||
+      !row.endsAt ||
+      !Number.isFinite(Date.parse(row.startsAt)) ||
+      !Number.isFinite(Date.parse(row.endsAt)) ||
+      Date.parse(row.endsAt) <= Date.parse(row.startsAt)
+    ) {
+      complete = false;
+      return;
+    }
+    const key =
+      source === 'learning' || source === 'teaching' || source === 'facilitation'
+        ? 'class:' + row.id
+        : source + ':' + row.id;
+    if (events.has(key)) return;
+    events.set(key, {
       id: row.id,
       title: row.title,
       state: row.state,
@@ -347,12 +363,7 @@ export async function loadPersonalCalendar(
         });
         complete = complete && schedule.complete;
         for (const row of schedule.items) {
-          if (
-            !events.has('learning:' + row.id) &&
-            !events.has('teaching:' + row.id)
-          ) {
-            add(source, row);
-          }
+          add(source, row);
         }
       }
       classIds.clear();
@@ -363,7 +374,7 @@ export async function loadPersonalCalendar(
   }
   return {
     items: [...events.values()].sort((a, b) =>
-      a.startsAt.localeCompare(b.startsAt),
+      Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id),
     ),
     complete,
   };
