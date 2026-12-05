@@ -31,18 +31,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.class_discussion_actor(uuid,text,uuid) FROM PUBLIC,becomuna_app;
 
-CREATE FUNCTION becomuna_auth.class_discussion_lesson(p_class uuid,p_lesson uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
- SELECT p_lesson IS NULL OR EXISTS(
- SELECT 1 FROM class_curriculum_adoptions cca
- JOIN course_adoptions ca ON ca.id=cca.adoption_id
- JOIN course_units u ON u.course_version_id=ca.course_version_id
- JOIN lessons l ON l.unit_id=u.id
- WHERE cca.class_id=p_class AND l.id=p_lesson AND cca.valid_from<=now()
- AND (cca.valid_to IS NULL OR cca.valid_to>now()))
-$$;
-REVOKE ALL ON FUNCTION becomuna_auth.class_discussion_lesson(uuid,uuid) FROM PUBLIC,becomuna_app;
-
 CREATE FUNCTION becomuna_auth.class_discussion_context(
  p_session uuid,p_digest text,p_class uuid,p_thread uuid
 ) RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
