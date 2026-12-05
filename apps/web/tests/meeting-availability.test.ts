@@ -16,12 +16,18 @@ void test('the join action respects the canonical session window', () => {
     meetingAvailability(scheduled, Date.parse(startsAt) - 1).status,
     'upcoming',
   );
-  assert.equal(meetingAvailability(scheduled, Date.parse(startsAt)).canJoin, true);
+  assert.equal(
+    meetingAvailability(scheduled, Date.parse(startsAt)).canJoin,
+    true,
+  );
   assert.equal(
     meetingAvailability(scheduled, Date.parse(endsAt) - 1).canJoin,
     true,
   );
-  assert.equal(meetingAvailability(scheduled, Date.parse(endsAt)).status, 'ended');
+  assert.equal(
+    meetingAvailability(scheduled, Date.parse(endsAt)).status,
+    'ended',
+  );
 });
 
 void test('unavailable delivery modes, cancelled and malformed sessions fail closed', () => {
