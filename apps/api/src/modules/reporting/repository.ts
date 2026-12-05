@@ -82,3 +82,36 @@ export function reviewStatus(sql: Sql, actor: ReportingActor, id: string) {
     [...actorArgs(actor), id],
   );
 }
+
+export interface MetricCatalogRow {
+  metric_version_id: string;
+  metric_code: string;
+  revision: number;
+  domain: string;
+  unit: string;
+  grain: string;
+  aggregation: string;
+  population: string;
+  time_basis: string;
+  history_kind: string;
+}
+
+export function metricCatalog(sql: Sql, actor: ReportingActor) {
+  return sql.query<MetricCatalogRow>(
+    'SELECT * FROM becomuna_auth.reporting_metric_catalog($1,$2,$3)',
+    actorArgs(actor),
+  );
+}
+
+export function grantOptions(
+  sql: Sql,
+  actor: ReportingActor,
+  metricVersionId: string,
+  after: string | null,
+  limit: number,
+) {
+  return sql.query<{ grant_id: string; scope_id: string }>(
+    'SELECT * FROM becomuna_auth.reporting_grant_options($1,$2,$3,$4,$5,$6)',
+    [...actorArgs(actor), metricVersionId, after, limit],
+  );
+}
