@@ -14,6 +14,7 @@ import {
 } from '@becomuna/brentwood';
 import {
   lazy,
+  Suspense,
   useEffect,
   useMemo,
   useState,
@@ -31,114 +32,314 @@ import {
 } from 'react-router-dom';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useAuthentication, useSession } from './lib/session.js';
-import { AttendancePage } from './pages/attendance-page.js';
-import { AssessmentScoringPage } from './pages/assessment-scoring-page.js';
 import { AuthCallbackPage } from './pages/auth-callback-page.js';
 import {
   CalendarPage,
   CalendarEventPage,
   calendarSources,
 } from './pages/calendar-page.js';
-import { CatalogPage } from './pages/catalog.js';
-import { ClassDetailPage } from './pages/class-detail.js';
-import { ClassWorkspacePage } from './pages/class-workspace-page.js';
-import { ClassesPage } from './pages/classes.js';
-import { CompletionPage } from './pages/completion.js';
-import { ConferencesPage } from './pages/conferences-page.js';
-import { CurriculumPage } from './pages/curriculum.js';
 import { DashboardPage } from './pages/dashboard-page.js';
 
-import { DeploymentDetailPage } from './pages/deployment-detail.js';
-import { DeploymentsPage } from './pages/deployments.js';
-import { DiscoveryPage } from './pages/discovery-page.js';
-import { DiscoveryDetailPage } from './pages/discovery-detail-page.js';
-import { EnrollmentsPage } from './pages/enrollments.js';
-import { FacilitatorSessionPage } from './pages/facilitator-session-page.js';
-import { FamilyPage } from './pages/family-page.js';
-import { InstitutionalPeoplePage } from './pages/institutional-people-page.js';
-import { InstitutionalRelationshipsPage } from './pages/institutional-relationships-page.js';
-import { InstitutionalSettingsPage } from './pages/institutional-settings-page.js';
-import { InstitutionalTagsPage } from './pages/institutional-tags-page.js';
-import { MyLearningPage } from './pages/my-learning-page.js';
-import { ClassroomConnectPage } from './pages/classroom-connect-page.js';
 import { ClassroomDisplayPage } from './pages/classroom-display-page.js';
 import { classroomJoinPath } from './lib/classroom-code.js';
-import { LearnerRecordsPage } from './pages/learner-records-page.js';
-import { SurveyInvitationPage } from './pages/survey-invitation-page.js';
-import {
-  LearnerWorkPage,
-  FamilyClassGradesPage,
-} from './pages/learner-work-page.js';
-
-import { NotificationsPage } from './pages/notifications-page.js';
-import { SurveyAdministrationPage } from './pages/survey-administration-page.js';
 
 import { NotFoundPage } from './pages/not-found-page.js';
 
-import { OrganizationPage } from './pages/organization-page.js';
-import { OrganizationsPage } from './pages/organizations-page.js';
-import { OverviewPage } from './pages/overview.js';
 import { GoLinkPage } from './pages/go-link-page.js';
-import { PlatformAccountsPage } from './pages/platform-accounts-page.js';
 import { PublicWebsitePage } from './pages/public-website-page.js';
-import { RegistrationPage } from './pages/registration-page.js';
-import { RegistrarPage } from './pages/registrar-page.js';
-import { StaffClassWorkspacePage } from './pages/staff-class-workspace-page.js';
-import { StudentServicesPage } from './pages/student-services-page.js';
-import { SafeguardingWorkspacePage } from './pages/safeguarding-workspace-page.js';
-import {
-  PersonalStudentCarePage,
-  StaffStudentCarePage,
-} from './pages/student-care-page.js';
-import { TeachingDashboardPage } from './pages/teaching-dashboard-page.js';
 
-import { PersonalActivityPage } from './pages/personal-activity-page.js';
-import { PersonalEventsPage } from './pages/personal-events-page.js';
-import { PersonalCalendarPage } from './pages/personal-calendar-page.js';
-import { ProfessionalProfilePage } from './pages/professional-profile-page.js';
 import { isPersonalContext } from './lib/personal-context.js';
 
 const IntelligencePage = lazy(() =>
-  import('./pages/intelligence-page.js').then((module) => ({ default: module.IntelligencePage })),
+  import('./pages/intelligence-page.js').then((module) => ({
+    default: module.IntelligencePage,
+  })),
 );
 const ReportCenterPage = lazy(() =>
-  import('./pages/intelligence-page.js').then((module) => ({ default: module.ReportCenterPage })),
+  import('./pages/intelligence-page.js').then((module) => ({
+    default: module.ReportCenterPage,
+  })),
 );
 const StandardReportPage = lazy(() =>
-  import('./pages/intelligence-page.js').then((module) => ({ default: module.StandardReportPage })),
+  import('./pages/intelligence-page.js').then((module) => ({
+    default: module.StandardReportPage,
+  })),
 );
 const LaunchEntryPage = lazy(() =>
-  import('./pages/launch-page.js').then((module) => ({ default: module.LaunchEntryPage })),
+  import('./pages/launch-page.js').then((module) => ({
+    default: module.LaunchEntryPage,
+  })),
 );
 const LaunchWorkspacePage = lazy(() =>
-  import('./pages/launch-page.js').then((module) => ({ default: module.LaunchWorkspacePage })),
+  import('./pages/launch-page.js').then((module) => ({
+    default: module.LaunchWorkspacePage,
+  })),
 );
 const CampaignsPage = lazy(() =>
-  import('./pages/campaigns-page.js').then((module) => ({ default: module.CampaignsPage })),
+  import('./pages/campaigns-page.js').then((module) => ({
+    default: module.CampaignsPage,
+  })),
 );
 const CampaignDetailPage = lazy(() =>
-  import('./pages/campaigns-page.js').then((module) => ({ default: module.CampaignDetailPage })),
+  import('./pages/campaigns-page.js').then((module) => ({
+    default: module.CampaignDetailPage,
+  })),
 );
 const WebsiteBrandPage = lazy(() =>
-  import('./pages/website-brand-page.js').then((module) => ({ default: module.WebsiteBrandPage })),
+  import('./pages/website-brand-page.js').then((module) => ({
+    default: module.WebsiteBrandPage,
+  })),
 );
 const WebsiteTemplatesPage = lazy(() =>
-  import('./pages/website-templates-page.js').then((module) => ({ default: module.WebsiteTemplatesPage })),
+  import('./pages/website-templates-page.js').then((module) => ({
+    default: module.WebsiteTemplatesPage,
+  })),
 );
 const ProfessionalServicesPage = lazy(() =>
-  import('./pages/professional-services-page.js').then((module) => ({ default: module.ProfessionalServicesPage })),
+  import('./pages/professional-services-page.js').then((module) => ({
+    default: module.ProfessionalServicesPage,
+  })),
 );
 const FundingWorkspacePage = lazy(() =>
-  import('./pages/funding-workspace-page.js').then((module) => ({ default: module.FundingWorkspacePage })),
+  import('./pages/funding-workspace-page.js').then((module) => ({
+    default: module.FundingWorkspacePage,
+  })),
 );
 const InstitutionalPurchasingPage = lazy(() =>
-  import('./pages/institutional-purchasing-page.js').then((module) => ({ default: module.InstitutionalPurchasingPage })),
+  import('./pages/institutional-purchasing-page.js').then((module) => ({
+    default: module.InstitutionalPurchasingPage,
+  })),
 );
 const OrganizationBillingPage = lazy(() =>
-  import('./pages/organization-billing-page.js').then((module) => ({ default: module.OrganizationBillingPage })),
+  import('./pages/organization-billing-page.js').then((module) => ({
+    default: module.OrganizationBillingPage,
+  })),
 );
 const OrganizationInvoicePage = lazy(() =>
-  import('./pages/organization-billing-page.js').then((module) => ({ default: module.OrganizationInvoicePage })),
+  import('./pages/organization-billing-page.js').then((module) => ({
+    default: module.OrganizationInvoicePage,
+  })),
+);
+
+const AttendancePage = lazy(() =>
+  import('./pages/attendance-page.js').then((module) => ({
+    default: module.AttendancePage,
+  })),
+);
+const AssessmentScoringPage = lazy(() =>
+  import('./pages/assessment-scoring-page.js').then((module) => ({
+    default: module.AssessmentScoringPage,
+  })),
+);
+const CatalogPage = lazy(() =>
+  import('./pages/catalog.js').then((module) => ({
+    default: module.CatalogPage,
+  })),
+);
+const ClassDetailPage = lazy(() =>
+  import('./pages/class-detail.js').then((module) => ({
+    default: module.ClassDetailPage,
+  })),
+);
+const ClassWorkspacePage = lazy(() =>
+  import('./pages/class-workspace-page.js').then((module) => ({
+    default: module.ClassWorkspacePage,
+  })),
+);
+const ClassesPage = lazy(() =>
+  import('./pages/classes.js').then((module) => ({
+    default: module.ClassesPage,
+  })),
+);
+const CompletionPage = lazy(() =>
+  import('./pages/completion.js').then((module) => ({
+    default: module.CompletionPage,
+  })),
+);
+const ConferencesPage = lazy(() =>
+  import('./pages/conferences-page.js').then((module) => ({
+    default: module.ConferencesPage,
+  })),
+);
+const CurriculumPage = lazy(() =>
+  import('./pages/curriculum.js').then((module) => ({
+    default: module.CurriculumPage,
+  })),
+);
+const DeploymentDetailPage = lazy(() =>
+  import('./pages/deployment-detail.js').then((module) => ({
+    default: module.DeploymentDetailPage,
+  })),
+);
+const DeploymentsPage = lazy(() =>
+  import('./pages/deployments.js').then((module) => ({
+    default: module.DeploymentsPage,
+  })),
+);
+const DiscoveryPage = lazy(() =>
+  import('./pages/discovery-page.js').then((module) => ({
+    default: module.DiscoveryPage,
+  })),
+);
+const DiscoveryDetailPage = lazy(() =>
+  import('./pages/discovery-detail-page.js').then((module) => ({
+    default: module.DiscoveryDetailPage,
+  })),
+);
+const EnrollmentsPage = lazy(() =>
+  import('./pages/enrollments.js').then((module) => ({
+    default: module.EnrollmentsPage,
+  })),
+);
+const FacilitatorSessionPage = lazy(() =>
+  import('./pages/facilitator-session-page.js').then((module) => ({
+    default: module.FacilitatorSessionPage,
+  })),
+);
+const FamilyPage = lazy(() =>
+  import('./pages/family-page.js').then((module) => ({
+    default: module.FamilyPage,
+  })),
+);
+const InstitutionalPeoplePage = lazy(() =>
+  import('./pages/institutional-people-page.js').then((module) => ({
+    default: module.InstitutionalPeoplePage,
+  })),
+);
+const InstitutionalRelationshipsPage = lazy(() =>
+  import('./pages/institutional-relationships-page.js').then((module) => ({
+    default: module.InstitutionalRelationshipsPage,
+  })),
+);
+const InstitutionalSettingsPage = lazy(() =>
+  import('./pages/institutional-settings-page.js').then((module) => ({
+    default: module.InstitutionalSettingsPage,
+  })),
+);
+const InstitutionalTagsPage = lazy(() =>
+  import('./pages/institutional-tags-page.js').then((module) => ({
+    default: module.InstitutionalTagsPage,
+  })),
+);
+const MyLearningPage = lazy(() =>
+  import('./pages/my-learning-page.js').then((module) => ({
+    default: module.MyLearningPage,
+  })),
+);
+const ClassroomConnectPage = lazy(() =>
+  import('./pages/classroom-connect-page.js').then((module) => ({
+    default: module.ClassroomConnectPage,
+  })),
+);
+const LearnerRecordsPage = lazy(() =>
+  import('./pages/learner-records-page.js').then((module) => ({
+    default: module.LearnerRecordsPage,
+  })),
+);
+const SurveyInvitationPage = lazy(() =>
+  import('./pages/survey-invitation-page.js').then((module) => ({
+    default: module.SurveyInvitationPage,
+  })),
+);
+const LearnerWorkPage = lazy(() =>
+  import('./pages/learner-work-page.js').then((module) => ({
+    default: module.LearnerWorkPage,
+  })),
+);
+const FamilyClassGradesPage = lazy(() =>
+  import('./pages/learner-work-page.js').then((module) => ({
+    default: module.FamilyClassGradesPage,
+  })),
+);
+const NotificationsPage = lazy(() =>
+  import('./pages/notifications-page.js').then((module) => ({
+    default: module.NotificationsPage,
+  })),
+);
+const SurveyAdministrationPage = lazy(() =>
+  import('./pages/survey-administration-page.js').then((module) => ({
+    default: module.SurveyAdministrationPage,
+  })),
+);
+const OrganizationPage = lazy(() =>
+  import('./pages/organization-page.js').then((module) => ({
+    default: module.OrganizationPage,
+  })),
+);
+const OrganizationsPage = lazy(() =>
+  import('./pages/organizations-page.js').then((module) => ({
+    default: module.OrganizationsPage,
+  })),
+);
+const OverviewPage = lazy(() =>
+  import('./pages/overview.js').then((module) => ({
+    default: module.OverviewPage,
+  })),
+);
+const PlatformAccountsPage = lazy(() =>
+  import('./pages/platform-accounts-page.js').then((module) => ({
+    default: module.PlatformAccountsPage,
+  })),
+);
+const RegistrationPage = lazy(() =>
+  import('./pages/registration-page.js').then((module) => ({
+    default: module.RegistrationPage,
+  })),
+);
+const RegistrarPage = lazy(() =>
+  import('./pages/registrar-page.js').then((module) => ({
+    default: module.RegistrarPage,
+  })),
+);
+const StaffClassWorkspacePage = lazy(() =>
+  import('./pages/staff-class-workspace-page.js').then((module) => ({
+    default: module.StaffClassWorkspacePage,
+  })),
+);
+const StudentServicesPage = lazy(() =>
+  import('./pages/student-services-page.js').then((module) => ({
+    default: module.StudentServicesPage,
+  })),
+);
+const SafeguardingWorkspacePage = lazy(() =>
+  import('./pages/safeguarding-workspace-page.js').then((module) => ({
+    default: module.SafeguardingWorkspacePage,
+  })),
+);
+const PersonalStudentCarePage = lazy(() =>
+  import('./pages/student-care-page.js').then((module) => ({
+    default: module.PersonalStudentCarePage,
+  })),
+);
+const StaffStudentCarePage = lazy(() =>
+  import('./pages/student-care-page.js').then((module) => ({
+    default: module.StaffStudentCarePage,
+  })),
+);
+const TeachingDashboardPage = lazy(() =>
+  import('./pages/teaching-dashboard-page.js').then((module) => ({
+    default: module.TeachingDashboardPage,
+  })),
+);
+const PersonalActivityPage = lazy(() =>
+  import('./pages/personal-activity-page.js').then((module) => ({
+    default: module.PersonalActivityPage,
+  })),
+);
+const PersonalEventsPage = lazy(() =>
+  import('./pages/personal-events-page.js').then((module) => ({
+    default: module.PersonalEventsPage,
+  })),
+);
+const PersonalCalendarPage = lazy(() =>
+  import('./pages/personal-calendar-page.js').then((module) => ({
+    default: module.PersonalCalendarPage,
+  })),
+);
+const ProfessionalProfilePage = lazy(() =>
+  import('./pages/professional-profile-page.js').then((module) => ({
+    default: module.ProfessionalProfilePage,
+  })),
 );
 
 function modifiedClick(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -1005,320 +1206,328 @@ export function App() {
 
   return (
     <AuthenticatedShell key={scopeKey}>
-      <RouteFocus />
-      <Routes>
-        <Route path="/" element={<DashboardRoute />} />
-        <Route path="/intelligence" element={<IntelligencePage />} />
-        <Route path="/intelligence/:domain" element={<IntelligencePage />} />
-        <Route path="/reports" element={<ReportCenterPage />} />
-        <Route path="/reports/:reportKey" element={<StandardReportPage />} />
-        <Route
-          path="/me/professional-profile"
-          element={<ProfessionalProfilePage />}
-        />
-        <Route path="/me/activity" element={<PersonalActivityPage />} />
-        <Route path="/me/events" element={<PersonalEventsPage />} />
-        <Route path="/me/calendar" element={<PersonalCalendarPage />} />
-        <Route
-          path="/learning"
-          element={
-            <RoleWorkspaceRoute kind="learner">
-              <MyLearningPage />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/learning/classroom-connect"
-          element={
-            <RoleWorkspaceRoute kind="learner">
-              <ClassroomConnectPage />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/learning/assignments"
-          element={
-            <RoleWorkspaceRoute kind="learner">
-              <LearnerWorkPage view="assignments" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/learning/grades"
-          element={
-            <RoleWorkspaceRoute kind="learner">
-              <LearnerWorkPage view="grades" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/learning/attendance"
-          element={
-            <RoleWorkspaceRoute kind="learner">
-              <LearnerRecordsPage view="attendance" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/learning/records"
-          element={
-            <RoleWorkspaceRoute kind="learner">
-              <LearnerRecordsPage view="transcripts" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/family/attendance"
-          element={
-            <RoleWorkspaceRoute kind="family">
-              <LearnerRecordsPage family view="attendance" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/family/records"
-          element={
-            <RoleWorkspaceRoute kind="family">
-              <LearnerRecordsPage family view="transcripts" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/guardian/attendance"
-          element={<Navigate to="/family/attendance" replace />}
-        />
-        <Route
-          path="/learning/classes/:classId"
-          element={
-            <RoleWorkspaceRoute kind="learner">
-              <ClassWorkspacePage />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/family/classes/:classId/grades"
-          element={
-            <RoleWorkspaceRoute kind="family">
-              <FamilyClassGradesPage />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/teaching"
-          element={
-            <RoleWorkspaceRoute kind="teacher">
-              <TeachingDashboardPage view="classes" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/teaching/gradebook"
-          element={
-            <RoleWorkspaceRoute kind="scorer">
-              <TeachingDashboardPage view="grades" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/teaching/classes/:classId"
-          element={
-            <RoleWorkspaceRoute kind="instructional">
-              <StaffClassWorkspacePage />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/facilitation"
-          element={
-            <RoleWorkspaceRoute kind="instructional">
-              <TeachingDashboardPage view="sessions" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route path="/student" element={<Navigate to="/" replace />} />
-        <Route
-          path="/student/courses"
-          element={<Navigate to="/learning" replace />}
-        />
-        <Route
-          path="/student/assignments"
-          element={<Navigate to="/learning/assignments" replace />}
-        />
-        <Route
-          path="/student/notifications"
-          element={<Navigate to="/notifications" replace />}
-        />
-        <Route
-          path="/guardian/students"
-          element={<Navigate to="/family" replace />}
-        />
-        <Route
-          path="/teacher/gradebook"
-          element={<Navigate to="/teaching/gradebook" replace />}
-        />
-        <Route path="/calendar" element={<CalendarPage />} />
-        <Route
-          path="/calendar/:source/:eventId"
-          element={<CalendarEventPage />}
-        />
-        <Route path="/notifications" element={<NotificationsPage />} />
-        <Route
-          path="/surveys/:invitationId"
-          element={<SurveyInvitationPage />}
-        />
-        <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
-        <Route
-          path="/organizations/:organizationId/operations/:operationId/sites/:siteId/website"
-          element={<WebsiteBrandPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/sites/:siteId/launch"
-          element={<LaunchEntryPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId"
-          element={<LaunchWorkspacePage />}
-        />
-        <Route
-          path="/organizations/:organizationId/surveys"
-          element={<SurveyAdministrationPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/campaigns"
-          element={<CampaignsPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/campaigns/:campaignId"
-          element={<CampaignDetailPage />}
-        />
-        <Route
-          path="/family"
-          element={
-            <RoleWorkspaceRoute kind="family">
-              <FamilyPage />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route path="/conferences" element={<ConferencesPage />} />
-        <Route path="/discover" element={<DiscoveryPage />} />
-        <Route
-          path="/discover/:deploymentId"
-          element={<DiscoveryDetailPage />}
-        />
-        <Route path="/register/:classId" element={<RegistrationPage />} />
-        <Route
-          path="/sessions/:occurrenceId"
-          element={
-            <RoleWorkspaceRoute kind="instructional">
-              <FacilitatorSessionPage />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/assessment-scoring/:scoringAssignmentId"
-          element={
-            <RoleWorkspaceRoute kind="scorer">
-              <AssessmentScoringPage />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route path="/programs" element={<OverviewPage />} />
-        <Route path="/catalog" element={<CatalogPage />} />
-        <Route path="/curriculum" element={<CurriculumPage />} />
-        <Route path="/deployments" element={<DeploymentsPage />} />
-        <Route
-          path="/deployments/:deploymentId"
-          element={<DeploymentDetailPage />}
-        />
-        <Route path="/classes" element={<ClassesPage />} />
-        <Route path="/classes/:classId" element={<SharedClassPage />} />
-        <Route path="/class/:classId" element={<LegacyClassLink />} />
-        <Route path="/enrollments" element={<EnrollmentsPage />} />
-        <Route path="/registrar" element={<RegistrarPage />} />
-        <Route path="/attendance" element={<AttendancePage />} />
-        <Route path="/learning/support" element={<PersonalStudentCarePage />} />
-        <Route
-          path="/family/support"
-          element={<PersonalStudentCarePage family />}
-        />
-        <Route
-          path="/teaching/classes/:classId/support/:personId"
-          element={
-            <RoleWorkspaceRoute kind="instructional">
-              <StaffStudentCarePage source="class" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/sessions/:occurrenceId/support/:personId"
-          element={
-            <RoleWorkspaceRoute kind="instructional">
-              <StaffStudentCarePage source="session" />
-            </RoleWorkspaceRoute>
-          }
-        />
-        <Route
-          path="/student/support"
-          element={<Navigate to="/learning/support" replace />}
-        />
-        <Route
-          path="/guardian/health"
-          element={<Navigate to="/family/support" replace />}
-        />
-        <Route path="/student-services" element={<StudentServicesPage />} />
-        <Route
-          path="/student-services/safeguarding"
-          element={<SafeguardingWorkspacePage />}
-        />
-        <Route
-          path="/student-services/safeguarding/:caseId/:personId"
-          element={<SafeguardingWorkspacePage />}
-        />
-        <Route path="/completion" element={<CompletionPage />} />
-        <Route path="/organizations" element={<OrganizationsPage />} />
-        <Route path="/platform/accounts" element={<PlatformAccountsPage />} />
-        <Route
-          path="/organizations/:organizationId/professional-services"
-          element={<ProfessionalServicesPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/funding"
-          element={<FundingWorkspacePage />}
-        />
-        <Route
-          path="/organizations/:organizationId/purchasing"
-          element={<InstitutionalPurchasingPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/billing"
-          element={<OrganizationBillingPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/billing/:invoiceId"
-          element={<OrganizationInvoicePage />}
-        />
-        <Route
-          path="/organizations/:organizationId"
-          element={<OrganizationPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/people"
-          element={<InstitutionalPeoplePage />}
-        />
-        <Route
-          path="/organizations/:organizationId/relationships"
-          element={<InstitutionalRelationshipsPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/classification"
-          element={<InstitutionalTagsPage />}
-        />
-        <Route
-          path="/organizations/:organizationId/settings"
-          element={<InstitutionalSettingsPage />}
-        />
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <Suspense
+        fallback={
+          <Typography as="p" variant="caption" tone="muted">
+            Loading workspace…
+          </Typography>
+        }
+      >
+        <RouteFocus />
+        <Routes>
+          <Route path="/" element={<DashboardRoute />} />
+          <Route path="/intelligence" element={<IntelligencePage />} />
+          <Route path="/intelligence/:domain" element={<IntelligencePage />} />
+          <Route path="/reports" element={<ReportCenterPage />} />
+          <Route path="/reports/:reportKey" element={<StandardReportPage />} />
+          <Route
+            path="/me/professional-profile"
+            element={<ProfessionalProfilePage />}
+          />
+          <Route path="/me/activity" element={<PersonalActivityPage />} />
+          <Route path="/me/events" element={<PersonalEventsPage />} />
+          <Route path="/me/calendar" element={<PersonalCalendarPage />} />
+          <Route
+            path="/learning"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <MyLearningPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/classroom-connect"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <ClassroomConnectPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/assignments"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <LearnerWorkPage view="assignments" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/grades"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <LearnerWorkPage view="grades" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/attendance"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <LearnerRecordsPage view="attendance" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/records"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <LearnerRecordsPage view="transcripts" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/family/attendance"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <LearnerRecordsPage family view="attendance" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/family/records"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <LearnerRecordsPage family view="transcripts" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/guardian/attendance"
+            element={<Navigate to="/family/attendance" replace />}
+          />
+          <Route
+            path="/learning/classes/:classId"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <ClassWorkspacePage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/family/classes/:classId/grades"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <FamilyClassGradesPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/teaching"
+            element={
+              <RoleWorkspaceRoute kind="teacher">
+                <TeachingDashboardPage view="classes" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/teaching/gradebook"
+            element={
+              <RoleWorkspaceRoute kind="scorer">
+                <TeachingDashboardPage view="grades" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/teaching/classes/:classId"
+            element={
+              <RoleWorkspaceRoute kind="instructional">
+                <StaffClassWorkspacePage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/facilitation"
+            element={
+              <RoleWorkspaceRoute kind="instructional">
+                <TeachingDashboardPage view="sessions" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route path="/student" element={<Navigate to="/" replace />} />
+          <Route
+            path="/student/courses"
+            element={<Navigate to="/learning" replace />}
+          />
+          <Route
+            path="/student/assignments"
+            element={<Navigate to="/learning/assignments" replace />}
+          />
+          <Route
+            path="/student/notifications"
+            element={<Navigate to="/notifications" replace />}
+          />
+          <Route
+            path="/guardian/students"
+            element={<Navigate to="/family" replace />}
+          />
+          <Route
+            path="/teacher/gradebook"
+            element={<Navigate to="/teaching/gradebook" replace />}
+          />
+          <Route path="/calendar" element={<CalendarPage />} />
+          <Route
+            path="/calendar/:source/:eventId"
+            element={<CalendarEventPage />}
+          />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route
+            path="/surveys/:invitationId"
+            element={<SurveyInvitationPage />}
+          />
+          <Route path="/website-templates" element={<WebsiteTemplatesPage />} />
+          <Route
+            path="/organizations/:organizationId/operations/:operationId/sites/:siteId/website"
+            element={<WebsiteBrandPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/sites/:siteId/launch"
+            element={<LaunchEntryPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/operations/:operationId/sites/:siteId/launches/:launchId"
+            element={<LaunchWorkspacePage />}
+          />
+          <Route
+            path="/organizations/:organizationId/surveys"
+            element={<SurveyAdministrationPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/campaigns"
+            element={<CampaignsPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/campaigns/:campaignId"
+            element={<CampaignDetailPage />}
+          />
+          <Route
+            path="/family"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <FamilyPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route path="/conferences" element={<ConferencesPage />} />
+          <Route path="/discover" element={<DiscoveryPage />} />
+          <Route
+            path="/discover/:deploymentId"
+            element={<DiscoveryDetailPage />}
+          />
+          <Route path="/register/:classId" element={<RegistrationPage />} />
+          <Route
+            path="/sessions/:occurrenceId"
+            element={
+              <RoleWorkspaceRoute kind="instructional">
+                <FacilitatorSessionPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/assessment-scoring/:scoringAssignmentId"
+            element={
+              <RoleWorkspaceRoute kind="scorer">
+                <AssessmentScoringPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route path="/programs" element={<OverviewPage />} />
+          <Route path="/catalog" element={<CatalogPage />} />
+          <Route path="/curriculum" element={<CurriculumPage />} />
+          <Route path="/deployments" element={<DeploymentsPage />} />
+          <Route
+            path="/deployments/:deploymentId"
+            element={<DeploymentDetailPage />}
+          />
+          <Route path="/classes" element={<ClassesPage />} />
+          <Route path="/classes/:classId" element={<SharedClassPage />} />
+          <Route path="/class/:classId" element={<LegacyClassLink />} />
+          <Route path="/enrollments" element={<EnrollmentsPage />} />
+          <Route path="/registrar" element={<RegistrarPage />} />
+          <Route path="/attendance" element={<AttendancePage />} />
+          <Route path="/learning/support" element={<PersonalStudentCarePage />} />
+          <Route
+            path="/family/support"
+            element={<PersonalStudentCarePage family />}
+          />
+          <Route
+            path="/teaching/classes/:classId/support/:personId"
+            element={
+              <RoleWorkspaceRoute kind="instructional">
+                <StaffStudentCarePage source="class" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/sessions/:occurrenceId/support/:personId"
+            element={
+              <RoleWorkspaceRoute kind="instructional">
+                <StaffStudentCarePage source="session" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/student/support"
+            element={<Navigate to="/learning/support" replace />}
+          />
+          <Route
+            path="/guardian/health"
+            element={<Navigate to="/family/support" replace />}
+          />
+          <Route path="/student-services" element={<StudentServicesPage />} />
+          <Route
+            path="/student-services/safeguarding"
+            element={<SafeguardingWorkspacePage />}
+          />
+          <Route
+            path="/student-services/safeguarding/:caseId/:personId"
+            element={<SafeguardingWorkspacePage />}
+          />
+          <Route path="/completion" element={<CompletionPage />} />
+          <Route path="/organizations" element={<OrganizationsPage />} />
+          <Route path="/platform/accounts" element={<PlatformAccountsPage />} />
+          <Route
+            path="/organizations/:organizationId/professional-services"
+            element={<ProfessionalServicesPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/funding"
+            element={<FundingWorkspacePage />}
+          />
+          <Route
+            path="/organizations/:organizationId/purchasing"
+            element={<InstitutionalPurchasingPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/billing"
+            element={<OrganizationBillingPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/billing/:invoiceId"
+            element={<OrganizationInvoicePage />}
+          />
+          <Route
+            path="/organizations/:organizationId"
+            element={<OrganizationPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/people"
+            element={<InstitutionalPeoplePage />}
+          />
+          <Route
+            path="/organizations/:organizationId/relationships"
+            element={<InstitutionalRelationshipsPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/classification"
+            element={<InstitutionalTagsPage />}
+          />
+          <Route
+            path="/organizations/:organizationId/settings"
+            element={<InstitutionalSettingsPage />}
+          />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </Suspense>
     </AuthenticatedShell>
   );
 }
