@@ -49,6 +49,19 @@ The server must present the exact profile version and destination before
 requesting acceptance. No prechecked grant and no implicit consent from
 employment or program enrollment.
 
+## Shared presentation composition
+
+The Becomuna web workspace now contains `FeaturedPeople`, composed from the
+already vendored Brentwood `WorkspacePanel`, `Grid`, `Surface`, `PersonMark`,
+`Stack`, `Inline` and `Typography` exports. It supports the approved public
+name, title, contextual role, biography and expertise, preserving order and
+omitting an empty collection. The parser rejects internal references,
+unknown roles, unapproved photo URLs and malformed or excessive entries.
+There is no new Brentwood export, package pin, parallel component system or
+private-profile fallback. The component remains unwired until the canonical
+migration establishes a trusted server projection: an arbitrary draft JSON
+field named `featuredPeople` is not proof of publication consent.
+
 ## Integration gate
 
 WS-00 must allocate the next unused migration, reconcile the canonical model
