@@ -69,3 +69,21 @@ synthetic authentication bootstrap failed because the required migration
 ledger row was missing. Authenticated enrollment acceptance did not run.
 Do not bypass the bootstrap or the migration ledger check. Coordinate the
 shared CI and migration remediation with the integration owner.
+
+## Second checkpoint
+
+- Registration now requires the signed-in actor's own context and provides
+  the existing context-switch command for a guardian who is viewing a child.
+- Guardian-authority discovery traverses canonical SDK collection pages and
+  fails closed when the complete collection cannot be loaded. Distinct current
+  enrollment-purpose dependents remain selectable.
+- Added focused tests for actor attribution and multiple dependent selection.
+  These tests are committed; authenticated execution is not yet confirmed.
+- Existing draft [PR #72](https://github.com/bryanhkelly/becomuna/pull/72)
+  already owns the restricted consent and registration readback. Reuse it;
+  its proposed migration 0050 collides with main's student-care migration and
+  main's manifest already reaches 0052. The integration owner must allocate
+  a fresh migration, regenerate all canonical contracts, and reconcile the
+  registration page changes in this PR. Coordination comment posted on #72.
+- The first CI run is not acceptance. Latest revision must pass both canonical
+  jobs. No database migration was assigned or applied by this checkpoint.
