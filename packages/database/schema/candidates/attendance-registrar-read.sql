@@ -136,8 +136,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
             AND ss.person_id=becomuna_auth.actor()
             AND ss.role IN ('teacher','instructor','facilitator')
         )
-        AND becomuna_auth.has_role_permission(
-          ce.operation_id,ce.deployment_id,ce.class_id,'manage_delivery'
+        AND (
+          becomuna_auth.has_role_permission(
+            ce.operation_id,ce.deployment_id,ce.class_id,'manage_delivery'
+          ) OR becomuna_auth.effective_grant(
+            ce.person_id,ce.operation_id,ce.deployment_id,ce.class_id,'write_attendance'
+          )
         )
       )
       OR becomuna_auth.effective_grant(
@@ -325,3 +329,24 @@ REVOKE ALL ON FUNCTION becomuna_auth.record_daily_attendance_decision(
 GRANT EXECUTE ON FUNCTION becomuna_auth.record_daily_attendance_decision(
   uuid,text,uuid,uuid,date,text,uuid,uuid[]
 ) TO becomuna_app;
+
+-- Read an exact command receipt after insert or replay. This is not a roster
+-- or a substitute for history authorization: it only returns the authenticated
+-- command actor's immutable decision and its current revision status.
+CREATE OR REPLACE FUNCTION becomuna_auth.daily_attendance_receipt(
+  p_session uuid,p_digest text,p_attendance uuid
+) RETURNS TABLE(attendance_id uuid,state text,is_current boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid:=becomuna_auth.require_command_actor(p_session,p_digest);
+BEGIN
+  RETURN QUERY
+  SELECT a.id,a.state,a.is_current
+  FROM daily_attendance a
+  JOIN enrollments e ON e.id=a.enrollment_id
+  JOIN deployments d ON d.id=e.deployment_id
+  WHERE a.id=p_attendance AND a.recorded_by=v_actor
+    AND becomuna_auth.require_workspace_operation(d.operation_id)=d.operation_id
+    AND becomuna_auth.has_role_permission(d.operation_id,d.id,NULL,'write_attendance');
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.daily_attendance_receipt(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.daily_attendance_receipt(uuid,text,uuid) TO becomuna_app;
