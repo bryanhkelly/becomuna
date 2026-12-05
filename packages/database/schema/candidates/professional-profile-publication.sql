@@ -16,6 +16,17 @@ CREATE TABLE public.professional_profile_versions (
 ALTER TABLE public.professional_profile_versions ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.professional_profile_versions FROM PUBLIC, becomuna_app;
 
+-- A release pins a specific version, website and canonical consent decision.
+-- It is not a new consent system. A single consent decision cannot release a different version.
+CREATE TABLE public.professional_profile_publication_releases (
+  consent_id uuid PRIMARY KEY REFERENCES public.consents(id),
+  profile_version_id uuid NOT NULL REFERENCES public.professional_profile_versions(id),
+  website_id uuid NOT NULL REFERENCES public.websites(id),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE public.professional_profile_publication_releases ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.professional_profile_publication_releases FROM PUBLIC, becomuna_app;
+
 -- Editing a profile never changes employment, a role assignment, or a qualification.
 -- The canonical command actor, not a supplied person ID, owns this self-service write.
 CREATE FUNCTION becomuna_auth.save_my_professional_profile(
@@ -68,9 +79,12 @@ BEGIN
   VALUES (p_version, actor, coalesce(head.revision, 0) + 1, btrim(p_name),
           btrim(p_title), p_biography, p_expertise)
   RETURNING professional_profile_versions.* INTO prior;
+  INSERT INTO public.audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+  VALUES (gen_random_uuid(), actor, 'professional_profile.version_created', 'professional_profile_version',
+          prior.id, clock_timestamp(), jsonb_build_object('revision', prior.revision), p_session);
   RETURN QUERY SELECT prior.id, prior.revision;
 END;
-$$;
+$;
 
 CREATE FUNCTION becomuna_auth.my_professional_profile(p_session uuid, p_digest text)
 RETURNS TABLE(id uuid, revision integer, display_name text, professional_title text,
@@ -90,7 +104,7 @@ $$;
 -- The website stores references, never copies of private personnel records.
 -- An exact current, self-granted, site-scoped website-publication consent is required.
 -- A consent for one organization's site cannot authorize another site's publication.
-CREATE FUNCTION becomuna_auth.professional_profile_website_projection(
+CREATE FUNCTION becomuna_auth.professional_profile_consent_projection(
   p_website uuid, p_selection jsonb
 ) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -131,6 +145,92 @@ BEGIN
   RETURN result;
 END;
 $$;
+
+-- Only the self-context command actor may pin a release for their own profile.
+-- Reusing a consent decision for another website or version conflicts.
+CREATE FUNCTION becomuna_auth.release_my_professional_profile(
+  p_session uuid, p_digest text, p_website uuid, p_profile_version uuid, p_consent uuid
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $
+DECLARE actor uuid; existing public.professional_profile_publication_releases%ROWTYPE;
+BEGIN
+  actor := becomuna_auth.require_command_actor(p_session, p_digest);
+  IF NOT EXISTS (
+    SELECT 1 FROM public.professional_profile_versions v
+    WHERE v.id = p_profile_version AND v.person_id = actor
+  ) THEN
+    RAISE EXCEPTION 'professional profile unavailable' USING ERRCODE = '42501';
+  END IF;
+  PERFORM 1 FROM public.consents c WHERE c.id = p_consent AND c.subject_id = actor FOR UPDATE;
+  IF NOT FOUND OR becomuna_auth.professional_profile_consent_projection(
+    p_website, jsonb_build_object('profileVersionId', p_profile_version,
+                                 'consentId', p_consent, 'role', 'faculty')
+  ) IS NULL THEN
+    RAISE EXCEPTION 'professional profile requires current publication consent' USING ERRCODE = '23514';
+  END IF;
+  SELECT r.* INTO existing FROM public.professional_profile_publication_releases r
+    WHERE r.consent_id = p_consent;
+  IF FOUND THEN
+    IF existing.profile_version_id IS DISTINCT FROM p_profile_version
+       OR existing.website_id IS DISTINCT FROM p_website THEN
+      RAISE EXCEPTION 'professional profile release conflict' USING ERRCODE = '23505';
+    END IF;
+    RETURN existing.consent_id;
+  END IF;
+  INSERT INTO public.professional_profile_publication_releases(consent_id, profile_version_id, website_id)
+  VALUES (p_consent, p_profile_version, p_website);
+  INSERT INTO public.audit_events(id, actor_id, action, object_type, object_id, occurred_at, details, auth_session_id)
+  VALUES (gen_random_uuid(), actor, 'professional_profile.release_created', 'professional_profile_version',
+          p_profile_version, clock_timestamp(), jsonb_build_object('websiteId', p_website), p_session);
+  RETURN p_consent;
+END;
+$;
+
+CREATE FUNCTION becomuna_auth.professional_profile_website_projection(
+  p_website uuid, p_selection jsonb
+) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $
+  SELECT becomuna_auth.professional_profile_consent_projection(p_website, p_selection)
+  FROM public.professional_profile_publication_releases r
+  WHERE r.website_id = p_website
+    AND r.consent_id::text = lower(p_selection->>'consentId')
+    AND r.profile_version_id::text = lower(p_selection->>'profileVersionId')
+$;
+
+-- Authorized website managers can discover the exact profile versions released
+-- to this website. Internal operational profiles are never returned.
+CREATE FUNCTION becomuna_auth.list_website_professional_profiles(
+  p_organization uuid, p_operation uuid, p_site uuid, p_website uuid,
+  p_limit integer, p_after uuid
+) RETURNS TABLE(consent_id uuid, profile_version_id uuid, profile jsonb)
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $
+DECLARE target uuid;
+BEGIN
+  target := becomuna_auth.ws06_launch_scope(p_organization, p_operation, p_site);
+  IF NOT EXISTS (
+    SELECT 1 FROM public.websites w JOIN public.website_bindings b ON b.website_id = w.id
+    WHERE w.id = p_website AND w.owner_id = p_organization AND b.entity_id = target
+  ) THEN
+    RAISE EXCEPTION 'website not found' USING ERRCODE = '42501';
+  END IF;
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 101 THEN
+    RAISE EXCEPTION 'invalid professional profile page size' USING ERRCODE = '23514';
+  END IF;
+  RETURN QUERY
+  SELECT r.consent_id, r.profile_version_id, selected.profile - 'role'
+  FROM public.professional_profile_publication_releases r
+  CROSS JOIN LATERAL (
+    SELECT becomuna_auth.professional_profile_website_projection(
+      p_website, jsonb_build_object('profileVersionId', r.profile_version_id,
+                                   'consentId', r.consent_id, 'role', 'faculty')
+    ) AS profile
+  ) selected
+  WHERE r.website_id = p_website AND selected.profile IS NOT NULL
+    AND (p_after IS NULL OR r.consent_id > p_after)
+  ORDER BY r.consent_id LIMIT p_limit;
+END;
+$;
 
 -- Existing website creation/approval/publication commands still own their lifecycle.
 -- Validate references at the persisted revision boundary, including approval/publish.
@@ -196,8 +296,13 @@ $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.save_my_professional_profile(uuid,text,uuid,uuid,text,text,text,text[]) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.my_professional_profile(uuid,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.professional_profile_consent_projection(uuid,jsonb) FROM PUBLIC, becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.release_my_professional_profile(uuid,text,uuid,uuid,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.list_website_professional_profiles(uuid,uuid,uuid,uuid,integer,uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION becomuna_auth.professional_profile_website_projection(uuid,jsonb) FROM PUBLIC, becomuna_app;
 REVOKE ALL ON FUNCTION becomuna_auth.validate_website_professional_profiles() FROM PUBLIC, becomuna_app;
 REVOKE ALL ON FUNCTION becomuna_auth.ws06_disclosable_website_content(uuid,jsonb) FROM PUBLIC, becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.save_my_professional_profile(uuid,text,uuid,uuid,text,text,text,text[]) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.my_professional_profile(uuid,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.release_my_professional_profile(uuid,text,uuid,uuid,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_website_professional_profiles(uuid,uuid,uuid,uuid,integer,uuid) TO becomuna_app;

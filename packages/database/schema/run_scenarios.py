@@ -57,6 +57,11 @@ def main() -> None:
     for scenario in SCENARIOS:
         psql_file(scenario, database)
     run_concurrency(database)
+    # Unallocated professional-profile candidate: exercised only after canonical
+    # scenarios on this disposable database. It is not a production migration.
+    psql_file(ROOT / "schema" / "candidates" / "professional-profile-publication.sql", database)
+    psql_file(ROOT / "schema" / "candidates" / "professional-profile-publication-scenario.sql", database)
+    print("professional profile publication candidate scenarios passed")
     print(
         "scenarios passed database="
         + database

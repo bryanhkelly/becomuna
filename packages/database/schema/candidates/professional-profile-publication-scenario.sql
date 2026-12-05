@@ -25,15 +25,77 @@ INSERT INTO public.websites(id,owner_id,name,status) VALUES
 INSERT INTO public.website_bindings(id,website_id,entity_id) VALUES
  ('f9100000-0000-4000-8000-000000000010','f9100000-0000-4000-8000-000000000008','f9100000-0000-4000-8000-000000000006'),
  ('f9100000-0000-4000-8000-000000000011','f9100000-0000-4000-8000-000000000009','f9100000-0000-4000-8000-000000000007');
-INSERT INTO public.professional_profile_versions(id,person_id,revision,display_name,professional_title,biography,expertise,created_at) VALUES
- ('f9100000-0000-4000-8000-000000000012','f9100000-0000-4000-8000-000000000003',1,'Fixture Teacher','Instructor','Approved biography',ARRAY['Leadership'],now()-interval '1 hour'),
- ('f9100000-0000-4000-8000-000000000013','f9100000-0000-4000-8000-000000000003',2,'Fixture Teacher','Updated title','New biography',ARRAY['Leadership'],now()+interval '1 hour');
+INSERT INTO public.accounts(id,status) VALUES ('f9100000-0000-4000-8000-000000000020','active');
+INSERT INTO public.account_person_grants(id,account_id,person_id,grant_kind,valid_from) VALUES
+ ('f9100000-0000-4000-8000-000000000021','f9100000-0000-4000-8000-000000000020','f9100000-0000-4000-8000-000000000003','self',now()-interval '1 hour');
+INSERT INTO public.auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method) VALUES
+ ('f9100000-0000-4000-8000-000000000022','f9100000-0000-4000-8000-000000000020',repeat('a',64),now()+interval '1 hour','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000021',now()-interval '1 hour',now(),'password');
+INSERT INTO public.auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from) VALUES
+ ('f9100000-0000-4000-8000-000000000023','f9100000-0000-4000-8000-000000000022','f9100000-0000-4000-8000-000000000020','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000021','self','self',now()-interval '1 hour');
+
+SET LOCAL ROLE becomuna_app;
+SELECT set_config('becomuna.actor_person_id','f9100000-0000-4000-8000-000000000003',true);
+DO $
+DECLARE session_id uuid := 'f9100000-0000-4000-8000-000000000022';
+        v1 uuid := 'f9100000-0000-4000-8000-000000000012';
+        result record;
+BEGIN
+  SELECT * INTO result FROM becomuna_auth.save_my_professional_profile(
+    session_id, repeat('a',64), v1, NULL, 'Fixture Teacher','Instructor','Approved biography',ARRAY['Leadership']);
+  IF result.id IS DISTINCT FROM v1 OR result.revision IS DISTINCT FROM 1 THEN
+    RAISE EXCEPTION 'self-service profile creation failed';
+  END IF;
+  SELECT * INTO result FROM becomuna_auth.save_my_professional_profile(
+    session_id, repeat('a',64), v1, NULL, 'Fixture Teacher','Instructor','Approved biography',ARRAY['Leadership']);
+  IF result.revision IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'profile replay failed'; END IF;
+  BEGIN
+    PERFORM becomuna_auth.save_my_professional_profile(
+      session_id, repeat('a',64), v1, NULL, 'Fixture Teacher','Instructor','Changed replay',ARRAY['Leadership']);
+    RAISE EXCEPTION 'changed replay succeeded';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    PERFORM becomuna_auth.save_my_professional_profile(
+      session_id, repeat('a',64),'f9100000-0000-4000-8000-000000000099',NULL,
+      'Fixture Teacher','Instructor','Stale write',ARRAY['Leadership']);
+    RAISE EXCEPTION 'stale write succeeded';
+  EXCEPTION WHEN serialization_failure THEN NULL;
+  END;
+  SELECT * INTO result FROM becomuna_auth.my_professional_profile(session_id,repeat('a',64));
+  IF result.id IS DISTINCT FROM v1 OR result.biography IS DISTINCT FROM 'Approved biography' THEN
+    RAISE EXCEPTION 'self profile readback failed';
+  END IF;
+END $;
+RESET ROLE;
 INSERT INTO public.consent_scopes(id,controller_id,scope_id,purpose,policy_version) VALUES
  ('f9100000-0000-4000-8000-000000000014','f9100000-0000-4000-8000-000000000001','f9100000-0000-4000-8000-000000000006','website_publication','v1');
 INSERT INTO public.consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,consent_scope_id)
-VALUES ('f9100000-0000-4000-8000-000000000015','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000003','website_publication','v1','granted',now(),'f9100000-0000-4000-8000-000000000014');
+VALUES ('f9100000-0000-4000-8000-000000000015','f9100000-0000-4000-8000-000000000003','f9100000-0000-4000-8000-000000000003','website_publication','v1','granted',clock_timestamp(),'f9100000-0000-4000-8000-000000000014');
 
-DO $$
+-- A generic site consent without an explicit version release is not sufficient.
+DO $
+BEGIN
+  IF becomuna_auth.professional_profile_website_projection(
+     'f9100000-0000-4000-8000-000000000008',
+     '{"profileVersionId":"f9100000-0000-4000-8000-000000000012","consentId":"f9100000-0000-4000-8000-000000000015","role":"faculty"}'
+  ) IS NOT NULL THEN RAISE EXCEPTION 'unreleased profile was visible'; END IF;
+END $;
+SET LOCAL ROLE becomuna_app;
+SELECT becomuna_auth.release_my_professional_profile(
+  'f9100000-0000-4000-8000-000000000022',repeat('a',64),
+  'f9100000-0000-4000-8000-000000000008','f9100000-0000-4000-8000-000000000012',
+  'f9100000-0000-4000-8000-000000000015');
+SELECT becomuna_auth.release_my_professional_profile(
+  'f9100000-0000-4000-8000-000000000022',repeat('a',64),
+  'f9100000-0000-4000-8000-000000000008','f9100000-0000-4000-8000-000000000012',
+  'f9100000-0000-4000-8000-000000000015');
+SELECT * FROM becomuna_auth.save_my_professional_profile(
+  'f9100000-0000-4000-8000-000000000022',repeat('a',64),
+  'f9100000-0000-4000-8000-000000000013','f9100000-0000-4000-8000-000000000012',
+  'Fixture Teacher','Updated title','New biography',ARRAY['Leadership']);
+RESET ROLE;
+
+DO $
 DECLARE website uuid := 'f9100000-0000-4000-8000-000000000008';
         other_website uuid := 'f9100000-0000-4000-8000-000000000009';
         selection jsonb := '{"profileVersionId":"f9100000-0000-4000-8000-000000000012","consentId":"f9100000-0000-4000-8000-000000000015","role":"faculty"}';
@@ -64,6 +126,7 @@ BEGIN
   END IF;
   IF has_table_privilege('becomuna_app','public.professional_profile_versions','SELECT')
      OR has_table_privilege('becomuna_app','public.professional_profile_versions','INSERT')
+     OR has_table_privilege('becomuna_app','public.professional_profile_publication_releases','SELECT')
      OR has_function_privilege('becomuna_app','becomuna_auth.professional_profile_website_projection(uuid,jsonb)','EXECUTE') THEN
     RAISE EXCEPTION 'private profile storage or resolver accessible directly';
   END IF;

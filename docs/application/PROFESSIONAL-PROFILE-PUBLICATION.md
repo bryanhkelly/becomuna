@@ -8,9 +8,11 @@ The candidate in `packages/database/schema/candidates/professional-profile-publi
 introduces immutable person-owned presentation versions and the restricted
 self-service save/read commands. It references existing canonical persons,
 consent scopes, consents, and website revisions. No existing numbered migration
-is changed. The accompanying SQL scenario exercises pinned publication,
-cross-organization denial, malformed inputs, direct injection, runtime
-privileges, and revocation. The scenario must run on a disposable database.
+is changed. The accompanying SQL scenario exercises authenticated self-service save/read,
+replay, stale-write rejection, pinned publication, cross-organization denial,
+malformed inputs, direct injection, runtime privileges, and revocation. The
+existing database scenario runner executes the unallocated candidate only on
+its disposable test database. No deployment or acceptance is asserted.
 
 ## First vertical slice and integration boundary
 
@@ -18,7 +20,10 @@ privileges, and revocation. The scenario must run on a disposable database.
   identity, and an expected head. Editing a biography does not confer a staff
   role or verify qualifications.
 - Website content stores ordered `featuredProfileSelections` referencing
-  immutable profile versions and exact site-scoped publication consent.
+  immutable profile versions and exact site-scoped publication consent. A separate
+  immutable release binds a specific canonical consent decision to exactly one
+  profile version and website. The subject must authorize the release in self
+  context. Website managers can list only current, released versions.
   `featuredPeople` is a derived, allowlisted public projection only. The
   existing website draft/approval/publication lifecycle stays authoritative.
 - Existing website story disclosure is preserved. Public and preview reads
