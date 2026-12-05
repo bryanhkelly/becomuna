@@ -13,7 +13,7 @@ WITH objects AS (
  UNION ALL SELECT 'views',schemaname||'.'||viewname,definition FROM pg_views WHERE schemaname = 'becomuna_reporting'
  UNION ALL SELECT 'relations',n.nspname||'.'||c.relname,concat_ws('|',c.relkind,c.relrowsecurity,c.relforcerowsecurity,c.relacl::text) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname = 'becomuna_reporting' AND c.relkind IN ('r','p','v')
  UNION ALL SELECT 'policies',schemaname||'.'||tablename||'.'||policyname,concat_ws('|',permissive,roles::text,cmd,qual,with_check) FROM pg_policies WHERE schemaname = 'becomuna_reporting'
-) SELECT kind,count(*) AS count,md5(string_agg(key||'='||def,E'\n' ORDER BY key)) AS fingerprint FROM objects GROUP BY kind ORDER BY kind;
+) SELECT kind,count(*) AS count,md5(jsonb_agg(jsonb_build_array(key,def) ORDER BY key COLLATE "C",def COLLATE "C")::text) AS fingerprint FROM objects GROUP BY kind ORDER BY kind;
 
 -- Explicit privileges are a separate gate, not inferred solely from catalog parity.
 SELECT r.role_name,

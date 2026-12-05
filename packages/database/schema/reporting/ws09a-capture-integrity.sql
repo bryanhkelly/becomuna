@@ -30,9 +30,9 @@ CREATE TRIGGER ws09a_seal_pins AFTER INSERT ON public.metric_observation_sources
 CREATE FUNCTION becomuna_reporting.reject_capture_conversion() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,public AS $$
 BEGIN
  IF TG_TABLE_NAME='metric_observations' THEN
-  IF NEW.capture_contract='ws09a-v1' THEN RAISE EXCEPTION 'cannot convert legacy observation into reporting capture' USING ERRCODE='23514'; END IF;
+  IF NEW.capture_contract='ws09a-v1' AND OLD.capture_contract IS DISTINCT FROM 'ws09a-v1' THEN RAISE EXCEPTION 'cannot convert legacy observation into reporting capture' USING ERRCODE='23514'; END IF;
  ELSE
-  IF EXISTS(SELECT 1 FROM public.metric_observations WHERE id=NEW.observation_id AND capture_contract='ws09a-v1') THEN RAISE EXCEPTION 'cannot move evidence into reporting capture' USING ERRCODE='23514'; END IF;
+  IF NEW.observation_id IS DISTINCT FROM OLD.observation_id AND EXISTS(SELECT 1 FROM public.metric_observations WHERE id=NEW.observation_id AND capture_contract='ws09a-v1') THEN RAISE EXCEPTION 'cannot move evidence into reporting capture' USING ERRCODE='23514'; END IF;
  END IF;
  RETURN NEW;
 END $$;
