@@ -16,6 +16,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
 import { useClassroomState } from '../lib/classroom-state.js';
+import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
@@ -598,6 +599,15 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 <p>Open the instructional run to monitor classroom activity.</p>
               )}
             </WorkspacePanel>
+            {releasedPrompt && participants.data && (
+              <ClassroomAssistedResponse
+                key={releasedPrompt.id}
+                activity={releasedPrompt}
+                participants={participants.data.items}
+                enabled={running && !pending && !participants.error}
+                onAccepted={() => void classroom.refetch()}
+              />
+            )}
             <WorkspacePanel
               title="Participants"
               description="Physical presence, session participation, and official attendance are separate actions with separate receipts."
