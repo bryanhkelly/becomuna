@@ -79,8 +79,53 @@ PROTECTED = {
     "session_activity_responses",
     "verified_learning_time",
 }
+PRIVATE_EVIDENCE = {
+    "asset_derivatives",
+    "institution_lifecycle_events",
+    "enrollment_lifecycle_events",
+    "relationship_lifecycle_events",
+    "tag_assignment_events",
+    "instruction_location_evidence",
+}
 EXPECTED_TRIGGERS = {
     ("asset_derivatives", "asset_derivatives_guard"),
+    ("institution_lifecycle_events", "institution_lifecycle_immutable"),
+    ("organizations", "organizations_capture_lifecycle"),
+    ("operations", "operations_capture_lifecycle"),
+    ("sites", "sites_capture_lifecycle"),
+    ("enrollment_lifecycle_events", "enrollment_lifecycle_immutable"),
+    ("enrollments", "enrollments_capture_lifecycle"),
+    ("class_enrollments", "class_enrollments_capture_lifecycle"),
+    ("relationships", "relationships_capture_lifecycle"),
+    ("entity_tags", "entity_tags_capture_assignment"),
+    ("relationship_lifecycle_events", "relationship_lifecycle_immutable"),
+    ("tag_assignment_events", "tag_assignment_events_immutable"),
+    ("physical_presence", "physical_presence_capture_location"),
+    ("session_device_connections", "session_device_capture_location"),
+    ("session_delivery_runs", "session_run_capture_facilitator_location"),
+    ("instruction_location_evidence", "instruction_location_immutable"),
+    ("completion_policy_versions", "completion_policy_published_immutable"),
+    ("class_outcome_evidence", "class_outcome_evidence_lineage"),
+    ("credential_outcome_evidence", "credential_outcome_evidence_lineage"),
+    ("credential_time_pins", "credential_time_pins_lineage"),
+    ("funding_claims", "funding_claims_cap"),
+    ("funding_awards", "funding_awards_cap"),
+    ("funding_disbursements", "funding_disbursements_cap"),
+    ("funding_allocations", "funding_allocations_claim_floor"),
+    ("payments", "payments_settled_immutable"),
+    ("refunds", "refunds_settled_immutable"),
+    ("payment_provider_events", "payment_provider_events_lineage"),
+    ("payment_line_allocations", "payment_line_allocations_immutable"),
+    ("domain_events", "campaign_event_evidence_immutable"),
+    ("consents", "consent_decision_lineage"),
+    ("consent_scopes", "consent_scope_immutable"),
+    ("consents", "consent_decision_no_delete"),
+    ("audit_events", "audit_event_immutable"),
+    ("guardian_authorities", "guardian_authority_history"),
+    ("individual_access_grants", "individual_grant_lineage"),
+    ("individual_data_disclosures", "individual_disclosure_lineage"),
+    ("individual_data_disclosures", "individual_disclosure_immutable"),
+    ("purchase_order_lines", "purchase_deployment_pin"),
     ("activity_assets", "file_private_activity_asset"),
     ("asset_rights_grants", "file_private_rights_grant"),
     ("assets", "file_private_key_guard"),
@@ -387,14 +432,26 @@ WHERE extname = 'btree_gist';
     rls_on = {name for name, (rls, force) in tables.items() if rls in {"t", "true"} and force in {"t", "true"}}
     if rls_on != PROTECTED:
         raise SystemExit(f"row-level security mismatch enabled={sorted(rls_on)} expected={sorted(PROTECTED)}")
-    if tables.get("asset_derivatives") not in {("true", "false"), ("t", "f")}:
-        raise SystemExit("asset derivatives must remain private with RLS enabled")
     forced_off = sorted(
         name for name, (rls, force) in tables.items()
         if name in PROTECTED and force not in {"t", "true"}
     )
     if forced_off:
         raise SystemExit(f"learner tables without forced row-level security: {forced_off}")
+
+    enabled = {name for name, (rls, _force) in tables.items() if rls in {"t", "true"}}
+    if enabled != PROTECTED | PRIVATE_EVIDENCE:
+        raise SystemExit(f"unexpected row-level security coverage: {sorted(enabled)}")
+    private_names = ", ".join("'" + name + "'" for name in sorted(PRIVATE_EVIDENCE))
+    exposed = run(
+        "SELECT relname FROM pg_class WHERE relnamespace='public'::regnamespace "
+        f"AND relname IN ({private_names}) AND "
+        "(has_table_privilege('becomuna_app',oid,'SELECT,INSERT,UPDATE,DELETE') "
+        "OR EXISTS (SELECT 1 FROM pg_roles r WHERE r.rolname='becomuna_api_runtime' AND has_table_privilege(r.oid,pg_class.oid,'SELECT,INSERT,UPDATE,DELETE')) "
+        "OR EXISTS (SELECT 1 FROM aclexplode(coalesce(relacl,acldefault('r',relowner))) a WHERE a.grantee=0 AND a.privilege_type IN ('SELECT','INSERT','UPDATE','DELETE')))", database
+    )
+    if exposed:
+        raise SystemExit(f"private operational evidence exposed: {exposed}")
 
     for name, table in expected_tables.items():
         got = columns[name]

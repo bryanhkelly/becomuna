@@ -340,14 +340,24 @@
       "skippedMessage": "skipped 0034-shared-foundation-structure; recorded checksum matches the forward artifact"
     },
     {
-      "version": "0035-resource-grants-meeting-launch",
-      "sql": "0035-resource-grants-meeting-launch.sql",
-      "modelSha256": "af39fc3d8adf7f33ca944ae187e95ae4d21141d8797798fe95d574151528f419",
-      "schemaSha256": "2ba693a86da9c29f7cf95d0e0350ee101d5525d350abca0b83102c4f8660a320",
-      "artifact": "../forward/0035-resource-grants-meeting-launch.sql",
+      "version": "0035-operational-closure",
+      "sql": "0035-operational-closure.sql",
+      "modelSha256": "d34038a5bb98e328addc69a238b0f8c5f0bba5607a5f99041846993127d06064",
+      "schemaSha256": "79bc5b6b28d9947db5d2b02374d6af25ea0e687b0ae434d8a9b75716ef6b6648",
+      "artifact": "../forward/0035-operational-closure.sql",
       "recordChecksums": true,
-      "appliedMessage": "applied 0035-resource-grants-meeting-launch and recorded its artifact checksum",
-      "skippedMessage": "skipped 0035-resource-grants-meeting-launch; recorded checksum matches the forward artifact"
+      "appliedMessage": "applied 0035-operational-closure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0035-operational-closure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0036-resource-grants-meeting-launch",
+      "sql": "0036-resource-grants-meeting-launch.sql",
+      "modelSha256": "d34038a5bb98e328addc69a238b0f8c5f0bba5607a5f99041846993127d06064",
+      "schemaSha256": "e31ae2c4e8d580cf214c7767f7a4363ff4ece1171d5df70a75a44f6ab2053308",
+      "artifact": "../forward/0036-resource-grants-meeting-launch.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0036-resource-grants-meeting-launch and recorded its artifact checksum",
+      "skippedMessage": "skipped 0036-resource-grants-meeting-launch; recorded checksum matches the forward artifact"
     }
   ]
 }

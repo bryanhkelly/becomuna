@@ -436,10 +436,13 @@ void test(
 
       psql(
         DATABASE,
-        `UPDATE consents
-         SET recorded_at = now() - interval '2 minutes',
-             expires_at = now() - interval '1 minute'
-         WHERE id='${renewedId}' AND is_current`,
+        `UPDATE consents SET is_current=false WHERE id='${renewedId}' AND is_current;
+         INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,decision,
+           recorded_at,is_current,supersedes_id,expires_at,consent_scope_id)
+         SELECT gen_random_uuid(),subject_id,actor_id,purpose,policy_revision,decision,
+           now(),true,id,now()+interval '100 milliseconds',consent_scope_id
+         FROM consents WHERE id='${renewedId}';
+         SELECT pg_sleep(0.15)`,
       );
       const repeatClass = await client.POST('/api/v1/classes', {
         body: {
