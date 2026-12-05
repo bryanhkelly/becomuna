@@ -175,3 +175,32 @@ LANGUAGE sql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION becomuna_auth.record_attendance(uuid,text,uuid,uuid,uuid,text,uuid,text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.record_attendance(uuid,text,uuid,uuid,uuid,text,uuid,text,uuid) TO becomuna_app;
+
+-- A staff-only precondition for the existing session attendance UI.
+-- The client never guesses a delivery mode or computes authority from pairing.
+CREATE OR REPLACE FUNCTION becomuna_auth.session_attendance_verification_context(p_occurrence uuid)
+RETURNS TABLE(
+ requires_verification boolean,run_id uuid,closes_at timestamptz,verification_open boolean
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+ SELECT cs.delivery_mode='facilitated',r.id,r.closes_at,
+   cs.state IN ('in_progress','completed') AND
+   (cs.delivery_mode<>'facilitated' OR (r.id IS NOT NULL AND now()>=r.started_at AND now()<r.closes_at))
+ FROM class_sessions cs JOIN classes c ON c.id=cs.class_id JOIN deployments d ON d.id=c.deployment_id
+ LEFT JOIN LATERAL (
+   SELECT run.id,run.started_at,
+     least(coalesce(run.ended_at,run.started_at+interval '8 hours'),run.started_at+interval '8 hours')+interval '48 hours' closes_at
+   FROM session_delivery_runs run
+   WHERE run.session_id=cs.id AND run.delivery_mode='facilitated'
+     AND run.facilitator_id=becomuna_auth.actor() AND run.state IN ('running','ended') AND run.started_at IS NOT NULL
+   ORDER BY run.started_at DESC,run.id LIMIT 1
+ ) r ON true
+ WHERE cs.id=p_occurrence AND becomuna_auth.require_workspace_operation(d.operation_id)=d.operation_id
+   AND EXISTS(SELECT 1 FROM session_staff ss WHERE ss.session_id=cs.id AND ss.person_id=becomuna_auth.actor()
+     AND ss.role IN ('teacher','instructor','facilitator'))
+   AND (becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery')
+     OR EXISTS(SELECT 1 FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
+       WHERE sp.session_id=cs.id AND becomuna_auth.effective_grant(ce.person_id,d.operation_id,d.id,c.id,'write_attendance')))
+$$;
+REVOKE ALL ON FUNCTION becomuna_auth.session_attendance_verification_context(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.session_attendance_verification_context(uuid) TO becomuna_app;
