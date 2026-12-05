@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const root = new URL('../', import.meta.url);
+const app = readFileSync(new URL('src/app.tsx', root), 'utf8');
+const overview = readFileSync(
+  new URL('src/pages/organization-page.tsx', root),
+  'utf8',
+);
+const people = readFileSync(
+  new URL('src/pages/institutional-people-page.tsx', root),
+  'utf8',
+);
+const relationships = readFileSync(
+  new URL('src/pages/institutional-relationships-page.tsx', root),
+  'utf8',
+);
+const classification = readFileSync(
+  new URL('src/pages/institutional-tags-page.tsx', root),
+  'utf8',
+);
+const settings = readFileSync(
+  new URL('src/pages/institutional-settings-page.tsx', root),
+  'utf8',
+);
+
+void test('institutional administration routes resolve through the shared app shell', () => {
+  for (const route of [
+    '/organizations/:organizationId',
+    '/organizations/:organizationId/people',
+    '/organizations/:organizationId/relationships',
+    '/organizations/:organizationId/classification',
+    '/organizations/:organizationId/settings',
+  ]) {
+    assert.match(app, new RegExp(`path="${route.replaceAll('/', '\\/')}"`));
+  }
+});
+
+void test('institutional administration uses the canonical supported operations', () => {
+  const operationSources = [
+    overview,
+    people,
+    relationships,
+    classification,
+    settings,
+  ].join('\n');
+  for (const operation of [
+    '/api/v1/organizations/{organizationId}/operations',
+    '/api/v1/organizations/{organizationId}/sites',
+    '/api/v1/organizations/{organizationId}/spaces',
+    '/api/v1/organizations/{organizationId}/people',
+    '/api/v1/organizations/{organizationId}/role-assignments',
+    '/api/v1/organizations/{organizationId}/invitations',
+    '/api/v1/organizations/{organizationId}/networks',
+    '/api/v1/affiliations',
+    '/api/v1/organizations/{organizationId}/tags',
+    '/api/v1/organizations/{organizationId}/records',
+    '/api/v1/me/channel-choices',
+  ]) {
+    assert.ok(
+      operationSources.includes(operation),
+      `missing generated SDK operation path ${operation}`,
+    );
+  }
+});

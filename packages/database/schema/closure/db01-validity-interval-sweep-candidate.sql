@@ -1,0 +1,29 @@
+-- Unallocated candidate; reporting_grants reserved for WS-09A reconciliation.
+-- Preserve null bounds and reject invalid existing intervals without rewriting history.
+ALTER TABLE public.household_memberships ADD CONSTRAINT household_memberships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.person_relationships ADD CONSTRAINT person_relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.site_organizations ADD CONSTRAINT site_organizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.operation_sites ADD CONSTRAINT operation_sites_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.operation_authorities ADD CONSTRAINT operation_authorities_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.relationships ADD CONSTRAINT relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.role_assignments ADD CONSTRAINT role_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.authority_grants ADD CONSTRAINT authority_grants_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.content_licenses ADD CONSTRAINT content_licenses_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.course_adoptions ADD CONSTRAINT course_adoptions_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.presentation_approvals ADD CONSTRAINT presentation_approvals_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.distribution_agreements ADD CONSTRAINT distribution_agreements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.class_curriculum_adoptions ADD CONSTRAINT class_curriculum_adoptions_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.class_staff_assignments ADD CONSTRAINT class_staff_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.class_grading_policies ADD CONSTRAINT class_grading_policies_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.academic_placements ADD CONSTRAINT academic_placements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.professional_qualifications ADD CONSTRAINT professional_qualifications_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.staff_assignments ADD CONSTRAINT staff_assignments_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.pickup_authorizations ADD CONSTRAINT pickup_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.custody_holds ADD CONSTRAINT custody_holds_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.medication_authorizations ADD CONSTRAINT medication_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.media_releases ADD CONSTRAINT media_releases_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.operating_authorizations ADD CONSTRAINT operating_authorizations_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.revenue_share_agreements ADD CONSTRAINT revenue_share_agreements_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.funding_awards ADD CONSTRAINT funding_awards_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.geographic_relationships ADD CONSTRAINT geographic_relationships_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);
+ALTER TABLE public.attribution_rules ADD CONSTRAINT attribution_rules_positive_validity CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from);

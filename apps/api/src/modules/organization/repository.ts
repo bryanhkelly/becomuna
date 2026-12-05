@@ -303,6 +303,40 @@ export function inviteStaff(
   );
 }
 
+export function issueNativeInvitation(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    invitationId: string;
+    organizationId: string;
+    personId: string;
+    email: string;
+    tokenDigest: string;
+    expiresAt: Date;
+  },
+) {
+  return sql.query<{
+    invitation_id: string;
+    account_id: string;
+    person_id: string;
+    email: string;
+    expires_at: Date;
+  }>(
+    `SELECT invitation_id, account_id, person_id, email, expires_at
+     FROM becomuna_auth.issue_native_access_invitation($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [
+      ...sessionArgs(input.sessionId, input.digest),
+      input.invitationId,
+      input.organizationId,
+      input.personId,
+      input.email,
+      input.tokenDigest,
+      input.expiresAt,
+    ],
+  );
+}
+
 export function bindIdentity(
   sql: Sql,
   input: {

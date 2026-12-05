@@ -1,0 +1,587 @@
+import {
+  Button,
+  DirectoryTable,
+  EmptyState,
+  PageFrame,
+  PageHeader,
+  WorkspaceNotice,
+  WorkspacePanel,
+  type DirectoryColumn,
+} from '@becomuna/brentwood';
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+import { OperationForm, formText } from '../components/operation-form.js';
+import { createApi, unwrap } from '../lib/api.js';
+import { useApiContext } from '../lib/api-context.js';
+import { useSdkQuery } from '../lib/query.js';
+import { useSession } from '../lib/session.js';
+
+type EnrollmentPlacement = {
+  enrollmentId: string;
+  deploymentId: string;
+  classEnrollmentId: string;
+  classId: string;
+  state: string;
+  creditMode: string;
+};
+
+type AcademicStudent = {
+  id: string;
+  personId: string;
+  institutionId: string;
+  studentNumber: string;
+  status: string;
+};
+
+type AcademicTranscript = {
+  id: string;
+  studentRecordId: string;
+  learnerId: string;
+  snapshot: Record<string, unknown>;
+  issuedAt: string | null;
+  supersedesId: string | null;
+};
+
+export function RegistrarPage() {
+  const { context } = useApiContext();
+  const { headers, scopeKey, session } = useSession();
+  const client = useMemo(() => createApi(context), [context]);
+  const operationId = session?.workspace.operationId || '';
+  const placements = useSdkQuery(
+    `${scopeKey}:registrar:enrollment-placements`,
+    async (signal) => {
+      const response = await client.GET('/api/v1/enrollments', {
+        headers,
+        signal,
+        params: { query: { limit: 100 } },
+      });
+      return unwrap(response);
+    },
+  );
+  const students = useSdkQuery(
+    `${scopeKey}:registrar:academic-students`,
+    async (signal) => {
+      if (!operationId) throw new Error('Select an operation workspace first.');
+      const response = await client.GET('/api/v1/academic-students', {
+        headers,
+        signal,
+        params: { query: { operationId, limit: 100 } },
+      });
+      return unwrap(response);
+    },
+  );
+  const transcripts = useSdkQuery(
+    `${scopeKey}:registrar:academic-transcripts`,
+    async (signal) => {
+      if (!operationId) throw new Error('Select an operation workspace first.');
+      const response = await client.GET('/api/v1/academic-transcripts', {
+        headers,
+        signal,
+        params: { query: { operationId, limit: 100 } },
+      });
+      return unwrap(response);
+    },
+  );
+
+  const placementColumns = useMemo<DirectoryColumn<EnrollmentPlacement>[]>(
+    () => [
+      {
+        id: 'class',
+        title: 'Native Class placement',
+        render: (item) => (
+          <Link to={`/classes/${item.classId}`}>{item.classId}</Link>
+        ),
+      },
+      {
+        id: 'enrollment',
+        title: 'Enrollment',
+        render: (item) => item.enrollmentId,
+      },
+      { id: 'state', title: 'State', render: (item) => item.state },
+      { id: 'mode', title: 'Mode', render: (item) => item.creditMode },
+    ],
+    [],
+  );
+  const studentColumns = useMemo<DirectoryColumn<AcademicStudent>[]>(
+    () => [
+      {
+        id: 'student-number',
+        title: 'Student number',
+        render: (item) => item.studentNumber,
+      },
+      { id: 'person', title: 'Person', render: (item) => item.personId },
+      { id: 'status', title: 'Status', render: (item) => item.status },
+    ],
+    [],
+  );
+  const transcriptColumns = useMemo<DirectoryColumn<AcademicTranscript>[]>(
+    () => [
+      {
+        id: 'issued',
+        title: 'Issued',
+        render: (item) =>
+          item.issuedAt ? new Date(item.issuedAt).toLocaleString() : 'Pending',
+      },
+      {
+        id: 'student',
+        title: 'Academic student',
+        render: (item) => item.studentRecordId,
+      },
+      {
+        id: 'revision',
+        title: 'Supersedes',
+        render: (item) => item.supersedesId || 'Initial issuance',
+      },
+      {
+        id: 'snapshot',
+        title: 'Snapshot',
+        render: (item) => (
+          <details>
+            <summary>View server-issued snapshot</summary>
+            <pre className="result-json">
+              {JSON.stringify(item.snapshot, null, 2)}
+            </pre>
+          </details>
+        ),
+      },
+    ],
+    [],
+  );
+
+  return (
+    <PageFrame id="main-content" width="wide" tabIndex={-1}>
+      <PageHeader
+        eyebrow="Registrar"
+        title="Student information system"
+        subtitle="Academic records, native Class participation, attendance, and issuance remain distinct authoritative facts."
+        actions={
+          <div className="inline-actions">
+            <Button asChild variant="secondary">
+              <Link to="/attendance">Attendance</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to="/student-services">Restricted services</Link>
+            </Button>
+          </div>
+        }
+      />
+      {!operationId ? (
+        <WorkspaceNotice tone="attention">
+          Select an operation workspace before using registrar records or
+          commands.
+        </WorkspaceNotice>
+      ) : null}
+      <WorkspaceNotice tone="info">
+        Credit and noncredit participation share the native Class lifecycle. An
+        academic student record and placement are not substitutes for program
+        enrollment, and the browser never calculates official credit or
+        graduation eligibility.
+      </WorkspaceNotice>
+      <div className="operations-grid">
+        <WorkspacePanel
+          title="Enrollment placements"
+          description="Confirmed common participation and native Class placement readback."
+        >
+          <DirectoryTable
+            label="Enrollment placements"
+            caption="Authorized enrollment placements for the current context."
+            rows={placements.data?.items || []}
+            columns={placementColumns}
+            rowKey={(item) => item.classEnrollmentId}
+            loading={placements.loading ? 'Loading placements.' : false}
+            {...(placements.error instanceof Error
+              ? { error: placements.error.message }
+              : {})}
+            onRetry={() => void placements.refetch()}
+            empty={
+              <EmptyState
+                title="No placement records"
+                description="Interest, applications, offers, and reservations are not enrollment placements."
+              />
+            }
+          />
+        </WorkspacePanel>
+        <WorkspacePanel
+          title="Academic students"
+          description="Formal school records scoped to the selected operation."
+        >
+          <DirectoryTable
+            label="Academic students"
+            caption="Authorized academic student records; credit status is established elsewhere."
+            rows={students.data?.items || []}
+            columns={studentColumns}
+            rowKey={(item) => item.id}
+            loading={students.loading ? 'Loading academic students.' : false}
+            {...(students.error instanceof Error
+              ? { error: students.error.message }
+              : {})}
+            onRetry={() => void students.refetch()}
+            empty={<EmptyState title="No academic students" kind="records" />}
+          />
+        </WorkspacePanel>
+      </div>
+      <WorkspacePanel
+        title="Issued transcripts"
+        description="Read-only snapshots returned by the API. Locally rendered content is not an issued credential or downloadable legal record."
+      >
+        <DirectoryTable
+          label="Academic transcripts"
+          caption="Immutable server-issued transcript snapshots and revision lineage."
+          rows={transcripts.data?.items || []}
+          columns={transcriptColumns}
+          rowKey={(item) => item.id}
+          loading={transcripts.loading ? 'Loading issued transcripts.' : false}
+          {...(transcripts.error instanceof Error
+            ? { error: transcripts.error.message }
+            : {})}
+          onRetry={() => void transcripts.refetch()}
+          empty={<EmptyState title="No issued transcripts" kind="records" />}
+        />
+      </WorkspacePanel>
+      <div className="operations-grid">
+        <WorkspacePanel title="Create academic year">
+          <OperationForm
+            compact
+            fields={[
+              { name: 'name', label: 'Year name', required: true },
+              {
+                name: 'startsOn',
+                label: 'Starts on (YYYY-MM-DD)',
+                required: true,
+              },
+              { name: 'endsOn', label: 'Ends on (YYYY-MM-DD)', required: true },
+            ]}
+            submitLabel="Create year"
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST('/api/v1/academic-years', {
+                  headers,
+                  body: {
+                    operationId,
+                    name: formText(values['name']).trim(),
+                    startsOn: formText(values['startsOn']).trim(),
+                    endsOn: formText(values['endsOn']).trim(),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+        <WorkspacePanel title="Create academic term">
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'academicYearId',
+                label: 'Academic year ID',
+                required: true,
+              },
+              { name: 'name', label: 'Term name', required: true },
+              {
+                name: 'startsOn',
+                label: 'Starts on (YYYY-MM-DD)',
+                required: true,
+              },
+              { name: 'endsOn', label: 'Ends on (YYYY-MM-DD)', required: true },
+            ]}
+            submitLabel="Create term"
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST('/api/v1/academic-terms', {
+                  headers,
+                  body: {
+                    academicYearId: formText(values['academicYearId']).trim(),
+                    name: formText(values['name']).trim(),
+                    startsOn: formText(values['startsOn']).trim(),
+                    endsOn: formText(values['endsOn']).trim(),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+        <WorkspacePanel title="Create academic student">
+          <OperationForm
+            compact
+            fields={[
+              { name: 'personId', label: 'Person ID', required: true },
+              {
+                name: 'studentNumber',
+                label: 'Student number',
+                required: true,
+              },
+            ]}
+            submitLabel="Create record"
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST('/api/v1/academic-students', {
+                  headers,
+                  body: {
+                    operationId,
+                    personId: formText(values['personId']).trim(),
+                    studentNumber: formText(values['studentNumber']).trim(),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                }),
+              )
+            }
+            onSuccess={() => void students.refetch()}
+          />
+        </WorkspacePanel>
+        <WorkspacePanel title="Place academic student">
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'studentRecordId',
+                label: 'Academic student ID',
+                required: true,
+              },
+              { name: 'enrollmentId', label: 'Enrollment ID', required: true },
+              {
+                name: 'academicYearId',
+                label: 'Academic year ID',
+                required: true,
+              },
+              { name: 'gradeLevel', label: 'Grade level', required: true },
+              {
+                name: 'validFrom',
+                label: 'Valid from (ISO time)',
+                required: true,
+              },
+              { name: 'validTo', label: 'Valid to (ISO time)' },
+            ]}
+            submitLabel="Record placement"
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST('/api/v1/academic-placements', {
+                  headers,
+                  body: {
+                    studentRecordId: formText(values['studentRecordId']).trim(),
+                    enrollmentId: formText(values['enrollmentId']).trim(),
+                    academicYearId: formText(values['academicYearId']).trim(),
+                    gradeLevel: formText(values['gradeLevel']).trim(),
+                    validFrom: formText(values['validFrom']).trim(),
+                    ...(formText(values['validTo']).trim()
+                      ? { validTo: formText(values['validTo']).trim() }
+                      : {}),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+        <WorkspacePanel
+          title="Adopt official grade"
+          description="Uses a released outcome; it does not average assignments or promote a draft grade."
+        >
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'studentRecordId',
+                label: 'Academic student ID',
+                required: true,
+              },
+              {
+                name: 'outcomeId',
+                label: 'Released outcome ID',
+                required: true,
+              },
+              { name: 'termId', label: 'Academic term ID' },
+              { name: 'priorGradeId', label: 'Prior official grade ID' },
+            ]}
+            submitLabel="Adopt grade"
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST('/api/v1/official-academic-grades', {
+                  headers,
+                  body: {
+                    studentRecordId: formText(values['studentRecordId']).trim(),
+                    outcomeId: formText(values['outcomeId']).trim(),
+                    ...(formText(values['termId']).trim()
+                      ? { termId: formText(values['termId']).trim() }
+                      : {}),
+                    ...(formText(values['priorGradeId']).trim()
+                      ? {
+                          priorGradeId: formText(values['priorGradeId']).trim(),
+                        }
+                      : {}),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+        <WorkspacePanel title="Award academic credit">
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'officialGradeId',
+                label: 'Official grade ID',
+                required: true,
+              },
+              { name: 'credits', label: 'Credits', required: true },
+              { name: 'subject', label: 'Subject', required: true },
+            ]}
+            submitLabel="Award credit"
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST('/api/v1/academic-credit-awards', {
+                  headers,
+                  body: {
+                    officialGradeId: formText(values['officialGradeId']).trim(),
+                    credits: formText(values['credits']).trim(),
+                    subject: formText(values['subject']).trim(),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+        <WorkspacePanel title="Issue academic transcript">
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'studentRecordId',
+                label: 'Academic student ID',
+                required: true,
+              },
+              { name: 'priorIssuanceId', label: 'Prior transcript ID' },
+            ]}
+            submitLabel="Issue transcript"
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST('/api/v1/academic-transcripts', {
+                  headers,
+                  body: {
+                    studentRecordId: formText(values['studentRecordId']).trim(),
+                    operationId,
+                    ...(formText(values['priorIssuanceId']).trim()
+                      ? {
+                          priorIssuanceId: formText(
+                            values['priorIssuanceId'],
+                          ).trim(),
+                        }
+                      : {}),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                }),
+              )
+            }
+            onSuccess={() => void transcripts.refetch()}
+          />
+        </WorkspacePanel>
+        <WorkspacePanel title="Check graduation eligibility">
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'studentRecordId',
+                label: 'Academic student ID',
+                required: true,
+              },
+              {
+                name: 'requirementId',
+                label: 'Requirement ID',
+                required: true,
+              },
+            ]}
+            submitLabel="Check server eligibility"
+            successLabel="Eligibility read complete."
+            renderResult={(result) => {
+              const eligibility = result as {
+                eligible: boolean;
+                requiredCount: number;
+                fulfilledCount: number;
+              };
+              return (
+                <p>
+                  Server decision:{' '}
+                  <strong>
+                    {eligibility.eligible ? 'Eligible' : 'Not eligible'}
+                  </strong>
+                  . {eligibility.fulfilledCount} of {eligibility.requiredCount}{' '}
+                  requirements fulfilled.
+                </p>
+              );
+            }}
+            onSubmit={async (values) =>
+              unwrap(
+                await client.GET('/api/v1/graduation-eligibility', {
+                  headers,
+                  params: {
+                    query: {
+                      studentRecordId: formText(
+                        values['studentRecordId'],
+                      ).trim(),
+                      requirementId: formText(values['requirementId']).trim(),
+                    },
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+        <WorkspacePanel title="Record graduation decision">
+          <OperationForm
+            compact
+            fields={[
+              {
+                name: 'studentRecordId',
+                label: 'Academic student ID',
+                required: true,
+              },
+              {
+                name: 'requirementId',
+                label: 'Requirement ID',
+                required: true,
+              },
+              {
+                name: 'decision',
+                label: 'Decision',
+                required: true,
+                type: 'select',
+                options: [
+                  { value: 'approved', label: 'Approved' },
+                  { value: 'denied', label: 'Denied' },
+                  { value: 'deferred', label: 'Deferred' },
+                ],
+              },
+              { name: 'priorDecisionId', label: 'Prior decision ID' },
+            ]}
+            submitLabel="Record decision"
+            onSubmit={async (values) =>
+              unwrap(
+                await client.POST('/api/v1/graduation-decisions', {
+                  headers,
+                  body: {
+                    studentRecordId: formText(values['studentRecordId']).trim(),
+                    requirementId: formText(values['requirementId']).trim(),
+                    decision: formText(values['decision']) as
+                      'approved' | 'denied' | 'deferred',
+                    ...(formText(values['priorDecisionId']).trim()
+                      ? {
+                          priorDecisionId: formText(
+                            values['priorDecisionId'],
+                          ).trim(),
+                        }
+                      : {}),
+                    idempotencyKey: formText(values['idempotencyKey']),
+                  },
+                }),
+              )
+            }
+          />
+        </WorkspacePanel>
+      </div>
+    </PageFrame>
+  );
+}

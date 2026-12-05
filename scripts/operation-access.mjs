@@ -2,6 +2,7 @@ const bootstrap = new Map([
   ['getLiveness', ['get', '/api/v1/health/live']],
   ['getReadiness', ['get', '/api/v1/health/ready']],
   ['createAuthSession', ['post', '/api/v1/auth/sessions']],
+  ['acceptAccessInvitation', ['post', '/api/v1/auth/registrations']],
 ]);
 
 function bearerOnly(security) {

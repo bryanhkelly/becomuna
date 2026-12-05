@@ -1,0 +1,81 @@
+-- JOINT-03 authenticated guardian commands and current-consent disclosure.
+-- Run after persona_operations.sql and cross_domain.sql. Roll back synthetic facts.
+DO $test$
+DECLARE
+ org uuid := '00000000-0000-4000-8000-000000000001';
+ actor_id uuid := '00000000-0000-4000-8000-00000000000c';
+ dependent uuid := '00000000-0000-4000-8000-000000001300';
+ guardian uuid := '00000000-0000-4000-8000-00000000000e';
+ scope_ref uuid := '00000000-0000-4000-8000-0000000000a4';
+ website uuid := gen_random_uuid();
+ publication_revision uuid := gen_random_uuid();
+ preview_revision uuid := gen_random_uuid();
+ template_version uuid := '00000000-0000-4000-8000-000000001149';
+ brand_version uuid := '00000000-0000-4000-8000-000000001147';
+ other_org uuid;
+ role_id_new uuid := gen_random_uuid();
+ permission_new uuid := gen_random_uuid();
+ acct uuid := gen_random_uuid();
+ grant_id uuid := gen_random_uuid();
+ session_id uuid := gen_random_uuid();
+ authority uuid := gen_random_uuid();
+ consent_scope uuid := gen_random_uuid();
+ consent_id_new uuid := gen_random_uuid();
+ revoked_id uuid := gen_random_uuid();
+ story_payload jsonb;
+ projected jsonb;
+BEGIN
+ BEGIN
+ SELECT id INTO other_org FROM organizations WHERE id<>org LIMIT 1;
+ IF other_org IS NULL THEN RAISE EXCEPTION 'missing independent organization fixture'; END IF;
+ INSERT INTO roles(id,code,name) VALUES(role_id_new,'joint03_test_admin','Test admin');
+ INSERT INTO permissions(id,code) VALUES(permission_new,'manage_organization') ON CONFLICT(code) DO UPDATE SET code=EXCLUDED.code RETURNING id INTO permission_new;
+ INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),role_id_new,permission_new);
+ INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES(gen_random_uuid(),actor_id,role_id_new,scope_ref,now()-interval '1 hour');
+ INSERT INTO accounts(id,status) VALUES(acct,'active');
+ INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from) VALUES(grant_id,acct,actor_id,'self',now()-interval '1 hour');
+ INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method) VALUES(session_id,acct,'joint03-test',now()+interval '1 hour',actor_id,grant_id,now()-interval '1 minute',now(),'password');
+ INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from) VALUES(gen_random_uuid(),session_id,acct,actor_id,grant_id,'self','self',now()-interval '1 minute');
+ PERFORM set_config('becomuna.actor_person_id',actor_id::text,true);
+ SET LOCAL ROLE becomuna_app;
+ FOR story_payload IN SELECT x FROM (VALUES ('[]'::jsonb),('{"learning":"true"}'::jsonb),('{"unknown":true}'::jsonb),('null'::jsonb)) q(x) LOOP
+  BEGIN PERFORM becomuna_auth.establish_guardian_authority(session_id,'joint03-test',authority,org,guardian,dependent,story_payload); RAISE EXCEPTION 'invalid scope accepted: %', story_payload;
+  EXCEPTION WHEN check_violation THEN NULL; END;
+ END LOOP;
+ BEGIN PERFORM becomuna_auth.establish_guardian_authority(session_id,'joint03-test',authority,other_org,guardian,dependent,'{"learning":true}'); RAISE EXCEPTION 'foreign organization accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM becomuna_auth.establish_guardian_authority(session_id,'joint03-test',authority,org,guardian,dependent,'{"learning":true}');
+ PERFORM becomuna_auth.establish_guardian_authority(session_id,'joint03-test',authority,org,guardian,dependent,'{"learning":true}');
+ BEGIN PERFORM becomuna_auth.establish_guardian_authority(session_id,'joint03-test',authority,org,guardian,dependent,'{"learning":false}'); RAISE EXCEPTION 'changed replay accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ RESET ROLE;
+ IF NOT EXISTS(SELECT 1 FROM guardian_authorities WHERE id=authority AND scope='{"learning":true}' AND verified_by=actor_id) THEN RAISE EXCEPTION 'persisted scope missing'; END IF;
+ INSERT INTO consent_scopes(id,controller_id,purpose,policy_version) VALUES(consent_scope,org,'site_story','joint03-test');
+ INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,consent_scope_id) VALUES(consent_id_new,guardian,guardian,'site_story','joint03-test','granted',now()-interval '1 minute',consent_scope);
+ story_payload:=jsonb_build_object('about','Safe','siteStory',jsonb_build_object('title','Synthetic', 'consentId',consent_id_new,'subjectId',guardian));
+ INSERT INTO websites(id,owner_id,name,status) VALUES(website,org,'JOINT-03 synthetic website','active');
+ INSERT INTO website_bindings(id,website_id,entity_id) VALUES(gen_random_uuid(),website,scope_ref);
+ INSERT INTO website_revisions(id,website_id,revision,template_version_id,brand_version_id,content,state) VALUES(publication_revision,website,1,template_version,brand_version,story_payload,'published'),(preview_revision,website,2,template_version,brand_version,story_payload,'draft');
+ INSERT INTO website_publications(id,website_revision_id,published_by,published_at,website_id) VALUES(gen_random_uuid(),publication_revision,actor_id,now(),website);
+ INSERT INTO website_domains(id,website_id,hostname,state,verified_at) VALUES(gen_random_uuid(),website,'joint03-synthetic.example.test','active',now());
+ INSERT INTO website_preview_grants(id,website_revision_id,token_digest,expires_at) VALUES(gen_random_uuid(),preview_revision,'joint03-preview-digest',now()+interval '1 hour');
+ IF NOT becomuna_auth.ws06_site_story_consent_current(website,story_payload) THEN RAISE EXCEPTION 'valid consent rejected'; END IF;
+ IF becomuna_auth.ws06_site_story_consent_current(website,jsonb_set(story_payload,'{siteStory,subjectId}',to_jsonb(dependent))) THEN RAISE EXCEPTION 'mismatched subject accepted'; END IF;
+ IF becomuna_auth.ws06_site_story_consent_current(website,'{"siteStory":{"consentId":"invalid"}}') THEN RAISE EXCEPTION 'malformed consent accepted'; END IF;
+ IF has_function_privilege('becomuna_app','becomuna_auth.ws06_site_story_consent_current(uuid,jsonb)','EXECUTE') OR has_function_privilege('becomuna_app','becomuna_auth.ws06_disclosable_website_content(uuid,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'private consent helper exposed'; END IF;
+ SET LOCAL ROLE becomuna_app;
+ SELECT r.content INTO projected FROM becomuna_auth.ws06_resolve_public_website('joint03-synthetic.example.test') r;
+ IF projected IS DISTINCT FROM '{"about":"Safe","siteStory":{"title":"Synthetic"}}'::jsonb THEN RAISE EXCEPTION 'public consent identifiers leaked or projection missing: %',projected; END IF;
+ SELECT r.content INTO projected FROM becomuna_auth.ws06_resolve_website_preview('joint03-preview-digest') r;
+ IF projected IS DISTINCT FROM '{"about":"Safe","siteStory":{"title":"Synthetic"}}'::jsonb THEN RAISE EXCEPTION 'preview consent identifiers leaked or projection missing: %',projected; END IF;
+ RESET ROLE;
+ UPDATE consents SET is_current=false WHERE id=consent_id_new;
+ INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,consent_scope_id,supersedes_id) VALUES(revoked_id,guardian,guardian,'site_story','joint03-test','revoked',now(),consent_scope,consent_id_new);
+ SET LOCAL ROLE becomuna_app;
+ SELECT r.content INTO projected FROM becomuna_auth.ws06_resolve_public_website('joint03-synthetic.example.test') r;
+ IF projected IS DISTINCT FROM '{"about":"Safe"}'::jsonb THEN RAISE EXCEPTION 'revoked public story leaked or safe content missing: %',projected; END IF;
+ SELECT r.content INTO projected FROM becomuna_auth.ws06_resolve_website_preview('joint03-preview-digest') r;
+ IF projected IS DISTINCT FROM '{"about":"Safe"}'::jsonb THEN RAISE EXCEPTION 'revoked preview story leaked or safe content missing: %',projected; END IF;
+ RESET ROLE;
+ IF NOT EXISTS (SELECT 1 FROM website_revisions r WHERE r.id=publication_revision AND r.content=story_payload) THEN RAISE EXCEPTION 'pinned publication evidence changed'; END IF;
+ RAISE EXCEPTION 'rollback test' USING ERRCODE='P1235';
+ EXCEPTION WHEN SQLSTATE 'P1235' THEN NULL; END;
+END $test$;

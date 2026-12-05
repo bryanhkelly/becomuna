@@ -9,7 +9,11 @@ import {
   ApiError,
   requireVisibleResult as one,
 } from '../../foundation/errors.js';
-import type { IdentityVerifier } from '../../foundation/identity.js';
+import { newId, type IdentityVerifier } from '../../foundation/identity.js';
+import {
+  createInvitationCode,
+  digestInvitationCode,
+} from '../../foundation/native-access.js';
 import {
   decodeCursor,
   instant,
@@ -407,6 +411,11 @@ export function createOrganizationService(
       },
     ) {
       assertOrganization(header, organizationId);
+      const invitationCode = createInvitationCode();
+      const invitationId = newId();
+      const invitationExpiresAt = new Date(
+        Date.now() + 7 * 24 * 60 * 60 * 1000,
+      );
       return withPrincipal(
         database,
         credential,
@@ -430,6 +439,17 @@ export function createOrganizationService(
             scopeId: body.scopeId,
           });
           const row = one(created.rows);
+          const issued = await repository.issueNativeInvitation(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            invitationId,
+            organizationId,
+            personId: row.person_id,
+            email: row.email,
+            tokenDigest: digestInvitationCode(invitationCode),
+            expiresAt: invitationExpiresAt,
+          });
+          const invitation = one(issued.rows);
           return {
             assignmentId: row.assignment_id,
             personId: row.person_id,
@@ -440,6 +460,8 @@ export function createOrganizationService(
             scopeId: row.scope_id,
             email: row.email,
             state: row.state,
+            invitationCode,
+            invitationExpiresAt: instant(invitation.expires_at),
           };
         },
       );

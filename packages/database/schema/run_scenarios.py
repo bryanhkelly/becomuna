@@ -15,6 +15,8 @@ from concurrency_scenarios import run_concurrency  # noqa: E402
 
 SCENARIOS = [
     ROOT / "schema" / "scenarios" / "core.sql",
+    ROOT / "schema" / "scenarios" / "db01_structural_integrity.sql",
+    ROOT / "schema" / "scenarios" / "db01_field_trip_scope.sql",
     ROOT / "schema" / "scenarios" / "sessions.sql",
     ROOT / "schema" / "scenarios" / "session_completion.sql",
     ROOT / "schema" / "scenarios" / "cross_domain.sql",
@@ -24,6 +26,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "authorization.sql",
     ROOT / "schema" / "scenarios" / "authorized_commands.sql",
     ROOT / "schema" / "scenarios" / "persona_operations.sql",
+    ROOT / "schema" / "candidates" / "joint03-acceptance.sql",
     ROOT / "schema" / "scenarios" / "grade_release.sql",
     ROOT / "schema" / "scenarios" / "delivery_lifecycle.sql",
     ROOT / "schema" / "scenarios" / "assessed_delivery.sql",
@@ -33,6 +36,8 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "file_platform.sql",
     ROOT / "schema" / "scenarios" / "resource_meetings.sql",
     ROOT / "schema" / "scenarios" / "shared_foundation_structure.sql",
+    ROOT / "schema" / "scenarios" / "resource_grants_meeting_launch.sql",
+    ROOT / "schema" / "scenarios" / "friendly_site_identity.sql",
 ]
 
 
@@ -53,12 +58,6 @@ def main() -> None:
     for scenario in SCENARIOS:
         psql_file(scenario, database)
     run_concurrency(database)
-    # Temporary draft acceptance; move into canonical forward/SCENARIOS on allocation.
-    for candidate in (
-        "friendly-site-identity.sql",
-        "friendly-site-identity-scenario.sql",
-    ):
-        psql_file(ROOT / "schema" / "candidates" / candidate, database)
     print(
         "scenarios passed database="
         + database

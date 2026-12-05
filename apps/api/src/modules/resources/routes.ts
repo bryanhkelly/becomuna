@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../foundation/database.js';
 import {
+  collectionSchemaOf,
   errorSchema,
   idempotencyKeySchema,
+  pageQuerySchema,
   uuidSchema,
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
@@ -174,5 +176,169 @@ export function registerResourceRoutes(
         request.params.eventId,
         request.body,
       ),
+  );
+}
+
+/** Register together with the allocated grant migration and regenerated SDK. */
+export function registerResourceGrantRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
+  const service = createResourceService(database);
+  const grant = { ...resource, grantId: uuidSchema };
+  const receipt = record({ grantId: uuidSchema, resourceId: uuidSchema });
+  const instant = { type: 'string', format: 'date-time' };
+
+  app.get<{
+    Params: OrganizationParams;
+    Querystring: {
+      direction: 'issued' | 'received';
+      limit?: number;
+      cursor?: string;
+    };
+  }>(
+    base + '/external-resource-grants',
+    {
+      schema: {
+        operationId: 'listExternalResourceGrants',
+        tags,
+        security,
+        params: record(organization),
+        querystring: {
+          ...pageQuerySchema,
+          required: ['direction'],
+          properties: {
+            ...pageQuerySchema.properties,
+            direction: { type: 'string', enum: ['issued', 'received'] },
+          },
+        },
+        response: {
+          200: collectionSchemaOf(
+            record({
+              grantId: uuidSchema,
+              resourceId: uuidSchema,
+              ownerId: uuidSchema,
+              granteeId: uuidSchema,
+              purpose: {
+                type: 'string',
+                enum: ['instruction', 'meeting', 'website', 'distribution'],
+              },
+              validFrom: instant,
+              validTo: { ...instant, nullable: true },
+              revokedAt: { ...instant, nullable: true },
+              state: { type: 'string' },
+              provider: { type: 'string' },
+              kind: { type: 'string' },
+              versionId: uuidSchema,
+              meetingId: { ...uuidSchema, nullable: true },
+              title: { type: 'string', nullable: true },
+            }),
+          ),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listGrants(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.query,
+      ),
+  );
+
+  app.post<{
+    Params: ResourceParams;
+    Body: {
+      granteeId: string;
+      purpose: 'instruction' | 'meeting' | 'website' | 'distribution';
+      validFrom: string;
+      validTo: string | null;
+      idempotencyKey: string;
+    };
+  }>(
+    base + '/external-resources/:resourceId/grants',
+    {
+      schema: {
+        operationId: 'issueExternalResourceGrant',
+        tags,
+        security,
+        params: record(resource),
+        body: record({
+          granteeId: uuidSchema,
+          purpose: {
+            type: 'string',
+            enum: ['instruction', 'meeting', 'website', 'distribution'],
+          },
+          validFrom: instant,
+          validTo: { ...instant, nullable: true },
+          idempotencyKey: idempotencyKeySchema,
+        }),
+        response: { 200: receipt, ...errors },
+      },
+    },
+    (request) =>
+      service.issueGrant(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.params.resourceId,
+        request.body,
+      ),
+  );
+
+  app.post<{ Params: ResourceParams & { grantId: string } }>(
+    base + '/external-resources/:resourceId/grants/:grantId/revoke',
+    {
+      schema: {
+        operationId: 'revokeExternalResourceGrant',
+        tags,
+        security,
+        params: record(grant),
+        response: { 200: receipt, ...errors },
+      },
+    },
+    (request) =>
+      service.revokeGrant(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.params.resourceId,
+        request.params.grantId,
+      ),
+  );
+}
+
+/** Enable only with the allocated launch command and regenerated SDK. */
+export function registerClassSessionMeetingLaunchRoute(
+  app: FastifyInstance,
+  database: Database,
+  accessKeys?: ResourceAccessKeys,
+): void {
+  const service = createResourceService(database, accessKeys);
+  app.post<{ Params: { occurrenceId: string } }>(
+    '/api/v1/class-sessions/:occurrenceId/meeting-launch',
+    {
+      schema: {
+        operationId: 'launchClassSessionMeeting',
+        tags,
+        security,
+        params: record({ occurrenceId: uuidSchema }),
+        response: {
+          200: record({
+            occurrenceId: uuidSchema,
+            meetingId: uuidSchema,
+            provider: { type: 'string' },
+            url: { type: 'string' },
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      reply.header('Referrer-Policy', 'no-referrer');
+      return service.launchMeeting(
+        bearerCredential(request.headers.authorization),
+        request.params.occurrenceId,
+      );
+    },
   );
 }

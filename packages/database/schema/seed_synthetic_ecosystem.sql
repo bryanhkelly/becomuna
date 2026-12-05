@@ -210,6 +210,7 @@ DECLARE
   role_key uuid;
   scope_ref uuid;
   teacher_role uuid;
+  registrar_role uuid;
   permission_code text;
 BEGIN
   -- staff_role expects an existing teacher definition. Match the retained
@@ -224,6 +225,16 @@ BEGIN
       PERFORM becomuna_auth.ensure_role_permission(teacher_role,permission_code);
     END LOOP;
   END IF;
+
+  registrar_role := becomuna_auth.ensure_role('registrar','Registrar');
+  FOREACH permission_code IN ARRAY ARRAY[
+    'read_academic_record','issue_academic_record','read_attendance',
+    'write_attendance','read_custody_status','write_safeguarding',
+    'read_safeguarding','write_student_health','read_student_health',
+    'write_student_support','read_student_support'
+  ] LOOP
+    PERFORM becomuna_auth.ensure_role_permission(registrar_role,permission_code);
+  END LOOP;
 
   FOR persona IN
     SELECT * FROM (VALUES
@@ -262,6 +273,43 @@ BEGIN
     VALUES (('10000006' || substr(persona.person_id::text,9))::uuid,
             persona.person_id,role_key,scope_ref,'infinity');
   END LOOP;
+END
+$$;
+
+-- Alex is the disposable Platform Super Administrator and can establish
+-- organizations and administer global account state after accepting this role.
+-- The platform scope anchors the global permission on the Becomuna Platform.
+-- Never restore an accepted or revoked assignment on seed replay.
+DO $$
+DECLARE
+  platform_role uuid;
+  platform_ref uuid;
+BEGIN
+  platform_role := becomuna_auth.ensure_role(
+    'platform_operator',
+    'Platform Super Administrator'
+  );
+  PERFORM becomuna_auth.ensure_role_permission(
+    platform_role,
+    'establish_organization'
+  );
+  PERFORM becomuna_auth.ensure_role_permission(
+    platform_role,
+    'administer_accounts'
+  );
+  SELECT id INTO STRICT platform_ref
+  FROM entity_refs
+  WHERE kind='organization'
+    AND organization_id='10000000-0000-4000-8000-000000000001';
+  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+  VALUES (
+    '10000008-0000-4000-8000-000000001009',
+    '10000000-0000-4000-8000-000000001009',
+    platform_role,
+    platform_ref,
+    'infinity'
+  )
+  ON CONFLICT DO NOTHING;
 END
 $$;
 

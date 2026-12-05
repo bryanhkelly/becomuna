@@ -240,7 +240,7 @@ INSERT INTO permissions (id, code) VALUES
 
 INSERT INTO roles (id, code, name) VALUES
   ('f1000000-0000-4000-8000-0000000000e6', 'organization_administrator', 'Organization administrator'),
-  ('f1000000-0000-4000-8000-0000000000e7', 'platform_operator', 'Platform operator');
+  ('f1000000-0000-4000-8000-0000000000e7', 'platform_operator', 'Platform Super Administrator');
 
 INSERT INTO role_permissions (id, role_id, permission_id) VALUES
   ('f1000000-0000-4000-8000-0000000000e8', 'f1000000-0000-4000-8000-0000000000e6', 'f1000000-0000-4000-8000-0000000000e4'),

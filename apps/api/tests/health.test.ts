@@ -44,3 +44,32 @@ void test('reports readiness as unavailable until database and identity are conf
   assert.match(String(response.headers['x-request-id']), /^[0-9a-f-]{36}$/);
   await app.close();
 });
+
+void test('allows scoped browser mutations and purpose-bound preview headers', async () => {
+  const origin = 'https://app.example.test';
+  const app = await createApp({ ...config, CORS_ORIGINS: origin });
+  try {
+    const response = await app.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/public/website-preview',
+      headers: {
+        origin,
+        'access-control-request-method': 'PUT',
+        'access-control-request-headers':
+          'authorization,x-becomuna-preview-token',
+      },
+    });
+    assert.equal(response.statusCode, 204);
+    assert.equal(response.headers['access-control-allow-origin'], origin);
+    assert.match(
+      String(response.headers['access-control-allow-methods']),
+      /\bPUT\b/,
+    );
+    assert.match(
+      String(response.headers['access-control-allow-headers']),
+      /x-becomuna-preview-token/i,
+    );
+  } finally {
+    await app.close();
+  }
+});

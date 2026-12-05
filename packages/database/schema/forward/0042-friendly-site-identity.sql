@@ -1,4 +1,4 @@
--- Unallocated friendly route identity candidate. Display names are not keys.
+-- Friendly route identity. Display names are not keys.
 -- UUIDs stay canonical; slugs are optional, explicitly claimed and stable.
 ALTER TABLE public.organizations ADD COLUMN route_slug text;
 ALTER TABLE public.organizations ADD CONSTRAINT organizations_route_slug_format

@@ -95,3 +95,115 @@ export function attachMeeting(
     ],
   );
 }
+
+export interface ResourceGrantInput {
+  granteeId: string;
+  purpose: 'instruction' | 'meeting' | 'website' | 'distribution';
+  validFrom: string;
+  validTo: string | null;
+}
+
+export function issueGrant(
+  sql: Sql,
+  command: ResourceCommand,
+  resourceId: string,
+  grantId: string,
+  input: ResourceGrantInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.issue_external_resource_grant($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id',
+    [
+      ...commandArgs(command),
+      resourceId,
+      grantId,
+      input.granteeId,
+      input.purpose,
+      input.validFrom,
+      input.validTo,
+    ],
+  );
+}
+
+export function revokeGrant(
+  sql: Sql,
+  command: ResourceCommand,
+  resourceId: string,
+  grantId: string,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.revoke_external_resource_grant($1,$2,$3,$4,$5) AS id',
+    [...commandArgs(command), resourceId, grantId],
+  );
+}
+
+interface MeetingLaunchRow {
+  association_id: string;
+  meeting_id: string;
+  resource_id: string;
+  version_id: string;
+  owner_id: string;
+  provider: string;
+  canonical_url: string;
+  access_envelope: string | null;
+}
+
+export function occurrenceScope(sql: Sql, occurrenceId: string) {
+  return sql.query<{
+    organization_id: string;
+    operation_id: string;
+    site_id: string | null;
+  }>(
+    "SELECT * FROM becomuna_auth.instruction_resource_scope('occurrence',$1)",
+    [occurrenceId],
+  );
+}
+
+export function authorizeMeetingLaunch(
+  sql: Sql,
+  command: ResourceCommand,
+  occurrenceId: string,
+  operationId: string,
+  siteId: string | null,
+) {
+  return sql.query<MeetingLaunchRow>(
+    'SELECT * FROM becomuna_auth.authorize_class_session_meeting_launch($1,$2,$3,$4,$5,$6)',
+    [
+      command.sessionId,
+      command.digest,
+      occurrenceId,
+      command.organizationId,
+      operationId,
+      siteId,
+    ],
+  );
+}
+
+interface ResourceGrantRow {
+  grant_id: string;
+  resource_id: string;
+  owner_id: string;
+  grantee_id: string;
+  purpose: ResourceGrantInput['purpose'];
+  valid_from: Date;
+  valid_to: Date | null;
+  revoked_at: Date | null;
+  state: string;
+  provider: string;
+  resource_kind: string;
+  version_id: string;
+  meeting_id: string | null;
+  title: string | null;
+}
+
+export function listGrants(
+  sql: Sql,
+  command: ResourceCommand,
+  direction: 'issued' | 'received',
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ResourceGrantRow>(
+    'SELECT * FROM becomuna_auth.list_external_resource_grants($1,$2,$3,$4,$5,$6)',
+    [...commandArgs(command), direction, limit, after],
+  );
+}

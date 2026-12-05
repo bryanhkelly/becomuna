@@ -137,7 +137,15 @@ if (
   !first.includes('applied 0031-campaign-delivery-receipts') ||
   !first.includes('applied 0032-external-resources-meetings') ||
   !first.includes('applied 0033-protected-resource-access') ||
-  !first.includes('applied 0034-shared-foundation-structure')
+  !first.includes('applied 0034-shared-foundation-structure') ||
+  !first.includes('applied 0035-operational-closure') ||
+  !first.includes('applied 0036-reporting-foundation') ||
+  !first.includes('applied 0037-db01-structural-integrity') ||
+  !first.includes('applied 0038-db01-candidate-integrity') ||
+  !first.includes('applied 0039-db01-field-trip-scope') ||
+  !first.includes('applied 0040-joint03-guardian-website-consent') ||
+  !first.includes('applied 0041-resource-grants-meeting-launch') ||
+  !first.includes('applied 0042-friendly-site-identity')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -176,7 +184,15 @@ if (
   !second.includes('skipped 0031-campaign-delivery-receipts') ||
   !second.includes('skipped 0032-external-resources-meetings') ||
   !second.includes('skipped 0033-protected-resource-access') ||
-  !second.includes('skipped 0034-shared-foundation-structure')
+  !second.includes('skipped 0034-shared-foundation-structure') ||
+  !second.includes('skipped 0035-operational-closure') ||
+  !second.includes('skipped 0036-reporting-foundation') ||
+  !second.includes('skipped 0037-db01-structural-integrity') ||
+  !second.includes('skipped 0038-db01-candidate-integrity') ||
+  !second.includes('skipped 0039-db01-field-trip-scope') ||
+  !second.includes('skipped 0040-joint03-guardian-website-consent') ||
+  !second.includes('skipped 0041-resource-grants-meeting-launch') ||
+  !second.includes('skipped 0042-friendly-site-identity')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -249,7 +265,15 @@ if (
   !upgrade.includes('applied 0031-campaign-delivery-receipts') ||
   !upgrade.includes('applied 0032-external-resources-meetings') ||
   !upgrade.includes('applied 0033-protected-resource-access') ||
-  !upgrade.includes('applied 0034-shared-foundation-structure')
+  !upgrade.includes('applied 0034-shared-foundation-structure') ||
+  !upgrade.includes('applied 0035-operational-closure') ||
+  !upgrade.includes('applied 0036-reporting-foundation') ||
+  !upgrade.includes('applied 0037-db01-structural-integrity') ||
+  !upgrade.includes('applied 0038-db01-candidate-integrity') ||
+  !upgrade.includes('applied 0039-db01-field-trip-scope') ||
+  !upgrade.includes('applied 0040-joint03-guardian-website-consent') ||
+  !upgrade.includes('applied 0041-resource-grants-meeting-launch') ||
+  !upgrade.includes('applied 0042-friendly-site-identity')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
@@ -319,6 +343,23 @@ if (
   throw new Error(
     'Shared foundation fresh, upgrade and compiled catalogs differ.',
   );
+}
+
+const reportingArtifact = fileURLToPath(
+  new URL(
+    '../packages/database/schema/reporting/catalog-fingerprints.sql',
+    import.meta.url,
+  ),
+);
+const reportingCatalog = (name) =>
+  psql(name, ['-At', '-f', reportingArtifact]).trim();
+const reportingBaseline = reportingCatalog(fresh);
+if (
+  !reportingBaseline.includes('becomuna_app|f|0|0') ||
+  reportingBaseline !== reportingCatalog(upgraded) ||
+  reportingBaseline !== reportingCatalog(compiled)
+) {
+  throw new Error('Reporting catalogs or private ACLs differ.');
 }
 
 const freshCatalog = catalog(fresh);

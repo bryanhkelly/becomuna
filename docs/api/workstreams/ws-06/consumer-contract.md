@@ -30,6 +30,24 @@ Downstream consumers use `work_tasks`, published `requirement_versions`, `requir
 
 WS-07 consumes a published `launch-package` as content metadata but retains sender, audience consent, campaign and delivery. WS-08 may use a launch task/evaluation for professional engagement assurance but does not write task prerequisites or requirements directly.
 
+## Task-history payload disposition
+
+The stable task-history envelope is typed; `details` is action-specific
+audit evidence. Task creation pins launch, title and state; assignee
+changes pin previous and new assignee; dependency creation identifies
+the prerequisite; completion pins previous and new state. These are
+historical facts, not an editable task projection or a permission grant.
+Consumers must interpret details by action and preserve unknown fields
+rather than inferring current state. The owner command authorizes the
+organization, operation, site and launch before reading audit records.
+
+The expanded launch SDK scenario checks the six expected audit rows,
+exact action-specific payloads against independently persisted evidence,
+actor attribution, bounded three-page traversal and unrelated and
+foreign actor denial. The rejected premature completion must not
+produce a completion record. Pagination is by audit UUID, not
+chronological order; display time is the separate occurrence timestamp.
+
 ## Qualification and authorization
 
 `publishSiteQualification` pins a published questionnaire and requirement versions. `createSiteQualificationApplication` preserves reassessment lineage. Evidence requests and submissions remain append-only. `decideSiteQualification` creates an immutable current decision; a conditional decision is not operating authority.

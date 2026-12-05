@@ -6,9 +6,11 @@ import {
   type IdentityVerifier,
 } from '../../foundation/identity.js';
 import {
+  assertGuardianAuthorityScope,
   assertIdempotencyKey,
   collectionSchemaOf,
   errorSchema,
+  guardianAuthorityScopeSchema,
   pageQuerySchema,
   recordSchemaOf,
   selectedOrganization,
@@ -78,6 +80,8 @@ const invitationRecord = recordSchemaOf({
   scopeId: uuidSchema,
   email: text,
   state: text,
+  invitationCode: { type: 'string', minLength: 24, maxLength: 128 },
+  invitationExpiresAt: { type: 'string', format: 'date-time' },
 });
 const identityBindingRecord = recordSchemaOf({
   id: uuidSchema,
@@ -92,7 +96,6 @@ const nullableInstant = {
   format: 'date-time',
   nullable: true,
 } as const;
-const scope = { type: 'object', additionalProperties: true } as const;
 const roleAcceptance = recordSchemaOf({
   assignmentId: uuidSchema,
   state: text,
@@ -207,7 +210,7 @@ const guardianAuthority = recordSchemaOf({
   authorityId: uuidSchema,
   guardianId: uuidSchema,
   dependentId: uuidSchema,
-  scope,
+  scope: guardianAuthorityScopeSchema,
 });
 const profileFields = {
   id: uuidSchema,
@@ -1350,6 +1353,11 @@ export function registerOrganizationRoutes(
   app.post(
     '/api/v1/organizations/:organizationId/guardian-authorities',
     {
+      preValidation: (request, _reply, done) => {
+        const body = request.body as { scope?: unknown } | undefined;
+        assertGuardianAuthorityScope(body?.scope);
+        done();
+      },
       schema: {
         operationId: 'establishGuardianAuthority',
         tags: ['Organization'],
@@ -1363,7 +1371,7 @@ export function registerOrganizationRoutes(
             authorityId: uuidSchema,
             guardianId: uuidSchema,
             dependentId: uuidSchema,
-            scope: { type: 'object', additionalProperties: true },
+            scope: guardianAuthorityScopeSchema,
           },
         },
         response: {

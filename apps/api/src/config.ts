@@ -24,6 +24,7 @@ const configSchema = z
       .regex(/^[a-z_][a-z0-9_]*$/)
       .default('becomuna_app'),
     DB_POOL_MAX: z.coerce.number().int().min(1).max(20).default(4),
+    CORS_ORIGINS: z.string().default(''),
     OIDC_ISSUER: z.preprocess(emptyToUndefined, z.string().url().optional()),
     OIDC_AUDIENCE: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     OIDC_JWKS_URI: z.preprocess(emptyToUndefined, z.string().url().optional()),
@@ -32,12 +33,7 @@ const configSchema = z
     if (value.NODE_ENV !== 'production') {
       return;
     }
-    for (const key of [
-      'DATABASE_URL',
-      'OIDC_ISSUER',
-      'OIDC_AUDIENCE',
-      'OIDC_JWKS_URI',
-    ] as const) {
+    for (const key of ['DATABASE_URL'] as const) {
       if (!value[key]) {
         context.addIssue({
           code: 'custom',

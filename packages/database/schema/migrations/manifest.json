@@ -338,6 +338,86 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0034-shared-foundation-structure and recorded its artifact checksum",
       "skippedMessage": "skipped 0034-shared-foundation-structure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0035-operational-closure",
+      "sql": "0035-operational-closure.sql",
+      "modelSha256": "d34038a5bb98e328addc69a238b0f8c5f0bba5607a5f99041846993127d06064",
+      "schemaSha256": "79bc5b6b28d9947db5d2b02374d6af25ea0e687b0ae434d8a9b75716ef6b6648",
+      "artifact": "../forward/0035-operational-closure.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0035-operational-closure and recorded its artifact checksum",
+      "skippedMessage": "skipped 0035-operational-closure; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0036-reporting-foundation",
+      "sql": "0036-reporting-foundation.sql",
+      "modelSha256": "da1f0282fe7d51cdbab9c7957eb1b915c71313dec20cb73fcef08d512394f004",
+      "schemaSha256": "33ee273deeecbe16df6b2e58736ea537c2178b336f52de26e3377687e8bb7311",
+      "artifact": "../forward/0036-reporting-foundation.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0036-reporting-foundation and recorded its artifact checksum",
+      "skippedMessage": "skipped 0036-reporting-foundation; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0037-db01-structural-integrity",
+      "sql": "0037-db01-structural-integrity.sql",
+      "modelSha256": "604b4eeb317541171e5f54b4193cf2c2d9b08d06401e970ef274fadf77a8821c",
+      "schemaSha256": "36807340783f1ca5315af7610dcd9f7307ecc601618be24c868219ad92f28f78",
+      "artifact": "../forward/0037-db01-structural-integrity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0037-db01-structural-integrity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0037-db01-structural-integrity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0038-db01-candidate-integrity",
+      "sql": "0038-db01-candidate-integrity.sql",
+      "modelSha256": "276d67d76a365529639176b197faa685d906f31b9e557f001b5031a4fae6be80",
+      "schemaSha256": "97a8e3315cafad67016ac281a72529190140a14abf3f614f8923fec0aab98b77",
+      "artifact": "../forward/0038-db01-candidate-integrity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0038-db01-candidate-integrity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0038-db01-candidate-integrity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0039-db01-field-trip-scope",
+      "sql": "0039-db01-field-trip-scope.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "7ef3134b2cc6a4260dd28db26fcd91b0e4efa4340c9c332533b4e65c92ef89c5",
+      "artifact": "../forward/0039-db01-field-trip-scope.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0039-db01-field-trip-scope and recorded its artifact checksum",
+      "skippedMessage": "skipped 0039-db01-field-trip-scope; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0040-joint03-guardian-website-consent",
+      "sql": "0040-joint03-guardian-website-consent.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "dc2623ee30b7b229dbd9a481387cb0a24cf36d597c45587a59fd80c4a8d5fa7d",
+      "artifact": "../forward/0040-joint03-guardian-website-consent.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0040-joint03-guardian-website-consent and recorded its artifact checksum",
+      "skippedMessage": "skipped 0040-joint03-guardian-website-consent; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0041-resource-grants-meeting-launch",
+      "sql": "0041-resource-grants-meeting-launch.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "887ca5d1362414ce97a2bfce0ce4fde57667a3cf96dd0350d88d5566ec0dea87",
+      "artifact": "../forward/0041-resource-grants-meeting-launch.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0041-resource-grants-meeting-launch and recorded its artifact checksum",
+      "skippedMessage": "skipped 0041-resource-grants-meeting-launch; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0042-friendly-site-identity",
+      "sql": "0042-friendly-site-identity.sql",
+      "modelSha256": "b122b7954c61d4a610d006ed18c5e665b0063d6f01f3ccda64d8c5537628f1a3",
+      "schemaSha256": "131d50da9e3cc84fbc3417ba2141c6c38177483b96cf81b45e7e5874e4f64530",
+      "artifact": "../forward/0042-friendly-site-identity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0042-friendly-site-identity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0042-friendly-site-identity; recorded checksum matches the forward artifact"
     }
   ]
 }

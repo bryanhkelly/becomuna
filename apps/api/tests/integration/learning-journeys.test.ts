@@ -8,6 +8,10 @@ import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose';
 import {
   createBecomunaClient,
   credentialStore,
+  loadDependentGrades,
+  loadLearnerClasswork,
+  loadMyLearning,
+  loadTeacherReviewQueue,
 } from '../../../../packages/sdk/src/index.js';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
@@ -26,7 +30,7 @@ const IDS = {
   ada: 'f1000000-0000-4000-8000-000000000020',
   grace: 'f1000000-0000-4000-8000-000000000021',
   ruth: 'f1000000-0000-4000-8000-000000000022',
-  guardianAuthority: 'f1000000-0000-4000-8000-000000000054',
+  guardianAuthority: 'd4000000-0000-4000-8000-000000000015',
   teacherRole: 'f1000000-0000-4000-8000-000000000073',
   readGradebookPermission: 'f1000000-0000-4000-8000-000000000076',
   learnerEnrollment: 'f1000000-0000-4000-8000-000000000033',
@@ -127,6 +131,9 @@ function resetDatabase(): void {
        'f1000000-0000-4000-8000-000000000084',now()-interval '1 day',
        now()+interval '30 days'
      );
+     INSERT INTO guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+       VALUES('${IDS.guardianAuthority}','${IDS.ruth}','${IDS.ada}',
+              '{"gradebook":true}'::jsonb,'${IDS.grace}',now()-interval '1 day');
      INSERT INTO roles(id,code,name)
        VALUES('d4000000-0000-4000-8000-000000000006','guardian','Guardian');
      INSERT INTO role_permissions(id,role_id,permission_id)
@@ -291,10 +298,11 @@ void test(
     }
     const credentials = credentialStore();
     let organization: string | undefined;
-    const client = createBecomunaClient({
+    const sdkOptions = {
       baseUrl: `http://127.0.0.1:${address.port}`,
       accessToken: credentials.accessToken,
-    });
+    };
+    const client = createBecomunaClient(sdkOptions);
     client.use({
       onRequest({ request }) {
         if (organization && !request.headers.has('x-becomuna-organization')) {
@@ -441,6 +449,7 @@ void test(
       );
       assert.equal(curriculum.response.status, 200);
       assert.equal(curriculum.data?.items.length, 1);
+      assert.deepEqual(curriculum.data?.items[0]?.configuration, {});
       const activityId = text(curriculum.data?.items[0] ?? {}, 'activityId');
       const lessonId = text(curriculum.data?.items[0] ?? {}, 'lessonId');
       const study = await client.POST(
@@ -511,6 +520,16 @@ void test(
       );
       assert.equal(progress.response.status, 200);
       assert.equal(progress.data?.completedActivityCount, 1);
+      const learning = await loadMyLearning(sdkOptions, {
+        organizationId: IDS.harbor,
+      });
+      const myClass = learning.items.find(
+        (entry) => entry.class.id === IDS.classId,
+      );
+      assert.ok(myClass);
+      assert.deepEqual(myClass.progress, progress.data);
+      assert.equal(myClass.resumeActivity, null);
+      assert.equal(myClass.recentCompletions[0]?.activityId, activityId);
       const ended = await client.POST('/api/v1/study-sessions/{studyId}/end', {
         params: { path: { studyId } },
       });
@@ -557,6 +576,13 @@ void test(
         (row) => text(row, 'id') === submissionId,
       );
       assert.ok(visible);
+      const teacherQueue = await loadTeacherReviewQueue(sdkOptions, {
+        organizationId: IDS.harbor,
+        classId: IDS.classId,
+      });
+      assert.ok(
+        teacherQueue.awaitingGrade.some((row) => row.id === submissionId),
+      );
       const submissionRevisionId = text(resubmitted.data ?? {}, 'revisionId');
       const download = await client.POST(
         '/api/v1/classes/{classId}/submission-revisions/{revisionId}/files/{assetId}/download',
@@ -650,6 +676,11 @@ void test(
       assert.equal(gradebook.response.status, 200);
       assert.equal(gradebook.data?.items.length, 1);
       assert.equal(gradebook.data?.items[0]?.points, '85.000000');
+      const classwork = await loadLearnerClasswork(sdkOptions, {
+        organizationId: IDS.harbor,
+        classId: IDS.classId,
+      });
+      assert.deepEqual(classwork.grades, gradebook.data?.items);
 
       await signIn('guardian-a');
       const guardianView = await client.GET(
@@ -662,6 +693,12 @@ void test(
       );
       assert.equal(guardianView.response.status, 200);
       assert.equal(guardianView.data?.items.length, 1);
+      const dependentGrades = await loadDependentGrades(sdkOptions, {
+        organizationId: IDS.harbor,
+        learnerId: IDS.ada,
+        classId: IDS.classId,
+      });
+      assert.deepEqual(dependentGrades.items, guardianView.data?.items);
       const privateNotes = await client.GET(
         '/api/v1/classes/{classId}/lesson-notes',
         { params: { path: { classId: IDS.classId } } },
@@ -780,6 +817,11 @@ void test(
       assert.equal(attemptItems.response.status, 200);
       assert.equal(attemptItems.data?.items.length, 1);
       assert.equal('scoringKey' in (attemptItems.data?.items[0] ?? {}), false);
+      assert.deepEqual(attemptItems.data?.items[0]?.prompt, {
+        text: 'Which detail supports the main claim?',
+      });
+      assert.equal(attemptItems.data?.items[0]?.responseRevision, 0);
+      assert.equal(attemptItems.data?.items[0]?.response, null);
       const attemptItemId = text(attemptItems.data?.items[0] ?? {}, 'itemId');
       const assessmentResponse = await client.POST(
         '/api/v1/assessment-attempts/{attemptId}/items/{itemId}/responses',
@@ -793,11 +835,30 @@ void test(
         },
       );
       assert.equal(assessmentResponse.response.status, 201);
+      const answeredItems = await client.GET(
+        '/api/v1/assessment-attempts/{attemptId}/items',
+        { params: { path: { attemptId } } },
+      );
+      assert.equal(answeredItems.response.status, 200);
+      assert.equal(answeredItems.data?.items[0]?.responseRevision, 1);
+      assert.deepEqual(answeredItems.data?.items[0]?.response, {
+        choice: 'evidence',
+      });
+      assert.equal('scoringKey' in (answeredItems.data?.items[0] ?? {}), false);
       const submittedAssessment = await client.POST(
         '/api/v1/assessment-attempts/{attemptId}/submit',
         { params: { path: { attemptId } } },
       );
       assert.equal(submittedAssessment.response.status, 200);
+      const learnerScoringQueue = await client.GET(
+        '/api/v1/assessment-scoring-assignments/{scoringAssignmentId}/responses',
+        { params: { path: { scoringAssignmentId } } },
+      );
+      assert.equal(learnerScoringQueue.response.status, 200);
+      assert.deepEqual(learnerScoringQueue.data, {
+        items: [],
+        nextCursor: null,
+      });
 
       await signIn('teacher-a', IDS.harbor);
       const scoringQueue = await client.GET(
@@ -806,12 +867,16 @@ void test(
       );
       assert.equal(scoringQueue.response.status, 200);
       assert.equal(scoringQueue.data?.items.length, 1);
-      assert.equal(
-        JSON.stringify(scoringQueue.data?.items[0] ?? {}).includes(
-          'correctChoice',
-        ),
-        true,
-      );
+      assert.deepEqual(scoringQueue.data?.items[0]?.scoringKey, {
+        correctChoice: 'evidence',
+      });
+      assert.deepEqual(scoringQueue.data?.items[0]?.prompt, {
+        text: 'Which detail supports the main claim?',
+      });
+      assert.deepEqual(scoringQueue.data?.items[0]?.response, {
+        choice: 'evidence',
+      });
+      assert.equal(scoringQueue.data?.items[0]?.responseRevision, 1);
       const responseId = text(scoringQueue.data?.items[0] ?? {}, 'responseId');
       const score = await client.POST(
         '/api/v1/assessment-responses/{responseId}/scores',
