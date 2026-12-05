@@ -1837,7 +1837,7 @@ void test(
           correctedAttendance.data ?? {},
           'attendanceId',
         );
-        const replay = await client.POST('/api/v1/daily-attendance', {
+        const attendanceReplay = await client.POST('/api/v1/daily-attendance', {
           body: {
             enrollmentId: IDS.fieldsEnrollment,
             attendanceDate,
@@ -1847,9 +1847,9 @@ void test(
             idempotencyKey: 'milo-late-correction',
           },
         });
-        assert.equal(replay.response.status, 200);
+        assert.equal(attendanceReplay.response.status, 200);
         assert.equal(
-          field(replay.data ?? {}, 'attendanceId'),
+          field(attendanceReplay.data ?? {}, 'attendanceId'),
           correctedAttendanceId,
         );
         const staleCorrection = await client.POST('/api/v1/daily-attendance', {
@@ -1862,7 +1862,7 @@ void test(
             idempotencyKey: 'milo-stale-correction',
           },
         });
-        assert.equal(staleCorrection.response.status, 409);
+        assert.equal(staleCorrection.response.status, 422);
         const attendanceRows = JSON.parse(
           psql(
             DATABASE,
