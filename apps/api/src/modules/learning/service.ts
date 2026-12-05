@@ -113,6 +113,49 @@ function requireLearnerGrantScope(
 
 export function createLearningService(database: Database) {
   return {
+    sourceBackedCredentials(
+      credential: string,
+      issuerId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          if (principal.representedPersonId !== principal.actorPersonId) {
+            throw new ApiError(
+              403,
+              'context_required',
+              'Select your own learner context to access private credentials.',
+            );
+          }
+          const result = await repository.sourceBackedCredentials(
+            sql,
+            issuerId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.id,
+              credentialVersionId: row.credential_version_id,
+              personId: row.person_id,
+              issuerId: row.issuer_id,
+              issuedAt: instant(row.issued_at),
+              expiresAt: instant(row.expires_at),
+              revokedAt: instant(row.revoked_at),
+              supersedesId: row.supersedes_id,
+              status: row.status,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
+    },
     grantLearnerGradebookAccess(
       credential: string,
       path: { organizationId: string; operationId: string },
