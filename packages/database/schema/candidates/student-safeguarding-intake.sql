@@ -248,3 +248,73 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.submit_safeguarding_observation(uuid,tex
 GRANT EXECUTE ON FUNCTION becomuna_auth.my_safeguarding_receipt(uuid,text,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.safeguarding_intake_queue(uuid,text,uuid,integer,uuid) TO becomuna_app;
 GRANT EXECUTE ON FUNCTION becomuna_auth.triage_safeguarding_observation(uuid,text,uuid,uuid,uuid,uuid,uuid,text) TO becomuna_app;
+
+-- Case access is separate from triage queue authority. A revoked case
+-- assignment must stop access even if the actor previously owned the case.
+CREATE OR REPLACE FUNCTION becomuna_auth.safeguarding_case_intake(
+  p_session uuid,p_digest text,p_operation uuid,p_case uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(report_id uuid,received_at timestamptz,report jsonb)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid;
+BEGIN
+  v_actor:=becomuna_auth.require_safeguarding_triage(p_session,p_digest,p_operation);
+  IF NOT EXISTS(
+    SELECT 1 FROM safeguarding_cases c JOIN safeguarding_case_access a ON a.case_id=c.id
+    WHERE c.id=p_case AND c.operation_id=p_operation AND a.person_id=v_actor
+      AND a.purpose IN ('case_owner','investigator','reviewer')
+      AND a.revoked_at IS NULL AND a.valid_from<=now()
+      AND (a.valid_to IS NULL OR a.valid_to>now())
+  ) THEN RAISE EXCEPTION 'case access unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+  RETURN QUERY SELECT r.id,r.received_at,r.report FROM safeguarding_reports r
+    WHERE r.case_id=p_case AND r.operation_id=p_operation
+      AND (p_after IS NULL OR r.id>p_after)
+    ORDER BY r.id LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+
+-- State transitions are locked, append-only and require a current named
+-- owner grant as well as operation-wide safeguarding command permission.
+CREATE OR REPLACE FUNCTION becomuna_auth.advance_safeguarding_case(
+  p_session uuid,p_digest text,p_operation uuid,p_case uuid,p_event uuid,
+  p_expected text,p_next text,p_reason text
+) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid; v_case safeguarding_cases%ROWTYPE;
+  v_prior safeguarding_events%ROWTYPE; v_payload jsonb; v_kind text;
+BEGIN
+  v_actor:=becomuna_auth.require_safeguarding_triage(p_session,p_digest,p_operation);
+  SELECT * INTO v_case FROM safeguarding_cases
+    WHERE id=p_case AND operation_id=p_operation FOR UPDATE;
+  IF v_case.id IS NULL OR v_case.case_owner_id<>v_actor OR NOT EXISTS(
+    SELECT 1 FROM safeguarding_case_access a
+    WHERE a.case_id=p_case AND a.person_id=v_actor AND a.purpose='case_owner'
+      AND a.revoked_at IS NULL AND a.valid_from<=now()
+      AND (a.valid_to IS NULL OR a.valid_to>now())
+  ) THEN RAISE EXCEPTION 'case command unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+  IF p_event IS NULL OR p_expected IS NULL OR p_next IS NULL
+    OR length(btrim(coalesce(p_reason,''))) NOT BETWEEN 1 AND 4000
+    OR NOT ((p_expected='open' AND p_next='triaged')
+      OR (p_expected='triaged' AND p_next='investigating')
+      OR (p_expected='investigating' AND p_next='resolved')
+      OR (p_expected='resolved' AND p_next='closed'))
+  THEN RAISE EXCEPTION 'invalid case transition' USING ERRCODE='check_violation'; END IF;
+  v_kind:=CASE p_next WHEN 'triaged' THEN 'triage'
+    WHEN 'investigating' THEN 'review' ELSE 'resolution' END;
+  v_payload:=jsonb_build_object('previousState',p_expected,'nextState',p_next,'reason',btrim(p_reason));
+  SELECT * INTO v_prior FROM safeguarding_events WHERE id=p_event;
+  IF v_prior.id IS NOT NULL THEN
+    IF v_prior.case_id=p_case AND v_prior.actor_id=v_actor AND v_prior.kind=v_kind
+      AND v_prior.details=v_payload THEN RETURN p_next; END IF;
+    RAISE EXCEPTION 'case event replay mismatch' USING ERRCODE='unique_violation';
+  END IF;
+  IF v_case.state<>p_expected THEN
+    RAISE EXCEPTION 'stale case state' USING ERRCODE='serialization_failure';
+  END IF;
+  INSERT INTO safeguarding_events(id,case_id,actor_id,kind,occurred_at,details)
+    VALUES(p_event,p_case,v_actor,v_kind,clock_timestamp(),v_payload);
+  UPDATE safeguarding_cases SET state=p_next WHERE id=p_case;
+  RETURN p_next;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.safeguarding_case_intake(uuid,text,uuid,uuid,integer,uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.advance_safeguarding_case(uuid,text,uuid,uuid,uuid,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.safeguarding_case_intake(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.advance_safeguarding_case(uuid,text,uuid,uuid,uuid,text,text,text) TO becomuna_app;
