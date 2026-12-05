@@ -704,11 +704,7 @@ export function createSisService(database: Database) {
           );
           return {
             personId,
-            records: projectRestrictedRecords(
-              principal,
-              personId,
-              result.rows,
-            ),
+            records: projectRestrictedRecords(principal, personId, result.rows),
           };
         },
       );
