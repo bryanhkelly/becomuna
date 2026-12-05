@@ -167,7 +167,6 @@ export function DeploymentDetailPage() {
               </WorkspacePanel>
               <WorkspacePanel title="Owned destinations">
                 <Link
-                 
                   to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
                 >
                   Manage native Classes

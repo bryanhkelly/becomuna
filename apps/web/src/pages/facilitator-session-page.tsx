@@ -127,14 +127,17 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       iterateCollection(
         async (cursor) =>
           unwrap(
-            await client.GET('/api/v1/class-sessions/{occurrenceId}/participants', {
-              headers,
-              signal,
-              params: {
-                path: { occurrenceId },
-                query: { limit: 99, ...(cursor ? { cursor } : {}) },
+            await client.GET(
+              '/api/v1/class-sessions/{occurrenceId}/participants',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { occurrenceId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
               },
-            }),
+            ),
           ),
         { signal, maxPages: 50 },
       ),
@@ -214,7 +217,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
           window.location.origin,
         ).toString(),
       );
-      setNotice('Classroom entry link copied. Share the pairing code separately.');
+      setNotice(
+        'Classroom entry link copied. Share the pairing code separately.',
+      );
     } catch {
       setError('The entry link could not be copied. Use the full join link.');
     }

@@ -124,9 +124,11 @@ function walk(path) {
 }
 const localClasses = new Set(
   ['apps/web/src/app.css', 'apps/web/src/styles.css'].flatMap((path) =>
-    [...read(path).toString().matchAll(/\.([a-zA-Z][\w-]*)\b/g)].map(
-      (match) => match[1],
-    ),
+    [
+      ...read(path)
+        .toString()
+        .matchAll(/\.([a-zA-Z][\w-]*)\b/g),
+    ].map((match) => match[1]),
   ),
 );
 for (const path of walk('apps/web/src')) {

@@ -128,7 +128,6 @@ function DeploymentWorkspace() {
                   title: 'Classes',
                   render: (row) => (
                     <Link
-                     
                       to={`/classes?deployment=${encodeURIComponent(row.id)}`}
                     >
                       Open directory
