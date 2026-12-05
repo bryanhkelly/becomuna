@@ -19,6 +19,7 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { apiHeaders, createApi, requestId, unwrap } from '../lib/api.js';
+import { ReportingLinks } from '../components/reporting-links.js';
 import { useApiContext } from '../lib/api-context.js';
 import {
   listPrivateNotes,
@@ -1406,6 +1407,16 @@ export function ClassWorkspacePage() {
           </Button>
         }
       />
+      {!workspace.loading && !workspace.error && workspace.data ? (
+        <ReportingLinks
+          reportKeys={[
+            'learning-progress',
+            'class-assignments',
+            'released-grades',
+          ]}
+          classId={classId}
+        />
+      ) : null}
       <QueryState
         loading={
           workspace.loading
