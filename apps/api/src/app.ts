@@ -168,7 +168,7 @@ export async function createApp(
   await app.register(cors, {
     origin: corsOrigins.length > 0 ? corsOrigins : false,
     credentials: false,
-    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
       'authorization',
       'content-type',
@@ -177,6 +177,7 @@ export async function createApp(
       'x-becomuna-operation',
       'x-becomuna-site',
       'x-request-id',
+      'x-becomuna-preview-token',
     ],
     maxAge: 600,
   });

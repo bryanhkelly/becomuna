@@ -1,5 +1,7 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import { createApp } from '../../../apps/api/dist/app.js';
@@ -34,6 +36,20 @@ if (write) {
 } else {
   const committed = await readFile(outputPath, 'utf8');
   if (committed !== generated) {
+    const scratch = await mkdtemp(join(tmpdir(), 'becomuna-openapi-'));
+    try {
+      const actual = join(scratch, 'openapi.json');
+      await writeFile(actual, generated, 'utf8');
+      const diff = spawnSync(
+        'git',
+        ['--no-pager', 'diff', '--no-index', '--', outputPath, actual],
+        { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 },
+      );
+      if (diff.stdout) process.stderr.write(diff.stdout);
+      if (diff.stderr) process.stderr.write(diff.stderr);
+    } finally {
+      await rm(scratch, { recursive: true, force: true });
+    }
     throw new Error(
       'OpenAPI drift detected. Run npm run contracts:generate and review the change.',
     );
