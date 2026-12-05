@@ -101,14 +101,28 @@ function PrivateComposer({
           <OperationForm
             key={revision}
             fields={[
-              { name: 'recipient', label: 'Recipient', type: 'select', required: true, options: choices },
+              {
+                name: 'recipient',
+                label: 'Recipient',
+                type: 'select',
+                required: true,
+                options: choices,
+              },
               { name: 'subject', label: 'Subject', required: true },
-              { name: 'body', label: 'Message', type: 'textarea', required: true },
+              {
+                name: 'body',
+                label: 'Message',
+                type: 'textarea',
+                required: true,
+              },
             ]}
             submitLabel="Send message"
             onSubmit={async (values) => {
-              const recipient = choices.find((choice) => choice.value === formText(values['recipient']));
-              if (!recipient) throw new Error('Choose an authorized recipient.');
+              const recipient = choices.find(
+                (choice) => choice.value === formText(values['recipient']),
+              );
+              if (!recipient)
+                throw new Error('Choose an authorized recipient.');
               const result = unwrap(
                 await client.POST('/api/v1/classes/{classId}/private-threads', {
                   headers,
@@ -130,7 +144,10 @@ function PrivateComposer({
             onSuccess={() => setRevision((value) => value + 1)}
           />
         ) : contacts.data ? (
-          <EmptyState title="No authorized contacts" description="Current Class relationships determine who you can contact." />
+          <EmptyState
+            title="No authorized contacts"
+            description="Current Class relationships determine who you can contact."
+          />
         ) : null}
       </QueryState>
     </WorkspacePanel>
@@ -154,14 +171,17 @@ function DiscussionComposer({
       iterateCollection(
         async (cursor) =>
           unwrap(
-            await client.GET('/api/v1/classes/{classId}/curriculum/activities', {
-              headers,
-              signal,
-              params: {
-                path: { classId },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+            await client.GET(
+              '/api/v1/classes/{classId}/curriculum/activities',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { classId },
+                  query: { limit: 50, ...(cursor ? { cursor } : {}) },
+                },
               },
-            }),
+            ),
           ),
         { signal },
       ),
@@ -170,7 +190,10 @@ function DiscussionComposer({
     new Map(
       (curriculum.data?.items ?? []).map((item) => [
         item.lessonId,
-        { value: item.lessonId, label: `${item.unitTitle} / ${item.lessonTitle}` },
+        {
+          value: item.lessonId,
+          label: `${item.unitTitle} / ${item.lessonTitle}`,
+        },
       ]),
     ).values(),
   );
@@ -181,20 +204,34 @@ function DiscussionComposer({
     >
       {curriculum.error ? (
         <WorkspaceNotice tone="info">
-          Lesson choices are unavailable. A Class-wide discussion is still possible.
+          Lesson choices are unavailable. A Class-wide discussion is still
+          possible.
         </WorkspaceNotice>
       ) : null}
       <OperationForm
         key={revision}
         fields={[
           { name: 'subject', label: 'Discussion title', required: true },
-          { name: 'lesson', label: 'Lesson (optional)', type: 'select', options: lessons },
-          { name: 'body', label: 'Opening prompt', type: 'textarea', required: true },
+          {
+            name: 'lesson',
+            label: 'Lesson (optional)',
+            type: 'select',
+            options: lessons,
+          },
+          {
+            name: 'body',
+            label: 'Opening prompt',
+            type: 'textarea',
+            required: true,
+          },
         ]}
         submitLabel="Start discussion"
         onSubmit={async (values) => {
           const lessonId = formText(values['lesson']);
-          if (lessonId && !lessons.some((lesson) => lesson.value === lessonId)) {
+          if (
+            lessonId &&
+            !lessons.some((lesson) => lesson.value === lessonId)
+          ) {
             throw new Error('Select a current pinned lesson.');
           }
           const result = unwrap(
@@ -246,7 +283,9 @@ function DiscussionLifecycle({
         { signal },
       ),
   );
-  const current = discussions.data?.items.find((item) => item.threadId === thread.threadId);
+  const current = discussions.data?.items.find(
+    (item) => item.threadId === thread.threadId,
+  );
   return (
     <WorkspacePanel title="Discussion controls">
       <QueryState
@@ -258,18 +297,28 @@ function DiscussionLifecycle({
           <OperationForm
             key={current.headEventId}
             fields={[]}
-            submitLabel={current.locked ? 'Unlock discussion' : 'Lock discussion'}
+            submitLabel={
+              current.locked ? 'Unlock discussion' : 'Lock discussion'
+            }
             onSubmit={async (values) =>
               unwrap(
-                await client.POST('/api/v1/classes/{classId}/discussions/{threadId}/lock', {
-                  headers,
-                  params: { path: { classId: thread.classId, threadId: thread.threadId } },
-                  body: {
-                    locked: !current.locked,
-                    expectedHead: current.headEventId,
-                    idempotencyKey: formText(values['idempotencyKey']),
+                await client.POST(
+                  '/api/v1/classes/{classId}/discussions/{threadId}/lock',
+                  {
+                    headers,
+                    params: {
+                      path: {
+                        classId: thread.classId,
+                        threadId: thread.threadId,
+                      },
+                    },
+                    body: {
+                      locked: !current.locked,
+                      expectedHead: current.headEventId,
+                      idempotencyKey: formText(values['idempotencyKey']),
+                    },
                   },
-                }),
+                ),
               )
             }
             onSuccess={() => {
@@ -277,7 +326,9 @@ function DiscussionLifecycle({
               onRefresh();
             }}
           />
-        ) : <p>No authorized discussion lifecycle action is available.</p>}
+        ) : (
+          <p>No authorized discussion lifecycle action is available.</p>
+        )}
       </QueryState>
     </WorkspacePanel>
   );
@@ -300,14 +351,17 @@ function ThreadHistory({
       iterateCollection(
         async (cursor) =>
           unwrap(
-            await client.GET('/api/v1/me/communication-threads/{threadId}/messages', {
-              headers,
-              signal,
-              params: {
-                path: { threadId },
-                query: { limit: 50, ...(cursor ? { cursor } : {}) },
+            await client.GET(
+              '/api/v1/me/communication-threads/{threadId}/messages',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { threadId },
+                  query: { limit: 50, ...(cursor ? { cursor } : {}) },
+                },
               },
-            }),
+            ),
           ),
         { signal },
       ),
@@ -319,7 +373,9 @@ function ThreadHistory({
   return (
     <div className="page-stack">
       <QueryState
-        loading={history.loading ? 'Loading authorized conversation.' : undefined}
+        loading={
+          history.loading ? 'Loading authorized conversation.' : undefined
+        }
         error={errorMessage(history.error)}
         onRetry={() => void history.refetch()}
       >
@@ -341,33 +397,54 @@ function ThreadHistory({
             allowReplies
             {...(thread.canPost
               ? {
-                  onPost: async (body: string, idempotencyKey: string, replyToId?: string) =>
+                  onPost: async (
+                    body: string,
+                    idempotencyKey: string,
+                    replyToId?: string,
+                  ) =>
                     unwrap(
-                      await client.POST('/api/v1/me/communication-threads/{threadId}/messages', {
-                        headers,
-                        params: { path: { threadId } },
-                        body: { body, idempotencyKey, ...(replyToId ? { replyToId } : {}) },
-                      }),
+                      await client.POST(
+                        '/api/v1/me/communication-threads/{threadId}/messages',
+                        {
+                          headers,
+                          params: { path: { threadId } },
+                          body: {
+                            body,
+                            idempotencyKey,
+                            ...(replyToId ? { replyToId } : {}),
+                          },
+                        },
+                      ),
                     ),
                 }
               : {})}
             onRead={async (messageId) =>
               unwrap(
-                await client.POST('/api/v1/me/communication-threads/{threadId}/messages/{messageId}/read', {
-                  headers,
-                  params: { path: { threadId, messageId } },
-                }),
+                await client.POST(
+                  '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/read',
+                  {
+                    headers,
+                    params: { path: { threadId, messageId } },
+                  },
+                ),
               )
             }
             {...(thread.canModerate
               ? {
-                  onHide: async (messageId: string, reason: string, idempotencyKey: string) =>
+                  onHide: async (
+                    messageId: string,
+                    reason: string,
+                    idempotencyKey: string,
+                  ) =>
                     unwrap(
-                      await client.POST('/api/v1/me/communication-threads/{threadId}/messages/{messageId}/moderation', {
-                        headers,
-                        params: { path: { threadId, messageId } },
-                        body: { reason, idempotencyKey },
-                      }),
+                      await client.POST(
+                        '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/moderation',
+                        {
+                          headers,
+                          params: { path: { threadId, messageId } },
+                          body: { reason, idempotencyKey },
+                        },
+                      ),
                     ),
                 }
               : {})}
@@ -375,7 +452,9 @@ function ThreadHistory({
           />
         ) : null}
       </QueryState>
-      {thread.canModerate && (thread.threadKind === 'class_discussion' || thread.threadKind === 'lesson_discussion') ? (
+      {thread.canModerate &&
+      (thread.threadKind === 'class_discussion' ||
+        thread.threadKind === 'lesson_discussion') ? (
         <DiscussionLifecycle thread={thread} onRefresh={refresh} />
       ) : null}
     </div>
@@ -387,26 +466,30 @@ function AuthorizedMessages({ classId }: { classId?: string }) {
   const { headers, scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [selectedId, setSelectedId] = useState('');
-  const inbox = useSdkQuery(
-    `${scopeKey}:internal-inbox`,
-    (signal) =>
-      iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/me/communication-threads', {
-              headers,
-              signal,
-              params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-            }),
-          ),
-        { signal },
-      ),
+  const inbox = useSdkQuery(`${scopeKey}:internal-inbox`, (signal) =>
+    iterateCollection(
+      async (cursor) =>
+        unwrap(
+          await client.GET('/api/v1/me/communication-threads', {
+            headers,
+            signal,
+            params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+          }),
+        ),
+      { signal },
+    ),
   );
   const threads = (inbox.data?.items ?? [])
     .filter((thread) => !classId || thread.classId === classId)
-    .sort((a, b) => (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? '') || a.threadId.localeCompare(b.threadId));
+    .sort(
+      (a, b) =>
+        (b.lastMessageAt ?? '').localeCompare(a.lastMessageAt ?? '') ||
+        a.threadId.localeCompare(b.threadId),
+    );
   const selected = threads.find((thread) => thread.threadId === selectedId);
-  const canCreateDiscussion = session?.workspace.roles.some((role) => /teacher|instructor|educator/i.test(role));
+  const canCreateDiscussion = session?.workspace.roles.some((role) =>
+    /teacher|instructor|educator/i.test(role),
+  );
   function onCreated(threadId: string) {
     setSelectedId(threadId);
     void inbox.refetch();
@@ -415,17 +498,24 @@ function AuthorizedMessages({ classId }: { classId?: string }) {
     <div className="page-stack">
       {!classId ? (
         <WorkspaceNotice tone="info">
-          To start a new conversation, open an authorized Class from your learning, teaching, registrar, or family workspace. <Link to="/classes">Classes</Link>
+          To start a new conversation, open an authorized Class from your
+          learning, teaching, registrar, or family workspace.{' '}
+          <Link to="/classes">Classes</Link>
         </WorkspaceNotice>
       ) : null}
-      <WorkspacePanel title="Conversations" description="Internal messages and discussions only; external outreach campaigns are separate.">
+      <WorkspacePanel
+        title="Conversations"
+        description="Internal messages and discussions only; external outreach campaigns are separate."
+      >
         <QueryState
           loading={inbox.loading ? 'Loading conversations.' : undefined}
           error={errorMessage(inbox.error)}
           onRetry={() => void inbox.refetch()}
         >
           {inbox.data && !inbox.data.complete ? (
-            <WorkspaceNotice tone="info">Only part of the conversation list was loaded.</WorkspaceNotice>
+            <WorkspaceNotice tone="info">
+              Only part of the conversation list was loaded.
+            </WorkspaceNotice>
           ) : null}
           {threads.length ? (
             <ul className="workspace-list">
@@ -433,28 +523,51 @@ function AuthorizedMessages({ classId }: { classId?: string }) {
                 <li key={thread.threadId}>
                   <Button
                     type="button"
-                    variant={thread.threadId === selectedId ? 'outline-selected' : 'outline'}
+                    variant={
+                      thread.threadId === selectedId
+                        ? 'outline-selected'
+                        : 'outline'
+                    }
                     onClick={() => setSelectedId(thread.threadId)}
                   >
                     {thread.subject}
                   </Button>
-                  <span>{threadLabels[thread.threadKind]} · {dateTime(thread.lastMessageAt)}</span>
+                  <span>
+                    {threadLabels[thread.threadKind]} ·{' '}
+                    {dateTime(thread.lastMessageAt)}
+                  </span>
                   <StatusBadge>{thread.state}</StatusBadge>
-                  {thread.unreadCount ? <StatusBadge>{thread.unreadCount} unread</StatusBadge> : null}
+                  {thread.unreadCount ? (
+                    <StatusBadge>{thread.unreadCount} unread</StatusBadge>
+                  ) : null}
                 </li>
               ))}
             </ul>
-          ) : inbox.data ? <EmptyState title="No conversations" /> : null}
+          ) : inbox.data ? (
+            <EmptyState title="No conversations" />
+          ) : null}
         </QueryState>
       </WorkspacePanel>
       {selected ? (
-        <ThreadHistory key={`${scopeKey}:${selected.threadId}`} thread={selected} refreshInbox={() => void inbox.refetch()} />
+        <ThreadHistory
+          key={`${scopeKey}:${selected.threadId}`}
+          thread={selected}
+          refreshInbox={() => void inbox.refetch()}
+        />
       ) : null}
       {classId ? (
         <>
-          <PrivateComposer key={`${scopeKey}:${classId}:private`} classId={classId} onCreated={onCreated} />
+          <PrivateComposer
+            key={`${scopeKey}:${classId}:private`}
+            classId={classId}
+            onCreated={onCreated}
+          />
           {canCreateDiscussion ? (
-            <DiscussionComposer key={`${scopeKey}:${classId}:discussion`} classId={classId} onCreated={onCreated} />
+            <DiscussionComposer
+              key={`${scopeKey}:${classId}:discussion`}
+              classId={classId}
+              onCreated={onCreated}
+            />
           ) : null}
         </>
       ) : null}
@@ -467,11 +580,16 @@ export function InternalMessagesPanel({ classId }: { classId?: string }) {
   if (!isPersonalContext(session) || !session?.workspace.organizationId) {
     return (
       <WorkspaceNotice tone="info">
-        Select your own identity and an authorized organization workspace to read and send messages. Represented learner contexts cannot access private correspondence.
+        Select your own identity and an authorized organization workspace to
+        read and send messages. Represented learner contexts cannot access
+        private correspondence.
       </WorkspaceNotice>
     );
   }
   return (
-    <AuthorizedMessages key={`${scopeKey}:${classId ?? 'all'}`} {...(classId ? { classId } : {})} />
+    <AuthorizedMessages
+      key={`${scopeKey}:${classId ?? 'all'}`}
+      {...(classId ? { classId } : {})}
+    />
   );
 }
