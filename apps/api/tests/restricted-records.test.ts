@@ -62,17 +62,14 @@ void test('guardian projection is purpose-bound even with dual staff roles', () 
     'health',
     ['write_safeguarding', 'read_student_support', 'read_student_health'],
   );
-  assert.deepEqual(
-    projectRestrictedRecords(guardian, 'learner', rows),
-    [
-      {
-        recordType: 'health_visit',
-        recordId: 'health',
-        state: 'recorded',
-        details: {},
-      },
-    ],
-  );
+  assert.deepEqual(projectRestrictedRecords(guardian, 'learner', rows), [
+    {
+      recordType: 'health_visit',
+      recordId: 'health',
+      state: 'recorded',
+      details: {},
+    },
+  ]);
   assert.deepEqual(projectRestrictedRecords(guardian, 'other', rows), []);
 });
 
