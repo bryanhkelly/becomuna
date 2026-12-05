@@ -415,43 +415,48 @@ export function createSisService(database: Database) {
       },
       selectedSiteId?: string,
     ) {
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        requireOperation(principal, query.operationId);
-        if (
-          selectedSiteId ||
-          !principal.workspace.capabilities.includes('read_attendance')
-        ) {
-          throw new ApiError(
-            403,
-            'forbidden',
-            'An authorized operation-wide attendance workspace is required.',
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireOperation(principal, query.operationId);
+          if (
+            selectedSiteId ||
+            !principal.workspace.capabilities.includes('read_attendance')
+          ) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'An authorized operation-wide attendance workspace is required.',
+            );
+          }
+          const limit = limitOf(query.limit);
+          const rows = await repository.attendanceRecordingRoster(
+            sql,
+            query.operationId,
+            query.date,
+            limit + 1,
+            query.cursor ? decodeCursor(query.cursor) : null,
           );
-        }
-        const limit = limitOf(query.limit);
-        const rows = await repository.attendanceRecordingRoster(
-          sql,
-          query.operationId,
-          query.date,
-          limit + 1,
-          query.cursor ? decodeCursor(query.cursor) : null,
-        );
-        const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
-        return {
-          items: page.items.map((row) => ({
-            enrollmentId: row.enrollment_id,
-            learnerId: row.learner_id,
-            givenName: row.given_name,
-            familyName: row.family_name,
-            deploymentId: row.deployment_id,
-            deploymentName: row.deployment_name,
-            attendanceId: row.attendance_id,
-            attendanceState: row.attendance_state,
-            presenceIds: row.presence_ids,
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+          const page = pageOf(rows.rows, limit, (row) => row.enrollment_id);
+          return {
+            items: page.items.map((row) => ({
+              enrollmentId: row.enrollment_id,
+              learnerId: row.learner_id,
+              givenName: row.given_name,
+              familyName: row.family_name,
+              deploymentId: row.deployment_id,
+              deploymentName: row.deployment_name,
+              attendanceId: row.attendance_id,
+              attendanceState: row.attendance_state,
+              presenceIds: row.presence_ids,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     attendance(
       credential: string,
