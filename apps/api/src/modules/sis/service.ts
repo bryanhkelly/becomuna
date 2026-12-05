@@ -441,6 +441,59 @@ export function createSisService(database: Database) {
         },
       );
     },
+    reportCardPeriodPreview(
+      credential: string,
+      path: { classId: string; checkpointId: string },
+      query: { operationId: string; limit?: number; cursor?: string },
+    ) {
+      const limit = limitOf(query.limit);
+      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      return withPrincipal(database, credential, true, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, query.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== query.operationId)) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const result = await repository.reportCardPeriodPreview(sql, {
+          sessionId: principal.sessionId, digest: principal.digest, operationId: query.operationId, ...path,
+        }, limit + 1, after);
+        const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
+        return {
+          items: page.items.map((row) => ({
+            id: row.enrollment_id, learnerId: row.learner_id, learnerName: row.learner_name,
+            studentRecordId: row.student_record_id, outcomeId: row.outcome_id,
+            priorGradeId: row.prior_grade_id, result: row.result, state: row.state,
+          })),
+          nextCursor: page.nextCursor,
+        };
+      });
+    },
+    publishReportCardPeriod(
+      credential: string,
+      path: { classId: string; checkpointId: string },
+      body: { operationId: string; rows: repository.ReportCardPublicationRow[]; idempotencyKey: string },
+    ) {
+      return withPrincipal(database, credential, false, async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOperation(principal, body.operationId);
+        if (principal.workspace.siteId || (principal.workspace.operationId && principal.workspace.operationId !== body.operationId)) {
+          throw new ApiError(404, 'not_found', 'The resource was not found.');
+        }
+        const rows = body.rows.map((row) => ({
+          ...row,
+          gradeId: deterministicId(['report-card-period', principal.actorPersonId, body.operationId,
+            path.classId, path.checkpointId, body.idempotencyKey, row.enrollmentId]),
+        }));
+        const result = await repository.publishReportCardPeriod(sql, {
+          sessionId: principal.sessionId, digest: principal.digest, operationId: body.operationId, ...path,
+        }, rows);
+        if (result.rows.length !== rows.length || rows.some((row) => !result.rows.some((stored) =>
+          stored.grade_id === row.gradeId && stored.enrollment_id === row.enrollmentId))) {
+          throw new ApiError(503, 'unavailable', 'Report card publication receipt unavailable.');
+        }
+        return { published: result.rows.map((row) => ({ gradeId: row.grade_id, enrollmentId: row.enrollment_id })) };
+      });
+    },
     reportCardGrades(
       credential: string,
       operationId: string,
