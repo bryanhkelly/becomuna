@@ -261,3 +261,71 @@ REVOKE ALL ON FUNCTION becomuna_auth.teacher_period_scope(uuid,text,uuid,uuid),
 GRANT EXECUTE ON FUNCTION becomuna_auth.teacher_report_card_checkpoints(uuid,text,uuid,integer,uuid),
  becomuna_auth.preview_teacher_period_grades(uuid,text,uuid,uuid,integer,uuid),
  becomuna_auth.finalize_teacher_period_grade(uuid,text,uuid,uuid,uuid,uuid,text,text) TO becomuna_app;
+
+-- Use the existing institutional grading scales, versions and Class policy
+-- bindings. No policy may be edited in place after a grade has used it.
+CREATE FUNCTION becomuna_auth.configure_class_period_grading_policy(
+ p_session uuid,p_digest text,p_operation uuid,p_class uuid,p_binding uuid,p_policy uuid,p_policy_version uuid,
+ p_scale uuid,p_scale_version uuid,p_name text,p_bands jsonb,p_from timestamptz,p_to timestamptz
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE actor_id uuid; issuer uuid; prior public.class_grading_policies%ROWTYPE;
+BEGIN
+ actor_id:=becomuna_auth.report_card_configuration_scope(p_session,p_digest,p_operation);
+ SELECT o.operator_id INTO issuer FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id
+ JOIN public.operations o ON o.id=d.operation_id WHERE c.id=p_class AND o.id=p_operation FOR UPDATE OF c;
+ IF issuer IS NULL THEN RAISE EXCEPTION 'Class unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ IF num_nulls(p_binding,p_policy,p_policy_version,p_scale,p_scale_version)>0
+ OR p_name IS NULL OR length(btrim(p_name)) NOT BETWEEN 1 AND 200
+ OR NOT coalesce(becomuna_auth.valid_period_grade_bands(p_bands),false)
+ OR p_from IS NULL OR NOT isfinite(p_from) OR p_to IS NULL OR NOT isfinite(p_to) OR p_to<=p_from THEN
+  RAISE EXCEPTION 'invalid grading policy' USING ERRCODE='check_violation'; END IF;
+ SELECT * INTO prior FROM public.class_grading_policies WHERE id=p_binding;
+ IF FOUND THEN
+  IF prior.class_id<>p_class OR prior.policy_version_id<>p_policy_version OR prior.valid_from<>p_from
+   OR prior.valid_to IS DISTINCT FROM p_to OR NOT EXISTS(
+    SELECT 1 FROM public.grading_policy_versions v JOIN public.grading_policies p ON p.id=v.policy_id
+    JOIN public.grading_scale_versions sv ON sv.id=v.scale_version_id JOIN public.grading_scales s ON s.id=sv.scale_id
+    WHERE v.id=p_policy_version AND p.id=p_policy AND p.owner_id=issuer AND p.name=btrim(p_name)
+      AND s.id=p_scale AND s.owner_id=issuer AND s.name=btrim(p_name) AND sv.id=p_scale_version
+      AND sv.rules=jsonb_build_object('entries',p_bands)
+      AND v.rules='{"method":"total_points","missing":"block","excused":"exclude"}'::jsonb)
+   THEN RAISE EXCEPTION 'grading policy replay conflict' USING ERRCODE='unique_violation'; END IF;
+  RETURN p_binding;
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.class_grade_checkpoints cp JOIN public.class_outcomes o ON o.grade_checkpoint_id=cp.id
+  WHERE cp.class_id=p_class AND o.kind='grade' AND (cp.window_start IS NULL OR cp.window_end IS NULL
+   OR tstzrange(cp.window_start,cp.window_end,'[)') && tstzrange(p_from,p_to,'[)'))) THEN
+  RAISE EXCEPTION 'grading policy cannot change decided periods' USING ERRCODE='check_violation'; END IF;
+ INSERT INTO public.grading_scales(id,owner_id,name,kind) VALUES(p_scale,issuer,btrim(p_name),'letter');
+ INSERT INTO public.grading_scale_versions(id,scale_id,revision,rules,state)
+ VALUES(p_scale_version,p_scale,1,jsonb_build_object('entries',p_bands),'published');
+ INSERT INTO public.grading_policies(id,owner_id,name) VALUES(p_policy,issuer,btrim(p_name));
+ INSERT INTO public.grading_policy_versions(id,policy_id,revision,scale_version_id,rules,state)
+ VALUES(p_policy_version,p_policy,1,p_scale_version,'{"method":"total_points","missing":"block","excused":"exclude"}','published');
+ INSERT INTO public.class_grading_policies(id,class_id,policy_version_id,valid_from,valid_to)
+ VALUES(p_binding,p_class,p_policy_version,p_from,p_to);
+ INSERT INTO public.audit_events(id,actor_id,action,object_type,object_id,occurred_at,details,auth_session_id)
+ VALUES(gen_random_uuid(),actor_id,'report_card.policy_configured','class_grading_policy',p_binding,now(),'{}',p_session);
+ RETURN p_binding;
+END $$;
+
+CREATE FUNCTION becomuna_auth.list_class_period_grading_policies(
+ p_session uuid,p_digest text,p_operation uuid,p_class uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(binding_id uuid,policy_version_id uuid,name text,valid_from timestamptz,valid_to timestamptz,
+ method text,bands jsonb)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_auth.report_card_configuration_scope(p_session,p_digest,p_operation);
+ IF NOT EXISTS(SELECT 1 FROM public.classes c JOIN public.deployments d ON d.id=c.deployment_id
+  WHERE c.id=p_class AND d.operation_id=p_operation) THEN
+  RAISE EXCEPTION 'Class unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ RETURN QUERY SELECT a.id,v.id,p.name,a.valid_from,a.valid_to,v.rules->>'method',s.rules->'entries'
+ FROM public.class_grading_policies a JOIN public.grading_policy_versions v ON v.id=a.policy_version_id
+ JOIN public.grading_policies p ON p.id=v.policy_id LEFT JOIN public.grading_scale_versions s ON s.id=v.scale_version_id
+ WHERE a.class_id=p_class AND (p_after IS NULL OR a.id>p_after)
+ ORDER BY a.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.configure_class_period_grading_policy(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb,timestamptz,timestamptz),
+ becomuna_auth.list_class_period_grading_policies(uuid,text,uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.configure_class_period_grading_policy(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,uuid,text,jsonb,timestamptz,timestamptz),
+ becomuna_auth.list_class_period_grading_policies(uuid,text,uuid,uuid,integer,uuid) TO becomuna_app;
