@@ -265,3 +265,87 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.deployment_award_command_scope(uuid,text
  becomuna_auth.transition_deployment_award_version(uuid,text,uuid,uuid,text),
  becomuna_auth.issue_deployment_award(uuid,text,uuid,uuid,uuid,uuid,uuid),
  becomuna_auth.revoke_deployment_award(uuid,text,uuid,uuid,text) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.deployment_award_versions(
+ p_session uuid,p_digest text,p_deployment uuid,p_permission text,p_limit integer,p_after uuid
+) RETURNS TABLE(version_id uuid,definition_id uuid,title text,kind text,revision integer,state text,author_id uuid,
+ approver_id uuid,required_class_ids uuid[],minimum_minutes text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_auth.deployment_award_command_scope(p_session,p_digest,p_deployment,p_permission);
+ RETURN QUERY SELECT v.id,d.id,d.title,v.award_kind,v.revision,v.state,v.award_author_id,v.award_approver_id,
+  ARRAY(SELECT r.class_id FROM public.credential_version_class_requirements r WHERE r.credential_version_id=v.id ORDER BY r.class_id),
+  v.minimum_verified_minutes::text
+ FROM public.credential_versions v JOIN public.credential_definitions d ON d.id=v.definition_id
+ WHERE v.award_deployment_id=p_deployment AND v.award_kind IS NOT NULL AND (p_after IS NULL OR v.id>p_after)
+ ORDER BY v.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+
+CREATE FUNCTION becomuna_auth.deployment_award_classes(
+ p_session uuid,p_digest text,p_deployment uuid,p_permission text,p_limit integer,p_after uuid
+) RETURNS TABLE(class_id uuid,title text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_auth.deployment_award_command_scope(p_session,p_digest,p_deployment,p_permission);
+ RETURN QUERY SELECT c.id,c.title FROM public.classes c WHERE c.deployment_id=p_deployment
+  AND c.state<>'cancelled' AND (p_after IS NULL OR c.id>p_after)
+ ORDER BY c.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+
+CREATE FUNCTION becomuna_auth.deployment_award_eligible_enrollments(
+ p_session uuid,p_digest text,p_deployment uuid,p_version uuid,p_limit integer,p_after uuid
+) RETURNS TABLE(enrollment_id uuid,learner_id uuid,learner_name text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE ver public.credential_versions%ROWTYPE; actor_id uuid;
+BEGIN
+ PERFORM becomuna_auth.deployment_award_command_scope(p_session,p_digest,p_deployment,'issue_learning_credential');
+ actor_id:=becomuna_auth.actor();
+ SELECT * INTO ver FROM public.credential_versions WHERE id=p_version AND award_deployment_id=p_deployment AND state='published';
+ IF ver.id IS NULL THEN RAISE EXCEPTION 'award unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ RETURN QUERY SELECT e.id,e.person_id,concat_ws(' ',p.given_name,p.family_name)
+ FROM public.enrollments e JOIN public.persons p ON p.id=e.person_id
+ WHERE e.deployment_id=p_deployment AND e.state IN ('active','completed')
+ AND becomuna_auth.deployment_award_recipient_allowed(p_version,e.id,'issue_learning_credential')
+ AND (CASE WHEN ver.requires_completion THEN NOT EXISTS(
+  SELECT 1 FROM public.credential_version_class_requirements r WHERE r.credential_version_id=ver.id
+  AND NOT EXISTS(SELECT 1 FROM public.class_enrollments ce JOIN public.class_outcomes o ON o.class_enrollment_id=ce.id
+    WHERE ce.enrollment_id=e.id AND ce.class_id=r.class_id AND ce.state='completed' AND o.kind='completion'
+    AND o.is_current AND o.completion_policy_version_id IS NOT NULL AND o.decided_at<=transaction_timestamp()))
+ ELSE (
+  SELECT coalesce(sum(vt.minutes),0) FROM public.verified_learning_time vt
+  JOIN public.class_enrollments ce ON ce.id=vt.class_enrollment_id
+  JOIN public.credential_version_class_requirements r ON r.class_id=ce.class_id AND r.credential_version_id=ver.id
+  WHERE vt.enrollment_id=e.id AND ce.enrollment_id=e.id AND vt.is_current AND vt.decision='verified'
+    AND vt.verified_at<=transaction_timestamp() AND vt.verified_by NOT IN (actor_id,e.person_id)
+ )>=ver.minimum_verified_minutes END)
+ AND (p_after IS NULL OR e.id>p_after)
+ ORDER BY e.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+
+CREATE FUNCTION becomuna_auth.deployment_award_issuances(
+ p_session uuid,p_digest text,p_deployment uuid,p_permission text,p_limit integer,p_after uuid
+) RETURNS TABLE(issuance_id uuid,version_id uuid,learner_id uuid,learner_name text,title text,kind text,
+ issued_at timestamptz,revoked_at timestamptz,supersedes_id uuid,replaced boolean)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ IF p_permission IS NULL OR p_permission NOT IN ('issue_learning_credential','revoke_learning_credential') THEN
+  RAISE EXCEPTION 'award list unavailable' USING ERRCODE='insufficient_privilege';
+ END IF;
+ PERFORM becomuna_auth.deployment_award_command_scope(p_session,p_digest,p_deployment,p_permission);
+ RETURN QUERY SELECT i.id,v.id,i.person_id,i.snapshot->>'recipientName',i.snapshot->>'title',
+ v.award_kind,i.issued_at,i.revoked_at,i.supersedes_id,
+ EXISTS(SELECT 1 FROM public.credential_issuances n WHERE n.supersedes_id=i.id)
+ FROM public.credential_issuances i JOIN public.credential_versions v ON v.id=i.credential_version_id
+ WHERE v.award_deployment_id=p_deployment AND v.award_kind IS NOT NULL
+ AND becomuna_auth.deployment_award_recipient_allowed(v.id,i.award_enrollment_id,p_permission)
+ AND (p_after IS NULL OR i.id>p_after)
+ ORDER BY i.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.deployment_award_versions(uuid,text,uuid,text,integer,uuid),
+ becomuna_auth.deployment_award_classes(uuid,text,uuid,text,integer,uuid),
+ becomuna_auth.deployment_award_eligible_enrollments(uuid,text,uuid,uuid,integer,uuid),
+ becomuna_auth.deployment_award_issuances(uuid,text,uuid,text,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.deployment_award_versions(uuid,text,uuid,text,integer,uuid),
+ becomuna_auth.deployment_award_classes(uuid,text,uuid,text,integer,uuid),
+ becomuna_auth.deployment_award_eligible_enrollments(uuid,text,uuid,uuid,integer,uuid),
+ becomuna_auth.deployment_award_issuances(uuid,text,uuid,text,integer,uuid) TO becomuna_app;
