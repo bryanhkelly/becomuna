@@ -9,6 +9,74 @@ import {
 import { createInstructionService } from './service.js';
 import type { Database } from '../../foundation/database.js';
 
+const classroomStateSchema = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'runId',
+    'occurrenceId',
+    'classId',
+    'state',
+    'role',
+    'participantId',
+    'connectionId',
+    'openConnectionCount',
+    'pairingExpiresAt',
+    'sites',
+    'activities',
+  ],
+  properties: {
+    runId: uuidSchema,
+    occurrenceId: uuidSchema,
+    classId: uuidSchema,
+    state: { type: 'string' },
+    role: { type: 'string' },
+    participantId: { ...uuidSchema, nullable: true },
+    connectionId: { ...uuidSchema, nullable: true },
+    openConnectionCount: { type: 'integer', nullable: true },
+    pairingExpiresAt: { type: 'string', nullable: true },
+    sites: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'name', 'personalAllowed', 'allowedCategories'],
+        properties: {
+          id: uuidSchema,
+          name: { type: 'string' },
+          personalAllowed: { type: 'boolean' },
+          allowedCategories: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    },
+    activities: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: [
+          'id',
+          'title',
+          'body',
+          'releasedAt',
+          'closedAt',
+          'responseId',
+          'responseCount',
+        ],
+        properties: {
+          id: uuidSchema,
+          title: { type: 'string' },
+          body: { type: 'string' },
+          releasedAt: { type: 'string' },
+          closedAt: { type: 'string', nullable: true },
+          responseId: { ...uuidSchema, nullable: true },
+          responseCount: { type: 'integer', nullable: true },
+        },
+      },
+    },
+  },
+} as const;
+
 const presenceBody = {
   type: 'object',
   additionalProperties: false,
@@ -1804,5 +1872,158 @@ export function registerInstructionDeliveryRoutes(
         bearerCredential(request.headers.authorization),
         request.query as { limit?: number; cursor?: string },
       ),
+  );
+
+  app.get(
+    '/api/v1/class-runs/:runId/classroom',
+    {
+      schema: {
+        operationId: 'getInstructionClassroomState',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId'],
+          properties: { runId: uuidSchema },
+        },
+        response: {
+          200: classroomStateSchema,
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const { runId } = request.params as { runId: string };
+      reply.header('Cache-Control', 'private, no-store');
+      return service.classroomState(
+        bearerCredential(request.headers.authorization),
+        runId,
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/class-runs/:runId/personal-device-connections',
+    {
+      schema: {
+        operationId: 'pairInstructionPersonalDevice',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['runId'],
+          properties: { runId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'participantId',
+            'connectionId',
+            'clientId',
+            'siteId',
+            'category',
+            'pairingToken',
+          ],
+          properties: {
+            participantId: uuidSchema,
+            connectionId: uuidSchema,
+            clientId: uuidSchema,
+            siteId: uuidSchema,
+            category: { type: 'string', minLength: 1, maxLength: 32 },
+            pairingToken: { type: 'string', minLength: 16, maxLength: 1024 },
+          },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['connectionId', 'runId', 'participantId', 'state'],
+            properties: {
+              connectionId: uuidSchema,
+              runId: uuidSchema,
+              participantId: uuidSchema,
+              state: { type: 'string', enum: ['connected'] },
+            },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { runId } = request.params as { runId: string };
+      return service.pairPersonalDevice(
+        bearerCredential(request.headers.authorization),
+        runId,
+        request.body as {
+          participantId: string;
+          connectionId: string;
+          clientId: string;
+          siteId: string;
+          category: string;
+          pairingToken: string;
+        },
+      );
+    },
+  );
+
+  app.post(
+    '/api/v1/activity-releases/:releaseId/close',
+    {
+      schema: {
+        operationId: 'closeInstructionActivity',
+        tags: ['Instruction'],
+        security: [{ bearerAuth: [] }],
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['releaseId'],
+          properties: { releaseId: uuidSchema },
+        },
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['eventId', 'requestId'],
+          properties: { eventId: uuidSchema, requestId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['releaseId'],
+            properties: { releaseId: uuidSchema },
+          },
+          400: errorSchema,
+          401: errorSchema,
+          403: errorSchema,
+          404: errorSchema,
+          409: errorSchema,
+          422: errorSchema,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { releaseId } = request.params as { releaseId: string };
+      return service.closeActivity(
+        bearerCredential(request.headers.authorization),
+        releaseId,
+        request.body as { eventId: string; requestId: string },
+      );
+    },
   );
 }

@@ -792,3 +792,93 @@ export function facilitatedSessions(
     [limit, after],
   );
 }
+
+export interface ClassroomState {
+  runId: string;
+  occurrenceId: string;
+  classId: string;
+  state: string;
+  role: string;
+  participantId: string | null;
+  connectionId: string | null;
+  openConnectionCount: number | null;
+  pairingExpiresAt: string | null;
+  sites: {
+    id: string;
+    name: string;
+    personalAllowed: boolean;
+    allowedCategories: string[];
+  }[];
+  activities: {
+    id: string;
+    title: string;
+    body: string;
+    releasedAt: string;
+    closedAt: string | null;
+    responseId: string | null;
+    responseCount: number | null;
+  }[];
+}
+
+export function classroomState(sql: Sql, runId: string) {
+  return sql.query<{ state: ClassroomState | null }>(
+    'SELECT becomuna_auth.instruction_classroom_state($1) AS state',
+    [runId],
+  );
+}
+
+export interface PersonalPairingInput {
+  participantId: string;
+  connectionId: string;
+  clientId: string;
+  siteId: string;
+  category: string;
+  pairingToken: string;
+}
+
+export function pairPersonalDevice(
+  sql: Sql,
+  input: Omit<PersonalPairingInput, 'pairingToken'> & {
+    sessionId: string;
+    digest: string;
+    runId: string;
+    pairingDigest: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.instruction_pair_personal_device($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.runId,
+      input.participantId,
+      input.connectionId,
+      input.clientId,
+      input.siteId,
+      input.category,
+      input.pairingDigest,
+    ],
+  );
+}
+
+export function closeActivity(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    releaseId: string;
+    eventId: string;
+    requestId: string;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.instruction_close_activity($1,$2,$3,$4,$5) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.releaseId,
+      input.eventId,
+      input.requestId,
+    ],
+  );
+}

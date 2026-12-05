@@ -486,6 +486,100 @@ export function createInstructionService(database: Database) {
         },
       );
     },
+    classroomState(credential: string, runId: string) {
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'run',
+            runId,
+          );
+          const state = (await repository.classroomState(sql, runId)).rows[0]
+            ?.state;
+          if (!state) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          return state;
+        },
+      );
+    },
+    pairPersonalDevice(
+      credential: string,
+      runId: string,
+      body: repository.PersonalPairingInput,
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          requireWorkspaceSelection(principal);
+          const scope = (await repository.resourceScope(sql, 'run', runId))
+            .rows[0];
+          if (
+            !scope ||
+            principal.workspace.state !== 'resolved' ||
+            !classInWorkspace(principal, scope) ||
+            (principal.workspace.siteId !== null &&
+              principal.workspace.siteId !== body.siteId)
+          ) {
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          }
+          const result = await repository.pairPersonalDevice(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            runId,
+            participantId: body.participantId,
+            connectionId: body.connectionId,
+            clientId: body.clientId,
+            siteId: body.siteId,
+            category: body.category,
+            pairingDigest: createHash('sha256')
+              .update(body.pairingToken)
+              .digest('hex'),
+          });
+          return {
+            connectionId: requireReceipt(result.rows[0]?.id, body.connectionId),
+            runId,
+            participantId: body.participantId,
+            state: 'connected',
+          };
+        },
+      );
+    },
+    closeActivity(
+      credential: string,
+      releaseId: string,
+      body: { eventId: string; requestId: string },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'release',
+            releaseId,
+          );
+          const result = await repository.closeActivity(sql, {
+            sessionId: principal.sessionId,
+            digest: principal.digest,
+            releaseId,
+            ...body,
+          });
+          return { releaseId: requireReceipt(result.rows[0]?.id, releaseId) };
+        },
+      );
+    },
     disconnectDevice(credential: string, connectionId: string) {
       return withPrincipal(
         database,
