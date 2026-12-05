@@ -103,6 +103,7 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
       (priorities[0] === 'personal' || report.domain !== priorities[0]),
   );
   const level = reportingLevel(session);
+  const hasProgress = reports.some((report) => report.reader === 'progress');
   const scope = [
     session.workspace.organizationName,
     session.workspace.operationName ||
@@ -164,6 +165,9 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
           ) : null}
           {!catalog && !domain ? (
             <>
+              {hasProgress && priorities[0] === 'learning' ? (
+                <ClassReport reader="progress" reportKey="learning-progress" />
+              ) : null}
               {priorities[0] && priorities[0] !== 'personal' ? (
                 <WorkspacePanel
                   title="Priority insights"
@@ -243,11 +247,15 @@ function SourceReport({
       const learnerId = session?.context.representedPersonId;
       const caps = session?.workspace.capabilities ?? [];
       if (
-        ['assignments', 'grades', 'attendance-records', 'transcripts'].includes(reader) &&
+        ['assignments', 'grades', 'attendance-records', 'transcripts'].includes(
+          reader,
+        ) &&
         (!learnerId ||
           (isPersonalContext(session) && !caps.includes('read_learner')))
       ) {
-        throw new Error('Select the learner account context to view this report.');
+        throw new Error(
+          'Select the learner account context to view this report.',
+        );
       }
       switch (reader) {
         case 'assignments': {
@@ -284,12 +292,14 @@ function SourceReport({
           );
           return {
             nextCursor: result.nextCursor,
-            items: result.items.filter((row) => row.releasedAt).map((row) => ({
-              id: row.id,
-              title: row.title,
-              state: 'Released',
-              detail: `${row.points ?? 'Not scored'} / ${row.maxPoints ?? 'Not specified'} · ${timestamp(row.releasedAt)}${row.feedback ? ' · ' + row.feedback : ''}`,
-            })),
+            items: result.items
+              .filter((row) => row.releasedAt)
+              .map((row) => ({
+                id: row.id,
+                title: row.title,
+                state: 'Released',
+                detail: `${row.points ?? 'Not scored'} / ${row.maxPoints ?? 'Not specified'} · ${timestamp(row.releasedAt)}${row.feedback ? ' · ' + row.feedback : ''}`,
+              })),
           };
         }
         case 'attendance-records': {
@@ -331,7 +341,9 @@ function SourceReport({
                 title: 'Official transcript',
                 state: row.supersedesId ? 'Corrected issuance' : 'Initial issuance',
                 detail: timestamp(row.issuedAt),
-                href: isPersonalContext(session) ? '/learning/records' : '/family/records',
+                href: isPersonalContext(session)
+                  ? '/learning/records'
+                  : '/family/records',
               })),
           };
         }
@@ -583,15 +595,31 @@ function ClassReport({
   reportKey: string;
 }) {
   const { context } = useApiContext();
-  const { scopeKey } = useSession();
+  const { scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [params] = useSearchParams();
   const classId = params.get('classId');
-  const classes = useSdkQuery(`${scopeKey}:report:authorized-classes`, (signal) =>
-    collectLearningClasses({ api: context, client }, signal),
+  const classes = useSdkQuery(
+    `${scopeKey}:report:authorized-classes`,
+    (signal) => {
+      if (
+        !session ||
+        (isPersonalContext(session) &&
+          !session.workspace.capabilities.includes('read_learner'))
+      ) {
+        return Promise.reject(
+          new Error('Select the learner account context to view this report.'),
+        );
+      }
+      return collectLearningClasses({ api: context, client }, signal);
+    },
   );
   const data = classes.loading || classes.error ? undefined : classes.data;
-  const selected = data?.items.find((item) => item.id === classId);
+  const selected = classId
+    ? data?.items.find((item) => item.id === classId)
+    : data?.complete && data.items.length === 1
+      ? data.items[0]
+      : undefined;
   return (
     <>
       <WorkspacePanel title="Select a Class">
@@ -611,6 +639,7 @@ function ClassReport({
                   {item.title}
                 </Link>
                 <span>{item.state}</span>
+                {item.id === selected?.id ? <small>Selected Class</small> : null}
               </li>
             ))}
           </ul>
