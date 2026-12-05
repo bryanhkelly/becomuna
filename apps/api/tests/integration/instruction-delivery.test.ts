@@ -718,6 +718,27 @@ void test(
         ).trim(),
         '1',
       );
+      const personalHeartbeat = await client.POST(
+        '/api/v1/session-device-connections/{connectionId}/heartbeat',
+        { params: { path: { connectionId: personalBody.connectionId } } },
+      );
+      assert.equal(personalHeartbeat.response.status, 200);
+      assert.equal(personalHeartbeat.data?.connectionId, personalBody.connectionId);
+      assert.equal(
+        psql(
+          DATABASE,
+          `SELECT count(*) FROM session_device_connections
+            WHERE id='${personalBody.connectionId}' AND last_contact_at IS NOT NULL`,
+        ).trim(),
+        '1',
+      );
+      await signIn('outsider');
+      const outsiderHeartbeat = await client.POST(
+        '/api/v1/session-device-connections/{connectionId}/heartbeat',
+        { params: { path: { connectionId: personalBody.connectionId } } },
+      );
+      assert.equal(outsiderHeartbeat.response.status, 404);
+      await signIn('learner-a');
       const personalReadback = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
         { params: { path: { runId } } },
@@ -756,7 +777,28 @@ void test(
         '/api/v1/class-runs/{runId}/classroom',
         { params: { path: { runId } } },
       );
-      assert.equal(staffConnections.data?.connections[0]?.id, personalBody.connectionId);
+      assert.equal(
+        staffConnections.data?.connections[0]?.id,
+        personalBody.connectionId,
+      );
+      assert.equal(staffConnections.data?.connections[0]?.recentlySeen, true);
+      assert.ok(staffConnections.data?.connections[0]?.lastContactAt);
+      assert.deepEqual(staffConnections.data?.media, []);
+      assert.equal(staffConnections.data?.playback, null);
+      const unauthorizedVideo = await client.POST(
+        '/api/v1/class-runs/{runId}/media-control',
+        {
+          params: { path: { runId } },
+          body: {
+            assetId: 'f3000000-0000-4000-8000-000000000051',
+            command: 'pause',
+            positionSeconds: 0,
+            eventId: 'f3000000-0000-4000-8000-000000000052',
+            requestId: 'f3000000-0000-4000-8000-000000000053',
+          },
+        },
+      );
+      assert.equal(unauthorizedVideo.response.status, 422);
       await signIn('learner-a');
       const pollRead = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
@@ -830,6 +872,11 @@ void test(
         { params: { path: { connectionId: personalBody.connectionId } } },
       );
       assert.equal(personalLeave.response.status, 200);
+      const disconnectedHeartbeat = await client.POST(
+        '/api/v1/session-device-connections/{connectionId}/heartbeat',
+        { params: { path: { connectionId: personalBody.connectionId } } },
+      );
+      assert.equal(disconnectedHeartbeat.response.status, 404);
       await signIn('staff-a', true);
       assert.equal(
         (
