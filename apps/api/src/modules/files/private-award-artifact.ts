@@ -6,6 +6,9 @@ import { ApiError } from '../../foundation/errors.js';
 import { escapeDocumentText, type DocumentContent, type RenderedDocument } from './document-renderer.js';
 import { createPdfDocumentRenderer, type PdfDocumentRenderer } from './pdf-renderer.js';
 
+import { requireCleanObject, type FileScanner, type ScanDecision } from './quarantine.js';
+import type { FileStorage, StoredObject } from './storage.js';
+
 interface AwardSnapshot extends QueryResultRow {
   issuance_id: string;
   award_kind: 'completion_certificate' | 'digital_badge';
@@ -72,7 +75,7 @@ export function certificateContent(award: AwardSnapshot): DocumentContent {
           ...(award.verified_minutes ? ['Verified learning minutes: ' + award.verified_minutes] : []),
           'Issued ' + award.issued_at.toISOString().slice(0, 10),
           'Credential record: ' + award.issuance_id,
-          'This document recognizes completion; it does not independently confer academic credit.',
+          'This document recognizes the stated achievement; it does not independently confer academic credit.',
           'Current validity is determined by the issuer record, not possession of this file.',
         ],
       },
@@ -80,8 +83,6 @@ export function certificateContent(award: AwardSnapshot): DocumentContent {
   };
 }
 
-import { requireCleanObject, type FileScanner, type ScanDecision } from './quarantine.js';
-import type { FileStorage, StoredObject } from './storage.js';
 
 interface ArtifactRow extends QueryResultRow {
   asset_id: string;
