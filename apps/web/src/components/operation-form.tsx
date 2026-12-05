@@ -104,9 +104,8 @@ export function OperationForm({
   return (
     <form
       onSubmit={(event) => void submit(event)}
-      className={
-        compact ? 'operation-form operation-form--compact' : 'operation-form'
-      }
+      className="operation-form"
+      data-compact={compact ? 'true' : undefined}
     >
       <div className="form-grid">
         {fields.map((field) => {

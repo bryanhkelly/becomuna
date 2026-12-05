@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root));
@@ -131,12 +132,58 @@ const localClasses = new Set(
     ].map((match) => match[1]),
   ),
 );
+// Inspect the approved archive itself, before dependency installation.
+function archiveStyles() {
+  const tar = gunzipSync(bytes);
+  for (let offset = 0; offset + 512 <= tar.length; ) {
+    const name = tar
+      .subarray(offset, offset + 100)
+      .toString()
+      .split('\0')[0];
+    if (!name) break;
+    const size = Number.parseInt(
+      tar
+        .subarray(offset + 124, offset + 136)
+        .toString()
+        .split('\0')[0]
+        .trim(),
+      8,
+    );
+    if (!Number.isSafeInteger(size) || size < 0)
+      throw new Error('Invalid Brentwood archive entry');
+    if (name === 'package/dist/styles.css')
+      return tar.subarray(offset + 512, offset + 512 + size).toString();
+    offset += 512 + Math.ceil(size / 512) * 512;
+  }
+  throw new Error('Approved Brentwood archive is missing its stylesheet');
+}
+const brentwoodClasses = new Set(
+  [...archiveStyles().matchAll(/\.([a-zA-Z][\w-]*)\b/g)].map(
+    (match) => match[1],
+  ),
+);
+for (const name of localClasses) {
+  if (brentwoodClasses.has(name))
+    fail('Application CSS targets Brentwood class: ' + name);
+}
+
 for (const path of walk('apps/web/src')) {
   const source = read(path).toString();
   if (/\.(css|scss|sass|less)$/.test(path)) {
     if (!['apps/web/src/app.css', 'apps/web/src/styles.css'].includes(path))
       fail(path + ': unapproved stylesheet');
     const css = source.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const rule of css.matchAll(/([^{}]+)\{/g)) {
+      const selector = rule[1].trim();
+      if (selector.startsWith('@media')) continue;
+      for (const part of selector.split(',')) {
+        const scoped = part.trim();
+        if (scoped !== '#root' && !/^\.[a-zA-Z][\w-]*/.test(scoped))
+          fail(path + ': unscoped application selector ' + scoped);
+        if (/\b(?:button|input|select|textarea|label)\b/.test(scoped))
+          fail(path + ': application selector targets a form primitive');
+      }
+    }
     if (
       /(?:--[\w-]+\s*:|!important|\[class|\[style|\.bw-|:root|@(?:import|font-face|layer|keyframes))/i.test(
         css,
@@ -165,6 +212,8 @@ for (const path of walk('apps/web/src')) {
         fail(path + ': duplicate Brentwood stylesheet import');
     }
     if (/<style\b/.test(source)) fail(path + ': embedded stylesheet');
+    if (/\bclassName\s*=\s*\{/.test(source))
+      fail(path + ': dynamic classes are not permitted');
     for (const match of source.matchAll(/className\s*=\s*["']([^"']+)["']/g)) {
       for (const name of match[1].split(/\s+/)) {
         if (name && !localClasses.has(name))

@@ -41,7 +41,7 @@
   gap: 1rem;
 }
 
-.operation-form--compact .form-grid {
+.operation-form[data-compact='true'] .form-grid {
   grid-template-columns: 1fr;
 }
 
