@@ -4,6 +4,8 @@ import {
   WorkspacePanel,
   WorkspaceShell,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
+import { parseCurriculumUnits } from '../lib/curriculum-input.js';
 import { OperationForm } from '../components/operation-form';
 import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -11,6 +13,10 @@ import { useApiContext } from '../lib/api-context';
 export function CurriculumPage() {
   const { context, configured } = useApiContext();
   const api = createApi(context);
+  const [assetId, setAssetId] = useState('');
+  const [draftVersion, setDraftVersion] = useState('');
+  const [reviewedVersion, setReviewedVersion] = useState('');
+  const [publishedVersion, setPublishedVersion] = useState('');
   if (!configured)
     return (
       <WorkspaceShell eyebrow="APP-02 / Curriculum" title="Curriculum Studio">
@@ -51,8 +57,8 @@ export function CurriculumPage() {
               { name: 'digest', label: 'Content digest', required: true },
             ]}
             submitLabel="Register asset"
-            onSubmit={async (values) =>
-              unwrap(
+            onSubmit={async (values) => {
+              const record = unwrap(
                 await api.POST('/api/v1/curriculum/assets', {
                   headers: apiHeaders(context),
                   body: {
@@ -63,13 +69,16 @@ export function CurriculumPage() {
                     idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
-              )
-            }
+              );
+              setAssetId(record.assetId);
+              return record;
+            }}
           />
         </WorkspacePanel>
 
         <WorkspacePanel title="Grant content rights">
           <OperationForm
+            key={assetId}
             compact
             fields={[
               {
@@ -78,7 +87,12 @@ export function CurriculumPage() {
                 required: true,
                 initialValue: context.operationId,
               },
-              { name: 'assetId', label: 'Asset ID', required: true },
+              {
+                name: 'assetId',
+                label: 'Asset ID',
+                required: true,
+                initialValue: assetId,
+              },
             ]}
             submitLabel="Grant rights"
             onSubmit={async (values) =>
@@ -123,16 +137,31 @@ export function CurriculumPage() {
                 label: 'Units JSON',
                 required: true,
                 type: 'textarea',
-                initialValue: '[]',
-                description: 'Canonical curriculum unit array.',
+                initialValue: JSON.stringify(
+                  [
+                    {
+                      title: 'Unit 1',
+                      lessons: [
+                        {
+                          title: 'Lesson 1',
+                          activities: [
+                            { title: 'Reading activity', kind: 'reading' },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                  null,
+                  2,
+                ),
+                description:
+                  'Each unit contains lessons, each lesson contains activities. An activity may reference an authorized asset ID.',
               },
             ]}
             submitLabel="Create draft"
             onSubmit={async (values) => {
-              const units = JSON.parse(String(values['units'])) as unknown[];
-              if (!Array.isArray(units))
-                throw new Error('Units JSON must be an array.');
-              return unwrap(
+              const units = parseCurriculumUnits(String(values['units']));
+              const record = unwrap(
                 await api.POST('/api/v1/curriculum/drafts', {
                   headers: apiHeaders(context),
                   body: {
@@ -145,12 +174,17 @@ export function CurriculumPage() {
                   },
                 }),
               );
+              setDraftVersion(record.courseVersionId);
+              setReviewedVersion('');
+              setPublishedVersion('');
+              return record;
             }}
           />
         </WorkspacePanel>
 
         <WorkspacePanel title="Independent review">
           <OperationForm
+            key={draftVersion}
             compact
             fields={[
               {
@@ -163,6 +197,7 @@ export function CurriculumPage() {
                 name: 'courseVersionId',
                 label: 'Course version ID',
                 required: true,
+                initialValue: draftVersion,
               },
               {
                 name: 'decision',
@@ -176,8 +211,8 @@ export function CurriculumPage() {
               },
             ]}
             submitLabel="Record review"
-            onSubmit={async (values) =>
-              unwrap(
+            onSubmit={async (values) => {
+              const record = unwrap(
                 await api.POST('/api/v1/curriculum/reviews', {
                   headers: apiHeaders(context),
                   body: {
@@ -188,8 +223,12 @@ export function CurriculumPage() {
                     idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
-              )
-            }
+              );
+              setReviewedVersion(
+                record.decision === 'approved' ? record.courseVersionId : '',
+              );
+              return record;
+            }}
           />
         </WorkspacePanel>
 
@@ -198,6 +237,7 @@ export function CurriculumPage() {
           description="Requires an accepted review and verified rights."
         >
           <OperationForm
+            key={reviewedVersion}
             compact
             fields={[
               {
@@ -210,11 +250,12 @@ export function CurriculumPage() {
                 name: 'courseVersionId',
                 label: 'Course version ID',
                 required: true,
+                initialValue: reviewedVersion,
               },
             ]}
             submitLabel="Publish version"
-            onSubmit={async (values) =>
-              unwrap(
+            onSubmit={async (values) => {
+              const record = unwrap(
                 await api.POST('/api/v1/curriculum/publications', {
                   headers: apiHeaders(context),
                   body: {
@@ -223,8 +264,12 @@ export function CurriculumPage() {
                     idempotencyKey: String(values['idempotencyKey']),
                   },
                 }),
-              )
-            }
+              );
+              setPublishedVersion(
+                record.state === 'published' ? record.courseVersionId : '',
+              );
+              return record;
+            }}
           />
         </WorkspacePanel>
 
@@ -233,6 +278,7 @@ export function CurriculumPage() {
           description="Pins this version for a single native Class. It does not migrate existing learners."
         >
           <OperationForm
+            key={publishedVersion}
             compact
             fields={[
               { name: 'classId', label: 'Class ID', required: true },
@@ -240,6 +286,7 @@ export function CurriculumPage() {
                 name: 'courseVersionId',
                 label: 'Published course version ID',
                 required: true,
+                initialValue: publishedVersion,
               },
             ]}
             submitLabel="Adopt for Class"
