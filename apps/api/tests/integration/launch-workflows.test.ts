@@ -566,18 +566,52 @@ void test(
         persistedHistory,
       );
       assert.ok(history.every((item) => item.actorId === IDS.staff));
-      assert.deepEqual(
-        history.find((item) => item.action === 'launch_task.assignee_changed')
-          ?.details,
-        { previousAssigneeId: null, assigneeId: IDS.staff },
-      );
-      const completions = history.filter(
-        (item) => item.action === 'launch_task.completed',
-      );
-      assert.equal(completions.length, 2);
-      assert.ok(
-        completions.every((item) => item.details['state'] === 'completed'),
-      );
+      const expectedHistory = [
+        {
+          taskId: prerequisiteId,
+          action: 'launch_task.created',
+          details: {
+            launchId,
+            title: 'Establish facility evidence',
+            state: 'pending',
+          },
+        },
+        {
+          taskId: dependentId,
+          action: 'launch_task.created',
+          details: {
+            launchId,
+            title: 'Approve opening readiness',
+            state: 'pending',
+          },
+        },
+        {
+          taskId: prerequisiteId,
+          action: 'launch_task.assignee_changed',
+          details: { previousAssigneeId: null, assigneeId: IDS.staff },
+        },
+        {
+          taskId: dependentId,
+          action: 'launch_task_dependency.created',
+          details: {
+            dependencyId: text(dependency.data, 'id'),
+            prerequisiteId,
+          },
+        },
+        ...[prerequisiteId, dependentId].map((taskId) => ({
+          taskId,
+          action: 'launch_task.completed',
+          details: { previousState: 'pending', state: 'completed' },
+        })),
+      ];
+      for (const expected of expectedHistory) {
+        const matches = history.filter(
+          (item) =>
+            item.taskId === expected.taskId && item.action === expected.action,
+        );
+        assert.equal(matches.length, 1);
+        assert.deepEqual(matches[0]?.details, expected.details);
+      }
 
       const historyPath =
         '/api/v1/organizations/{organizationId}/operations/{operationId}/sites/{siteId}/launches/{launchId}/task-history';
