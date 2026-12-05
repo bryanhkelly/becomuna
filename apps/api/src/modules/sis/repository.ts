@@ -602,3 +602,22 @@ export function createReportCardCheckpoint(sql: Sql, scope: PeriodConfigScope, c
     [scope.sessionId, scope.digest, scope.operationId, classId, checkpointId, body.periodId, body.code, body.title, body.kind, body.timezone],
   );
 }
+
+export interface ClassPeriodPolicyRow extends QueryResultRow {
+  binding_id: string; policy_version_id: string; name: string; valid_from: Date; valid_to: Date | null;
+  method: string | null; bands: unknown;
+}
+export interface ClassPeriodPolicyInput {
+  operationId: string; name: string; bands: { label: string; minPercent: number }[];
+  validFrom: string; validTo: string; idempotencyKey: string;
+}
+export function classPeriodPolicies(sql: Sql, scope: PeriodConfigScope, classId: string, limit: number, after: string | null) {
+  return sql.query<ClassPeriodPolicyRow>('SELECT * FROM becomuna_auth.list_class_period_grading_policies($1,$2,$3,$4,$5,$6)',
+    [scope.sessionId, scope.digest, scope.operationId, classId, limit, after]);
+}
+export function configureClassPeriodPolicy(sql: Sql, scope: PeriodConfigScope, classId: string,
+  ids: { binding: string; policy: string; policyVersion: string; scale: string; scaleVersion: string }, body: ClassPeriodPolicyInput) {
+  return sql.query<{id: string}>('SELECT becomuna_auth.configure_class_period_grading_policy($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13) AS id',
+    [scope.sessionId, scope.digest, scope.operationId, classId, ids.binding, ids.policy, ids.policyVersion, ids.scale, ids.scaleVersion,
+      body.name, JSON.stringify(body.bands), body.validFrom, body.validTo]);
+}
