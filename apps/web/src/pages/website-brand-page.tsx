@@ -637,6 +637,7 @@ function WebsiteDistribution({
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const path = { ...scope, websiteId };
   const [linkId, setLinkId] = useState('');
+  const [linkCode, setLinkCode] = useState('');
   return (
     <>
       <WorkspacePanel
@@ -720,10 +721,20 @@ function WebsiteDistribution({
               ),
             );
             setLinkId(record.id);
+            setLinkCode(record.code);
             return record;
           }}
         />
       </WorkspacePanel>
+      {linkCode ? (
+        <WorkspacePanel title="Open managed link">
+          <Link to={`/go/${linkCode}`}>Test managed link</Link>
+          <p>
+            The destination is checked independently of this signed-in
+            workspace. Publication and expiration rules still apply.
+          </p>
+        </WorkspacePanel>
+      ) : null}
       <WorkspacePanel title="Revoke Go Link">
         <OperationForm
           key={linkId}

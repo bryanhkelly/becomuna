@@ -62,6 +62,7 @@ import { NotFoundPage } from './pages/not-found-page.js';
 import { OrganizationPage } from './pages/organization-page.js';
 import { OrganizationsPage } from './pages/organizations-page.js';
 import { OverviewPage } from './pages/overview.js';
+import { GoLinkPage } from './pages/go-link-page.js';
 import { PublicWebsitePage } from './pages/public-website-page.js';
 import { RegistrationPage } from './pages/registration-page.js';
 import { RegistrarPage } from './pages/registrar-page.js';
@@ -617,6 +618,14 @@ function SharedClassPage() {
 export function App() {
   const { session, restoring, scopeKey } = useSession();
   const location = useLocation();
+
+  if (matchPath('/go/:code', location.pathname)) {
+    return (
+      <Routes>
+        <Route path="/go/:code" element={<GoLinkPage />} />
+      </Routes>
+    );
+  }
 
   if (matchPath('/public/websites/:hostname', location.pathname)) {
     return (
