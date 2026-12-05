@@ -38,7 +38,7 @@ END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.internal_thread_access(uuid,text,uuid) FROM PUBLIC,becomuna_app;
 
 CREATE FUNCTION becomuna_auth.list_my_internal_threads(
- p_session uuid,p_digest text,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL
+ p_session uuid,p_digest text,p_limit integer DEFAULT 50,p_after uuid DEFAULT NULL,p_run uuid DEFAULT NULL
 ) RETURNS TABLE(thread_id uuid,subject text,thread_kind text,class_id uuid,lesson_id uuid,
  study_group_id uuid,session_run_id uuid,state text,last_message_at timestamptz,unread_count integer,
  can_post boolean,can_moderate boolean)
@@ -58,6 +58,7 @@ BEGIN
   WHERE o.operator_id=org_id AND o.status='active'
    AND (org_wide OR o.id::text=ANY(string_to_array(op_ids,',')))
    AND t.thread_kind IN ('private','class_discussion','lesson_discussion','study_group','session_chat')
+   AND (p_run IS NULL OR t.session_run_id=p_run)
    AND (p_after IS NULL OR t.id>p_after)
    AND (t.thread_kind<>'private' OR EXISTS(
     SELECT 1 FROM communication_participants p WHERE p.thread_id=t.id AND p.person_id=actor_id
@@ -132,11 +133,11 @@ BEGIN
 END $$;
 
 REVOKE ALL ON FUNCTION
- becomuna_auth.list_my_internal_threads(uuid,text,integer,uuid),
+ becomuna_auth.list_my_internal_threads(uuid,text,integer,uuid,uuid),
  becomuna_auth.list_internal_thread_messages(uuid,text,uuid,integer,uuid),
  becomuna_auth.mark_internal_message_read(uuid,text,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION
- becomuna_auth.list_my_internal_threads(uuid,text,integer,uuid),
+ becomuna_auth.list_my_internal_threads(uuid,text,integer,uuid,uuid),
  becomuna_auth.list_internal_thread_messages(uuid,text,uuid,integer,uuid),
  becomuna_auth.mark_internal_message_read(uuid,text,uuid,uuid) TO becomuna_app;
 
