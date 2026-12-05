@@ -27,13 +27,19 @@ export function ClassroomVideo({
     `${scopeKey}:classroom-media:${runId}:${assetId}`,
     async (signal) => {
       const result = unwrap(
-        await client.POST('/api/v1/class-runs/{runId}/media/{assetId}/download', {
-          headers,
-          signal,
-          params: { path: { runId, assetId } },
-        }),
+        await client.POST(
+          '/api/v1/class-runs/{runId}/media/{assetId}/download',
+          {
+            headers,
+            signal,
+            params: { path: { runId, assetId } },
+          },
+        ),
       );
-      if (result.assetId !== assetId || new URL(result.url).protocol !== 'https:') {
+      if (
+        result.assetId !== assetId ||
+        new URL(result.url).protocol !== 'https:'
+      ) {
         throw new Error('Media authorization unavailable.');
       }
       return result.url;
@@ -67,11 +73,14 @@ export function ClassroomVideo({
   const { error, loading, refetch } = source;
   useEffect(() => {
     if ((!error && !mediaError) || loading || retries >= 3) return;
-    const timer = window.setTimeout(() => {
-      setRetries((count) => count + 1);
-      setMediaError(false);
-      void refetch();
-    }, 1000 * 2 ** retries);
+    const timer = window.setTimeout(
+      () => {
+        setRetries((count) => count + 1);
+        setMediaError(false);
+        void refetch();
+      },
+      1000 * 2 ** retries,
+    );
     return () => window.clearTimeout(timer);
   }, [error, loading, mediaError, refetch, retries]);
 
@@ -97,7 +106,11 @@ export function ClassroomVideo({
         />
       ) : null}
       <div className="action-row">
-        <Button type="button" variant="secondary" onClick={() => setMuted((value) => !value)}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => setMuted((value) => !value)}
+        >
           {muted ? 'Enable sound' : 'Mute sound'}
         </Button>
         {blocked && (
@@ -119,7 +132,11 @@ export function ClassroomVideo({
           </Button>
         )}
       </div>
-      <p>{playback.playing ? 'Following classroom playback' : 'Paused by facilitator'}</p>
+      <p>
+        {playback.playing
+          ? 'Following classroom playback'
+          : 'Paused by facilitator'}
+      </p>
     </WorkspacePanel>
   );
 }
