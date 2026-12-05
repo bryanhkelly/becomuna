@@ -210,6 +210,22 @@ BEGIN
  WHERE t.study_group_id=grp AND m.id=group_post AND m.hidden_at IS NOT NULL)<>1
  OR EXISTS(SELECT 1 FROM study_group_posts p WHERE p.id=group_post)
  THEN RAISE EXCEPTION 'group writes did not use sole canonical storage'; END IF;
+ UPDATE study_groups SET title='Renamed group',state='closed' WHERE id=grp;
+ IF NOT EXISTS(SELECT 1 FROM communication_threads t WHERE t.study_group_id=grp
+ AND t.subject='Renamed group' AND t.state='closed')
+ THEN RAISE EXCEPTION 'group thread lifecycle did not follow source'; END IF;
+ BEGIN
+  INSERT INTO communication_messages(id,thread_id,sender_id,body,sent_at,reply_to_id)
+  VALUES(gen_random_uuid(),discussion,teacher,'Invalid cross-thread reply',now(),first_message);
+  RAISE EXCEPTION 'cross-thread reply accepted';
+ EXCEPTION WHEN foreign_key_violation THEN NULL; END;
+ BEGIN
+  INSERT INTO communication_threads(id,scope_id,subject,thread_kind,study_group_id)
+  SELECT gen_random_uuid(),er.id,'Invalid group scope','study_group',grp
+  FROM entity_refs er WHERE er.kind='organization' LIMIT 1;
+  RAISE EXCEPTION 'unrelated group scope accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+
  IF (SELECT count(*) FROM communication_messages m WHERE m.thread_id=discussion)<>2
  OR NOT EXISTS(SELECT 1 FROM domain_events de WHERE de.id=moderation_event AND de.aggregate_id=discussion_reply)
  THEN RAISE EXCEPTION 'discussion persistence mismatch'; END IF;
