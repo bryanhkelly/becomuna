@@ -52,8 +52,8 @@ BEGIN
  JOIN entity_refs er ON er.id=t.scope_id AND er.class_id=p_class
  JOIN domain_events de ON de.aggregate_id=t.id AND de.aggregate_type='communication_thread'
  AND de.event_kind='class_discussion_created'
- WHERE t.id=p_thread
- AND becomuna_auth.class_discussion_lesson(p_class,(de.payload->>'lessonId')::uuid))
+ WHERE t.id=p_thread AND t.thread_kind IN ('class_discussion','lesson_discussion') AND t.state<>'closed'
+ AND becomuna_auth.class_discussion_lesson(p_class,t.lesson_id))
  THEN RAISE EXCEPTION 'class discussion unavailable' USING ERRCODE='insufficient_privilege'; END IF;
  RETURN becomuna_auth.class_discussion_teacher(p_class,actor_id);
 END $$;
@@ -61,10 +61,7 @@ REVOKE ALL ON FUNCTION becomuna_auth.class_discussion_context(uuid,text,uuid,uui
 
 CREATE FUNCTION becomuna_auth.class_discussion_locked(p_thread uuid)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
- SELECT coalesce((SELECT (de.payload->>'locked')::boolean FROM domain_events de
- WHERE de.aggregate_type='communication_thread' AND de.aggregate_id=p_thread
- AND de.event_kind='class_discussion_lock_changed'
- ORDER BY de.occurred_at DESC,de.id DESC LIMIT 1),false)
+ SELECT coalesce((SELECT t.state='locked' FROM communication_threads t WHERE t.id=p_thread),false)
 $$;
 REVOKE ALL ON FUNCTION becomuna_auth.class_discussion_locked(uuid) FROM PUBLIC,becomuna_app;
 
@@ -96,7 +93,8 @@ BEGIN
  IF ref_id IS NULL THEN
   INSERT INTO entity_refs(id,class_id,kind) VALUES(gen_random_uuid(),p_class,'class') RETURNING id INTO ref_id;
  END IF;
- INSERT INTO communication_threads(id,scope_id,subject) VALUES(p_thread,ref_id,btrim(p_subject));
+ INSERT INTO communication_threads(id,scope_id,subject,thread_kind,created_by,lesson_id)
+ VALUES(p_thread,ref_id,btrim(p_subject),CASE WHEN p_lesson IS NULL THEN 'class_discussion' ELSE 'lesson_discussion' END,actor_id,p_lesson);
  INSERT INTO communication_messages(id,thread_id,sender_id,body,sent_at) VALUES(p_prompt,p_thread,actor_id,btrim(p_body),clock_timestamp());
  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
  VALUES(p_event,'class_discussion_created','communication_thread',p_thread,clock_timestamp(),payload);
@@ -153,6 +151,7 @@ BEGIN
  AND de.aggregate_id=p_thread AND de.event_kind IN ('class_discussion_created','class_discussion_lock_changed')
  ORDER BY de.occurred_at DESC,de.id DESC LIMIT 1;
  IF head IS DISTINCT FROM p_expected_head THEN RAISE EXCEPTION 'discussion revision conflict' USING ERRCODE='serialization_failure'; END IF;
+ UPDATE communication_threads SET state=CASE WHEN p_locked THEN 'locked' ELSE 'open' END WHERE id=p_thread;
  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
  VALUES(p_event,'class_discussion_lock_changed','communication_thread',p_thread,clock_timestamp(),payload);
  RETURN p_thread;
@@ -181,6 +180,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM domain_events de WHERE de.aggregate_type='communication_message'
  AND de.aggregate_id=p_message AND de.event_kind='class_discussion_message_hidden')
  THEN RAISE EXCEPTION 'message already hidden' USING ERRCODE='check_violation'; END IF;
+ UPDATE communication_messages SET hidden_at=clock_timestamp(),hidden_by=actor_id,hidden_reason=btrim(p_reason) WHERE id=p_message;
  INSERT INTO domain_events(id,event_kind,aggregate_type,aggregate_id,occurred_at,payload)
  VALUES(p_event,'class_discussion_message_hidden','communication_message',p_message,clock_timestamp(),payload);
  RETURN p_message;
@@ -192,13 +192,13 @@ CREATE FUNCTION becomuna_auth.list_class_discussions(
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE actor_id uuid:=becomuna_auth.class_discussion_actor(p_session,p_digest,p_class);
 BEGIN
- RETURN QUERY SELECT t.id,t.subject,(de.payload->>'lessonId')::uuid,becomuna_auth.class_discussion_locked(t.id),
+ RETURN QUERY SELECT t.id,t.subject,t.lesson_id,becomuna_auth.class_discussion_locked(t.id),
  (SELECT ev.id FROM domain_events ev WHERE ev.aggregate_type='communication_thread' AND ev.aggregate_id=t.id
  AND ev.event_kind IN ('class_discussion_created','class_discussion_lock_changed')
  ORDER BY ev.occurred_at DESC,ev.id DESC LIMIT 1),becomuna_auth.class_discussion_teacher(p_class,actor_id)
  FROM communication_threads t JOIN entity_refs er ON er.id=t.scope_id AND er.class_id=p_class
  JOIN domain_events de ON de.aggregate_type='communication_thread' AND de.aggregate_id=t.id AND de.event_kind='class_discussion_created'
- WHERE becomuna_auth.class_discussion_lesson(p_class,(de.payload->>'lessonId')::uuid)
+ WHERE t.thread_kind IN ('class_discussion','lesson_discussion') AND t.state<>'closed' AND becomuna_auth.class_discussion_lesson(p_class,t.lesson_id)
  AND (p_after IS NULL OR t.id>p_after)
  ORDER BY t.id LIMIT greatest(1,least(coalesce(p_limit,50),100));
 END $$;
@@ -210,13 +210,11 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE staff boolean:=becomuna_auth.class_discussion_context(p_session,p_digest,p_class,p_thread);
 BEGIN
  RETURN QUERY SELECT m.id,coalesce(prof.display_name,p.given_name||' '||p.family_name),
- m.sender_id=becomuna_auth.actor(),m.body,m.sent_at,h.hidden
+ m.sender_id=becomuna_auth.actor(),m.body,m.sent_at,m.hidden_at IS NOT NULL
  FROM communication_messages m JOIN persons p ON p.id=m.sender_id
  JOIN classes c ON c.id=p_class JOIN deployments d ON d.id=c.deployment_id
  LEFT JOIN person_operation_profiles prof ON prof.person_id=m.sender_id AND prof.operation_id=d.operation_id
- CROSS JOIN LATERAL (SELECT EXISTS(SELECT 1 FROM domain_events de WHERE de.aggregate_type='communication_message'
- AND de.aggregate_id=m.id AND de.event_kind='class_discussion_message_hidden') AS hidden) h
- WHERE m.thread_id=p_thread AND (staff OR NOT h.hidden) AND (p_after IS NULL OR m.id>p_after)
+ WHERE m.thread_id=p_thread AND (staff OR m.hidden_at IS NULL) AND (p_after IS NULL OR m.id>p_after)
  ORDER BY m.id LIMIT greatest(1,least(coalesce(p_limit,50),100));
 END $$;
 
