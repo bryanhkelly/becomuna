@@ -77,6 +77,13 @@ BEGIN
   PERFORM becomuna_auth.list_class_study_groups(f.session_id,'wrong',c);
   RAISE EXCEPTION 'invalid session accepted';
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ -- A valid teacher credential cannot escape the selected organization.
+ PERFORM set_config('becomuna.workspace_organization_id','00000000-0000-4000-8000-000000000002',true);
+ BEGIN
+  PERFORM becomuna_auth.list_class_study_groups(f.session_id,f.digest,c);
+  RAISE EXCEPTION 'wrong workspace accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('becomuna.workspace_organization_id','00000000-0000-4000-8000-000000000001',true);
  SELECT * INTO f FROM study_group_fixture WHERE kind='learner';
  PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
  IF EXISTS(SELECT 1 FROM becomuna_auth.list_class_study_groups(f.session_id,f.digest,c) WHERE group_id=grp) THEN
@@ -137,4 +144,19 @@ DO $$ BEGIN
  OR (SELECT count(*) FROM domain_events WHERE id='d1000000-0000-4000-8000-000000000004'
  AND event_kind='study_group_closed')<>1 THEN RAISE EXCEPTION 'closure failed persisted readback'; END IF;
 END $$;
+-- Session revocation is enforced even when actor and workspace remain valid.
+UPDATE auth_sessions SET revoked_at=now()
+WHERE id=(SELECT session_id FROM study_group_fixture WHERE kind='teacher');
+SET LOCAL ROLE becomuna_app;
+DO $$
+DECLARE f record;
+BEGIN
+ SELECT * INTO f FROM study_group_fixture WHERE kind='teacher';
+ PERFORM set_config('becomuna.actor_person_id',f.actor_id::text,true);
+ BEGIN
+  PERFORM becomuna_auth.list_class_study_groups(f.session_id,f.digest,'00000000-0000-4000-8000-000000000010');
+  RAISE EXCEPTION 'revoked session read groups';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
 ROLLBACK;
