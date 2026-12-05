@@ -28,13 +28,29 @@ REVOKE ALL ON FUNCTION becomuna_auth.class_message_relationship(uuid,uuid,uuid) 
 
 CREATE FUNCTION becomuna_auth.class_message_actor(p_session uuid,p_digest text,p_class uuid)
 RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
-DECLARE actor_id uuid; op uuid;
+DECLARE actor_id uuid; c classes%ROWTYPE; d deployments%ROWTYPE;
 BEGIN
  actor_id:=becomuna_auth.require_command_actor(p_session,p_digest);
- SELECT d.operation_id INTO op FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id=p_class;
- IF op IS NULL THEN RAISE EXCEPTION 'class correspondence unavailable' USING ERRCODE='insufficient_privilege'; END IF;
- PERFORM becomuna_auth.require_workspace_operation(op);
- PERFORM becomuna_auth.study_group_class_context(p_session,p_digest,p_class,false);
+ SELECT * INTO c FROM classes WHERE id=p_class;
+ SELECT * INTO d FROM deployments WHERE id=c.deployment_id;
+ IF c.id IS NULL OR d.id IS NULL OR c.state<>'active' OR d.state<>'active'
+  OR (c.starts_at IS NOT NULL AND c.starts_at>now()) OR (c.ends_at IS NOT NULL AND c.ends_at<=now())
+  OR (d.starts_at IS NOT NULL AND d.starts_at>now()) OR (d.ends_at IS NOT NULL AND d.ends_at<=now())
+  OR NOT EXISTS(SELECT 1 FROM operations o WHERE o.id=d.operation_id AND o.status='active')
+ THEN RAISE EXCEPTION 'class correspondence unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ IF nullif(current_setting('becomuna.workspace_organization_id',true),'') IS NULL
+ THEN RAISE EXCEPTION 'communication workspace required' USING ERRCODE='insufficient_privilege'; END IF;
+ PERFORM becomuna_auth.require_workspace_operation(d.operation_id);
+ IF NOT (
+  (coalesce(becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery'),false)
+   AND EXISTS(SELECT 1 FROM class_staff_assignments a WHERE a.class_id=c.id AND a.person_id=actor_id
+    AND a.role IN ('teacher','instructor') AND a.valid_from<=now()
+    AND (a.valid_to IS NULL OR a.valid_to>now())))
+  OR EXISTS(SELECT 1 FROM class_enrollments ce JOIN enrollments e ON e.id=ce.enrollment_id
+   WHERE ce.class_id=c.id AND ce.person_id=actor_id AND ce.state='active' AND ce.starts_at<=now()
+   AND (ce.ends_at IS NULL OR ce.ends_at>now()) AND e.state='active'
+   AND e.starts_at<=now() AND (e.ends_at IS NULL OR e.ends_at>now()))
+ ) THEN RAISE EXCEPTION 'class correspondence unavailable' USING ERRCODE='insufficient_privilege'; END IF;
  RETURN actor_id;
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.class_message_actor(uuid,text,uuid) FROM PUBLIC,becomuna_app;
@@ -113,7 +129,9 @@ BEGIN
  END IF;
  SELECT er.id INTO ref_id FROM entity_refs er WHERE er.class_id=p_class AND er.kind='class';
  IF ref_id IS NULL THEN
-  INSERT INTO entity_refs(id,class_id,kind) VALUES(gen_random_uuid(),p_class,'class') RETURNING id INTO ref_id;
+  INSERT INTO entity_refs(id,class_id,kind) VALUES(gen_random_uuid(),p_class,'class')
+  ON CONFLICT (class_id) WHERE class_id IS NOT NULL DO NOTHING;
+  SELECT er.id INTO ref_id FROM entity_refs er WHERE er.class_id=p_class AND er.kind='class';
  END IF;
  INSERT INTO communication_threads(id,scope_id,subject,thread_kind,created_by) VALUES(p_thread,ref_id,btrim(p_subject),'private',actor_id);
  INSERT INTO communication_participants(id,thread_id,person_id)
