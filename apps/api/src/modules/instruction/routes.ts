@@ -172,7 +172,9 @@ const attendanceBody = {
   properties: {
     revisionId: uuidSchema,
     expectedHead: { ...uuidSchema, nullable: true },
-    state: { type: 'string', minLength: 1, maxLength: 32 },
+    state: { type: 'string', enum: ['present', 'absent', 'late', 'excused', 'partial'] },
+    runId: { ...uuidSchema, nullable: true },
+    explanation: { type: 'string', minLength: 1, maxLength: 2000, nullable: true },
   },
 } as const;
 
@@ -653,6 +655,8 @@ export function registerInstructionRoutes(
           revisionId: string;
           expectedHead?: string | null;
           state: string;
+          runId?: string | null;
+          explanation?: string | null;
         },
       );
     },
