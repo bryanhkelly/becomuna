@@ -488,6 +488,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0049-classroom-heartbeat and recorded its artifact checksum",
       "skippedMessage": "skipped 0049-classroom-heartbeat; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0050-student-care-operations",
+      "sql": "0050-student-care-operations.sql",
+      "modelSha256": "9cbea6cfa3a86e936de354dd981bbade119e5fcb4d83522f7c499701add789fc",
+      "schemaSha256": "d20208a8c2c7b9cc281439b596cec9858aa3a8945b4b5eb0f9e24469fdad4529",
+      "artifact": "../forward/0050-student-care-operations.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0050-student-care-operations and recorded its artifact checksum",
+      "skippedMessage": "skipped 0050-student-care-operations; recorded checksum matches the forward artifact"
     }
   ]
 }
