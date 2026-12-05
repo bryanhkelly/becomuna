@@ -63,9 +63,9 @@ DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_cl
 BEGIN
  SELECT cp.person_id INTO peer_id
  FROM communication_threads t JOIN entity_refs er ON er.id=t.scope_id AND er.class_id=p_class
- JOIN communication_participants cp ON cp.thread_id=t.id AND cp.person_id<>actor_id
- WHERE t.id=p_thread
- AND EXISTS(SELECT 1 FROM communication_participants own WHERE own.thread_id=t.id AND own.person_id=actor_id)
+ JOIN communication_participants cp ON cp.thread_id=t.id AND cp.person_id<>actor_id AND cp.revoked_at IS NULL AND cp.valid_from<=now()
+ WHERE t.id=p_thread AND t.thread_kind='private' AND t.state='open'
+ AND EXISTS(SELECT 1 FROM communication_participants own WHERE own.thread_id=t.id AND own.person_id=actor_id AND own.revoked_at IS NULL AND own.valid_from<=now())
  AND (SELECT count(*) FROM communication_participants member WHERE member.thread_id=t.id)=2
  AND EXISTS(SELECT 1 FROM domain_events de WHERE de.aggregate_type='communication_thread'
   AND de.aggregate_id=t.id AND de.event_kind='private_class_thread_created');
@@ -75,16 +75,16 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.class_message_peer(uuid,text,uuid,uuid) FROM PUBLIC,becomuna_app;
 
--- A durable in-app notification is also the recipient's unread receipt.
+-- In-app notifications are independent of explicit message read receipts.
 -- Never copy message body, subject, sender name or sensitive context into the feed.
 CREATE FUNCTION becomuna_auth.record_private_message_notification(
  p_recipient uuid,p_class uuid,p_thread uuid,p_message uuid
-) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $$
 BEGIN
  INSERT INTO notifications(id,person_id,kind,payload,state)
  VALUES(p_message,p_recipient,'message',jsonb_build_object(
   'source','private_class_message','classId',p_class,'threadId',p_thread,'messageId',p_message),'unread');
-END $;
+END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.record_private_message_notification(uuid,uuid,uuid,uuid) FROM PUBLIC,becomuna_app;
 
 CREATE FUNCTION becomuna_auth.start_private_class_thread(
@@ -115,7 +115,7 @@ BEGIN
  IF ref_id IS NULL THEN
   INSERT INTO entity_refs(id,class_id,kind) VALUES(gen_random_uuid(),p_class,'class') RETURNING id INTO ref_id;
  END IF;
- INSERT INTO communication_threads(id,scope_id,subject) VALUES(p_thread,ref_id,btrim(p_subject));
+ INSERT INTO communication_threads(id,scope_id,subject,thread_kind,created_by) VALUES(p_thread,ref_id,btrim(p_subject),'private',actor_id);
  INSERT INTO communication_participants(id,thread_id,person_id)
  VALUES(p_actor_member,p_thread,actor_id),(p_peer_member,p_thread,p_recipient);
  INSERT INTO communication_messages(id,thread_id,sender_id,body,sent_at)
@@ -161,12 +161,12 @@ DECLARE actor_id uuid:=becomuna_auth.class_message_actor(p_session,p_digest,p_cl
 BEGIN
  RETURN QUERY SELECT t.id,t.subject,cp.person_id,
   (SELECT max(m.sent_at) FROM communication_messages m WHERE m.thread_id=t.id),
-  (SELECT count(*)::integer FROM communication_messages m JOIN notifications n ON n.id=m.id
-   WHERE m.thread_id=t.id AND n.person_id=actor_id AND n.state='unread' AND n.kind='message'
-    AND n.payload->>'source'='private_class_message')
+  (SELECT count(*)::integer FROM communication_messages m
+   WHERE m.thread_id=t.id AND m.sender_id<>actor_id AND m.hidden_at IS NULL
+    AND NOT EXISTS(SELECT 1 FROM communication_read_states rs WHERE rs.message_id=m.id AND rs.person_id=actor_id))
  FROM communication_threads t JOIN entity_refs er ON er.id=t.scope_id AND er.class_id=p_class
- JOIN communication_participants cp ON cp.thread_id=t.id AND cp.person_id<>actor_id
- WHERE EXISTS(SELECT 1 FROM communication_participants own WHERE own.thread_id=t.id AND own.person_id=actor_id)
+ JOIN communication_participants cp ON cp.thread_id=t.id AND cp.person_id<>actor_id AND cp.revoked_at IS NULL AND cp.valid_from<=now()
+ WHERE t.thread_kind='private' AND t.state='open' AND EXISTS(SELECT 1 FROM communication_participants own WHERE own.thread_id=t.id AND own.person_id=actor_id AND own.revoked_at IS NULL AND own.valid_from<=now())
  AND (SELECT count(*) FROM communication_participants member WHERE member.thread_id=t.id)=2
  AND EXISTS(SELECT 1 FROM domain_events de WHERE de.aggregate_type='communication_thread'
   AND de.aggregate_id=t.id AND de.event_kind='private_class_thread_created')
@@ -209,10 +209,8 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM communication_messages m WHERE m.id=p_message
   AND m.thread_id=p_thread AND m.sender_id<>actor_id)
  THEN RAISE EXCEPTION 'message unavailable' USING ERRCODE='insufficient_privilege'; END IF;
- UPDATE notifications n SET state='read' WHERE n.id=p_message AND n.person_id=actor_id
- AND n.kind='message' AND n.state IN ('unread','read')
- AND n.payload->>'source'='private_class_message';
- IF NOT FOUND THEN RAISE EXCEPTION 'message receipt unavailable' USING ERRCODE='insufficient_privilege'; END IF;
+ INSERT INTO communication_read_states(message_id,person_id) VALUES(p_message,actor_id)
+ ON CONFLICT(message_id,person_id) DO NOTHING;
  RETURN p_message;
 END $$;
 REVOKE ALL ON FUNCTION becomuna_auth.mark_private_class_message_read(uuid,text,uuid,uuid,uuid) FROM PUBLIC;
