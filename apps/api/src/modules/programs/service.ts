@@ -167,6 +167,28 @@ export function createProgramsService(database: Database) {
         };
       });
     },
+    registrationReadback(
+      credential: string,
+      classId: string,
+      personId: string,
+    ) {
+      return withPrincipal(database, credential, true, async (sql) => {
+        const item = requireVisibleResult(
+          (await repository.registrationReadback(sql, classId, personId)).rows,
+        );
+        return {
+          classId: item.class_id,
+          personId: item.person_id,
+          windowId: item.window_id,
+          consentVersion: item.consent_version,
+          consentText: item.consent_text,
+          consentDigest: item.consent_digest,
+          currentConsentId: item.current_consent_id,
+          enrollmentPlacements: item.enrollment_placements,
+          waitlistEntries: item.waitlist_entries,
+        };
+      });
+    },
     curriculum(credential: string, classId: string) {
       return withPrincipal(database, credential, true, async (sql) => {
         const item = (await repository.curriculum(sql, classId)).rows[0];

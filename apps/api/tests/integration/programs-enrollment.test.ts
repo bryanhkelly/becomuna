@@ -527,6 +527,24 @@ void test(
         ),
         `${UNA}:noncredit`,
       );
+      const familyRegistration = await client.GET(
+        '/api/v1/classes/{classId}/registration/people/{personId}',
+        { params: { path: { classId, personId: UNA } } },
+      );
+      assert.equal(familyRegistration.response.status, 200);
+      assert.ok(
+        familyRegistration.data?.enrollmentPlacements.some(
+          (item) =>
+            item.classEnrollmentId ===
+              text(dependentEnrollment.data, 'classEnrollmentId') &&
+            item.state === 'active',
+        ),
+      );
+      const unrelatedRegistration = await client.GET(
+        '/api/v1/classes/{classId}/registration/people/{personId}',
+        { params: { path: { classId, personId: UMA } } },
+      );
+      assert.equal(unrelatedRegistration.response.status, 404);
       await signIn('staff-a');
       const creditDenied = await client.POST('/api/v1/class-enrollments', {
         body: {
@@ -722,6 +740,20 @@ void test(
       });
       assert.equal(hold.response.status, 200);
       const reservationId = text(hold.data, 'reservationId');
+      const recoveredHold = await client.GET(
+        '/api/v1/classes/{classId}/registration/people/{personId}',
+        { params: { path: { classId: seatClassId, personId: UMA } } },
+      );
+      assert.equal(recoveredHold.response.status, 200);
+      assert.equal(recoveredHold.data?.waitlistEntries[0]?.creditMode, 'noncredit');
+      assert.equal(
+        recoveredHold.data?.waitlistEntries[0]?.reservations[0]?.reservationId,
+        reservationId,
+      );
+      assert.equal(
+        recoveredHold.data?.waitlistEntries[0]?.reservations[0]?.unexpiredHold,
+        true,
+      );
       await signIn('finance-a');
       const secondHold = await client.POST('/api/v1/seat-reservations', {
         body: {
@@ -741,6 +773,13 @@ void test(
         },
       });
       assert.equal(prop(waiting.data, 'state'), 'waiting');
+      const waitingReadback = await client.GET(
+        '/api/v1/classes/{classId}/registration/people/{personId}',
+        { params: { path: { classId: seatClassId, personId: FERN } } },
+      );
+      assert.equal(waitingReadback.response.status, 200);
+      assert.equal(waitingReadback.data?.waitlistEntries[0]?.state, 'waiting');
+      assert.equal(waitingReadback.data?.waitlistEntries[0]?.creditMode, 'noncredit');
       await signIn('outsider');
       const raced = await Promise.all([
         client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
@@ -791,6 +830,17 @@ void test(
       assert.equal(prop(withdrawn.data, 'state'), 'withdrawn');
       const promoted = text(withdrawn.data, 'promotedReservationId');
       await signIn('finance-a');
+      const promotedReadback = await client.GET(
+        '/api/v1/classes/{classId}/registration/people/{personId}',
+        { params: { path: { classId: seatClassId, personId: FERN } } },
+      );
+      assert.equal(promotedReadback.response.status, 200);
+      assert.equal(promotedReadback.data?.waitlistEntries[0]?.state, 'offered');
+      assert.equal(
+        promotedReadback.data?.waitlistEntries[0]?.reservations[0]?.reservationId,
+        promoted,
+      );
+      assert.equal(promotedReadback.data?.waitlistEntries[0]?.creditMode, 'noncredit');
       const promotedClaim = await client.POST(
         '/api/v1/seat-reservations/{reservationId}/claim',
         {

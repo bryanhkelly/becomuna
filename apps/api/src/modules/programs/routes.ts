@@ -130,6 +130,35 @@ export function registerProgramsRoutes(
     },
   );
   app.get(
+    '/api/v1/classes/:classId/registration/people/:personId',
+    {
+      schema: {
+        operationId: 'getClassRegistrationReadback',
+        tags: ['Programs'],
+        security: bearer,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['classId', 'personId'],
+          properties: { classId: uuidSchema, personId: uuidSchema },
+        },
+        response: {
+          200: programResponses.getClassRegistrationReadback,
+          401: errorSchema,
+          404: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const params = request.params as { classId: string; personId: string };
+      return service.registrationReadback(
+        credential(request.headers.authorization),
+        params.classId,
+        params.personId,
+      );
+    },
+  );
+  app.get(
     '/api/v1/classes/:classId/curriculum',
     {
       schema: {

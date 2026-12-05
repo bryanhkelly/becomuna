@@ -3261,6 +3261,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/classes/{classId}/registration/people/{personId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getClassRegistrationReadback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/classes/{classId}/curriculum": {
         parameters: {
             query?: never;
@@ -32752,6 +32768,100 @@ export interface operations {
             };
             /** @description Default Response */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getClassRegistrationReadback: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-becomuna-organization"?: string;
+                "x-becomuna-operation"?: string;
+                "x-becomuna-site"?: string;
+            };
+            path: {
+                classId: string;
+                personId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        classId: string;
+                        personId: string;
+                        windowId: string | null;
+                        consentVersion: string | null;
+                        consentText: string | null;
+                        consentDigest: string | null;
+                        currentConsentId: string | null;
+                        enrollmentPlacements: {
+                            classEnrollmentId: string;
+                            enrollmentId: string;
+                            state: string;
+                            creditMode: string;
+                            consentId: string | null;
+                        }[];
+                        waitlistEntries: {
+                            waitlistId: string;
+                            windowId: string;
+                            state: string;
+                            queuedAt: string;
+                            creditMode: string | null;
+                            admissionOfferId: string | null;
+                            repeatAuthorizationId: string | null;
+                            reservations: {
+                                reservationId: string;
+                                state: string;
+                                expiresAt: string;
+                                classEnrollmentId: string | null;
+                                unexpiredHold: boolean;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            /** @description Default Response */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        code: string;
+                        message: string;
+                        correlationId: string;
+                        details?: {
+                            fields?: {
+                                [key: string]: string[];
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Default Response */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
