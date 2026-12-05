@@ -26,6 +26,7 @@ import {
 import { apiHeaders, createApi, requestId, unwrap } from '../lib/api.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
+import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import { useApiContext } from '../lib/api-context.js';
 import {
   listPrivateNotes,
@@ -1385,6 +1386,13 @@ export function ClassWorkspacePage() {
           id: 'schedule',
           label: 'Schedule',
           content: <SchedulePanel sessions={workspace.data.schedule} />,
+        },
+        {
+          id: 'messages',
+          label: 'Messages',
+          content: (
+            <InternalMessagesPanel key={`${scopeKey}:${classId}`} classId={classId} />
+          ),
         },
         {
           id: 'study-groups',
