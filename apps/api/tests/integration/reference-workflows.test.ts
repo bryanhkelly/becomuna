@@ -1125,6 +1125,62 @@ void test(
           (item) => item.payload['bookingId'] === bookingId,
         );
         assert.ok(notification);
+        assert.equal(notification.kind, 'reminder');
+        assert.equal(notification.state, 'unread');
+        const notificationId = notification.id;
+        const producerEventId = psql(
+          DATABASE,
+          `SELECT id FROM domain_events
+            WHERE aggregate_id='${bookingId}'
+              AND aggregate_type='conference_booking'
+              AND event_kind='conference.booking.created'`,
+        ).trim();
+        assert.ok(producerEventId);
+        assert.deepEqual(notification.payload, {
+          source: 'conference_booking',
+          eventId: producerEventId,
+          bookingId,
+          eventKind: 'conference.booking.created',
+        });
+        const persistedNotification: unknown = JSON.parse(
+          psql(
+            DATABASE,
+            `SELECT jsonb_build_object(
+               'personId', person_id, 'kind', kind,
+               'state', state, 'payload', payload
+             ) FROM notifications WHERE id='${notificationId}'`,
+          ),
+        );
+        assert.deepEqual(persistedNotification, {
+          personId: IDS.ruth,
+          kind: notification.kind,
+          state: notification.state,
+          payload: notification.payload,
+        });
+
+        for (const subject of ['teacher-a', 'learner-b']) {
+          await signIn(subject);
+          const otherFeed = await client.GET('/api/v1/me/notifications', {
+            params: { query: { limit: 100 } },
+          });
+          assert.equal(otherFeed.response.status, 200);
+          assert.ok(
+            otherFeed.data?.items.every((item) => item.id !== notificationId),
+          );
+          const deniedRead = await client.POST(
+            '/api/v1/me/notifications/{notificationId}/read',
+            { params: { path: { notificationId } } },
+          );
+          assert.equal(deniedRead.response.status, 404);
+        }
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT state FROM notifications WHERE id='${notificationId}'`,
+          ).trim(),
+          'unread',
+        );
+        await signIn('guardian-a');
         const read = await client.POST(
           '/api/v1/me/notifications/{notificationId}/read',
           {
@@ -1135,6 +1191,28 @@ void test(
         );
         assert.equal(read.response.status, 200);
         assert.equal(field(read.data ?? {}, 'state'), 'read');
+        const readReplay = await client.POST(
+          '/api/v1/me/notifications/{notificationId}/read',
+          { params: { path: { notificationId } } },
+        );
+        assert.equal(readReplay.response.status, 200);
+        assert.deepEqual(readReplay.data, read.data);
+        const updatedFeed = await client.GET('/api/v1/me/notifications', {
+          params: { query: { limit: 10 } },
+        });
+        assert.equal(updatedFeed.response.status, 200);
+        assert.deepEqual(
+          updatedFeed.data?.items.find((item) => item.id === notificationId),
+          { ...notification, state: 'read' },
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM notifications
+              WHERE id='${notificationId}' AND state='read'`,
+          ).trim(),
+          '1',
+        );
         const persisted = psql(
           DATABASE,
           `SELECT b.state, count(DISTINCT n.id), max(de.event_kind),
