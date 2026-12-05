@@ -344,8 +344,8 @@ export function FacilitatorPeriodReport() {
           </Button>
         </div>
         <p>
-          Month membership uses scheduled start, not actual delivery time. Actual
-          timestamp presence is evidence only, not proof of attendance,
+          Month membership uses scheduled start, not actual delivery time.
+          Actual timestamp presence is evidence only, not proof of attendance,
           completion, or individual facilitator working hours.
         </p>
         {data && !current ? (
@@ -398,7 +398,10 @@ export function FacilitatorPeriodReport() {
                 definition:
                   'Count of assigned sessions by actual timestamp completeness.',
               }}
-              interaction={{ selectedId: selected, onSelectionChange: setFocus }}
+              interaction={{
+                selectedId: selected,
+                onSelectionChange: setFocus,
+              }}
             />
           </>
         ) : null}
