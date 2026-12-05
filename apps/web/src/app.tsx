@@ -241,6 +241,11 @@ const ReportCardsPage = lazy(() =>
     default: module.ReportCardsPage,
   })),
 );
+const DeploymentCredentialAdministrationPage = lazy(() =>
+  import('./pages/deployment-credential-administration-page.js').then((module) => ({
+    default: module.DeploymentCredentialAdministrationPage,
+  })),
+);
 const ClassCredentialAdministrationPage = lazy(() =>
   import('./pages/class-credential-administration-page.js').then((module) => ({
     default: module.ClassCredentialAdministrationPage,
@@ -1492,6 +1497,10 @@ export function App() {
           <Route
             path="/deployments/:deploymentId"
             element={<DeploymentDetailPage />}
+          />
+          <Route
+            path="/deployments/:deploymentId/credentials"
+            element={<DeploymentCredentialAdministrationPage />}
           />
           <Route path="/classes" element={<ClassesPage />} />
           <Route path="/classes/:classId" element={<SharedClassPage />} />
