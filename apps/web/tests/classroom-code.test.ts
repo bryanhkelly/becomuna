@@ -4,7 +4,11 @@ import {
   classroomCodeFromFragment,
   classroomCodeFromInput,
   classroomJoinPath,
+  classroomJoinPathForRun,
   classroomJoinUrl,
+  classroomPairingForRun,
+  createClassroomPairingToken,
+  normalizeClassroomPairingToken,
   parseClassroomCode,
 } from '../src/lib/classroom-code.js';
 
@@ -57,4 +61,32 @@ void test('pasted join links are restricted to the canonical same-origin route',
     '',
   );
   assert.equal(classroomCodeFromInput('javascript:alert(1)', origin), '');
+});
+
+void test('short pairing codes are scoped to a selected run and normalize human entry', () => {
+  const token = 'ABCD2345EFGH6789';
+  const scope = { runId, occurrenceId };
+  const full = [occurrenceId, runId, token].join('.');
+  assert.equal(normalizeClassroomPairingToken('abcd-2345 efgh-6789'), token);
+  assert.deepEqual(classroomPairingForRun('abcd-2345 efgh-6789', scope), {
+    ...scope,
+    pairingToken: token,
+  });
+  assert.equal(classroomPairingForRun(token, undefined), undefined);
+  assert.equal(classroomPairingForRun('ABCD2345EFGH6780', scope), undefined);
+  assert.deepEqual(parseClassroomCode(full), { ...scope, pairingToken: token });
+  assert.equal(classroomCodeFromFragment('#code=' + full), full);
+  assert.equal(
+    classroomJoinPathForRun(runId),
+    classroomJoinPath + '?run=' + runId,
+  );
+  assert.throws(() => classroomJoinPathForRun('invalid'));
+});
+
+void test('new pairing tokens use a 32-character alphabet and match the API minimum length', () => {
+  const first = createClassroomPairingToken();
+  const second = createClassroomPairingToken();
+  assert.match(first, /^[A-HJ-NP-Z2-9]{16}$/);
+  assert.match(second, /^[A-HJ-NP-Z2-9]{16}$/);
+  assert.notEqual(first, second);
 });
