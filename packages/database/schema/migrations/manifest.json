@@ -608,6 +608,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0061-registration-readback and recorded its artifact checksum",
       "skippedMessage": "skipped 0061-registration-readback; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0062-friendly-site-identity",
+      "sql": "0062-friendly-site-identity.sql",
+      "modelSha256": "8ee99d35ed3101055536d78e45ed9d5d8d82dc8cb3cf1c3b390c0aee9dd3ca9b",
+      "schemaSha256": "e5da71efe37d2a862d3239a04fba4052927037d62656c100a6ad3320a12ba849",
+      "artifact": "../forward/0062-friendly-site-identity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0062-friendly-site-identity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0062-friendly-site-identity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0063-managed-go-links",
+      "sql": "0063-managed-go-links.sql",
+      "modelSha256": "8ee99d35ed3101055536d78e45ed9d5d8d82dc8cb3cf1c3b390c0aee9dd3ca9b",
+      "schemaSha256": "c447ca54ce2f069d4c19f82e5c8d278458108a3592aa9a63aaa263f5605caf1c",
+      "artifact": "../forward/0063-managed-go-links.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0063-managed-go-links and recorded its artifact checksum",
+      "skippedMessage": "skipped 0063-managed-go-links; recorded checksum matches the forward artifact"
     }
   ]
 }

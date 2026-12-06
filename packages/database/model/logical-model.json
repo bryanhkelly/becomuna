@@ -1160,6 +1160,11 @@
             "suspended",
             "retired"
           ]
+        },
+        {
+          "name": "route_slug",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -1172,7 +1177,17 @@
           "name": "organizations_status_allowed",
           "kind": "check",
           "expression": "status IN ('draft', 'active', 'suspended', 'retired')"
+        },
+        {
+          "name": "organizations_route_slug_format",
+          "kind": "check",
+          "expression": "route_slug IS NULL OR (length(route_slug) BETWEEN 1 AND 80 AND route_slug COLLATE \"C\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$')"
         }
+      ],
+      "unique": [
+        [
+          "route_slug"
+        ]
       ]
     },
     "sites": {
@@ -1231,6 +1246,11 @@
           "type": "uuid",
           "nullable": false,
           "references": "organizations.id"
+        },
+        {
+          "name": "route_slug",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [
@@ -1251,7 +1271,18 @@
           "name": "sites_status_allowed",
           "kind": "check",
           "expression": "status IN ('draft', 'active', 'suspended', 'closed')"
+        },
+        {
+          "name": "sites_route_slug_format",
+          "kind": "check",
+          "expression": "route_slug IS NULL OR (length(route_slug) BETWEEN 1 AND 80 AND route_slug COLLATE \"C\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$')"
         }
+      ],
+      "unique": [
+        [
+          "owner_id",
+          "route_slug"
+        ]
       ]
     },
     "operations": {
@@ -13480,7 +13511,7 @@
         {
           "name": "website_id",
           "type": "uuid",
-          "nullable": false,
+          "nullable": true,
           "references": "websites.id"
         },
         {
@@ -13491,7 +13522,7 @@
         {
           "name": "destination",
           "type": "text",
-          "nullable": false
+          "nullable": true
         },
         {
           "name": "state",
@@ -13499,12 +13530,46 @@
           "nullable": false,
           "allowed_values": [
             "active",
+            "paused",
             "disabled",
             "expired"
           ]
         },
         {
           "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "classes.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
           "type": "timestamptz",
           "nullable": true
         }
@@ -13525,7 +13590,12 @@
         {
           "name": "website_go_links_state_allowed",
           "kind": "check",
-          "expression": "state IN ('active', 'disabled', 'expired')"
+          "expression": "state IN ('active', 'paused', 'disabled', 'expired')"
+        },
+        {
+          "name": "website_go_links_typed_target",
+          "kind": "check",
+          "expression": "(website_id IS NOT NULL AND destination IS NOT NULL AND owner_id IS NULL AND site_id IS NULL AND class_id IS NULL) OR (website_id IS NULL AND destination IS NULL AND owner_id IS NOT NULL AND num_nonnulls(site_id, class_id) = 1 AND title IS NOT NULL AND length(btrim(title)) BETWEEN 1 AND 200 AND starts_at IS NOT NULL AND (expires_at IS NULL OR expires_at > starts_at))"
         }
       ]
     },

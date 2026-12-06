@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272
+-- SHA256: 8ee99d35ed3101055536d78e45ed9d5d8d82dc8cb3cf1c3b390c0aee9dd3ca9b
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -177,8 +177,11 @@ CREATE TABLE "organizations" (
   "name" text NOT NULL,
   "legal_name" text,
   "status" text NOT NULL,
+  "route_slug" text,
   CONSTRAINT "organizations_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "organizations_status_allowed" CHECK (status IN ('draft', 'active', 'suspended', 'retired'))
+  CONSTRAINT "organizations_route_slug_key" UNIQUE ("route_slug"),
+  CONSTRAINT "organizations_status_allowed" CHECK (status IN ('draft', 'active', 'suspended', 'retired')),
+  CONSTRAINT "organizations_route_slug_format" CHECK (route_slug IS NULL OR (length(route_slug) BETWEEN 1 AND 80 AND route_slug COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'))
 );
 COMMENT ON TABLE "organizations" IS 'Institutional identity';
 
@@ -4079,9 +4082,12 @@ CREATE TABLE "sites" (
   "address" jsonb,
   "status" text NOT NULL,
   "owner_id" uuid NOT NULL,
+  "route_slug" text,
   CONSTRAINT "sites_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "sites_owner_id_route_slug_key" UNIQUE ("owner_id", "route_slug"),
   CONSTRAINT "sites_kind_allowed" CHECK (kind IN ('physical', 'virtual')),
   CONSTRAINT "sites_status_allowed" CHECK (status IN ('draft', 'active', 'suspended', 'closed')),
+  CONSTRAINT "sites_route_slug_format" CHECK (route_slug IS NULL OR (length(route_slug) BETWEEN 1 AND 80 AND route_slug COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$')),
   CONSTRAINT "sites_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id")
 );
 COMMENT ON TABLE "sites" IS 'Physical or virtual delivery location';
@@ -7627,15 +7633,25 @@ COMMENT ON TABLE "website_form_submissions" IS 'Captured form and consent';
 CREATE TABLE "website_go_links" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
-  "website_id" uuid NOT NULL,
+  "website_id" uuid,
   "code" text NOT NULL,
-  "destination" text NOT NULL,
+  "destination" text,
   "state" text NOT NULL,
   "expires_at" timestamptz,
+  "owner_id" uuid,
+  "site_id" uuid,
+  "class_id" uuid,
+  "title" text,
+  "starts_at" timestamptz,
+  "revoked_at" timestamptz,
   CONSTRAINT "website_go_links_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "website_go_links_code_key" UNIQUE ("code"),
-  CONSTRAINT "website_go_links_state_allowed" CHECK (state IN ('active', 'disabled', 'expired')),
-  CONSTRAINT "website_go_links_website_id_fkey" FOREIGN KEY ("website_id") REFERENCES "websites" ("id")
+  CONSTRAINT "website_go_links_state_allowed" CHECK (state IN ('active', 'paused', 'disabled', 'expired')),
+  CONSTRAINT "website_go_links_typed_target" CHECK ((website_id IS NOT NULL AND destination IS NOT NULL AND owner_id IS NULL AND site_id IS NULL AND class_id IS NULL) OR (website_id IS NULL AND destination IS NULL AND owner_id IS NOT NULL AND num_nonnulls(site_id, class_id) = 1 AND title IS NOT NULL AND length(btrim(title)) BETWEEN 1 AND 200 AND starts_at IS NOT NULL AND (expires_at IS NULL OR expires_at > starts_at))),
+  CONSTRAINT "website_go_links_website_id_fkey" FOREIGN KEY ("website_id") REFERENCES "websites" ("id"),
+  CONSTRAINT "website_go_links_owner_id_fkey" FOREIGN KEY ("owner_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "website_go_links_site_id_fkey" FOREIGN KEY ("site_id") REFERENCES "sites" ("id"),
+  CONSTRAINT "website_go_links_class_id_fkey" FOREIGN KEY ("class_id") REFERENCES "classes" ("id")
 );
 COMMENT ON TABLE "website_go_links" IS 'Stable short link';
 
@@ -45514,5 +45530,295 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION becomuna_auth.class_registration_readback(uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.class_registration_readback(uuid,uuid) TO becomuna_app;
+
+-- forward/0062-friendly-site-identity.sql
+-- Stable friendly organization and Site route identity with scoped resolution (recovered from #55).
+-- Promoted from candidate SQL; apply only through the numbered migration runner.
+
+-- Source: candidates/friendly-site-identity.sql
+-- Friendly route identity. Display names are not keys.
+-- UUIDs stay canonical; slugs are optional, explicitly claimed and stable.
+ALTER TABLE public.organizations ADD COLUMN IF NOT EXISTS route_slug text;
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.organizations'::regclass AND conname='organizations_route_slug_format') THEN
+    ALTER TABLE public.organizations ADD CONSTRAINT organizations_route_slug_format
+      CHECK (route_slug IS NULL OR (length(route_slug) BETWEEN 1 AND 80
+        AND route_slug COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'));
+  END IF;
+END $$;
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.organizations'::regclass AND conname='organizations_route_slug_key') THEN
+    ALTER TABLE public.organizations ADD CONSTRAINT organizations_route_slug_key
+      UNIQUE(route_slug);
+  END IF;
+END $$;
+ALTER TABLE public.sites ADD COLUMN IF NOT EXISTS route_slug text;
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.sites'::regclass AND conname='sites_route_slug_format') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_route_slug_format
+      CHECK (route_slug IS NULL OR (length(route_slug) BETWEEN 1 AND 80
+        AND route_slug COLLATE "C" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'));
+  END IF;
+END $$;
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.sites'::regclass AND conname='sites_owner_id_route_slug_key') THEN
+    ALTER TABLE public.sites ADD CONSTRAINT sites_owner_id_route_slug_key
+      UNIQUE(owner_id,route_slug);
+  END IF;
+END $$;
+
+CREATE FUNCTION becomuna_auth.claim_friendly_site_identity(
+  p_session uuid,p_digest text,p_owner uuid,p_site uuid,
+  p_organization_slug text,p_site_slug text
+) RETURNS TABLE(organization_id uuid,site_id uuid,organization_slug text,site_slug text)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE
+  v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_organization public.organizations%ROWTYPE;
+  v_site public.sites%ROWTYPE;
+BEGIN
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Site unavailable' USING ERRCODE='42501';
+  END IF;
+  IF p_organization_slug IS NULL OR p_site_slug IS NULL
+    OR length(p_organization_slug) NOT BETWEEN 1 AND 80
+    OR length(p_site_slug) NOT BETWEEN 1 AND 80
+    OR p_organization_slug COLLATE "C" !~ '^[a-z0-9]+(-[a-z0-9]+)*$'
+    OR p_site_slug COLLATE "C" !~ '^[a-z0-9]+(-[a-z0-9]+)*$' THEN
+    RAISE EXCEPTION 'Invalid route identity' USING ERRCODE='23514';
+  END IF;
+  SELECT * INTO v_organization FROM public.organizations o
+    WHERE o.id=p_owner AND o.status IN ('draft','active') FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Site unavailable' USING ERRCODE='42501'; END IF;
+  SELECT * INTO v_site FROM public.sites s
+    WHERE s.id=p_site AND s.owner_id=p_owner AND s.status IN ('draft','active') FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Site unavailable' USING ERRCODE='42501'; END IF;
+  IF (v_organization.route_slug IS NOT NULL AND v_organization.route_slug<>p_organization_slug)
+    OR (v_site.route_slug IS NOT NULL AND v_site.route_slug<>p_site_slug) THEN
+    RAISE EXCEPTION 'Route identity already claimed' USING ERRCODE='23505';
+  END IF;
+  IF v_organization.route_slug IS NULL THEN
+    UPDATE public.organizations SET route_slug=p_organization_slug WHERE id=p_owner;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),v_actor,p_session,'route.organization.claimed','organization',p_owner,
+        clock_timestamp(),jsonb_build_object('slug',p_organization_slug));
+  END IF;
+  IF v_site.route_slug IS NULL THEN
+    UPDATE public.sites SET route_slug=p_site_slug WHERE id=p_site;
+    INSERT INTO public.audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),v_actor,p_session,'route.site.claimed','site',p_site,
+        clock_timestamp(),jsonb_build_object('organizationId',p_owner,'slug',p_site_slug));
+  END IF;
+  RETURN QUERY SELECT p_owner,p_site,p_organization_slug,p_site_slug;
+END $$;
+
+CREATE FUNCTION becomuna_auth.resolve_friendly_site_identity(
+  p_session uuid,p_digest text,p_organization_slug text,p_site_slug text,
+  p_selected_organization uuid,p_selected_operation uuid,p_selected_site uuid
+) RETURNS TABLE(organization_id uuid,site_id uuid,organization_slug text,site_slug text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  RETURN QUERY SELECT o.id,s.id,o.route_slug,s.route_slug
+    FROM public.organizations o
+    JOIN public.sites s ON s.owner_id=o.id
+    WHERE o.route_slug=p_organization_slug AND s.route_slug=p_site_slug
+      AND o.status IN ('draft','active') AND s.status IN ('draft','active')
+      AND (p_selected_organization IS NULL OR o.id=p_selected_organization)
+      AND (p_selected_site IS NULL OR s.id=p_selected_site)
+      AND (p_selected_operation IS NULL OR EXISTS(
+        SELECT 1 FROM public.operation_sites os JOIN public.operations op ON op.id=os.operation_id
+        WHERE os.site_id=s.id AND os.operation_id=p_selected_operation
+          AND op.operator_id=o.id AND os.valid_from<=now()
+          AND (os.valid_to IS NULL OR os.valid_to>now())
+      ))
+      AND EXISTS(
+        SELECT 1 FROM public.entity_refs ref WHERE ref.site_id=s.id AND ref.kind='site'
+          AND becomuna_auth.actor_reads_scope(ref.id)
+      );
+END $$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.claim_friendly_site_identity(uuid,text,uuid,uuid,text,text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.resolve_friendly_site_identity(uuid,text,text,text,uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.claim_friendly_site_identity(uuid,text,uuid,uuid,text,text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.resolve_friendly_site_identity(uuid,text,text,text,uuid,uuid,uuid) TO becomuna_app;
+
+-- forward/0063-managed-go-links.sql
+-- Organization-managed Go Links to Sites and Classes on the existing registry (recovered from #56).
+-- Promoted from candidate SQL; apply only through the numbered migration runner.
+
+-- Source: candidates/managed-go-links.sql
+-- Extend the existing Go Link registry, preserving
+-- its global code uniqueness, historical IDs and website-specific API.
+ALTER TABLE public.website_go_links ALTER COLUMN website_id DROP NOT NULL;
+ALTER TABLE public.website_go_links ALTER COLUMN destination DROP NOT NULL;
+ALTER TABLE public.website_go_links ADD COLUMN IF NOT EXISTS owner_id uuid REFERENCES public.organizations(id);
+ALTER TABLE public.website_go_links ADD COLUMN IF NOT EXISTS site_id uuid REFERENCES public.sites(id);
+ALTER TABLE public.website_go_links ADD COLUMN IF NOT EXISTS class_id uuid REFERENCES public.classes(id);
+ALTER TABLE public.website_go_links ADD COLUMN IF NOT EXISTS title text;
+ALTER TABLE public.website_go_links ADD COLUMN IF NOT EXISTS starts_at timestamptz;
+ALTER TABLE public.website_go_links ADD COLUMN IF NOT EXISTS revoked_at timestamptz;
+ALTER TABLE public.website_go_links DROP CONSTRAINT website_go_links_state_allowed;
+ALTER TABLE public.website_go_links ADD CONSTRAINT website_go_links_state_allowed
+  CHECK(state IN ('active','paused','disabled','expired'));
+DO $$
+BEGIN
+  IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.website_go_links'::regclass AND conname='website_go_links_typed_target') THEN
+    ALTER TABLE public.website_go_links ADD CONSTRAINT website_go_links_typed_target
+      CHECK ((website_id IS NOT NULL AND destination IS NOT NULL AND owner_id IS NULL
+    AND site_id IS NULL AND class_id IS NULL)
+    OR (website_id IS NULL AND destination IS NULL AND owner_id IS NOT NULL
+      AND num_nonnulls(site_id,class_id)=1 AND title IS NOT NULL
+      AND length(btrim(title)) BETWEEN 1 AND 200 AND starts_at IS NOT NULL
+      AND (expires_at IS NULL OR expires_at>starts_at)));
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS website_go_links_owner_id_idx ON public.website_go_links(owner_id,id);
+
+CREATE FUNCTION becomuna_auth.managed_go_target_available(
+  p_owner uuid,p_site uuid,p_class uuid
+) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_owner AND o.status='active')
+    AND ((p_site IS NOT NULL AND p_class IS NULL AND EXISTS(
+      SELECT 1 FROM sites s WHERE s.id=p_site AND s.owner_id=p_owner AND s.status='active'))
+    OR (p_class IS NOT NULL AND p_site IS NULL AND EXISTS(
+      SELECT 1 FROM classes c JOIN deployments d ON d.id=c.deployment_id
+      JOIN operations op ON op.id=d.operation_id
+      WHERE c.id=p_class AND c.state IN ('planned','active') AND d.state IN ('planned','active')
+        AND op.operator_id=p_owner AND op.status='active'
+        AND (c.ends_at IS NULL OR c.ends_at>now())
+        AND (d.ends_at IS NULL OR d.ends_at>now()))))
+$$;
+
+CREATE FUNCTION becomuna_auth.create_managed_go_link(
+  p_session uuid,p_digest text,p_owner uuid,p_id uuid,p_code text,p_title text,
+  p_site uuid,p_class uuid,p_starts timestamptz,p_expires timestamptz
+) RETURNS uuid LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_link public.website_go_links%ROWTYPE;
+BEGIN
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Link unavailable' USING ERRCODE='42501';
+  END IF;
+  IF p_code IS NULL OR p_code COLLATE "C" !~ '^[A-Za-z0-9_-]{6,80}$'
+    OR p_title IS NULL OR length(btrim(p_title)) NOT BETWEEN 1 AND 200
+    OR p_starts IS NULL OR (p_expires IS NOT NULL AND p_expires<=p_starts)
+    OR num_nonnulls(p_site,p_class)<>1 THEN
+    RAISE EXCEPTION 'Invalid link' USING ERRCODE='23514';
+  END IF;
+  INSERT INTO public.website_go_links(id,code,owner_id,title,site_id,class_id,starts_at,expires_at,state)
+    SELECT p_id,p_code,p_owner,btrim(p_title),p_site,p_class,p_starts,p_expires,'active'
+    WHERE becomuna_auth.managed_go_target_available(p_owner,p_site,p_class)
+      AND (p_expires IS NULL OR p_expires>clock_timestamp())
+    ON CONFLICT DO NOTHING RETURNING * INTO v_link;
+  IF FOUND THEN
+    INSERT INTO audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),v_actor,p_session,'go_link.created','go_link',p_id,clock_timestamp(),
+        jsonb_build_object('ownerId',p_owner,'siteId',p_site,'classId',p_class));
+  ELSE
+    SELECT * INTO v_link FROM website_go_links l WHERE l.id=p_id FOR UPDATE;
+    IF NOT FOUND OR v_link.owner_id IS DISTINCT FROM p_owner OR v_link.code IS DISTINCT FROM p_code
+      OR v_link.title IS DISTINCT FROM btrim(p_title) OR v_link.site_id IS DISTINCT FROM p_site
+      OR v_link.class_id IS DISTINCT FROM p_class OR v_link.starts_at IS DISTINCT FROM p_starts
+      OR v_link.expires_at IS DISTINCT FROM p_expires THEN
+      IF EXISTS(SELECT 1 FROM website_go_links l WHERE l.id=p_id OR l.code=p_code) THEN
+        RAISE EXCEPTION 'Link conflict' USING ERRCODE='23505';
+      END IF;
+      RAISE EXCEPTION 'Link unavailable' USING ERRCODE='42501';
+    END IF;
+  END IF;
+  RETURN p_id;
+END $$;
+
+CREATE FUNCTION becomuna_auth.transition_managed_go_link(
+  p_session uuid,p_digest text,p_owner uuid,p_id uuid,p_action text
+) RETURNS text LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+DECLARE v_actor uuid := becomuna_auth.require_command_actor(p_session,p_digest);
+  v_link public.website_go_links%ROWTYPE; v_state text;
+BEGIN
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Link unavailable' USING ERRCODE='42501';
+  END IF;
+  SELECT * INTO v_link FROM website_go_links l WHERE l.id=p_id AND l.owner_id=p_owner FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Link unavailable' USING ERRCODE='42501'; END IF;
+  IF p_action='revoke' THEN v_state:='disabled';
+  ELSIF p_action='pause' AND v_link.state IN ('active','paused') THEN v_state:='paused';
+  ELSIF p_action='resume' AND v_link.state IN ('active','paused')
+    AND (v_link.expires_at IS NULL OR v_link.expires_at>clock_timestamp())
+    AND becomuna_auth.managed_go_target_available(p_owner,v_link.site_id,v_link.class_id) THEN v_state:='active';
+  ELSE RAISE EXCEPTION 'Invalid link transition' USING ERRCODE='23514';
+  END IF;
+  IF v_state<>v_link.state THEN
+    UPDATE website_go_links SET state=v_state,
+      revoked_at=CASE WHEN v_state='disabled' THEN clock_timestamp() ELSE revoked_at END WHERE id=p_id;
+    INSERT INTO audit_events(id,actor_id,auth_session_id,action,object_type,object_id,occurred_at,details)
+      VALUES(gen_random_uuid(),v_actor,p_session,'go_link.'||p_action,'go_link',p_id,clock_timestamp(),
+        jsonb_build_object('ownerId',p_owner,'state',v_state));
+  END IF;
+  RETURN v_state;
+END $$;
+
+CREATE FUNCTION becomuna_auth.resolve_managed_go_link(p_code text)
+RETURNS TABLE(id uuid,kind text,site_id uuid,class_id uuid)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+  SELECT l.id,CASE WHEN l.site_id IS NOT NULL THEN 'site' ELSE 'class' END,l.site_id,l.class_id
+  FROM website_go_links l WHERE l.code=p_code AND l.owner_id IS NOT NULL
+    AND l.state='active' AND l.starts_at<=now() AND (l.expires_at IS NULL OR l.expires_at>now())
+    AND becomuna_auth.managed_go_target_available(l.owner_id,l.site_id,l.class_id)
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.managed_go_target_available(uuid,uuid,uuid),
+  becomuna_auth.create_managed_go_link(uuid,text,uuid,uuid,text,text,uuid,uuid,timestamptz,timestamptz),
+  becomuna_auth.transition_managed_go_link(uuid,text,uuid,uuid,text),
+  becomuna_auth.resolve_managed_go_link(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION
+  becomuna_auth.create_managed_go_link(uuid,text,uuid,uuid,text,text,uuid,uuid,timestamptz,timestamptz),
+  becomuna_auth.transition_managed_go_link(uuid,text,uuid,uuid,text),
+  becomuna_auth.resolve_managed_go_link(text) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.list_managed_go_links(
+  p_session uuid,p_digest text,p_owner uuid,p_limit integer,p_after uuid,p_search text
+) RETURNS TABLE(id uuid,code text,title text,kind text,site_id uuid,class_id uuid,
+  state text,starts_at timestamptz,expires_at timestamptz,revoked_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
+  IF NOT becomuna_auth.actor_has_organization_permission(p_owner,'manage_organization') THEN
+    RAISE EXCEPTION 'Link unavailable' USING ERRCODE='42501';
+  END IF;
+  RETURN QUERY SELECT l.id,l.code,l.title,
+    CASE WHEN l.site_id IS NOT NULL THEN 'site' ELSE 'class' END,l.site_id,l.class_id,
+    CASE WHEN l.state='disabled' THEN 'revoked'
+      WHEN l.expires_at<=now() THEN 'expired'
+      WHEN l.state='paused' THEN 'paused'
+      WHEN l.starts_at>now() THEN 'scheduled'
+      WHEN NOT becomuna_auth.managed_go_target_available(l.owner_id,l.site_id,l.class_id) THEN 'unavailable'
+      ELSE l.state END,l.starts_at,l.expires_at,l.revoked_at
+    FROM website_go_links l WHERE l.owner_id=p_owner AND (p_after IS NULL OR l.id>p_after)
+      AND (p_search IS NULL OR strpos(lower(l.title),lower(p_search))>0
+        OR strpos(lower(l.code),lower(p_search))>0)
+    ORDER BY l.id LIMIT greatest(1,least(coalesce(p_limit,50),101));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.list_managed_go_links(uuid,text,uuid,integer,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.list_managed_go_links(uuid,text,uuid,integer,uuid,text) TO becomuna_app;
+
+-- Keep the existing website-only response and its publication gate unchanged.
+-- A unified resolver projects exactly one typed destination from the same registry.
+CREATE FUNCTION becomuna_auth.resolve_go_link_destination(p_code text)
+RETURNS TABLE(id uuid,kind text,website_id uuid,destination text,site_id uuid,class_id uuid)
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+BEGIN
+  RETURN QUERY SELECT m.id,m.kind,NULL::uuid,NULL::text,m.site_id,m.class_id
+    FROM becomuna_auth.resolve_managed_go_link(p_code) m;
+  IF FOUND THEN RETURN; END IF;
+  RETURN QUERY SELECT w.id,'website'::text,w.website_id,w.destination,NULL::uuid,NULL::uuid
+    FROM becomuna_auth.ws06_resolve_go_link(p_code) w;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.resolve_go_link_destination(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.resolve_go_link_destination(text) TO becomuna_app;
 
 COMMIT;

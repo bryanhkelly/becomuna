@@ -40,6 +40,8 @@ SCENARIOS = [
     ROOT / "schema" / "candidates" / "contextual-messaging-scenario.sql",
     ROOT / "schema" / "candidates" / "student-safeguarding-readiness-scenario.sql",
     ROOT / "schema" / "candidates" / "student-support-lifecycle-scenario.sql",
+    ROOT / "schema" / "scenarios" / "friendly_site_identity.sql",
+    ROOT / "schema" / "scenarios" / "managed_go_links.sql",
 ]
 
 

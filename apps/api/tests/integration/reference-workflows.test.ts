@@ -3324,6 +3324,244 @@ void test(
         });
         assert.equal(deniedCalendar.response.status, 403);
       });
+
+      await test('REF-09 friendly site identity and scope', async () => {
+        const owner = await signIn('staff-a');
+        assert.ok(owner?.credential);
+        const siteId = 'f1000000-0000-4000-8000-000000000004';
+        const orgPath = `/api/v1/organizations/${IDS.harbor}`;
+        const claimPath = `${orgPath}/sites/${siteId}/route-identity`;
+        const slug = {
+          organizationSlug: 'harbor-network',
+          siteSlug: 'main-hall',
+        };
+        const lookupPath =
+          '/api/v1/site-route-identities/harbor-network/main-hall';
+        async function request(
+          method: string,
+          url: string,
+          credential: string,
+          selection: Record<string, string> = {},
+          payload?: object,
+        ) {
+          return fetch('http://127.0.0.1:' + apiPort + url, {
+            method,
+            headers: {
+              authorization: 'Bearer ' + credential,
+              ...selection,
+              ...(payload ? { 'content-type': 'application/json' } : {}),
+            },
+            ...(payload ? { body: JSON.stringify(payload) } : {}),
+          });
+        }
+        const ownerSelection = { 'x-becomuna-organization': IDS.harbor };
+        const claimed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          slug,
+        );
+        assert.equal(claimed.status, 200);
+        const identity = {
+          organizationId: IDS.harbor,
+          siteId,
+          ...slug,
+        };
+        assert.deepEqual(await claimed.json(), identity);
+        const replay = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          slug,
+        );
+        assert.equal(replay.status, 200);
+        assert.deepEqual(await replay.json(), identity);
+        const renamed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          { ...slug, siteSlug: 'new-hall' },
+        );
+        assert.equal(renamed.status, 409);
+        const narrowed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          {
+            ...ownerSelection,
+            'x-becomuna-operation': IDS.harborOperation,
+          },
+          slug,
+        );
+        assert.equal(narrowed.status, 403);
+        const resolved = await request(
+          'GET',
+          lookupPath,
+          owner.credential,
+          ownerSelection,
+        );
+        assert.equal(resolved.status, 200);
+        assert.deepEqual(await resolved.json(), identity);
+        const cacheControl = resolved.headers.get('cache-control');
+        assert.equal(cacheControl, 'private, no-store');
+        const outsider = await signIn('outsider');
+        assert.ok(outsider?.credential);
+        const hidden = await request('GET', lookupPath, outsider.credential, {
+          'x-becomuna-organization': IDS.fields,
+        });
+        assert.equal(hidden.status, 404);
+        const learner = await signIn('learner-a');
+        assert.ok(learner?.credential);
+        const privateRoute = await request(
+          'GET',
+          lookupPath,
+          learner.credential,
+        );
+        assert.equal(privateRoute.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT o.route_slug || '/' || s.route_slug
+               FROM organizations o JOIN sites s ON s.owner_id=o.id
+               WHERE o.id='${IDS.harbor}' AND s.id='${siteId}'`,
+          ).trim(),
+          'harbor-network/main-hall',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE action='route.site.claimed' AND object_id='${siteId}'`,
+          ).trim(),
+          '1',
+        );
+      });
+      await test('REF-10 managed Go Link lifecycle and visibility', async () => {
+        const owner = await signIn('staff-a');
+        assert.ok(owner?.credential);
+        const org = IDS.harbor;
+        const siteId = 'f1000000-0000-4000-8000-000000000004';
+        const path = '/api/v1/organizations/' + org + '/go-links';
+        const code = 'fixture-http-managed-site';
+        const destinationPath = '/api/v1/go/' + code + '/destination';
+        const baseUrl = 'http://127.0.0.1:' + apiPort;
+        const payload = {
+          code,
+          title: 'Harbor Hall link',
+          siteId,
+          classId: null,
+          startsAt: new Date(Date.now() - 60000).toISOString(),
+          expiresAt: new Date(Date.now() + 3600000).toISOString(),
+          idempotencyKey: 'managed-go-link-reference-01',
+        };
+        async function request(
+          method: string,
+          route: string,
+          credential: string,
+          organization: string,
+          body?: object,
+        ) {
+          return fetch(baseUrl + route, {
+            method,
+            headers: {
+              authorization: 'Bearer ' + credential,
+              'x-becomuna-organization': organization,
+              ...(body ? { 'content-type': 'application/json' } : {}),
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+          });
+        }
+        const create = await request(
+          'POST',
+          path,
+          owner.credential,
+          org,
+          payload,
+        );
+        assert.equal(create.status, 200);
+        const result = (await create.json()) as { id: string };
+        assert.ok(result.id);
+        const replay = await request(
+          'POST',
+          path,
+          owner.credential,
+          org,
+          payload,
+        );
+        assert.equal(replay.status, 200);
+        assert.deepEqual(await replay.json(), result);
+        const resolved = await fetch(baseUrl + destinationPath);
+        assert.equal(resolved.status, 200);
+        assert.equal(resolved.headers.get('cache-control'), 'no-store');
+        assert.deepEqual(await resolved.json(), {
+          id: result.id,
+          kind: 'site',
+          websiteId: null,
+          destination: null,
+          siteId,
+          classId: null,
+        });
+        const list = await request(
+          'GET',
+          path + '?search=' + code,
+          owner.credential,
+          org,
+        );
+        assert.equal(list.status, 200);
+        const page = (await list.json()) as { items: { id: string }[] };
+        assert.equal(page.items.length, 1);
+        assert.equal(page.items[0]?.id, result.id);
+        const outsider = await signIn('outsider');
+        assert.ok(outsider?.credential);
+        const foreign = await request(
+          'GET',
+          path,
+          outsider.credential,
+          IDS.fields,
+        );
+        assert.equal(foreign.status, 404);
+        const transition = path + '/' + result.id + '/transitions';
+        for (const action of ['pause', 'resume', 'revoke'] as const) {
+          const changed = await request(
+            'POST',
+            transition,
+            owner.credential,
+            org,
+            { action },
+          );
+          assert.equal(changed.status, 200);
+          const publicLink = await fetch(baseUrl + destinationPath);
+          assert.equal(publicLink.status, action === 'resume' ? 200 : 404);
+        }
+        const denied = await request(
+          'POST',
+          transition,
+          owner.credential,
+          org,
+          { action: 'resume' },
+        );
+        assert.equal(denied.status, 422);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM website_go_links
+               WHERE id='${result.id}' AND state='disabled'
+                 AND revoked_at IS NOT NULL AND site_id='${siteId}'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE object_id='${result.id}' AND action='go_link.created'`,
+          ).trim(),
+          '1',
+        );
+      });
     } finally {
       await app.close();
       await new Promise<void>((resolve, reject) => {

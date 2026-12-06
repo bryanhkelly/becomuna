@@ -596,6 +596,8 @@ WHERE extname = 'btree_gist';
     expected_plain.append(signature("on communication_messages thread_id sent_at id"))
     # Forward 0057 owns the pending credential artifact issuance lookup.
     expected_plain.append(signature("on credential_artifact_uploads issuance_id"))
+    # Forward 0063 owns the composite managed Go Link owner listing index.
+    expected_plain.append(signature("on website_go_links owner_id id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",

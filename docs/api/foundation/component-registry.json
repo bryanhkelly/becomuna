@@ -766,7 +766,8 @@
       ],
       "test_refs": [
         "apps/api/tests/integration/programs-enrollment.test.ts",
-        "apps/api/tests/integration/launch-workflows.test.ts"
+        "apps/api/tests/integration/launch-workflows.test.ts",
+        "apps/api/tests/integration/reference-workflows.test.ts"
       ],
       "activates_operations": [
         "resolveWebsitePreview",
@@ -827,6 +828,17 @@
           "test_ref": "apps/api/tests/integration/launch-workflows.test.ts",
           "positive": "assert.equal(capture.response.status, 200)",
           "negative": "assert.equal(deniedCapture.response.status, 422)"
+        },
+        {
+          "operation_id": "resolveGoLinkDestination",
+          "method": "get",
+          "path": "/api/v1/go/{code}/destination",
+          "mode": "public",
+          "workstream": "WS-06",
+          "policy": "Destination resolution projects one typed Site or Class target only for active, started, unexpired managed links whose organization and target remain available; paused, revoked and website-only fallbacks keep the existing publication gate.",
+          "test_ref": "apps/api/tests/integration/reference-workflows.test.ts",
+          "positive": "assert.equal(resolved.status, 200)",
+          "negative": "assert.equal(publicLink.status, action === 'resume' ? 200 : 404)"
         }
       ]
     },

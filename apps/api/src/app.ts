@@ -31,7 +31,10 @@ import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { createIdentityService } from './modules/identity/service.js';
-import { registerOrganizationRoutes } from './modules/organization/routes.js';
+import {
+  registerFriendlySiteIdentityRoutes,
+  registerOrganizationRoutes,
+} from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
 import { registerStudyGroupRoutes } from './modules/study-groups/routes.js';
@@ -397,6 +400,7 @@ export async function createApp(
 
   registerIdentityRoutes(app, createIdentityService(database, verifier));
   registerOrganizationRoutes(app, database, verifier);
+  registerFriendlySiteIdentityRoutes(app, database);
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerStudyGroupRoutes(app, database);

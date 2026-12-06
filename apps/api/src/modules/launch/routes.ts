@@ -3,6 +3,7 @@ import type { Database } from '../../foundation/database.js';
 import { ApiError } from '../../foundation/errors.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import {
+  collectionSchemaOf,
   errorSchema,
   idempotencyKeySchema as key,
   pageQuerySchema,
@@ -83,6 +84,7 @@ export function registerLaunchRoutes(
 ) {
   const service = createLaunchService(database, signMedia);
   registerReleasedProfessionalProfileRoutes(app, service);
+  registerManagedGoLinkRoutes(app, service);
   app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(
     base,
     {
@@ -1539,6 +1541,157 @@ export function registerReleasedProfessionalProfileRoutes(
         request.params.websiteId,
         request.query,
       );
+    },
+  );
+}
+
+/** Organization-managed Go Links to Sites and Classes (migration 0063). */
+export function registerManagedGoLinkRoutes(
+  app: FastifyInstance,
+  service: ReturnType<typeof createLaunchService>,
+) {
+  const organization = { organizationId: uuidSchema };
+  const link = { ...organization, linkId: uuidSchema };
+  const code = { type: 'string', pattern: '^[A-Za-z0-9_-]{6,80}$' };
+  const instant = { type: 'string', format: 'date-time' };
+  const nullableInstant = { ...instant, nullable: true };
+  const state = { type: 'string' };
+  const path = '/api/v1/organizations/:organizationId/go-links';
+
+  app.post<{
+    Params: { organizationId: string };
+    Body: {
+      code: string;
+      title: string;
+      siteId: string | null;
+      classId: string | null;
+      startsAt: string;
+      expiresAt: string | null;
+      idempotencyKey: string;
+    };
+  }>(
+    path,
+    {
+      schema: {
+        operationId: 'createManagedGoLink',
+        tags,
+        security,
+        params: record(organization),
+        body: record({
+          code,
+          title,
+          siteId: nullableUuid,
+          classId: nullableUuid,
+          startsAt: instant,
+          expiresAt: nullableInstant,
+          idempotencyKey: key,
+        }),
+        response: { 200: record({ id: uuidSchema }), ...errors },
+      },
+    },
+    (request) =>
+      service.createManagedGoLink(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.body,
+      ),
+  );
+
+  app.get<{
+    Params: { organizationId: string };
+    Querystring: { limit?: number; cursor?: string; search?: string };
+  }>(
+    path,
+    {
+      schema: {
+        operationId: 'listManagedGoLinks',
+        tags,
+        security,
+        params: record(organization),
+        querystring: {
+          ...pageQuerySchema,
+          properties: {
+            ...pageQuerySchema.properties,
+            search: { type: 'string', minLength: 1, maxLength: 200 },
+          },
+        },
+        response: {
+          200: collectionSchemaOf(
+            record({
+              id: uuidSchema,
+              code,
+              title,
+              kind: { type: 'string', enum: ['site', 'class'] },
+              siteId: nullableUuid,
+              classId: nullableUuid,
+              state,
+              startsAt: instant,
+              expiresAt: nullableInstant,
+              revokedAt: nullableInstant,
+            }),
+          ),
+          ...errors,
+        },
+      },
+    },
+    (request) =>
+      service.listManagedGoLinks(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.query,
+      ),
+  );
+
+  app.post<{
+    Params: { organizationId: string; linkId: string };
+    Body: { action: 'pause' | 'resume' | 'revoke' };
+  }>(
+    path + '/:linkId/transitions',
+    {
+      schema: {
+        operationId: 'transitionManagedGoLink',
+        tags,
+        security,
+        params: record(link),
+        body: record({
+          action: { type: 'string', enum: ['pause', 'resume', 'revoke'] },
+        }),
+        response: { 200: record({ id: uuidSchema, state }), ...errors },
+      },
+    },
+    (request) =>
+      service.transitionManagedGoLink(
+        bearerCredential(request.headers.authorization),
+        request.params.organizationId,
+        request.params.linkId,
+        request.body.action,
+      ),
+  );
+
+  app.get<{ Params: { code: string } }>(
+    '/api/v1/go/:code/destination',
+    {
+      schema: {
+        operationId: 'resolveGoLinkDestination',
+        tags,
+        security: [],
+        params: record({ code }),
+        response: {
+          200: record({
+            id: uuidSchema,
+            kind: { type: 'string', enum: ['website', 'site', 'class'] },
+            websiteId: nullableUuid,
+            destination: { type: 'string', nullable: true },
+            siteId: nullableUuid,
+            classId: nullableUuid,
+          }),
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      return service.resolveGoLinkDestination(request.params.code);
     },
   );
 }
