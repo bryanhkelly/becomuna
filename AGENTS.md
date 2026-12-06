@@ -35,3 +35,7 @@ Brentwood is the only visual design authority for the authenticated product. Imp
 ## Capability restoration: mandatory implementation standard
 
 For missing or incomplete CAN OS capabilities, follow [CAPABILITY-RESTORATION-STANDARD.md](docs/engineering/CAPABILITY-RESTORATION-STANDARD.md). Restore business outcomes using current Becomuna architecture, canonical APIs and generated SDK, and Brentwood. Build missing canonical dependencies within assigned ownership, verify complete authenticated workflows, and integrate through existing gates. This standard does not supersede phase boundaries, integration ownership or separate primary migration authorization.
+
+## Scenario-driven integration: mandatory for assigned business scenarios
+
+Follow [SCENARIO-DRIVEN-INTEGRATION-STANDARD.md](docs/engineering/SCENARIO-DRIVEN-INTEGRATION-STANDARD.md) and [scenario index](docs/scenarios/README.md). Distinguish Gate E experience completeness from Gate F functional completeness. Use registered, authorized Brentwood stubs only for the assigned experience gate, never as production transaction success. Preserve existing phase gates, serial integration ownership, canonical CI requirements and separate primary migration authorization.
