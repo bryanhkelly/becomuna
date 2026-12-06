@@ -19,11 +19,22 @@ export const defaultApiContext: ApiContextValue = {
   siteId: '',
 };
 
+const scopedClients = new WeakMap<
+  ApiContextValue,
+  { baseUrl: string; client: ReturnType<typeof createBecomunaClient> }
+>();
+
+/** Reuse one canonical SDK client for the same context, including legacy callers. */
 export function createApi(context: ApiContextValue) {
-  return createBecomunaClient({
-    baseUrl: context.baseUrl.replace(/\/$/, ''),
+  const baseUrl = context.baseUrl.replace(/\/$/, '');
+  const existing = scopedClients.get(context);
+  if (existing?.baseUrl === baseUrl) return existing.client;
+  const client = createBecomunaClient({
+    baseUrl,
     accessToken: () => context.accessToken || undefined,
   });
+  scopedClients.set(context, { baseUrl, client });
+  return client;
 }
 
 export function apiHeaders(context: ApiContextValue) {

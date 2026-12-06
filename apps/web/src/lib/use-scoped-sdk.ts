@@ -3,6 +3,6 @@ import { useSession } from './session.js';
 
 /** The provider owns the client; the session owns effective scope and headers. */
 export function useScopedSdk() {
-  const { client } = useApiContext();
-  return { ...useSession(), client };
+  const { client, context } = useApiContext();
+  return { ...useSession(), client, context };
 }

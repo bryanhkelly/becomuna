@@ -27,7 +27,13 @@ function draftFields(versions: readonly CredentialVersion[]): OperationField[] {
         label: `${version.title} · latest revision ${version.revision}`,
       })),
     },
-    { name: 'title', label: 'Credential title', required: true },
+    {
+      name: 'title',
+      label: 'Credential title',
+      required: true,
+      validate: (value) =>
+        formText(value).trim() ? undefined : 'Enter a credential title.',
+    },
     {
       name: 'kind',
       label: 'Credential type',
@@ -44,6 +50,10 @@ function draftFields(versions: readonly CredentialVersion[]): OperationField[] {
       type: 'number',
       initialValue: 1,
       required: true,
+      validate: (value) =>
+        Number.isInteger(Number(value)) && Number(value) > 0
+          ? undefined
+          : 'Enter a positive whole revision.',
     },
   ];
 }
@@ -81,7 +91,7 @@ export function ClassCredentialDraft({
       fields={draftFields(versions)}
       submitLabel="Create draft"
       onSubmit={(values) => commands.createDraft(draftValues(values))}
-      onSuccess={refresh}
+      refresh={[refresh]}
       renderResult={() => (
         <p>Draft created. An independent approver must publish it.</p>
       )}
@@ -125,6 +135,10 @@ export function DeploymentCredentialDraft({
           {
             name: 'requiredClassIds',
             label: 'Required native Classes',
+            validate: (value) =>
+              Array.isArray(value) && value.length > 0
+                ? undefined
+                : 'Select at least one Class.',
             renderControl: ({ id, value, onChange, disabled }) => {
               const selected = Array.isArray(value)
                 ? value.filter(
@@ -210,7 +224,7 @@ export function DeploymentCredentialDraft({
             minimumVerifiedMinutes,
           });
         }}
-        onSuccess={refresh}
+        refresh={[refresh]}
         renderResult={() => <p>Draft created for independent approval.</p>}
       />
     </QueryState>
@@ -259,7 +273,7 @@ export function CredentialTransitionForms({
           onSubmit={(values) =>
             commands.transition(formText(values['versionId']), state)
           }
-          onSuccess={refresh}
+          refresh={[refresh]}
           renderResult={() => (
             <p>
               {state === 'published'

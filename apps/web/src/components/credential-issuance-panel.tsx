@@ -136,9 +136,7 @@ function IssueCredentialForm({
               idempotencyKey: formText(values['idempotencyKey']),
             })
           }
-          onSuccess={async () => {
-            await Promise.all([refresh(), eligible.refetch()]);
-          }}
+          refresh={[refresh, eligible.refetch]}
           renderResult={() => <p>The award issuance has been recorded.</p>}
         />
       ) : (
@@ -259,7 +257,7 @@ export function CredentialIssuancePanel({
               formText(values['reason']),
             )
           }
-          onSuccess={records.refetch}
+          refresh={[records.refetch]}
           renderResult={() => <p>The issuer withdrawal has been recorded.</p>}
         />
       )}

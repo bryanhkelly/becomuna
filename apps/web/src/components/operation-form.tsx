@@ -30,7 +30,10 @@ export interface OperationField<TName extends string = string> {
   options?: readonly { value: string; label: string }[];
   placeholder?: string;
   initialValue?: string | number | boolean;
-  validate?: (value: unknown, values: Readonly<Record<string, unknown>>) => string | undefined;
+  validate?: (
+    value: unknown,
+    values: Readonly<Record<string, unknown>>,
+  ) => string | undefined;
   renderControl?: (props: {
     id: string;
     value: unknown;
@@ -46,9 +49,10 @@ export function formText(value: unknown): string {
 }
 
 export type OperationValues<TName extends string = string> = Record<
-  string | TName,
+  TName,
   unknown
-> & { idempotencyKey: string };
+> &
+  Record<string, unknown> & { idempotencyKey: string };
 
 interface OperationFormProps<TName extends string, TResult> {
   fields: readonly OperationField<TName>[];
@@ -99,7 +103,8 @@ function OperationFormInstance<TName extends string, TResult>({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const mutation = useSdkMutation<TResult>();
   const { pending, accepted, result, error, refreshError } = mutation;
-  const serverFields = error instanceof ApiRequestError ? error.body?.details?.fields : undefined;
+  const serverFields =
+    error instanceof ApiRequestError ? error.body?.details?.fields : undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -109,7 +114,12 @@ function OperationFormInstance<TName extends string, TResult>({
       const value = values[field.name];
       const message = field.validate?.(value, values);
       if (message) invalid[field.name] = message;
-      else if (field.type === 'select' && value && !field.options?.some((option) => option.value === value))
+      else if (
+        field.type === 'select' &&
+        field.options &&
+        value &&
+        !field.options.some((option) => option.value === value)
+      )
         invalid[field.name] = 'Select an available option.';
     }
     setFieldErrors(invalid);
@@ -138,7 +148,8 @@ function OperationFormInstance<TName extends string, TResult>({
         {fields.map((field) => {
           const controlId = `${formId}-${field.name}`;
           const value = values[field.name];
-          const fieldError = fieldErrors[field.name] ?? serverFields?.[field.name]?.join(' ');
+          const fieldError =
+            fieldErrors[field.name] ?? serverFields?.[field.name]?.join(' ');
           return (
             <Field
               key={field.name}
@@ -238,7 +249,7 @@ function OperationReceipt({ result }: { result: unknown }) {
     return null;
   const fields = Object.entries(result).filter(
     ([name, value]) =>
-      /^(?:id|[a-zA-Z]+Id|state|status|revision)$/.test(name) &&
+      /^(?:id|[a-zA-Z]+Id|url|[a-zA-Z]+Url|code|[a-zA-Z]+Code|state|status|revision|count|[a-zA-Z]+Count)$/.test(name) &&
       (typeof value === 'string' || typeof value === 'number'),
   );
   return fields.length > 0 ? (

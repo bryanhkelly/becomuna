@@ -4,7 +4,7 @@ import {
   credentialTransitionCandidates,
   latestCredentialVersions,
   type CredentialVersion,
-} from '../src/lib/credential-administration.js';
+} from '../src/lib/credential-administration-model.js';
 
 function version(
   id: string,

@@ -2,6 +2,7 @@ import type { Database, Sql } from '../../foundation/database.js';
 import {
   type Principal,
   classInWorkspace,
+  requireAttributedWorkspace,
   requireCommandAttribution,
   requireTeacherWorkspace,
   requireWorkspaceSelection,
@@ -92,8 +93,7 @@ function requireLearnerGrantScope(
   principal: Principal,
   path: { organizationId: string; operationId: string },
 ) {
-  requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
+  requireAttributedWorkspace(principal);
   if (
     principal.workspace.state !== 'resolved' ||
     !classInWorkspace(principal, {
@@ -121,8 +121,7 @@ async function requireAwardScope(
   classId: string,
   permission: repository.AwardPermission,
 ) {
-  requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
+  requireAttributedWorkspace(principal);
   const command = {
     sessionId: principal.sessionId,
     digest: principal.digest,
@@ -155,8 +154,7 @@ async function requireDeploymentAwardScope(
   deploymentId: string,
   permission: repository.AwardPermission,
 ) {
-  requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
+  requireAttributedWorkspace(principal);
   const command = {
     sessionId: principal.sessionId,
     digest: principal.digest,
@@ -1691,8 +1689,7 @@ export function createLearningService(database: Database) {
         credential,
         false,
         async (sql, principal) => {
-          requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
+          requireAttributedWorkspace(principal);
           const match = await findTeacherSubmission(sql, submissionId);
           const found = match?.row;
           if (!found?.evaluation_id || !match) {

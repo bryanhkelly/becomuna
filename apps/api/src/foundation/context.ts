@@ -505,6 +505,12 @@ export function requireOrganizationLevelSelection(
   }
 }
 
+/** Apply the shared attribution and workspace preconditions in their original order. */
+export function requireAttributedWorkspace(principal: Principal): void {
+  requireCommandAttribution(principal);
+  requireWorkspaceSelection(principal);
+}
+
 /** Shared self-attributed command boundary. Domain permissions remain in services. */
 export function withAttributedPrincipal<T>(
   database: Database,
@@ -517,8 +523,7 @@ export function withAttributedPrincipal<T>(
     credential,
     readOnly,
     async (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireWorkspaceSelection(principal);
+      requireAttributedWorkspace(principal);
       return work(sql, principal);
     },
   );
