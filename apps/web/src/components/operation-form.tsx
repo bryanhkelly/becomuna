@@ -15,7 +15,9 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { ApiRequestError } from '../lib/api';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useQueryEpoch } from '../lib/query.js';
+import { MutationNotice } from './mutation-notice.js';
 
 export interface OperationField {
   name: string;
@@ -45,14 +47,19 @@ interface OperationFormProps {
   fields: readonly OperationField[];
   submitLabel: string;
   onSubmit: (values: Record<string, unknown>) => Promise<unknown>;
-  onSuccess?: (result: unknown) => void;
+  onSuccess?: ((result: unknown) => void | Promise<void>) | undefined;
   renderResult?: (result: unknown) => ReactNode;
   successLabel?: string;
   submitTone?: 'primary' | 'danger';
   compact?: boolean;
 }
 
-export function OperationForm({
+export function OperationForm(props: OperationFormProps) {
+  const epoch = useQueryEpoch();
+  return <OperationFormInstance key={epoch} {...props} />;
+}
+
+function OperationFormInstance({
   fields,
   submitLabel,
   onSubmit,
@@ -71,34 +78,21 @@ export function OperationForm({
       ]),
     ),
   );
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<unknown>();
-  const [result, setResult] = useState<unknown>();
-  const [idempotencyKey, setIdempotencyKey] = useState(() =>
-    crypto.randomUUID(),
-  );
+  const mutation = useSdkMutation<unknown>();
+  const { pending, result, error, refreshError } = mutation;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
-    setPending(true);
-    setError(undefined);
-    setResult(undefined);
-    try {
-      const response = await onSubmit({ ...values, idempotencyKey });
-      setResult(response);
-      setIdempotencyKey(crypto.randomUUID());
-      onSuccess?.(response);
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setPending(false);
-    }
+    await mutation.execute(
+      (idempotencyKey) => onSubmit({ ...values, idempotencyKey }),
+      { onAccepted: onSuccess },
+    );
   }
 
   function update(name: string, value: unknown) {
+    if (pending) return;
     setValues((current) => ({ ...current, [name]: value }));
-    setIdempotencyKey(crypto.randomUUID());
+    mutation.reset();
   }
 
   return (
@@ -129,6 +123,7 @@ export function OperationForm({
                 <Textarea
                   id={controlId}
                   required={field.required}
+                  disabled={pending}
                   value={formText(value)}
                   onChange={(event) => update(field.name, event.target.value)}
                 />
@@ -136,6 +131,7 @@ export function OperationForm({
                 <Select
                   id={controlId}
                   required={field.required}
+                  disabled={pending}
                   value={formText(value)}
                   onChange={(event) => update(field.name, event.target.value)}
                 >
@@ -150,6 +146,7 @@ export function OperationForm({
                 <Checkbox
                   id={controlId}
                   checked={Boolean(value)}
+                  disabled={pending}
                   onChange={(event) => update(field.name, event.target.checked)}
                 />
               ) : (
@@ -157,6 +154,7 @@ export function OperationForm({
                   id={controlId}
                   type={field.type || 'text'}
                   required={field.required}
+                  disabled={pending}
                   placeholder={field.placeholder}
                   value={formText(value)}
                   onChange={(event) =>
@@ -173,16 +171,7 @@ export function OperationForm({
           );
         })}
       </div>
-      {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
-          <strong>Command not applied.</strong>{' '}
-          {error instanceof ApiRequestError && error.body
-            ? `${error.message} (${error.body.correlationId})`
-            : error instanceof Error
-              ? error.message
-              : 'The command failed.'}
-        </WorkspaceNotice>
-      ) : null}
+      <MutationNotice error={error} refreshError={refreshError} />
       {result ? (
         <WorkspaceNotice tone="success">
           <strong>{successLabel}</strong>

@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -99,7 +100,7 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
                 </p>
                 <small>
                   {invoice.issuedAt
-                    ? new Date(invoice.issuedAt).toLocaleDateString()
+                    ? formatDate(invoice.issuedAt)
                     : 'Not issued'}
                 </small>
               </li>

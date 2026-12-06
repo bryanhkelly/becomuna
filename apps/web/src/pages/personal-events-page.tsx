@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -13,21 +14,6 @@ import { useApiContext } from '../lib/api-context.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-
-function eventDate(value: string, timezone: string) {
-  const options = {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  } as const;
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      ...options,
-      timeZone: timezone,
-    }).format(new Date(value));
-  } catch {
-    return new Date(value).toISOString();
-  }
-}
 
 export function PersonalEventHistory() {
   const { context } = useApiContext();
@@ -71,12 +57,12 @@ export function PersonalEventHistory() {
               </StatusBadge>
               <small>Event: {item.eventState.replaceAll('_', ' ')}</small>
               <time dateTime={item.startsAt}>
-                {eventDate(item.startsAt, item.timezone)}
+                {formatDateTime(item.startsAt, { timeZone: item.timezone })}
               </time>
               <small>
                 Ends{' '}
                 <time dateTime={item.endsAt}>
-                  {eventDate(item.endsAt, item.timezone)}
+                  {formatDateTime(item.endsAt, { timeZone: item.timezone })}
                 </time>
               </small>
               <small>{item.timezone}</small>

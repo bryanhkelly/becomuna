@@ -1,13 +1,11 @@
+import { formatMonth } from './format.js';
 export function personalCalendarMonth(year: number, month: number) {
   const start = new Date(year, month, 1);
   const end = new Date(year, month + 1, 1);
   return {
     startsAt: start.toISOString(),
     endsAt: end.toISOString(),
-    label: new Intl.DateTimeFormat(undefined, {
-      month: 'long',
-      year: 'numeric',
-    }).format(start),
+    label: formatMonth(start),
   };
 }
 

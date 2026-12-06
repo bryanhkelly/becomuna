@@ -35,6 +35,10 @@ function getCacheEpoch(): number {
   return cacheEpoch;
 }
 
+export function useQueryEpoch(): number {
+  return useSyncExternalStore(subscribeToCache, getCacheEpoch);
+}
+
 export function clearQueryCache(): void {
   cacheEpoch += 1;
   for (const listener of cacheListeners) listener();
@@ -85,7 +89,7 @@ export function useSdkQuery<T>(
 ): QueryResult<T> {
   const loader = useRef(load);
   loader.current = load;
-  const epoch = useSyncExternalStore(subscribeToCache, getCacheEpoch);
+  const epoch = useQueryEpoch();
   const stateKey = `${epoch}:${key}`;
   const [state, setState] = useState<QueryState<T>>(() =>
     queryStateForKey(stateKey),

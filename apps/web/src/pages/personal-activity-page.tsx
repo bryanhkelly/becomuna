@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -67,14 +68,14 @@ function PersonalClassHistory() {
               </small>
               {item.startsAt ? (
                 <time dateTime={item.startsAt}>
-                  {new Date(item.startsAt).toLocaleDateString()}
+                  {formatDate(item.startsAt)}
                 </time>
               ) : null}
               {item.endsAt ? (
                 <small>
                   Ends{' '}
                   <time dateTime={item.endsAt}>
-                    {new Date(item.endsAt).toLocaleDateString()}
+                    {formatDate(item.endsAt)}
                   </time>
                 </small>
               ) : null}

@@ -16,6 +16,8 @@ import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { MutationNotice } from './mutation-notice.js';
 
 type Checkpoint =
   paths['/api/v1/classes/{classId}/teacher-grade-checkpoints']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -56,10 +58,10 @@ function PeriodPreview({
   );
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
-  const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<string>();
-  const [error, setError] = useState<string>();
+  type Finalization = paths['/api/v1/classes/{classId}/teacher-grade-checkpoints/{checkpointId}/finalization']['post']['responses'][200]['content']['application/json'];
+  const mutation = useSdkMutation<Finalization>();
+  const { pending, error, refreshError, result } = mutation;
+  const notice = result ? `${result.finalized.length} Class grades finalized for registrar review.` : undefined;
   const items = preview.data?.items ?? [];
   const available = items.filter(
     (row) => row.state === 'ready' || row.state === 'correction_ready',
@@ -69,9 +71,7 @@ function PeriodPreview({
   const staleSelection = Object.keys(selected).length !== rows.length;
   function select(next: Record<string, string>) {
     setSelected(next);
-    setRequestKey(crypto.randomUUID());
-    setNotice(undefined);
-    setError(undefined);
+    mutation.reset();
   }
   const columns: DirectoryColumn<Grade>[] = [
     { id: 'learner', title: 'Learner', render: (row) => row.learnerName },
@@ -143,18 +143,16 @@ function PeriodPreview({
       (correction && !reason.trim())
     )
       return;
-    setPending(true);
-    setError(undefined);
-    setNotice(undefined);
-    try {
-      const result = unwrap(
+    await mutation.execute(
+      (idempotencyKey) => Promise.resolve().then(async () =>
+        unwrap(
         await client.POST(
           '/api/v1/classes/{classId}/teacher-grade-checkpoints/{checkpointId}/finalization',
           {
             headers,
             params: { path },
             body: {
-              idempotencyKey: requestKey,
+              idempotencyKey,
               rows: rows.map((row) => ({
                 enrollmentId: row.id,
                 previewToken: row.previewToken,
@@ -163,30 +161,24 @@ function PeriodPreview({
             },
           },
         ),
-      );
-      setSelected({});
-      setRequestKey(crypto.randomUUID());
-      setReason('');
-      setNotice(
-        `${result.finalized.length} Class grades finalized for registrar review.`,
-      );
-      await preview.refetch();
-    } catch (caught) {
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : 'Finalization failed. No partial batch is accepted.',
-      );
-    } finally {
-      setPending(false);
-    }
+      )
+      ),
+      {
+        onAccepted: () => {
+          setSelected({});
+          setReason('');
+        },
+        refresh: [preview.refetch],
+      },
+    );
   }
+
   return (
     <WorkspacePanel
       title="Grade readiness and finalization"
       description="The server calculates the grade from the approved policy and released, current evidence. Finalization does not issue an official academic record."
     >
-      {error ? <WorkspaceNotice tone="danger">{error}</WorkspaceNotice> : null}
+      <MutationNotice error={error} refreshError={refreshError} />
       {notice ? (
         <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
       ) : null}
@@ -220,7 +212,7 @@ function PeriodPreview({
             disabled={pending}
             onChange={(event) => {
               setReason(event.target.value);
-              setRequestKey(crypto.randomUUID());
+              mutation.reset();
             }}
           />
         </Field>

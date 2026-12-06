@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/format.js';
 import {
   ActionDialog,
   Button,
@@ -155,7 +156,7 @@ export function FamilyPage() {
         id: 'validity',
         title: 'Authority interval',
         render: (item) =>
-          `${item.validFrom ? new Date(item.validFrom).toLocaleDateString() : 'No start'} - ${item.validTo ? new Date(item.validTo).toLocaleDateString() : 'Open ended'}`,
+          `${item.validFrom ? formatDate(item.validFrom) : 'No start'} - ${item.validTo ? formatDate(item.validTo) : 'Open ended'}`,
       },
     ],
     [],

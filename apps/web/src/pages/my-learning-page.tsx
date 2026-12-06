@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -15,14 +16,6 @@ import { useApiContext } from '../lib/api-context.js';
 import { collectLearningClasses } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-
-function formatDate(value: string | null): string {
-  return value
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(
-        new Date(value),
-      )
-    : 'Not scheduled';
-}
 
 export function MyLearningPage() {
   const { context } = useApiContext();

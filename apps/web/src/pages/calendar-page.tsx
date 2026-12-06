@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -89,10 +90,6 @@ export function CalendarPage() {
       (source === 'all' || event.source === source) &&
       (filter === 'all' || Date.parse(event.endsAt) >= Date.now()),
   );
-  const format = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
@@ -184,12 +181,12 @@ export function CalendarPage() {
                   </Link>
                   <small>{event.source}</small>
                   <time dateTime={event.startsAt}>
-                    {format.format(new Date(event.startsAt))}
+                    {formatDateTime(event.startsAt)}
                   </time>
                   <small>
                     Ends{' '}
                     <time dateTime={event.endsAt}>
-                      {format.format(new Date(event.endsAt))}
+                      {formatDateTime(event.endsAt)}
                     </time>
                   </small>
                   <Link to={calendarEventDestination(event).href}>
@@ -209,10 +206,6 @@ export function CalendarEventPage() {
   const { source, eventId } = useParams();
   const { calendar, available } = usePersonalCalendar();
   const event = findCalendarEvent(calendar.data?.items ?? [], source, eventId);
-  const format = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'full',
-    timeStyle: 'short',
-  });
   const destination = event ? calendarEventDestination(event) : null;
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
@@ -259,13 +252,13 @@ export function CalendarEventPage() {
                 <dt>Starts</dt>
                 <dd>
                   <time dateTime={event.startsAt}>
-                    {format.format(new Date(event.startsAt))}
+                    {formatDateTime(event.startsAt, { dateStyle: 'full' })}
                   </time>
                 </dd>
                 <dt>Ends</dt>
                 <dd>
                   <time dateTime={event.endsAt}>
-                    {format.format(new Date(event.endsAt))}
+                    {formatDateTime(event.endsAt, { dateStyle: 'full' })}
                   </time>
                 </dd>
               </dl>

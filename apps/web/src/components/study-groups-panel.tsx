@@ -1,3 +1,4 @@
+import { formatDateTime as dateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -104,12 +105,6 @@ function settingsBody(
   };
 }
 
-function dateTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
 function iso(value: unknown) {
   const date = new Date(formText(value));
   if (!Number.isFinite(date.getTime()))

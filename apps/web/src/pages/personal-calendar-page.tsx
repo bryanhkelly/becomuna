@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -62,10 +63,6 @@ function PersonalCalendarAgenda() {
       (item) => source === 'all' || source === item.source,
     ),
   );
-  const format = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 
   function moveMonth(amount: number) {
     setMonth((current) => {
@@ -143,12 +140,12 @@ function PersonalCalendarAgenda() {
                   : 'Community event'}
               </small>
               <time dateTime={item.startsAt}>
-                {format.format(new Date(item.startsAt))}
+                {formatDateTime(item.startsAt)}
               </time>
               <small>
                 Ends{' '}
                 <time dateTime={item.endsAt}>
-                  {format.format(new Date(item.endsAt))}
+                  {formatDateTime(item.endsAt)}
                 </time>
               </small>
               <Link

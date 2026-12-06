@@ -1,3 +1,4 @@
+import { formatDateTime as dateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -19,13 +20,6 @@ import { useSession } from '../lib/session.js';
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
-}
-
-function dateTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
 }
 
 function SupervisionAssignmentItem({
