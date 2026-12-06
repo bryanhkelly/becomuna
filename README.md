@@ -1,126 +1,67 @@
 # Becomuna
 
-Greenfield engineering foundation for the Becomuna rebuild. This repository provides the canonical PostgreSQL model and immutable forward migrations, a Fastify HTTP API, one generated OpenAPI contract, a generated TypeScript SDK, and an isolated Brentwood package consumer. It implements the accepted API foundation through programs/enrollment and the integrated WS-03–08 business surfaces (instruction, learning, conferences, communications, commerce, launch) verified through Phase 02, with subsequent integrity and Phase 04 alignment work. Product screens and reporting remain outside Phases 02–04.
+Becomuna is a community learning platform built on one canonical PostgreSQL model, Fastify HTTP API, generated OpenAPI contract and TypeScript SDK, and a Brentwood-based web application. It includes institutional administration, programs and enrollment, learning and instruction, communications, commerce, launch, and reporting capabilities at differing levels of acceptance.
 
-## Current status
+## Repository status
 
-Verified checkpoint: `2b17dad9d64ff92e635da6726ba85f12754f867e`, [verify 47412468903](https://github.com/bryanhkelly/becomuna/actions/runs/47412468903), December 4, 2026. This is an intermediate checkpoint, not Phase 04 acceptance.
+Run the following from the repository root to inspect the current checkout:
 
-- Phase 02 accepted at `909cc11`; see [02-EVIDENCE](docs/api/phases/02-EVIDENCE.md).
-- Phase 03 accepted at `44751f9`; see [03-EVIDENCE](docs/api/phases/03-EVIDENCE.md).
-- Phase 04 component alignment is active; see [directive](docs/api/phases/04-COMPONENT-ALIGNMENT.md) and [evidence](docs/api/phases/04-EVIDENCE.md). No aligned baseline tag has been issued.
-- Main manifest contains 31 migrations, through `0031-campaign-delivery-receipts`; the generated OpenAPI contains 316 operations.
-- Primary `becomuna_v1` (`br-quiet-surf-bedh51zp`) records 22 migrations, through `0022-versioned-site-media`. Isolated Phase 04 branch `br-cool-salad-begljlym` records all 31. Both ledgers were independently compared against the checkpoint manifest with zero model/schema checksum mismatches. Primary advancement requires explicit owner authorization.
-- URL management, Go Links and external-resource work is assigned to its separate implementation owner. Coordinate any overlapping contracts and migration IDs; do not infer an available migration ID from a historical note.
-- Preserve `api-consolidated-v1.0` at `32b8ba0` and `api-functional-baseline-v1.0` at `44751f9`.
-- Reporting implementation and screen wiring are not part of Phase 04. Separately authorized work must coordinate operational source-fact changes with the integration owner.
+```sh
+npm run status:repo
+```
 
-Parallel WS-03 through WS-08 branch work has ended. Historical workstream directives keep business requirements and scenario IDs but are not start instructions.
+The inventory derives migration counts, the last registered migration, a candidate next identifier, OpenAPI operation counts, and database scenario file counts from canonical sources. CI verifies migration sequence, file registration, artifact checksums, the latest model pin, and unique operation identifiers. The candidate identifier is not a migration reservation: coordinate with the integration owner and inspect active branches and pull requests.
+
+Repository inventory is not acceptance evidence. Consult [GitHub Actions](https://github.com/bryanhkelly/becomuna/actions), the [phase evidence and historical checkpoints](docs/api/phases/README.md), [capability registry](docs/capabilities/registry.csv), and [setup readiness](docs/setup/SETUP-READINESS.md). Verify the actual target database ledger and deployed revision independently before claiming runtime acceptance.
 
 ## Architecture
 
-- **Database first.** `packages/database` holds the logical model, the deterministic compiler (`schema/compile_schema.py`), generated `schema.sql`, `security.sql`, and immutable forward migrations. The compiler is the only SQL writer.
-- **One mutation boundary.** `apps/api` is a Fastify host. Each protected request runs in one transaction as `becomuna_api_runtime`, then `SET LOCAL ROLE becomuna_app`, with the actor taken from the verified session. Repositories call restricted `becomuna_auth` database functions through `apps/api/src/foundation/database.ts`; there is no direct browser or table access.
-- **One contract.** OpenAPI is generated from route source into `packages/contracts/openapi/openapi.json`; `packages/sdk` generates types from it and exposes the typed client. Do not hand-edit either artifact.
-- **Consumer separation.** Brentwood owns presentation. `apps/web` only proves the retained package consumption.
+- **Database first.** `packages/database/model/logical-model.json` is the authored model. `schema/compile_schema.py` produces the canonical `schema.sql`. Restricted commands, security SQL, and append-only migrations preserve integrity and authorization. Review authored model and migration bodies, not generated SQL alone.
+- **One mutation boundary.** `apps/api` hosts Fastify modules. Protected requests use the verified actor and restricted database transaction boundary in `apps/api/src/foundation/database.ts`. There is no direct browser-to-database access.
+- **One contract.** Generate OpenAPI from registered routes into `packages/contracts/openapi/openapi.json` and SDK types into `packages/sdk`. Never edit generated contracts or types manually.
+- **One product application.** `apps/web` contains the authenticated product and public web experiences. Brentwood is the sole authenticated visual design authority; use its approved package without visual overrides.
+- **Demand-driven activation.** Provider adapters and modules are not active merely because source exists. Register and verify only approved consumer-driven capabilities using the existing component registry.
 
-## Historical Phase 02 module inventory
+## Engineering and integration
 
-Registered in `apps/api/src/app.ts`; operation counts are from the generated OpenAPI document at `909cc11`.
+Follow [AGENTS.md](AGENTS.md), the [API development standards](docs/api/foundation/DEVELOPMENT-STANDARDS.md), and the [capability restoration standard](docs/engineering/CAPABILITY-RESTORATION-STANDARD.md).
 
-| Module (`apps/api/src/modules`) | Operations | Migrations                                       | Integration evidence at `909cc11`                                                     |
-| ------------------------------- | ---------- | ------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| foundation health/session       | 2          | `0002`, `0003`                                   | `foundation.test.ts`, `health.test.ts`, smoke                                         |
-| `identity`                      | 7          | `0004`, `0005`                                   | `organization-journeys.test.ts`, `reference-workflows.test.ts`                        |
-| `organization`                  | 33         | `0004`, `0005`                                   | `organization-journeys.test.ts`                                                       |
-| `programs`                      | 38         | `0006`–`0009`, `0016`, `0017`                    | `programs-enrollment.test.ts`, `phase02-closure.test.ts`                              |
-| `instruction`                   | 29         | `0014-instruction-delivery`                      | `instruction-delivery.test.ts`                                                        |
-| `learning`                      | 35         | `0011-ws04-learning`, `0016` (completion policy) | `learning-journeys.test.ts`, `learning-pagination.test.ts`, `phase02-closure.test.ts` |
-| `conferences`                   | 13         | `0013-ws05-conference-lifecycle`                 | `reference-workflows.test.ts` (REF-05, API-E2E-06), `conference-receipt.test.ts`      |
-| `sis`                           | 19         | `0013-ws05-conference-lifecycle`                 | `reference-workflows.test.ts` (API-E2E-07)                                            |
-| `workspaces`                    | 2          | `0013-ws05-conference-lifecycle`                 | `reference-workflows.test.ts` (API-E2E-15)                                            |
-| `communications`                | 8          | `0012-communications`                            | Notification feed and booking intent in API-E2E-06; policy and audience unit tests    |
-| `crm`                           | 4          | `0012-communications`                            | Registered; no committed HTTP assertion                                               |
-| `surveys`                       | 9          | `0012-communications`                            | Registered; no committed HTTP assertion                                               |
-| `commerce`                      | 27         | `0010-commerce`, `0016`, `0017`                  | `commerce-lifecycle.test.ts` (API-E2E-10), `phase02-closure.test.ts`                  |
-| `launch`                        | 39         | `0015-ws06-launch`                               | `launch-workflows.test.ts` (API-E2E-08)                                               |
+Review current main, open and draft pull requests, relevant branches, and existing implementations before changing code. The designated integration owner serializes merges and migration allocation. Both canonical CI jobs, `verify` and `browser-regression`, must succeed on the same proposed integration revision before merge. Verify main again after integration; do not equate a green build with deployed or operational acceptance.
 
-At the historical Phase 02 checkpoint, registered did not mean executed. For subsequent campaign, CRM, survey and other verification, consult the Phase 04 and integrity evidence. The per-workstream matrices in `docs/api/workstreams/` and [docs/capabilities/registry.csv](docs/capabilities/registry.csv) record status per capability.
+Historical phase directives describe their own original scope and evidence. Separately authorized reporting and application work may be present while earlier phase acceptance remains outstanding; their presence is not a declaration that any phase passed. Preserve accepted baseline tags and evidence.
 
-## Prerequisites
+## Prerequisites and setup
 
-- Node 24.22.1 and npm 11.19.1
-- Python 3.11.18
-- PostgreSQL 18 client and a disposable PostgreSQL 18 instance for catalog/scenario checks
-
-Node, npm, and Python versions are pinned in [.nvmrc](.nvmrc), [package.json](package.json), and [.python-version](.python-version). No live third-party credential is needed for installation or ordinary code checks.
-
-## Fresh-clone setup
+- Node and npm versions from [package.json](package.json) and [.nvmrc](.nvmrc).
+- Python version from [.python-version](.python-version).
+- PostgreSQL 18 client and disposable PostgreSQL 18 server for database and integration acceptance.
+- FFmpeg, Chromium, and PDF inspection tools for the applicable full test suites.
 
 ```sh
 npm ci --no-audit --no-fund
 npm run check
 ```
 
-`npm ci` consumes the committed lockfile and installs the access-controlled Brentwood candidate from its retained, checksum-verified tarball. It does not clone or copy Brentwood source.
-
-Copy [.env.example](.env.example) to `.env` only when runtime configuration is needed. The API loads typed process configuration and never requires database credentials for the setup health endpoints.
+The committed lockfile installs the retained, checksum-verified Brentwood artifact; no source copy or separate design system is required. Use [.env.example](.env.example) and [build, release, and deployment guidance](docs/setup/BUILD-RELEASE-DEPLOYMENT.md) for runtime configuration. Never commit credentials.
 
 ## Commands
 
-| Command                                          | Purpose                                                                              |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `npm run build`                                  | Build the API, verify OpenAPI/SDK artifacts, then build the SDK and package consumer |
-| `npm run typecheck`                              | Strictly typecheck the API, SDK, and consumer                                        |
-| `npm run lint`                                   | Lint TypeScript and JavaScript with type-aware rules                                 |
-| `npm run format`                                 | Check formatting                                                                     |
-| `npm test`                                       | Run workspace unit tests                                                             |
-| `npm run test:integration`                       | Authenticated SDK journeys with disposable DB (`BECOMUNA_DISPOSABLE=1`)              |
-| `npm run smoke`                                  | Start the built host and call it through the generated SDK                           |
-| `npm run db:verify`                              | Recompile the logical model and check generated SQL drift                            |
-| `npm run db:apply`                               | Apply and catalog-verify the schema on an explicitly disposable database             |
-| `npm run db:scenarios`                           | Replay registered database scenarios on a disposable database                        |
-| `npm run db:seed`                                | Load the deterministic synthetic ecosystem into the configured disposable database   |
-| `npm run db:migrate`                             | Apply append-only forward migrations after explicit two-variable target confirmation |
-| `npm run db:migration-equivalence`               | Fresh install, historical upgrade, and compiled catalog match                        |
-| `npm run contracts:generate` / `contracts:check` | Regenerate or drift-check the code-first OpenAPI document                            |
-| `npm run sdk:generate` / `sdk:check`             | Regenerate or drift-check SDK types from OpenAPI                                     |
-| `npm run architecture:check`                     | Enforce module and foundation architecture rules                                     |
-| `npm run foundation:accept`                      | Foundation registry and operation-access acceptance                                  |
+- `npm run build`, `npm run typecheck`, `npm run lint`, `npm run format`, and `npm test`: build, strict typechecking, lint, formatting, and unit tests.
+- `npm run contracts:generate` and `npm run sdk:generate`: regenerate canonical OpenAPI and SDK artifacts. Their corresponding check commands verify drift.
+- `npm run db:verify`, `npm run db:apply`, and `npm run db:scenarios`: schema drift, disposable catalog verification, and database scenarios.
+- `npm run db:seed`, `npm run db:migrate`, and `npm run db:migration-equivalence`: synthetic ecosystem, authorized forward migration, and fresh/upgrade/compiled catalog equivalence.
+- `npm run test:integration`, `npm run architecture:check`, `npm run foundation:accept`, and `npm run smoke`: authenticated API workflows, architecture, registry acceptance, and SDK smoke.
 
-Database commands use libpq variables documented in [.env.example](.env.example). `db:migrate` additionally requires `MIGRATION_DATABASE_URL` and `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`; the operator remains responsible for verifying the target is approved and isolated. The command uses real forward migrations and never provides destructive rollback.
+Use `npm run status:repo` for the current inventory and `npm run test:browser` for authenticated production-build browser regression. Use `npm run security:audit` to inspect production dependency advisories.
 
-## Canonical database
+## Canonical database and release
 
-- Forward migrations live in `packages/database/schema/forward` and are listed with model and schema hashes in `packages/database/schema/migrations/manifest.json`. Applied artifacts are immutable; coordinate a new id against the current manifest and active migration owners rather than editing one.
-- Hashes, grants and environment history are in [PROVENANCE.md](packages/database/PROVENANCE.md) and [API-HANDOFF.md](packages/database/docs/API-HANDOFF.md).
-- The retained database scenarios (16 files and four concurrency races) and fresh/upgrade/compiled migration equivalence run on disposable PostgreSQL 18.
-- WS-00 owns migration allocation and application to primary. Verify on an approved isolated target first, then use `npm run db:migrate` with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`. Never reset primary or rotate shared credentials as routine work.
+Runnable wrappers and their ledger manifest are in `packages/database/schema/migrations/`. Immutable SQL bodies are in `packages/database/schema/forward/`; historical bootstrap artifacts are retained alongside the wrappers. The logical model, generated schema, and manifest must agree. Never modify a recorded migration; introduce a new coordinated forward migration.
 
-## Package boundaries
+Run fresh and populated upgrade verification, database scenarios, restricted-role API tests, and migration replay on approved disposable PostgreSQL targets using `BECOMUNA_DISPOSABLE=1`. The canonical migration runner additionally requires `MIGRATION_DATABASE_URL` and `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`. WS-00 owns primary migration application, which requires separate explicit owner authorization. Never reset primary or rotate shared credentials as routine work.
 
-- `apps/api`: HTTP host and composition root for the modules above.
-- `apps/web`: isolated build-time consumer proving the Brentwood package contract; it is not an application screen.
-- `packages/database`: one canonical model, compiler, SQL, immutable forward migrations and verification evidence.
-- `packages/contracts`: the canonical generated OpenAPI artifact.
-- `packages/sdk`: TypeScript types generated from OpenAPI plus the typed HTTP client.
+See [database provenance](packages/database/PROVENANCE.md), [API handoff](packages/database/docs/API-HANDOFF.md), and [historical primary migration evidence](docs/api/phases/PRIMARY-MIGRATION-SEQUENCE.md). Ledger evidence is dated; query the target before reporting its current state.
 
 ## Verification
 
-`npm run check` runs lint, format, typecheck, architecture, foundation registry, `db:verify`, build (with contract and SDK drift checks), unit tests and smoke. The repository workflow (`.github/workflows/ci.yml`) additionally runs `db:apply`, `db:scenarios`, a migration apply, `db:migration-equivalence`, `test:integration`, `architecture:check` and `foundation:accept` against a PostgreSQL 18 service. Integration tests need `BECOMUNA_DISPOSABLE=1`, an approved `BECOMUNA_ADMIN_URL`, and databases named `becomuna_test_*`; they refuse other targets. Exact-head CI is the release gate, and CI status is recorded per phase in the evidence files rather than in this README.
-
-## Environment limits
-
-- Primary `becomuna_v1` is behind the checkpoint manifest by nine migrations (`0023`–`0031`); see the current status above. CI and isolated Neon verification do not substitute for primary HTTP/SDK acceptance.
-- No live Neon HTTP replay of the later journeys is recorded.
-- Live identity-provider credentials, provider message transport and receipts, real charges and payouts, Brentwood package reconciliation and whole-system technical lock remain separate release gates. The test issuer uses the production verifier and is not a production issuer.
-- Canonical database checks are green in root CI; this is not a production-readiness claim. See [SETUP-READINESS.md](docs/setup/SETUP-READINESS.md).
-
-## Active serial phases
-
-1. [Phase 02](docs/api/phases/02-CONSOLIDATION.md): accepted.
-2. [Phase 03](docs/api/phases/03-REPOSITORY-CLEANUP.md): accepted (`api-functional-baseline-v1.0` → `44751f9`).
-3. [Phase 04](docs/api/phases/04-COMPONENT-ALIGNMENT.md): active; acceptance pending.
-4. Reporting (WS-09), application consumption and Brentwood screens: later, separately authorized.
-
-Serial directives live in [docs/api/phases/](docs/api/phases/README.md).
+`npm run check` covers source checks, repository inventory, generated artifacts, architecture, Brentwood, database schema drift, unit tests, and smoke. The repository's canonical workflow additionally executes real PostgreSQL catalog verification, database scenarios, migration equivalence, reporting acceptance, authenticated API workflows, PDF rendering, and browser regression. Exact-head CI, isolated database acceptance, primary migration, deployment, and external provider acceptance are distinct gates.

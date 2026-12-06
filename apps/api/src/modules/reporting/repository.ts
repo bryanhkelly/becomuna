@@ -28,27 +28,54 @@ export interface CoverageInput {
 }
 
 const actorArgs = (actor: ReportingActor) => [
-  actor.sessionId, actor.digest, actor.organizationId,
+  actor.sessionId,
+  actor.digest,
+  actor.organizationId,
 ];
 
 export function capture(sql: Sql, actor: ReportingActor, input: CaptureInput) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.reporting_capture($1,$2,$3,$4,$5,$6::date,$7::date,$8::uuid[],$9,$10,$11::jsonb) AS id`,
-    [...actorArgs(actor), input.scopeId, input.metricVersionId, input.start,
-      input.end, input.grantIds, input.currency, input.predecessorId,
-      JSON.stringify(input.filters)],
+    [
+      ...actorArgs(actor),
+      input.scopeId,
+      input.metricVersionId,
+      input.start,
+      input.end,
+      input.grantIds,
+      input.currency,
+      input.predecessorId,
+      JSON.stringify(input.filters),
+    ],
   );
 }
 
-export function proposeCoverage(sql: Sql, actor: ReportingActor, input: CoverageInput) {
+export function proposeCoverage(
+  sql: Sql,
+  actor: ReportingActor,
+  input: CoverageInput,
+) {
   return sql.query<{ id: string }>(
     `SELECT becomuna_auth.reporting_propose_coverage($1,$2,$3,$4,$5,$6,$7::timestamptz,$8,$9,$10) AS id`,
-    [...actorArgs(actor), input.observationId, input.scopeId, input.state,
-      input.coveredThrough, input.evidenceVersionId, input.evidenceDigest, input.predecessorId],
+    [
+      ...actorArgs(actor),
+      input.observationId,
+      input.scopeId,
+      input.state,
+      input.coveredThrough,
+      input.evidenceVersionId,
+      input.evidenceDigest,
+      input.predecessorId,
+    ],
   );
 }
 
-export function decideCoverage(sql: Sql, actor: ReportingActor, id: string, decision: 'approved' | 'rejected') {
+export function decideCoverage(
+  sql: Sql,
+  actor: ReportingActor,
+  id: string,
+  decision: 'approved' | 'rejected',
+) {
   return sql.query<{ id: string | null }>(
     `SELECT becomuna_auth.reporting_decide_coverage($1,$2,$3,$4,$5) AS id`,
     [...actorArgs(actor), id, decision],
@@ -62,7 +89,12 @@ export function prepareReview(sql: Sql, actor: ReportingActor, id: string) {
   );
 }
 
-export function decideReview(sql: Sql, actor: ReportingActor, id: string, decision: 'approved' | 'rejected') {
+export function decideReview(
+  sql: Sql,
+  actor: ReportingActor,
+  id: string,
+  decision: 'approved' | 'rejected',
+) {
   return sql.query(
     `SELECT becomuna_auth.reporting_decide_review($1,$2,$3,$4,$5)`,
     [...actorArgs(actor), id, decision],
@@ -128,7 +160,11 @@ export interface ObservationStatusRow {
   disclosure_state: string;
 }
 
-export function observationStatus(sql: Sql, actor: ReportingActor, observationId: string) {
+export function observationStatus(
+  sql: Sql,
+  actor: ReportingActor,
+  observationId: string,
+) {
   return sql.query<ObservationStatusRow>(
     `SELECT observation_id, metric_version_id, scope_id,
        period_start::text, period_end_exclusive::text, captured_at,
@@ -149,7 +185,13 @@ export interface ExecutiveScorecardRow {
   captured_at: Date | null;
 }
 
-export function executiveScorecard(sql: Sql, actor: ReportingActor, start: string, end: string, currency: string) {
+export function executiveScorecard(
+  sql: Sql,
+  actor: ReportingActor,
+  start: string,
+  end: string,
+  currency: string,
+) {
   return sql.query<ExecutiveScorecardRow>(
     'SELECT * FROM becomuna_auth.reporting_executive_scorecard($1,$2,$3,$4::date,$5::date,$6)',
     [...actorArgs(actor), start, end, currency],

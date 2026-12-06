@@ -338,6 +338,42 @@ void test(
       const staffSession = await signIn('staff-a');
       assert.equal(staffSession?.personId, IDS.staff);
 
+      // Reporting: explicitly scoped synthetic permission, never a global
+      // production grant. Exercise the actual migrated API and generated SDK.
+      const reportingPath =
+        '/api/v1/organizations/{organizationId}/reporting/executive-scorecard';
+      const reportingQuery = {
+        start: '2025-02-01',
+        end: '2025-02-02',
+        currency: 'USD',
+      };
+      psql(
+        DATABASE,
+        `SELECT becomuna_auth.ensure_role_permission(role_id,'reporting_read_status')
+         FROM role_assignments
+         WHERE person_id='${IDS.staff}' AND scope_id='${IDS.organizationScope}'
+           AND id='${seeded('0000000000ec')}'`,
+      );
+      const scorecard = await client.GET(reportingPath, {
+        params: { path: organizationPath, query: reportingQuery },
+        headers: harbor,
+      });
+      assert.equal(scorecard.response.status, 200);
+      assert.equal(scorecard.data?.items.length, 6);
+      assert.ok(
+        scorecard.data?.items.every(
+          (item) => item.state === 'not_captured' && item.value === null,
+        ),
+      );
+      assert.equal(scalar('SELECT count(*) FROM metric_observations'), '0');
+      await signIn('outsider');
+      const deniedScorecard = await client.GET(reportingPath, {
+        params: { path: organizationPath, query: reportingQuery },
+        headers: harbor,
+      });
+      assert.ok([403, 404].includes(deniedScorecard.response.status));
+      await signIn('staff-a');
+
       // CRM: consented prospects, list and membership.
       const unconsented = await client.POST(
         '/api/v1/organizations/{organizationId}/prospects',
@@ -1064,6 +1100,22 @@ void test(
         JSON.stringify(draftSurvey.error),
       );
       assert.equal(text(draftSurvey.data, 'state'), 'draft');
+
+      // An unrelated tenant must not mutate a persisted Harbor survey.
+      await signIn('outsider');
+      const deniedSurvey = await client.POST(
+        '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/publication',
+        {
+          params: { path: { ...organizationPath, versionId } },
+          headers: harbor,
+        },
+      );
+      assert.ok([403, 404].includes(deniedSurvey.response.status));
+      assert.equal(
+        scalar(`SELECT state FROM survey_versions WHERE id='${versionId}'`),
+        'draft',
+      );
+      await signIn('staff-a');
       const emptyPublication = await client.POST(
         '/api/v1/organizations/{organizationId}/survey-versions/{versionId}/publication',
         {

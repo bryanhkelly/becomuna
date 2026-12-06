@@ -254,7 +254,10 @@ export async function createApp(
           description: 'Consented prospects and recruitment audiences',
         },
         { name: 'Surveys', description: 'Versioned survey collection' },
-        { name: 'Reporting', description: 'Governed reporting observations and review' },
+        {
+          name: 'Reporting',
+          description: 'Governed reporting observations and review',
+        },
         {
           name: 'SIS',
           description: 'Institutional student, attendance and academic records',

@@ -386,7 +386,7 @@ export function StaffClassWorkspacePage() {
         await client.GET('/api/v1/classes/{classId}/curriculum/activities', {
           headers,
           signal,
-          params: { path: { classId }, query: { limit: 100 } },
+          params: { path: { classId }, query: { limit: 99 } },
         }),
       ),
   );
@@ -397,7 +397,7 @@ export function StaffClassWorkspacePage() {
         await client.GET('/api/v1/classes/{classId}/schedule', {
           headers,
           signal,
-          params: { path: { classId }, query: { limit: 100 } },
+          params: { path: { classId }, query: { limit: 99 } },
         }),
       ),
   );
@@ -408,7 +408,7 @@ export function StaffClassWorkspacePage() {
         await client.GET('/api/v1/classes/{classId}/roster', {
           headers,
           signal,
-          params: { path: { classId }, query: { limit: 100 } },
+          params: { path: { classId }, query: { limit: 99 } },
         }),
       ),
   );
@@ -419,7 +419,7 @@ export function StaffClassWorkspacePage() {
         await client.GET('/api/v1/classes/{classId}/assignments', {
           headers,
           signal,
-          params: { path: { classId }, query: { limit: 100 } },
+          params: { path: { classId }, query: { limit: 99 } },
         }),
       ),
   );
@@ -430,7 +430,7 @@ export function StaffClassWorkspacePage() {
         await client.GET('/api/v1/classes/{classId}/submissions', {
           headers,
           signal,
-          params: { path: { classId }, query: { limit: 100 } },
+          params: { path: { classId }, query: { limit: 99 } },
         }),
       ),
   );
@@ -441,7 +441,7 @@ export function StaffClassWorkspacePage() {
         await client.GET('/api/v1/classes/{classId}/gradebook', {
           headers,
           signal,
-          params: { path: { classId }, query: { limit: 100 } },
+          params: { path: { classId }, query: { limit: 99 } },
         }),
       ),
   );

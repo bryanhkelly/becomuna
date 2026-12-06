@@ -75,6 +75,8 @@ jobs:
           fi
       - run: npm run typecheck
       - run: npm run db:verify
+      - name: Verify canonical repository inventory
+        run: npm run status:repo
       - run: npm run db:apply
       - run: npm run db:scenarios
       - name: Reporting candidate fresh and upgrade acceptance

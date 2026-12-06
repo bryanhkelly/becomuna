@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 257adc6f9a4734fb71d72bad03b3a60578a3bf326a102f84eac7b57269ee63af
+-- SHA256: b08a04390ea88967d53fe9fd8fc53de91fc27bb9e3ead9ed0a2f6a7643972b6a
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -141,6 +141,25 @@ CREATE TABLE "metric_versions" (
   CONSTRAINT "metric_versions_metric_id_fkey" FOREIGN KEY ("metric_id") REFERENCES "metric_definitions" ("id")
 );
 COMMENT ON TABLE "metric_versions" IS 'Pinned metric definition and grain';
+
+CREATE TABLE "native_access_credentials" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  "account_id" uuid NOT NULL,
+  "email" text NOT NULL,
+  "credential_hash" text NOT NULL,
+  "algorithm" text NOT NULL DEFAULT 'scrypt'::text,
+  "expires_at" timestamptz,
+  "disabled_at" timestamptz,
+  CONSTRAINT "native_access_credentials_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "native_access_credentials_account_id_key" UNIQUE ("account_id"),
+  CONSTRAINT "native_access_credentials_email_key" UNIQUE ("email"),
+  CONSTRAINT "native_access_credentials_email" CHECK (email = lower(btrim(email)) AND email <> ''),
+  CONSTRAINT "native_access_credentials_algorithm" CHECK (algorithm = 'scrypt'),
+  CONSTRAINT "native_access_credentials_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("id")
+);
+COMMENT ON TABLE "native_access_credentials" IS 'Application-managed private access credential';
 
 CREATE TABLE "native_login_attempts" (
   "id" uuid NOT NULL,
@@ -1798,6 +1817,29 @@ CREATE TABLE "learner_competency_decisions" (
   CONSTRAINT "learner_competency_decisions_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "learner_competency_decisions" ("id")
 );
 COMMENT ON TABLE "learner_competency_decisions" IS 'Cross-Class competency recognition for the learner';
+
+CREATE TABLE "native_access_invitations" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "account_id" uuid NOT NULL,
+  "person_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "email" text NOT NULL,
+  "token_digest" text NOT NULL,
+  "expires_at" timestamptz NOT NULL,
+  "accepted_at" timestamptz,
+  "revoked_at" timestamptz,
+  "created_by_person_id" uuid NOT NULL,
+  CONSTRAINT "native_access_invitations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "native_access_invitations_token_digest_key" UNIQUE ("token_digest"),
+  CONSTRAINT "native_access_invitations_email" CHECK (email = lower(btrim(email)) AND email <> ''),
+  CONSTRAINT "native_access_invitations_outcome" CHECK (accepted_at IS NULL OR revoked_at IS NULL),
+  CONSTRAINT "native_access_invitations_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("id"),
+  CONSTRAINT "native_access_invitations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "native_access_invitations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "native_access_invitations_created_by_person_id_fkey" FOREIGN KEY ("created_by_person_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "native_access_invitations" IS 'Expiring application-managed access invitation';
 
 CREATE TABLE "notifications" (
   "id" uuid NOT NULL,
@@ -5794,8 +5836,8 @@ CREATE TABLE "study_groups" (
   "state" text NOT NULL,
   "capacity" integer NOT NULL DEFAULT 20,
   "guardian_consent_scope_id" uuid,
-  "description" text NOT NULL DEFAULT '',
-  "group_kind" text NOT NULL DEFAULT 'study_circle',
+  "description" text NOT NULL DEFAULT ''::text,
+  "group_kind" text NOT NULL DEFAULT 'study_circle'::text,
   "settings_revision" integer NOT NULL DEFAULT 1,
   CONSTRAINT "study_groups_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "study_groups_id_class_id_key" UNIQUE ("id", "class_id"),
@@ -5843,7 +5885,7 @@ CREATE TABLE "study_group_members" (
   "group_id" uuid NOT NULL,
   "class_enrollment_id" uuid NOT NULL,
   "class_id" uuid NOT NULL,
-  "state" text NOT NULL DEFAULT 'active',
+  "state" text NOT NULL DEFAULT 'active'::text,
   CONSTRAINT "study_group_members_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "study_group_members_group_id_class_enrollment_id_key" UNIQUE ("group_id", "class_enrollment_id"),
   CONSTRAINT "study_group_members_id_group_id_key" UNIQUE ("id", "group_id"),
@@ -7826,6 +7868,8 @@ CREATE INDEX "ix_funding_cost_groups_name" ON "funding_cost_groups" ("name");
 CREATE INDEX "ix_geographic_relationships_source_id" ON "geographic_relationships" ("source_id");
 CREATE INDEX "ix_geographic_relationships_target_id" ON "geographic_relationships" ("target_id");
 CREATE INDEX "ix_metric_versions_metric_id" ON "metric_versions" ("metric_id");
+CREATE INDEX "ix_native_access_credentials_email" ON "native_access_credentials" ("email");
+CREATE INDEX "ix_native_access_credentials_account_id" ON "native_access_credentials" ("account_id");
 CREATE INDEX "ix_native_login_attempts_scope_digest" ON "native_login_attempts" ("scope_digest");
 CREATE INDEX "ix_native_login_attempts_expires_at" ON "native_login_attempts" ("expires_at");
 CREATE INDEX "ix_academic_frameworks_owner_id" ON "academic_frameworks" ("owner_id");
@@ -8008,6 +8052,9 @@ CREATE INDEX "ix_learner_competency_decisions_competency_version_id" ON "learner
 CREATE INDEX "ix_learner_competency_decisions_issuer_id" ON "learner_competency_decisions" ("issuer_id");
 CREATE INDEX "ix_learner_competency_decisions_actor_id" ON "learner_competency_decisions" ("actor_id");
 CREATE INDEX "ix_learner_competency_decisions_supersedes_id" ON "learner_competency_decisions" ("supersedes_id");
+CREATE INDEX "ix_native_access_invitations_email" ON "native_access_invitations" ("email");
+CREATE INDEX "ix_native_access_invitations_account_id" ON "native_access_invitations" ("account_id");
+CREATE INDEX "ix_native_access_invitations_expires_at" ON "native_access_invitations" ("expires_at");
 CREATE INDEX "ix_notifications_person_id" ON "notifications" ("person_id");
 CREATE INDEX "ix_notification_deliveries_notification_id" ON "notification_deliveries" ("notification_id");
 CREATE INDEX "ix_payments_invoice_id" ON "payments" ("invoice_id");
@@ -39495,5 +39542,484 @@ $$;
 
 REVOKE ALL ON FUNCTION becomuna_auth.my_calendar_range(timestamptz,timestamptz,integer,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.my_calendar_range(timestamptz,timestamptz,integer,uuid) TO becomuna_app;
+
+-- forward/0053-reporting-runtime.sql
+-- Promote the existing reporting runtime candidates into the canonical forward chain.
+-- The private reporting schema remains inaccessible to the application role.
+
+CREATE FUNCTION becomuna_auth.reporting_capture(p_session uuid,p_digest text,p_org uuid,p_scope uuid,p_metric uuid,p_start date,p_end date,p_grants uuid[],p_currency text,p_predecessor uuid,p_filters jsonb) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  IF p_start IS NULL OR p_end IS NULL OR p_end <= p_start OR p_end-p_start > 366 THEN
+    RAISE EXCEPTION 'invalid reporting period' USING ERRCODE='23514';
+  END IF;
+  RETURN becomuna_reporting.actor_capture(p_session,p_digest,p_org,p_scope,p_metric,p_start,p_end,p_grants,p_currency,p_predecessor,p_filters);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_capture(uuid,text,uuid,uuid,uuid,date,date,uuid[],text,uuid,jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_capture(uuid,text,uuid,uuid,uuid,date,date,uuid[],text,uuid,jsonb) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.reporting_propose_coverage(p_session uuid,p_digest text,p_org uuid,p_observation uuid,p_scope uuid,p_state text,p_watermark timestamptz,p_evidence uuid,p_evidence_digest text,p_predecessor uuid) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  RETURN becomuna_reporting.propose_coverage(p_session,p_digest,p_org,p_observation,p_scope,p_state,p_watermark,p_evidence,p_evidence_digest,p_predecessor);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_propose_coverage(uuid,text,uuid,uuid,uuid,text,timestamptz,uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_propose_coverage(uuid,text,uuid,uuid,uuid,text,timestamptz,uuid,text,uuid) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.reporting_decide_coverage(p_session uuid,p_digest text,p_org uuid,p_proposal uuid,p_decision text) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  RETURN becomuna_reporting.decide_coverage(p_session,p_digest,p_org,p_proposal,p_decision);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_decide_coverage(uuid,text,uuid,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_decide_coverage(uuid,text,uuid,uuid,text) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.reporting_prepare_review(p_session uuid,p_digest text,p_org uuid,p_observation uuid) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  RETURN becomuna_reporting.prepare_review(p_session,p_digest,p_org,p_observation);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_prepare_review(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_prepare_review(uuid,text,uuid,uuid) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.reporting_decide_review(p_session uuid,p_digest text,p_org uuid,p_request uuid,p_decision text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_reporting.decide_review(p_session,p_digest,p_org,p_request,p_decision);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_decide_review(uuid,text,uuid,uuid,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_decide_review(uuid,text,uuid,uuid,text) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.reporting_revoke_review(p_session uuid,p_digest text,p_org uuid,p_request uuid) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_reporting.revoke_review(p_session,p_digest,p_org,p_request);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_revoke_review(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_revoke_review(uuid,text,uuid,uuid) TO becomuna_app;
+
+CREATE FUNCTION becomuna_auth.reporting_review_status(p_session uuid,p_digest text,p_org uuid,p_request uuid) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  RETURN becomuna_reporting.review_status(p_session,p_digest,p_org,p_request);
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_review_status(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_review_status(uuid,text,uuid,uuid) TO becomuna_app;
+
+-- Restricted discovery of versioned metric definitions. No observations or fact values.
+CREATE FUNCTION becomuna_auth.reporting_metric_catalog(p_session uuid,p_digest text,p_org uuid)
+RETURNS TABLE(metric_version_id uuid,metric_code text,revision integer,domain text,unit text,grain text,aggregation text,population text,time_basis text,history_kind text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_reporting.require_capture_actor(p_session,p_digest,p_org,'reporting_capture');
+  RETURN QUERY
+  SELECT v.id,m.metric_code,v.revision::integer,m.domain,m.unit,m.grain,m.aggregation,m.population,m.time_basis,m.history_kind
+  FROM becomuna_reporting.metric_catalog m
+  JOIN public.metric_definitions d ON d.code=m.metric_code
+  JOIN public.metric_versions v ON v.metric_id=d.id
+  WHERE v.state='published' AND v.revision=1 AND v.calculation->>'candidate'='ws09a-v1'
+  ORDER BY m.metric_code;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_metric_catalog(uuid,text,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_metric_catalog(uuid,text,uuid) TO becomuna_app;
+
+-- Only currently eligible grant/metric pairs for the authenticated grantee.
+CREATE FUNCTION becomuna_auth.reporting_grant_options(p_session uuid,p_digest text,p_org uuid,p_metric uuid,p_after uuid,p_limit integer)
+RETURNS TABLE(grant_id uuid,scope_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+  PERFORM becomuna_reporting.require_capture_actor(p_session,p_digest,p_org,'reporting_capture');
+  RETURN QUERY SELECT g.grant_id,g.scope_id
+  FROM becomuna_reporting.eligible_grant_metrics g
+  JOIN public.metric_versions v ON v.metric_id=g.metric_id
+  WHERE g.grantee_id=p_org AND v.id=p_metric AND v.state='published'
+    AND v.revision=1 AND v.calculation->>'candidate'='ws09a-v1'
+    AND (p_after IS NULL OR g.grant_id>p_after)
+  ORDER BY g.grant_id LIMIT greatest(1,least(coalesce(p_limit,50),100));
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_grant_options(uuid,text,uuid,uuid,uuid,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_grant_options(uuid,text,uuid,uuid,uuid,integer) TO becomuna_app;
+
+-- Observation readback for governance, not a release of metric values.
+-- Cross-owner observations are omitted until a disclosure policy is accepted.
+CREATE FUNCTION becomuna_auth.reporting_observation_status(
+  p_session uuid,p_digest text,p_org uuid,p_observation uuid
+) RETURNS TABLE(observation_id uuid,metric_version_id uuid,scope_id uuid,
+  period_start date,period_end_exclusive date,captured_at timestamptz,
+  review_id uuid,review_state text,disclosure_state text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+DECLARE o public.metric_observations%ROWTYPE; r uuid; status text;
+BEGIN
+  PERFORM becomuna_reporting.require_reporting_actor(p_session,p_digest,p_org,'reporting_read_status');
+  SELECT * INTO o FROM public.metric_observations x
+    WHERE x.id=p_observation AND x.capture_owner_id=p_org
+      AND x.capture_contract='ws09a-v1' AND cardinality(x.capture_grant_ids)=0;
+  IF NOT FOUND THEN RETURN; END IF;
+  SELECT x.id INTO r FROM becomuna_reporting.report_review_requests x
+    WHERE x.observation_id=o.id AND x.organization_id=p_org;
+  IF EXISTS(SELECT 1 FROM public.metric_observations x WHERE x.supersedes_id=o.id) THEN
+    status:='superseded';
+  ELSIF r IS NULL THEN
+    status:='not_prepared';
+  ELSE
+    status:=becomuna_reporting.review_status(p_session,p_digest,p_org,r);
+  END IF;
+  RETURN QUERY SELECT o.id,o.metric_version_id,o.scope_id,o.period_start,
+    o.period_end+1,o.source_cutoff_at,r,status,'withheld'::text;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_observation_status(uuid,text,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_observation_status(uuid,text,uuid,uuid) TO becomuna_app;
+
+-- Executive scorecard: own-organization approved observations only.
+-- No live recomputation, cross-owner disclosure, or missing-as-zero.
+CREATE FUNCTION becomuna_auth.reporting_executive_scorecard(
+ p_session uuid,p_digest text,p_org uuid,p_start date,p_end date,p_currency text
+) RETURNS TABLE(metric_code text,metric_version_id uuid,unit text,population text,
+ observation_id uuid,value_text text,state text,captured_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
+BEGIN
+ PERFORM becomuna_reporting.require_reporting_actor(p_session,p_digest,p_org,'reporting_read_status');
+ IF p_start IS NULL OR p_end IS NULL OR p_end<=p_start OR p_end-p_start>366
+ OR p_currency IS NULL OR p_currency !~ '^[A-Z]{3}$' THEN
+   RAISE EXCEPTION 'invalid scorecard period or currency' USING ERRCODE='23514';
+ END IF;
+ RETURN QUERY
+ WITH metrics AS (
+ SELECT c.metric_code,v.id,c.unit,c.population
+ FROM becomuna_reporting.metric_catalog c
+ JOIN public.metric_definitions d ON d.code=c.metric_code
+ JOIN public.metric_versions v ON v.metric_id=d.id
+ WHERE c.metric_code IN ('unique_enrolled_learners','verified_minutes','funding_reconciled_receipts','completion_decisions','sessions_ended','sites_created_still_active')
+ AND v.revision=1 AND v.state='published' AND v.calculation->>'candidate'='ws09a-v1'
+ ), heads AS (
+ SELECT m.*,o.id AS obs_id,o.source_cutoff_at,r.id AS request_id
+ FROM metrics m LEFT JOIN LATERAL (
+ SELECT x.* FROM public.metric_observations x JOIN public.entity_refs e ON e.id=x.scope_id
+ WHERE x.metric_version_id=m.id AND x.capture_owner_id=p_org
+ AND e.kind='organization' AND e.organization_id=p_org
+ AND x.capture_contract='ws09a-v1' AND cardinality(x.capture_grant_ids)=0
+ AND x.capture_filters='{}'::jsonb AND x.period_start=p_start AND x.period_end=p_end-1
+ AND x.capture_currency IS NOT DISTINCT FROM CASE WHEN m.unit='currency' THEN p_currency ELSE NULL END
+ AND NOT EXISTS(SELECT 1 FROM public.metric_observations y WHERE y.supersedes_id=x.id)
+ ORDER BY x.id LIMIT 1
+ ) o ON true LEFT JOIN becomuna_reporting.report_review_requests r ON r.observation_id=o.id AND r.organization_id=p_org
+ ), statuses AS MATERIALIZED (
+ SELECT h.*,CASE WHEN h.obs_id IS NULL THEN 'not_captured' WHEN h.request_id IS NULL THEN 'not_prepared'
+ ELSE becomuna_reporting.review_status(p_session,p_digest,p_org,h.request_id) END AS review_state
+ FROM heads h
+ )
+ SELECT s.metric_code,s.id,s.unit,s.population,s.obs_id,
+ CASE WHEN s.review_state='approved_internal_only' THEN
+ (SELECT q.candidate_value::text FROM becomuna_reporting.capture_quality(s.obs_id,interval '1 day') q
+ WHERE q.coverage_state='attested_complete' AND q.freshness_state='recent_capture') ELSE NULL END,
+ s.review_state,s.source_cutoff_at
+ FROM statuses s
+ ORDER BY s.metric_code;
+END $$;
+REVOKE ALL ON FUNCTION becomuna_auth.reporting_executive_scorecard(uuid,text,uuid,date,date,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.reporting_executive_scorecard(uuid,text,uuid,date,date,text) TO becomuna_app;
+
+-- forward/0054-native-access.sql
+-- Reconcile the original held native-access implementation at 8d3982fd.
+-- Apply only through the canonical numbered migration runner; no synthetic credentials.
+CREATE TABLE IF NOT EXISTS public.native_access_credentials (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  account_id uuid NOT NULL UNIQUE REFERENCES public.accounts(id),
+  email text NOT NULL UNIQUE,
+  credential_hash text NOT NULL,
+  algorithm text NOT NULL DEFAULT 'scrypt',
+  expires_at timestamptz,
+  disabled_at timestamptz,
+  CONSTRAINT native_access_credentials_email CHECK (email = lower(btrim(email)) AND email <> ''),
+  CONSTRAINT native_access_credentials_algorithm CHECK (algorithm = 'scrypt')
+);
+CREATE TABLE IF NOT EXISTS public.native_access_invitations (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  account_id uuid NOT NULL REFERENCES public.accounts(id),
+  person_id uuid NOT NULL REFERENCES public.persons(id),
+  organization_id uuid NOT NULL REFERENCES public.organizations(id),
+  email text NOT NULL,
+  token_digest text NOT NULL UNIQUE,
+  expires_at timestamptz NOT NULL,
+  accepted_at timestamptz,
+  revoked_at timestamptz,
+  created_by_person_id uuid NOT NULL REFERENCES public.persons(id),
+  CONSTRAINT native_access_invitations_email CHECK (email = lower(btrim(email)) AND email <> ''),
+  CONSTRAINT native_access_invitations_outcome CHECK (accepted_at IS NULL OR revoked_at IS NULL)
+);
+CREATE TABLE IF NOT EXISTS public.native_login_attempts (
+  id uuid PRIMARY KEY,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  scope_digest text NOT NULL,
+  CONSTRAINT native_login_attempts_expiry CHECK (expires_at > created_at)
+);
+CREATE INDEX IF NOT EXISTS ix_native_access_credentials_email ON public.native_access_credentials(email);
+CREATE INDEX IF NOT EXISTS ix_native_access_credentials_account_id ON public.native_access_credentials(account_id);
+CREATE INDEX IF NOT EXISTS ix_native_access_invitations_email ON public.native_access_invitations(email);
+CREATE INDEX IF NOT EXISTS ix_native_access_invitations_account_id ON public.native_access_invitations(account_id);
+CREATE INDEX IF NOT EXISTS ix_native_access_invitations_expires_at ON public.native_access_invitations(expires_at);
+CREATE INDEX IF NOT EXISTS ix_native_login_attempts_scope_digest ON public.native_login_attempts(scope_digest);
+CREATE INDEX IF NOT EXISTS ix_native_login_attempts_expires_at ON public.native_login_attempts(expires_at);
+
+CREATE OR REPLACE FUNCTION becomuna_auth.claim_native_login_attempt(
+  p_attempt uuid,
+  p_scope text,
+  p_limit integer,
+  p_window integer
+) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  recent_count integer;
+BEGIN
+  IF p_attempt IS NULL OR p_scope IS NULL OR length(p_scope) <> 64
+     OR p_limit < 1 OR p_limit > 100 OR p_window < 1 OR p_window > 3600 THEN
+    RAISE EXCEPTION 'authentication request invalid' USING ERRCODE='check_violation';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_scope, 0));
+  DELETE FROM native_login_attempts WHERE expires_at <= clock_timestamp();
+  SELECT count(*)::integer INTO recent_count
+    FROM native_login_attempts
+   WHERE scope_digest = p_scope AND expires_at > clock_timestamp();
+  IF recent_count >= p_limit THEN
+    RETURN false;
+  END IF;
+  INSERT INTO native_login_attempts(id, expires_at, scope_digest)
+  VALUES (p_attempt, clock_timestamp() + make_interval(secs => p_window), p_scope);
+  RETURN true;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.release_native_login_attempt(p_attempt uuid)
+RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  DELETE FROM native_login_attempts WHERE id = p_attempt;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.open_native_session(
+  p_issuer text,
+  p_subject text,
+  p_token_digest text,
+  p_expires_at timestamptz,
+  p_session uuid,
+  p_context uuid
+) RETURNS TABLE (
+  session_id uuid,
+  account_id uuid,
+  person_id uuid,
+  given_name text,
+  family_name text,
+  grant_id uuid,
+  expires_at timestamptz
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+BEGIN
+  RETURN QUERY
+  SELECT * FROM becomuna_auth.open_oidc_session(
+    p_issuer, p_subject, p_token_digest, p_expires_at, p_session, p_context
+  );
+  UPDATE auth_sessions
+     SET authentication_method = 'password'
+   WHERE id = p_session;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.find_native_access_credential(p_email text)
+RETURNS TABLE (
+  account_id uuid,
+  credential_hash text,
+  expires_at timestamptz,
+  disabled_at timestamptz,
+  account_status text
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  normalized text;
+BEGIN
+  normalized := lower(btrim(p_email));
+  IF normalized = '' OR length(normalized) > 320 THEN
+    RETURN;
+  END IF;
+  RETURN QUERY
+  SELECT c.account_id, c.credential_hash, c.expires_at, c.disabled_at, a.status
+    FROM native_access_credentials c
+    JOIN accounts a ON a.id = c.account_id
+   WHERE c.email = normalized;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.issue_native_access_invitation(
+  p_session uuid,
+  p_digest text,
+  p_invitation uuid,
+  p_organization uuid,
+  p_person uuid,
+  p_email text,
+  p_token_digest text,
+  p_expires_at timestamptz
+) RETURNS TABLE (
+  invitation_id uuid,
+  account_id uuid,
+  person_id uuid,
+  email text,
+  expires_at timestamptz
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  actor_id uuid;
+  target_account accounts%ROWTYPE;
+  existing native_access_invitations%ROWTYPE;
+  normalized text;
+BEGIN
+  actor_id := becomuna_auth.require_command_actor(p_session, p_digest);
+  normalized := lower(btrim(p_email));
+  IF p_invitation IS NULL OR p_organization IS NULL OR p_person IS NULL
+     OR normalized = '' OR length(normalized) > 320
+     OR p_token_digest IS NULL OR length(p_token_digest) <> 64
+     OR p_expires_at <= clock_timestamp() OR p_expires_at > clock_timestamp() + interval '30 days' THEN
+    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='check_violation';
+  END IF;
+  SELECT a.* INTO target_account
+    FROM accounts a
+    JOIN account_person_grants g ON g.account_id = a.id
+   WHERE g.person_id = p_person AND g.grant_kind = 'self' AND g.revoked_at IS NULL
+   ORDER BY g.valid_from DESC
+   LIMIT 1
+   FOR UPDATE OF a;
+  IF target_account.id IS NULL THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM role_assignments ra
+    WHERE ra.person_id = p_person
+      AND ra.revoked_at IS NULL
+      AND (ra.valid_from <= now() OR ra.valid_from = 'infinity'::timestamptz)
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+      AND becomuna_auth.organization_of_ref(ra.scope_id) = p_organization
+      AND becomuna_auth.actor_covers(ra.scope_id, 'manage_organization')
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM person_contacts c
+    WHERE c.person_id = p_person AND c.kind = 'email' AND lower(btrim(c.value)) = normalized
+  ) THEN
+    RAISE EXCEPTION 'organization access denied' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO existing FROM native_access_invitations WHERE id = p_invitation FOR UPDATE;
+  IF FOUND THEN
+    IF existing.account_id IS DISTINCT FROM target_account.id
+       OR existing.organization_id IS DISTINCT FROM p_organization
+       OR existing.person_id IS DISTINCT FROM p_person
+       OR existing.email IS DISTINCT FROM normalized
+       OR existing.token_digest IS DISTINCT FROM p_token_digest
+       OR existing.expires_at IS DISTINCT FROM p_expires_at
+       OR existing.accepted_at IS NOT NULL OR existing.revoked_at IS NOT NULL THEN
+      RAISE EXCEPTION 'invitation conflict' USING ERRCODE='unique_violation';
+    END IF;
+    invitation_id := existing.id;
+    account_id := existing.account_id;
+    person_id := existing.person_id;
+    email := existing.email;
+    expires_at := existing.expires_at;
+    RETURN NEXT;
+    RETURN;
+  END IF;
+  IF EXISTS (SELECT 1 FROM native_access_credentials WHERE native_access_credentials.account_id = target_account.id) THEN
+    RAISE EXCEPTION 'account already has native access' USING ERRCODE='check_violation';
+  END IF;
+  UPDATE native_access_invitations SET revoked_at = clock_timestamp()
+   WHERE native_access_invitations.account_id = target_account.id
+     AND accepted_at IS NULL AND revoked_at IS NULL;
+  INSERT INTO native_access_invitations(
+    id, account_id, person_id, organization_id, email, token_digest,
+    expires_at, created_by_person_id
+  ) VALUES (
+    p_invitation, target_account.id, p_person, p_organization, normalized,
+    p_token_digest, p_expires_at, actor_id
+  );
+  invitation_id := p_invitation;
+  account_id := target_account.id;
+  person_id := p_person;
+  email := normalized;
+  expires_at := p_expires_at;
+  RETURN NEXT;
+END $$;
+
+CREATE OR REPLACE FUNCTION becomuna_auth.accept_native_access_invitation(
+  p_email text,
+  p_token_digest text,
+  p_credential uuid,
+  p_identity uuid,
+  p_credential_hash text
+) RETURNS TABLE (
+  account_id uuid,
+  person_id uuid,
+  issuer text,
+  subject text
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public, pg_temp AS $$
+DECLARE
+  invitation_row native_access_invitations%ROWTYPE;
+  account_row accounts%ROWTYPE;
+  normalized text;
+BEGIN
+  normalized := lower(btrim(p_email));
+  IF normalized = '' OR length(normalized) > 320
+     OR p_token_digest IS NULL OR length(p_token_digest) <> 64
+     OR p_credential IS NULL OR p_identity IS NULL
+     OR p_credential_hash IS NULL OR length(p_credential_hash) > 512 THEN
+    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='check_violation';
+  END IF;
+  SELECT i.* INTO invitation_row
+    FROM native_access_invitations i
+   WHERE i.email = normalized AND i.token_digest = p_token_digest
+     AND i.accepted_at IS NULL AND i.revoked_at IS NULL
+   FOR UPDATE;
+  IF NOT FOUND OR invitation_row.expires_at <= clock_timestamp() THEN
+    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='insufficient_privilege';
+  END IF;
+  SELECT * INTO account_row FROM accounts WHERE id = invitation_row.account_id FOR UPDATE;
+  IF account_row.status IS DISTINCT FROM 'pending' THEN
+    RAISE EXCEPTION 'invitation is not valid' USING ERRCODE='insufficient_privilege';
+  END IF;
+  IF EXISTS (SELECT 1 FROM native_access_credentials c WHERE c.email = normalized OR c.account_id = account_row.id) THEN
+    RAISE EXCEPTION 'invitation conflict' USING ERRCODE='unique_violation';
+  END IF;
+  INSERT INTO native_access_credentials(
+    id, account_id, email, credential_hash, expires_at
+  ) VALUES (
+    p_credential, account_row.id, normalized, p_credential_hash, clock_timestamp() + interval '365 days'
+  );
+  INSERT INTO auth_identities(id, account_id, issuer, subject)
+  VALUES (p_identity, account_row.id, 'urn:becomuna:native', normalized);
+  UPDATE native_access_invitations SET accepted_at = clock_timestamp() WHERE id = invitation_row.id;
+  UPDATE accounts SET status = 'active' WHERE id = account_row.id;
+  UPDATE person_contacts SET verified_at = clock_timestamp()
+   WHERE person_contacts.person_id = invitation_row.person_id
+     AND person_contacts.kind = 'email'
+     AND lower(btrim(person_contacts.value)) = normalized
+     AND person_contacts.verified_at IS NULL;
+  account_id := account_row.id;
+  person_id := invitation_row.person_id;
+  issuer := 'urn:becomuna:native';
+  subject := normalized;
+  RETURN NEXT;
+END $$;
+
+REVOKE ALL ON TABLE public.native_access_credentials, public.native_access_invitations, public.native_login_attempts FROM PUBLIC, becomuna_app;
+REVOKE ALL ON FUNCTION becomuna_auth.claim_native_login_attempt(uuid, text, integer, integer) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.release_native_login_attempt(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.open_native_session(text, text, text, timestamptz, uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.find_native_access_credential(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, text, text, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION becomuna_auth.accept_native_access_invitation(text, text, uuid, uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.claim_native_login_attempt(uuid, text, integer, integer) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.release_native_login_attempt(uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.open_native_session(text, text, text, timestamptz, uuid, uuid) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.find_native_access_credential(text) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.issue_native_access_invitation(uuid, text, uuid, uuid, uuid, text, text, timestamptz) TO becomuna_app;
+GRANT EXECUTE ON FUNCTION becomuna_auth.accept_native_access_invitation(text, text, uuid, uuid, text) TO becomuna_app;
 
 COMMIT;

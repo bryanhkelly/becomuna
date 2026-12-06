@@ -9,7 +9,24 @@ The API foundation in `docs/api/foundation/` is the current backend standard. `d
 - WS-00 owns migration allocation and application to primary `becomuna_v1`. Verify on an approved isolated target first and use the existing migration runner with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`.
 - Disposable tests require `BECOMUNA_DISPOSABLE=1`.
 
-- Parallel WS-03 through WS-08 development has ended. Follow `docs/api/phases/README.md`. Phase 02 and Phase 03 are accepted (`api-functional-baseline-v1.0` at `44751f9`). Phase 04 component alignment is next and must not start until explicitly assigned. One integration owner and a verified gate between phases. Serial phase instructions supersede historical parallel branch coordination; retain original business requirements and acceptance criteria. WS-00 foundation implementation is complete. Do not begin reporting or screens in these phases. Primary `becomuna_v1` is ledger-verified through `0022-versioned-site-media` following owner-authorized application on December 4, 2026. Migrations `0023-site-media-delivery`, `0024-file-maintenance-authority` and `0025-native-curriculum-manifest` are merged and isolated-verified, but primary application remains separately owner-authorized. The next unused migration id is `0026`. One serial integration owner writes to `main`; do not start new parallel workstreams or reopen the closed WS-00 foundation.
+## Canonical architecture
+
+- Preserve dependency order: database, design system, canonical API and generated SDK, then application screens.
+- The logical model and authored migration bodies are authoritative; compile and verify generated schema. Never hand-edit generated OpenAPI or SDK artifacts.
+- Use native Classes and shared credit/noncredit enrollment and gradebook architecture. Do not introduce Sections, invented Class Versions, or competing legacy implementations.
+- Protected reads and writes use the verified actor within one restricted transaction: `becomuna_api_runtime`, then `SET LOCAL ROLE becomuna_app`. Do not query protected data directly on pooled connections.
+- Prove tenant isolation, authorized success, and denied operations using restricted non-owner roles. RLS alone is not evidence.
+- Continue independent work through documented blockers without bypassing authorization or inventing QA-only APIs.
+
+## Integration and current-state discovery
+
+- Re-read current main, open and draft pull requests, relevant branches, and current acceptance evidence before beginning work. Historical instructions and counts are not current status.
+- Run `npm run status:repo` to inspect the checkout. Reserve migration identifiers with WS-00 after inspecting the manifest and concurrent work; a computed next identifier is not an allocation.
+- Follow the assigned work scope and the existing serial integration owner. Historical phases govern their own acceptance, not unrelated separately authorized reporting or application work. Do not infer acceptance from source presence.
+- Work on a reconciled branch. Do not merge or push directly to main until both canonical CI jobs, `verify` and `browser-regression`, have passed on the same proposed integration revision. Confirm the post-merge main revision and deployment independently.
+- Do not weaken checks, bypass repository protections, or change a frozen migration. Record remaining blockers instead of claiming green. Primary migration application requires separate owner authorization.
+- This is the sole repository-wide agent instruction source; tool-specific entry points link here.
+- Keep this file limited to standing rules; record dated milestones, environment ledgers, and revision-specific verification in the relevant evidence files.
 
 ## Brentwood: mandatory application contract
 

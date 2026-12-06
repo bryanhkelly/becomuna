@@ -65,7 +65,7 @@ await db.connect();
 
 try {
   const migration = await db.query(
-    "SELECT 1 FROM becomuna_migration_history WHERE version='0038-native-access'",
+    "SELECT 1 FROM becomuna_migration_history WHERE version='0054-native-access'",
   );
   assert.equal(
     migration.rowCount,
@@ -186,7 +186,30 @@ try {
   assert.equal(Number(persisted.rows[0].active_accounts), 10);
   assert.equal(Number(persisted.rows[0].native_credentials), 10);
   assert.equal(Number(persisted.rows[0].native_identities), 10);
-  assert.equal(Number(persisted.rows[0].active_assignments), 20);
+  const expectedAssignments = [
+    ...syntheticNativePersonas.map((persona) => persona.assignmentId),
+    '10000008-0000-4000-8000-000000001009',
+    ...Array.from(
+      { length: 8 },
+      (_, index) => `10000007-0000-4000-8000-0000000000${11 + index}`,
+    ),
+  ].sort();
+  assert.equal(
+    Number(persisted.rows[0].active_assignments),
+    expectedAssignments.length,
+  );
+  const activeAssignments = await db.query(
+    `SELECT id FROM role_assignments
+      WHERE person_id = ANY($1::uuid[])
+        AND valid_from<=now() AND revoked_at IS NULL
+        AND (valid_to IS NULL OR valid_to>now())
+      ORDER BY id`,
+    [syntheticNativePersonas.map((persona) => persona.personId)],
+  );
+  assert.deepEqual(
+    activeAssignments.rows.map((row) => row.id),
+    expectedAssignments,
+  );
   process.stdout.write('Synthetic native sessions for all personas passed.\n');
 } finally {
   try {

@@ -158,6 +158,13 @@ ORDER BY c.relname,k.conname,k.contype,pg_get_constraintdef(k.oid);
         for scenario in ORDER:
             psql_file(REPORTING / f"ws09a-{scenario}-scenario.sql", name)
             print(f"{name}: {scenario} passed", flush=True)
+        for scenario in (
+            "ws09b-runtime-boundary", "ws09b-actor-capture", "ws09b-actor-union",
+            "ws09b-governance", "ws09b-discovery", "ws09b-observation-readback",
+            "ws09e-executive-scorecard",
+        ):
+            psql_file(REPORTING / f"{scenario}-scenario.sql", name)
+            print(f"{name}: {scenario} passed", flush=True)
     if catalog_mismatch:
         raise SystemExit("reporting catalog mismatch: scenario execution does not waive equivalence")
     print("Reporting canonical fresh and populated upgrade acceptance passed", flush=True)

@@ -39,7 +39,7 @@
     "test:integration": "npm run test:integration -w @becomuna/api",
     "smoke": "node scripts/smoke.mjs",
     "test:browser": "node scripts/web-browser-regression.mjs",
-    "check": "npm run lint && npm run format && npm run build -w @becomuna/sdk && npm run typecheck && npm run architecture:check && npm run brentwood:check && npm run brentwood:test && npm run foundation:check && npm run db:verify && npm run build && npm test && npm run smoke",
+    "check": "npm run lint && npm run format && npm run build -w @becomuna/sdk && npm run typecheck && npm run architecture:check && npm run brentwood:check && npm run brentwood:test && npm run foundation:check && npm run db:verify && npm run status:repo && npm run build && npm test && npm run smoke",
     "brentwood:check": "node scripts/check-brentwood.mjs",
     "brentwood:test": "node --test scripts/check-brentwood.test.mjs",
     "init": "node scripts/release.mjs doctor --full",
@@ -51,7 +51,8 @@
     "release:artifact:check": "node scripts/release.mjs verify",
     "deploy:verify": "node scripts/release.mjs live",
     "release:bundle": "node scripts/bundle-budget.mjs",
-    "security:audit": "npm audit --omit=dev --audit-level=high"
+    "security:audit": "npm audit --omit=dev --audit-level=high",
+    "status:repo": "node scripts/repository-status.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.3",
