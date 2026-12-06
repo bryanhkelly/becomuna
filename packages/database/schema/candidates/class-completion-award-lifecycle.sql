@@ -31,7 +31,7 @@ ALTER TABLE public.credential_version_class_requirements ENABLE ROW LEVEL SECURI
 REVOKE ALL ON public.credential_version_class_requirements FROM PUBLIC,becomuna_app;
 
 CREATE FUNCTION becomuna_auth.guard_credential_class_requirement()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $$
 BEGIN
   IF TG_OP<>'INSERT' THEN
     RAISE EXCEPTION 'credential requirements are immutable' USING ERRCODE='check_violation';
@@ -42,7 +42,7 @@ BEGIN
     RAISE EXCEPTION 'credential requirement scope mismatch' USING ERRCODE='check_violation';
   END IF;
   RETURN NEW;
-END $;
+END $$;
 CREATE TRIGGER credential_class_requirement_guard BEFORE INSERT OR UPDATE OR DELETE ON public.credential_version_class_requirements
 FOR EACH ROW EXECUTE FUNCTION becomuna_auth.guard_credential_class_requirement();
 REVOKE ALL ON FUNCTION becomuna_auth.guard_credential_class_requirement() FROM PUBLIC,becomuna_app;
