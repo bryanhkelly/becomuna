@@ -32,23 +32,49 @@ import {
 } from 'react-router-dom';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useAuthentication, useSession } from './lib/session.js';
-import { AuthCallbackPage } from './pages/auth-callback-page.js';
-import {
-  CalendarPage,
-  CalendarEventPage,
-  calendarSources,
-} from './pages/calendar-page.js';
-import { DashboardPage } from './pages/dashboard-page.js';
+import { calendarSources } from './lib/calendar-sources.js';
 
-import { ClassroomDisplayPage } from './pages/classroom-display-page.js';
 import { classroomJoinPath } from './lib/classroom-code.js';
 
 import { NotFoundPage } from './pages/not-found-page.js';
 
-import { GoLinkPage } from './pages/go-link-page.js';
-import { PublicWebsitePage } from './pages/public-website-page.js';
-
 import { isPersonalContext } from './lib/personal-context.js';
+
+const CalendarPage = lazy(() =>
+  import('./pages/calendar-page.js').then((module) => ({
+    default: module.CalendarPage,
+  })),
+);
+const CalendarEventPage = lazy(() =>
+  import('./pages/calendar-page.js').then((module) => ({
+    default: module.CalendarEventPage,
+  })),
+);
+const DashboardPage = lazy(() =>
+  import('./pages/dashboard-page.js').then((module) => ({
+    default: module.DashboardPage,
+  })),
+);
+const ClassroomDisplayPage = lazy(() =>
+  import('./pages/classroom-display-page.js').then((module) => ({
+    default: module.ClassroomDisplayPage,
+  })),
+);
+const GoLinkPage = lazy(() =>
+  import('./pages/go-link-page.js').then((module) => ({
+    default: module.GoLinkPage,
+  })),
+);
+const PublicWebsitePage = lazy(() =>
+  import('./pages/public-website-page.js').then((module) => ({
+    default: module.PublicWebsitePage,
+  })),
+);
+const AuthCallbackPage = lazy(() =>
+  import('./pages/auth-callback-page.js').then((module) => ({
+    default: module.AuthCallbackPage,
+  })),
+);
 
 const IntelligencePage = lazy(() =>
   import('./pages/intelligence-page.js').then((module) => ({
