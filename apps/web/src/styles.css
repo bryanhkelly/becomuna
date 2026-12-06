@@ -27,10 +27,7 @@
   height: 0.5rem;
 }
 
-.settings-form,
-.rail-stack,
-.record-stack,
-.catalog-stack {
+.settings-form {
   display: grid;
   gap: 1rem;
 }
@@ -38,15 +35,6 @@
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.operation-form[data-compact='true'] .form-grid {
-  grid-template-columns: 1fr;
-}
-
-.operation-form {
-  display: grid;
   gap: 1rem;
 }
 

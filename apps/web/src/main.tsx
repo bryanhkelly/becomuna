@@ -2,7 +2,7 @@ import '@becomuna/brentwood/styles.css';
 import './app.css';
 import './styles.css';
 import { StrictMode, Suspense } from 'react';
-import { Typography } from '@becomuna/brentwood';
+import { BrentwoodProvider, Spinner } from '@becomuna/brentwood';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { App } from './app.js';
@@ -14,20 +14,19 @@ if (!root) throw new Error('Application root element is missing.');
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
-      <ApiContextProvider>
-        <SessionProvider>
-          <Suspense
-            fallback={
-              <Typography as="p" variant="caption" tone="muted">
-                Loading workspace…
-              </Typography>
-            }
-          >
-            <App />
-          </Suspense>
-        </SessionProvider>
-      </ApiContextProvider>
-    </BrowserRouter>
+    <BrentwoodProvider
+      locale={navigator.language}
+      timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
+    >
+      <BrowserRouter>
+        <ApiContextProvider>
+          <SessionProvider>
+            <Suspense fallback={<Spinner label="Loading workspace…" />}>
+              <App />
+            </Suspense>
+          </SessionProvider>
+        </ApiContextProvider>
+      </BrowserRouter>
+    </BrentwoodProvider>
   </StrictMode>,
 );

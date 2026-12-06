@@ -1,10 +1,6 @@
-import {
-  EmptyState,
-  QueryState,
-  StatusBadge,
-  Notice,
-} from '@becomuna/brentwood';
-import { Link } from 'react-router-dom';
+import { Link, StatusBadge } from '@becomuna/brentwood';
+import { Link as RouterLink } from 'react-router-dom';
+import { CollectionState } from './collection-state.js';
 import { formatDateTime } from '../lib/format.js';
 
 interface AgendaItem {
@@ -38,46 +34,43 @@ export function CalendarAgenda({
   emptyLabel: string;
 }) {
   return (
-    <>
-      {query.data && !query.data.complete ? (
-        <Notice tone="attention">{incompleteLabel}</Notice>
-      ) : null}
-      <QueryState
-        loading={query.loading ? loadingLabel : undefined}
-        error={query.error instanceof Error ? query.error.message : undefined}
-        onRetry={() => void query.refetch()}
-        isEmpty={
-          !query.loading && items.length === 0 && query.data?.complete === true
-        }
-        empty={<EmptyState title={emptyLabel} />}
-      >
-        <ul className="workspace-list">
-          {items.map((item) => (
-            <li key={item.id}>
-              <StatusBadge>{item.state}</StatusBadge>
-              {item.titleHref ? (
-                <Link to={item.titleHref}>
-                  <strong>{item.title}</strong>
-                </Link>
-              ) : (
-                <strong>{item.title}</strong>
-              )}
-              {item.organization ? <small>{item.organization}</small> : null}
-              <small>{item.source}</small>
-              <time dateTime={item.startsAt}>
-                {formatDateTime(item.startsAt)}
+    <CollectionState
+      query={query}
+      itemCount={items.length}
+      loadingLabel={loadingLabel}
+      incompleteLabel={incompleteLabel}
+      emptyLabel={emptyLabel}
+    >
+      <ul className="workspace-list">
+        {items.map((item) => (
+          <li key={item.id}>
+            <StatusBadge>{item.state}</StatusBadge>
+            {item.titleHref ? (
+              <Link asChild variant="standalone">
+                <RouterLink to={item.titleHref}>{item.title}</RouterLink>
+              </Link>
+            ) : (
+              <strong>{item.title}</strong>
+            )}
+            {item.organization ? <small>{item.organization}</small> : null}
+            <small>{item.source}</small>
+            <time dateTime={item.startsAt}>
+              {formatDateTime(item.startsAt)}
+            </time>
+            <small>
+              Ends{' '}
+              <time dateTime={item.endsAt}>
+                {formatDateTime(item.endsAt)}
               </time>
-              <small>
-                Ends{' '}
-                <time dateTime={item.endsAt}>
-                  {formatDateTime(item.endsAt)}
-                </time>
-              </small>
-              <Link to={item.destination.href}>{item.destination.label}</Link>
-            </li>
-          ))}
-        </ul>
-      </QueryState>
-    </>
+            </small>
+            <Link asChild>
+              <RouterLink to={item.destination.href}>
+                {item.destination.label}
+              </RouterLink>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </CollectionState>
   );
 }

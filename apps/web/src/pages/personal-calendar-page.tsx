@@ -7,6 +7,7 @@ import {
   Notice,
   Select,
   Field,
+  Inline,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
@@ -67,7 +68,7 @@ function PersonalCalendarAgenda() {
 
   return (
     <>
-      <div className="action-row" aria-label="Calendar month">
+      <Inline role="group" aria-label="Calendar month">
         <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
           Previous month
         </Button>
@@ -92,7 +93,7 @@ function PersonalCalendarAgenda() {
         >
           Refresh
         </Button>
-      </div>
+      </Inline>
       <Field label="Activity type">
         <Select
           value={source}

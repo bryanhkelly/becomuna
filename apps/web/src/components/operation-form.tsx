@@ -1,4 +1,4 @@
-import { ActionFooter, Button, Notice } from '@becomuna/brentwood';
+import { ActionFooter, Button, Grid, Stack } from '@becomuna/brentwood';
 import { useId, type FormEvent, type ReactNode } from 'react';
 import { ApiRequestError } from '../lib/api-error.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -79,50 +79,53 @@ function OperationFormInstance<TName extends string, TResult>({
   }
 
   return (
-    <form
-      onSubmit={(event) => void submit(event)}
-      className="operation-form"
-      data-compact={compact ? 'true' : undefined}
-    >
-      <div className="form-grid">
-        {fields.map((field) => {
-          const controlId = `${formId}-${field.name}`;
-          const fieldError =
-            draft.errors[field.name] ?? serverFields?.[field.name]?.join(' ');
-          return (
-            <OperationFieldControl
-              key={field.name}
-              field={field}
-              id={controlId}
-              value={draft.values[field.name]}
-              error={fieldError}
-              disabled={pending}
-              onChange={(value) => update(field.name, value)}
-            />
-          );
-        })}
-      </div>
-      <MutationNotice error={error} refreshError={refreshError} />
-      {accepted ? (
-        <Notice tone="success">
-          <strong>{successLabel}</strong>
-          {renderResult && result !== undefined ? (
-            renderResult(result)
-          ) : (
-            <OperationReceipt result={result} />
-          )}
-        </Notice>
-      ) : null}
-      <ActionFooter layout="form">
-        <Button
-          type="submit"
-          variant={submitTone === 'danger' ? 'destructive' : 'default'}
-          disabled={pending}
-          loading={pending}
-        >
-          {pending ? 'Applying...' : submitLabel}
-        </Button>
-      </ActionFooter>
+    <form onSubmit={(event) => void submit(event)}>
+      <Stack>
+        <Grid columns={compact ? 1 : 2}>
+          {fields.map((field) => {
+            const controlId = `${formId}-${field.name}`;
+            const fieldError =
+              draft.errors[field.name] ?? serverFields?.[field.name]?.join(' ');
+            return (
+              <OperationFieldControl
+                key={field.name}
+                field={field}
+                id={controlId}
+                value={draft.values[field.name]}
+                error={fieldError}
+                disabled={pending}
+                onChange={(value) => update(field.name, value)}
+              />
+            );
+          })}
+        </Grid>
+        <MutationNotice
+          error={error}
+          refreshError={refreshError}
+          accepted={
+            accepted ? (
+              <>
+                <strong>{successLabel}</strong>
+                {renderResult && result !== undefined ? (
+                  renderResult(result)
+                ) : (
+                  <OperationReceipt result={result} />
+                )}
+              </>
+            ) : undefined
+          }
+        />
+        <ActionFooter layout="form">
+          <Button
+            type="submit"
+            variant={submitTone === 'danger' ? 'destructive' : 'default'}
+            disabled={pending}
+            loading={pending}
+          >
+            {pending ? 'Applying...' : submitLabel}
+          </Button>
+        </ActionFooter>
+      </Stack>
     </form>
   );
 }

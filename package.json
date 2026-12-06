@@ -41,6 +41,7 @@
     "test:browser": "node scripts/web-browser-regression.mjs",
     "check": "npm run lint && npm run format && npm run build -w @becomuna/sdk && npm run typecheck && npm run architecture:check && npm run brentwood:check && npm run brentwood:test && npm run foundation:check && npm run db:verify && npm run status:repo && npm run build && npm test && npm run smoke",
     "brentwood:check": "node scripts/check-brentwood.mjs",
+    "brentwood:audit": "node scripts/audit-brentwood-usage.mjs",
     "brentwood:test": "node --test scripts/check-brentwood.test.mjs",
     "init": "node scripts/release.mjs doctor --full",
     "doctor": "node scripts/release.mjs doctor",

@@ -8,6 +8,8 @@ import {
   ProductIcon,
   ProductShell,
   Notice,
+  SegmentedControl,
+  Spinner,
   type ProductNavigationGroup,
   type ProductNavigationItem,
   Typography,
@@ -422,22 +424,18 @@ function SignInPage() {
           Native access establishes the same canonical session, roles, and
           workspace context used by every application workstream.
         </p>
-        <div className="action-row" aria-label="Access method">
-          <Button
-            type="button"
-            variant={mode === 'existing' ? 'outline-selected' : 'outline'}
-            onClick={() => setMode('existing')}
-          >
-            Sign in
-          </Button>
-          <Button
-            type="button"
-            variant={mode === 'invitation' ? 'outline-selected' : 'outline'}
-            onClick={() => setMode('invitation')}
-          >
-            Accept invitation
-          </Button>
-        </div>
+        <SegmentedControl
+          label="Access method"
+          value={mode}
+          disabled={pending}
+          options={[
+            { value: 'existing', label: 'Sign in' },
+            { value: 'invitation', label: 'Accept invitation' },
+          ]}
+          onValueChange={(value) => {
+            if (value === 'existing' || value === 'invitation') setMode(value);
+          }}
+        />
         <form className="form-stack" onSubmit={(event) => void submit(event)}>
           <Field label="Email" required>
             <Input
@@ -473,7 +471,11 @@ function SignInPage() {
               onChange={(event) => setAccessCode(event.target.value)}
             />
           </Field>
-          {error ? <Notice tone="danger">{error.message}</Notice> : null}
+          {error ? (
+            <Notice tone="danger" announcement="assertive">
+              {error.message}
+            </Notice>
+          ) : null}
           <Button type="submit" loading={pending}>
             {mode === 'invitation' ? 'Accept access invitation' : 'Sign in'}
           </Button>
@@ -1199,6 +1201,7 @@ export function App() {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
         <h1 tabIndex={-1}>Restoring your session</h1>
+        <Spinner label="Checking your authorized workspace." />
       </PageFrame>
     );
   }
@@ -1228,13 +1231,7 @@ export function App() {
 
   return (
     <AuthenticatedShell key={scopeKey}>
-      <Suspense
-        fallback={
-          <Typography as="p" variant="caption" tone="muted">
-            Loading workspace…
-          </Typography>
-        }
-      >
+      <Suspense fallback={<Spinner label="Loading workspace…" />}>
         <RouteFocus />
         <Routes>
           <Route path="/" element={<DashboardRoute />} />

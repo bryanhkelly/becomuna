@@ -8,6 +8,8 @@ import {
   QueryState,
   Select,
   Field,
+  SegmentedControl,
+  RecordFacts,
 } from '@becomuna/brentwood';
 import {
   loadPersonalCalendar,
@@ -113,22 +115,17 @@ export function CalendarPage() {
         />
       ) : (
         <>
-          <div className="action-row" aria-label="Calendar range">
-            <Button
-              type="button"
-              variant={filter === 'upcoming' ? 'outline-selected' : 'outline'}
-              onClick={() => setFilter('upcoming')}
-            >
-              Upcoming
-            </Button>
-            <Button
-              type="button"
-              variant={filter === 'all' ? 'outline-selected' : 'outline'}
-              onClick={() => setFilter('all')}
-            >
-              All events
-            </Button>
-          </div>
+          <SegmentedControl
+            label="Calendar range"
+            value={filter}
+            options={[
+              { value: 'upcoming', label: 'Upcoming' },
+              { value: 'all', label: 'All events' },
+            ]}
+            onValueChange={(value) => {
+              if (value === 'upcoming' || value === 'all') setFilter(value);
+            }}
+          />
           <Field label="Event type">
             <Select
               value={source}
@@ -217,24 +214,28 @@ export function CalendarEventPage() {
           {event && destination ? (
             <section className="page-stack">
               <h2>{event.title}</h2>
-              <dl>
-                <dt>Type</dt>
-                <dd>{event.source}</dd>
-                <dt>Status</dt>
-                <dd>{event.state.replaceAll('_', ' ')}</dd>
-                <dt>Starts</dt>
-                <dd>
-                  <time dateTime={event.startsAt}>
-                    {formatDateTime(event.startsAt, { dateStyle: 'full' })}
-                  </time>
-                </dd>
-                <dt>Ends</dt>
-                <dd>
-                  <time dateTime={event.endsAt}>
-                    {formatDateTime(event.endsAt, { dateStyle: 'full' })}
-                  </time>
-                </dd>
-              </dl>
+              <RecordFacts
+                items={[
+                  { label: 'Type', value: event.source },
+                  { label: 'Status', value: event.state.replaceAll('_', ' ') },
+                  {
+                    label: 'Starts',
+                    value: (
+                      <time dateTime={event.startsAt}>
+                        {formatDateTime(event.startsAt, { dateStyle: 'full' })}
+                      </time>
+                    ),
+                  },
+                  {
+                    label: 'Ends',
+                    value: (
+                      <time dateTime={event.endsAt}>
+                        {formatDateTime(event.endsAt, { dateStyle: 'full' })}
+                      </time>
+                    ),
+                  },
+                ]}
+              />
               <Button asChild>
                 <Link to={destination.href}>{destination.label}</Link>
               </Button>

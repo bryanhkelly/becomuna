@@ -58,6 +58,16 @@ jobs:
           npm run brentwood:test
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      - name: Audit installed Brentwood exports and canonical usage
+        run: |
+          npm run brentwood:audit -- /tmp/becomuna-brentwood-audit.json
+          node --test scripts/audit-brentwood-usage.test.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: brentwood-usage-${{ github.sha }}
+          path: /tmp/becomuna-brentwood-audit.json
+          if-no-files-found: ignore
       - name: Enforce frontend architecture and exercise rule fixtures
         run: |
           npm run architecture:check

@@ -133,7 +133,7 @@ const localClasses = new Set(
   ),
 );
 // Inspect the approved archive itself, before dependency installation.
-function archiveStyles() {
+function archiveEntry(entry) {
   const tar = gunzipSync(bytes);
   for (let offset = 0; offset + 512 <= tar.length;) {
     const name = tar
@@ -151,14 +151,33 @@ function archiveStyles() {
     );
     if (!Number.isSafeInteger(size) || size < 0)
       throw new Error('Invalid Brentwood archive entry');
-    if (name === 'package/dist/styles.css')
+    if (name === entry)
       return tar.subarray(offset + 512, offset + 512 + size).toString();
     offset += 512 + Math.ceil(size / 512) * 512;
   }
-  throw new Error('Approved Brentwood archive is missing its stylesheet');
+  throw new Error('Approved Brentwood archive is missing ' + entry);
 }
+const packaged = JSON.parse(archiveEntry('package/package.json'));
+const catalog = JSON.parse(archiveEntry('package/dist/catalog.json'));
+const locked = lock.packages['node_modules/@becomuna/brentwood'];
+if (
+  packaged.name !== '@becomuna/brentwood' ||
+  packaged.name !== provenance.name ||
+  packaged.version !== provenance.version ||
+  packaged.version !== locked.version ||
+  catalog.package !== packaged.name ||
+  catalog.version !== packaged.version ||
+  pin.filename !== `becomuna-brentwood-${packaged.version}.tgz`
+)
+  fail('Brentwood package, catalog, provenance and lock version mismatch');
+if (
+  Object.keys(lock.packages).filter((name) =>
+    name.endsWith('node_modules/@becomuna/brentwood'),
+  ).length !== 1
+)
+  fail('Brentwood must have exactly one locked package instance');
 const brentwoodClasses = new Set(
-  [...archiveStyles().matchAll(/\.([a-zA-Z][\w-]*)\b/g)].map(
+  [...archiveEntry('package/dist/styles.css').matchAll(/\.([a-zA-Z][\w-]*)\b/g)].map(
     (match) => match[1],
   ),
 );

@@ -1,40 +1,17 @@
 # Brentwood dependency evidence
 
-## Selected candidate
+The integration branch consumes the exact clean package from Brentwood PR #26, not a mutable version label or a source copy.
 
-| Item                | Value                                                                                                                        |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Repository          | `bryanhkelly/brentwood` (renamed from `design-system`)                                                                       |
-| Source SHA          | `c47d407dab84e714c7955c5b8bf28b51920da61a`                                                                                   |
-| Package             | `@becomuna/brentwood@1.0.0-alpha.1`                                                                                          |
-| CI run              | [47043607705](https://github.com/bryanhkelly/brentwood/actions/runs/47043607705) — success                                   |
-| Artifact            | [integration-candidate 15689687274](https://github.com/bryanhkelly/brentwood/actions/runs/47043607705/artifacts/15689687274) |
-| Retained tarball    | `apps/web/vendor/becomuna-brentwood-1.0.0-alpha.1.tgz`                                                                       |
-| Tarball SHA-256     | `956e96d12b93b46fedf62b41c033ec49e168814f40e22ff472e1f40e0b4f8f25`                                                           |
-| npm integrity       | `sha512-hURBHDDXByXg+yO/9HGHjQQjHw8vO/EfOO3bWamy6bY+kloeuTwnn+emQLARTnv11qfqt7OrCMJccHb/61igOA==`                            |
-| Package build Node  | `v24.22.3`                                                                                                                   |
-| Local consumer Node | `v24.22.1`                                                                                                                   |
-| Peer runtime        | React and React DOM `^19.2.0`                                                                                                |
+| Evidence | Selected candidate |
+| --- | --- |
+| Package | `@becomuna/brentwood@1.0.0-alpha.1` |
+| Source | [43da2de](https://github.com/bryanhkelly/brentwood/commit/43da2de43d866bad98afcf37dff258b1252bc05d) |
+| Merged main revision | [2cebc62](https://github.com/bryanhkelly/brentwood/commit/2cebc623158e2f111aff1b37d3ef26539ce69ba3), identical Git tree `0d4a6cf3a033617272db0d2f7130a1a81530d` |
+| Verified run | [47612501977](https://github.com/bryanhkelly/brentwood/actions/runs/47612501977) |
+| Integration artifact | [15972032561](https://github.com/bryanhkelly/brentwood/actions/runs/47612501977/artifacts/15972032561) |
+| SHA-256 | `a165c98ac6afba67191a27eb6550afa89794f0d61d458395c275a2e9d09e78bf` |
+| Previous source | `ff793e563b20f8a106931a65235c96393cfc96d0` |
 
-The downloaded candidate contained matching `SHA256SUMS` and `provenance.json`; provenance reports `sourceClean: true`. The tarball is the only dependency input. No source files, tokens, fonts, or components were copied from Brentwood.
+The archive filename and alpha package version did not change. The source revision, archive checksum, npm integrity and CI provenance did change, and all are pinned. Promotion uses the retained CI archive, never a locally rebuilt substitute. The upstream binding-aware migration replaces deprecated imports without changing business strings or authorization. The application gate checks the package manifest, lock, artifact and catalog against each other; the installed-package audit enforces canonical public names.
 
-## Current-head distinction
-
-Brentwood current `main` advanced to `ca536350454fa261b4b7a743f26cab245b269423` and its latest verification run failed. It does not replace the successful, explicitly selected candidate above. The package remains private and alpha.
-
-The checksum in the original setup directive referred to an earlier candidate description. The downloaded artifact's own signed-in-provenance checksum is different and is therefore used for this independently verified pin.
-
-## Consumer verification
-
-The web workspace is an isolated package-consumer fixture:
-
-```tsx
-import '@becomuna/brentwood/styles.css';
-import { Button } from '@becomuna/brentwood';
-```
-
-Only Brentwood imports are allowed for package UI. The fixture has no routes, application shell, authorization, or business data. Its production compile is included in the root build.
-
-## Open acceptance
-
-Owner visual signoff, reporting/intelligence acceptance, browser reflow against the Becomuna app, stable `1.0.0` publication, and the whole-system design lock remain separate decisions. Installation and compilation do not satisfy those gates.
+The source package's successful checks include Chromium, Firefox, WebKit, RTL, dark theme, compact density, visual review, package compatibility and a Becomuna consumer preflight. These are not substitutes for this branch's full authenticated browser regression. The app adds adaptation screenshots and structural reflow checks, not an automatically approved pixel baseline. Application release acceptance requires fresh CI and review of the resulting screenshot evidence.

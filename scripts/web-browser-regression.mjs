@@ -58,6 +58,7 @@ execFileSync('psql', ['-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X'], {
 
 const children = [];
 const coverage = [];
+const adaptations = [];
 function start(args, env, cwd) {
   const child = spawn(process.execPath, args, {
     env,
@@ -110,6 +111,60 @@ async function inspect(page, label, width) {
   );
 }
 
+async function inspectAdaptations(page, label, evidenceKey) {
+  const original = await page.evaluate(() => {
+    const root = globalThis.document.documentElement;
+    return ['data-theme', 'data-density', 'dir'].map((name) => ({
+      name,
+      value: root.getAttribute(name),
+    }));
+  });
+  try {
+    for (const mode of [
+      { name: 'dark', theme: 'dark', density: 'standard', dir: 'ltr', forced: 'none' },
+      { name: 'compact', theme: 'light', density: 'compact', dir: 'ltr', forced: 'none' },
+      { name: 'rtl', theme: 'light', density: 'standard', dir: 'rtl', forced: 'none' },
+      { name: 'forced-colors', theme: 'light', density: 'standard', dir: 'ltr', forced: 'active' },
+    ]) {
+      await page.emulateMedia({
+        colorScheme: mode.theme,
+        forcedColors: mode.forced,
+        reducedMotion: 'reduce',
+      });
+      await page.evaluate(({ theme, density, dir }) => {
+        const root = globalThis.document.documentElement;
+        root.setAttribute('data-theme', theme);
+        root.setAttribute('data-density', density);
+        root.setAttribute('dir', dir);
+      }, mode);
+      for (const width of [320, 1280]) {
+        await inspect(page, label + ' ' + mode.name, width);
+        const filename = evidenceKey + '-' + mode.name + '-' + width + '.png';
+        await page.screenshot({
+          path: evidence + '/' + filename,
+          fullPage: true,
+          animations: 'disabled',
+        });
+        adaptations.push({ label, mode: mode.name, width, filename });
+      }
+    }
+  } finally {
+    await page.evaluate((attributes) => {
+      const root = globalThis.document.documentElement;
+      for (const { name, value } of attributes) {
+        if (value === null) root.removeAttribute(name);
+        else root.setAttribute(name, value);
+      }
+    }, original);
+    await page.emulateMedia({
+      colorScheme: null,
+      forcedColors: null,
+      reducedMotion: null,
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+}
+
 async function assertWorkspace(page) {
   await page.locator('[data-product-shell]').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor();
@@ -143,9 +198,10 @@ try {
         fullPage: true,
       });
     }
+    await inspectAdaptations(page, 'Native sign-in', 'sign-in');
     await page
-      .getByRole('button', { name: 'Accept invitation', exact: true })
-      .click();
+      .getByRole('radio', { name: 'Accept invitation', exact: true })
+      .check();
     await page.getByLabel('Invitation code').waitFor();
     await page.screenshot({
       path: evidence + '/accept-invitation.png',
@@ -259,6 +315,11 @@ try {
         });
       }
       if (persona.key === 'teacher' || persona.key === 'learner-harbor') {
+        await inspectAdaptations(
+          page,
+          persona.key + ' home',
+          persona.key + '-home',
+        );
         const classId = '1000000b-0000-4000-8000-000000000007';
         const role = persona.key === 'teacher' ? 'teaching' : 'learning';
         const destination = `/${role}/classes/${classId}?view=study-groups`;
@@ -416,7 +477,7 @@ try {
   writeFileSync(
     evidence + '/coverage.json',
     JSON.stringify(
-      { expectedPersonas: syntheticNativePersonas.length, coverage },
+      { expectedPersonas: syntheticNativePersonas.length, coverage, adaptations },
       null,
       2,
     ),

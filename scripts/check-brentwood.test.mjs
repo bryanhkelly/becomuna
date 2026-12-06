@@ -99,6 +99,31 @@ test('Brentwood gate accepts layout composition and rejects override regressions
       "import '@becomuna/brentwood/styles.css';",
       'duplicate Brentwood stylesheet import',
     );
+    const lockfile = join(fixture, 'package-lock.json');
+    const lock = JSON.parse(readFileSync(lockfile, 'utf8'));
+    const entry = lock.packages['node_modules/@becomuna/brentwood'];
+    reject(
+      lockfile,
+      JSON.stringify({
+        ...lock,
+        packages: {
+          ...lock.packages,
+          'node_modules/@becomuna/brentwood': { ...entry, version: '9.9.9' },
+        },
+      }),
+      'package, catalog, provenance and lock version mismatch',
+    );
+    reject(
+      lockfile,
+      JSON.stringify({
+        ...lock,
+        packages: {
+          ...lock.packages,
+          'apps/web/node_modules/@becomuna/brentwood': entry,
+        },
+      }),
+      'exactly one locked package instance',
+    );
     const manifest = join(fixture, 'apps/web/vendor/SHA256SUMS');
     reject(manifest, 'not the approved digest\n', 'checksum manifest mismatch');
     assert.equal(run().status, 0);
