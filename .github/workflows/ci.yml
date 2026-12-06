@@ -37,6 +37,9 @@ jobs:
       PGDATABASE: postgres
       BECOMUNA_DATABASE: becomuna_test_core
       BECOMUNA_DISPOSABLE: '1'
+      # The production web build is bound to its API and refuses to build
+      # without one; this verifies the artifact against the local API.
+      VITE_API_BASE_URL: http://127.0.0.1:3418
     steps:
       - uses: actions/checkout@v7
         with:
