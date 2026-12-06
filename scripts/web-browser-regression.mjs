@@ -281,7 +281,9 @@ try {
             .getByRole('button', { name: 'Open group', exact: true })
             .click();
           await page
-            .getByLabel('Invite active class learner (required)', { exact: true })
+            .getByLabel('Invite active class learner (required)', {
+              exact: true,
+            })
             .selectOption('1000000b-0000-4000-8000-00000000000a');
           await page
             .getByRole('button', { name: 'Send invitation', exact: true })

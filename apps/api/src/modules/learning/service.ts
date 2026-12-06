@@ -191,28 +191,49 @@ export function createLearningService(database: Database) {
     awardVersions(
       credential: string,
       classId: string,
-      query: { permission: repository.AwardPermission; limit?: number; cursor?: string },
+      query: {
+        permission: repository.AwardPermission;
+        limit?: number;
+        cursor?: string;
+      },
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        const command = await requireAwardScope(sql, principal, classId, query.permission);
-        const result = await repository.awardVersions(sql, command, classId, query.permission, limit + 1, after);
-        const page = pageOf(result.rows, limit, (row) => row.version_id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.version_id,
-            definitionId: row.definition_id,
-            title: row.title,
-            kind: row.kind,
-            revision: row.revision,
-            state: row.state,
-            authorId: row.author_id,
-            approverId: row.approver_id,
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const command = await requireAwardScope(
+            sql,
+            principal,
+            classId,
+            query.permission,
+          );
+          const result = await repository.awardVersions(
+            sql,
+            command,
+            classId,
+            query.permission,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.version_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.version_id,
+              definitionId: row.definition_id,
+              title: row.title,
+              kind: row.kind,
+              revision: row.revision,
+              state: row.state,
+              authorId: row.author_id,
+              approverId: row.approver_id,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
 
     awardEligibleOutcomes(
@@ -222,49 +243,86 @@ export function createLearningService(database: Database) {
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        const command = await requireAwardScope(sql, principal, classId, 'issue_learning_credential');
-        const result = await repository.awardEligibleOutcomes(sql, command, classId, limit + 1, after);
-        const page = pageOf(result.rows, limit, (row) => row.outcome_id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.outcome_id,
-            learnerId: row.learner_id,
-            learnerName: row.learner_name,
-            completedAt: instant(row.completed_at),
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const command = await requireAwardScope(
+            sql,
+            principal,
+            classId,
+            'issue_learning_credential',
+          );
+          const result = await repository.awardEligibleOutcomes(
+            sql,
+            command,
+            classId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.outcome_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.outcome_id,
+              learnerId: row.learner_id,
+              learnerName: row.learner_name,
+              completedAt: instant(row.completed_at),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
 
     awardIssuances(
       credential: string,
       classId: string,
-      query: { permission: 'issue_learning_credential' | 'revoke_learning_credential'; limit?: number; cursor?: string },
+      query: {
+        permission: 'issue_learning_credential' | 'revoke_learning_credential';
+        limit?: number;
+        cursor?: string;
+      },
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        const command = await requireAwardScope(sql, principal, classId, query.permission);
-        const result = await repository.awardIssuances(sql, command, classId, query.permission, limit + 1, after);
-        const page = pageOf(result.rows, limit, (row) => row.issuance_id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.issuance_id,
-            versionId: row.version_id,
-            learnerId: row.learner_id,
-            learnerName: row.learner_name,
-            title: row.title,
-            kind: row.kind,
-            issuedAt: instant(row.issued_at),
-            revokedAt: instant(row.revoked_at),
-            supersedesId: row.supersedes_id,
-            replaced: row.replaced,
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const command = await requireAwardScope(
+            sql,
+            principal,
+            classId,
+            query.permission,
+          );
+          const result = await repository.awardIssuances(
+            sql,
+            command,
+            classId,
+            query.permission,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.issuance_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.issuance_id,
+              versionId: row.version_id,
+              learnerId: row.learner_id,
+              learnerName: row.learner_name,
+              title: row.title,
+              kind: row.kind,
+              issuedAt: instant(row.issued_at),
+              revokedAt: instant(row.revoked_at),
+              supersedesId: row.supersedes_id,
+              replaced: row.replaced,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
 
     createAwardDraft(
@@ -411,45 +469,93 @@ export function createLearningService(database: Database) {
     deploymentAwardVersions(
       credential: string,
       deploymentId: string,
-      query: { permission: repository.AwardPermission; limit?: number; cursor?: string },
+      query: {
+        permission: repository.AwardPermission;
+        limit?: number;
+        cursor?: string;
+      },
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        const command = await requireDeploymentAwardScope(sql, principal, deploymentId, query.permission);
-        const result = await repository.deploymentAwardVersions(sql, command, deploymentId, query.permission, limit + 1, after);
-        const page = pageOf(result.rows, limit, (row) => row.version_id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.version_id,
-            definitionId: row.definition_id,
-            title: row.title,
-            kind: row.kind,
-            revision: row.revision,
-            state: row.state,
-            authorId: row.author_id,
-            approverId: row.approver_id,
-            requiredClassIds: row.required_class_ids,
-            minimumVerifiedMinutes: row.minimum_minutes,
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const command = await requireDeploymentAwardScope(
+            sql,
+            principal,
+            deploymentId,
+            query.permission,
+          );
+          const result = await repository.deploymentAwardVersions(
+            sql,
+            command,
+            deploymentId,
+            query.permission,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.version_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.version_id,
+              definitionId: row.definition_id,
+              title: row.title,
+              kind: row.kind,
+              revision: row.revision,
+              state: row.state,
+              authorId: row.author_id,
+              approverId: row.approver_id,
+              requiredClassIds: row.required_class_ids,
+              minimumVerifiedMinutes: row.minimum_minutes,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
 
     deploymentAwardClasses(
       credential: string,
       deploymentId: string,
-      query: { permission: repository.AwardPermission; limit?: number; cursor?: string },
+      query: {
+        permission: repository.AwardPermission;
+        limit?: number;
+        cursor?: string;
+      },
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        const command = await requireDeploymentAwardScope(sql, principal, deploymentId, query.permission);
-        const result = await repository.deploymentAwardClasses(sql, command, deploymentId, query.permission, limit + 1, after);
-        const page = pageOf(result.rows, limit, (row) => row.class_id);
-        return { items: page.items.map((row) => ({ id: row.class_id, title: row.title })), nextCursor: page.nextCursor };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const command = await requireDeploymentAwardScope(
+            sql,
+            principal,
+            deploymentId,
+            query.permission,
+          );
+          const result = await repository.deploymentAwardClasses(
+            sql,
+            command,
+            deploymentId,
+            query.permission,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.class_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.class_id,
+              title: row.title,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
 
     deploymentAwardEligibleEnrollments(
@@ -459,41 +565,86 @@ export function createLearningService(database: Database) {
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        const command = await requireDeploymentAwardScope(sql, principal, deploymentId, 'issue_learning_credential');
-        const result = await repository.deploymentAwardEligibleEnrollments(sql, command, deploymentId, query.versionId, limit + 1, after);
-        const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
-        return { items: page.items.map((row) => ({ id: row.enrollment_id, learnerId: row.learner_id, learnerName: row.learner_name })), nextCursor: page.nextCursor };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const command = await requireDeploymentAwardScope(
+            sql,
+            principal,
+            deploymentId,
+            'issue_learning_credential',
+          );
+          const result = await repository.deploymentAwardEligibleEnrollments(
+            sql,
+            command,
+            deploymentId,
+            query.versionId,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.enrollment_id,
+              learnerId: row.learner_id,
+              learnerName: row.learner_name,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
 
     deploymentAwardIssuances(
       credential: string,
       deploymentId: string,
-      query: { permission: 'issue_learning_credential' | 'revoke_learning_credential'; limit?: number; cursor?: string },
+      query: {
+        permission: 'issue_learning_credential' | 'revoke_learning_credential';
+        limit?: number;
+        cursor?: string;
+      },
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        const command = await requireDeploymentAwardScope(sql, principal, deploymentId, query.permission);
-        const result = await repository.deploymentAwardIssuances(sql, command, deploymentId, query.permission, limit + 1, after);
-        const page = pageOf(result.rows, limit, (row) => row.issuance_id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.issuance_id,
-            versionId: row.version_id,
-            learnerId: row.learner_id,
-            learnerName: row.learner_name,
-            title: row.title,
-            kind: row.kind,
-            issuedAt: instant(row.issued_at),
-            revokedAt: instant(row.revoked_at),
-            supersedesId: row.supersedes_id,
-            replaced: row.replaced,
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const command = await requireDeploymentAwardScope(
+            sql,
+            principal,
+            deploymentId,
+            query.permission,
+          );
+          const result = await repository.deploymentAwardIssuances(
+            sql,
+            command,
+            deploymentId,
+            query.permission,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.issuance_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.issuance_id,
+              versionId: row.version_id,
+              learnerId: row.learner_id,
+              learnerName: row.learner_name,
+              title: row.title,
+              kind: row.kind,
+              issuedAt: instant(row.issued_at),
+              revokedAt: instant(row.revoked_at),
+              supersedesId: row.supersedes_id,
+              replaced: row.replaced,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
 
     createDeploymentAwardDraft(
@@ -649,19 +800,28 @@ export function createLearningService(database: Database) {
         credential,
         true,
         async (sql, principal) => {
-          const dependent = principal.representedPersonId !== principal.actorPersonId;
+          const dependent =
+            principal.representedPersonId !== principal.actorPersonId;
           requireWorkspaceSelection(principal);
           if (
             principal.workspace.organizationId !== issuerId ||
             principal.workspace.siteId ||
-            (query.operationId && !classInWorkspace(principal, {
-              organization_id: issuerId,
-              operation_id: query.operationId,
-            })) ||
-            (dependent && (!query.operationId ||
-              !principal.workspace.capabilities.includes('guardian_relationship')))
+            (query.operationId &&
+              !classInWorkspace(principal, {
+                organization_id: issuerId,
+                operation_id: query.operationId,
+              })) ||
+            (dependent &&
+              (!query.operationId ||
+                !principal.workspace.capabilities.includes(
+                  'guardian_relationship',
+                )))
           ) {
-            throw new ApiError(403, 'context_required', 'Choose an authorized issuer and learner context.');
+            throw new ApiError(
+              403,
+              'context_required',
+              'Choose an authorized issuer and learner context.',
+            );
           }
           const result = await repository.sourceBackedCredentials(
             sql,
@@ -760,48 +920,143 @@ export function createLearningService(database: Database) {
         },
       );
     },
-    teacherPeriodCheckpoints(credential: string, classId: string, query: { limit?: number; cursor?: string }) {
+    teacherPeriodCheckpoints(
+      credential: string,
+      classId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
       const limit = limitOf(query.limit);
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        await requireTeacherWorkspace(sql, principal, classId);
-        const result = await repository.teacherPeriodCheckpoints(sql, principal, classId, limit + 1, query.cursor ? decodeCursor(query.cursor) : null);
-        const page = pageOf(result.rows, limit, (row) => row.checkpoint_id);
-        return { items: page.items.map((row) => ({ id: row.checkpoint_id, title: row.title, periodTitle: row.period_title,
-          windowStart: instant(row.window_start), windowEnd: instant(row.window_end) })), nextCursor: page.nextCursor };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireTeacherWorkspace(sql, principal, classId);
+          const result = await repository.teacherPeriodCheckpoints(
+            sql,
+            principal,
+            classId,
+            limit + 1,
+            query.cursor ? decodeCursor(query.cursor) : null,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.checkpoint_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.checkpoint_id,
+              title: row.title,
+              periodTitle: row.period_title,
+              windowStart: instant(row.window_start),
+              windowEnd: instant(row.window_end),
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
-    teacherPeriodPreview(credential: string, classId: string, checkpointId: string, query: { limit?: number; cursor?: string }) {
+    teacherPeriodPreview(
+      credential: string,
+      classId: string,
+      checkpointId: string,
+      query: { limit?: number; cursor?: string },
+    ) {
       const limit = limitOf(query.limit);
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        await requireTeacherWorkspace(sql, principal, classId);
-        const result = await repository.teacherPeriodPreview(sql, principal, classId, checkpointId, limit + 1, query.cursor ? decodeCursor(query.cursor) : null);
-        const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
-        return { items: page.items.map((row) => ({ id: row.enrollment_id, learnerName: row.learner_name,
-          policyId: row.policy_id, result: row.result, blockers: row.blockers.map((item) => ({ itemId: item.itemId ?? null, title: item.title ?? null, reason: item.reason })),
-          previewToken: row.preview_token, priorOutcomeId: row.prior_id, state: row.state })), nextCursor: page.nextCursor };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireTeacherWorkspace(sql, principal, classId);
+          const result = await repository.teacherPeriodPreview(
+            sql,
+            principal,
+            classId,
+            checkpointId,
+            limit + 1,
+            query.cursor ? decodeCursor(query.cursor) : null,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.enrollment_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.enrollment_id,
+              learnerName: row.learner_name,
+              policyId: row.policy_id,
+              result: row.result,
+              blockers: row.blockers.map((item) => ({
+                itemId: item.itemId ?? null,
+                title: item.title ?? null,
+                reason: item.reason,
+              })),
+              previewToken: row.preview_token,
+              priorOutcomeId: row.prior_id,
+              state: row.state,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
-    finalizeTeacherPeriodGrades(credential: string, classId: string, checkpointId: string, body: {
-      rows: { enrollmentId: string; previewToken: string; reason?: string | null }[];
-      idempotencyKey: string;
-    }) {
-      return withPrincipal(database, credential, false, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        await requireTeacherWorkspace(sql, principal, classId);
-        if (new Set(body.rows.map((row) => row.enrollmentId)).size !== body.rows.length) {
-          throw new ApiError(422, 'validation_error', 'Duplicate learner enrollment.');
-        }
-        const finalized = [];
-        for (const row of [...body.rows].sort((a,b) => a.enrollmentId.localeCompare(b.enrollmentId))) {
-          const outcomeId = deterministicId(['teacher-period-grade', principal.actorPersonId, classId, checkpointId, body.idempotencyKey, row.enrollmentId]);
-          const result = await repository.finalizeTeacherPeriodGrade(sql, principal, classId, checkpointId, row.enrollmentId, outcomeId, row.previewToken, row.reason ?? null);
-          awardReceipt(result.rows[0]?.id, outcomeId);
-          finalized.push({ enrollmentId: row.enrollmentId, outcomeId });
-        }
-        return { finalized };
-      }, undefined, 'serializable');
+    finalizeTeacherPeriodGrades(
+      credential: string,
+      classId: string,
+      checkpointId: string,
+      body: {
+        rows: {
+          enrollmentId: string;
+          previewToken: string;
+          reason?: string | null;
+        }[];
+        idempotencyKey: string;
+      },
+    ) {
+      return withPrincipal(
+        database,
+        credential,
+        false,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireTeacherWorkspace(sql, principal, classId);
+          if (
+            new Set(body.rows.map((row) => row.enrollmentId)).size !==
+            body.rows.length
+          ) {
+            throw new ApiError(
+              422,
+              'validation_error',
+              'Duplicate learner enrollment.',
+            );
+          }
+          const finalized = [];
+          for (const row of [...body.rows].sort((a, b) =>
+            a.enrollmentId.localeCompare(b.enrollmentId),
+          )) {
+            const outcomeId = deterministicId([
+              'teacher-period-grade',
+              principal.actorPersonId,
+              classId,
+              checkpointId,
+              body.idempotencyKey,
+              row.enrollmentId,
+            ]);
+            const result = await repository.finalizeTeacherPeriodGrade(
+              sql,
+              principal,
+              classId,
+              checkpointId,
+              row.enrollmentId,
+              outcomeId,
+              row.previewToken,
+              row.reason ?? null,
+            );
+            awardReceipt(result.rows[0]?.id, outcomeId);
+            finalized.push({ enrollmentId: row.enrollmentId, outcomeId });
+          }
+          return { finalized };
+        },
+        undefined,
+        'serializable',
+      );
     },
     listLearnerCredentialGrants(
       credential: string,
@@ -810,33 +1065,47 @@ export function createLearningService(database: Database) {
     ) {
       const limit = limitOf(query.limit);
       const after = query.cursor ? decodeCursor(query.cursor) : null;
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        const scope = requireLearnerGrantScope(principal, path);
-        if (principal.workspace.siteId) {
-          throw new ApiError(403, 'forbidden', 'Choose an operation workspace.');
-        }
-        const result = await repository.listLearnerCredentialGrants(sql, scope, limit + 1, after);
-        const page = pageOf(result.rows, limit, (row) => row.grant_id);
-        return {
-          items: page.items.map((row) => ({
-            id: row.grant_id,
-            learnerId: row.learner_id,
-            learnerName: row.learner_name,
-            granteeId: row.grantee_id,
-            granteeName: row.grantee_name,
-            classId: row.class_id,
-            classTitle: row.class_title,
-            permission: row.permission,
-            roleAssignmentId: row.role_assignment_id,
-            evidenceVersionId: row.evidence_version_id,
-            validFrom: instant(row.valid_from),
-            validTo: instant(row.valid_to),
-            revokedAt: instant(row.revoked_at),
-            state: row.state,
-          })),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          const scope = requireLearnerGrantScope(principal, path);
+          if (principal.workspace.siteId) {
+            throw new ApiError(
+              403,
+              'forbidden',
+              'Choose an operation workspace.',
+            );
+          }
+          const result = await repository.listLearnerCredentialGrants(
+            sql,
+            scope,
+            limit + 1,
+            after,
+          );
+          const page = pageOf(result.rows, limit, (row) => row.grant_id);
+          return {
+            items: page.items.map((row) => ({
+              id: row.grant_id,
+              learnerId: row.learner_id,
+              learnerName: row.learner_name,
+              granteeId: row.grantee_id,
+              granteeName: row.grantee_name,
+              classId: row.class_id,
+              classTitle: row.class_title,
+              permission: row.permission,
+              roleAssignmentId: row.role_assignment_id,
+              evidenceVersionId: row.evidence_version_id,
+              validFrom: instant(row.valid_from),
+              validTo: instant(row.valid_to),
+              revokedAt: instant(row.revoked_at),
+              state: row.state,
+            })),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     grantLearnerCredentialAccess(
       credential: string,
@@ -849,7 +1118,12 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           const scope = requireLearnerGrantScope(principal, path);
-          if (principal.workspace.siteId) throw new ApiError(403, 'forbidden', 'Choose an operation workspace.');
+          if (principal.workspace.siteId)
+            throw new ApiError(
+              403,
+              'forbidden',
+              'Choose an operation workspace.',
+            );
           const grantId = deterministicId([
             'learner-credential-grant',
             principal.actorPersonId,
@@ -884,7 +1158,12 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           const scope = requireLearnerGrantScope(principal, path);
-          if (principal.workspace.siteId) throw new ApiError(403, 'forbidden', 'Choose an operation workspace.');
+          if (principal.workspace.siteId)
+            throw new ApiError(
+              403,
+              'forbidden',
+              'Choose an operation workspace.',
+            );
           const result = await repository.revokeLearnerCredentialAccess(
             sql,
             scope,

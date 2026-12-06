@@ -113,9 +113,9 @@ export function AcademicTranscriptRecord({
       />
       <WorkspaceNotice tone="info">
         This is a view of the issued snapshot, not a certified document or
-        graduation decision. Coursework credits exclude recognition-only
-        awards. Historical snapshots may lack course, term, institution or
-        credit provenance; missing historical information is not inferred.
+        graduation decision. Coursework credits exclude recognition-only awards.
+        Historical snapshots may lack course, term, institution or credit
+        provenance; missing historical information is not inferred.
       </WorkspaceNotice>
     </div>
   );

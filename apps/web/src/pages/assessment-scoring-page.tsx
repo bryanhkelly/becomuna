@@ -147,7 +147,7 @@ export function AssessmentScoringPage() {
             signal,
             params: {
               path: { scoringAssignmentId },
-              query: { limit: 100 },
+              query: { limit: 99 },
             },
           },
         ),

@@ -340,8 +340,10 @@ void test('guardian authority uses one strict purpose vocabulary', () => {
   assert.equal(scope['additionalProperties'], false);
   const flags = schemaNode.parse(scope['properties']);
   assert.deepEqual(Object.keys(flags).sort(), [
+    'academic_records',
     'attendance',
     'conference',
+    'credentials',
     'custody',
     'enrollment',
     'gradebook',

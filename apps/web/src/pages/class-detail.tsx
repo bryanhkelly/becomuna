@@ -78,12 +78,12 @@ export function ClassDetailPage() {
           api.GET('/api/v1/classes/{classId}/curriculum', common),
           api.GET('/api/v1/classes/{classId}/roster', {
             ...common,
-            params: { ...common.params, query: { limit: 100 } },
+            params: { ...common.params, query: { limit: 99 } },
           }),
           api.GET('/api/v1/classes/{classId}/instructional-tracks', common),
           api.GET('/api/v1/classes/{classId}/schedule', {
             ...common,
-            params: { ...common.params, query: { limit: 100 } },
+            params: { ...common.params, query: { limit: 99 } },
           }),
         ]);
       return {
@@ -136,7 +136,9 @@ export function ClassDetailPage() {
                     <Link to="/classes">Back to directory</Link>
                   </Button>
                   <Button asChild variant="outline">
-                    <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
+                    <Link to={`/classes/${classId}/credentials`}>
+                      Credentials
+                    </Link>
                   </Button>
 
                   <Button

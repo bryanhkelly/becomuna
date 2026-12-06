@@ -20,18 +20,45 @@ const awardKind = {
 } as const;
 
 export const learningProjections = {
-  teacherPeriodCheckpoints: collectionSchemaOf(recordSchemaOf({
-    id: uuidSchema, title: text, periodTitle: text, windowStart: nullableInstant, windowEnd: nullableInstant,
-  })),
-  teacherPeriodPreview: collectionSchemaOf(recordSchemaOf({
-    id: uuidSchema, learnerName: text, policyId: nullableUuid,
-    result: { type: 'object', additionalProperties: true, nullable: true },
-    blockers: { type: 'array', items: recordSchemaOf({ itemId: nullableUuid, title: nullableText, reason: text }) },
-    previewToken: text, priorOutcomeId: nullableUuid,
-    state: { type: 'string', enum: ['ready','blocked','finalized','correction_ready'] },
-  })),
+  teacherPeriodCheckpoints: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      title: text,
+      periodTitle: text,
+      windowStart: nullableInstant,
+      windowEnd: nullableInstant,
+    }),
+  ),
+  teacherPeriodPreview: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      learnerName: text,
+      policyId: nullableUuid,
+      result: { type: 'object', additionalProperties: true, nullable: true },
+      blockers: {
+        type: 'array',
+        items: recordSchemaOf({
+          itemId: nullableUuid,
+          title: nullableText,
+          reason: text,
+        }),
+      },
+      previewToken: text,
+      priorOutcomeId: nullableUuid,
+      state: {
+        type: 'string',
+        enum: ['ready', 'blocked', 'finalized', 'correction_ready'],
+      },
+    }),
+  ),
   teacherPeriodFinalization: recordSchemaOf({
-    finalized: { type: 'array', items: recordSchemaOf({ enrollmentId: uuidSchema, outcomeId: uuidSchema }) },
+    finalized: {
+      type: 'array',
+      items: recordSchemaOf({
+        enrollmentId: uuidSchema,
+        outcomeId: uuidSchema,
+      }),
+    },
   }),
   learnerCredentialGrants: collectionSchemaOf(
     recordSchemaOf({
@@ -42,13 +69,19 @@ export const learningProjections = {
       granteeName: text,
       classId: uuidSchema,
       classTitle: text,
-      permission: { type: 'string', enum: ['issue_learning_credential', 'revoke_learning_credential'] },
+      permission: {
+        type: 'string',
+        enum: ['issue_learning_credential', 'revoke_learning_credential'],
+      },
       roleAssignmentId: uuidSchema,
       evidenceVersionId: uuidSchema,
       validFrom: nullableInstant,
       validTo: nullableInstant,
       revokedAt: nullableInstant,
-      state: { type: 'string', enum: ['active', 'pending', 'expired', 'revoked', 'inactive'] },
+      state: {
+        type: 'string',
+        enum: ['active', 'pending', 'expired', 'revoked', 'inactive'],
+      },
     }),
   ),
   awardVersions: collectionSchemaOf(
@@ -81,7 +114,11 @@ export const learningProjections = {
     recordSchemaOf({ id: uuidSchema, title: text }),
   ),
   deploymentAwardEligibleEnrollments: collectionSchemaOf(
-    recordSchemaOf({ id: uuidSchema, learnerId: uuidSchema, learnerName: text }),
+    recordSchemaOf({
+      id: uuidSchema,
+      learnerId: uuidSchema,
+      learnerName: text,
+    }),
   ),
   awardEligibleOutcomes: collectionSchemaOf(
     recordSchemaOf({
@@ -118,7 +155,15 @@ export const learningProjections = {
       classTitle: nullableText,
       recipientName: nullableText,
       deploymentId: nullableUuid,
-      source: { type: 'string', enum: ['class_completion', 'program_completion', 'verified_activity_time'], nullable: true },
+      source: {
+        type: 'string',
+        enum: [
+          'class_completion',
+          'program_completion',
+          'verified_activity_time',
+        ],
+        nullable: true,
+      },
       verifiedMinutes: nullableText,
       issuedAt: nullableInstant,
       expiresAt: nullableInstant,

@@ -138,7 +138,11 @@ export function createDatabase(target: DatabaseTarget): Database {
     };
     try {
       await assertRuntimeSession(client, target);
-      await client.query(options.isolation === 'serializable' ? 'BEGIN ISOLATION LEVEL SERIALIZABLE' : 'BEGIN');
+      await client.query(
+        options.isolation === 'serializable'
+          ? 'BEGIN ISOLATION LEVEL SERIALIZABLE'
+          : 'BEGIN',
+      );
       if (options.readOnly) {
         await client.query('SET TRANSACTION READ ONLY');
       }

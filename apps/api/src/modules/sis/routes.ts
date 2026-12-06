@@ -446,55 +446,238 @@ export function registerSisRoutes(
   );
 
   const reportCardOperationQuery = {
-    ...pageQuerySchema, required: ['operationId'],
+    ...pageQuerySchema,
+    required: ['operationId'],
     properties: { ...pageQuerySchema.properties, operationId: uuidSchema },
   } as const;
   const reportCardClassParams = {
-    type: 'object', additionalProperties: false, required: ['classId'], properties: { classId: uuidSchema },
+    type: 'object',
+    additionalProperties: false,
+    required: ['classId'],
+    properties: { classId: uuidSchema },
   } as const;
-  app.get('/api/v1/classes/:classId/period-grading-policies', {
-    schema: { operationId: 'listClassPeriodGradingPolicies', tags: ['SIS'], security: [{bearerAuth:[]}],
-      params: reportCardClassParams, querystring: reportCardOperationQuery, response: {200:sisProjections.classPeriodPolicies,...commandErrors} },
-  }, async (request) => service.classPeriodPolicies(bearerCredential(request.headers.authorization),
-    (request.params as {classId:string}).classId, request.query as {operationId:string;limit?:number;cursor?:string}));
-  app.post('/api/v1/classes/:classId/period-grading-policies', {
-    schema: { operationId:'configureClassPeriodGradingPolicy', tags:['SIS'], security:[{bearerAuth:[]}],
-      params:reportCardClassParams, body:{type:'object',additionalProperties:false,required:['operationId','name','bands','validFrom','validTo','idempotencyKey'],
-        properties:{operationId:uuidSchema,name:{type:'string',minLength:1,maxLength:200},validFrom:{type:'string',format:'date-time'},validTo:{type:'string',format:'date-time'},
-          idempotencyKey:idempotency,bands:{type:'array',minItems:1,maxItems:30,items:{type:'object',additionalProperties:false,required:['label','minPercent'],
-            properties:{label:{type:'string',minLength:1,maxLength:20},minPercent:{type:'number',minimum:0,maximum:100}}}}}},
-      response:{200:sisProjections.configureClassPeriodPolicy,...commandErrors}},
-  }, async (request)=>service.configureClassPeriodPolicy(bearerCredential(request.headers.authorization),
-    (request.params as {classId:string}).classId,request.body as Parameters<typeof service.configureClassPeriodPolicy>[2]));
-  app.get('/api/v1/grading-periods', {
-    schema: { operationId: 'listGradingPeriods', tags: ['SIS'], security: [{ bearerAuth: [] }],
-      querystring: reportCardOperationQuery, response: { 200: sisProjections.reportCardPeriods, ...commandErrors } },
-  }, async (request) => service.listReportCardPeriods(bearerCredential(request.headers.authorization),
-    request.query as { operationId: string; limit?: number; cursor?: string }));
-  app.post('/api/v1/grading-periods', {
-    schema: { operationId: 'createGradingPeriod', tags: ['SIS'], security: [{ bearerAuth: [] }],
-      body: { type: 'object', additionalProperties: false, required: ['operationId','termId','code','title','startsOn','endsOn','idempotencyKey'],
-        properties: { operationId: uuidSchema, termId: uuidSchema, code: { type: 'string', pattern: '^[a-zA-Z0-9_-]{1,40}$' },
-          title: { type: 'string', minLength: 1, maxLength: 200 }, startsOn: { type: 'string', format: 'date' }, endsOn: { type: 'string', format: 'date' },
-          postingOpensAt: { type: 'string', format: 'date-time', nullable: true }, postingClosesAt: { type: 'string', format: 'date-time', nullable: true }, idempotencyKey: idempotency } },
-      response: { 200: sisProjections.createReportCardPeriod, ...commandErrors } },
-  }, async (request) => service.createReportCardPeriod(bearerCredential(request.headers.authorization),
-    request.body as Parameters<typeof service.createReportCardPeriod>[1]));
-  app.get('/api/v1/classes/:classId/grade-checkpoints', {
-    schema: { operationId: 'listClassGradeCheckpoints', tags: ['SIS'], security: [{ bearerAuth: [] }],
-      params: reportCardClassParams, querystring: reportCardOperationQuery, response: { 200: sisProjections.reportCardCheckpoints, ...commandErrors } },
-  }, async (request) => service.listReportCardCheckpoints(bearerCredential(request.headers.authorization),
-    (request.params as { classId: string }).classId, request.query as { operationId: string; limit?: number; cursor?: string }));
-  app.post('/api/v1/classes/:classId/grade-checkpoints', {
-    schema: { operationId: 'createClassGradeCheckpoint', tags: ['SIS'], security: [{ bearerAuth: [] }],
-      params: reportCardClassParams,
-      body: { type: 'object', additionalProperties: false, required: ['operationId','periodId','code','title','kind','timezone','idempotencyKey'],
-        properties: { operationId: uuidSchema, periodId: uuidSchema, code: { type: 'string', pattern: '^[a-zA-Z0-9_-]{1,40}$' },
-          title: { type: 'string', minLength: 1, maxLength: 200 }, kind: { type: 'string', enum: ['interim','final'] },
-          timezone: { type: 'string', minLength: 1, maxLength: 100 }, idempotencyKey: idempotency } },
-      response: { 200: sisProjections.createReportCardCheckpoint, ...commandErrors } },
-  }, async (request) => service.createReportCardCheckpoint(bearerCredential(request.headers.authorization),
-    (request.params as { classId: string }).classId, request.body as Parameters<typeof service.createReportCardCheckpoint>[2]));
+  app.get(
+    '/api/v1/classes/:classId/period-grading-policies',
+    {
+      schema: {
+        operationId: 'listClassPeriodGradingPolicies',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        params: reportCardClassParams,
+        querystring: reportCardOperationQuery,
+        response: { 200: sisProjections.classPeriodPolicies, ...commandErrors },
+      },
+    },
+    async (request) =>
+      service.classPeriodPolicies(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as {
+          operationId: string;
+          limit?: number;
+          cursor?: string;
+        },
+      ),
+  );
+  app.post(
+    '/api/v1/classes/:classId/period-grading-policies',
+    {
+      schema: {
+        operationId: 'configureClassPeriodGradingPolicy',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        params: reportCardClassParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'name',
+            'bands',
+            'validFrom',
+            'validTo',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            name: { type: 'string', minLength: 1, maxLength: 200 },
+            validFrom: { type: 'string', format: 'date-time' },
+            validTo: { type: 'string', format: 'date-time' },
+            idempotencyKey: idempotency,
+            bands: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 30,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['label', 'minPercent'],
+                properties: {
+                  label: { type: 'string', minLength: 1, maxLength: 20 },
+                  minPercent: { type: 'number', minimum: 0, maximum: 100 },
+                },
+              },
+            },
+          },
+        },
+        response: {
+          200: sisProjections.configureClassPeriodPolicy,
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.configureClassPeriodPolicy(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.body as Parameters<
+          typeof service.configureClassPeriodPolicy
+        >[2],
+      ),
+  );
+  app.get(
+    '/api/v1/grading-periods',
+    {
+      schema: {
+        operationId: 'listGradingPeriods',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        querystring: reportCardOperationQuery,
+        response: { 200: sisProjections.reportCardPeriods, ...commandErrors },
+      },
+    },
+    async (request) =>
+      service.listReportCardPeriods(
+        bearerCredential(request.headers.authorization),
+        request.query as {
+          operationId: string;
+          limit?: number;
+          cursor?: string;
+        },
+      ),
+  );
+  app.post(
+    '/api/v1/grading-periods',
+    {
+      schema: {
+        operationId: 'createGradingPeriod',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'termId',
+            'code',
+            'title',
+            'startsOn',
+            'endsOn',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            termId: uuidSchema,
+            code: { type: 'string', pattern: '^[a-zA-Z0-9_-]{1,40}$' },
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            startsOn: { type: 'string', format: 'date' },
+            endsOn: { type: 'string', format: 'date' },
+            postingOpensAt: {
+              type: 'string',
+              format: 'date-time',
+              nullable: true,
+            },
+            postingClosesAt: {
+              type: 'string',
+              format: 'date-time',
+              nullable: true,
+            },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          200: sisProjections.createReportCardPeriod,
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.createReportCardPeriod(
+        bearerCredential(request.headers.authorization),
+        request.body as Parameters<typeof service.createReportCardPeriod>[1],
+      ),
+  );
+  app.get(
+    '/api/v1/classes/:classId/grade-checkpoints',
+    {
+      schema: {
+        operationId: 'listClassGradeCheckpoints',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        params: reportCardClassParams,
+        querystring: reportCardOperationQuery,
+        response: {
+          200: sisProjections.reportCardCheckpoints,
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.listReportCardCheckpoints(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as {
+          operationId: string;
+          limit?: number;
+          cursor?: string;
+        },
+      ),
+  );
+  app.post(
+    '/api/v1/classes/:classId/grade-checkpoints',
+    {
+      schema: {
+        operationId: 'createClassGradeCheckpoint',
+        tags: ['SIS'],
+        security: [{ bearerAuth: [] }],
+        params: reportCardClassParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: [
+            'operationId',
+            'periodId',
+            'code',
+            'title',
+            'kind',
+            'timezone',
+            'idempotencyKey',
+          ],
+          properties: {
+            operationId: uuidSchema,
+            periodId: uuidSchema,
+            code: { type: 'string', pattern: '^[a-zA-Z0-9_-]{1,40}$' },
+            title: { type: 'string', minLength: 1, maxLength: 200 },
+            kind: { type: 'string', enum: ['interim', 'final'] },
+            timezone: { type: 'string', minLength: 1, maxLength: 100 },
+            idempotencyKey: idempotency,
+          },
+        },
+        response: {
+          200: sisProjections.createReportCardCheckpoint,
+          ...commandErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.createReportCardCheckpoint(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.body as Parameters<
+          typeof service.createReportCardCheckpoint
+        >[2],
+      ),
+  );
 
   const reportCardPeriodParams = {
     type: 'object',
@@ -514,16 +697,27 @@ export function registerSisRoutes(
         querystring: {
           ...pageQuerySchema,
           required: ['operationId'],
-          properties: { ...pageQuerySchema.properties, operationId: uuidSchema },
+          properties: {
+            ...pageQuerySchema.properties,
+            operationId: uuidSchema,
+          },
         },
-        response: { 200: sisProjections.reportCardPeriodPreview, ...commandErrors },
+        response: {
+          200: sisProjections.reportCardPeriodPreview,
+          ...commandErrors,
+        },
       },
     },
-    async (request) => service.reportCardPeriodPreview(
-      bearerCredential(request.headers.authorization),
-      request.params as { classId: string; checkpointId: string },
-      request.query as { operationId: string; limit?: number; cursor?: string },
-    ),
+    async (request) =>
+      service.reportCardPeriodPreview(
+        bearerCredential(request.headers.authorization),
+        request.params as { classId: string; checkpointId: string },
+        request.query as {
+          operationId: string;
+          limit?: number;
+          cursor?: string;
+        },
+      ),
   );
 
   app.post(
@@ -542,26 +736,40 @@ export function registerSisRoutes(
             operationId: uuidSchema,
             idempotencyKey: idempotency,
             rows: {
-              type: 'array', minItems: 1, maxItems: 100,
+              type: 'array',
+              minItems: 1,
+              maxItems: 100,
               items: {
-                type: 'object', additionalProperties: false,
-                required: ['enrollmentId', 'studentRecordId', 'outcomeId', 'priorGradeId'],
+                type: 'object',
+                additionalProperties: false,
+                required: [
+                  'enrollmentId',
+                  'studentRecordId',
+                  'outcomeId',
+                  'priorGradeId',
+                ],
                 properties: {
-                  enrollmentId: uuidSchema, studentRecordId: uuidSchema, outcomeId: uuidSchema,
+                  enrollmentId: uuidSchema,
+                  studentRecordId: uuidSchema,
+                  outcomeId: uuidSchema,
                   priorGradeId: { ...uuidSchema, nullable: true },
                 },
               },
             },
           },
         },
-        response: { 200: sisProjections.reportCardPeriodPublication, ...commandErrors },
+        response: {
+          200: sisProjections.reportCardPeriodPublication,
+          ...commandErrors,
+        },
       },
     },
-    async (request) => service.publishReportCardPeriod(
-      bearerCredential(request.headers.authorization),
-      request.params as { classId: string; checkpointId: string },
-      request.body as Parameters<typeof service.publishReportCardPeriod>[2],
-    ),
+    async (request) =>
+      service.publishReportCardPeriod(
+        bearerCredential(request.headers.authorization),
+        request.params as { classId: string; checkpointId: string },
+        request.body as Parameters<typeof service.publishReportCardPeriod>[2],
+      ),
   );
 
   app.get(

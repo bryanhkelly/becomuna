@@ -892,18 +892,31 @@ export function createInstructionService(database: Database) {
       );
     },
     attendanceVerificationContext(credential: string, occurrenceId: string) {
-      return withPrincipal(database, credential, true, async (sql, principal) => {
-        requireCommandAttribution(principal);
-        await requireInstructionResourceWorkspace(sql, principal, 'occurrence', occurrenceId);
-        const row = (await repository.attendanceVerificationContext(sql, occurrenceId)).rows[0];
-        if (!row) throw new ApiError(404, 'not_found', 'The resource was not found.');
-        return {
-          requiresVerification: row.requires_verification,
-          runId: row.run_id,
-          closesAt: row.closes_at?.toISOString() ?? null,
-          verificationOpen: row.verification_open,
-        };
-      });
+      return withPrincipal(
+        database,
+        credential,
+        true,
+        async (sql, principal) => {
+          requireCommandAttribution(principal);
+          await requireInstructionResourceWorkspace(
+            sql,
+            principal,
+            'occurrence',
+            occurrenceId,
+          );
+          const row = (
+            await repository.attendanceVerificationContext(sql, occurrenceId)
+          ).rows[0];
+          if (!row)
+            throw new ApiError(404, 'not_found', 'The resource was not found.');
+          return {
+            requiresVerification: row.requires_verification,
+            runId: row.run_id,
+            closesAt: row.closes_at?.toISOString() ?? null,
+            verificationOpen: row.verification_open,
+          };
+        },
+      );
     },
     siteSessionAttendanceRoster(
       credential: string,

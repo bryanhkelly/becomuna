@@ -2,18 +2,18 @@
 
 All names and counts below are synthetic acceptance fixtures, not partner commitments or actual member data. Use stable scenario-prefixed keys and existing entity types; SI-00 must map these to actual canonical entities and record IDs. Use deterministic dates anchored to a declared fixture epoch and site timezones, with no production writes.
 
-| Fixture key | Proposed entity / scope |
-|---|---|
-| demo-cogic | National organization and governed network |
-| demo-jur-a/b/c | Three jurisdiction scopes, four churches each (12 total) |
-| demo-church-a1 | Active site with facilitator and room |
-| demo-church-a2 | Affiliated church without activated site |
-| demo-church-b1 | Separate jurisdiction; negative access control |
-| demo-shu | Independent South Hayward community university and community site |
-| demo-bcs | Certificate program owned by synthetic COGIC education operation; optional licensed partner |
-| demo-thrivent | Independent corporate education partner with explicitly limited grants |
-| demo-fuller | Optional synthetic curriculum/faculty/credential partner, not assumed contracted |
-| demo-unrelated | Unaffiliated organization for denial tests |
+| Fixture key    | Proposed entity / scope                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------- |
+| demo-cogic     | National organization and governed network                                                  |
+| demo-jur-a/b/c | Three jurisdiction scopes, four churches each (12 total)                                    |
+| demo-church-a1 | Active site with facilitator and room                                                       |
+| demo-church-a2 | Affiliated church without activated site                                                    |
+| demo-church-b1 | Separate jurisdiction; negative access control                                              |
+| demo-shu       | Independent South Hayward community university and community site                           |
+| demo-bcs       | Certificate program owned by synthetic COGIC education operation; optional licensed partner |
+| demo-thrivent  | Independent corporate education partner with explicitly limited grants                      |
+| demo-fuller    | Optional synthetic curriculum/faculty/credential partner, not assumed contracted            |
+| demo-unrelated | Unaffiliated organization for denial tests                                                  |
 
 Programs: Issachar one-hour free leadership learning; AI academy four sessions (two delivery cadence variants); SHU single event plus multi-session adult programs; BCS synthetic six-course/two-pathway paid cohort, 25 participants and USD 500 illustrative tuition; Thrivent four-part free or sponsor-funded financial education. SI-00 may scale fixtures for fast regression while preserving denominators and test variation; document changes.
 

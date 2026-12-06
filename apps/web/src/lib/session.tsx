@@ -88,7 +88,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           '/api/v1/organizations/{organizationId}/operations',
           {
             headers: { 'x-becomuna-organization': organizationId },
-            params: { path: { organizationId }, query: { limit: 100 } },
+            params: { path: { organizationId }, query: { limit: 99 } },
           },
         );
         return unwrap(response).items.map((item) => ({

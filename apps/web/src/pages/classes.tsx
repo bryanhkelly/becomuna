@@ -25,7 +25,7 @@ export function ClassesPage() {
         ? [deploymentFilter]
         : unwrap(
             await api.GET('/api/v1/deployments', {
-              params: { query: { limit: 100 } },
+              params: { query: { limit: 99 } },
               headers: apiHeaders(context),
             }),
           ).items.map((item) => item.id);

@@ -38,38 +38,108 @@ export function registerLearningRoutes(
     properties: { classId: uuidSchema },
   } as const;
   const teacherCheckpointParams = {
-    type: 'object', additionalProperties: false, required: ['classId','checkpointId'],
+    type: 'object',
+    additionalProperties: false,
+    required: ['classId', 'checkpointId'],
     properties: { classId: uuidSchema, checkpointId: uuidSchema },
   } as const;
-  app.get('/api/v1/classes/:classId/teacher-grade-checkpoints', {
-    schema: { operationId: 'listTeacherGradeCheckpoints', tags: ['Learning'], security: [{ bearerAuth: [] }],
-      params: awardClassParams, querystring: pageQuerySchema,
-      response: { 200: learningProjections.teacherPeriodCheckpoints, ...awardErrors } },
-  }, async (request) => service.teacherPeriodCheckpoints(bearerCredential(request.headers.authorization),
-    (request.params as { classId: string }).classId, request.query as {limit?: number; cursor?: string}));
-  app.get('/api/v1/classes/:classId/teacher-grade-checkpoints/:checkpointId/preview', {
-    schema: { operationId: 'previewTeacherPeriodGrades', tags: ['Learning'], security: [{ bearerAuth: [] }],
-      params: teacherCheckpointParams, querystring: pageQuerySchema,
-      response: { 200: learningProjections.teacherPeriodPreview, ...awardErrors } },
-  }, async (request) => {
-    const path = request.params as { classId: string; checkpointId: string };
-    return service.teacherPeriodPreview(bearerCredential(request.headers.authorization), path.classId, path.checkpointId,
-      request.query as {limit?: number; cursor?: string});
-  });
-  app.post('/api/v1/classes/:classId/teacher-grade-checkpoints/:checkpointId/finalization', {
-    schema: { operationId: 'finalizeTeacherPeriodGrades', tags: ['Learning'], security: [{ bearerAuth: [] }],
-      params: teacherCheckpointParams, body: {
-        type: 'object', additionalProperties: false, required: ['rows','idempotencyKey'],
-        properties: { idempotencyKey: idempotency, rows: { type: 'array', minItems: 1, maxItems: 100,
-          items: { type: 'object', additionalProperties: false, required: ['enrollmentId','previewToken'],
-            properties: { enrollmentId: uuidSchema, previewToken: {type:'string',pattern:'^[a-f0-9]{32}$'},
-              reason: {type:'string',nullable:true,maxLength:1000} } } } },
-      }, response: { 200: learningProjections.teacherPeriodFinalization, ...awardErrors, 503: errorSchema } },
-  }, async (request) => {
-    const path = request.params as { classId: string; checkpointId: string };
-    return service.finalizeTeacherPeriodGrades(bearerCredential(request.headers.authorization), path.classId, path.checkpointId,
-      request.body as Parameters<typeof service.finalizeTeacherPeriodGrades>[3]);
-  });
+  app.get(
+    '/api/v1/classes/:classId/teacher-grade-checkpoints',
+    {
+      schema: {
+        operationId: 'listTeacherGradeCheckpoints',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: awardClassParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: learningProjections.teacherPeriodCheckpoints,
+          ...awardErrors,
+        },
+      },
+    },
+    async (request) =>
+      service.teacherPeriodCheckpoints(
+        bearerCredential(request.headers.authorization),
+        (request.params as { classId: string }).classId,
+        request.query as { limit?: number; cursor?: string },
+      ),
+  );
+  app.get(
+    '/api/v1/classes/:classId/teacher-grade-checkpoints/:checkpointId/preview',
+    {
+      schema: {
+        operationId: 'previewTeacherPeriodGrades',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: teacherCheckpointParams,
+        querystring: pageQuerySchema,
+        response: {
+          200: learningProjections.teacherPeriodPreview,
+          ...awardErrors,
+        },
+      },
+    },
+    async (request) => {
+      const path = request.params as { classId: string; checkpointId: string };
+      return service.teacherPeriodPreview(
+        bearerCredential(request.headers.authorization),
+        path.classId,
+        path.checkpointId,
+        request.query as { limit?: number; cursor?: string },
+      );
+    },
+  );
+  app.post(
+    '/api/v1/classes/:classId/teacher-grade-checkpoints/:checkpointId/finalization',
+    {
+      schema: {
+        operationId: 'finalizeTeacherPeriodGrades',
+        tags: ['Learning'],
+        security: [{ bearerAuth: [] }],
+        params: teacherCheckpointParams,
+        body: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['rows', 'idempotencyKey'],
+          properties: {
+            idempotencyKey: idempotency,
+            rows: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 100,
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['enrollmentId', 'previewToken'],
+                properties: {
+                  enrollmentId: uuidSchema,
+                  previewToken: { type: 'string', pattern: '^[a-f0-9]{32}$' },
+                  reason: { type: 'string', nullable: true, maxLength: 1000 },
+                },
+              },
+            },
+          },
+        },
+        response: {
+          200: learningProjections.teacherPeriodFinalization,
+          ...awardErrors,
+          503: errorSchema,
+        },
+      },
+    },
+    async (request) => {
+      const path = request.params as { classId: string; checkpointId: string };
+      return service.finalizeTeacherPeriodGrades(
+        bearerCredential(request.headers.authorization),
+        path.classId,
+        path.checkpointId,
+        request.body as Parameters<
+          typeof service.finalizeTeacherPeriodGrades
+        >[3],
+      );
+    },
+  );
 
   const awardStates = {
     type: 'string',
@@ -180,7 +250,8 @@ export function registerLearningRoutes(
         bearerCredential(request.headers.authorization),
         classId,
         request.query as {
-          permission: 'issue_learning_credential' | 'revoke_learning_credential';
+          permission:
+            'issue_learning_credential' | 'revoke_learning_credential';
           limit?: number;
           cursor?: string;
         },
@@ -393,7 +464,10 @@ export function registerLearningRoutes(
             },
           },
         },
-        response: { 200: learningProjections.deploymentAwardVersions, ...awardErrors },
+        response: {
+          200: learningProjections.deploymentAwardVersions,
+          ...awardErrors,
+        },
       },
     },
     async (request) => {
@@ -427,19 +501,28 @@ export function registerLearningRoutes(
           required: ['permission'],
           properties: {
             ...pageQuerySchema.properties,
-            permission: { type: 'string', enum: [
-              'author_learning_credential', 'approve_learning_credential',
-              'issue_learning_credential', 'revoke_learning_credential',
-            ] },
+            permission: {
+              type: 'string',
+              enum: [
+                'author_learning_credential',
+                'approve_learning_credential',
+                'issue_learning_credential',
+                'revoke_learning_credential',
+              ],
+            },
           },
         },
-        response: { 200: learningProjections.deploymentAwardClasses, ...awardErrors },
+        response: {
+          200: learningProjections.deploymentAwardClasses,
+          ...awardErrors,
+        },
       },
     },
     async (request) => {
       const { deploymentId } = request.params as { deploymentId: string };
       return service.deploymentAwardClasses(
-        bearerCredential(request.headers.authorization), deploymentId,
+        bearerCredential(request.headers.authorization),
+        deploymentId,
         request.query as Parameters<typeof service.deploymentAwardClasses>[2],
       );
     },
@@ -458,13 +541,17 @@ export function registerLearningRoutes(
           required: ['versionId'],
           properties: { ...pageQuerySchema.properties, versionId: uuidSchema },
         },
-        response: { 200: learningProjections.deploymentAwardEligibleEnrollments, ...awardErrors },
+        response: {
+          200: learningProjections.deploymentAwardEligibleEnrollments,
+          ...awardErrors,
+        },
       },
     },
     async (request) => {
       const { deploymentId } = request.params as { deploymentId: string };
       return service.deploymentAwardEligibleEnrollments(
-        bearerCredential(request.headers.authorization), deploymentId,
+        bearerCredential(request.headers.authorization),
+        deploymentId,
         request.query as { versionId: string; limit?: number; cursor?: string },
       );
     },
@@ -498,7 +585,8 @@ export function registerLearningRoutes(
         bearerCredential(request.headers.authorization),
         deploymentId,
         request.query as {
-          permission: 'issue_learning_credential' | 'revoke_learning_credential';
+          permission:
+            'issue_learning_credential' | 'revoke_learning_credential';
           limit?: number;
           cursor?: string;
         },
@@ -517,11 +605,28 @@ export function registerLearningRoutes(
         body: {
           type: 'object',
           additionalProperties: false,
-          required: ['revision', 'title', 'kind', 'requiredClassIds', 'idempotencyKey'],
+          required: [
+            'revision',
+            'title',
+            'kind',
+            'requiredClassIds',
+            'idempotencyKey',
+          ],
           properties: {
             definitionId: uuidSchema,
-            requiredClassIds: { type: 'array', items: uuidSchema, minItems: 1, maxItems: 200, uniqueItems: true },
-            minimumVerifiedMinutes: { type: 'number', exclusiveMinimum: 0, maximum: 1000000, nullable: true },
+            requiredClassIds: {
+              type: 'array',
+              items: uuidSchema,
+              minItems: 1,
+              maxItems: 200,
+              uniqueItems: true,
+            },
+            minimumVerifiedMinutes: {
+              type: 'number',
+              exclusiveMinimum: 0,
+              maximum: 1000000,
+              nullable: true,
+            },
             revision: { type: 'integer', minimum: 1, maximum: 2147483647 },
             title: { type: 'string', minLength: 1, maxLength: 200 },
             kind: {
@@ -849,7 +954,10 @@ export function registerLearningRoutes(
           properties: { organizationId: uuidSchema, operationId: uuidSchema },
         },
         querystring: pageQuerySchema,
-        response: { 200: learningProjections.learnerCredentialGrants, ...awardErrors },
+        response: {
+          200: learningProjections.learnerCredentialGrants,
+          ...awardErrors,
+        },
       },
     },
     async (request) =>

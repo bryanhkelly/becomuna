@@ -296,7 +296,9 @@ export function InstitutionalPeoplePage() {
                   label: 'Role',
                   type: 'select',
                   options: roleOptions.filter(
-                    (option) => option.value !== 'organization_administrator' && !option.value.startsWith('credential_'),
+                    (option) =>
+                      option.value !== 'organization_administrator' &&
+                      !option.value.startsWith('credential_'),
                   ),
                   required: true,
                 },

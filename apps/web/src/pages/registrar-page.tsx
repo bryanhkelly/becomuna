@@ -252,8 +252,13 @@ export function RegistrarPage() {
           />
         </WorkspacePanel>
       </div>
-      <ReportCardAdministration key={scopeKey} operationId={operationId}
-        classes={[...new Set((placements.data?.items ?? []).map((row) => row.classId))].map((id) => ({ id, title: id }))} />
+      <ReportCardAdministration
+        key={scopeKey}
+        operationId={operationId}
+        classes={[
+          ...new Set((placements.data?.items ?? []).map((row) => row.classId)),
+        ].map((id) => ({ id, title: id }))}
+      />
       <WorkspacePanel
         title="Issued transcripts"
         description="Read-only snapshots returned by the API. Locally rendered content is not an issued credential or downloadable legal record."

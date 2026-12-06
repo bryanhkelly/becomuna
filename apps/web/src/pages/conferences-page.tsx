@@ -129,7 +129,7 @@ export function ConferencesPage() {
       const response = await client.GET('/api/v1/conference-series', {
         headers,
         signal,
-        params: { query: { operationId, limit: 100 } },
+        params: { query: { operationId, limit: 99 } },
       });
       return unwrap(response);
     },
@@ -140,7 +140,7 @@ export function ConferencesPage() {
       const response = await client.GET('/api/v1/conference-bookings', {
         headers,
         signal,
-        params: { query: { limit: 100 } },
+        params: { query: { limit: 99 } },
       });
       return unwrap(response);
     },
@@ -231,7 +231,7 @@ export function ConferencesPage() {
                 params: {
                   query: {
                     learnerId: formText(values['learnerId']).trim(),
-                    limit: 100,
+                    limit: 99,
                   },
                 },
               }),

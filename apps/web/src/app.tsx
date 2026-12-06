@@ -242,9 +242,11 @@ const ReportCardsPage = lazy(() =>
   })),
 );
 const DeploymentCredentialAdministrationPage = lazy(() =>
-  import('./pages/deployment-credential-administration-page.js').then((module) => ({
-    default: module.DeploymentCredentialAdministrationPage,
-  })),
+  import('./pages/deployment-credential-administration-page.js').then(
+    (module) => ({
+      default: module.DeploymentCredentialAdministrationPage,
+    }),
+  ),
 );
 const ClassCredentialAdministrationPage = lazy(() =>
   import('./pages/class-credential-administration-page.js').then((module) => ({

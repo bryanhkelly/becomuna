@@ -320,30 +320,34 @@ export async function withPrincipal<T>(
 ): Promise<T> {
   const digest = digestCredential(credential);
   const selected = activeSelection(organizationId);
-  return database.run({ readOnly, ...(isolation ? { isolation } : {}) }, async (sql) => {
-    const session = await resolvePrincipal(sql, digest);
-    await sql.query(`SELECT set_config('becomuna.actor_person_id', $1, true)`, [
-      session.actorPersonId,
-    ]);
-    const workspaces = await sql.query<WorkspaceRow>(
-      `SELECT organization_id, organization_name, operation_id, operation_name,
+  return database.run(
+    { readOnly, ...(isolation ? { isolation } : {}) },
+    async (sql) => {
+      const session = await resolvePrincipal(sql, digest);
+      await sql.query(
+        `SELECT set_config('becomuna.actor_person_id', $1, true)`,
+        [session.actorPersonId],
+      );
+      const workspaces = await sql.query<WorkspaceRow>(
+        `SELECT organization_id, organization_name, operation_id, operation_name,
               site_id, site_name, role_code, permission_code
        FROM becomuna_auth.actor_workspaces()`,
-    );
-    const projected = projectWorkspace(workspaces.rows, selected);
-    await sql.query(
-      `SELECT
+      );
+      const projected = projectWorkspace(workspaces.rows, selected);
+      await sql.query(
+        `SELECT
          set_config('becomuna.workspace_organization_id', $1, true),
          set_config('becomuna.workspace_operation_ids', $2, true),
          set_config('becomuna.workspace_organization_wide', $3, true)`,
-      [
-        projected.workspace.organizationId ?? '',
-        projected.workspace.operationIds.join(','),
-        String(projected.workspace.organizationWide),
-      ],
-    );
-    return work(sql, { ...session, ...projected });
-  });
+        [
+          projected.workspace.organizationId ?? '',
+          projected.workspace.operationIds.join(','),
+          String(projected.workspace.organizationWide),
+        ],
+      );
+      return work(sql, { ...session, ...projected });
+    },
+  );
 }
 
 export function requireWorkspaceSelection(principal: Principal): void {

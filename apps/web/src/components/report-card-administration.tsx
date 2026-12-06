@@ -1,6 +1,13 @@
 import {
-  Button, DirectoryTable, EmptyState, Field, Select, StatusBadge,
-  WorkspaceNotice, WorkspacePanel, type DirectoryColumn,
+  Button,
+  DirectoryTable,
+  EmptyState,
+  Field,
+  Select,
+  StatusBadge,
+  WorkspaceNotice,
+  WorkspacePanel,
+  type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
@@ -10,19 +17,45 @@ import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
-type Period = paths['/api/v1/grading-periods']['get']['responses'][200]['content']['application/json']['items'][number];
-type Checkpoint = paths['/api/v1/classes/{classId}/grade-checkpoints']['get']['responses'][200]['content']['application/json']['items'][number];
-type Preview = paths['/api/v1/classes/{classId}/report-cards/{checkpointId}/preview']['get']['responses'][200]['content']['application/json']['items'][number];
+type Period =
+  paths['/api/v1/grading-periods']['get']['responses'][200]['content']['application/json']['items'][number];
+type Checkpoint =
+  paths['/api/v1/classes/{classId}/grade-checkpoints']['get']['responses'][200]['content']['application/json']['items'][number];
+type Preview =
+  paths['/api/v1/classes/{classId}/report-cards/{checkpointId}/preview']['get']['responses'][200]['content']['application/json']['items'][number];
 const columns: DirectoryColumn<Preview>[] = [
   { id: 'learner', title: 'Learner', render: (row) => row.learnerName },
-  { id: 'grade', title: 'Finalized grade', render: (row) => {
-    const grade = row.result?.grade ?? row.result?.letterGrade ?? row.result?.percentage;
-    return typeof grade === 'string' || typeof grade === 'number' ? String(grade) : 'Not finalized';
-  } },
-  { id: 'state', title: 'Publication status', render: (row) => <StatusBadge>{row.state.replaceAll('_', ' ')}</StatusBadge> },
+  {
+    id: 'grade',
+    title: 'Finalized grade',
+    render: (row) => {
+      const grade =
+        row.result?.['grade'] ??
+        row.result?.['letterGrade'] ??
+        row.result?.['percentage'];
+      return typeof grade === 'string' || typeof grade === 'number'
+        ? String(grade)
+        : 'Not finalized';
+    },
+  },
+  {
+    id: 'state',
+    title: 'Publication status',
+    render: (row) => (
+      <StatusBadge>{row.state.replaceAll('_', ' ')}</StatusBadge>
+    ),
+  },
 ];
 
-function PublicationPreview({ operationId, classId, checkpoint }: { operationId: string; classId: string; checkpoint: Checkpoint }) {
+function PublicationPreview({
+  operationId,
+  classId,
+  checkpoint,
+}: {
+  operationId: string;
+  classId: string;
+  checkpoint: Checkpoint;
+}) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -32,213 +65,646 @@ function PublicationPreview({ operationId, classId, checkpoint }: { operationId:
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
-  const preview = useSdkQuery(`${scopeKey}:report-card-preview:${classId}:${checkpoint.id}`,
-    (signal) => iterateCollection<Preview>(async (cursor) =>
-      unwrap(await client.GET('/api/v1/classes/{classId}/report-cards/{checkpointId}/preview', {
-        headers, signal, params: { path, query: { operationId, limit: 50, ...(cursor ? { cursor } : {}) } },
-      })), { maxPages: 20, signal }));
+  const preview = useSdkQuery(
+    `${scopeKey}:report-card-preview:${classId}:${checkpoint.id}`,
+    (signal) =>
+      iterateCollection<Preview>(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/classes/{classId}/report-cards/{checkpointId}/preview',
+              {
+                headers,
+                signal,
+                params: {
+                  path,
+                  query: {
+                    operationId,
+                    limit: 50,
+                    ...(cursor ? { cursor } : {}),
+                  },
+                },
+              },
+            ),
+          ),
+        { maxPages: 20, signal },
+      ),
+  );
   const items = preview.data?.items ?? [];
-  const ready = items.filter((row) => row.state === 'ready' || row.state === 'correction_ready');
+  const ready = items.filter(
+    (row) => row.state === 'ready' || row.state === 'correction_ready',
+  );
   const selectedRows = ready.filter((row) => selected.includes(row.id));
-  const changeSelection = (ids: string[]) => { setSelected(ids); setKey(crypto.randomUUID()); setMessage(undefined); setError(undefined); };
+  const changeSelection = (ids: string[]) => {
+    setSelected(ids);
+    setKey(crypto.randomUUID());
+    setMessage(undefined);
+    setError(undefined);
+  };
   const visibleColumns: DirectoryColumn<Preview>[] = [
     ...columns,
-    { id: 'select', title: 'Select', render: (row) =>
-      row.state === 'ready' || row.state === 'correction_ready' ? (
-        <Button size="sm" type="button" variant={selected.includes(row.id) ? 'secondary' : 'outline'} disabled={pending}
-          onClick={() => changeSelection(selected.includes(row.id) ? selected.filter((id) => id !== row.id) : [...selected, row.id])}>
-          {selected.includes(row.id) ? 'Remove' : 'Select'}
-        </Button>
-      ) : 'Unavailable' },
+    {
+      id: 'select',
+      title: 'Select',
+      render: (row) =>
+        row.state === 'ready' || row.state === 'correction_ready' ? (
+          <Button
+            size="sm"
+            type="button"
+            variant={selected.includes(row.id) ? 'secondary' : 'outline'}
+            disabled={pending}
+            onClick={() =>
+              changeSelection(
+                selected.includes(row.id)
+                  ? selected.filter((id) => id !== row.id)
+                  : [...selected, row.id],
+              )
+            }
+          >
+            {selected.includes(row.id) ? 'Remove' : 'Select'}
+          </Button>
+        ) : (
+          'Unavailable'
+        ),
+    },
   ];
   async function publish() {
     if (pending || !selectedRows.length || selectedRows.length > 100) return;
-    setPending(true); setError(undefined); setMessage(undefined);
+    setPending(true);
+    setError(undefined);
+    setMessage(undefined);
     try {
       const rows = selectedRows.map((row) => {
-        if (!row.studentRecordId || !row.outcomeId) throw new Error('Refresh the preview before publishing.');
-        return { enrollmentId: row.id, studentRecordId: row.studentRecordId, outcomeId: row.outcomeId, priorGradeId: row.priorGradeId };
+        if (!row.studentRecordId || !row.outcomeId)
+          throw new Error('Refresh the preview before publishing.');
+        return {
+          enrollmentId: row.id,
+          studentRecordId: row.studentRecordId,
+          outcomeId: row.outcomeId,
+          priorGradeId: row.priorGradeId,
+        };
       });
-      const result = unwrap(await client.POST('/api/v1/classes/{classId}/report-cards/{checkpointId}/publication', {
-        headers, params: { path }, body: { operationId, rows, idempotencyKey: key },
-      }));
-      setMessage(`${result.published.length} official grade records published.`);
-      setSelected([]); setKey(crypto.randomUUID()); await preview.refetch();
+      const result = unwrap(
+        await client.POST(
+          '/api/v1/classes/{classId}/report-cards/{checkpointId}/publication',
+          {
+            headers,
+            params: { path },
+            body: { operationId, rows, idempotencyKey: key },
+          },
+        ),
+      );
+      setMessage(
+        `${result.published.length} official grade records published.`,
+      );
+      setSelected([]);
+      setKey(crypto.randomUUID());
+      await preview.refetch();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Publication failed. No partial publication is accepted.');
-    } finally { setPending(false); }
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : 'Publication failed. No partial publication is accepted.',
+      );
+    } finally {
+      setPending(false);
+    }
   }
   return (
-    <WorkspacePanel title={checkpoint.title} description="Review current finalized learning outcomes and blockers before creating official academic records. Corrections retain the prior grade.">
-      {preview.data && !preview.data.complete ? <WorkspaceNotice tone="attention">Additional rows may exist. Only explicitly selected rows will be published.</WorkspaceNotice> : null}
+    <WorkspacePanel
+      title={checkpoint.title}
+      description="Review current finalized learning outcomes and blockers before creating official academic records. Corrections retain the prior grade."
+    >
+      {preview.data && !preview.data.complete ? (
+        <WorkspaceNotice tone="attention">
+          Additional rows may exist. Only explicitly selected rows will be
+          published.
+        </WorkspaceNotice>
+      ) : null}
       {error ? <WorkspaceNotice tone="danger">{error}</WorkspaceNotice> : null}
-      {message ? <WorkspaceNotice tone="success">{message}</WorkspaceNotice> : null}
-      <DirectoryTable label="Report card preview" caption="Learner readiness and publication history" rows={items}
-        columns={visibleColumns} rowKey={(row) => row.id} loading={preview.loading ? 'Checking period grades.' : false}
-        {...(preview.error instanceof Error ? { error: preview.error.message } : {})}
-        onRetry={() => void preview.refetch()} empty={<EmptyState title="No academic placements for this checkpoint" />} />
+      {message ? (
+        <WorkspaceNotice tone="success">{message}</WorkspaceNotice>
+      ) : null}
+      <DirectoryTable
+        label="Report card preview"
+        caption="Learner readiness and publication history"
+        rows={items}
+        columns={visibleColumns}
+        rowKey={(row) => row.id}
+        loading={preview.loading ? 'Checking period grades.' : false}
+        {...(preview.error instanceof Error
+          ? { error: preview.error.message }
+          : {})}
+        onRetry={() => void preview.refetch()}
+        empty={
+          <EmptyState title="No academic placements for this checkpoint" />
+        }
+      />
       <div className="action-row">
-        <Button type="button" variant="outline" disabled={pending || ready.length === 0}
-          onClick={() => changeSelection(ready.slice(0, 100).map((row) => row.id))}>Select up to 100 ready rows</Button>
-        <Button type="button" variant="outline" disabled={pending || selected.length === 0} onClick={() => changeSelection([])}>Clear selection</Button>
-        <Button type="button" disabled={pending || preview.loading || selectedRows.length === 0 || selectedRows.length > 100}
-          loading={pending} onClick={() => void publish()}>Publish selected ({selectedRows.length})</Button>
-        <Button type="button" variant="outline" disabled={pending} onClick={() => { changeSelection([]); void preview.refetch(); }}>Refresh preview</Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending || ready.length === 0}
+          onClick={() =>
+            changeSelection(ready.slice(0, 100).map((row) => row.id))
+          }
+        >
+          Select up to 100 ready rows
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending || selected.length === 0}
+          onClick={() => changeSelection([])}
+        >
+          Clear selection
+        </Button>
+        <Button
+          type="button"
+          disabled={
+            pending ||
+            preview.loading ||
+            selectedRows.length === 0 ||
+            selectedRows.length > 100
+          }
+          loading={pending}
+          onClick={() => void publish()}
+        >
+          Publish selected ({selectedRows.length})
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          onClick={() => {
+            changeSelection([]);
+            void preview.refetch();
+          }}
+        >
+          Refresh preview
+        </Button>
       </div>
-      <p>Only reviewed and finalized Class outcomes can be published. Missing records or unfinished grades are never converted into provisional academic grades.</p>
+      <p>
+        Only reviewed and finalized Class outcomes can be published. Missing
+        records or unfinished grades are never converted into provisional
+        academic grades.
+      </p>
     </WorkspacePanel>
   );
 }
 
-type Policy = paths['/api/v1/classes/{classId}/period-grading-policies']['get']['responses'][200]['content']['application/json']['items'][number];
+type Policy =
+  paths['/api/v1/classes/{classId}/period-grading-policies']['get']['responses'][200]['content']['application/json']['items'][number];
 
-function ClassGradingPolicies({ operationId, classId }: { operationId: string; classId: string }) {
+function ClassGradingPolicies({
+  operationId,
+  classId,
+}: {
+  operationId: string;
+  classId: string;
+}) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
-  const policies = useSdkQuery(`${scopeKey}:period-grading-policies:${classId}`, (signal) =>
-    iterateCollection<Policy>(async (cursor) =>
-      unwrap(await client.GET('/api/v1/classes/{classId}/period-grading-policies', {
-        headers, signal, params: { path: { classId }, query: { operationId, limit: 50, ...(cursor ? { cursor } : {}) } },
-      })), { maxPages: 20, signal }));
+  const policies = useSdkQuery(
+    `${scopeKey}:period-grading-policies:${classId}`,
+    (signal) =>
+      iterateCollection<Policy>(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/classes/{classId}/period-grading-policies',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { classId },
+                  query: {
+                    operationId,
+                    limit: 50,
+                    ...(cursor ? { cursor } : {}),
+                  },
+                },
+              },
+            ),
+          ),
+        { maxPages: 20, signal },
+      ),
+  );
   return (
-    <WorkspacePanel title="Class grading policies" description="Choose the institution's grade thresholds and the interval they govern. Published policies and completed grade decisions retain their history.">
-      <DirectoryTable label="Grading policies" caption="Versioned Class policy bindings"
-        rows={policies.data?.items ?? []} rowKey={(row) => row.id}
+    <WorkspacePanel
+      title="Class grading policies"
+      description="Choose the institution's grade thresholds and the interval they govern. Published policies and completed grade decisions retain their history."
+    >
+      <DirectoryTable
+        label="Grading policies"
+        caption="Versioned Class policy bindings"
+        rows={policies.data?.items ?? []}
+        rowKey={(row) => row.id}
         columns={[
           { id: 'name', title: 'Policy', render: (row) => row.name },
-          { id: 'method', title: 'Method', render: (row) => row.method ?? 'Unspecified' },
-          { id: 'bands', title: 'Grade thresholds', render: (row) => row.bands.map((band) => `${band.label}: ${band.minPercent}%`).join(' · ') || 'Not configured' },
-          { id: 'start', title: 'Effective from', render: (row) => row.validFrom ? new Date(row.validFrom).toLocaleString() : 'Unspecified' },
-          { id: 'end', title: 'Effective until', render: (row) => row.validTo ? new Date(row.validTo).toLocaleString() : 'Open-ended' },
+          {
+            id: 'method',
+            title: 'Method',
+            render: (row) => row.method ?? 'Unspecified',
+          },
+          {
+            id: 'bands',
+            title: 'Grade thresholds',
+            render: (row) =>
+              row.bands
+                .map((band) => `${band.label}: ${band.minPercent}%`)
+                .join(' · ') || 'Not configured',
+          },
+          {
+            id: 'start',
+            title: 'Effective from',
+            render: (row) =>
+              row.validFrom
+                ? new Date(row.validFrom).toLocaleString()
+                : 'Unspecified',
+          },
+          {
+            id: 'end',
+            title: 'Effective until',
+            render: (row) =>
+              row.validTo
+                ? new Date(row.validTo).toLocaleString()
+                : 'Open-ended',
+          },
         ]}
         loading={policies.loading ? 'Loading grading policies.' : false}
-        {...(policies.error instanceof Error ? {error: policies.error.message} : {})}
-        onRetry={() => void policies.refetch()} empty={<EmptyState title="No configured Class grading policy" />} />
-      {policies.data && !policies.data.complete ? <WorkspaceNotice tone="attention">Additional historical policies may exist.</WorkspaceNotice> : null}
-      <WorkspaceNotice tone="info">Total points uses scored, released work. Excused work is excluded; missing or unresolved work blocks finalization. The policy interval must cover each entire grading checkpoint.</WorkspaceNotice>
-      <OperationForm fields={[
-        { name: 'name', label: 'Institutional policy name', required: true },
-        { name: 'validFrom', label: 'Effective from', type: 'datetime-local', required: true },
-        { name: 'validTo', label: 'Effective until (exclusive)', type: 'datetime-local', required: true },
-        { name: 'bands', label: 'Approved grade thresholds', description: 'One label and minimum percentage per line, separated by a colon. Include a zero-percent threshold. Use your institution’s approved scale.', type: 'textarea', required: true },
-      ]} submitLabel="Publish Class grading policy" onSubmit={async (values) => {
-        const bands = formText(values.bands).split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
-          const parts = line.split(':');
-          if (parts.length !== 2 || !parts[0]?.trim() || !parts[1]?.trim()) throw new Error('Each threshold must contain a label and a percentage separated by a colon.');
-          const minPercent = Number(parts[1]);
-          if (!Number.isFinite(minPercent) || minPercent < 0 || minPercent > 100) throw new Error('Grade thresholds must be between zero and 100.');
-          return { label: parts[0].trim(), minPercent };
-        });
-        if (!bands.some((band) => band.minPercent === 0) || new Set(bands.map((band) => band.minPercent)).size !== bands.length ||
-          new Set(bands.map((band) => band.label)).size !== bands.length) throw new Error('Include a zero threshold and unique labels and percentages.');
-        return unwrap(await client.POST('/api/v1/classes/{classId}/period-grading-policies', {
-          headers, params: { path: { classId } }, body: { operationId, name: formText(values.name), bands,
-            validFrom: new Date(formText(values.validFrom)).toISOString(),
-            validTo: new Date(formText(values.validTo)).toISOString(), idempotencyKey: formText(values.idempotencyKey) },
-        }));
-      }} onSuccess={() => void policies.refetch()} renderResult={() => <p>Institutional grading policy published.</p>} />
+        {...(policies.error instanceof Error
+          ? { error: policies.error.message }
+          : {})}
+        onRetry={() => void policies.refetch()}
+        empty={<EmptyState title="No configured Class grading policy" />}
+      />
+      {policies.data && !policies.data.complete ? (
+        <WorkspaceNotice tone="attention">
+          Additional historical policies may exist.
+        </WorkspaceNotice>
+      ) : null}
+      <WorkspaceNotice tone="info">
+        Total points uses scored, released work. Excused work is excluded;
+        missing or unresolved work blocks finalization. The policy interval must
+        cover each entire grading checkpoint.
+      </WorkspaceNotice>
+      <OperationForm
+        fields={[
+          { name: 'name', label: 'Institutional policy name', required: true },
+          {
+            name: 'validFrom',
+            label: 'Effective from',
+            type: 'datetime-local',
+            required: true,
+          },
+          {
+            name: 'validTo',
+            label: 'Effective until (exclusive)',
+            type: 'datetime-local',
+            required: true,
+          },
+          {
+            name: 'bands',
+            label: 'Approved grade thresholds',
+            description:
+              'One label and minimum percentage per line, separated by a colon. Include a zero-percent threshold. Use your institution’s approved scale.',
+            type: 'textarea',
+            required: true,
+          },
+        ]}
+        submitLabel="Publish Class grading policy"
+        onSubmit={async (values) => {
+          const bands = formText(values['bands'])
+            .split('\n')
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line) => {
+              const parts = line.split(':');
+              if (parts.length !== 2 || !parts[0]?.trim() || !parts[1]?.trim())
+                throw new Error(
+                  'Each threshold must contain a label and a percentage separated by a colon.',
+                );
+              const minPercent = Number(parts[1]);
+              if (
+                !Number.isFinite(minPercent) ||
+                minPercent < 0 ||
+                minPercent > 100
+              )
+                throw new Error(
+                  'Grade thresholds must be between zero and 100.',
+                );
+              return { label: parts[0].trim(), minPercent };
+            });
+          if (
+            !bands.some((band) => band.minPercent === 0) ||
+            new Set(bands.map((band) => band.minPercent)).size !==
+              bands.length ||
+            new Set(bands.map((band) => band.label)).size !== bands.length
+          )
+            throw new Error(
+              'Include a zero threshold and unique labels and percentages.',
+            );
+          return unwrap(
+            await client.POST(
+              '/api/v1/classes/{classId}/period-grading-policies',
+              {
+                headers,
+                params: { path: { classId } },
+                body: {
+                  operationId,
+                  name: formText(values['name']),
+                  bands,
+                  validFrom: new Date(
+                    formText(values['validFrom']),
+                  ).toISOString(),
+                  validTo: new Date(formText(values['validTo'])).toISOString(),
+                  idempotencyKey: formText(values['idempotencyKey']),
+                },
+              },
+            ),
+          );
+        }}
+        onSuccess={() => void policies.refetch()}
+        renderResult={() => <p>Institutional grading policy published.</p>}
+      />
     </WorkspacePanel>
   );
 }
 
-function ClassCheckpoints({ operationId, classId, periods }: { operationId: string; classId: string; periods: Period[] }) {
+function ClassCheckpoints({
+  operationId,
+  classId,
+  periods,
+}: {
+  operationId: string;
+  classId: string;
+  periods: Period[];
+}) {
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [chosen, setChosen] = useState('');
-  const checkpoints = useSdkQuery(`${scopeKey}:report-card-checkpoints:${classId}`,
-    (signal) => iterateCollection<Checkpoint>(async (cursor) =>
-      unwrap(await client.GET('/api/v1/classes/{classId}/grade-checkpoints', {
-        headers, signal, params: { path: { classId }, query: { operationId, limit: 50, ...(cursor ? { cursor } : {}) } },
-      })), { maxPages: 20, signal }));
+  const checkpoints = useSdkQuery(
+    `${scopeKey}:report-card-checkpoints:${classId}`,
+    (signal) =>
+      iterateCollection<Checkpoint>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/classes/{classId}/grade-checkpoints', {
+              headers,
+              signal,
+              params: {
+                path: { classId },
+                query: {
+                  operationId,
+                  limit: 50,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { maxPages: 20, signal },
+      ),
+  );
   const items = checkpoints.data?.items ?? [];
   const checkpoint = items.find((row) => row.id === chosen);
   return (
     <>
-      <ClassGradingPolicies key={classId} operationId={operationId} classId={classId} />
+      <ClassGradingPolicies
+        key={classId}
+        operationId={operationId}
+        classId={classId}
+      />
       <WorkspacePanel title="Class report card checkpoints">
-        {checkpoints.error instanceof Error ? <WorkspaceNotice tone="danger">{checkpoints.error.message}</WorkspaceNotice> : null}
-        {checkpoints.data && !checkpoints.data.complete ? <WorkspaceNotice tone="attention">Additional checkpoints may exist.</WorkspaceNotice> : null}
+        {checkpoints.error instanceof Error ? (
+          <WorkspaceNotice tone="danger">
+            {checkpoints.error.message}
+          </WorkspaceNotice>
+        ) : null}
+        {checkpoints.data && !checkpoints.data.complete ? (
+          <WorkspaceNotice tone="attention">
+            Additional checkpoints may exist.
+          </WorkspaceNotice>
+        ) : null}
         <Field label="Select grading checkpoint">
-          <Select value={checkpoint?.id ?? ''} onChange={(event) => setChosen(event.target.value)}>
+          <Select
+            value={checkpoint?.id ?? ''}
+            onChange={(event) => setChosen(event.target.value)}
+          >
             <option value="">Choose checkpoint</option>
-            {items.map((row) => <option key={row.id} value={row.id}>{row.periodTitle} · {row.title}</option>)}
+            {items.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.periodTitle} · {row.title}
+              </option>
+            ))}
           </Select>
         </Field>
-        <OperationForm fields={[
-          { name: 'periodId', label: 'Grading period', type: 'select', required: true,
-            options: periods.map((row) => ({ value: row.id, label: `${row.yearName} · ${row.termName} · ${row.title}` })) },
-          { name: 'code', label: 'Checkpoint code', required: true },
-          { name: 'title', label: 'Checkpoint title', required: true },
-          { name: 'kind', label: 'Checkpoint type', type: 'select', required: true,
-            options: [{ value: 'interim', label: 'Interim' }, { value: 'final', label: 'Final' }] },
-          { name: 'timezone', label: 'Local grading timezone', required: true, placeholder: 'America/Los_Angeles' },
-        ]} submitLabel="Create Class checkpoint" onSubmit={async (values) => {
-          const kind = formText(values.kind);
-          if (kind !== 'interim' && kind !== 'final') throw new Error('Choose a checkpoint type.');
-          return unwrap(await client.POST('/api/v1/classes/{classId}/grade-checkpoints', {
-            headers, params: { path: { classId } },
-            body: { operationId, periodId: formText(values.periodId), code: formText(values.code),
-              title: formText(values.title), kind, timezone: formText(values.timezone), idempotencyKey: formText(values.idempotencyKey) },
-          }));
-        }} onSuccess={() => void checkpoints.refetch()} />
+        <OperationForm
+          fields={[
+            {
+              name: 'periodId',
+              label: 'Grading period',
+              type: 'select',
+              required: true,
+              options: periods.map((row) => ({
+                value: row.id,
+                label: `${row.yearName} · ${row.termName} · ${row.title}`,
+              })),
+            },
+            { name: 'code', label: 'Checkpoint code', required: true },
+            { name: 'title', label: 'Checkpoint title', required: true },
+            {
+              name: 'kind',
+              label: 'Checkpoint type',
+              type: 'select',
+              required: true,
+              options: [
+                { value: 'interim', label: 'Interim' },
+                { value: 'final', label: 'Final' },
+              ],
+            },
+            {
+              name: 'timezone',
+              label: 'Local grading timezone',
+              required: true,
+              placeholder: 'America/Los_Angeles',
+            },
+          ]}
+          submitLabel="Create Class checkpoint"
+          onSubmit={async (values) => {
+            const kind = formText(values['kind']);
+            if (kind !== 'interim' && kind !== 'final')
+              throw new Error('Choose a checkpoint type.');
+            return unwrap(
+              await client.POST('/api/v1/classes/{classId}/grade-checkpoints', {
+                headers,
+                params: { path: { classId } },
+                body: {
+                  operationId,
+                  periodId: formText(values['periodId']),
+                  code: formText(values['code']),
+                  title: formText(values['title']),
+                  kind,
+                  timezone: formText(values['timezone']),
+                  idempotencyKey: formText(values['idempotencyKey']),
+                },
+              }),
+            );
+          }}
+          onSuccess={() => void checkpoints.refetch()}
+        />
       </WorkspacePanel>
-      {checkpoint ? <PublicationPreview key={checkpoint.id} operationId={operationId} classId={classId} checkpoint={checkpoint} /> : null}
+      {checkpoint ? (
+        <PublicationPreview
+          key={checkpoint.id}
+          operationId={operationId}
+          classId={classId}
+          checkpoint={checkpoint}
+        />
+      ) : null}
     </>
   );
 }
 
-export function ReportCardAdministration({ operationId, classes }: { operationId: string; classes: { id: string; title: string }[] }) {
+export function ReportCardAdministration({
+  operationId,
+  classes,
+}: {
+  operationId: string;
+  classes: { id: string; title: string }[];
+}) {
   const { context } = useApiContext();
   const { headers, scopeKey, session } = useSession();
   const client = useMemo(() => createApi(context), [context]);
   const [classId, setClassId] = useState('');
-  const allowed = Boolean(operationId && !session?.workspace.siteId && session?.workspace.capabilities.includes('issue_academic_record'));
-  const periods = useSdkQuery(`${scopeKey}:grading-periods:${operationId}`,
+  const allowed = Boolean(
+    operationId &&
+    !session?.workspace.siteId &&
+    session?.workspace.capabilities.includes('issue_academic_record'),
+  );
+  const periods = useSdkQuery(
+    `${scopeKey}:grading-periods:${operationId}`,
     (signal) => {
-      if (!allowed) return Promise.resolve({ items: [] as Period[], complete: true });
-      return iterateCollection<Period>(async (cursor) =>
-        unwrap(await client.GET('/api/v1/grading-periods', {
-          headers, signal, params: { query: { operationId, limit: 50, ...(cursor ? { cursor } : {}) } },
-        })), { maxPages: 20, signal });
-    });
+      if (!allowed)
+        return Promise.resolve({ items: [] as Period[], complete: true });
+      return iterateCollection<Period>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/grading-periods', {
+              headers,
+              signal,
+              params: {
+                query: {
+                  operationId,
+                  limit: 50,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { maxPages: 20, signal },
+      );
+    },
+  );
   if (!allowed) return null;
   const rows = periods.data?.items ?? [];
-  const optionalInstant = (value: unknown) => formText(value) ? new Date(formText(value)).toISOString() : null;
+  const optionalInstant = (value: unknown) =>
+    formText(value) ? new Date(formText(value)).toISOString() : null;
   return (
     <div className="page-stack">
       <WorkspacePanel title="Report card grading calendar">
-        <DirectoryTable label="Grading periods" caption="Academic periods in this operation" rows={rows} rowKey={(row) => row.id}
+        <DirectoryTable
+          label="Grading periods"
+          caption="Academic periods in this operation"
+          rows={rows}
+          rowKey={(row) => row.id}
           columns={[
             { id: 'period', title: 'Period', render: (row) => row.title },
-            { id: 'term', title: 'Academic term', render: (row) => `${row.yearName} · ${row.termName}` },
-            { id: 'dates', title: 'Dates', render: (row) => `${row.startsOn} – ${row.endsOn}` },
-          ]} loading={periods.loading ? 'Loading grading periods.' : false}
-          {...(periods.error instanceof Error ? { error: periods.error.message } : {})}
-          onRetry={() => void periods.refetch()} empty={<EmptyState title="No grading periods" />} />
-        <OperationForm fields={[
-          { name: 'termId', label: 'Academic term ID', required: true },
-          { name: 'code', label: 'Period code', required: true },
-          { name: 'title', label: 'Period title', required: true },
-          { name: 'startsOn', label: 'Start date (YYYY-MM-DD)', required: true },
-          { name: 'endsOn', label: 'End date (YYYY-MM-DD)', required: true },
-          { name: 'postingOpensAt', label: 'Posting opens', type: 'datetime-local' },
-          { name: 'postingClosesAt', label: 'Posting closes', type: 'datetime-local' },
-        ]} submitLabel="Create grading period" onSubmit={async (values) => unwrap(await client.POST('/api/v1/grading-periods', {
-          headers, body: { operationId, termId: formText(values.termId), code: formText(values.code),
-            title: formText(values.title), startsOn: formText(values.startsOn), endsOn: formText(values.endsOn),
-            postingOpensAt: optionalInstant(values.postingOpensAt), postingClosesAt: optionalInstant(values.postingClosesAt),
-            idempotencyKey: formText(values.idempotencyKey) },
-        }))} onSuccess={() => void periods.refetch()} />
+            {
+              id: 'term',
+              title: 'Academic term',
+              render: (row) => `${row.yearName} · ${row.termName}`,
+            },
+            {
+              id: 'dates',
+              title: 'Dates',
+              render: (row) => `${row.startsOn} – ${row.endsOn}`,
+            },
+          ]}
+          loading={periods.loading ? 'Loading grading periods.' : false}
+          {...(periods.error instanceof Error
+            ? { error: periods.error.message }
+            : {})}
+          onRetry={() => void periods.refetch()}
+          empty={<EmptyState title="No grading periods" />}
+        />
+        <OperationForm
+          fields={[
+            { name: 'termId', label: 'Academic term ID', required: true },
+            { name: 'code', label: 'Period code', required: true },
+            { name: 'title', label: 'Period title', required: true },
+            {
+              name: 'startsOn',
+              label: 'Start date (YYYY-MM-DD)',
+              required: true,
+            },
+            { name: 'endsOn', label: 'End date (YYYY-MM-DD)', required: true },
+            {
+              name: 'postingOpensAt',
+              label: 'Posting opens',
+              type: 'datetime-local',
+            },
+            {
+              name: 'postingClosesAt',
+              label: 'Posting closes',
+              type: 'datetime-local',
+            },
+          ]}
+          submitLabel="Create grading period"
+          onSubmit={async (values) =>
+            unwrap(
+              await client.POST('/api/v1/grading-periods', {
+                headers,
+                body: {
+                  operationId,
+                  termId: formText(values['termId']),
+                  code: formText(values['code']),
+                  title: formText(values['title']),
+                  startsOn: formText(values['startsOn']),
+                  endsOn: formText(values['endsOn']),
+                  postingOpensAt: optionalInstant(values['postingOpensAt']),
+                  postingClosesAt: optionalInstant(values['postingClosesAt']),
+                  idempotencyKey: formText(values['idempotencyKey']),
+                },
+              }),
+            )
+          }
+          onSuccess={() => void periods.refetch()}
+        />
         <Field label="Native Class">
-          <Select value={classId} onChange={(event) => setClassId(event.target.value)}>
+          <Select
+            value={classId}
+            onChange={(event) => setClassId(event.target.value)}
+          >
             <option value="">Choose Class</option>
-            {classes.map((row) => <option key={row.id} value={row.id}>{row.title}</option>)}
+            {classes.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.title}
+              </option>
+            ))}
           </Select>
         </Field>
       </WorkspacePanel>
-      {classId && classes.some((row) => row.id === classId) ? <ClassCheckpoints key={classId} operationId={operationId} classId={classId} periods={rows} /> : null}
+      {classId && classes.some((row) => row.id === classId) ? (
+        <ClassCheckpoints
+          key={classId}
+          operationId={operationId}
+          classId={classId}
+          periods={rows}
+        />
+      ) : null}
     </div>
   );
 }

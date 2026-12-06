@@ -57,7 +57,7 @@ function LaunchEntry({
         await client.GET('/api/v1/organizations/{organizationId}/operations', {
           headers,
           signal,
-          params: { path: { organizationId }, query: { limit: 100 } },
+          params: { path: { organizationId }, query: { limit: 99 } },
         }),
       ),
   );

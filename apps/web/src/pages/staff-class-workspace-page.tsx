@@ -448,7 +448,20 @@ export function StaffClassWorkspacePage() {
   );
 
   const tabs = [
-    ...(canTeach ? [{ id: 'period-grades', label: 'Period grades', content: <TeacherPeriodGrades key={`${scopeKey}:${classId}`} classId={classId} /> }] : []),
+    ...(canTeach
+      ? [
+          {
+            id: 'period-grades',
+            label: 'Period grades',
+            content: (
+              <TeacherPeriodGrades
+                key={`${scopeKey}:${classId}`}
+                classId={classId}
+              />
+            ),
+          },
+        ]
+      : []),
     ...(canTeach
       ? [
           {
@@ -735,12 +748,12 @@ export function StaffClassWorkspacePage() {
         subtitle="Authorized curriculum, schedule, roster, assignment review, and scoring views for this Class."
         actions={
           <>
-          <Button asChild variant="secondary">
-            <Link to="/">Back to workspace</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
-          </Button>
+            <Button asChild variant="secondary">
+              <Link to="/">Back to workspace</Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
+            </Button>
           </>
         }
       />

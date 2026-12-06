@@ -2009,7 +2009,7 @@ void test(
         );
         assert.equal(correctionReplay.response.status, 200);
         assert.deepEqual(correctionReplay.data, transcriptCorrection.data);
-        const staleCorrection = await client.POST(
+        const staleTranscriptCorrection = await client.POST(
           '/api/v1/academic-transcripts',
           {
             body: {
@@ -2020,7 +2020,9 @@ void test(
             },
           },
         );
-        assert.ok([400, 409, 422].includes(staleCorrection.response.status));
+        assert.ok(
+          [400, 409, 422].includes(staleTranscriptCorrection.response.status),
+        );
         assert.equal(
           psql(
             DATABASE,

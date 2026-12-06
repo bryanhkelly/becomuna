@@ -26,7 +26,11 @@ const siteRoster = collectionSchemaOf(
     revisionId: { ...uuidSchema, nullable: true },
     attendanceState: { type: 'string', nullable: true },
     runId: { ...uuidSchema, nullable: true },
-    verificationClosesAt: { type: 'string', format: 'date-time', nullable: true },
+    verificationClosesAt: {
+      type: 'string',
+      format: 'date-time',
+      nullable: true,
+    },
     canRecord: { type: 'boolean' },
   }),
 );

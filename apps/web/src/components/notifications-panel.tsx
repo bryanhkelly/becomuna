@@ -21,16 +21,38 @@ type Notification = {
   createdAt: string;
 };
 
-function achievementNotice(item: Notification): { label: string; destination: string } | null {
+function achievementNotice(
+  item: Notification,
+): { label: string; destination: string } | null {
   if (item.kind !== 'academic') return null;
   const { source, event, family } = item.payload;
-  if (source === 'report_card' && (event === 'published' || event === 'corrected')) {
-    return { label: event === 'corrected' ? 'Academic grade corrected' : 'Academic grade published',
-      destination: family === true ? '/family/report-cards' : '/learning/report-cards' };
+  if (
+    source === 'report_card' &&
+    (event === 'published' || event === 'corrected')
+  ) {
+    return {
+      label:
+        event === 'corrected'
+          ? 'Academic grade corrected'
+          : 'Academic grade published',
+      destination:
+        family === true ? '/family/report-cards' : '/learning/report-cards',
+    };
   }
-  if (source === 'learning_credential' && (event === 'issued' || event === 'reissued' || event === 'revoked')) {
-    return { label: event === 'issued' ? 'Credential issued' : event === 'reissued' ? 'Credential replaced' : 'Credential revoked',
-      destination: family === true ? '/family/credentials' : '/learning/credentials' };
+  if (
+    source === 'learning_credential' &&
+    (event === 'issued' || event === 'reissued' || event === 'revoked')
+  ) {
+    return {
+      label:
+        event === 'issued'
+          ? 'Credential issued'
+          : event === 'reissued'
+            ? 'Credential replaced'
+            : 'Credential revoked',
+      destination:
+        family === true ? '/family/credentials' : '/learning/credentials',
+    };
   }
   return null;
 }
@@ -101,19 +123,21 @@ function ScopedNotificationsPanel() {
         <div className="action-row">
           {achievementNotice(item) ? (
             <Button asChild variant="ghost" size="sm">
-              <Link to={achievementNotice(item)!.destination}>View records</Link>
+              <Link to={achievementNotice(item)!.destination}>
+                View records
+              </Link>
             </Button>
           ) : null}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={item.state !== 'unread' || Boolean(pending)}
-          loading={pending === item.id}
-          onClick={() => void markRead(item.id)}
-        >
-          Mark read
-        </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={item.state !== 'unread' || Boolean(pending)}
+            loading={pending === item.id}
+            onClick={() => void markRead(item.id)}
+          >
+            Mark read
+          </Button>
         </div>
       ),
     },

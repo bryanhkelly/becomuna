@@ -761,12 +761,12 @@ function AssignmentsPanel({ classId }: { classId: string }) {
         client.GET('/api/v1/classes/{classId}/assignments', {
           headers,
           signal,
-          params: { path: { classId }, query: { limit: 100 } },
+          params: { path: { classId }, query: { limit: 99 } },
         }),
         client.GET('/api/v1/classes/{classId}/submissions', {
           headers,
           signal,
-          params: { path: { classId }, query: { limit: 100 } },
+          params: { path: { classId }, query: { limit: 99 } },
         }),
       ]);
       return {
@@ -835,7 +835,7 @@ function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
           headers,
           params: {
             path: { attemptId: attempt.attemptId },
-            query: { limit: 100 },
+            query: { limit: 99 },
           },
         }),
       );
@@ -1032,7 +1032,7 @@ export function GradesPanel({ classId }: { classId: string }) {
                 learnerId: session?.context.representedPersonId || '',
                 classId,
               },
-              query: { limit: 100 },
+              query: { limit: 99 },
             },
           },
         ),

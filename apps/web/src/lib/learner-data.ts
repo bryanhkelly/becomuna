@@ -158,7 +158,7 @@ export async function loadClassWorkspace(
       ...options({ classId }),
       params: {
         ...options({ classId }).params,
-        query: { limit: 100 },
+        query: { limit: 99 },
       },
     }),
     context.client.GET(
@@ -169,7 +169,7 @@ export async function loadClassWorkspace(
       ...options({ classId }),
       params: {
         ...options({ classId }).params,
-        query: { limit: 100 },
+        query: { limit: 99 },
       },
     }),
   ]);
@@ -193,7 +193,7 @@ export function listPrivateNotes(
       params: {
         header: apiHeaders(context.api),
         path: { classId },
-        query: { lessonId, limit: 100 },
+        query: { lessonId, limit: 99 },
       },
     })
     .then((result) => unwrap(result).items);

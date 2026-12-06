@@ -117,11 +117,20 @@ export function registerFileUploadRoutes(
           200: {
             type: 'object',
             additionalProperties: false,
-            required: ['issuanceId', 'filename', 'contentType', 'sha256', 'contentBase64'],
+            required: [
+              'issuanceId',
+              'filename',
+              'contentType',
+              'sha256',
+              'contentBase64',
+            ],
             properties: {
               issuanceId: uuidSchema,
               filename: { type: 'string' },
-              contentType: { type: 'string', enum: ['application/pdf', 'image/svg+xml'] },
+              contentType: {
+                type: 'string',
+                enum: ['application/pdf', 'image/svg+xml'],
+              },
               sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
               contentBase64: { type: 'string' },
             },
@@ -141,7 +150,6 @@ export function registerFileUploadRoutes(
       );
     },
   );
-
 
   app.post<{
     Body: {
