@@ -354,7 +354,9 @@ export function createLearningService(database: Database) {
           );
           return {
             definitionId,
-            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, { exact: true }),
+            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, {
+              exact: true,
+            }),
           };
         },
       );
@@ -385,7 +387,9 @@ export function createLearningService(database: Database) {
             state,
           );
           return {
-            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, { exact: true }),
+            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, {
+              exact: true,
+            }),
             state,
           };
         },
@@ -421,7 +425,11 @@ export function createLearningService(database: Database) {
             issuanceId,
             body,
           );
-          return { issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, { exact: true }) };
+          return {
+            issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, {
+              exact: true,
+            }),
+          };
         },
       );
     },
@@ -450,7 +458,11 @@ export function createLearningService(database: Database) {
             issuanceId,
             reason,
           );
-          return { issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, { exact: true }) };
+          return {
+            issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, {
+              exact: true,
+            }),
+          };
         },
       );
     },
@@ -672,7 +684,9 @@ export function createLearningService(database: Database) {
           );
           return {
             definitionId,
-            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, { exact: true }),
+            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, {
+              exact: true,
+            }),
           };
         },
       );
@@ -703,7 +717,9 @@ export function createLearningService(database: Database) {
             state,
           );
           return {
-            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, { exact: true }),
+            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, {
+              exact: true,
+            }),
             state,
           };
         },
@@ -739,7 +755,11 @@ export function createLearningService(database: Database) {
             issuanceId,
             body,
           );
-          return { issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, { exact: true }) };
+          return {
+            issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, {
+              exact: true,
+            }),
+          };
         },
       );
     },
@@ -768,7 +788,11 @@ export function createLearningService(database: Database) {
             issuanceId,
             reason,
           );
-          return { issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, { exact: true }) };
+          return {
+            issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, {
+              exact: true,
+            }),
+          };
         },
       );
     },
