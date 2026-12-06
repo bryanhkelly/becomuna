@@ -123,7 +123,8 @@ BEGIN
   jsonb_build_object('enrollmentId',en_a,'attendanceId',id_a,'state','absent','presenceIds','[]'::jsonb),
   jsonb_build_object('enrollmentId',en_b,'attendanceId',id_b,'state','absent','presenceIds','[]'::jsonb));
  result_ids:=becomuna_auth.record_daily_attendance_batch(sid,digest,op,day,batch,entries);
- IF result_ids<>ARRAY[id_a,id_b] OR becomuna_auth.record_daily_attendance_batch(
+ -- The command returns receipts in normalized enrollment-id order.
+IF result_ids<>(CASE WHEN en_a<en_b THEN ARRAY[id_a,id_b] ELSE ARRAY[id_b,id_a] END) OR becomuna_auth.record_daily_attendance_batch(
    sid,digest,op,day,batch,jsonb_build_array(entries->1,entries->0))<>result_ids
  THEN RAISE EXCEPTION 'batch receipt or normalized replay failed'; END IF;
  BEGIN

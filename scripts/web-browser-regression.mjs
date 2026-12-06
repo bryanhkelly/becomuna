@@ -318,8 +318,10 @@ try {
           await page
             .getByRole('button', { name: 'Post message', exact: true })
             .click();
+          // Wait for the posted message in the thread, not the composer text.
           await page
-            .getByText('Browser collaboration acceptance.', { exact: true })
+            .locator('p')
+            .filter({ hasText: /^Browser collaboration acceptance\.$/ })
             .waitFor();
           const discussionMessages = await page.locator('p').allTextContents();
           const promptIndex = discussionMessages.indexOf(

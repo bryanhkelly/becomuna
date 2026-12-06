@@ -46,7 +46,7 @@ export interface Principal extends SessionPrincipal {
   organizations: OrganizationChoice[];
 }
 
-interface WorkspaceRow extends QueryResultRow {
+export interface WorkspaceRow extends QueryResultRow {
   organization_id: string;
   organization_name: string;
   operation_id: string | null;
@@ -310,6 +310,48 @@ export async function resolvePrincipal(
   };
 }
 
+/** The actor's workspace rows. Organization-wide roles that carry an
+ * operation-level permission are expanded to the organization's operations,
+ * so the operation projected at sign-in is accepted when it is selected on
+ * later requests. Sign-in and every authenticated request share this query.
+ */
+export function listActorWorkspaces(
+  sql: Sql,
+): Promise<{ rows: WorkspaceRow[] }> {
+  return sql.query<WorkspaceRow>(
+    `WITH workspace_rows AS (
+       SELECT organization_id, organization_name, operation_id, operation_name,
+              site_id, site_name, role_code, permission_code
+       FROM becomuna_auth.actor_workspaces()
+     ), expanded_operations AS (
+       SELECT workspace.organization_id, workspace.organization_name,
+              operation.id AS operation_id, operation.name AS operation_name,
+              NULL::uuid AS site_id, NULL::text AS site_name,
+              workspace.role_code, workspace.permission_code
+       FROM workspace_rows workspace
+       CROSS JOIN LATERAL becomuna_auth.list_operations(
+         workspace.organization_id, 100, NULL
+       ) operation
+       WHERE workspace.operation_id IS NULL AND workspace.site_id IS NULL
+         AND workspace.permission_code IN (
+           'manage_organization','read_catalog','write_catalog',
+           'write_enrollment','read_academic_record','issue_academic_record',
+           'read_attendance','write_attendance','read_custody_status',
+           'read_safeguarding','write_safeguarding','read_student_health',
+           'write_student_health','read_student_support','write_student_support',
+           'write_conference'
+         )
+     )
+     SELECT organization_id, organization_name, operation_id, operation_name,
+            site_id, site_name, role_code, permission_code
+     FROM workspace_rows
+     UNION ALL
+     SELECT organization_id, organization_name, operation_id, operation_name,
+            site_id, site_name, role_code, permission_code
+     FROM expanded_operations`,
+  );
+}
+
 export async function withPrincipal<T>(
   database: Database,
   credential: string,
@@ -328,11 +370,7 @@ export async function withPrincipal<T>(
         `SELECT set_config('becomuna.actor_person_id', $1, true)`,
         [session.actorPersonId],
       );
-      const workspaces = await sql.query<WorkspaceRow>(
-        `SELECT organization_id, organization_name, operation_id, operation_name,
-              site_id, site_name, role_code, permission_code
-       FROM becomuna_auth.actor_workspaces()`,
-      );
+      const workspaces = await listActorWorkspaces(sql);
       const projected = projectWorkspace(workspaces.rows, selected);
       await sql.query(
         `SELECT

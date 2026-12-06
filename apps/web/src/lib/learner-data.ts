@@ -1,5 +1,5 @@
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { unwrap, type ApiContextValue } from './api.js';
+import { unwrap, unwrapOptional, type ApiContextValue } from './api.js';
 import { apiHeaders, createApi } from './api.js';
 
 export type Workspace =
@@ -174,7 +174,7 @@ export async function loadClassWorkspace(
     }),
   ]);
   return {
-    curriculum: unwrap(curriculum),
+    curriculum: unwrapOptional(curriculum),
     activities: unwrap(activities).items,
     progress: unwrap(progress),
     schedule: unwrap(schedule).items,

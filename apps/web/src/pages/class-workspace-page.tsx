@@ -1301,15 +1301,15 @@ export function ClassWorkspacePage() {
                   {
                     label: 'Curriculum',
                     value:
-                      workspace.data.curriculum.courseTitle || 'Not adopted',
+                      workspace.data.curriculum?.courseTitle || 'Not adopted',
                   },
                   {
                     label: 'Pinned',
-                    value: workspace.data.curriculum.pinned ? 'Yes' : 'No',
+                    value: workspace.data.curriculum?.pinned ? 'Yes' : 'No',
                   },
                   {
                     label: 'Withdrawn',
-                    value: workspace.data.curriculum.withdrawn ? 'Yes' : 'No',
+                    value: workspace.data.curriculum?.withdrawn ? 'Yes' : 'No',
                   },
                   {
                     label: 'Completed activities',

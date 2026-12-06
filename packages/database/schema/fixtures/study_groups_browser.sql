@@ -28,6 +28,19 @@ VALUES('1000000b-0000-4000-8000-00000000000c','10000000-0000-4000-8000-000000001
 ON CONFLICT(person_id,operation_id) DO UPDATE SET birth_date=excluded.birth_date;
 INSERT INTO registration_windows(id,deployment_id,class_id,opens_at,audience,eligibility,state)
 VALUES('1000000b-0000-4000-8000-00000000000d','1000000b-0000-4000-8000-000000000005','1000000b-0000-4000-8000-000000000007',now()-interval '2 days','open','{}','open');
+-- The class roster lists only learners the teacher may read under an explicit
+-- grant with a legal basis. Record the synthetic learner's instruction consent
+-- and the teacher's class-scoped read_learner grant so the roster is populated.
+INSERT INTO consent_scopes(id,controller_id,purpose,policy_version)
+VALUES('1000000b-0000-4000-8000-00000000000e','10000000-0000-4000-8000-000000000013','instruction','2026-01');
+INSERT INTO consents(id,subject_id,actor_id,purpose,policy_revision,decision,recorded_at,is_current,consent_scope_id)
+VALUES('1000000b-0000-4000-8000-00000000000f','10000000-0000-4000-8000-000000001001','10000000-0000-4000-8000-000000001001','instruction','2026-01','granted',now()-interval '1 hour',true,'1000000b-0000-4000-8000-00000000000e');
+INSERT INTO individual_access_grants(id,subject_id,grantee_id,scope_id,role_assignment_id,permission_id,granted_by,purpose,basis,consent_id,valid_from,valid_to)
+SELECT '1000000b-0000-4000-8000-000000000010','10000000-0000-4000-8000-000000001001','10000000-0000-4000-8000-000000001003',
+  '1000000b-0000-4000-8000-000000000008','10000006-0000-4000-8000-000000001003',p.id,
+  '10000000-0000-4000-8000-000000001001','instruction','consent','1000000b-0000-4000-8000-00000000000f',
+  now()-interval '1 hour',now()+interval '30 days'
+FROM permissions p WHERE p.code='read_learner';
 -- Only synthetic role assignments are affected. Production policy is unchanged.
 SELECT becomuna_auth.ensure_role_permission(ra.role_id,'manage_delivery')
 FROM role_assignments ra WHERE ra.id='10000006-0000-4000-8000-000000001003';

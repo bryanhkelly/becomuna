@@ -61,6 +61,16 @@ export function unwrap<T>(result: { data?: T; error?: unknown }) {
   return result.data;
 }
 
+/** Unwrap a read whose absence is a valid state: 404 yields null. */
+export function unwrapOptional<T>(result: {
+  data?: T;
+  error?: unknown;
+  response: Response;
+}): T | null {
+  if (result.response.status === 404) return null;
+  return unwrap(result);
+}
+
 export function requestId() {
   return crypto.randomUUID();
 }

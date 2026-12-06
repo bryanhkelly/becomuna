@@ -16,7 +16,13 @@ import { Link, useParams } from 'react-router-dom';
 import { requireSupportedMeetingUrl } from '../lib/meeting-navigation.js';
 import { MeetingLinkField } from '../components/meeting-link-field.js';
 import { formText, OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import {
+  apiHeaders,
+  createApi,
+  requestId,
+  unwrap,
+  unwrapOptional,
+} from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSession } from '../lib/session.js';
 import { useApiQuery } from '../lib/use-api-query';
@@ -88,7 +94,7 @@ export function ClassDetailPage() {
         ]);
       return {
         registration: unwrap(registration),
-        curriculum: unwrap(curriculum),
+        curriculum: unwrapOptional(curriculum),
         roster: unwrap(roster),
         tracks: unwrap(tracks),
         schedule: unwrap(schedule),
@@ -214,13 +220,13 @@ export function ClassDetailPage() {
                     {
                       label: 'Course',
                       value:
-                        query.data?.curriculum.courseTitle || 'Not adopted',
+                        query.data?.curriculum?.courseTitle || 'Not adopted',
                     },
                     {
                       label: 'Course version',
                       value: (
                         <code>
-                          {query.data?.curriculum.courseVersionId || '-'}
+                          {query.data?.curriculum?.courseVersionId || '-'}
                         </code>
                       ),
                     },
@@ -228,17 +234,17 @@ export function ClassDetailPage() {
                       label: 'Adoption',
                       value: (
                         <code>
-                          {query.data?.curriculum.classAdoptionId ||
-                            query.data?.curriculum.adoptionId ||
+                          {query.data?.curriculum?.classAdoptionId ||
+                            query.data?.curriculum?.adoptionId ||
                             '-'}
                         </code>
                       ),
                     },
                     {
                       label: 'State',
-                      value: query.data?.curriculum.withdrawn
+                      value: query.data?.curriculum?.withdrawn
                         ? 'Withdrawn; existing pin preserved'
-                        : query.data?.curriculum.pinned
+                        : query.data?.curriculum?.pinned
                           ? 'Pinned'
                           : 'Not pinned',
                     },
