@@ -72,37 +72,34 @@ export function ClassDetailPage() {
       item.state === 'active' &&
       item.meetingId !== null,
   );
-  const query = useSdkQuery(
-    `${scopeKey}:class:${classId}`,
-    async (signal) => {
-      const common = {
-        signal,
-        params: { path: { classId } },
-        headers: apiHeaders(context),
-      };
-      const [registration, curriculum, roster, tracks, schedule] =
-        await Promise.all([
-          api.GET('/api/v1/classes/{classId}/registration', common),
-          api.GET('/api/v1/classes/{classId}/curriculum', common),
-          api.GET('/api/v1/classes/{classId}/roster', {
-            ...common,
-            params: { ...common.params, query: { limit: 99 } },
-          }),
-          api.GET('/api/v1/classes/{classId}/instructional-tracks', common),
-          api.GET('/api/v1/classes/{classId}/schedule', {
-            ...common,
-            params: { ...common.params, query: { limit: 99 } },
-          }),
-        ]);
-      return {
-        registration: unwrap(registration),
-        curriculum: unwrapOptional(curriculum),
-        roster: unwrap(roster),
-        tracks: unwrap(tracks),
-        schedule: unwrap(schedule),
-      };
-    },
-  );
+  const query = useSdkQuery(`${scopeKey}:class:${classId}`, async (signal) => {
+    const common = {
+      signal,
+      params: { path: { classId } },
+      headers: apiHeaders(context),
+    };
+    const [registration, curriculum, roster, tracks, schedule] =
+      await Promise.all([
+        api.GET('/api/v1/classes/{classId}/registration', common),
+        api.GET('/api/v1/classes/{classId}/curriculum', common),
+        api.GET('/api/v1/classes/{classId}/roster', {
+          ...common,
+          params: { ...common.params, query: { limit: 99 } },
+        }),
+        api.GET('/api/v1/classes/{classId}/instructional-tracks', common),
+        api.GET('/api/v1/classes/{classId}/schedule', {
+          ...common,
+          params: { ...common.params, query: { limit: 99 } },
+        }),
+      ]);
+    return {
+      registration: unwrap(registration),
+      curriculum: unwrapOptional(curriculum),
+      roster: unwrap(roster),
+      tracks: unwrap(tracks),
+      schedule: unwrap(schedule),
+    };
+  });
 
   if (!configured) {
     return (

@@ -19,7 +19,11 @@ export function installTestDom() {
     cancelAnimationFrame: dom.window.cancelAnimationFrame.bind(dom.window),
   };
   for (const [name, value] of Object.entries(values)) {
-    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    Object.defineProperty(globalThis, name, {
+      value,
+      configurable: true,
+      writable: true,
+    });
   }
   return dom;
 }

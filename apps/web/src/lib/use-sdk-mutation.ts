@@ -22,7 +22,13 @@ interface MutationState<TResult> {
 }
 
 function emptyState<TResult>(epoch: number): MutationState<TResult> {
-  return { epoch, pending: false, error: undefined, refreshError: undefined, result: undefined };
+  return {
+    epoch,
+    pending: false,
+    error: undefined,
+    refreshError: undefined,
+    result: undefined,
+  };
 }
 
 function createAttempt(epoch: number): Attempt {
@@ -35,7 +41,9 @@ function createAttempt(epoch: number): Attempt {
  */
 export function useSdkMutation<TResult>() {
   const epoch = useQueryEpoch();
-  const [state, setState] = useState<MutationState<TResult>>(() => emptyState(epoch));
+  const [state, setState] = useState<MutationState<TResult>>(() =>
+    emptyState(epoch),
+  );
   const current = useRef<Attempt | null>(null);
   if (current.current?.epoch !== epoch) current.current = createAttempt(epoch);
 
@@ -43,16 +51,28 @@ export function useSdkMutation<TResult>() {
     const attempt = current.current;
     if (!attempt) return;
     attempt.active = true;
-    return () => { attempt.active = false; };
+    return () => {
+      attempt.active = false;
+    };
   }, [epoch]);
 
   function isCurrent(attempt: Attempt) {
-    return attempt.active && current.current === attempt && isQueryEpochCurrent(attempt.epoch);
+    return (
+      attempt.active &&
+      current.current === attempt &&
+      isQueryEpochCurrent(attempt.epoch)
+    );
   }
 
   function reset() {
     const attempt = current.current;
-    if (!attempt || attempt.busy || attempt.epoch !== epoch || !isCurrent(attempt)) return;
+    if (
+      !attempt ||
+      attempt.busy ||
+      attempt.epoch !== epoch ||
+      !isCurrent(attempt)
+    )
+      return;
     attempt.key = crypto.randomUUID();
     setState(emptyState(epoch));
   }
@@ -62,7 +82,13 @@ export function useSdkMutation<TResult>() {
     options: MutationOptions<TResult> = {},
   ): Promise<TResult | undefined> {
     const attempt = current.current;
-    if (!attempt || attempt.epoch !== epoch || attempt.busy || !isCurrent(attempt)) return undefined;
+    if (
+      !attempt ||
+      attempt.epoch !== epoch ||
+      attempt.busy ||
+      !isCurrent(attempt)
+    )
+      return undefined;
     attempt.busy = true;
     setState({ ...emptyState<TResult>(epoch), pending: true });
     try {
@@ -70,25 +96,42 @@ export function useSdkMutation<TResult>() {
       try {
         accepted = await command(attempt.key);
       } catch (cause) {
-        if (isCurrent(attempt)) setState({ ...emptyState<TResult>(epoch), error: cause });
+        if (isCurrent(attempt))
+          setState({ ...emptyState<TResult>(epoch), error: cause });
         return undefined;
       }
       if (!isCurrent(attempt)) return undefined;
       attempt.key = crypto.randomUUID();
-      setState({ ...emptyState<TResult>(epoch), pending: true, result: accepted });
+      setState({
+        ...emptyState<TResult>(epoch),
+        pending: true,
+        result: accepted,
+      });
       try {
         await options.onAccepted?.(accepted);
-        if (isCurrent(attempt)) await Promise.all((options.refresh ?? []).map((refresh) => refresh()));
+        if (isCurrent(attempt))
+          await Promise.all(
+            (options.refresh ?? []).map((refresh) => refresh()),
+          );
       } catch (cause) {
-        if (isCurrent(attempt)) setState((previous) => ({ ...previous, refreshError: cause }));
+        if (isCurrent(attempt))
+          setState((previous) => ({ ...previous, refreshError: cause }));
       }
       return isCurrent(attempt) ? accepted : undefined;
     } finally {
       attempt.busy = false;
-      if (isCurrent(attempt)) setState((previous) => ({ ...previous, pending: false }));
+      if (isCurrent(attempt))
+        setState((previous) => ({ ...previous, pending: false }));
     }
   }
 
   const visible = state.epoch === epoch ? state : emptyState<TResult>(epoch);
-  return { pending: visible.pending, error: visible.error, refreshError: visible.refreshError, result: visible.result, reset, execute };
+  return {
+    pending: visible.pending,
+    error: visible.error,
+    refreshError: visible.refreshError,
+    result: visible.result,
+    reset,
+    execute,
+  };
 }

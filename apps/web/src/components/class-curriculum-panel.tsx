@@ -1,7 +1,22 @@
-import { Button, EmptyState, QueryState, RecordFacts, WorkspaceNotice, WorkspacePanel, Textarea, Field } from '@becomuna/brentwood';
+import {
+  Button,
+  EmptyState,
+  QueryState,
+  RecordFacts,
+  WorkspaceNotice,
+  WorkspacePanel,
+  Textarea,
+  Field,
+} from '@becomuna/brentwood';
 import { useEffect, useMemo, useState } from 'react';
-import { listPrivateNotes, type CurriculumActivity } from '../lib/learner-data.js';
-import { formatDateTime as dateTime, formatPrompt as promptOf } from '../lib/format.js';
+import {
+  listPrivateNotes,
+  type CurriculumActivity,
+} from '../lib/learner-data.js';
+import {
+  formatDateTime as dateTime,
+  formatPrompt as promptOf,
+} from '../lib/format.js';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSession } from '../lib/session.js';

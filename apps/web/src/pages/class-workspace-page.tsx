@@ -1,4 +1,13 @@
-import { Button, ContentTabs, PageFrame, PageHeader, QueryState, RecordFacts, WorkspaceNotice, WorkspacePanel } from '@becomuna/brentwood';
+import {
+  Button,
+  ContentTabs,
+  PageFrame,
+  PageHeader,
+  QueryState,
+  RecordFacts,
+  WorkspaceNotice,
+  WorkspacePanel,
+} from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { createApi } from '../lib/api.js';
@@ -12,7 +21,11 @@ import { CurriculumPanel } from '../components/class-curriculum-panel.js';
 import { AssignmentsPanel } from '../components/class-assignments-panel.js';
 import { AssessmentPanel } from '../components/class-assessment-panel.js';
 import { GradesPanel } from '../components/class-grades-panel.js';
-import { SchedulePanel, TracksPanel, EnrollmentAccessPanel } from '../components/class-participation-panels.js';
+import {
+  SchedulePanel,
+  TracksPanel,
+  EnrollmentAccessPanel,
+} from '../components/class-participation-panels.js';
 import { useSdkQuery } from '../lib/query.js';
 
 export function ClassWorkspacePage() {

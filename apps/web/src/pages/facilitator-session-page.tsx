@@ -741,7 +741,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               hasRun={Boolean(activeRunId)}
               occurrenceId={occurrenceId}
               attendance={attendance}
-              onAttendanceChange={(id, value) => setAttendance((current) => ({ ...current, [id]: value }))}
+              onAttendanceChange={(id, value) =>
+                setAttendance((current) => ({ ...current, [id]: value }))
+              }
               onDisconnect={(id) => void disconnectParticipantDevice(id)}
               onRecordAttendance={(id) => void recordAttendance(id)}
               onRecordParticipation={(id) => void recordParticipation(id)}

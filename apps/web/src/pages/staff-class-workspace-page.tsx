@@ -1,4 +1,15 @@
-import { Button, ContentTabs, EmptyState, PageFrame, PageHeader, QueryState, RecordFacts, WorkspaceNotice, WorkspacePanel, StatusBadge } from '@becomuna/brentwood';
+import {
+  Button,
+  ContentTabs,
+  EmptyState,
+  PageFrame,
+  PageHeader,
+  QueryState,
+  RecordFacts,
+  WorkspaceNotice,
+  WorkspacePanel,
+  StatusBadge,
+} from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { createApi, unwrap } from '../lib/api.js';
@@ -8,7 +19,10 @@ import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
-import { AssignmentAuthoringPanel, SubmissionReviewItem } from '../components/teacher-assignment-controls.js';
+import {
+  AssignmentAuthoringPanel,
+  SubmissionReviewItem,
+} from '../components/teacher-assignment-controls.js';
 import { ClassRosterPanel } from '../components/class-roster-panel.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
@@ -262,9 +276,7 @@ export function StaffClassWorkspacePage() {
     {
       id: 'roster',
       label: 'Roster',
-      content: (
-        <ClassRosterPanel classId={classId} roster={roster} />
-      ),
+      content: <ClassRosterPanel classId={classId} roster={roster} />,
     },
     ...(canTeach
       ? [

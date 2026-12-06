@@ -74,9 +74,7 @@ function PersonalClassHistory() {
               {item.endsAt ? (
                 <small>
                   Ends{' '}
-                  <time dateTime={item.endsAt}>
-                    {formatDate(item.endsAt)}
-                  </time>
+                  <time dateTime={item.endsAt}>{formatDate(item.endsAt)}</time>
                 </small>
               ) : null}
             </li>

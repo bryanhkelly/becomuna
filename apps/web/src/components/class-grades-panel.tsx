@@ -1,4 +1,9 @@
-import { EmptyState, QueryState, RecordFacts, WorkspacePanel } from '@becomuna/brentwood';
+import {
+  EmptyState,
+  QueryState,
+  RecordFacts,
+  WorkspacePanel,
+} from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';

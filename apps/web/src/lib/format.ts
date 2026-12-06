@@ -13,7 +13,10 @@ function parsedDate(value: string | Date | null | undefined): Date | null {
 }
 
 /** Date-only facts are civil dates, not UTC instants to shift into local time. */
-export function formatDate(value: string | Date | null | undefined, options: DateDisplayOptions = {}): string {
+export function formatDate(
+  value: string | Date | null | undefined,
+  options: DateDisplayOptions = {},
+): string {
   const date = parsedDate(value);
   if (!date) return options.empty ?? 'Not scheduled';
   const civil = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -28,7 +31,10 @@ export function formatDate(value: string | Date | null | undefined, options: Dat
 }
 
 /** Instants use viewer locale and zone unless an authoritative site zone is supplied. */
-export function formatDateTime(value: string | Date | null | undefined, options: DateDisplayOptions = {}): string {
+export function formatDateTime(
+  value: string | Date | null | undefined,
+  options: DateDisplayOptions = {},
+): string {
   const date = parsedDate(value);
   if (!date) return options.empty ?? 'Not scheduled';
   try {
@@ -43,7 +49,10 @@ export function formatDateTime(value: string | Date | null | undefined, options:
 }
 
 export function formatMonth(value: Date, locale?: string): string {
-  return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(value);
+  return new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    year: 'numeric',
+  }).format(value);
 }
 
 export function viewerTimeZone(): string {

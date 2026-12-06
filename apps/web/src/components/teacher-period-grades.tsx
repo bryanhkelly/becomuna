@@ -58,10 +58,13 @@ function PeriodPreview({
   );
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
-  type Finalization = paths['/api/v1/classes/{classId}/teacher-grade-checkpoints/{checkpointId}/finalization']['post']['responses'][200]['content']['application/json'];
+  type Finalization =
+    paths['/api/v1/classes/{classId}/teacher-grade-checkpoints/{checkpointId}/finalization']['post']['responses'][200]['content']['application/json'];
   const mutation = useSdkMutation<Finalization>();
   const { pending, error, refreshError, result } = mutation;
-  const notice = result ? `${result.finalized.length} Class grades finalized for registrar review.` : undefined;
+  const notice = result
+    ? `${result.finalized.length} Class grades finalized for registrar review.`
+    : undefined;
   const items = preview.data?.items ?? [];
   const available = items.filter(
     (row) => row.state === 'ready' || row.state === 'correction_ready',
@@ -146,22 +149,23 @@ function PeriodPreview({
     await mutation.execute(
       async (idempotencyKey) =>
         unwrap(
-        await client.POST(
-          '/api/v1/classes/{classId}/teacher-grade-checkpoints/{checkpointId}/finalization',
-          {
-            headers,
-            params: { path },
-            body: {
-              idempotencyKey,
-              rows: rows.map((row) => ({
-                enrollmentId: row.id,
-                previewToken: row.previewToken,
-                reason: row.state === 'correction_ready' ? reason.trim() : null,
-              })),
+          await client.POST(
+            '/api/v1/classes/{classId}/teacher-grade-checkpoints/{checkpointId}/finalization',
+            {
+              headers,
+              params: { path },
+              body: {
+                idempotencyKey,
+                rows: rows.map((row) => ({
+                  enrollmentId: row.id,
+                  previewToken: row.previewToken,
+                  reason:
+                    row.state === 'correction_ready' ? reason.trim() : null,
+                })),
+              },
             },
-          },
+          ),
         ),
-      ),
       {
         onAccepted: () => {
           setSelected({});

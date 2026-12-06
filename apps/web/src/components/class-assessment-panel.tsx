@@ -1,4 +1,12 @@
-import { ActionDialog, Button, WorkspaceNotice, WorkspacePanel, Input, Textarea, Field } from '@becomuna/brentwood';
+import {
+  ActionDialog,
+  Button,
+  WorkspaceNotice,
+  WorkspacePanel,
+  Input,
+  Textarea,
+  Field,
+} from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { formatPrompt as promptOf } from '../lib/format.js';

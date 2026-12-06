@@ -1,4 +1,12 @@
-import { ActionDialog, Button, EmptyState, QueryState, RecordFacts, WorkspaceNotice, WorkspacePanel } from '@becomuna/brentwood';
+import {
+  ActionDialog,
+  Button,
+  EmptyState,
+  QueryState,
+  RecordFacts,
+  WorkspaceNotice,
+  WorkspacePanel,
+} from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ScheduleSession } from '../lib/learner-data.js';
@@ -126,7 +134,11 @@ export function TracksPanel({
   );
 }
 
-export function EnrollmentAccessPanel({ enrollmentId }: { enrollmentId: string }) {
+export function EnrollmentAccessPanel({
+  enrollmentId,
+}: {
+  enrollmentId: string;
+}) {
   const { context } = useApiContext();
   const { headers } = useSession();
   const client = useMemo(() => createApi(context), [context]);
