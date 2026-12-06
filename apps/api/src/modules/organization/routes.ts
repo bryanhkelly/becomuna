@@ -253,6 +253,10 @@ const personaRoles = [
 const assignmentRoles = [
   ...personaRoles,
   'organization_administrator',
+  'credential_author',
+  'credential_approver',
+  'credential_issuer',
+  'credential_revoker',
 ] as const;
 
 const scopeKinds = [

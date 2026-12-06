@@ -15,6 +15,7 @@ import {
   AcademicTranscriptRecord,
   type AcademicTranscript,
 } from '../components/academic-transcript-record.js';
+import { ReportCardAdministration } from '../components/report-card-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { TranscriptIssuanceForm } from '../components/transcript-issuance-form.js';
 import { createApi, unwrap } from '../lib/api.js';
@@ -251,6 +252,8 @@ export function RegistrarPage() {
           />
         </WorkspacePanel>
       </div>
+      <ReportCardAdministration key={scopeKey} operationId={operationId}
+        classes={[...new Set((placements.data?.items ?? []).map((row) => row.classId))].map((id) => ({ id, title: id }))} />
       <WorkspacePanel
         title="Issued transcripts"
         description="Read-only snapshots returned by the API. Locally rendered content is not an issued credential or downloadable legal record."

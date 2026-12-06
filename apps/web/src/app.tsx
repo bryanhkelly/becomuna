@@ -236,6 +236,26 @@ const ClassroomConnectPage = lazy(() =>
     default: module.ClassroomConnectPage,
   })),
 );
+const ReportCardsPage = lazy(() =>
+  import('./pages/award-records-page.js').then((module) => ({
+    default: module.ReportCardsPage,
+  })),
+);
+const DeploymentCredentialAdministrationPage = lazy(() =>
+  import('./pages/deployment-credential-administration-page.js').then((module) => ({
+    default: module.DeploymentCredentialAdministrationPage,
+  })),
+);
+const ClassCredentialAdministrationPage = lazy(() =>
+  import('./pages/class-credential-administration-page.js').then((module) => ({
+    default: module.ClassCredentialAdministrationPage,
+  })),
+);
+const CredentialWalletPage = lazy(() =>
+  import('./pages/award-records-page.js').then((module) => ({
+    default: module.CredentialWalletPage,
+  })),
+);
 const LearnerRecordsPage = lazy(() =>
   import('./pages/learner-records-page.js').then((module) => ({
     default: module.LearnerRecordsPage,
@@ -1270,6 +1290,38 @@ export function App() {
             }
           />
           <Route
+            path="/learning/report-cards"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <ReportCardsPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/credentials"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <CredentialWalletPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/family/credentials"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <CredentialWalletPage family />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/family/report-cards"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <ReportCardsPage family />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
             path="/learning/records"
             element={
               <RoleWorkspaceRoute kind="learner">
@@ -1448,8 +1500,16 @@ export function App() {
             path="/deployments/:deploymentId"
             element={<DeploymentDetailPage />}
           />
+          <Route
+            path="/deployments/:deploymentId/credentials"
+            element={<DeploymentCredentialAdministrationPage />}
+          />
           <Route path="/classes" element={<ClassesPage />} />
           <Route path="/classes/:classId" element={<SharedClassPage />} />
+          <Route
+            path="/classes/:classId/credentials"
+            element={<ClassCredentialAdministrationPage />}
+          />
           <Route path="/class/:classId" element={<LegacyClassLink />} />
           <Route path="/enrollments" element={<EnrollmentsPage />} />
           <Route path="/registrar" element={<RegistrarPage />} />

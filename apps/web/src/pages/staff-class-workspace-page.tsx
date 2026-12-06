@@ -23,6 +23,7 @@ import { useSession } from '../lib/session.js';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { ReportingLinks } from '../components/reporting-links.js';
+import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
 import { StudyGroupsPanel } from '../components/study-groups-panel.js';
 
 function messageOf(error: unknown): string | undefined {
@@ -447,6 +448,7 @@ export function StaffClassWorkspacePage() {
   );
 
   const tabs = [
+    ...(canTeach ? [{ id: 'period-grades', label: 'Period grades', content: <TeacherPeriodGrades key={`${scopeKey}:${classId}`} classId={classId} /> }] : []),
     ...(canTeach
       ? [
           {
@@ -732,9 +734,14 @@ export function StaffClassWorkspacePage() {
         title="Teaching and facilitation workspace"
         subtitle="Authorized curriculum, schedule, roster, assignment review, and scoring views for this Class."
         actions={
+          <>
           <Button asChild variant="secondary">
             <Link to="/">Back to workspace</Link>
           </Button>
+          <Button asChild variant="secondary">
+            <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
+          </Button>
+          </>
         }
       />
       {canTeach &&

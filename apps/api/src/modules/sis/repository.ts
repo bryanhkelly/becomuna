@@ -775,4 +775,145 @@ export function attendancePeriodSummary(sql: Sql, operationId: string, from: str
      FROM becomuna_auth.attendance_period_summary($1,$2,$3)`,
     [operationId, from, to],
   );
+export interface ReportCardGradeRow extends QueryResultRow {
+  id: string;
+  student_record_id: string;
+  learner_id: string;
+  class_id: string;
+  class_title: string;
+  checkpoint_id: string;
+  checkpoint_title: string;
+  checkpoint_kind: 'interim' | 'final';
+  grading_period_id: string | null;
+  grading_period_title: string | null;
+  term_id: string | null;
+  term_name: string | null;
+  year_id: string | null;
+  year_name: string | null;
+  issuer_id: string;
+  issuer_name: string;
+  result: Record<string, unknown>;
+  finalized_at: Date;
+  supersedes_id: string | null;
+}
+
+export function reportCardGrades(
+  sql: Sql,
+  operationId: string,
+  learnerId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<ReportCardGradeRow>(
+    `SELECT grade_id AS id, student_record_id, learner_id, class_id,
+            class_title, checkpoint_id, checkpoint_title, checkpoint_kind,
+            grading_period_id, grading_period_title, term_id, term_name,
+            year_id, year_name, issuer_id, issuer_name, result, finalized_at,
+            supersedes_id
+     FROM becomuna_auth.my_report_card_grades($1,$2,$3,$4)`,
+    [operationId, learnerId, limit, after],
+  );
+}
+
+export interface ReportCardPreviewRow extends QueryResultRow {
+  enrollment_id: string;
+  learner_id: string;
+  learner_name: string;
+  student_record_id: string | null;
+  outcome_id: string | null;
+  prior_grade_id: string | null;
+  result: Record<string, unknown> | null;
+  state: 'student_record_missing' | 'grade_not_finalized' | 'published' | 'correction_ready' | 'ready';
+}
+
+export interface ReportCardPublicationRow {
+  enrollmentId: string;
+  studentRecordId: string;
+  outcomeId: string;
+  priorGradeId: string | null;
+}
+
+export interface ReportCardPeriodScope {
+  sessionId: string;
+  digest: string;
+  operationId: string;
+  classId: string;
+  checkpointId: string;
+}
+
+export function reportCardPeriodPreview(sql: Sql, scope: ReportCardPeriodScope, limit: number, after: string | null) {
+  return sql.query<ReportCardPreviewRow>(
+    'SELECT * FROM becomuna_auth.report_card_period_preview($1,$2,$3,$4,$5,$6,$7)',
+    [scope.sessionId, scope.digest, scope.operationId, scope.classId, scope.checkpointId, limit, after],
+  );
+}
+
+export function publishReportCardPeriod(
+  sql: Sql, scope: ReportCardPeriodScope, rows: (ReportCardPublicationRow & { gradeId: string })[],
+) {
+  return sql.query<{ grade_id: string; enrollment_id: string }>(
+    'SELECT * FROM becomuna_auth.publish_report_card_period($1,$2,$3,$4,$5,$6::jsonb)',
+    [scope.sessionId, scope.digest, scope.operationId, scope.classId, scope.checkpointId, JSON.stringify(rows)],
+  );
+}
+
+export interface ReportCardPeriodRow extends QueryResultRow {
+  period_id: string; term_id: string; term_name: string; year_name: string;
+  code: string; title: string; starts_on: string; ends_on: string;
+  posting_opens_at: Date | null; posting_closes_at: Date | null;
+}
+export interface ReportCardCheckpointRow extends QueryResultRow {
+  checkpoint_id: string; period_id: string; period_title: string; title: string; kind: 'interim' | 'final';
+  window_start: Date | null; window_end: Date | null; posting_opens_at: Date | null; posting_closes_at: Date | null;
+}
+export interface GradingPeriodInput {
+  termId: string; code: string; title: string; startsOn: string; endsOn: string;
+  postingOpensAt?: string | null; postingClosesAt?: string | null; idempotencyKey: string;
+}
+export interface GradeCheckpointInput {
+  periodId: string; code: string; title: string; kind: 'interim' | 'final'; timezone: string; idempotencyKey: string;
+}
+type PeriodConfigScope = Pick<ReportCardPeriodScope, 'sessionId' | 'digest' | 'operationId'>;
+export function listReportCardPeriods(sql: Sql, scope: PeriodConfigScope, limit: number, after: string | null) {
+  return sql.query<ReportCardPeriodRow>(
+    'SELECT period_id,term_id,term_name,year_name,code,title,starts_on::text,ends_on::text,posting_opens_at,posting_closes_at FROM becomuna_auth.list_report_card_periods($1,$2,$3,$4,$5)',
+    [scope.sessionId, scope.digest, scope.operationId, limit, after],
+  );
+}
+export function createReportCardPeriod(sql: Sql, scope: PeriodConfigScope, periodId: string, body: GradingPeriodInput) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.create_report_card_period($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS id',
+    [scope.sessionId, scope.digest, scope.operationId, periodId, body.termId, body.code, body.title, body.startsOn, body.endsOn, body.postingOpensAt ?? null, body.postingClosesAt ?? null],
+  );
+}
+export function listReportCardCheckpoints(sql: Sql, scope: PeriodConfigScope, classId: string, limit: number, after: string | null) {
+  return sql.query<ReportCardCheckpointRow>(
+    'SELECT * FROM becomuna_auth.list_report_card_checkpoints($1,$2,$3,$4,$5,$6)',
+    [scope.sessionId, scope.digest, scope.operationId, classId, limit, after],
+  );
+}
+export function createReportCardCheckpoint(sql: Sql, scope: PeriodConfigScope, classId: string, checkpointId: string, body: GradeCheckpointInput) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.create_report_card_checkpoint($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id',
+    [scope.sessionId, scope.digest, scope.operationId, classId, checkpointId, body.periodId, body.code, body.title, body.kind, body.timezone],
+  );
+}
+
+export interface ClassPeriodPolicyRow extends QueryResultRow {
+  binding_id: string; policy_version_id: string; name: string; valid_from: Date; valid_to: Date | null;
+  method: string | null; bands: unknown;
+}
+export interface ClassPeriodPolicyInput {
+  operationId: string; name: string; bands: { label: string; minPercent: number }[];
+  validFrom: string; validTo: string; idempotencyKey: string;
+}
+export function classPeriodPolicies(sql: Sql, scope: PeriodConfigScope, classId: string, limit: number, after: string | null) {
+  return sql.query<ClassPeriodPolicyRow>('SELECT * FROM becomuna_auth.list_class_period_grading_policies($1,$2,$3,$4,$5,$6)',
+    [scope.sessionId, scope.digest, scope.operationId, classId, limit, after]);
+}
+export function configureClassPeriodPolicy(sql: Sql, scope: PeriodConfigScope, classId: string,
+  ids: { binding: string; policy: string; policyVersion: string; scale: string; scaleVersion: string }, body: ClassPeriodPolicyInput) {
+  return sql.query<{id: string}>('SELECT becomuna_auth.configure_class_period_grading_policy($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12,$13) AS id',
+    [scope.sessionId, scope.digest, scope.operationId, classId, ids.binding, ids.policy, ids.policyVersion, ids.scale, ids.scaleVersion,
+      body.name, JSON.stringify(body.bands), body.validFrom, body.validTo]);
 }

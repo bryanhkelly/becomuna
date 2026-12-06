@@ -135,6 +135,10 @@ export function ClassDetailPage() {
                   <Button asChild variant="outline">
                     <Link to="/classes">Back to directory</Link>
                   </Button>
+                  <Button asChild variant="outline">
+                    <Link to={`/classes/${classId}/credentials`}>Credentials</Link>
+                  </Button>
+
                   <Button
                     type="button"
                     variant="secondary"
