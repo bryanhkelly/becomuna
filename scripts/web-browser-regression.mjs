@@ -409,6 +409,19 @@ try {
           await page
             .getByText('Browser instructor discussion prompt.', { exact: true })
             .waitFor();
+          // Recovered from #84: read state and a threaded reply are
+          // persisted commands, verified in the readback below.
+          await page.getByText('Unread', { exact: true }).waitFor();
+          await page
+            .getByRole('button', { name: 'Mark read', exact: true })
+            .click();
+          await page
+            .getByText('Unread', { exact: true })
+            .waitFor({ state: 'hidden' });
+          await page
+            .getByRole('button', { name: 'Reply', exact: true })
+            .click();
+          await page.getByText('Replying to', { exact: false }).waitFor();
           await page
             .getByLabel('Message (required)', { exact: true })
             .fill('Browser collaboration acceptance.');
@@ -511,7 +524,22 @@ try {
       '-At',
       '-c',
       // 0056: group discussion persists as canonical thread messages only.
-      `SELECT (SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
+      `SELECT (SELECT count(*) FROM study_groups g
+          JOIN study_group_members m ON m.group_id=g.id AND m.state='active'
+          JOIN class_enrollments ce ON ce.id=m.class_enrollment_id
+          JOIN communication_threads t ON t.study_group_id=g.id AND t.thread_kind='study_group'
+          JOIN communication_messages c ON c.thread_id=t.id
+          JOIN communication_read_states rs ON rs.message_id=c.id AND rs.person_id=ce.person_id
+          WHERE g.class_id='1000000b-0000-4000-8000-000000000007' AND g.title='Browser peer study'
+            AND c.body='Browser instructor discussion prompt.')
+        || '|' || (SELECT count(*) FROM study_groups g
+          JOIN communication_threads t ON t.study_group_id=g.id AND t.thread_kind='study_group'
+          JOIN communication_messages c ON c.thread_id=t.id
+          JOIN communication_messages parent ON parent.id=c.reply_to_id AND parent.thread_id=c.thread_id
+          WHERE g.class_id='1000000b-0000-4000-8000-000000000007' AND g.title='Browser peer study'
+            AND c.body='Browser collaboration acceptance.'
+            AND parent.body='Browser instructor discussion prompt.')
+        || '|' || (SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
           JOIN communication_threads t ON t.study_group_id=g.id AND t.thread_kind='study_group'
           JOIN communication_messages c ON c.thread_id=t.id
           WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
@@ -524,8 +552,8 @@ try {
   ).trim();
   assert.equal(
     studyGroupReadback,
-    '2|0',
-    'Study Groups cross-role browser persistence (canonical messages, no legacy posts)',
+    '1|1|2|0',
+    'Study Groups cross-role browser persistence (read state, threaded reply, canonical messages, no legacy posts)',
   );
   const attendanceReadback = execFileSync(
     'psql',

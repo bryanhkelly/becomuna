@@ -459,6 +459,23 @@ void test(
         assert.equal(post.response.status, 200, JSON.stringify(post.error));
         const postId = post.data?.postId;
         assert.ok(postId);
+        // The group discussion is the canonical internal thread (0056).
+        const inbox = await client.GET('/api/v1/me/communication-threads', {
+          headers,
+        });
+        assert.equal(inbox.response.status, 200);
+        const thread = inbox.data?.items.find(
+          (item) => item.studyGroupId === groupId,
+        );
+        assert.ok(thread);
+        const history = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path: { threadId: thread.threadId } } },
+        );
+        assert.equal(history.response.status, 200);
+        assert.ok(
+          history.data?.items.some((item) => item.messageId === postId),
+        );
         const moderation = {
           headers,
           params: { path: { classId, groupId, postId } },
@@ -478,6 +495,13 @@ void test(
           moderation,
         );
         assert.equal(hidden.response.status, 200, JSON.stringify(hidden.error));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM communication_messages m JOIN communication_threads t ON t.id=m.thread_id WHERE m.id='${postId}' AND t.study_group_id='${groupId}' AND m.hidden_at IS NOT NULL`,
+          ).trim(),
+          '1',
+        );
         const cancel = await client.POST(
           '/api/v1/classes/{classId}/study-groups/{groupId}/sessions/{occurrenceId}/transitions',
           {
