@@ -283,6 +283,15 @@ void test(
       );
 
       await signIn('identity-token-outsider');
+      const consentBefore = await client.GET(
+        '/api/v1/classes/{classId}/registration/people/{personId}',
+        { params: { path: { classId: IDS.reading, personId: IDS.uma } } },
+      );
+      assert.equal(consentBefore.response.status, 200);
+      assert.equal(consentBefore.data?.consentVersion, CONSENT_VERSION);
+      assert.equal(consentBefore.data?.consentText, CONSENT_TEXT);
+      assert.equal(consentBefore.data?.consentDigest, CONSENT_DIGEST);
+      assert.equal(consentBefore.data?.currentConsentId, null);
       const accepted = await client.POST('/api/v1/enrollment-consents', {
         body: {
           personId: IDS.uma,
@@ -304,6 +313,12 @@ void test(
         'granted|class_enrollment|true',
       );
 
+      const consentAfter = await client.GET(
+        '/api/v1/classes/{classId}/registration/people/{personId}',
+        { params: { path: { classId: IDS.reading, personId: IDS.uma } } },
+      );
+      assert.equal(consentAfter.response.status, 200);
+      assert.equal(consentAfter.data?.currentConsentId, consentId);
       const enrolled = await client.POST('/api/v1/class-enrollments', {
         body: {
           classId: IDS.reading,

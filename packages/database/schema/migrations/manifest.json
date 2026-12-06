@@ -598,6 +598,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0060-workspace-site-scope and recorded its artifact checksum",
       "skippedMessage": "skipped 0060-workspace-site-scope; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0061-registration-readback",
+      "sql": "0061-registration-readback.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "f05cc5a7e0bcccb04ebe86b2b02c956092ca0bab9223d246c98a0786b08f226a",
+      "artifact": "../forward/0061-registration-readback.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0061-registration-readback and recorded its artifact checksum",
+      "skippedMessage": "skipped 0061-registration-readback; recorded checksum matches the forward artifact"
     }
   ]
 }

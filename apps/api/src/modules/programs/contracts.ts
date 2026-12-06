@@ -101,6 +101,47 @@ export const programResponses = {
     creditEligible: boolean,
     entitlementRequired: boolean,
   }),
+  getClassRegistrationReadback: record({
+    classId: uuidSchema,
+    personId: uuidSchema,
+    windowId: nullable(uuidSchema),
+    consentVersion: nullable(string),
+    consentText: nullable(string),
+    consentDigest: nullable(string),
+    currentConsentId: nullable(uuidSchema),
+    enrollmentPlacements: {
+      type: 'array',
+      items: record({
+        classEnrollmentId: uuidSchema,
+        enrollmentId: uuidSchema,
+        state: string,
+        creditMode: string,
+        consentId: nullable(uuidSchema),
+      }),
+    },
+    waitlistEntries: {
+      type: 'array',
+      items: record({
+        waitlistId: uuidSchema,
+        windowId: uuidSchema,
+        state: string,
+        queuedAt: string,
+        creditMode: nullable(string),
+        admissionOfferId: nullable(uuidSchema),
+        repeatAuthorizationId: nullable(uuidSchema),
+        reservations: {
+          type: 'array',
+          items: record({
+            reservationId: uuidSchema,
+            state: string,
+            expiresAt: string,
+            classEnrollmentId: nullable(uuidSchema),
+            unexpiredHold: boolean,
+          }),
+        },
+      }),
+    },
+  }),
   getClassCurriculum: record({
     classId: uuidSchema,
     courseVersionId: nullable(uuidSchema),

@@ -2,7 +2,9 @@ import { MutationNotice } from '../components/mutation-notice.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
+  ActionDialog,
   Button,
+  Checkbox,
   Field,
   Select,
   PageFrame,
@@ -12,9 +14,10 @@ import {
   Notice,
   Panel,
 } from '@becomuna/brentwood';
+import type { paths } from '@becomuna/sdk';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { requestId, unwrap } from '../lib/api.js';
+import { unwrap } from '../lib/api.js';
 import { loadRegistration } from '../lib/learner-data.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -23,6 +26,13 @@ import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
 
 type CreditMode = 'credit' | 'noncredit' | 'audit';
+type Readback =
+  paths['/api/v1/classes/{classId}/registration/people/{personId}']['get']['responses'][200]['content']['application/json'];
+type WaitlistEntry = Readback['waitlistEntries'][number];
+
+function isCreditMode(value: string | null): value is CreditMode {
+  return value === 'credit' || value === 'noncredit' || value === 'audit';
+}
 
 export function RegistrationPage() {
   const { classId = '' } = useParams();
@@ -75,243 +85,249 @@ function RegistrationJourney({ classId }: { classId: string }) {
   const [selectedPerson, setSelectedPerson] = useState('');
   const personId = selectedPerson || session?.actor.personId;
   const authorizedSelection = Boolean(personId && canSelect(personId));
-  const [creditMode, setCreditMode] = useState<CreditMode>('noncredit');
-  const [reservationId, setReservationId] = useState<string>();
-  const [pending, setPending] = useState<string>();
-  const [message, setMessage] = useState<string>();
-  const mutation = useSdkMutation<() => void>();
-  const [confirmedPeople, setConfirmedPeople] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const [waitlistedPeople, setWaitlistedPeople] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const ownEnrollment = useSdkQuery(
-    `${scopeKey}:registration:own-enrollment:${classId}`,
+  // Registration state is read back from the server for the selected person
+  // (consent, placements, waitlist and held seats), so it survives reloads
+  // and is shared between learners and their guardians.
+  const readback = useSdkQuery(
+    `${scopeKey}:registration:${classId}:${personId || ''}:${String(authorizedSelection)}`,
     async (signal) => {
-      const response = await client.GET(
-        '/api/v1/classes/{classId}/learning-progress',
-        {
-          headers,
-          signal,
-          params: { path: { classId } },
-        },
+      if (!personId || !authorizedSelection) return null;
+      return unwrap(
+        await client.GET(
+          '/api/v1/classes/{classId}/registration/people/{personId}',
+          { headers, signal, params: { path: { classId, personId } } },
+        ),
       );
-      if (response.response.status === 404) return null;
-      return unwrap(response);
     },
   );
-  const confirmed = Boolean(
-    personId &&
-    (confirmedPeople.has(personId) ||
-      (!selectedPerson && ownEnrollment.data?.classEnrollmentId)),
-  );
-  const waitlisted = Boolean(personId && waitlistedPeople.has(personId));
-
-  function markConfirmed(id: string) {
-    setConfirmedPeople((current) => new Set([...current, id]));
-    setWaitlistedPeople((current) => {
-      const next = new Set(current);
-      next.delete(id);
-      return next;
-    });
-  }
+  const [creditMode, setCreditMode] = useState<CreditMode>('noncredit');
+  const [acknowledged, setAcknowledged] = useState('');
+  const [pending, setPending] = useState<string>();
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const [message, setMessage] = useState<string>();
+  const mutation = useSdkMutation<string>();
   const inFlight = useRef(false);
-  const replayKeys = useRef(new Map<string, string>());
 
-  function begin(action: string) {
-    if (inFlight.current) return false;
-    inFlight.current = true;
-    setPending(action);
-    setMessage(undefined);
-    return true;
-  }
-
-  function finish() {
-    inFlight.current = false;
-    setPending(undefined);
-  }
-
-  function intentKey(action: string) {
-    const intent = JSON.stringify([
-      action,
-      classId,
-      personId,
-      creditMode,
-      reservationId,
-    ]);
-    const existing = replayKeys.current.get(intent);
-    if (existing) return existing;
-    const next = requestId();
-    replayKeys.current.set(intent, next);
-    return next;
-  }
+  const data = readback.data;
+  const currentWindow = data?.windowId;
+  const policy =
+    data?.consentVersion && data.consentText && data.consentDigest
+      ? {
+          version: data.consentVersion,
+          text: data.consentText,
+          digest: data.consentDigest,
+        }
+      : null;
+  const policyKey = JSON.stringify([
+    personId,
+    currentWindow,
+    policy?.version,
+    policy?.digest,
+  ]);
+  const consentReady = Boolean(
+    data && (!data.consentDigest || (policy && data.currentConsentId)),
+  );
+  const activePlacement = data?.enrollmentPlacements.find(
+    (item) => item.state === 'active',
+  );
+  const pendingPlacement = data?.enrollmentPlacements.find(
+    (item) => item.state === 'pending',
+  );
+  const liveEntry = data?.waitlistEntries.find(
+    (item) =>
+      item.windowId === currentWindow &&
+      (item.state === 'waiting' || item.state === 'offered'),
+  );
+  const ready = Boolean(
+    session &&
+    authorizedSelection &&
+    data &&
+    !registration.loading &&
+    !registration.error &&
+    !readback.loading &&
+    !readback.error &&
+    !pending,
+  );
+  const actions = registrationActions({
+    ready:
+      ready &&
+      consentReady &&
+      !activePlacement &&
+      !pendingPlacement &&
+      !liveEntry &&
+      (creditMode !== 'credit' || Boolean(registration.data?.creditEligible)),
+    windowState: currentWindow ? registration.data?.windowState : 'closed',
+    remaining: registration.data?.remaining,
+    reservationId: undefined,
+  });
 
   function resetSelection() {
     setMessage(undefined);
+    setAcknowledged('');
     mutation.reset();
   }
 
+  /** One command at a time. The retry key is stable for the exact intent
+   * until the server accepts it, and no further action is offered until the
+   * server projection has been read back. */
   async function perform(
     action: string,
-    command: () => Promise<() => void>,
-    refreshOwn = false,
+    detail: string,
+    command: (idempotencyKey: string) => Promise<string>,
   ) {
-    if (!begin(action)) return;
+    if (!ready || inFlight.current) return;
+    inFlight.current = true;
+    setPending(action);
+    setMessage(undefined);
     try {
       await mutation.execute(command, {
-        onAccepted: (apply) => apply(),
-        refresh: refreshOwn
-          ? [registration.refetch, ownEnrollment.refetch]
-          : [registration.refetch],
+        intent: JSON.stringify([action, classId, personId, detail]),
+        onAccepted: (summary) => {
+          setMessage(summary);
+          setAcknowledged('');
+          readback.setData(undefined);
+        },
+        refresh: [readback.refetch, registration.refetch],
       });
     } finally {
-      finish();
+      inFlight.current = false;
+      setPending(undefined);
     }
   }
 
-  async function enroll() {
-    if (!session || !personId || !authorizedSelection) return;
-    await perform(
-      'enroll',
-      async () => {
-        const result = unwrap(
-          await client.POST('/api/v1/class-enrollments', {
-            headers,
-            body: {
-              personId,
-              classId,
-              creditMode,
-              idempotencyKey: intentKey('enroll'),
-            },
-          }),
-        );
-        return () => {
-          if (result.state === 'active') markConfirmed(personId);
-          setMessage(`Enrollment status: ${result.state}.`);
-        };
-      },
-      true,
-    );
-  }
-
-  async function holdSeat() {
-    if (!session || !personId || !authorizedSelection) return;
-    await perform('hold', async () => {
+  async function acceptConsent() {
+    if (!personId || !policy || acknowledged !== policyKey) return;
+    await perform('consent', policyKey, async (idempotencyKey) => {
       const result = unwrap(
-        await client.POST('/api/v1/seat-reservations', {
+        await client.POST('/api/v1/enrollment-consents', {
           headers,
           body: {
             personId,
             classId,
-            creditMode,
-            idempotencyKey: intentKey('hold'),
+            consentVersion: policy.version,
+            consentDigest: policy.digest,
+            acceptedConsent: true,
+            idempotencyKey,
           },
         }),
       );
-      return () => {
-        setReservationId(
-          result.state === 'held' ? result.reservationId : undefined,
-        );
-        setMessage(`Seat reservation is ${result.state}.`);
-      };
+      return `Consent decision: ${result.decision}.`;
+    });
+  }
+
+  async function revokeConsent() {
+    const consentId = data?.currentConsentId;
+    setConfirmRevoke(false);
+    if (!consentId) return;
+    await perform('revoke', consentId, async (idempotencyKey) => {
+      const result = unwrap(
+        await client.POST(
+          '/api/v1/enrollment-consents/{consentId}/revocation',
+          {
+            headers,
+            params: { path: { consentId } },
+            body: { idempotencyKey },
+          },
+        ),
+      );
+      return `Consent decision: ${result.decision}.`;
+    });
+  }
+
+  async function enroll() {
+    if (!personId || !actions.enroll) return;
+    await perform('enroll', creditMode, async (idempotencyKey) => {
+      const result = unwrap(
+        await client.POST('/api/v1/class-enrollments', {
+          headers,
+          body: { personId, classId, creditMode, idempotencyKey },
+        }),
+      );
+      return `Enrollment status: ${result.state}.`;
+    });
+  }
+
+  async function holdSeat() {
+    if (!personId || !actions.enroll) return;
+    await perform('hold', creditMode, async (idempotencyKey) => {
+      const result = unwrap(
+        await client.POST('/api/v1/seat-reservations', {
+          headers,
+          body: { personId, classId, creditMode, idempotencyKey },
+        }),
+      );
+      return `Seat reservation status: ${result.state}.`;
     });
   }
 
   async function joinWaitlist() {
-    if (!session || !personId || !authorizedSelection) return;
-    await perform('waitlist', async () => {
+    if (!personId || !actions.waitlist) return;
+    await perform('waitlist', creditMode, async (idempotencyKey) => {
       const result = unwrap(
         await client.POST('/api/v1/waitlist-entries', {
           headers,
-          body: {
-            personId,
-            classId,
-            creditMode,
-            idempotencyKey: intentKey('waitlist'),
-          },
+          body: { personId, classId, creditMode, idempotencyKey },
         }),
       );
-      return () => {
-        if (result.state === 'waiting' || result.state === 'offered')
-          setWaitlistedPeople((current) => new Set([...current, personId]));
-        setMessage(`Waitlist status: ${result.state}.`);
-      };
+      return `Waitlist status: ${result.state}.`;
     });
   }
 
-  async function releaseSeat() {
-    if (!reservationId) return;
-    await perform('release', async () => {
+  async function claimSeat(entry: WaitlistEntry, reservationId: string) {
+    const mode = entry.creditMode;
+    if (!personId || !isCreditMode(mode) || !consentReady) return;
+    if (
+      entry.windowId !== currentWindow ||
+      entry.state !== 'offered' ||
+      !entry.reservations.some(
+        (item) => item.reservationId === reservationId && item.unexpiredHold,
+      ) ||
+      activePlacement ||
+      pendingPlacement
+    )
+      return;
+    await perform('claim', reservationId, async (idempotencyKey) => {
+      const result = unwrap(
+        await client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
+          headers,
+          params: { path: { reservationId } },
+          body: {
+            personId,
+            creditMode: mode,
+            ...(entry.admissionOfferId
+              ? { admissionOfferId: entry.admissionOfferId }
+              : {}),
+            ...(entry.repeatAuthorizationId
+              ? { repeatAuthorizationId: entry.repeatAuthorizationId }
+              : {}),
+            idempotencyKey,
+          },
+        }),
+      );
+      return result.reservationState === 'consumed'
+        ? 'Enrollment confirmed. The placement is shown below.'
+        : `Reservation status: ${result.reservationState}.`;
+    });
+  }
+
+  async function releaseSeat(reservationId: string) {
+    await perform('release', reservationId, async () => {
       const result = unwrap(
         await client.POST('/api/v1/seat-reservations/{reservationId}/release', {
           headers,
           params: { path: { reservationId } },
         }),
       );
-      return () => {
-        setReservationId(undefined);
-        replayKeys.current.clear();
-        setMessage(`Reservation is ${result.state}.`);
-      };
+      return `Reservation status: ${result.state}.`;
     });
   }
-
-  async function claimSeat() {
-    if (!session || !personId || !authorizedSelection || !reservationId) return;
-    await perform(
-      'claim',
-      async () => {
-        const result = unwrap(
-          await client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
-            headers,
-            params: { path: { reservationId } },
-            body: {
-              personId,
-              creditMode,
-              idempotencyKey: intentKey('claim'),
-            },
-          }),
-        );
-        return () => {
-          setReservationId(undefined);
-          if (result.reservationState === 'consumed') markConfirmed(personId);
-          setMessage(
-            result.reservationState === 'consumed'
-              ? `Enrollment confirmed (${result.creditMode}).`
-              : `Reservation ${result.reservationState}.`,
-          );
-        };
-      },
-      true,
-    );
-  }
-
-  const ready = Boolean(
-    session &&
-    authorizedSelection &&
-    !registration.loading &&
-    !registration.error &&
-    (Boolean(selectedPerson) ||
-      (!ownEnrollment.loading && !ownEnrollment.error)) &&
-    !pending &&
-    !confirmed &&
-    !waitlisted &&
-    (creditMode !== 'credit' || registration.data?.creditEligible),
-  );
-  const actions = registrationActions({
-    ready,
-    windowState: registration.data?.windowState,
-    remaining: registration.data?.remaining,
-    reservationId,
-  });
 
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
       <PageHeader
         eyebrow="Class registration"
         title={registration.data?.title || 'Check registration'}
-        subtitle="Choose who is attending, review availability, and confirm participation."
+        subtitle="Choose who is attending, review requirements, and confirm participation."
         actions={
           <Button asChild variant="secondary">
             <Link to="/discover">Back to discovery</Link>
@@ -337,7 +353,9 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 { label: 'Class state', value: registration.data.state },
                 {
                   label: 'Registration',
-                  value: registration.data.windowState || 'Closed',
+                  value: currentWindow
+                    ? registration.data.windowState || 'Open'
+                    : 'Not open',
                 },
                 {
                   label: 'Audience',
@@ -365,11 +383,43 @@ function RegistrationJourney({ classId }: { classId: string }) {
             />
           </Panel>
         ) : null}
-        <Notice tone="attention">
-          Registration is subject to the current eligibility and consent rules.
-          If required consent has not been recorded, registration cannot
-          proceed. Online consent collection is not yet available here.
-        </Notice>
+        {canRepresent ? (
+          <Panel title="Who is attending?">
+            <div className="form-stack">
+              <Field label="Learner">
+                <Select
+                  value={selectedPerson}
+                  disabled={Boolean(pending)}
+                  onChange={(event) => {
+                    setSelectedPerson(event.target.value);
+                    setCreditMode('noncredit');
+                    resetSelection();
+                  }}
+                >
+                  <option value="">Myself</option>
+                  {dependents.map((item) => (
+                    <option key={item.personId} value={item.personId}>
+                      {item.givenName} {item.familyName}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              {authorities.loading ? <p>Checking family authority…</p> : null}
+              {authorities.error ? (
+                <Notice tone="attention">
+                  Family authority could not be loaded.
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void authorities.refetch()}
+                  >
+                    Retry
+                  </Button>
+                </Notice>
+              ) : null}
+            </div>
+          </Panel>
+        ) : null}
         {registration.data?.entitlementRequired ? (
           <Notice tone="attention">
             This offering requires an existing valid entitlement. If you have
@@ -378,143 +428,266 @@ function RegistrationJourney({ classId }: { classId: string }) {
             available here.
           </Notice>
         ) : null}
-        <Panel title="Register for this Class">
-          <div className="form-stack">
-            {canRepresent ? (
-              <>
-                <Field label="Who is attending?">
-                  <Select
-                    value={selectedPerson}
-                    disabled={Boolean(pending || reservationId)}
-                    onChange={(event) => {
-                      setSelectedPerson(event.target.value);
-                      resetSelection();
-                    }}
-                  >
-                    <option value="">Myself</option>
-                    {dependents.map((item) => (
-                      <option key={item.personId} value={item.personId}>
-                        {item.givenName} {item.familyName}
-                      </option>
+        <QueryState
+          loading={
+            readback.loading ? 'Checking registration records.' : undefined
+          }
+          error={
+            readback.error instanceof Error ? readback.error.message : undefined
+          }
+          onRetry={() => void readback.refetch()}
+        >
+          {data ? (
+            <>
+              {policy ? (
+                <Panel title="Registration consent">
+                  <div className="form-stack">
+                    <p>Policy version: {policy.version}</p>
+                    <p className="prompt-block">{policy.text}</p>
+                    {data.currentConsentId ? (
+                      <>
+                        <Notice tone="success">
+                          Current consent is recorded for this learner.
+                        </Notice>
+                        <div className="inline-actions">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={!ready}
+                            loading={pending === 'revoke'}
+                            onClick={() => setConfirmRevoke(true)}
+                          >
+                            Revoke consent
+                          </Button>
+                        </div>
+                        <ActionDialog
+                          open={confirmRevoke}
+                          title="Revoke this enrollment consent?"
+                          description="The revocation is persisted by the consent command. The original consent record remains in history."
+                          confirmLabel="Revoke consent"
+                          destructive
+                          pending={pending === 'revoke'}
+                          pendingLabel="Revoking"
+                          onConfirm={() => void revokeConsent()}
+                          onClose={() => setConfirmRevoke(false)}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <label>
+                          <Checkbox
+                            checked={acknowledged === policyKey}
+                            disabled={!ready}
+                            onChange={(event) =>
+                              setAcknowledged(
+                                event.target.checked ? policyKey : '',
+                              )
+                            }
+                          />{' '}
+                          I have read and accept this registration policy for
+                          the selected learner.
+                        </label>
+                        <div className="inline-actions">
+                          <Button
+                            type="button"
+                            disabled={!ready || acknowledged !== policyKey}
+                            loading={pending === 'consent'}
+                            onClick={() => void acceptConsent()}
+                          >
+                            Record consent
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </Panel>
+              ) : data.consentDigest ? (
+                <Notice tone="attention">
+                  The required consent policy is unavailable. Registration is
+                  blocked.
+                </Notice>
+              ) : null}
+              <Panel title="Registration status">
+                <div className="form-stack">
+                  {activePlacement ? (
+                    <>
+                      <Notice tone="success">
+                        Active enrollment confirmed for this learner (
+                        {activePlacement.creditMode}).
+                      </Notice>
+                      <div className="inline-actions">
+                        <Button asChild variant="secondary">
+                          <Link to={selectedPerson ? '/family' : '/learning'}>
+                            {selectedPerson
+                              ? 'Return to family'
+                              : 'Go to My Learning'}
+                          </Link>
+                        </Button>
+                      </div>
+                    </>
+                  ) : pendingPlacement ? (
+                    <Notice tone="info">
+                      Enrollment is pending. This is not yet active
+                      participation.
+                    </Notice>
+                  ) : (
+                    <p>No active enrollment is recorded for this learner.</p>
+                  )}
+                  {data.enrollmentPlacements
+                    .filter(
+                      (item) =>
+                        item.state !== 'active' && item.state !== 'pending',
+                    )
+                    .map((item) => (
+                      <p key={item.classEnrollmentId}>
+                        Prior placement: {item.state} ({item.creditMode})
+                      </p>
                     ))}
-                  </Select>
-                </Field>
-                {authorities.loading ? <p>Checking family authority…</p> : null}
-                {authorities.error ? (
-                  <Notice tone="attention">
-                    Family authority could not be loaded.
+                  {data.waitlistEntries.map((entry) => (
+                    <div key={entry.waitlistId} className="form-stack">
+                      <p>
+                        Waitlist status: {entry.state} since{' '}
+                        {new Date(entry.queuedAt).toLocaleString()}
+                      </p>
+                      {entry.reservations.map((reservation) => (
+                        <div
+                          key={reservation.reservationId}
+                          className="form-stack"
+                        >
+                          <p>
+                            Seat:{' '}
+                            {reservation.state === 'held' &&
+                            !reservation.unexpiredHold
+                              ? 'expired hold'
+                              : reservation.state}
+                            {reservation.state === 'held'
+                              ? ` (expires ${new Date(reservation.expiresAt).toLocaleString()})`
+                              : ''}
+                          </p>
+                          {reservation.state === 'held' ? (
+                            <div className="inline-actions">
+                              {reservation.unexpiredHold &&
+                              entry.windowId === currentWindow &&
+                              entry.state === 'offered' ? (
+                                <Button
+                                  type="button"
+                                  disabled={
+                                    !ready ||
+                                    !consentReady ||
+                                    Boolean(
+                                      activePlacement || pendingPlacement,
+                                    ) ||
+                                    !isCreditMode(entry.creditMode)
+                                  }
+                                  loading={pending === 'claim'}
+                                  onClick={() =>
+                                    void claimSeat(
+                                      entry,
+                                      reservation.reservationId,
+                                    )
+                                  }
+                                >
+                                  Claim held seat
+                                </Button>
+                              ) : null}
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                disabled={!ready}
+                                loading={pending === 'release'}
+                                onClick={() =>
+                                  void releaseSeat(reservation.reservationId)
+                                }
+                              >
+                                Release seat
+                              </Button>
+                            </div>
+                          ) : null}
+                          {reservation.state === 'held' &&
+                          !isCreditMode(entry.creditMode) ? (
+                            <Notice tone="attention">
+                              The original participation mode is unavailable.
+                              Contact the registrar before claiming.
+                            </Notice>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                  <div className="inline-actions">
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => void authorities.refetch()}
+                      disabled={Boolean(pending)}
+                      onClick={() => void readback.refetch()}
                     >
-                      Retry
+                      Refresh status
                     </Button>
-                  </Notice>
-                ) : null}
-              </>
-            ) : null}
-            <Field label="Participation mode">
-              <Select
-                value={creditMode}
-                disabled={Boolean(
-                  pending || reservationId || confirmed || waitlisted,
-                )}
-                onChange={(event) => {
-                  setCreditMode(event.target.value as CreditMode);
-                  resetSelection();
-                }}
-              >
-                {registration.data?.creditEligible ? (
-                  <option value="credit">Credit</option>
-                ) : null}
-                <option value="noncredit">Noncredit</option>
-                <option value="audit">Audit</option>
-              </Select>
-            </Field>
-            <div className="inline-actions">
-              <Button
-                type="button"
-                onClick={() => void enroll()}
-                loading={pending === 'enroll'}
-                disabled={!actions.enroll}
-              >
-                Register now
-              </Button>
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={() => void holdSeat()}
-                loading={pending === 'hold'}
-                disabled={!actions.enroll}
-              >
-                Hold a seat
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => void joinWaitlist()}
-                loading={pending === 'waitlist'}
-                disabled={!actions.waitlist}
-              >
-                Join waitlist
-              </Button>
-              {reservationId ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => void claimSeat()}
-                    loading={pending === 'claim'}
-                    disabled={!actions.claim}
-                  >
-                    Claim held seat
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => void releaseSeat()}
-                    loading={pending === 'release'}
-                    disabled={Boolean(pending)}
-                  >
-                    Release seat
-                  </Button>
-                </>
+                  </div>
+                </div>
+              </Panel>
+              {!activePlacement &&
+              !pendingPlacement &&
+              !liveEntry &&
+              currentWindow ? (
+                <Panel title="Register for this Class">
+                  <div className="form-stack">
+                    <Field label="Participation mode">
+                      <Select
+                        value={creditMode}
+                        disabled={!ready}
+                        onChange={(event) => {
+                          setCreditMode(event.target.value as CreditMode);
+                          setMessage(undefined);
+                          mutation.reset();
+                        }}
+                      >
+                        {registration.data?.creditEligible ? (
+                          <option value="credit">Credit</option>
+                        ) : null}
+                        <option value="noncredit">Noncredit</option>
+                        <option value="audit">Audit</option>
+                      </Select>
+                    </Field>
+                    {!consentReady ? (
+                      <Notice tone="info">
+                        Record the current consent before registering.
+                      </Notice>
+                    ) : null}
+                    <div className="inline-actions">
+                      <Button
+                        type="button"
+                        onClick={() => void enroll()}
+                        loading={pending === 'enroll'}
+                        disabled={!actions.enroll}
+                      >
+                        Register now
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        type="button"
+                        onClick={() => void holdSeat()}
+                        loading={pending === 'hold'}
+                        disabled={!actions.enroll}
+                      >
+                        Hold a seat
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => void joinWaitlist()}
+                        loading={pending === 'waitlist'}
+                        disabled={!actions.waitlist}
+                      >
+                        Join waitlist
+                      </Button>
+                    </div>
+                  </div>
+                </Panel>
               ) : null}
-            </div>
-            {!selectedPerson && ownEnrollment.error ? (
-              <Notice tone="attention">
-                Existing enrollment could not be checked. Retry before
-                submitting another request.
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => void ownEnrollment.refetch()}
-                >
-                  Retry enrollment check
-                </Button>
-              </Notice>
-            ) : null}
-            {confirmed ? (
-              <Notice tone="success">
-                Active enrollment confirmed for this learner.
-              </Notice>
-            ) : null}
-            {waitlisted && !confirmed ? (
-              <Notice tone="info">
-                A waitlist request was recorded during this visit. Promotion is
-                determined by the server.
-              </Notice>
-            ) : null}
-            {confirmed ? (
-              <Button asChild variant="secondary">
-                <Link to={selectedPerson ? '/family' : '/learning'}>
-                  {selectedPerson ? 'Return to family' : 'Go to My Learning'}
-                </Link>
-              </Button>
-            ) : null}
-          </div>
-        </Panel>
+            </>
+          ) : null}
+        </QueryState>
       </QueryState>
       {message ? <Notice tone="success">{message}</Notice> : null}
       <MutationNotice
