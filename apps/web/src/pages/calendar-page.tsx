@@ -25,30 +25,10 @@ import {
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { calendarSources } from '../lib/calendar-sources.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
-export function calendarSources(
-  capabilities: readonly string[],
-  roles: readonly string[],
-): PersonalCalendarSource[] {
-  const sources: PersonalCalendarSource[] = [];
-  if (capabilities.includes('read_learner')) sources.push('learning');
-  if (
-    roles.some((role) =>
-      /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-        role,
-      ),
-    )
-  ) {
-    sources.push('teaching', 'facilitation', 'supervision');
-  }
-  if (
-    capabilities.includes('guardian_relationship') ||
-    capabilities.includes('write_conference')
-  )
-    sources.push('conference');
-  return sources;
-}
+export { calendarSources } from '../lib/calendar-sources.js';
 
 function usePersonalCalendar() {
   const { context } = useApiContext();
