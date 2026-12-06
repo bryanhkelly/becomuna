@@ -1,4 +1,4 @@
-name: One-time consolidation web validation
+name: Final consolidation web validation
 on:
   push:
     branches: [integration/consolidate-2026-12]
@@ -19,19 +19,18 @@ jobs:
           node-version-file: .nvmrc
       - name: Generate exact lockfile and install
         run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           npm ci --no-audit --no-fund
       - name: Apply repository formatter to web refactor only
         run: |
-          npx --no-install prettier --write apps/web/src apps/web/tests apps/web/package.json apps/web/tsconfig.json
+          npx --no-install prettier --write apps/web/src apps/web/tests apps/web/package.json apps/web/tsconfig.json AGENTS.md docs/engineering/WEB-APPLICATION-COMPOSITION.md
           git diff --stat
       - name: Publish deterministic generated files on exact branch head
         run: |
-          git add package-lock.json apps/web/src apps/web/tests apps/web/package.json apps/web/tsconfig.json
+          git add apps/web/src apps/web/tests apps/web/package.json apps/web/tsconfig.json AGENTS.md docs/engineering/WEB-APPLICATION-COMPOSITION.md
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'Generate web component test lockfile and apply canonical formatter'
+            git commit -m 'Apply canonical formatter to remaining web composition and tests'
             git push origin HEAD:refs/heads/integration/consolidate-2026-12
           fi
       - name: Check web source and tests without weakening canonical gates
@@ -43,4 +42,10 @@ jobs:
           npm run brentwood:check || result=1
           npm run brentwood:test || result=1
           npm run test -w @becomuna/web || result=1
+          npm run format || result=1
+          npm run build || result=1
+          printf '\\nRemaining direct date display sites:\\n'
+          git grep -nE 'Intl\\.DateTimeFormat|\\.toLocale(Date|Time)?String\\(' -- apps/web/src || true
+          printf '\\nLegacy query hook references:\\n'
+          if git grep -nE 'useApiQuery|use-api-query' -- apps/web/src; then result=1; fi
           exit "$result"

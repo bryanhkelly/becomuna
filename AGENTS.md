@@ -39,3 +39,7 @@ For missing or incomplete CAN OS capabilities, follow [CAPABILITY-RESTORATION-ST
 ## Scenario-driven integration: mandatory for assigned business scenarios
 
 Follow [SCENARIO-DRIVEN-INTEGRATION-STANDARD.md](docs/engineering/SCENARIO-DRIVEN-INTEGRATION-STANDARD.md) and [scenario index](docs/scenarios/README.md). Distinguish Gate E experience completeness from Gate F functional completeness. Use registered, authorized Brentwood stubs only for the assigned experience gate, never as production transaction success. Preserve existing phase gates, serial integration ownership, canonical CI requirements and separate primary migration authorization.
+
+## Web composition and shared application behavior
+
+Follow [WEB-APPLICATION-COMPOSITION.md](docs/engineering/WEB-APPLICATION-COMPOSITION.md). Compose route pages from feature components, use the scope-aware SDK query hook and shared mutation lifecycle, and use the common date display policy. Component tests exercise actual Brentwood controls; canonical authenticated browser and API acceptance remain required.
