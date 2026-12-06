@@ -62,3 +62,47 @@ from `attempted_at`. A complaint or bounce may supersede a prior delivery.
 Do not expose raw provider IDs, addresses, message bodies or consent evidence
 to unrestricted reporting. No open, click or participation fact is inferred
 from any of these transport events.
+
+## Retained business scope and acceptance
+
+The following domain requirements, stable capability references and original scenario IDs are retained from the former parallel directive. They define business scope, not an active assignment or a claim that every scenario has passed. Current source, contracts and authorized integration state govern implementation. Review discrepancies rather than silently dropping a requirement. Original directive: [historical source](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/workstreams/ws-07/DIRECTIVE.md).
+
+| Coordination item                                       | Contract                                                                                                                                                                                                     |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Capability/gap references                               | CAP-011; G02 where private notes excluded, G09, G13, G14, G17; website CRM, surveys and assurance verbs                                                                                                      |
+| Dependencies                                            | WS-01 identity/consent/preferences; WS-06 launch/task/publication contracts; support WS-03/04/05 notifications before full campaign slice; WS-09 consumes safe aggregates                                    |
+| Single-writer module/component ownership                | communications/campaigns/CRM/surveys/notifications, PLAT-01/02/04 and templates when actual consumer; reusable event-to-notification intent and receipt processing; WS-06 owns reusable task/assurance core. |
+| Existing operations/DB contracts to preserve or inspect | Canonical campaigns, sender identities, contact/consent/suppression, notifications/domain_events, versioned surveys/response model; inspect actual signatures, do not invent provider receipts.              |
+
+## Owned business requirements
+
+- Capture lead/prospect/interest form/event and consent; scoped recruitment lists, invitation/conversion to account/person/enrollment via WS-01/02; sender identity validation per org; Who/What/Do/How packages, message templates, segmentation and bounded campaign preview, audience snapshot, schedule/cancel/send, delivery/bounce/report/retry. Freeze audience evidence; enforce current consent/unsubscribe/suppression at delivery; distinguish draft/scheduled/accepted/sent/delivered/bounced/failed.
+- Durable event-to-notification intent, feed/read state and preferences; assignment/session/conference reminders, operational follow-up and invitation. Use existing event/notification/task model. Provider adapter and authenticated receipts, dedupe/retry/backoff, idempotent scheduling and no real send from development. If provider unavailable prove internal intent and controlled sandbox/test transport honestly. Keep provider credentials out of git, no new queue platform absent demonstrated requirement.
+- Versioned surveys/forms, audience/invite, branching, response modes (anonymous vs confidential), submission, authorized aggregate/export; protect identity links, prevent small-cell leakage. Assurance task/evidence review/remediation via WS-06 shared task/requirements components, not duplicate. Cross-domain engagement rules are explicit existing product needs, no speculative generic automation engine. Classroom Connect delivery uses this service; WS-05 owns conference/domain content and restricted notes.
+
+### Retained inventory from the prior complete API directive
+
+The following original requirements remain in scope subject to the ownership boundaries above; where they overlap another workstream, consume its public contract instead of rebuilding it. Treat actual retained legacy evidence and approved canonical model as the authority for specific policies.
+
+**Original phase H**
+
+- Prospects/leads, interest forms/events, family recruitment, invitations, conversion to person/account/enrollment, segmentation/contact lists, consent provenance, unsubscribe/suppression, scoped sender identities, message templates/packages and campaign creation, preview, audience snapshot, schedule, cancel, send, delivery/bounce/failure/retry reporting. Respect consent and sender scope at send time, preserve frozen recipient evidence, distinguish draft/scheduled/accepted/sent/delivered. Do not invent successful provider receipts.
+- Notifications/feed and preferences, durable event-to-notification intent, assignment/session/conference reminders, account invitation and operational follow-up. Reuse existing events/notifications and task entities. Implement provider adapters with authenticated receipts, dedupe, retry/backoff and failure handling only where necessary; real delivery requires approved credentials and recipients. Test with controlled sandbox or ordinary test transport, explicitly label simulated external delivery.
+- Surveys: versioned forms, audience/invite, branching and responses, anonymous/confidential modes, submit/aggregate and authorized export. Protect identity links and small populations. Quality/assurance: requirements, tasks, review, exceptions, remediation, evidence, verification and close. No general-purpose automation platform beyond retained workflows.
+- Execute: capture interest with consent, recruit/invite, schedule a campaign to a frozen eligible synthetic audience, verify unsubscribe removes/suppresses the recipient at delivery, reconcile provider/test receipt; complete a survey and authorized aggregate. Do not send real communications to actual people during testing.
+
+## Required executed SDK journeys
+
+The following are minimum ordinary business journeys, not exhaustive endpoint lists. Use real synthetic roles and real persistence. Preserve previously verified references and map every missing retained verb to a test.
+
+- **API-E2E-09 / WS07-01**: public interest capture with consent, staff recruits/invites eligible synthetic prospect through WS-01, freeze campaign recipients, schedule, unsubscribe one before send, controlled delivery/receipt replay; prove suppression, audience snapshot, sender scope and delivery history; no real messages. Unauthorized sender/audience denied.
+
+- **WS07-02**: actual assignment release or conference booking creates durable reminder/notification intent via canonical event, schedule/process twice without duplicate notification, honor preferences, reconcile failure/retry and controlled provider receipt. Separate provider acceptance from DB intent. Verify cancelled/rescheduled booking invalidates obsolete reminder as actual policy requires.
+
+- **API-E2E-14 / WS07-03**: publish survey, scoped invitation, branch/respond/submit; anonymous vs confidential access boundary, permitted aggregate/export, unauthorized identity reconstruction denied; small-cell suppression via coordinated WS-09 disclosure policy. Keep evidence and version pins.
+
+- **WS07-04**: assurance/engagement task assigned, evidence review, remediation and close through WS-06 owner contract; stale prerequisite rejected and duplicate event no extra task. Verify no private learner notes or conference restricted content in messages/audit logs.
+
+## Downstream handoff and boundaries
+
+Provide notification/reminder, sender identity, consent/suppression, invite/campaign and survey contracts to WS-05/06/09. WS-01 owns identity/guardian/consent authority, WS-06 task and publish lifecycle, WS-09 authoritative reporting formulas/disclosure. Do not create parallel CRM person records after conversion.
