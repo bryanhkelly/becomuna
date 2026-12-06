@@ -1,15 +1,12 @@
-import type { Database, Sql } from '../../foundation/database.js';
+import type { Database } from '../../foundation/database.js';
 import {
-  requireCommandAttribution,
-  requireWorkspaceSelection,
-  withPrincipal,
+  withAttributedPrincipal as withActor,
   type Principal,
 } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
+import { ApiError, requireExactMutationReceipt } from '../../foundation/errors.js';
 import {
-  decodeCursor,
   instant,
-  limitOf,
+  pageInput,
   pageOf,
 } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -29,24 +26,6 @@ export type Lock = {
   idempotencyKey: string;
 };
 export type Hide = { reason: string; idempotencyKey: string };
-
-function withActor<T>(
-  database: Database,
-  credential: string,
-  readOnly: boolean,
-  work: (sql: Sql, principal: Principal) => Promise<T>,
-) {
-  return withPrincipal(
-    database,
-    credential,
-    readOnly,
-    async (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireWorkspaceSelection(principal);
-      return work(sql, principal);
-    },
-  );
-}
 
 function context(principal: Principal, classId: string) {
   return [principal.sessionId, principal.digest, classId] as const;
@@ -68,17 +47,12 @@ function commandId(
   ]);
 }
 
-function pageInput(query: Page) {
-  return {
-    limit: limitOf(query.limit),
-    after: query.cursor ? decodeCursor(query.cursor) : null,
-  };
-}
-
 function receipt(rows: { id: string }[], expected: string) {
-  if (rows[0]?.id !== expected) {
-    throw new ApiError(503, 'unavailable', 'Message receipt unavailable.');
-  }
+  requireExactMutationReceipt(
+    rows[0]?.id,
+    expected,
+    new ApiError(503, 'unavailable', 'Message receipt unavailable.'),
+  );
 }
 
 export function createClassMessagingService(database: Database) {

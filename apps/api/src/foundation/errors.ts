@@ -143,3 +143,13 @@ export function requireMutationResult<T>(rows: T[]): T {
   }
   return row;
 }
+
+/** Validate an exact receipt while preserving the caller's established error contract. */
+export function requireExactMutationReceipt(
+  actual: string | undefined,
+  expected: string,
+  failure = new ApiError(500, 'internal_error', 'An unexpected error occurred.'),
+): string {
+  if (actual !== expected) throw failure;
+  return expected;
+}

@@ -19,8 +19,8 @@ import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useQueryEpoch } from '../lib/query.js';
 import { MutationNotice } from './mutation-notice.js';
 
-export interface OperationField {
-  name: string;
+export interface OperationField<TName extends string = string> {
+  name: TName;
   label: string;
   description?: string;
   required?: boolean;
@@ -43,23 +43,32 @@ export function formText(value: unknown): string {
     : '';
 }
 
-interface OperationFormProps {
-  fields: readonly OperationField[];
+export type OperationValues<TName extends string = string> = Record<
+  TName | 'idempotencyKey',
+  unknown
+>;
+
+interface OperationFormProps<TName extends string, TResult> {
+  fields: readonly OperationField<TName>[];
   submitLabel: string;
-  onSubmit: (values: Record<string, unknown>) => Promise<unknown>;
-  onSuccess?: ((result: unknown) => void | Promise<void>) | undefined;
-  renderResult?: (result: unknown) => ReactNode;
+  onSubmit: (values: OperationValues<TName>) => Promise<TResult>;
+  onSuccess?: ((result: TResult) => void | Promise<void>) | undefined;
+  renderResult?: (result: TResult) => ReactNode;
+  /** Explicitly identify a different command target or external draft. */
+  draftKey?: string;
   successLabel?: string;
   submitTone?: 'primary' | 'danger';
   compact?: boolean;
 }
 
-export function OperationForm(props: OperationFormProps) {
+export function OperationForm<TName extends string = string, TResult = unknown>(
+  props: OperationFormProps<TName, TResult>,
+) {
   const epoch = useQueryEpoch();
-  return <OperationFormInstance key={epoch} {...props} />;
+  return <OperationFormInstance key={`${epoch}:${props.draftKey ?? ''}`} {...props} />;
 }
 
-function OperationFormInstance({
+function OperationFormInstance<TName extends string, TResult>({
   fields,
   submitLabel,
   onSubmit,
@@ -68,7 +77,7 @@ function OperationFormInstance({
   successLabel = 'Command applied.',
   submitTone = 'primary',
   compact = false,
-}: OperationFormProps) {
+}: OperationFormProps<TName, TResult>) {
   const formId = useId();
   const [values, setValues] = useState<Record<string, unknown>>(() =>
     Object.fromEntries(
@@ -78,13 +87,14 @@ function OperationFormInstance({
       ]),
     ),
   );
-  const mutation = useSdkMutation<unknown>();
+  const mutation = useSdkMutation<TResult>();
   const { pending, result, error, refreshError } = mutation;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     await mutation.execute(
-      (idempotencyKey) => onSubmit({ ...values, idempotencyKey }),
+      (idempotencyKey) =>
+        onSubmit({ ...values, idempotencyKey } as OperationValues<TName>),
       { onAccepted: onSuccess },
     );
   }
@@ -161,7 +171,9 @@ function OperationFormInstance({
                     update(
                       field.name,
                       field.type === 'number'
-                        ? Number(event.target.value)
+                        ? event.target.value === ''
+                          ? ''
+                          : Number(event.target.value)
                         : event.target.value,
                     )
                   }
@@ -172,14 +184,10 @@ function OperationFormInstance({
         })}
       </div>
       <MutationNotice error={error} refreshError={refreshError} />
-      {result ? (
+      {result !== undefined ? (
         <WorkspaceNotice tone="success">
           <strong>{successLabel}</strong>
-          {renderResult ? (
-            renderResult(result)
-          ) : (
-            <pre className="result-json">{JSON.stringify(result, null, 2)}</pre>
-          )}
+          {renderResult ? renderResult(result) : <OperationReceipt result={result} />}
         </WorkspaceNotice>
       ) : null}
       <ActionFooter layout="form">
@@ -194,4 +202,24 @@ function OperationFormInstance({
       </ActionFooter>
     </form>
   );
+}
+
+function OperationReceipt({ result }: { result: unknown }) {
+  if (!result || typeof result !== 'object' || Array.isArray(result))
+    return null;
+  const fields = Object.entries(result).filter(
+    ([name, value]) =>
+      /^(?:id|[a-zA-Z]+Id|state|status|revision)$/.test(name) &&
+      (typeof value === 'string' || typeof value === 'number'),
+  );
+  return fields.length > 0 ? (
+    <dl>
+      {fields.map(([name, value]) => (
+        <div key={name}>
+          <dt>{name.replace(/([a-z])([A-Z])/g, '$1 $2')}</dt>
+          <dd>{String(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  ) : null;
 }

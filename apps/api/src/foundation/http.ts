@@ -350,3 +350,11 @@ export function recordSchemaOf<T extends Record<string, object>>(
     properties,
   } as const;
 }
+
+/** Decode the canonical cursor and bound the requested collection page. */
+export function pageInput(query: { limit?: number; cursor?: string }) {
+  return {
+    limit: limitOf(query.limit),
+    after: query.cursor ? decodeCursor(query.cursor) : null,
+  };
+}

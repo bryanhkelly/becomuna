@@ -1,8 +1,6 @@
 import {
   useCallback,
-  useEffect,
   useRef,
-  useState,
   useSyncExternalStore,
 } from 'react';
 
@@ -23,6 +21,7 @@ interface QueryState<T> {
 
 let cacheEpoch = 0;
 const cacheListeners = new Set<() => void>();
+const resources = new Map<string, QueryResource<unknown>>();
 
 function subscribeToCache(listener: () => void): () => void {
   cacheListeners.add(listener);
@@ -45,6 +44,8 @@ export function useQueryEpoch(): number {
 
 export function clearQueryCache(): void {
   cacheEpoch += 1;
+  for (const resource of resources.values()) resource.dispose();
+  resources.clear();
   for (const listener of cacheListeners) listener();
 }
 
@@ -65,118 +66,161 @@ export function queryStateForKey<T>(
  */
 export function createQueryRefreshQueue() {
   let generation = 0;
-  const pending = new Map<number, () => void>();
+  const pending = new Map<
+    number,
+    { resolve: () => void; reject: (error: unknown) => void }
+  >();
   return {
     request() {
       const id = ++generation;
-      const done = new Promise<void>((resolve) => pending.set(id, resolve));
+      const done = new Promise<void>((resolve, reject) =>
+        pending.set(id, { resolve, reject }),
+      );
+      // UI retry handlers may intentionally ignore the result. Awaiting callers
+      // still receive the rejection and can distinguish failed readback.
+      void done.catch(() => undefined);
       return { id, done };
     },
-    settle(id: number) {
-      for (const [generationId, resolve] of pending) {
+    settle(id: number, failure?: { error: unknown }) {
+      for (const [generationId, waiter] of pending) {
         if (generationId <= id) {
           pending.delete(generationId);
-          resolve();
+          if (failure) waiter.reject(failure.error);
+          else waiter.resolve();
         }
       }
     },
     cancel() {
-      for (const resolve of pending.values()) resolve();
+      for (const waiter of pending.values()) waiter.resolve();
       pending.clear();
     },
   };
 }
 
+type Loader<T> = (signal: AbortSignal) => Promise<T>;
+
+/** Shared only for the exact authenticated resource key and query epoch. */
+class QueryResource<T> {
+  private state: QueryState<T>;
+  private listeners = new Map<() => void, Loader<T>>();
+  private controller: AbortController | undefined;
+  private queue = createQueryRefreshQueue();
+  private disposed = false;
+
+  constructor(
+    private readonly key: string,
+    private readonly epoch: number,
+  ) {
+    this.state = queryStateForKey(key);
+  }
+
+  snapshot = () => this.state;
+
+  private publish(state: QueryState<T>) {
+    if (this.disposed || !isQueryEpochCurrent(this.epoch)) return;
+    this.state = state;
+    for (const listener of this.listeners.keys()) listener();
+  }
+
+  subscribe(listener: () => void, load: Loader<T>) {
+    if (this.disposed) return () => undefined;
+    this.listeners.set(listener, load);
+    if (this.listeners.size === 1 && this.state.loading && !this.controller)
+      this.start(load, 0);
+    return () => {
+      this.listeners.delete(listener);
+      // StrictMode may immediately subscribe again to the same resource.
+      queueMicrotask(() => {
+        if (this.listeners.size !== 0) return;
+        this.dispose();
+        if (resources.get(this.key) === (this as unknown))
+          resources.delete(this.key);
+      });
+    };
+  }
+
+  private start(load: Loader<T>, generation: number) {
+    this.controller?.abort();
+    const controller = new AbortController();
+    this.controller = controller;
+    const current = () =>
+      !this.disposed &&
+      this.controller === controller &&
+      !controller.signal.aborted &&
+      isQueryEpochCurrent(this.epoch);
+    this.publish({ ...this.state, error: undefined, loading: true });
+    void Promise.resolve()
+      .then(() => load(controller.signal))
+      .then(
+        (data) => {
+          if (!current()) return;
+          this.controller = undefined;
+          this.publish({ key: this.key, data, error: undefined, loading: false });
+          this.queue.settle(generation);
+        },
+        (cause: unknown) => {
+          if (!current()) return;
+          this.controller = undefined;
+          const error = cause ?? new Error('The resource could not be loaded.');
+          this.publish({ key: this.key, data: undefined, error, loading: false });
+          this.queue.settle(generation, { error });
+        },
+      );
+  }
+
+  refetch = (): Promise<void> => {
+    const load = this.listeners.values().next().value;
+    if (!load || this.disposed || !isQueryEpochCurrent(this.epoch))
+      return Promise.resolve();
+    const { id, done } = this.queue.request();
+    this.start(load, id);
+    return done;
+  };
+
+  setData = (data: T | undefined) => {
+    this.publish({ key: this.key, data, error: undefined, loading: false });
+  };
+
+  dispose() {
+    this.disposed = true;
+    this.controller?.abort();
+    this.queue.cancel();
+    this.listeners.clear();
+  }
+}
+
+function resourceFor<T>(key: string, epoch: number): QueryResource<T> {
+  const existing = resources.get(key);
+  if (existing) return existing as unknown as QueryResource<T>;
+  const resource = new QueryResource<T>(key, epoch);
+  resources.set(key, resource as unknown as QueryResource<unknown>);
+  return resource;
+}
+
+/** Refresh every mounted consumer of an exact scoped query key. */
+export function invalidateSdkQuery(key: string): Promise<void> {
+  return resources.get(`${cacheEpoch}:${key}`)?.refetch() ?? Promise.resolve();
+}
+
 export function useSdkQuery<T>(
   key: string,
-  load: (signal: AbortSignal) => Promise<T>,
+  load: Loader<T>,
 ): QueryResult<T> {
   const loader = useRef(load);
   loader.current = load;
   const epoch = useQueryEpoch();
-  const stateKey = `${epoch}:${key}`;
-  const [state, setState] = useState<QueryState<T>>(() =>
-    queryStateForKey(stateKey),
+  const resource = resourceFor<T>(`${epoch}:${key}`, epoch);
+  const subscribe = useCallback(
+    (listener: () => void) =>
+      resource.subscribe(listener, (signal) => loader.current(signal)),
+    [resource],
   );
-  const [refresh, setRefresh] = useState(0);
-  const queue = useRef(createQueryRefreshQueue());
-  const activeKey = useRef<string | undefined>(undefined);
-
-  useEffect(() => {
-    activeKey.current = stateKey;
-    const currentQueue = queue.current;
-    return () => {
-      activeKey.current = undefined;
-      currentQueue.cancel();
-    };
-  }, [stateKey]);
-
-  const refetch = useCallback(() => {
-    if (activeKey.current !== stateKey) return Promise.resolve();
-    const { id, done } = queue.current.request();
-    setRefresh(id);
-    return done;
-  }, [stateKey]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-    const startedEpoch = epoch;
-    setState((current) => ({
-      ...queryStateForKey(stateKey, current),
-      error: undefined,
-      loading: true,
-    }));
-
-    void loader
-      .current(controller.signal)
-      .then((next) => {
-        if (
-          !active ||
-          controller.signal.aborted ||
-          startedEpoch !== cacheEpoch
-        ) {
-          return;
-        }
-        setState({
-          key: stateKey,
-          data: next,
-          error: undefined,
-          loading: false,
-        });
-        queue.current.settle(refresh);
-      })
-      .catch((nextError: unknown) => {
-        if (
-          !active ||
-          controller.signal.aborted ||
-          startedEpoch !== cacheEpoch
-        ) {
-          return;
-        }
-        setState({
-          key: stateKey,
-          data: undefined,
-          error: nextError,
-          loading: false,
-        });
-        queue.current.settle(refresh);
-      });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [stateKey, epoch, refresh]);
-
-  const visible = queryStateForKey(stateKey, state);
+  const state = useSyncExternalStore(subscribe, resource.snapshot);
   return {
-    data: visible.data,
-    error: visible.error,
-    loading: visible.loading,
-    refetch,
-    setData: (next) => {
-      setState({ key: stateKey, data: next, error: undefined, loading: false });
-    },
+    data: state.data,
+    error: state.error,
+    loading: state.loading,
+    refetch: resource.refetch,
+    setData: resource.setData,
   };
 }

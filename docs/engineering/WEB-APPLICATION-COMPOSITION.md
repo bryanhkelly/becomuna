@@ -21,3 +21,11 @@ Use `formatDate`, `formatDateTime`, `formatMonth` and `viewerTimeZone` from `lib
 Component tests run with React Testing Library and jsdom under the existing web test command. Use controlled fake command callbacks only in isolated component tests; actual authorization and persisted effects remain covered by canonical API and browser workflows. Exercise permission-dependent controls, busy/disabled behavior, errors, empty states, retries, scope changes and readback. Run the full canonical lint, format, typecheck, build, Brentwood, unit, database/API and browser gates before integration into main.
 
 The consolidation refactor prioritizes learner Class, staff Class and facilitator workflows. Remaining large pages and specialized multi-step mutations require incremental extraction and complete regression evidence, not mechanical rewrites.
+
+## Shared infrastructure contracts
+
+Use `useScopedSdk` for authenticated feature access. The API context provider owns one SDK client per context; the session supplies the effective scope and headers. Do not construct another client in ordinary feature code. Authentication and public routes may still use unscoped access explicitly.
+
+Queries with the same complete scope/resource/filter key share one active resource and one initial request. Refreshing or invalidating that exact key updates mounted consumers. A failed explicit refresh rejects its completion promise, while the query also exposes its error; fire-and-forget retry buttons may ignore it. Mutation readback callbacks must return the refresh promise, not discard it with `void`. Cache epoch changes abort reads and suppress stale publication.
+
+Operation forms infer field names and accepted result types. Use `draftKey` for an external command identity change, and `renderResult` for domain-specific receipts (including codes or links that the operator must retain). Do not dump arbitrary response JSON into the UI.

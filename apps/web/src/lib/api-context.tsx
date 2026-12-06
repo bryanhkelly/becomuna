@@ -5,10 +5,11 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { defaultApiContext, type ApiContextValue } from './api';
+import { createApi, defaultApiContext, type ApiContextValue } from './api';
 
 interface ApiContextState {
   context: ApiContextValue;
+  client: ReturnType<typeof createApi>;
   update: (patch: Partial<ApiContextValue>) => void;
   configured: boolean;
 }
@@ -37,6 +38,7 @@ export function ApiContextProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ApiContextState>(
     () => ({
       context,
+      client: createApi(context),
       update(patch) {
         setContext((current) => {
           const next = { ...current, ...patch };

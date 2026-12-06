@@ -7,7 +7,10 @@ import {
   requireWorkspaceSelection,
   withPrincipal,
 } from '../../foundation/context.js';
-import { ApiError } from '../../foundation/errors.js';
+import {
+  ApiError,
+  requireExactMutationReceipt as awardReceipt,
+} from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   decodeCursor,
@@ -177,13 +180,6 @@ async function requireDeploymentAwardScope(
     );
   }
   return command;
-}
-
-function awardReceipt(actual: string | undefined, expected: string): string {
-  if (actual !== expected) {
-    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
-  }
-  return expected;
 }
 
 export function createLearningService(database: Database) {

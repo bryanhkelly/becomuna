@@ -504,3 +504,22 @@ export function requireOrganizationLevelSelection(
     );
   }
 }
+
+/** Shared self-attributed command boundary. Domain permissions remain in services. */
+export function withAttributedPrincipal<T>(
+  database: Database,
+  credential: string,
+  readOnly: boolean,
+  work: (sql: Sql, principal: Principal) => Promise<T>,
+): Promise<T> {
+  return withPrincipal(
+    database,
+    credential,
+    readOnly,
+    async (sql, principal) => {
+      requireCommandAttribution(principal);
+      requireWorkspaceSelection(principal);
+      return work(sql, principal);
+    },
+  );
+}
