@@ -10,7 +10,7 @@ Use `useSdkQuery` from `apps/web/src/lib/query.ts`. Query keys include the effec
 
 ## Writes
 
-Use `useSdkMutation` or the shared `OperationForm` for a single logical command. The shared lifecycle owns the in-flight lock, command error, accepted receipt, retry key and readback callback. Keep the same key on an ambiguous retry of an unchanged command; reset it when the user changes the draft or pass an explicit intent representing the exact payload. New resource IDs and multi-command lifecycle receipts are not interchangeable with idempotency keys. For a multi-command workflow preserve each stable identifier, accepted receipt and dependent operation; do not mechanically replace its retry logic. Do not report a successful write as rejected merely because readback failed. Scope changes hide old results and prevent stale callbacks, not necessarily server execution already in flight. Use Brentwood `MutationNotice` for command and readback errors.
+Use `useSdkMutation` or the shared `OperationForm` for a single logical command. The shared lifecycle owns the in-flight lock, command error, accepted receipt, retry key and readback callback. Keep the same key on an ambiguous retry of an unchanged command; reset it when the user changes the draft or pass an explicit intent representing the exact payload. New resource IDs and multi-command lifecycle receipts are not interchangeable with idempotency keys. For a multi-command workflow preserve each stable identifier, accepted receipt and dependent operation; do not mechanically replace its retry logic. Do not report a successful write as rejected merely because readback failed. Scope changes hide old results and prevent stale callbacks, not necessarily server execution already in flight. Use the application `MutationNotice` adapter (composing Brentwood `Notice`) for command and readback errors. It is not a separate Brentwood component.
 
 ## Dates
 
@@ -39,3 +39,9 @@ The architecture check scans web source imports and command boundaries. The fixe
 ## Resource and workflow reuse
 
 Own SDK resource definitions in shared resource hooks. A typed definition serializes the scope and argument tuple rather than concatenating ambiguous filters. Keep page size and bounded completeness in the key when they change the projection. Register shared query resources only after a consumer subscribes. The calendar agenda shares presentation, not authorization or the underlying personal/institutional query. Use the operation draft, field control and receipt modules through OperationForm. Study-session retries retain event identity, timestamp and accepted intermediate steps; use the shared mutation lifecycle for final receipt/readback. Credential artifacts verify the server checksum and current query scope before browser download.
+
+## Selection and projection boundaries
+
+Preserve explicit workspace selection separately from the server's resolved operation and site display metadata. Session and SDK request infrastructure own that distinction; feature components must not silently turn a displayed site into a request header. See the [API development standards](../api/foundation/DEVELOPMENT-STANDARDS.md) and [consolidation checkpoint](CONSOLIDATION-CHECKPOINT.md).
+
+For bounded collections, use `CollectionState` where its completeness contract applies. It adapts data to canonical Brentwood feedback and must not claim an incomplete result is empty. See the [Brentwood integration audit](BRENTWOOD-INTEGRATION-AUDIT.md) for presentation-pattern evidence.

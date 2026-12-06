@@ -19,3 +19,9 @@ These rules apply to every later API change.
 - Tests that mutate a database require `BECOMUNA_DISPOSABLE=1` and a `becomuna_test_` name. They refuse `becomuna_v1`, `becomuna_dev`, and `becomuna_integration`.
 
 - For legitimate non-session operations use the explicit access-policy registry contract in `API-CONVENTIONS.md`. Preserve bearer authentication by default and run `foundation:accept` with its access-policy regression tests. No generic public bypass.
+
+## Workspace selection and authorization
+
+Keep the authenticated actor, represented person, explicit request selection, resolved workspace projection and effective resource authorization distinct. Request headers represent caller selection; inferred operation/site metadata is not a new explicit selection. An actor with no staff workspace may still have database-authorized personal or guardian access. Workspace absence does not grant staff authority, and a requested scope does not create an effective grant. Use the existing restricted transaction and resource authorization; avoid parallel context mechanisms or ad hoc scope corrections.
+
+Test explicit and inferred selections, personal access, mixed-role actors, cross-tenant denial and operation-versus-site authority. The [consolidation checkpoint](../../engineering/CONSOLIDATION-CHECKPOINT.md) records remaining implementation gaps.

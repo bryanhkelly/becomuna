@@ -14,7 +14,7 @@ This permanent standard applies whenever a missing or incomplete CAN OS business
 
 ## 2. Discover and reconcile before creating
 
-1. Synchronize with current main and inspect applicable repository instructions, active ownership, migrations, contracts, components and tests.
+1. Inspect current main and the designated integration branch, if active. Synchronize with the assigned work base and inspect applicable repository instructions, active ownership, migrations, contracts, components and tests.
 2. Trace the CAN OS capability through its business workflows, roles, state transitions, data, configuration, screens and downstream consumers. Record the reference revision and relevant paths.
 3. Map each applicable behavior to Becomuna as existing, partial, missing or intentionally superseded. Identify dependencies and acceptance scenarios.
 4. Reuse and extend existing entities, services, authorization, components and lifecycle contracts before introducing new ones. Do not duplicate work underway elsewhere.
@@ -25,7 +25,7 @@ This permanent standard applies whenever a missing or incomplete CAN OS business
 Do not assume functionality absent from main has never been implemented. Before creating or substantially changing code:
 
 1. Refresh remote references (for example, git fetch --all --prune). Enumerate open pull requests, including drafts, and remote branches in Becomuna and relevant canonical dependency repositories, including Brentwood where applicable. Inspect local branches when available and relevant closed but unmerged PRs. Paginate listings; do not rely on titles or branch names alone.
-2. Search capability names, synonyms, affected entities, routes, components, migrations, tests and workstream identifiers. Inspect actual diffs against current main, commit history, reviews, checks and ownership. Identify equivalent changes already integrated, including squash merges.
+2. Search capability names, synonyms, affected entities, routes, components, migrations, tests and workstream identifiers. Inspect ancestry and actual diffs against the assigned integration base as well as main, commit history, reviews, checks and ownership. An open PR is not proof of missing functionality; an ancestor tip is not proof all behavior survived conflict resolution. Identify equivalent changes already integrated, including squash merges.
 3. Record candidate PR numbers, branch names, head SHAs, divergence, functional coverage, verification status, ownership and gaps. Classify work as integrated, reusable, incomplete, actively owned, conflicting, superseded or obsolete.
 4. Prefer completing or reconciling viable existing implementations over starting again. Where authorized, resume the existing PR or branch, or selectively integrate reviewed changes through the designated integration owner. Consolidate overlapping implementations. Never blindly merge stale branches or replay migrations without checking the current ledger, allocation and schema.
 5. Coordinate with active owners before modifying their branches or PRs or integrating overlapping work. Continue independent work if coordination is blocked. Do not overwrite uncommitted changes, force-push, delete branches or close PRs merely because they appear stale. Retire superseded work only through authorized cleanup after verifying unique changes are preserved or intentionally rejected.

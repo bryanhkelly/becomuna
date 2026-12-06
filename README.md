@@ -2,6 +2,10 @@
 
 Becomuna is a community learning platform built on one canonical PostgreSQL model, Fastify HTTP API, generated OpenAPI contract and TypeScript SDK, and a Brentwood-based web application. It includes institutional administration, programs and enrollment, learning and instruction, communications, commerce, launch, and reporting capabilities at differing levels of acceptance.
 
+## Start here
+
+Use the [documentation index](docs/README.md) to distinguish standing rules, implementation contracts, historical evidence and active assignments. The [consolidation checkpoint](docs/engineering/CONSOLIDATION-CHECKPOINT.md) records the last reviewed integration revision, remaining branch dispositions and acceptance gaps. Refresh its evidence before treating it as current status.
+
 ## Repository status
 
 Run the following from the repository root to inspect the current checkout:

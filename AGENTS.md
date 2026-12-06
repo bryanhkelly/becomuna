@@ -9,6 +9,12 @@ The API foundation in `docs/api/foundation/` is the current backend standard. `d
 - WS-00 owns migration allocation and application to primary `becomuna_v1`. Verify on an approved isolated target first and use the existing migration runner with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`.
 - Disposable tests require `BECOMUNA_DISPOSABLE=1`.
 
+## Documentation authority
+
+- Start with [the documentation index](docs/README.md). This file supplies standing rules; domain standards refine them, current source and generated contracts establish implemented behavior, and dated evidence establishes only the acceptance actually exercised.
+- For consolidation work, inspect the designated integration branch and its [checkpoint](docs/engineering/CONSOLIDATION-CHECKPOINT.md) in addition to main. Main is the release baseline, not the only place where existing work may be found.
+- Historical setup directives, handoffs, candidate descriptions and past phase gates are not new assignments. Preserve their evidence; do not follow obsolete branch, migration or stop instructions over the current assignment and standing rules.
+
 ## Canonical architecture
 
 - Preserve dependency order: database, design system, canonical API and generated SDK, then application screens.
@@ -30,7 +36,7 @@ The API foundation in `docs/api/foundation/` is the current backend standard. `d
 
 ## Brentwood: mandatory application contract
 
-Brentwood is the only visual design authority for the authenticated product. Import public exports from `@becomuna/brentwood` and its stylesheet once at the root. Never override its selectors, define design tokens, hardcode colors, typography, borders, shadows or component appearance, or introduce competing primitives. Application styles are layout-only. If a pattern is missing, extend and verify Brentwood first, then promote its exact approved artifact. Public partner-site content is a separate branding surface, not a product-wide exception. Run `npm run brentwood:check` and `npm run brentwood:test` before integrating every web change. Do not weaken either gate or change the approved package pin to bypass a failure. Use the native skip-navigation behavior provided by `ProductShell`; do not add a competing shell control. The canonical CI workflow requires both the `verify` and `browser-regression` jobs to pass on the same revision. Browser acceptance uses the production build, existing migrations, synthetic personas and canonical HTTP API, never a separate implementation or a shared database.
+Brentwood is the only visual design authority for the authenticated product. Import public exports from `@becomuna/brentwood` and its stylesheet once at the root. Never override its selectors, define design tokens, hardcode colors, typography, borders, shadows or component appearance, or introduce competing primitives. Application styles are layout-only. If a pattern is missing, extend and verify Brentwood first, then promote its exact approved artifact. Public partner-site content is a separate branding surface, not a product-wide exception. Run `npm run brentwood:check`, `npm run brentwood:test` and, after installation, `npm run brentwood:audit` before integrating every web change. Do not weaken either gate or change the approved package pin to bypass a failure. Use the native skip-navigation behavior provided by `ProductShell`; do not add a competing shell control. The canonical CI workflow requires both the `verify` and `browser-regression` jobs to pass on the same revision. Browser acceptance uses the production build, existing migrations, synthetic personas and canonical HTTP API, never a separate implementation or a shared database.
 
 ## Capability restoration: mandatory implementation standard
 
@@ -39,6 +45,12 @@ For missing or incomplete CAN OS capabilities, follow [CAPABILITY-RESTORATION-ST
 ## Scenario-driven integration: mandatory for assigned business scenarios
 
 Follow [SCENARIO-DRIVEN-INTEGRATION-STANDARD.md](docs/engineering/SCENARIO-DRIVEN-INTEGRATION-STANDARD.md) and [scenario index](docs/scenarios/README.md). Distinguish Gate E experience completeness from Gate F functional completeness. Use registered, authorized Brentwood stubs only for the assigned experience gate, never as production transaction success. Preserve existing phase gates, serial integration ownership, canonical CI requirements and separate primary migration authorization.
+
+## Verification discipline
+
+- Build the SDK before linting or typechecking consumers of its compiled declarations. Regenerate contracts and SDK when canonical routes change. Follow [build guidance](docs/setup/BUILD-RELEASE-DEPLOYMENT.md).
+- Isolate independent scenarios. Do not move tests merely to mask fixture interference, weaken assertions to obtain green CI, or substitute route rendering for completed commands and persisted outcomes. Explicit multi-step scenarios may share state within their own lifecycle.
+- Keep actor, represented person, explicit request selection, resolved workspace and effective authorization distinct. See the [API development standards](docs/api/foundation/DEVELOPMENT-STANDARDS.md).
 
 ## Web composition and shared application behavior
 
