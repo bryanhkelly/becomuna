@@ -37,6 +37,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "resource_meetings.sql",
     ROOT / "schema" / "scenarios" / "shared_foundation_structure.sql",
     ROOT / "schema" / "scenarios" / "resource_grants_meeting_launch.sql",
+    ROOT / "schema" / "candidates" / "contextual-messaging-scenario.sql",
     ROOT / "schema" / "candidates" / "student-safeguarding-readiness-scenario.sql",
     ROOT / "schema" / "candidates" / "student-support-lifecycle-scenario.sql",
 ]
