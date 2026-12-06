@@ -39,6 +39,14 @@ function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
+const attendanceStates = [
+  'present',
+  'absent',
+  'late',
+  'excused',
+  'partial',
+] as const;
+
 export function FacilitatorSessionPage() {
   const { occurrenceId = '' } = useParams();
   const { scopeKey } = useSession();
@@ -468,7 +476,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }
 
   async function recordAttendance(participantId: string) {
-    const state = attendance[participantId] || 'present';
+    const chosen = attendance[participantId] || 'present';
+    const state = attendanceStates.find((item) => item === chosen);
+    if (!state) {
+      setError('Choose a recognized attendance state.');
+      return;
+    }
     setPending(`attendance:${participantId}`);
     setError(undefined);
     try {
