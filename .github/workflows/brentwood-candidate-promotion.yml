@@ -1,0 +1,83 @@
+name: Promote verified Brentwood candidate (integration only)
+
+on:
+  push:
+    branches: [integration/consolidate-2026-12]
+    paths: [.github/workflows/brentwood-candidate-promotion.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  promote:
+    if: github.repository == 'bryanhkelly/becomuna' && github.ref == 'refs/heads/integration/consolidate-2026-12'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Obtain the successful exact-tree integration candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/brentwood-candidate"
+          if ! gh run download 47612501977 --repo bryanhkelly/brentwood --name integration-candidate --dir "$RUNNER_TEMP/brentwood-candidate"; then
+            # Both repositories and this artifact are public. The exact archive
+            # digest and clean source revision below remain authoritative.
+            curl --fail --location --retry 2 \
+              https://nightly.link/bryanhkelly/brentwood/actions/artifacts/15972032561.zip \
+              -o "$RUNNER_TEMP/brentwood-candidate.zip"
+            unzip -oq "$RUNNER_TEMP/brentwood-candidate.zip" -d "$RUNNER_TEMP/brentwood-candidate"
+          fi
+          cd "$RUNNER_TEMP/brentwood-candidate"
+          echo 'a165c98ac6afba67191a27eb6550afa89794f0d61d458395c275a2e9d09e78bf  becomuna-brentwood-1.0.0-alpha.1.tgz' | sha256sum -c -
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          const p = JSON.parse(readFileSync('provenance.json'));
+          assert.equal(p.sourceRevision, '43da2de43d866bad98afcf37dff258b1252bc05d');
+          assert.equal(p.ciRunId, '47612501977');
+          assert.equal(p.sourceClean, true);
+          assert.equal(p.name, '@becomuna/brentwood');
+          assert.equal(p.version, '1.0.0-alpha.1');
+          assert.equal(p.sha256, 'a165c98ac6afba67191a27eb6550afa89794f0d61d458395c275a2e9d09e78bf');
+          assert.equal(p.integrity, 'sha512-moNtN4TzQCmP7n4vKqkMvrRXqvFAKsj3A/YPPLx+jIHehcqG8L5Pwxz/VEhMBdr7TDlHcB9PqEGAICEqz81sVw==');
+          JS
+      - name: Promote without changing package identity or weakening the pin
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          const p = JSON.parse(readFileSync(join(process.env.RUNNER_TEMP, 'brentwood-candidate/provenance.json')));
+          const { sourceRevision, sha256, integrity, ciRunId, filename } = p;
+          writeFileSync('apps/web/vendor/approved-baseline.json', JSON.stringify({ sourceRevision, sha256, integrity, ciRunId, artifactId: '15972032561', filename }, null, 2) + '\n');
+          JS
+          node scripts/promote-brentwood.mjs "$RUNNER_TEMP/brentwood-candidate"
+          npm run brentwood:check
+          npm ci --no-audit --no-fund
+      - name: Apply upstream binding-aware canonical name migration
+        run: |
+          git init -q "$RUNNER_TEMP/brentwood-source"
+          git -C "$RUNNER_TEMP/brentwood-source" fetch -q --depth 1 https://github.com/bryanhkelly/brentwood.git 43da2de43d866bad98afcf37dff258b1252bc05d
+          git -C "$RUNNER_TEMP/brentwood-source" checkout -q --detach FETCH_HEAD
+          mkdir -p "$RUNNER_TEMP/brentwood-source/node_modules"
+          ln -s "$GITHUB_WORKSPACE/node_modules/typescript" "$RUNNER_TEMP/brentwood-source/node_modules/typescript"
+          node "$RUNNER_TEMP/brentwood-source/scripts/migrate-brentwood-names.mjs" "$GITHUB_WORKSPACE" --write
+          node "$RUNNER_TEMP/brentwood-source/scripts/migrate-brentwood-names.mjs" "$GITHUB_WORKSPACE" --check
+          git diff --name-only -z -- apps/web/src apps/web/tests | xargs -0 -r node_modules/.bin/prettier --write
+          npm run brentwood:check
+          npm run brentwood:test
+      - name: Commit exact package and canonical consumers to integration branch only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apps/web/vendor package-lock.json apps/web/src apps/web/tests
+          git diff --cached --stat
+          git commit -m 'Promote verified Brentwood PR 26 archive and canonical component names'
+          git push origin HEAD:refs/heads/integration/consolidate-2026-12
