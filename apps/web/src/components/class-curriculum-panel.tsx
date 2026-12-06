@@ -203,7 +203,9 @@ function LessonNotes({
   const [initialized, setInitialized] = useState(false);
   const mutation = useSdkMutation<{ body: string; revision: number }>();
   const { pending, result } = mutation;
-  const notice = result ? `Private note revision ${result.revision} saved.` : undefined;
+  const notice = result
+    ? `Private note revision ${result.revision} saved.`
+    : undefined;
 
   useEffect(() => {
     if (!initialized && notes.data) {
@@ -228,7 +230,12 @@ function LessonNotes({
           ),
         ),
       {
-        intent: JSON.stringify([enrollmentId, lessonId, expectedRevision, draft]),
+        intent: JSON.stringify([
+          enrollmentId,
+          lessonId,
+          expectedRevision,
+          draft,
+        ]),
         onAccepted: (receipt) => setDraft(receipt.body),
         refresh: [notes.refetch],
       },
@@ -257,14 +264,22 @@ function LessonNotes({
             />
           </Field>
           <div>
-            <Button type="button" onClick={() => void save()} loading={pending} disabled={pending || notes.loading || Boolean(notes.error)}>
+            <Button
+              type="button"
+              onClick={() => void save()}
+              loading={pending}
+              disabled={pending || notes.loading || Boolean(notes.error)}
+            >
               Save private note
             </Button>
           </div>
           {notice ? (
             <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
           ) : null}
-          <MutationNotice error={mutation.error} refreshError={mutation.refreshError} />
+          <MutationNotice
+            error={mutation.error}
+            refreshError={mutation.refreshError}
+          />
         </div>
       </QueryState>
     </WorkspacePanel>

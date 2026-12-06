@@ -38,9 +38,7 @@ type ConferenceBooking = {
 function formatWindow(item: ConferenceBooking): string {
   if (!item.startsAt) return 'Not scheduled';
   const start = formatDateTime(item.startsAt);
-  return item.endsAt
-    ? `${start} - ${formatDateTime(item.endsAt)}`
-    : start;
+  return item.endsAt ? `${start} - ${formatDateTime(item.endsAt)}` : start;
 }
 
 function ConferenceSlotsResult({ result }: { result: unknown }) {
@@ -67,14 +65,10 @@ function ConferenceSlotsResult({ result }: { result: unknown }) {
         <li key={slot.id}>
           <strong>{slot.title}</strong>
           <span>
-            {slot.startsAt
-              ? formatDateTime(slot.startsAt)
-              : 'Unscheduled'}
+            {slot.startsAt ? formatDateTime(slot.startsAt) : 'Unscheduled'}
           </span>
           <span>
-            {slot.endsAt
-              ? formatDateTime(slot.endsAt)
-              : 'No end time'}
+            {slot.endsAt ? formatDateTime(slot.endsAt) : 'No end time'}
           </span>
           <StatusBadge>
             {slot.remaining} of {slot.capacity} remaining

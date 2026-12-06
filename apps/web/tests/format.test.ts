@@ -40,5 +40,11 @@ void test('missing and invalid dates are explicit; invalid site zone falls back 
 
 void test('invalid calendar dates and date-only values cannot silently shift days', () => {
   assert.equal(formatDate('2026-02-31'), 'Not scheduled');
-  assert.equal(formatDateTime('2026-12-05', { locale: 'en-US', timeZone: 'America/Los_Angeles' }), 'Dec 5, 2026');
+  assert.equal(
+    formatDateTime('2026-12-05', {
+      locale: 'en-US',
+      timeZone: 'America/Los_Angeles',
+    }),
+    'Dec 5, 2026',
+  );
 });

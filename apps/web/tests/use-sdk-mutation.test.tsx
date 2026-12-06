@@ -15,9 +15,15 @@ void test('explicit command intent distinguishes changed payloads while retainin
     return Promise.reject(new Error('Uncertain outcome'));
   };
   const { result } = renderHook(() => useSdkMutation<string>());
-  await act(async () => { await result.current.execute(command, { intent: 'track-A' }); });
-  await act(async () => { await result.current.execute(command, { intent: 'track-A' }); });
-  await act(async () => { await result.current.execute(command, { intent: 'track-B' }); });
+  await act(async () => {
+    await result.current.execute(command, { intent: 'track-A' });
+  });
+  await act(async () => {
+    await result.current.execute(command, { intent: 'track-A' });
+  });
+  await act(async () => {
+    await result.current.execute(command, { intent: 'track-B' });
+  });
   assert.equal(keys[0], keys[1]);
   assert.notEqual(keys[1], keys[2]);
   assert.equal(result.current.pending, false);
@@ -28,7 +34,12 @@ void test('refresh runs after acceptance and a read failure retains the receipt'
   let refreshed = 0;
   await act(async () => {
     await result.current.execute(() => Promise.resolve('receipt'), {
-      refresh: [() => { refreshed += 1; return Promise.reject(new Error('Read unavailable')); }],
+      refresh: [
+        () => {
+          refreshed += 1;
+          return Promise.reject(new Error('Read unavailable'));
+        },
+      ],
     });
   });
   assert.equal(refreshed, 1);

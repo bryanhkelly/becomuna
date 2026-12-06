@@ -10,7 +10,12 @@ function parsedDate(value: string | Date | null | undefined): Date | null {
   if (value == null || value === '') return null;
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) return null;
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && date.toISOString().slice(0, 10) !== value) return null;
+  if (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    date.toISOString().slice(0, 10) !== value
+  )
+    return null;
   return date;
 }
 
@@ -37,7 +42,8 @@ export function formatDateTime(
   value: string | Date | null | undefined,
   options: DateDisplayOptions = {},
 ): string {
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value, options);
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value))
+    return formatDate(value, options);
   const date = parsedDate(value);
   if (!date) return options.empty ?? 'Not scheduled';
   try {

@@ -80,7 +80,9 @@ export function TracksPanel({
   const mutation = useSdkMutation<{ selectionId: string }>();
   const { pending, result } = mutation;
   const [activeTrack, setActiveTrack] = useState<string>();
-  const notice = result ? `Track selection ${result.selectionId} was recorded.` : undefined;
+  const notice = result
+    ? `Track selection ${result.selectionId} was recorded.`
+    : undefined;
 
   async function choose(trackAdoptionId: string) {
     await mutation.execute(
@@ -133,7 +135,10 @@ export function TracksPanel({
       {notice ? (
         <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
       ) : null}
-      <MutationNotice error={mutation.error} refreshError={mutation.refreshError} />
+      <MutationNotice
+        error={mutation.error}
+        refreshError={mutation.refreshError}
+      />
     </QueryState>
   );
 }

@@ -71,9 +71,7 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
       id: 'scheduled',
       title: 'Scheduled',
       render: (item) =>
-        item.scheduledAt
-          ? formatDateTime(item.scheduledAt)
-          : 'Not scheduled',
+        item.scheduledAt ? formatDateTime(item.scheduledAt) : 'Not scheduled',
     },
   ];
   return (
