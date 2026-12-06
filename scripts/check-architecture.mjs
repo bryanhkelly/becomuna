@@ -3,6 +3,7 @@ import { dirname, join, normalize, relative } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
 import ts from 'typescript';
+import { checkWebArchitecture } from './web-architecture.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -124,7 +125,7 @@ const productFiles = [
   ...walk(join(root, 'apps/api/src')),
   ...walk(join(root, 'packages/sdk/src')),
 ];
-const productProblems = [];
+const productProblems = checkWebArchitecture(root);
 for (const file of productFiles) {
   const text = readFileSync(file, 'utf8');
   productProblems.push(
@@ -171,5 +172,5 @@ if (productProblems.length > 0 || fixtureProblems.length > 0) {
 }
 
 process.stdout.write(
-  `Architecture imports are valid (${productFiles.length} product files, fixture rules exercised).\n`,
+  `Architecture imports and web drift are valid (${productFiles.length} product files, fixture rules exercised).\n`,
 );

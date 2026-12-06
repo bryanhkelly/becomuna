@@ -249,7 +249,9 @@ function OperationReceipt({ result }: { result: unknown }) {
     return null;
   const fields = Object.entries(result).filter(
     ([name, value]) =>
-      /^(?:id|[a-zA-Z]+Id|url|[a-zA-Z]+Url|code|[a-zA-Z]+Code|state|status|revision|count|[a-zA-Z]+Count)$/.test(name) &&
+      /^(?:id|[a-zA-Z]+Id|url|[a-zA-Z]+Url|code|[a-zA-Z]+Code|state|status|revision|count|[a-zA-Z]+Count)$/.test(
+        name,
+      ) &&
       (typeof value === 'string' || typeof value === 'number'),
   );
   return fields.length > 0 ? (

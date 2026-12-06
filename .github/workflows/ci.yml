@@ -39,6 +39,8 @@ jobs:
       BECOMUNA_DISPOSABLE: '1'
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -56,6 +58,10 @@ jobs:
           npm run brentwood:test
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      - name: Enforce frontend architecture and exercise rule fixtures
+        run: |
+          npm run architecture:check
+          node --test scripts/web-architecture.test.mjs
       - name: Verify clean standalone web deployment build
         run: |
           rm -rf packages/sdk/dist apps/web/dist

@@ -31,3 +31,7 @@ Queries with the same complete scope/resource/filter key share one active resour
 Operation forms infer field names and accepted result types. Use `draftKey` for an external command identity change, and `renderResult` for domain-specific receipts (including codes or links that the operator must retain). Do not dump arbitrary response JSON into the UI.
 
 Credential administration composes shared definition, lifecycle and issuance controls for Class and deployment scopes. The model separates pure projections from SDK transport, and deployment evidence remains a scope-specific input. Prefer the form's `refresh` callbacks for readback and `onSuccess` only for accepted-result side effects. Use field validators for user-correctable input and map API field errors to Brentwood fields; server validation and authorization remain authoritative.
+
+## Frontend architectural guardrails
+
+The architecture check scans web source imports and command boundaries. The fixed pre-alignment commit is the initial debt ceiling: new violations fail CI, including new dependency cycles and additional direct SDK construction. The baseline is immutable; do not advance it to hide debt. A full Git checkout is required to compare the initial snapshot. Review page and component complexity reports rather than splitting files solely to meet a line count. Existing Brentwood checks remain mandatory.

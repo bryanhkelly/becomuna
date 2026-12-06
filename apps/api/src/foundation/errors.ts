@@ -151,4 +151,3 @@ export function requireMutationResult<T>(rows: T[]): T {
   }
   return row;
 }
-
