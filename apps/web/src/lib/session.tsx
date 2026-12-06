@@ -90,10 +90,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             params: { path: { organizationId }, query: { limit: 99 } },
           },
         );
-        return unwrap(response).items.map((item) => ({
-          id: item.id,
-          name: item.name,
-        }));
+        // Offer only operations the API accepts as this session's workspace;
+        // the directory can list operations the actor may not select.
+        const selectable = new Set(next.workspace.operationIds);
+        return unwrap(response)
+          .items.filter((item) => selectable.has(item.id))
+          .map((item) => ({ id: item.id, name: item.name }));
       } catch {
         return [];
       }

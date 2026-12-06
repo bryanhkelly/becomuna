@@ -17,7 +17,11 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
-import { isQueryEpochCurrent, useQueryEpoch, useSdkQuery } from '../lib/query.js';
+import {
+  isQueryEpochCurrent,
+  useQueryEpoch,
+  useSdkQuery,
+} from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
 type Grade =
@@ -239,7 +243,9 @@ function CredentialResults({
       );
       if (artifact.issuanceId !== item.id)
         throw new Error('Credential artifact mismatch.');
-      await downloadVerifiedArtifact(artifact, () => isQueryEpochCurrent(epoch));
+      await downloadVerifiedArtifact(artifact, () =>
+        isQueryEpochCurrent(epoch),
+      );
     } catch (error) {
       setDownloadError(
         error instanceof Error

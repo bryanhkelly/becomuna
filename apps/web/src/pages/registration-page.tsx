@@ -513,17 +513,16 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 </Link>
               </Button>
             ) : null}
-
           </div>
         </WorkspacePanel>
       </QueryState>
-    {message ? (
-      <WorkspaceNotice tone="success">{message}</WorkspaceNotice>
-    ) : null}
-    <MutationNotice
-      error={mutation.error}
-      refreshError={mutation.refreshError}
-    />
+      {message ? (
+        <WorkspaceNotice tone="success">{message}</WorkspaceNotice>
+      ) : null}
+      <MutationNotice
+        error={mutation.error}
+        refreshError={mutation.refreshError}
+      />
     </PageFrame>
   );
 }

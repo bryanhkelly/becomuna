@@ -12,7 +12,10 @@ import {
   type OperationValues,
 } from '../lib/operation-draft.js';
 export { formText } from '../lib/operation-draft.js';
-export type { OperationField, OperationValues } from '../lib/operation-draft.js';
+export type {
+  OperationField,
+  OperationValues,
+} from '../lib/operation-draft.js';
 
 interface OperationFormProps<TName extends string, TResult> {
   fields: readonly OperationField<TName>[];

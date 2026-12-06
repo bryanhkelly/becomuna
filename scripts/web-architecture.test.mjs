@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { duplicateBodies, inspectWeb, newViolations } from './web-architecture.mjs';
+import {
+  duplicateBodies,
+  inspectWeb,
+  newViolations,
+} from './web-architecture.mjs';
 
 const page = 'apps/web/src/pages/a.tsx';
 const other = 'apps/web/src/pages/b.tsx';
@@ -35,7 +39,12 @@ test('reports substantial matching bodies across different files', () => {
   const first = `function first() {\n${body}\n}`;
   const second = `function second() {\n${body}\n}`;
   assert.deepEqual(
-    duplicateBodies(new Map([[page, first], [other, second]])),
+    duplicateBodies(
+      new Map([
+        [page, first],
+        [other, second],
+      ]),
+    ),
     [[page, other]],
   );
   assert.deepEqual(duplicateBodies(new Map([[page, first]])), []);

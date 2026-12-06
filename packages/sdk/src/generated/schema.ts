@@ -6318,6 +6318,7 @@ export interface operations {
                             siteName: string | null;
                             roles: string[];
                             capabilities: string[];
+                            operationIds: string[];
                         };
                         organizations: {
                             organizationId: string;
@@ -6487,6 +6488,7 @@ export interface operations {
                             siteName: string | null;
                             roles: string[];
                             capabilities: string[];
+                            operationIds: string[];
                         };
                         organizations: {
                             organizationId: string;
@@ -6629,6 +6631,7 @@ export interface operations {
                             siteName: string | null;
                             roles: string[];
                             capabilities: string[];
+                            operationIds: string[];
                         };
                         organizations: {
                             organizationId: string;
@@ -6817,6 +6820,7 @@ export interface operations {
                             siteName: string | null;
                             roles: string[];
                             capabilities: string[];
+                            operationIds: string[];
                         };
                         organizations: {
                             organizationId: string;

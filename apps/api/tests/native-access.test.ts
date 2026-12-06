@@ -125,5 +125,6 @@ void test('native sessions use the common workspace without OIDC', async () => {
     siteName: null,
     roles: ['platform_operator'],
     capabilities: ['administer_accounts'],
+    operationIds: [],
   });
 });

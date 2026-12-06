@@ -97,6 +97,7 @@ export const workspaceSchema = {
     'siteName',
     'roles',
     'capabilities',
+    'operationIds',
   ],
   properties: {
     state: {
@@ -111,6 +112,8 @@ export const workspaceSchema = {
     siteName: { type: 'string', nullable: true },
     roles: { type: 'array', items: { type: 'string' } },
     capabilities: { type: 'array', items: { type: 'string' } },
+    // Operations this session may select; the directory can list others.
+    operationIds: { type: 'array', items: uuidSchema },
   },
 } as const;
 

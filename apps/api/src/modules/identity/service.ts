@@ -648,6 +648,7 @@ function sessionBody(
     siteName: projected.workspace.siteName,
     roles: projected.workspace.roles,
     capabilities: projected.workspace.capabilities,
+    operationIds: projected.workspace.operationIds,
   };
   return {
     accountId: facts.accountId,
