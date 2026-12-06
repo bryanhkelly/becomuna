@@ -391,18 +391,22 @@ try {
       '-X',
       '-At',
       '-c',
-      `SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
-        JOIN study_group_posts p ON p.group_id=g.id
-        WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
-          AND g.title='Browser peer study' AND m.state='active'
-          AND p.body IN ('Browser instructor discussion prompt.', 'Browser collaboration acceptance.')`,
+      // 0056: group discussion persists as canonical thread messages only.
+      `SELECT (SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
+          JOIN communication_threads t ON t.study_group_id=g.id AND t.thread_kind='study_group'
+          JOIN communication_messages c ON c.thread_id=t.id
+          WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
+            AND g.title='Browser peer study' AND m.state='active'
+            AND c.body IN ('Browser instructor discussion prompt.', 'Browser collaboration acceptance.'))
+        || '|' || (SELECT count(*) FROM study_groups g JOIN study_group_posts p ON p.group_id=g.id
+          WHERE g.class_id='1000000b-0000-4000-8000-000000000007' AND g.title='Browser peer study')`,
     ],
     { encoding: 'utf8' },
   ).trim();
   assert.equal(
     studyGroupReadback,
-    '2',
-    'Study Groups cross-role browser persistence',
+    '2|0',
+    'Study Groups cross-role browser persistence (canonical messages, no legacy posts)',
   );
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
   process.stdout.write(
