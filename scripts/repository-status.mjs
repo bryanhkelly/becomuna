@@ -55,11 +55,16 @@ if (
   manifest.at(-1)?.modelSha256 !==
   digest(resolve(root, 'packages/database/model/logical-model.json'))
 ) {
-  throw new Error('The latest migration does not pin the current logical model.');
+  throw new Error(
+    'The latest migration does not pin the current logical model.',
+  );
 }
 
 const contract = JSON.parse(
-  readFileSync(resolve(root, 'packages/contracts/openapi/openapi.json'), 'utf8'),
+  readFileSync(
+    resolve(root, 'packages/contracts/openapi/openapi.json'),
+    'utf8',
+  ),
 );
 const operations = Object.values(contract.paths ?? {})
   .flatMap((path) => Object.values(path))
@@ -69,8 +74,9 @@ if (!operations.length || new Set(operations).size !== operations.length) {
   throw new Error('Missing or duplicate OpenAPI operation identifiers.');
 }
 const sqlCount = (directory) =>
-  readdirSync(resolve(schema, directory)).filter((name) => name.endsWith('.sql'))
-    .length;
+  readdirSync(resolve(schema, directory)).filter((name) =>
+    name.endsWith('.sql'),
+  ).length;
 
 process.stdout.write(
   JSON.stringify(
