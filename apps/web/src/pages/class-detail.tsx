@@ -25,21 +25,21 @@ import {
 } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSession } from '../lib/session.js';
-import { useApiQuery } from '../lib/use-api-query';
+import { useSdkQuery } from '../lib/query';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
   const { context, configured } = useApiContext();
-  const { session } = useSession();
+  const { session, scopeKey } = useSession();
   const canRegisterMeeting =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
   const api = createApi(context);
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
   );
-  const grantedMeetings = useApiQuery(
-    `class-meeting-grants:${context.organizationId}:${canRegisterMeeting}`,
-    async () => {
+  const grantedMeetings = useSdkQuery(
+    `${scopeKey}:class-meeting-grants:${canRegisterMeeting}`,
+    async (signal) => {
       if (!canRegisterMeeting || !context.organizationId) {
         return { items: [], complete: true, nextCursor: null };
       }
@@ -49,6 +49,7 @@ export function ClassDetailPage() {
             await api.GET(
               '/api/v1/organizations/{organizationId}/external-resource-grants',
               {
+                signal,
                 headers: { 'x-becomuna-organization': context.organizationId },
                 params: {
                   path: { organizationId: context.organizationId },
@@ -61,7 +62,7 @@ export function ClassDetailPage() {
               },
             ),
           ),
-        { maxPages: 10 },
+        { maxPages: 10, signal },
       );
     },
   );
@@ -71,10 +72,11 @@ export function ClassDetailPage() {
       item.state === 'active' &&
       item.meetingId !== null,
   );
-  const query = useApiQuery(
-    `class:${classId}:${context.operationId}:${context.organizationId}`,
-    async () => {
+  const query = useSdkQuery(
+    `${scopeKey}:class:${classId}`,
+    async (signal) => {
       const common = {
+        signal,
         params: { path: { classId } },
         headers: apiHeaders(context),
       };
@@ -118,7 +120,7 @@ export function ClassDetailPage() {
       <QueryState
         loading={query.loading ? 'Loading the Class record...' : undefined}
         error={query.error instanceof Error ? query.error.message : undefined}
-        onRetry={query.refresh}
+        onRetry={query.refetch}
       >
         <RecordLayout
           header={
@@ -150,7 +152,7 @@ export function ClassDetailPage() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={query.refresh}
+                    onClick={query.refetch}
                   >
                     Refresh
                   </Button>
@@ -429,7 +431,7 @@ export function ClassDetailPage() {
                       }),
                     )
                   }
-                  onSuccess={query.refresh}
+                  onSuccess={query.refetch}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -690,7 +692,7 @@ export function ClassDetailPage() {
                         : 'Class Session scheduled without an external meeting.'}
                     </p>
                   )}
-                  onSuccess={query.refresh}
+                  onSuccess={query.refetch}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -727,7 +729,7 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refresh}
+                  onSuccess={query.refetch}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -797,7 +799,7 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refresh}
+                  onSuccess={query.refetch}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -850,7 +852,7 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refresh}
+                  onSuccess={query.refetch}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -931,7 +933,7 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refresh}
+                  onSuccess={query.refetch}
                 />
               </WorkspacePanel>
             </div>

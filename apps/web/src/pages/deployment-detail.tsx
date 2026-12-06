@@ -1,3 +1,4 @@
+import { useSession } from '../lib/session.js';
 import {
   Button,
   DirectoryTable,
@@ -12,17 +13,19 @@ import {
 import { Link, useParams } from 'react-router-dom';
 import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { useApiQuery } from '../lib/use-api-query';
+import { useSdkQuery } from '../lib/query';
 
 export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
   const { context, configured } = useApiContext();
+  const { scopeKey } = useSession();
   const api = createApi(context);
-  const query = useApiQuery(
-    `deployment:${deploymentId}:${context.operationId}`,
-    async () =>
+  const query = useSdkQuery(
+    `${scopeKey}:deployment:${deploymentId}`,
+    async (signal) =>
       unwrap(
         await api.GET('/api/v1/deployments/{deploymentId}', {
+          signal,
           params: { path: { deploymentId } },
           headers: apiHeaders(context),
         }),
@@ -43,7 +46,7 @@ export function DeploymentDetailPage() {
       <QueryState
         loading={query.loading ? 'Loading deployment...' : undefined}
         error={query.error instanceof Error ? query.error.message : undefined}
-        onRetry={query.refresh}
+        onRetry={query.refetch}
       >
         <RecordLayout
           header={
@@ -65,7 +68,7 @@ export function DeploymentDetailPage() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={query.refresh}
+                    onClick={query.refetch}
                   >
                     Refresh
                   </Button>

@@ -18,7 +18,7 @@ import {
 } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-import { GradesPanel } from './class-workspace-page.js';
+import { GradesPanel } from '../components/class-grades-panel.js';
 
 function AssignmentList({ item }: { item: LearningClass }) {
   const { context } = useApiContext();

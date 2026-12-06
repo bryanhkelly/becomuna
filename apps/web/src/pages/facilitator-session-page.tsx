@@ -1,3 +1,6 @@
+import { ClassroomParticipantsPanel } from '../components/classroom-participants-panel.js';
+import { ClassroomRunControls } from '../components/classroom-run-controls.js';
+import { formatDateTime as dateTime } from '../lib/format.js';
 import { iterateCollection } from '@becomuna/sdk';
 import {
   ActionDialog,
@@ -37,13 +40,6 @@ import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
-}
-
-function dateTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
 }
 
 export function FacilitatorSessionPage() {
@@ -578,36 +574,15 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 { label: 'Run', value: activeRunId || 'Not open' },
               ]}
             />
-            <WorkspacePanel
-              title="Run control"
-              description="Every action requires an API receipt and can be safely refreshed."
-              actions={
-                <div className="action-row">
-                  <Button
-                    type="button"
-                    onClick={() => void openSession()}
-                    loading={pending === 'open'}
-                    disabled={Boolean(activeRunId) || Boolean(pending)}
-                  >
-                    {openAttempt ? 'Retry open run' : 'Open run'}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => void finishSession()}
-                    loading={pending === 'finish'}
-                    disabled={!running || Boolean(pending)}
-                  >
-                    {finishAttempt ? 'Retry finish run' : 'Finish run'}
-                  </Button>
-                </div>
-              }
-            >
-              <p>
-                Actual room or device placement is not inferred from a
-                reservation.
-              </p>
-            </WorkspacePanel>
+            <ClassroomRunControls
+              hasRun={Boolean(activeRunId)}
+              running={running}
+              pending={pending}
+              retryOpen={Boolean(openAttempt)}
+              retryFinish={Boolean(finishAttempt)}
+              onOpen={() => void openSession()}
+              onFinish={() => void finishSession()}
+            />
             {state && running && (
               <ClassroomMediaControls
                 key={state.runId}
@@ -758,119 +733,19 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 onAccepted={() => void classroom.refetch()}
               />
             )}
-            <WorkspacePanel
-              title="Participants"
-              description="Physical presence, session participation, and official attendance are separate actions with separate receipts."
-            >
-              {participants.data && !participants.data.complete && (
-                <WorkspaceNotice tone="attention">
-                  The roster is incomplete. Do not use it to determine total
-                  attendance or participation.
-                </WorkspaceNotice>
-              )}
-              <QueryState
-                loading={
-                  participants.loading
-                    ? 'Loading session participants.'
-                    : undefined
-                }
-                error={messageOf(participants.error, '') || undefined}
-                onRetry={() => void participants.refetch()}
-                isEmpty={
-                  !participants.loading && !participants.data?.items.length
-                }
-                empty={<EmptyState title="No session participants" />}
-              >
-                <ul className="workspace-list">
-                  {participants.data?.items.map((participant) => (
-                    <li key={participant.id}>
-                      <strong>{`${participant.givenName} ${participant.familyName}`}</strong>
-                      <small>Participant {participant.id}</small>
-                      {state && (
-                        <small>
-                          {state.connections.some(
-                            (connection) =>
-                              connection.participantId === participant.id &&
-                              connection.recentlySeen,
-                          )
-                            ? 'Recent device contact'
-                            : state.connections.some(
-                                  (connection) =>
-                                    connection.participantId === participant.id,
-                                )
-                              ? 'Open connection; contact unconfirmed'
-                              : 'No open device connection recorded'}
-                        </small>
-                      )}
-                      {state?.connections
-                        .filter(
-                          (connection) =>
-                            connection.participantId === participant.id,
-                        )
-                        .map((connection) => (
-                          <Button
-                            key={connection.id}
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={!running || Boolean(pending)}
-                            loading={pending === 'disconnect:' + connection.id}
-                            onClick={() =>
-                              void disconnectParticipantDevice(connection.id)
-                            }
-                          >
-                            Disconnect {connection.deviceType} device
-                          </Button>
-                        ))}
-                      <Link
-                        to={`/sessions/${occurrenceId}/support/${participant.personId}`}
-                      >
-                        Support and safety
-                      </Link>
-                      <div className="action-row">
-                        <Select
-                          aria-label={`Attendance for ${participant.givenName} ${participant.familyName}`}
-                          value={attendance[participant.id] || 'present'}
-                          onChange={(event) =>
-                            setAttendance((current) => ({
-                              ...current,
-                              [participant.id]: event.target.value,
-                            }))
-                          }
-                        >
-                          <option value="present">Present</option>
-                          <option value="late">Late</option>
-                          <option value="absent">Absent</option>
-                          <option value="excused">Excused</option>
-                        </Select>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => void recordAttendance(participant.id)}
-                          loading={pending === `attendance:${participant.id}`}
-                        >
-                          Record attendance
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            void recordParticipation(participant.id)
-                          }
-                          loading={
-                            pending === `participation:${participant.id}`
-                          }
-                          disabled={!activeRunId}
-                        >
-                          Record observed participation
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </QueryState>
-            </WorkspacePanel>
+            <ClassroomParticipantsPanel
+              participants={participants}
+              state={state}
+              running={running}
+              pending={pending}
+              hasRun={Boolean(activeRunId)}
+              occurrenceId={occurrenceId}
+              attendance={attendance}
+              onAttendanceChange={(id, value) => setAttendance((current) => ({ ...current, [id]: value }))}
+              onDisconnect={(id) => void disconnectParticipantDevice(id)}
+              onRecordAttendance={(id) => void recordAttendance(id)}
+              onRecordParticipation={(id) => void recordParticipation(id)}
+            />
             <WorkspacePanel
               title="Classroom Connect"
               description="Open a short-lived pairing window for eligible personal or registered devices. The join code exists only in this page state."

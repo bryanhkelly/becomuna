@@ -1,3 +1,4 @@
+import { useSession } from '../lib/session.js';
 import {
   Button,
   DirectoryTable,
@@ -11,20 +12,22 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { formText, OperationForm } from '../components/operation-form';
 import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { useApiQuery } from '../lib/use-api-query';
+import { useSdkQuery } from '../lib/query';
 
 export function ClassesPage() {
   const { context, configured } = useApiContext();
+  const { scopeKey } = useSession();
   const [search] = useSearchParams();
   const deploymentFilter = search.get('deployment');
   const api = createApi(context);
-  const query = useApiQuery(
-    `classes:${deploymentFilter || ''}:${context.organizationId}:${context.operationId}`,
-    async () => {
+  const query = useSdkQuery(
+    `${scopeKey}:classes:${deploymentFilter || ''}`,
+    async (signal) => {
       const deploymentIds = deploymentFilter
         ? [deploymentFilter]
         : unwrap(
             await api.GET('/api/v1/deployments', {
+              signal,
               params: { query: { limit: 99 } },
               headers: apiHeaders(context),
             }),
@@ -33,6 +36,7 @@ export function ClassesPage() {
         deploymentIds.map(async (deploymentId) =>
           unwrap(
             await api.GET('/api/v1/deployments/{deploymentId}', {
+              signal,
               params: { path: { deploymentId } },
               headers: apiHeaders(context),
             }),
@@ -59,7 +63,7 @@ export function ClassesPage() {
       subtitle="One native Class model for credit and noncredit participation. Schedule and staffing remain APP-04 facts."
       width="wide"
       actions={
-        <Button type="button" variant="secondary" onClick={query.refresh}>
+        <Button type="button" variant="secondary" onClick={query.refetch}>
           Refresh
         </Button>
       }
@@ -73,7 +77,7 @@ export function ClassesPage() {
         <QueryState
           loading={query.loading ? 'Loading native Classes...' : undefined}
           error={query.error instanceof Error ? query.error.message : undefined}
-          onRetry={query.refresh}
+          onRetry={query.refetch}
         >
           <WorkspacePanel
             title="Native Classes"
@@ -214,7 +218,7 @@ export function ClassesPage() {
                   }),
                 )
               }
-              onSuccess={query.refresh}
+              onSuccess={query.refetch}
             />
           </WorkspacePanel>
         </QueryState>
