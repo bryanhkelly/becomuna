@@ -11,6 +11,7 @@ import {
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { ClassroomEvidenceReport } from '../components/classroom-evidence-report.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import {
@@ -316,131 +317,143 @@ export function FacilitatorPeriodReport() {
     ? focus
     : null;
   return (
-    <WorkspacePanel title="My monthly facilitated session evidence">
-      <div className="action-row" role="group" aria-label="Reporting month">
-        <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
-          Previous month
-        </Button>
-        <strong>{range.label}</strong>
-        <Button type="button" variant="outline" onClick={() => moveMonth(1)}>
-          Next month
-        </Button>
-        <Button
-          type="button"
-          variant={compare ? 'secondary' : 'outline'}
-          aria-pressed={compare}
-          onClick={() => setCompare(!compare)}
-        >
-          Compare previous month
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => void query.refetch()}
-        >
-          Refresh
-        </Button>
-      </div>
-      <p>
-        Month membership uses scheduled start, not actual delivery time. Actual
-        timestamp presence is evidence only, not proof of attendance,
-        completion, or individual facilitator working hours.
-      </p>
-      {data && !current ? (
-        <WorkspaceNotice tone="attention">
-          The assigned-session read is incomplete or inconsistent. Period
-          analysis is unavailable.
-        </WorkspaceNotice>
-      ) : null}
-      {current ? (
-        <>
-          <StatCard
-            label="Assigned session occurrences"
-            value={current.total}
-            measureContext={measure}
-            {...(prior
-              ? {
-                  comparison: {
-                    current: current.total,
-                    prior: prior.total,
-                    basis: priorRange.label,
-                    format: 'count' as const,
-                  },
-                }
-              : {})}
-          />
-          <ReportChart
-            spec={{
-              kind: 'comparison',
-              title: 'Actual timestamp evidence',
-              description:
-                'Assigned occurrences classified by recorded actual start and end.',
-              valueLabel: 'Sessions',
-              format: 'count',
-              points: current.points,
-              ...(prior
+    <>
+      <WorkspacePanel title="My monthly facilitated session evidence">
+        <div className="action-row" role="group" aria-label="Reporting month">
+          <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
+            Previous month
+          </Button>
+          <strong>{range.label}</strong>
+          <Button type="button" variant="outline" onClick={() => moveMonth(1)}>
+            Next month
+          </Button>
+          <Button
+            type="button"
+            variant={compare ? 'secondary' : 'outline'}
+            aria-pressed={compare}
+            onClick={() => setCompare(!compare)}
+          >
+            Compare previous month
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => void query.refetch()}
+          >
+            Refresh
+          </Button>
+        </div>
+        <p>
+          Month membership uses scheduled start, not actual delivery time.
+          Actual timestamp presence is evidence only, not proof of attendance,
+          completion, or individual facilitator working hours.
+        </p>
+        {data && !current ? (
+          <WorkspaceNotice tone="attention">
+            The assigned-session read is incomplete or inconsistent. Period
+            analysis is unavailable.
+          </WorkspaceNotice>
+        ) : null}
+        {current ? (
+          <>
+            <StatCard
+              label="Assigned session occurrences"
+              value={current.total}
+              measureContext={measure}
+              {...(prior
                 ? {
-                    comparisonSeries: [
-                      {
-                        id: 'prior',
-                        label: priorRange.label,
-                        points: prior.points,
-                      },
-                    ],
+                    comparison: {
+                      current: current.total,
+                      prior: prior.total,
+                      basis: priorRange.label,
+                      format: 'count' as const,
+                    },
                   }
-                : {}),
-            }}
-            measureContext={{
-              ...measure,
-              id: 'instruction.session-timestamp-coverage',
-              definition:
-                'Count of assigned sessions by actual timestamp completeness.',
-            }}
-            interaction={{ selectedId: selected, onSelectionChange: setFocus }}
-          />
-        </>
-      ) : null}
-      <DirectoryTable
-        label="Assigned session evidence"
-        caption="Only sessions in the validated selected month. Open the source report for unfiltered evidence."
-        rows={(current?.items ?? []).filter(
-          (row) => !selected || recordedInterval(row) === selected,
-        )}
-        rowKey={(row) => row.id}
-        columns={[
-          {
-            id: 'title',
-            title: 'Session',
-            render: (row) => (
-              <Link to={`/sessions/${row.id}`}>{row.title}</Link>
-            ),
-          },
-          { id: 'state', title: 'State', render: (row) => row.state },
-          {
-            id: 'start',
-            title: 'Scheduled start',
-            render: (row) => new Date(row.startsAt).toLocaleString(),
-          },
-          {
-            id: 'evidence',
-            title: 'Actual timestamp evidence',
-            render: recordedInterval,
-          },
-        ]}
-        loading={query.loading ? 'Loading assigned sessions.' : false}
-        {...(query.error ? { error: errorMessage(query.error) } : {})}
-        onRetry={() => void query.refetch()}
-        empty={
-          <EmptyState
-            title={
-              current ? 'No matching sessions' : 'Period evidence unavailable'
-            }
-          />
-        }
-      />
-      <Link to="/reports/facilitated-sessions">
-        Open assigned session source report
-      </Link>
-    </WorkspacePanel>
+                : {})}
+            />
+            <ReportChart
+              spec={{
+                kind: 'comparison',
+                title: 'Actual timestamp evidence',
+                description:
+                  'Assigned occurrences classified by recorded actual start and end.',
+                valueLabel: 'Sessions',
+                format: 'count',
+                points: current.points,
+                ...(prior
+                  ? {
+                      comparisonSeries: [
+                        {
+                          id: 'prior',
+                          label: priorRange.label,
+                          points: prior.points,
+                        },
+                      ],
+                    }
+                  : {}),
+              }}
+              measureContext={{
+                ...measure,
+                id: 'instruction.session-timestamp-coverage',
+                definition:
+                  'Count of assigned sessions by actual timestamp completeness.',
+              }}
+              interaction={{
+                selectedId: selected,
+                onSelectionChange: setFocus,
+              }}
+            />
+          </>
+        ) : null}
+        <DirectoryTable
+          label="Assigned session evidence"
+          caption="Only sessions in the validated selected month. Open the source report for unfiltered evidence."
+          rows={(current?.items ?? []).filter(
+            (row) => !selected || recordedInterval(row) === selected,
+          )}
+          rowKey={(row) => row.id}
+          columns={[
+            {
+              id: 'title',
+              title: 'Session',
+              render: (row) => (
+                <Link to={`/sessions/${row.id}`}>{row.title}</Link>
+              ),
+            },
+            { id: 'state', title: 'State', render: (row) => row.state },
+            {
+              id: 'start',
+              title: 'Scheduled start',
+              render: (row) => new Date(row.startsAt).toLocaleString(),
+            },
+            {
+              id: 'evidence',
+              title: 'Actual timestamp evidence',
+              render: recordedInterval,
+            },
+          ]}
+          loading={query.loading ? 'Loading assigned sessions.' : false}
+          {...(query.error ? { error: errorMessage(query.error) } : {})}
+          onRetry={() => void query.refetch()}
+          empty={
+            <EmptyState
+              title={
+                current ? 'No matching sessions' : 'Period evidence unavailable'
+              }
+            />
+          }
+        />
+        <Link to="/reports/facilitated-sessions">
+          Open assigned session source report
+        </Link>
+      </WorkspacePanel>
+      {data && (
+        <ClassroomEvidenceReport
+          key={scopeKey}
+          sessions={data.items}
+          complete={data.complete}
+        />
+      )}
+    </>
   );
 }

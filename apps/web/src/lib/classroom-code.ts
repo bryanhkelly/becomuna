@@ -97,3 +97,52 @@ export function classroomPairingForRun(
   if (!pairingToken) return undefined;
   return { ...run, pairingToken };
 }
+
+/** Carry a short-lived join secret to the independent projector in a fragment. */
+export function classroomDisplayPath(
+  runId: string,
+  code?: string,
+  expiresAt?: number,
+): string {
+  if (!isClassroomId(runId)) throw new Error('Invalid classroom run');
+  const path = `/classroom/display/${runId}`;
+  if (!code || expiresAt === undefined) return path;
+  const parsed = parseClassroomCode(code);
+  if (parsed?.runId !== runId || !Number.isSafeInteger(expiresAt)) {
+    throw new Error('Invalid classroom presentation pairing');
+  }
+  return `${path}#code=${code}&expires=${expiresAt}`;
+}
+
+export function classroomDisplayPairing(
+  fragment: string,
+  runId: string,
+  now = Date.now(),
+): { code: string; expiresAt: number } | undefined {
+  const match = /^#code=([^&]+)&expires=(\d+)$/.exec(fragment);
+  if (!match?.[1] || !match[2]) return undefined;
+  const code = match[1];
+  const expiresAt = Number(match[2]);
+  if (
+    parseClassroomCode(code)?.runId !== runId ||
+    !Number.isSafeInteger(expiresAt) ||
+    expiresAt <= now ||
+    expiresAt > now + 900000
+  ) {
+    return undefined;
+  }
+  return { code, expiresAt };
+}
+
+/** Preserve only valid classroom fragments across native sign-in. */
+export function classroomFragmentAfterSignIn(
+  pathname: string,
+  fragment: string,
+  now = Date.now(),
+): string {
+  if (pathname === classroomJoinPath) {
+    return classroomCodeFromFragment(fragment) ? fragment : '';
+  }
+  const runId = /^\/classroom\/display\/([^/]+)$/.exec(pathname)?.[1];
+  return runId && classroomDisplayPairing(fragment, runId, now) ? fragment : '';
+}

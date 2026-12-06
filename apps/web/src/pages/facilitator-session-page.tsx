@@ -25,12 +25,14 @@ import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import {
   classroomJoinPathForRun,
   classroomJoinUrl,
+  classroomDisplayPath,
   createClassroomPairingToken,
 } from '../lib/classroom-code.js';
 import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
+import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
@@ -65,6 +67,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
   const [runId, setRunId] = useState<string>();
+  const [openAttempt, setOpenAttempt] = useState<string>();
+  const [finishAttempt, setFinishAttempt] = useState<{
+    runId: string;
+    eventId: string;
+    requestId: string;
+  }>();
   const [promptTitle, setPromptTitle] = useState('');
   const [promptBody, setPromptBody] = useState('');
   const [promptKind, setPromptKind] = useState<'reflection' | 'poll'>(
@@ -236,12 +244,15 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }
 
   async function openSession() {
+    if (pending || activeRunId) return;
     if (!(await confirmation.ask('Open this scheduled instructional run?')))
       return;
+    const nextRunId = openAttempt ?? requestId();
+    setOpenAttempt(nextRunId);
     setPending('open');
     setError(undefined);
+    setNotice(undefined);
     try {
-      const nextRunId = activeRunId || requestId();
       const result = unwrap(
         await client.POST('/api/v1/class-sessions/{occurrenceId}/open', {
           headers,
@@ -250,17 +261,21 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
         }),
       );
       setRunId(result.runId);
+      setOpenAttempt(undefined);
       setNotice(`Instructional run ${result.runId} was opened by the server.`);
       await sessions.refetch();
-    } catch (cause) {
-      setError(messageOf(cause, 'The instructional run could not be opened.'));
+    } catch {
+      setError(
+        'Run opening was not confirmed. Check the refreshed session or retry the same request.',
+      );
+      await sessions.refetch();
     } finally {
       setPending(undefined);
     }
   }
 
   async function finishSession() {
-    if (!activeRunId) return;
+    if (!activeRunId || !running || pending) return;
     if (
       !(await confirmation.ask(
         'Finish this instructional run? This does not mark attendance or grades.',
@@ -268,21 +283,24 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     ) {
       return;
     }
+    const attempt =
+      finishAttempt?.runId === activeRunId
+        ? finishAttempt
+        : { runId: activeRunId, eventId: requestId(), requestId: requestId() };
+    setFinishAttempt(attempt);
     setPending('finish');
     setError(undefined);
+    setNotice(undefined);
     try {
       const result = unwrap(
         await client.POST('/api/v1/class-sessions/{occurrenceId}/finish', {
           headers,
           params: { path: { occurrenceId } },
-          body: {
-            runId: activeRunId,
-            eventId: requestId(),
-            requestId: requestId(),
-          },
+          body: attempt,
         }),
       );
       setFinished(true);
+      setFinishAttempt(undefined);
       setPairingToken(undefined);
       setPairingRunId(undefined);
       setPairingExpiry(undefined);
@@ -291,10 +309,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
         `Instructional run ${result.runId} was finished by the server.`,
       );
       await sessions.refetch();
-    } catch (cause) {
+    } catch {
       setError(
-        messageOf(cause, 'The instructional run could not be finished.'),
+        'Run closure was not confirmed. Check the refreshed session or retry the same request.',
       );
+      await sessions.refetch();
+      await classroom.refetch();
     } finally {
       setPending(undefined);
     }
@@ -567,9 +587,9 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     type="button"
                     onClick={() => void openSession()}
                     loading={pending === 'open'}
-                    disabled={Boolean(activeRunId)}
+                    disabled={Boolean(activeRunId) || Boolean(pending)}
                   >
-                    Open run
+                    {openAttempt ? 'Retry open run' : 'Open run'}
                   </Button>
                   <Button
                     type="button"
@@ -578,7 +598,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                     loading={pending === 'finish'}
                     disabled={!running || Boolean(pending)}
                   >
-                    Finish run
+                    {finishAttempt ? 'Retry finish run' : 'Finish run'}
                   </Button>
                 </div>
               }
@@ -927,7 +947,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   {running && activeRunId && (
                     <Button asChild variant="secondary">
                       <Link
-                        to={`/classroom/display/${activeRunId}`}
+                        to={classroomDisplayPath(
+                          activeRunId,
+                          joinCode,
+                          pairingExpiry,
+                        )}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -949,23 +973,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 <h2>{session.title}</h2>
                 {running ? (
                   <>
-                    {releasedPrompt ? (
-                      <div>
-                        <h3>{releasedPrompt.title}</h3>
-                        <p
-                          style={{
-                            whiteSpace: 'pre-wrap',
-                            overflowWrap: 'anywhere',
-                          }}
-                        >
-                          {releasedPrompt.body}
-                        </p>
-                      </div>
-                    ) : (
-                      <p>
-                        Ready for instruction. No open activity is recorded.
-                      </p>
-                    )}
+                    {state && <ClassroomPresentationContent state={state} />}
                     {joinCode && (
                       <div>
                         <h3>Join Classroom Connect</h3>
