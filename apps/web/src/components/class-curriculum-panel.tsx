@@ -337,6 +337,7 @@ export function CurriculumPanel({
     activities.find((item) => !item.completedAt) ||
     activities[0];
   const attempt = useSdkMutation<{ attemptNo: number; state: string }>();
+  const [studyRevision, setStudyRevision] = useState(0);
 
   async function startAttempt() {
     await attempt.execute(
@@ -351,7 +352,11 @@ export function CurriculumPanel({
             },
           ),
         ),
-      { intent: enrollmentId, refresh: [reload] },
+      {
+        intent: enrollmentId,
+        onAccepted: () => setStudyRevision((current) => current + 1),
+        refresh: [reload],
+      },
     );
   }
 
@@ -408,7 +413,7 @@ export function CurriculumPanel({
         </WorkspacePanel>
         {selected ? (
           <StudyControls
-            key={enrollmentId}
+            key={`${enrollmentId}:${studyRevision}`}
             client={client}
             headers={headers}
             enrollmentId={enrollmentId}

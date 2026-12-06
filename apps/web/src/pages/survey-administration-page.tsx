@@ -5,14 +5,14 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   OperationForm,
   formText,
   type OperationField,
 } from '../components/operation-form.js';
-import { apiHeaders, createApi, unwrap } from '../lib/api.js';
+import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSession } from '../lib/session.js';
 import { surveyConfiguration, surveyPredicate } from '../lib/survey-input.js';
@@ -55,8 +55,7 @@ export function SurveyAdministrationPage() {
 }
 
 function SurveyCommands({ organizationId }: { organizationId: string }) {
-  const { context } = useApiContext();
-  const client = useMemo(() => createApi(context), [context]);
+  const { context, client } = useApiContext();
   const headers = apiHeaders(context);
   const [versionId, setVersionId] = useState('');
   const [publishedId, setPublishedId] = useState('');

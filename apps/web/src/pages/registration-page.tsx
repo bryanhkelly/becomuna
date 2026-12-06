@@ -258,8 +258,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
   }
 
   async function claimSeat() {
-    if (!session || !personId || !authorizedSelection || !reservationId)
-      return;
+    if (!session || !personId || !authorizedSelection || !reservationId) return;
     await perform(
       'claim',
       async () => {
@@ -514,16 +513,17 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 </Link>
               </Button>
             ) : null}
-            {message ? (
-              <WorkspaceNotice tone="success">{message}</WorkspaceNotice>
-            ) : null}
-            <MutationNotice
-              error={mutation.error}
-              refreshError={mutation.refreshError}
-            />
+
           </div>
         </WorkspacePanel>
       </QueryState>
+    {message ? (
+      <WorkspaceNotice tone="success">{message}</WorkspaceNotice>
+    ) : null}
+    <MutationNotice
+      error={mutation.error}
+      refreshError={mutation.refreshError}
+    />
     </PageFrame>
   );
 }

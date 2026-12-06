@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   ContentTabs,
@@ -10,11 +11,8 @@ import {
   WorkspacePanel,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
-import { useSession } from '../lib/session.js';
+import { unwrap } from '../lib/api.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { TeacherPeriodGrades } from '../components/teacher-period-grades.js';
@@ -32,9 +30,7 @@ function messageOf(error: unknown): string | undefined {
 
 export function StaffClassWorkspacePage() {
   const { classId = '' } = useParams();
-  const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const [searchParams, setSearchParams] = useSearchParams();
   function setTab(view: string) {
     setSearchParams((current) => {

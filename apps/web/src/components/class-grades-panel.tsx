@@ -1,20 +1,16 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   EmptyState,
   QueryState,
   RecordFacts,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
-import { useSession } from '../lib/session.js';
+import { unwrap } from '../lib/api.js';
 import { releasedGradeValue } from '../lib/learner-rules.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 export function GradesPanel({ classId }: { classId: string }) {
-  const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const grades = useSdkQuery(
     `${scopeKey}:gradebook:${classId}`,
     async (signal) =>

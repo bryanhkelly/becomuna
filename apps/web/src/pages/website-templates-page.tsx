@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   EmptyState,
   PageFrame,
@@ -5,9 +6,7 @@ import {
   QueryState,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -17,9 +16,7 @@ export function WebsiteTemplatesPage() {
 }
 
 function ScopedWebsiteTemplates() {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const templates = useSdkQuery(
     `${scopeKey}:website-templates`,
     async (signal) =>

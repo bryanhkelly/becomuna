@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   PageFrame,
   PageHeader,
@@ -5,12 +6,9 @@ import {
   WorkspacePanel,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
-import { useSession } from '../lib/session.js';
+import { unwrap } from '../lib/api.js';
 
 function objectValue(value: unknown, label: string): Record<string, unknown> {
   const text = formText(value).trim();
@@ -89,9 +87,7 @@ function RestrictedRecordsResult({ result }: { result: unknown }) {
 }
 
 export function StudentServicesPage() {
-  const { context } = useApiContext();
-  const { session, headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers } = useScopedSdk();
   const operationId = session?.workspace.operationId || '';
   const capabilities = session?.workspace.capabilities ?? [];
   const canSupport = capabilities.includes('write_student_support');

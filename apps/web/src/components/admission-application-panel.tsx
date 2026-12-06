@@ -1,3 +1,6 @@
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { MutationNotice } from './mutation-notice.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   Field,
@@ -7,9 +10,8 @@ import {
   WorkspacePanel,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
-import { useMemo, useRef, useState } from 'react';
-import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { useRef, useState } from 'react';
+import { requestId, unwrap } from '../lib/api.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSession } from '../lib/session.js';
 import { useEnrollmentApplicants } from '../lib/use-enrollment-applicants.js';
@@ -57,19 +59,16 @@ export function AdmissionApplicationPanel({
 }
 
 function ApplicationForm({ deploymentId }: { deploymentId: string }) {
-  const { context } = useApiContext();
-  const { session, headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers } = useScopedSdk();
   const { authorities, dependents, canRepresent, canSelect } =
     useEnrollmentApplicants();
   const [selectedPerson, setSelectedPerson] = useState('');
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string>();
+  const mutation = useSdkMutation<ApplicationReceipt>();
+  const { pending } = mutation;
   const [receipts, setReceipts] = useState<
     ReadonlyMap<string, ApplicationReceipt>
   >(() => new Map());
   const keys = useRef(new Map<string, string>());
-  const inFlight = useRef(false);
   const personId = selectedPerson || session?.actor.personId || '';
   const allowed = canSelect(personId);
   const receipt = allowed ? receipts.get(personId) : undefined;
@@ -79,32 +78,24 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
       !isPersonalContext(session) ||
       !canSelect(personId) ||
       receipts.has(personId) ||
-      inFlight.current
+      pending
     )
       return;
-    inFlight.current = true;
-    setPending(true);
-    setError(undefined);
     const key = keys.current.get(personId) || requestId();
     keys.current.set(personId, key);
-    try {
-      const result = unwrap(
-        await client.POST('/api/v1/applications', {
-          headers,
-          body: { deploymentId, personId, idempotencyKey: key },
-        }),
-      );
-      setReceipts((current) => new Map(current).set(personId, result));
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Application submission failed.',
-      );
-    } finally {
-      inFlight.current = false;
-      setPending(false);
-    }
+    await mutation.execute(
+      async () =>
+        unwrap(
+          await client.POST('/api/v1/applications', {
+            headers,
+            body: { deploymentId, personId, idempotencyKey: key },
+          }),
+        ),
+      {
+        onAccepted: (result) =>
+          setReceipts((current) => new Map(current).set(personId, result)),
+      },
+    );
   }
 
   return (
@@ -121,7 +112,7 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
                 disabled={pending}
                 onChange={(event) => {
                   setSelectedPerson(event.target.value);
-                  setError(undefined);
+                  mutation.reset();
                 }}
               >
                 <option value="">Myself</option>
@@ -178,11 +169,10 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
             Submit application
           </Button>
         )}
-        {error ? (
-          <WorkspaceNotice tone="danger" announcement="assertive">
-            {error}
-          </WorkspaceNotice>
-        ) : null}
+        <MutationNotice
+          error={mutation.error}
+          refreshError={mutation.refreshError}
+        />
       </div>
     </WorkspacePanel>
   );

@@ -4,7 +4,7 @@ import {
   FileSelectionField,
 } from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
-import { apiHeaders, createApi, unwrap } from '../lib/api.js';
+import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 
 export function CurriculumAssetUpload({
@@ -12,7 +12,7 @@ export function CurriculumAssetUpload({
 }: {
   onActivated: (assetId: string) => void;
 }) {
-  const { context } = useApiContext();
+  const { context, client: api } = useApiContext();
   const [file, setFile] = useState<File>();
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState('');
@@ -33,7 +33,6 @@ export function CurriculumAssetUpload({
           'Select a nonempty file with a recognized type, up to 100 MiB.',
         );
       }
-      const api = createApi(context);
       const headers = apiHeaders(context);
       const operationId = context.operationId;
       setStatus('Calculating file digest.');

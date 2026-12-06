@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   EmptyState,
@@ -21,10 +22,8 @@ import {
 } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { requestId, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type InvitationForm =
   paths['/api/v1/me/survey-invitations/{invitationId}/form']['get']['responses'][200]['content']['application/json'];
@@ -126,9 +125,7 @@ function SurveyField({
 }
 
 function SurveyForm({ form }: { form: InvitationForm }) {
-  const { context } = useApiContext();
-  const { organizationHeaders } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, organizationHeaders } = useScopedSdk();
   const [draft, setDraft] = useState<Record<string, QuestionnaireAnswer>>({});
   const [prepared, setPrepared] = useState<PreparedSubmission>();
   const [pending, setPending] = useState(false);
@@ -247,9 +244,7 @@ function SurveyForm({ form }: { form: InvitationForm }) {
 }
 
 function AuthorizedSurvey({ invitationId }: { invitationId: string }) {
-  const { context } = useApiContext();
-  const { organizationHeaders, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, organizationHeaders, scopeKey } = useScopedSdk();
   const form = useSdkQuery(
     `${scopeKey}:survey-invitation:${invitationId}`,
     async (signal) =>

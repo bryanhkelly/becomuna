@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   ActionDialog,
@@ -47,9 +48,7 @@ export function WebsiteBrandPage() {
 }
 
 function WebsiteBrand({ scope }: { scope: SiteScope }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const [websiteId, setWebsiteId] = useState('');
   const [brandVersionId, setBrandVersionId] = useState('');
@@ -235,9 +234,7 @@ function WebsiteRevision({
   brandVersionId: string;
   templates: { value: string; label: string }[];
 }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const path = { ...scope, websiteId };
   const [revisionId, setRevisionId] = useState('');
@@ -428,7 +425,7 @@ function WebsiteRevision({
               ),
             );
           }}
-          onSuccess={() => void publications.refetch()}
+          refresh={[publications.refetch]}
         />
       </WorkspacePanel>
       <WebsiteDistribution scope={scope} websiteId={websiteId} />
@@ -481,7 +478,7 @@ function WebsiteRevision({
               ),
             );
           }}
-          onSuccess={() => void publications.refetch()}
+          refresh={[publications.refetch]}
         />
       </WorkspacePanel>
     </>
@@ -503,8 +500,7 @@ function WebsitePreview({
   websiteId: string;
   revisionId: string;
 }) {
-  const { context } = useApiContext();
-  const client = useMemo(() => createApi(context), [context]);
+  const { context, client } = useApiContext();
   const publicClient = useMemo(
     () => createApi({ ...context, accessToken: '' }),
     [context],
@@ -665,8 +661,7 @@ function WebsiteDistribution({
   scope: SiteScope;
   websiteId: string;
 }) {
-  const { context } = useApiContext();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client } = useApiContext();
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const path = { ...scope, websiteId };
   const [linkId, setLinkId] = useState('');

@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   EmptyState,
   PageFrame,
@@ -8,7 +9,7 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam, iterateCollection } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   OperationForm,
@@ -19,8 +20,7 @@ import {
   PersonalSafeguardingReports,
   SafeguardingReportForm,
 } from '../components/safeguarding-report-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 import {
@@ -85,9 +85,7 @@ function CareCommand({
   subject: Subject;
   onRecorded: () => void;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const [recorded, setRecorded] = useState(false);
   const fields: readonly OperationField[] =
     kind === 'support_plan'
@@ -298,9 +296,7 @@ function CareRecords({
   capabilities: readonly string[];
   revision: number;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const data = useSdkQuery(
     `${scopeKey}:care:${operationId}:${subject.personId}:${revision}`,
     async (signal) => {
@@ -388,9 +384,8 @@ function StaffCare({
   sourceId: string;
   personId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey, session, operationId } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, headers, scopeKey, session, operationId } =
+    useScopedSdk();
   const capabilities = session?.workspace.capabilities ?? [];
   const [revision, setRevision] = useState(0);
   const subjects = useSdkQuery(

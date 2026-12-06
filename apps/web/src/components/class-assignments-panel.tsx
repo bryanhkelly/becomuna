@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   EmptyState,
@@ -9,11 +10,9 @@ import {
   Textarea,
   Field,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { Assignment, Submission } from '../lib/learner-data.js';
 import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
-import { useSession } from '../lib/session.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 import { apiHeaders } from '../lib/api.js';
@@ -31,9 +30,7 @@ function AssignmentFiles({
   classId: string;
   assignmentId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const files = useSdkQuery(
     `${scopeKey}:assignment-files:${classId}:${assignmentId}`,
     async (signal) =>
@@ -148,9 +145,7 @@ function AssignmentSubmission({
   submissions: Submission[];
   refresh: () => Promise<void>;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, headers } = useScopedSdk();
   const [response, setResponse] = useState('');
   const [file, setFile] = useState<File>();
   const [pending, setPending] = useState(false);
@@ -270,9 +265,7 @@ function AssignmentSubmission({
 }
 
 export function AssignmentsPanel({ classId }: { classId: string }) {
-  const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const data = useSdkQuery(
     `${scopeKey}:assignments:${classId}`,
     async (signal) => {
