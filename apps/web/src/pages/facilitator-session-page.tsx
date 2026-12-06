@@ -11,7 +11,6 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
-  Select,
   WorkspaceNotice,
   WorkspacePanel,
   StatusBadge,
