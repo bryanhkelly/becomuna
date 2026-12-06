@@ -77,9 +77,7 @@ export function inspectWeb(files) {
         }
         if (specifier.includes('use-api-query'))
           add(path, 'retired query hook', specifier);
-        if (
-          /^(?:axios|@tanstack\/react-query|swr)(?:\/|$)/.test(specifier)
-        )
+        if (/^(?:axios|@tanstack\/react-query|swr)(?:\/|$)/.test(specifier))
           add(path, 'competing transport or query library', specifier);
       }
       if (ts.isCallExpression(node)) {
@@ -177,7 +175,9 @@ export function checkWebArchitecture(root) {
         : undefined;
     const lines = content.split('\n').length;
     if (limit && lines > limit)
-      process.stdout.write(`Architecture review: ${path} (${lines} lines; threshold ${limit})\n`);
+      process.stdout.write(
+        `Architecture review: ${path} (${lines} lines; threshold ${limit})\n`,
+      );
   }
   process.stdout.write(
     `Web architecture: ${files.size} files, ${current.size} distinct debt entries (initial baseline ${previous.size}).\n`,

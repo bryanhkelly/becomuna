@@ -10,7 +10,10 @@ export function createStudyJournal(
   nextId: () => string = () => crypto.randomUUID(),
   now: () => string = () => new Date().toISOString(),
 ) {
-  const starts = new Map<string, { clientId: string; idempotencyKey: string }>();
+  const starts = new Map<
+  string,
+  { clientId: string; idempotencyKey: string }
+>();
   const completions = new Map<string, Map<string, CompletionAttempt>>();
   return {
     start(enrollmentId: string) {

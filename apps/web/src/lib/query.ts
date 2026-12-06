@@ -195,9 +195,13 @@ class QueryResource<T> {
   }
 }
 
+function existingResource<T>(key: string): QueryResource<T> | undefined {
+  return resources.get(key) as unknown as QueryResource<T> | undefined;
+}
+
 function resourceFor<T>(key: string, epoch: number): QueryResource<T> {
-  const existing = resources.get(key);
-  if (existing) return existing as unknown as QueryResource<T>;
+  const existing = existingResource<T>(key);
+  if (existing) return existing;
   const resource = new QueryResource<T>(key, epoch);
   resources.set(key, resource as unknown as QueryResource<unknown>);
   return resource;
@@ -213,14 +217,12 @@ export function defineSdkResource<
   TArgs extends readonly (string | number | boolean | null)[],
   TResult,
 >(name: string) {
+  const key = (scope: string, args: TArgs) =>
+    JSON.stringify(['sdk-resource', scope, name, ...args]);
   return {
-    key: (scope: string, args: TArgs) =>
-      JSON.stringify(['sdk-resource', scope, name, ...args]),
+    key,
     use: (scope: string, args: TArgs, load: Loader<TResult>) =>
-      useSdkQuery<TResult>(
-        JSON.stringify(['sdk-resource', scope, name, ...args]),
-        load,
-      ),
+      useSdkQuery<TResult>(key(scope, args), load),
   };
 }
 
@@ -231,9 +233,7 @@ export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
     const initial = queryStateForKey<T>(fullKey);
     const entry = {
       load,
-      snapshot: () =>
-        (resources.get(fullKey) as unknown as QueryResource<T> | undefined)?.snapshot() ??
-        initial,
+      snapshot: () => existingResource<T>(fullKey)?.snapshot() ?? initial,
       subscribe: (listener: () => void) =>
         isQueryEpochCurrent(epoch)
           ? resourceFor<T>(fullKey, epoch).subscribe(listener, (signal) =>
@@ -242,7 +242,7 @@ export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
           : () => undefined,
       refetch: () => resources.get(fullKey)?.refetch() ?? Promise.resolve(),
       setData: (data: T | undefined) =>
-        (resources.get(fullKey) as unknown as QueryResource<T> | undefined)?.setData(data),
+        existingResource<T>(fullKey)?.setData(data),
     };
     // Loader updates are committed below without changing resource identity.
     return entry;

@@ -125,7 +125,7 @@ export function TeachingDashboardPage({
 }: {
   view?: 'home' | 'classes' | 'grades' | 'sessions';
 }) {
-  const { client, context, session, headers, scopeKey } = useScopedSdk();
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const teaching = useSdkQuery(`${scopeKey}:teaching-classes`, async (signal) =>
     unwrap(
       await client.GET('/api/v1/teaching-classes', {

@@ -44,9 +44,7 @@ export function CalendarAgenda({
       ) : null}
       <QueryState
         loading={query.loading ? loadingLabel : undefined}
-        error={
-          query.error instanceof Error ? query.error.message : undefined
-        }
+        error={query.error instanceof Error ? query.error.message : undefined}
         onRetry={() => void query.refetch()}
         isEmpty={
           !query.loading && items.length === 0 && query.data?.complete === true

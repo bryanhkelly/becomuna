@@ -11,7 +11,6 @@ import {
 } from '@becomuna/brentwood';
 import { Link, useParams } from 'react-router-dom';
 import { AdmissionApplicationPanel } from '../components/admission-application-panel.js';
-import { createApi } from '../lib/api.js';
 import { loadDeployment } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 

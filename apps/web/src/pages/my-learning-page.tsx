@@ -11,7 +11,6 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
-import { createApi } from '../lib/api.js';
 import { collectLearningClasses } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 
