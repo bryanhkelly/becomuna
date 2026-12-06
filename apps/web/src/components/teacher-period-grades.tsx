@@ -144,7 +144,7 @@ function PeriodPreview({
     )
       return;
     await mutation.execute(
-      (idempotencyKey) => Promise.resolve().then(async () =>
+      async (idempotencyKey) =>
         unwrap(
         await client.POST(
           '/api/v1/classes/{classId}/teacher-grade-checkpoints/{checkpointId}/finalization',
@@ -161,7 +161,6 @@ function PeriodPreview({
             },
           },
         ),
-      )
       ),
       {
         onAccepted: () => {

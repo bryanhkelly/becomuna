@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQueryEpoch } from './query.js';
+import { isQueryEpochCurrent, useQueryEpoch } from './query.js';
 
 interface MutationOptions<TResult> {
   onAccepted?: ((result: TResult) => void | Promise<void>) | undefined;
@@ -13,19 +13,29 @@ interface Attempt {
   key: string;
 }
 
+interface MutationState<TResult> {
+  epoch: number;
+  pending: boolean;
+  error: unknown;
+  refreshError: unknown;
+  result: TResult | undefined;
+}
+
+function emptyState<TResult>(epoch: number): MutationState<TResult> {
+  return { epoch, pending: false, error: undefined, refreshError: undefined, result: undefined };
+}
+
 function createAttempt(epoch: number): Attempt {
   return { epoch, active: true, busy: false, key: crypto.randomUUID() };
 }
 
-/** One logical draft retains its command key until acceptance or explicit edit.
+/** One logical draft retains its key until acceptance or explicit edit.
  * A failed readback must never turn an accepted write into a failed command.
+ * Abort scope publication, not server writes, whose outcome may be ambiguous.
  */
 export function useSdkMutation<TResult>() {
   const epoch = useQueryEpoch();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<unknown>();
-  const [refreshError, setRefreshError] = useState<unknown>();
-  const [result, setResult] = useState<TResult>();
+  const [state, setState] = useState<MutationState<TResult>>(() => emptyState(epoch));
   const current = useRef<Attempt | null>(null);
   if (current.current?.epoch !== epoch) current.current = createAttempt(epoch);
 
@@ -33,20 +43,18 @@ export function useSdkMutation<TResult>() {
     const attempt = current.current;
     if (!attempt) return;
     attempt.active = true;
-    setPending(false);
-    setError(undefined);
-    setRefreshError(undefined);
-    setResult(undefined);
     return () => { attempt.active = false; };
   }, [epoch]);
 
+  function isCurrent(attempt: Attempt) {
+    return attempt.active && current.current === attempt && isQueryEpochCurrent(attempt.epoch);
+  }
+
   function reset() {
     const attempt = current.current;
-    if (!attempt || attempt.busy || !attempt.active) return;
+    if (!attempt || attempt.busy || attempt.epoch !== epoch || !isCurrent(attempt)) return;
     attempt.key = crypto.randomUUID();
-    setError(undefined);
-    setRefreshError(undefined);
-    setResult(undefined);
+    setState(emptyState(epoch));
   }
 
   async function execute(
@@ -54,37 +62,33 @@ export function useSdkMutation<TResult>() {
     options: MutationOptions<TResult> = {},
   ): Promise<TResult | undefined> {
     const attempt = current.current;
-    if (!attempt || attempt.epoch !== epoch || attempt.busy || !attempt.active) return undefined;
+    if (!attempt || attempt.epoch !== epoch || attempt.busy || !isCurrent(attempt)) return undefined;
     attempt.busy = true;
-    setPending(true);
-    setError(undefined);
-    setRefreshError(undefined);
-    setResult(undefined);
-    const isCurrent = () => attempt.active && current.current === attempt;
+    setState({ ...emptyState<TResult>(epoch), pending: true });
     try {
       let accepted: TResult;
       try {
         accepted = await command(attempt.key);
       } catch (cause) {
-        if (isCurrent()) setError(cause);
+        if (isCurrent(attempt)) setState({ ...emptyState<TResult>(epoch), error: cause });
         return undefined;
       }
-      if (!isCurrent()) return undefined;
-      // Preserve the retry key on errors, rotate only after acceptance.
+      if (!isCurrent(attempt)) return undefined;
       attempt.key = crypto.randomUUID();
-      setResult(accepted);
+      setState({ ...emptyState<TResult>(epoch), pending: true, result: accepted });
       try {
         await options.onAccepted?.(accepted);
-        if (isCurrent()) await Promise.all((options.refresh ?? []).map((refresh) => refresh()));
+        if (isCurrent(attempt)) await Promise.all((options.refresh ?? []).map((refresh) => refresh()));
       } catch (cause) {
-        if (isCurrent()) setRefreshError(cause);
+        if (isCurrent(attempt)) setState((previous) => ({ ...previous, refreshError: cause }));
       }
-      return accepted;
+      return isCurrent(attempt) ? accepted : undefined;
     } finally {
       attempt.busy = false;
-      if (isCurrent()) setPending(false);
+      if (isCurrent(attempt)) setState((previous) => ({ ...previous, pending: false }));
     }
   }
 
-  return { pending, error, refreshError, result, reset, execute };
+  const visible = state.epoch === epoch ? state : emptyState<TResult>(epoch);
+  return { pending: visible.pending, error: visible.error, refreshError: visible.refreshError, result: visible.result, reset, execute };
 }

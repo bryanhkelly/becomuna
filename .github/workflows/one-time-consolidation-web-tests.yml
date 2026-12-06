@@ -1,0 +1,44 @@
+name: One-time consolidation web artifact generation
+on:
+  push:
+    branches: [integration/consolidate-2026-12]
+    paths:
+      - '.github/workflows/one-time-consolidation-web-tests.yml'
+permissions:
+  contents: write
+jobs:
+  generate:
+    if: github.repository == 'bryanhkelly/becomuna' && github.ref == 'refs/heads/integration/consolidate-2026-12'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Generate exact lockfile and install
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --no-audit --no-fund
+      - name: Apply repository formatter to web refactor only
+        run: |
+          npx --no-install prettier --write apps/web/src apps/web/tests apps/web/package.json apps/web/tsconfig.json
+          git diff --stat
+      - name: Publish deterministic generated files on exact branch head
+        run: |
+          git add package-lock.json apps/web/src apps/web/tests apps/web/package.json apps/web/tsconfig.json
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Generate web component test lockfile and apply canonical formatter'
+            git push origin HEAD:refs/heads/integration/consolidate-2026-12
+          fi
+      - name: Check web source and tests without weakening canonical gates
+        run: |
+          npm run build -w @becomuna/sdk
+          npm run lint
+          npm run typecheck -w @becomuna/web
+          npm run brentwood:check
+          npm run brentwood:test
+          npm run test -w @becomuna/web

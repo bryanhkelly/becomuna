@@ -35,6 +35,10 @@ function getCacheEpoch(): number {
   return cacheEpoch;
 }
 
+export function isQueryEpochCurrent(epoch: number): boolean {
+  return epoch === cacheEpoch;
+}
+
 export function useQueryEpoch(): number {
   return useSyncExternalStore(subscribeToCache, getCacheEpoch);
 }
