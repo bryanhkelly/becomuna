@@ -136,7 +136,6 @@ export function projectWorkspace(
   rows: WorkspaceRow[],
   selection?: string | RequestSelection,
 ): { workspace: Workspace; organizations: OrganizationChoice[] } {
-  const requested = activeSelection(selection);
   const organizations = unique(
     rows.map((row) => ({
       organizationId: row.organization_id,
@@ -144,16 +143,21 @@ export function projectWorkspace(
     })),
     'organizationId',
   );
+  // An actor with no workspace at all (a learner or guardian without a staff
+  // role) has nothing to select: workspace headers are then ignored and
+  // participant reads stay authorized by the database. An actor with any
+  // workspace may select only within its own workspace rows.
+  const requested: RequestSelection =
+    organizations.length === 0 ? {} : activeSelection(selection);
+  const requestedOrganization = requested.organizationId;
   if (
-    requested.organizationId &&
-    !organizations.some(
-      (item) => item.organizationId === requested.organizationId,
-    )
+    requestedOrganization &&
+    !organizations.some((item) => item.organizationId === requestedOrganization)
   ) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
   const selected =
-    requested.organizationId ??
+    requestedOrganization ??
     (organizations.length === 1 ? organizations[0]?.organizationId : undefined);
   const organizationRows = selected
     ? rows.filter((row) => row.organization_id === selected)
@@ -310,46 +314,76 @@ export async function resolvePrincipal(
   };
 }
 
+const operationPermissions = new Set([
+  'manage_organization',
+  'read_catalog',
+  'write_catalog',
+  'write_enrollment',
+  'read_academic_record',
+  'issue_academic_record',
+  'read_attendance',
+  'write_attendance',
+  'read_custody_status',
+  'read_safeguarding',
+  'write_safeguarding',
+  'read_student_health',
+  'write_student_health',
+  'read_student_support',
+  'write_student_support',
+  'write_conference',
+]);
+const directoryPermissions = new Set(['read_directory', 'manage_organization']);
+
 /** The actor's workspace rows. Organization-wide roles that carry an
  * operation-level permission are expanded to the organization's operations,
  * so the operation projected at sign-in is accepted when it is selected on
- * later requests. Sign-in and every authenticated request share this query.
+ * later requests. Operations are listed only where the actor already holds
+ * directory access, which the directory function itself requires. Sign-in and
+ * every authenticated request share this query.
  */
-export function listActorWorkspaces(
+export async function listActorWorkspaces(
   sql: Sql,
 ): Promise<{ rows: WorkspaceRow[] }> {
-  return sql.query<WorkspaceRow>(
-    `WITH workspace_rows AS (
-       SELECT organization_id, organization_name, operation_id, operation_name,
-              site_id, site_name, role_code, permission_code
-       FROM becomuna_auth.actor_workspaces()
-     ), expanded_operations AS (
-       SELECT workspace.organization_id, workspace.organization_name,
-              operation.id AS operation_id, operation.name AS operation_name,
-              NULL::uuid AS site_id, NULL::text AS site_name,
-              workspace.role_code, workspace.permission_code
-       FROM workspace_rows workspace
-       CROSS JOIN LATERAL becomuna_auth.list_operations(
-         workspace.organization_id, 100, NULL
-       ) operation
-       WHERE workspace.operation_id IS NULL AND workspace.site_id IS NULL
-         AND workspace.permission_code IN (
-           'manage_organization','read_catalog','write_catalog',
-           'write_enrollment','read_academic_record','issue_academic_record',
-           'read_attendance','write_attendance','read_custody_status',
-           'read_safeguarding','write_safeguarding','read_student_health',
-           'write_student_health','read_student_support','write_student_support',
-           'write_conference'
-         )
-     )
-     SELECT organization_id, organization_name, operation_id, operation_name,
+  const { rows } = await sql.query<WorkspaceRow>(
+    `SELECT organization_id, organization_name, operation_id, operation_name,
             site_id, site_name, role_code, permission_code
-     FROM workspace_rows
-     UNION ALL
-     SELECT organization_id, organization_name, operation_id, operation_name,
-            site_id, site_name, role_code, permission_code
-     FROM expanded_operations`,
+     FROM becomuna_auth.actor_workspaces()`,
   );
+  const directory = new Set(
+    rows
+      .filter((row) => directoryPermissions.has(row.permission_code))
+      .map((row) => row.organization_id),
+  );
+  const expandable = rows.filter(
+    (row) =>
+      !row.operation_id &&
+      !row.site_id &&
+      operationPermissions.has(row.permission_code) &&
+      directory.has(row.organization_id),
+  );
+  const expanded: WorkspaceRow[] = [];
+  for (const organizationId of new Set(
+    expandable.map((row) => row.organization_id),
+  )) {
+    const operations = await sql.query<{ id: string; name: string }>(
+      `SELECT id, name FROM becomuna_auth.list_operations($1, 100, NULL)`,
+      [organizationId],
+    );
+    for (const row of expandable.filter(
+      (item) => item.organization_id === organizationId,
+    )) {
+      for (const operation of operations.rows) {
+        expanded.push({
+          ...row,
+          operation_id: operation.id,
+          operation_name: operation.name,
+          site_id: null,
+          site_name: null,
+        });
+      }
+    }
+  }
+  return { rows: [...rows, ...expanded] };
 }
 
 export async function withPrincipal<T>(
@@ -503,6 +537,11 @@ export function requireOrganizationLevelSelection(
       'Choose an organization-wide workspace for this action.',
     );
   }
+}
+
+/** The site the request explicitly selected, never one inferred from a single visible site. */
+export function explicitSiteSelection(): string | null {
+  return activeSelection().siteId ?? null;
 }
 
 /** Apply the shared attribution and workspace preconditions in their original order. */

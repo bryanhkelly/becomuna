@@ -471,6 +471,9 @@ void test(
               body: {
                 revisionId: 'f3000000-0000-4000-8000-000000000012',
                 state: 'present',
+                runId,
+                explanation:
+                  'Facilitator verified the learner in the paired classroom.',
               },
             },
           )
@@ -487,6 +490,9 @@ void test(
                 revisionId: 'f3000000-0000-4000-8000-000000000013',
                 expectedHead: 'f3000000-0000-4000-8000-000000000012',
                 state: 'late',
+                runId,
+                explanation:
+                  'Facilitator verified the learner in the paired classroom.',
               },
             },
           )
@@ -500,6 +506,9 @@ void test(
           body: {
             revisionId: 'f3000000-0000-4000-8000-000000000014',
             state: 'absent',
+            runId,
+            explanation:
+              'Facilitator verified the learner in the paired classroom.',
           },
         },
       );
@@ -622,7 +631,8 @@ void test(
       assert.equal(selfPaced.response.status, 200);
       assert.deepEqual(selfPaced.data?.items, []);
 
-      await signIn('staff-a', true);
+      // Closing requires the checked-in primary facilitator, not the backup.
+      await signIn('teacher-a', true);
       const facilitatorClassroom = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
         { params: { path: { runId } } },
@@ -754,7 +764,7 @@ void test(
         personalReadback.data?.connectionId,
         personalBody.connectionId,
       );
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const pollId = 'f3000000-0000-4000-8000-000000000049';
       const pollBody = {
         releaseId: pollId,
@@ -859,7 +869,7 @@ void test(
         },
       );
       assert.equal(duplicateVote.response.status, 409);
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const aggregate = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
         { params: { path: { runId } } },
@@ -890,7 +900,7 @@ void test(
         { params: { path: { connectionId: personalBody.connectionId } } },
       );
       assert.equal(disconnectedHeartbeat.response.status, 404);
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       await signIn('learner-a');
       const reconnectBody = {
         ...personalBody,
@@ -921,7 +931,7 @@ void test(
         { params: { path: { connectionId: reconnectBody.connectionId } } },
       );
       assert.equal(deniedDisconnect.response.status, 404);
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const staffDisconnect = await client.POST(
         '/api/v1/session-device-connections/{connectionId}/disconnect',
         { params: { path: { connectionId: reconnectBody.connectionId } } },
@@ -957,7 +967,7 @@ void test(
           ?.responseId,
         voteBody.responseId,
       );
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const assistedReleaseId = 'f3000000-0000-4000-8000-000000000060';
       const assistedRelease = await client.POST(
         '/api/v1/class-runs/{runId}/activities',
@@ -993,7 +1003,7 @@ void test(
         },
       );
       assert.equal(deniedAssisted.response.status, 404);
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const assisted = await client.POST(
         '/api/v1/activity-releases/{releaseId}/responses',
         {

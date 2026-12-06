@@ -8,6 +8,7 @@ import {
   requireWorkspaceSelection,
   withPrincipal,
   requireCommandAttribution,
+  explicitSiteSelection,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
 import {
@@ -29,6 +30,9 @@ function classItem(row: repository.ClassRow) {
   };
 }
 
+// An actor with no organization workspace holds no staff role; learner
+// participation is then authorized by the database through active enrollment.
+// Any actor with a workspace keeps the full workspace and site boundary.
 function requireResourceWorkspace(
   principal: Principal,
   scope:
@@ -36,6 +40,9 @@ function requireResourceWorkspace(
     | undefined,
 ) {
   requireWorkspaceSelection(principal);
+  if (scope && principal.workspace.state === 'none') {
+    return;
+  }
   if (
     !scope ||
     principal.workspace.state !== 'resolved' ||
@@ -551,10 +558,11 @@ export function createInstructionService(database: Database) {
             .rows[0];
           if (
             !scope ||
-            principal.workspace.state !== 'resolved' ||
-            !classInWorkspace(principal, scope) ||
-            (principal.workspace.siteId !== null &&
-              principal.workspace.siteId !== body.siteId)
+            (principal.workspace.state !== 'none' &&
+              (principal.workspace.state !== 'resolved' ||
+                !classInWorkspace(principal, scope) ||
+                (principal.workspace.siteId !== null &&
+                  principal.workspace.siteId !== body.siteId)))
           ) {
             throw new ApiError(404, 'not_found', 'The resource was not found.');
           }
@@ -1025,7 +1033,13 @@ export function createInstructionService(database: Database) {
     recordAttendance(
       credential: string,
       participantId: string,
-      body: { revisionId: string; expectedHead?: string | null; state: string },
+      body: {
+        revisionId: string;
+        expectedHead?: string | null;
+        state: string;
+        runId?: string | null;
+        explanation?: string | null;
+      },
     ) {
       return withPrincipal(
         database,
@@ -1039,13 +1053,16 @@ export function createInstructionService(database: Database) {
             'participant',
             participantId,
           );
-          const row = await repository.recordAttendance(sql, {
+          const row = await repository.recordVerifiedSessionAttendance(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
             participantId,
             revisionId: body.revisionId,
             expectedHead: body.expectedHead ?? null,
             state: body.state,
+            runId: body.runId ?? null,
+            explanation: body.explanation ?? null,
+            siteId: explicitSiteSelection(),
           });
           const receipt = row.rows[0];
           if (receipt?.id !== body.revisionId) {

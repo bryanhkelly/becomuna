@@ -311,10 +311,8 @@ void test(
           `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
            VALUES(gen_random_uuid(),'${IDS.ada}','${IDS.harborOperation}','Ada','2000-01-01')
            ON CONFLICT(person_id,operation_id) DO UPDATE SET birth_date=excluded.birth_date;
-           INSERT INTO role_permissions(id,role_id,permission_id)
-           SELECT gen_random_uuid(),r.id,p.id FROM roles r CROSS JOIN permissions p
-           WHERE r.id='f1000000-0000-4000-8000-000000000073' AND p.code='manage_delivery'
-           ON CONFLICT(role_id,permission_id) DO NOTHING;`,
+           SELECT becomuna_auth.ensure_role_permission(
+             'f1000000-0000-4000-8000-000000000073','manage_delivery');`,
         );
         await signIn('learner-a');
         const proposed = await client.POST(
@@ -517,7 +515,8 @@ void test(
         assert.equal(
           psql(
             DATABASE,
-            `SELECT count(*) FROM study_group_posts WHERE id='${postId}' AND hidden_at IS NOT NULL`,
+            // Posts persist as canonical communication messages (migration 0056).
+            `SELECT count(*) FROM communication_messages WHERE id='${postId}' AND hidden_at IS NOT NULL`,
           ).trim(),
           '1',
         );
@@ -730,6 +729,8 @@ void test(
         assert.equal(ready.response.status, 200);
         assert.equal(ready.data?.status, 'ready');
 
+        // Earlier subtests sign in; this request must carry no credential.
+        credentials.replace('');
         const anonymous = await client.GET('/api/v1/auth/sessions/current');
         assert.equal(anonymous.response.status, 401);
         assert.equal(becomunaError(anonymous.error)?.code, 'unauthenticated');
@@ -2693,6 +2694,8 @@ void test(
 
         // Shared SDK uses the same commands and verifies the persisted
         // resource, meeting, association and idempotent replay.
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
         const managedEventId = 'f3200000-0000-4000-8000-000000000315';
         psql(
           DATABASE,
