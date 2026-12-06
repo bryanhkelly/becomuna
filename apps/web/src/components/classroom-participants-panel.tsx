@@ -6,6 +6,7 @@ import {
   Textarea,
   Notice,
   Panel,
+  StatusBadge,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { Link } from 'react-router-dom';
@@ -24,6 +25,9 @@ export function ClassroomParticipantsPanel({
   hasRun,
   occurrenceId,
   attendance,
+  currentAttendance,
+  attendanceReady,
+  attendancePending,
   onAttendanceChange,
   verification,
   explanations,
@@ -42,6 +46,10 @@ export function ClassroomParticipantsPanel({
   hasRun: boolean;
   occurrenceId: string;
   attendance: Record<string, string>;
+  /** Current revision per participant, the expected head of a correction. */
+  currentAttendance: ReadonlyMap<string, { revisionId: string; state: string }>;
+  attendanceReady: boolean;
+  attendancePending: string | undefined;
   onAttendanceChange: (id: string, value: string) => void;
   verification:
     | {
@@ -125,15 +133,23 @@ export function ClassroomParticipantsPanel({
                 Support and safety
               </Link>
               <div className="action-row">
+                <StatusBadge>
+                  {attendanceReady
+                    ? (currentAttendance.get(participant.id)?.state ??
+                      'Unmarked')
+                    : 'Attendance not loaded'}
+                </StatusBadge>
                 <Select
                   aria-label={`Attendance for ${participant.givenName} ${participant.familyName}`}
-                  disabled={Boolean(pending)}
-                  value={attendance[participant.id] || 'present'}
+                  disabled={Boolean(pending) || Boolean(attendancePending)}
+                  value={attendance[participant.id] ?? ''}
                   onChange={(event) =>
                     onAttendanceChange(participant.id, event.target.value)
                   }
                 >
+                  <option value="">Choose a decision</option>
                   <option value="present">Present</option>
+                  <option value="partial">Partial</option>
                   <option value="late">Late</option>
                   <option value="absent">Absent</option>
                   <option value="excused">Excused</option>
@@ -144,7 +160,9 @@ export function ClassroomParticipantsPanel({
                     placeholder="How you independently verified attendance"
                     maxLength={2000}
                     disabled={
-                      Boolean(pending) || !verification.verificationOpen
+                      Boolean(pending) ||
+                      Boolean(attendancePending) ||
+                      !verification.verificationOpen
                     }
                     value={explanations[participant.id] ?? ''}
                     onChange={(event) =>
@@ -156,9 +174,12 @@ export function ClassroomParticipantsPanel({
                   type="button"
                   size="sm"
                   onClick={() => onRecordAttendance(participant.id)}
-                  loading={pending === `attendance:${participant.id}`}
+                  loading={attendancePending === participant.id}
                   disabled={
                     Boolean(pending) ||
+                    Boolean(attendancePending) ||
+                    !attendanceReady ||
+                    !attendance[participant.id] ||
                     (verification?.requiresVerification === true &&
                       (!verification.verificationOpen ||
                         !verification.runId ||

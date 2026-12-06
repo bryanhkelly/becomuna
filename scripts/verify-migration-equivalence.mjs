@@ -158,7 +158,8 @@ if (
   !first.includes('applied 0060-workspace-site-scope') ||
   !first.includes('applied 0061-registration-readback') ||
   !first.includes('applied 0062-friendly-site-identity') ||
-  !first.includes('applied 0063-managed-go-links')
+  !first.includes('applied 0063-managed-go-links') ||
+  !first.includes('applied 0064-instruction-participant-scope')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -218,7 +219,8 @@ if (
   !second.includes('skipped 0060-workspace-site-scope') ||
   !second.includes('skipped 0061-registration-readback') ||
   !second.includes('skipped 0062-friendly-site-identity') ||
-  !second.includes('skipped 0063-managed-go-links')
+  !second.includes('skipped 0063-managed-go-links') ||
+  !second.includes('skipped 0064-instruction-participant-scope')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -312,7 +314,8 @@ if (
   !upgrade.includes('applied 0060-workspace-site-scope') ||
   !upgrade.includes('applied 0061-registration-readback') ||
   !upgrade.includes('applied 0062-friendly-site-identity') ||
-  !upgrade.includes('applied 0063-managed-go-links')
+  !upgrade.includes('applied 0063-managed-go-links') ||
+  !upgrade.includes('applied 0064-instruction-participant-scope')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,

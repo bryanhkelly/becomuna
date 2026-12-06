@@ -628,6 +628,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0063-managed-go-links and recorded its artifact checksum",
       "skippedMessage": "skipped 0063-managed-go-links; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0064-instruction-participant-scope",
+      "sql": "0064-instruction-participant-scope.sql",
+      "modelSha256": "8ee99d35ed3101055536d78e45ed9d5d8d82dc8cb3cf1c3b390c0aee9dd3ca9b",
+      "schemaSha256": "9ca9448b07cd1ec8e5f41f726d45543b77a8b4a62815ccc2fce723546d7ab0c3",
+      "artifact": "../forward/0064-instruction-participant-scope.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0064-instruction-participant-scope and recorded its artifact checksum",
+      "skippedMessage": "skipped 0064-instruction-participant-scope; recorded checksum matches the forward artifact"
     }
   ]
 }

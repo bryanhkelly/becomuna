@@ -19,6 +19,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
+import { MutationNotice } from '../components/mutation-notice.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -114,6 +116,46 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const displayRef = useRef<HTMLElement>(null);
   const [attendance, setAttendance] = useState<Record<string, string>>({});
   const [explanations, setExplanations] = useState<Record<string, string>>({});
+  const [attendanceTarget, setAttendanceTarget] = useState<string>();
+  const attendanceMutation = useSdkMutation<{
+    revisionId: string;
+    state: string;
+  }>();
+  // Corrections name the current revision as their expected head; the
+  // server rejects a stale head instead of silently overwriting history.
+  const attendanceHistory = useSdkQuery(
+    `${scopeKey}:session-attendance-history:${occurrenceId}`,
+    async (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/class-sessions/{occurrenceId}/attendance',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { occurrenceId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { signal, maxPages: 50 },
+      ),
+  );
+  const currentAttendance = useMemo(
+    () =>
+      new Map(
+        (attendanceHistory.data?.items ?? [])
+          .filter((item) => item.isCurrent)
+          .map((item) => [
+            item.participantId,
+            { revisionId: item.revisionId, state: item.state },
+          ]),
+      ),
+    [attendanceHistory.data],
+  );
   // Facilitated sessions need the exact run and an independent explanation;
   // the server decides whether verification applies and when it closes.
   const verification = useSdkQuery(
@@ -490,52 +532,60 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }
 
   async function recordAttendance(participantId: string) {
-    const chosen = attendance[participantId] || 'present';
-    const state = attendanceStates.find((item) => item === chosen);
-    if (!state) {
-      setError('Choose a recognized attendance state.');
-      return;
-    }
+    const state = attendanceStates.find(
+      (item) => item === attendance[participantId],
+    );
+    if (!state || !attendanceHistory.data) return;
     const explanation = explanations[participantId]?.trim() ?? '';
     const required = verification.data?.requiresVerification === true;
-    if (required && (!verification.data?.runId || !explanation)) {
-      setError(
-        'Facilitated attendance needs the open run and a verification explanation.',
-      );
-      return;
-    }
-    setPending(`attendance:${participantId}`);
+    const verifiedRunId = verification.data?.runId ?? null;
+    if (required && (!verifiedRunId || !explanation)) return;
+    const expectedHead =
+      currentAttendance.get(participantId)?.revisionId ?? null;
+    setAttendanceTarget(participantId);
     setError(undefined);
-    try {
-      const result = unwrap(
-        await client.POST(
-          '/api/v1/session-participants/{participantId}/attendance',
-          {
-            headers,
-            params: { path: { participantId } },
-            body: {
-              revisionId: requestId(),
-              state,
-              ...(required
-                ? { runId: verification.data?.runId ?? null, explanation }
-                : {}),
+    // An unchanged decision retries with the same revision ID; any edit,
+    // or a new current head, is a new command.
+    await attendanceMutation.execute(
+      async (revisionId) =>
+        unwrap(
+          await client.POST(
+            '/api/v1/session-participants/{participantId}/attendance',
+            {
+              headers,
+              params: { path: { participantId } },
+              body: {
+                revisionId,
+                expectedHead,
+                state,
+                ...(required ? { runId: verifiedRunId, explanation } : {}),
+              },
             },
-          },
+          ),
         ),
-      );
-      setNotice(
-        `Attendance revision ${result.revisionId} recorded as ${result.state}.`,
-      );
-    } catch (cause) {
-      setError(
-        messageOf(
-          cause,
-          'Attendance was not recorded. A current revision readback may be required before correction.',
-        ),
-      );
-    } finally {
-      setPending(undefined);
-    }
+      {
+        intent: JSON.stringify([
+          participantId,
+          state,
+          expectedHead,
+          required ? verifiedRunId : null,
+          required ? explanation : null,
+        ]),
+        onAccepted: () => {
+          setAttendance((current) => {
+            const next = { ...current };
+            delete next[participantId];
+            return next;
+          });
+          setExplanations((current) => {
+            const next = { ...current };
+            delete next[participantId];
+            return next;
+          });
+        },
+        refresh: [attendanceHistory.refetch, verification.refetch],
+      },
+    );
   }
 
   async function recordParticipation(participantId: string) {
@@ -715,6 +765,21 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 onAccepted={() => void classroom.refetch()}
               />
             )}
+            <MutationNotice
+              error={attendanceMutation.error}
+              refreshError={attendanceMutation.refreshError}
+              accepted={
+                attendanceMutation.result
+                  ? `Attendance revision ${attendanceMutation.result.revisionId} recorded as ${attendanceMutation.result.state}.`
+                  : undefined
+              }
+            />
+            {attendanceHistory.error ? (
+              <Notice tone="attention">
+                Current attendance could not be loaded, so corrections are
+                unavailable until it is refreshed.
+              </Notice>
+            ) : null}
             <ClassroomParticipantsPanel
               participants={participants}
               state={state}
@@ -723,6 +788,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               hasRun={Boolean(activeRunId)}
               occurrenceId={occurrenceId}
               attendance={attendance}
+              currentAttendance={currentAttendance}
+              attendanceReady={Boolean(attendanceHistory.data)}
+              attendancePending={
+                attendanceMutation.pending ? attendanceTarget : undefined
+              }
               onAttendanceChange={(id, value) =>
                 setAttendance((current) => ({ ...current, [id]: value }))
               }

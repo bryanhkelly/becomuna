@@ -25,6 +25,7 @@ assert.equal(owner.port || '5432', '5432');
 const apiUrl = 'http://127.0.0.1:3418';
 const webUrl = 'http://127.0.0.1:4173';
 const evidence = '/tmp/becomuna-brentwood-browser';
+const attendanceSessionId = '1000000c-0000-4000-8000-000000000002';
 const runtimePassword = randomBytes(24).toString('hex');
 const accessCode = randomBytes(24).toString('hex');
 const runtime = new URL(owner);
@@ -267,6 +268,19 @@ try {
     ],
     { stdio: 'inherit' },
   );
+  execFileSync(
+    'psql',
+    [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-f',
+      'packages/database/schema/fixtures/session_attendance_browser.sql',
+    ],
+    { stdio: 'inherit' },
+  );
   const auth = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
@@ -429,6 +443,28 @@ try {
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
       }
+      if (persona.key === 'teacher') {
+        // Record, then correct, the learner's session attendance. The
+        // correction must name the first revision as its expected head.
+        const destination = `/sessions/${attendanceSessionId}`;
+        await page.goto(new URL(destination, webUrl).toString());
+        await assertWorkspace(page);
+        const decision = page.getByLabel(/^Attendance for /);
+        const record = page.getByRole('button', {
+          name: 'Record attendance',
+          exact: true,
+        });
+        for (const state of ['late', 'present']) {
+          await decision.selectOption(state);
+          await record.click();
+          await page
+            .getByText(new RegExp(`recorded as ${state}\\.$`))
+            .waitFor();
+        }
+        await inspect(page, persona.key + ' session attendance', 1440);
+        coverage.push({ persona: persona.key, destination });
+        visited.add(destination);
+      }
       const destinations = await page
         .locator('nav[aria-label="Primary navigation"] a[href]')
         .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
@@ -490,6 +526,30 @@ try {
     studyGroupReadback,
     '2|0',
     'Study Groups cross-role browser persistence (canonical messages, no legacy posts)',
+  );
+  const attendanceReadback = execFileSync(
+    'psql',
+    [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-At',
+      '-c',
+      `SELECT string_agg(a.state || ':' || a.is_current || ':' ||
+          coalesce(p.state, 'none'), ',' ORDER BY a.observed_at)
+        FROM session_attendance a
+        LEFT JOIN session_attendance p ON p.id = a.supersedes_id
+        WHERE a.participant_id = '1000000c-0000-4000-8000-000000000004'
+          AND a.recorded_by = '10000000-0000-4000-8000-000000001003'`,
+    ],
+    { encoding: 'utf8' },
+  ).trim();
+  assert.equal(
+    attendanceReadback,
+    'late:false:none,present:true:late',
+    'Browser attendance correction supersedes the recorded revision',
   );
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
   process.stdout.write(

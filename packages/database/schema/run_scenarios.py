@@ -42,6 +42,7 @@ SCENARIOS = [
     ROOT / "schema" / "candidates" / "student-support-lifecycle-scenario.sql",
     ROOT / "schema" / "scenarios" / "friendly_site_identity.sql",
     ROOT / "schema" / "scenarios" / "managed_go_links.sql",
+    ROOT / "schema" / "scenarios" / "instruction_participant_scope.sql",
 ]
 
 
