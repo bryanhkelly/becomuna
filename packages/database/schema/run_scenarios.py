@@ -74,6 +74,16 @@ def main() -> None:
     print("advance absence notices passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "admission-application-readback-scenario.sql", database)
     print("admission application readback passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "registrar-admission-queue-scenario.sql", database)
+    print("registrar admission queue passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "report-cards-credential-read-projections-scenario.sql", database)
+    print("report card and credential read projections passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "class-completion-award-lifecycle-scenario.sql", database)
+    print("class and deployment award lifecycle and private artifacts passed (rolled back)")
+    psql_file(ROOT / "schema" / "scenarios" / "report_card_configuration.sql", database)
+    print("report card configuration and teacher checkpoints passed (rolled back)")
+    psql_file(ROOT / "schema" / "scenarios" / "learner_credential_access.sql", database)
+    print("learner credential access grants passed (rolled back)")
     run_migrated_media_acceptance(maintenance)
     print(
         "scenarios passed database="

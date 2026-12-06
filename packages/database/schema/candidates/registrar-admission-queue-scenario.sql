@@ -1,4 +1,4 @@
--- Run only on isolated synthetic core fixture database after queue installation.
+-- Run only on the isolated synthetic core fixture database (migration 0058 queue).
 BEGIN;
 DO $guard$
 BEGIN

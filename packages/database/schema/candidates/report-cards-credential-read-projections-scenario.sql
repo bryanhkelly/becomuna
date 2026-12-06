@@ -1,6 +1,5 @@
--- Run after the unallocated read-projection candidate on a disposable
--- canonical database with the existing cross-domain synthetic fixtures.
--- This is an executable scenario, not evidence of an executed test.
+-- Disposable acceptance for the canonical 0057 read projections on the
+-- cross-domain synthetic fixtures (run by run_scenarios.py).
 BEGIN;
 SELECT set_config('becomuna.test_report_grade', (
   SELECT id::text FROM public.official_academic_grades

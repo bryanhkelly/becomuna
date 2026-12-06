@@ -1,6 +1,6 @@
--- Disposable SQL-level scenario, using the canonical synthetic core fixture.
--- This deliberately provisions synthetic actor grants and a completion outcome
--- as owner; it tests the award commands, not upstream completion or HTTP login.
+-- Disposable SQL-level acceptance for canonical 0057 Class and deployment awards
+-- and private award artifacts, using the synthetic core fixture. It provisions
+-- synthetic actor grants and a completion outcome as owner; not HTTP login.
 BEGIN;
 DO $$ BEGIN
   IF current_database() NOT LIKE 'becomuna_test_%' THEN
@@ -38,6 +38,18 @@ VALUES('ad000000-0000-4000-8000-000000000004','00000000-0000-4000-8000-000000000
  'ad000000-0000-4000-8000-000000000003','00000000-0000-4000-8000-00000000001d');
 UPDATE public.class_enrollments SET state='completed',ends_at=now()
 WHERE id='00000000-0000-4000-8000-000000000012';
+-- The learner's own session materializes private award artifacts (0057).
+INSERT INTO public.accounts(id,status) VALUES('ad000000-0000-4000-8000-000000000030','active');
+INSERT INTO public.account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+VALUES('ad000000-0000-4000-8000-000000000031','ad000000-0000-4000-8000-000000000030',
+ '00000000-0000-4000-8000-00000000000b','self',now()-interval '1 hour');
+INSERT INTO public.auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,
+  authenticated_at,last_activity_at,authentication_method)
+VALUES('ad000000-0000-4000-8000-000000000032','ad000000-0000-4000-8000-000000000030','synthetic-award-learner',
+ now()+interval '1 hour','00000000-0000-4000-8000-00000000000b','ad000000-0000-4000-8000-000000000031',now(),now(),'password');
+INSERT INTO public.auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,grant_kind,mode,valid_from)
+VALUES(gen_random_uuid(),'ad000000-0000-4000-8000-000000000032','ad000000-0000-4000-8000-000000000030',
+ '00000000-0000-4000-8000-00000000000b','ad000000-0000-4000-8000-000000000031','self','self',now());
 SET LOCAL ROLE becomuna_app;
 DO $test$
 DECLARE a uuid:='ad000000-0000-4000-8000-000000000001'; b uuid:='ad000000-0000-4000-8000-000000000002';
@@ -87,6 +99,89 @@ BEGIN
  IF (SELECT count(*) FROM becomuna_auth.my_source_backed_credentials(issuer,100,NULL)
      WHERE issuance_id IN (ib,replacement) AND status='current')<>2 THEN RAISE EXCEPTION 'replacement status failed'; END IF;
 END $test$;
+-- Deployment awards (0057): Class-pinned completion across the deployment.
+DO $deployment$
+DECLARE a uuid:='ad000000-0000-4000-8000-000000000001'; b uuid:='ad000000-0000-4000-8000-000000000002';
+ dep uuid:='00000000-0000-4000-8000-000000000009'; cls uuid:='00000000-0000-4000-8000-000000000010';
+ def uuid:='ad000000-0000-4000-8000-000000000020'; ver uuid:='ad000000-0000-4000-8000-000000000021';
+ award uuid:='ad000000-0000-4000-8000-000000000022'; duplicate uuid:='ad000000-0000-4000-8000-000000000023';
+ issuer uuid:='00000000-0000-4000-8000-000000000001'; eligible uuid;
+BEGIN
+ PERFORM set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',true);
+ IF becomuna_auth.create_deployment_award_draft(a,'synthetic-award-author',dep,def,ver,1,
+   'Synthetic program certificate','completion_certificate',ARRAY[cls],NULL)<>ver THEN RAISE EXCEPTION 'deployment draft receipt mismatch'; END IF;
+ PERFORM becomuna_auth.create_deployment_award_draft(a,'synthetic-award-author',dep,def,ver,1,
+   'Synthetic program certificate','completion_certificate',ARRAY[cls],NULL);
+ BEGIN
+  PERFORM becomuna_auth.transition_deployment_award_version(a,'synthetic-award-author',dep,ver,'published');
+  RAISE EXCEPTION 'deployment award self approval accepted';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001800',true);
+ PERFORM becomuna_auth.transition_deployment_award_version(b,'synthetic-award-issuer',dep,ver,'published');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.deployment_award_versions(b,'synthetic-award-issuer',dep,'issue_learning_credential',50,NULL)
+   WHERE version_id=ver AND state='published' AND required_class_ids=ARRAY[cls]) THEN RAISE EXCEPTION 'deployment version not listed'; END IF;
+ SELECT enrollment_id INTO eligible FROM becomuna_auth.deployment_award_eligible_enrollments(b,'synthetic-award-issuer',dep,ver,50,NULL)
+ WHERE learner_id='00000000-0000-4000-8000-00000000000b';
+ IF eligible IS NULL THEN RAISE EXCEPTION 'completed learner not eligible for deployment award'; END IF;
+ IF becomuna_auth.issue_deployment_award(b,'synthetic-award-issuer',dep,ver,eligible,award)<>award
+ OR becomuna_auth.issue_deployment_award(b,'synthetic-award-issuer',dep,ver,eligible,award)<>award
+ THEN RAISE EXCEPTION 'deployment award receipt mismatch'; END IF;
+ BEGIN
+  PERFORM becomuna_auth.issue_deployment_award(b,'synthetic-award-issuer',dep,ver,eligible,duplicate);
+  RAISE EXCEPTION 'duplicate deployment award head accepted';
+ EXCEPTION WHEN unique_violation THEN NULL; END;
+ PERFORM set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000c',true);
+ BEGIN
+  PERFORM becomuna_auth.revoke_deployment_award(a,'synthetic-award-author',dep,award,'Synthetic author revocation');
+  RAISE EXCEPTION 'author without revoke permission revoked a deployment award';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_source_backed_credentials(issuer,100,NULL)
+   WHERE issuance_id=award AND status='current') THEN RAISE EXCEPTION 'learner deployment award missing'; END IF;
+ PERFORM set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001800',true);
+ PERFORM becomuna_auth.revoke_deployment_award(b,'synthetic-award-issuer',dep,award,'Synthetic deployment withdrawal');
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.deployment_award_issuances(b,'synthetic-award-issuer',dep,'revoke_learning_credential',50,NULL)
+   WHERE issuance_id=award AND revoked_at IS NOT NULL) THEN RAISE EXCEPTION 'revoked deployment award not listed'; END IF;
+ PERFORM set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',true);
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_source_backed_credentials(issuer,100,NULL)
+   WHERE issuance_id=award AND status='revoked') THEN RAISE EXCEPTION 'learner deployment revocation not visible'; END IF;
+END $deployment$;
+-- Private award artifacts (0057): only the current recipient materializes
+-- one verified, typed artifact per issuance.
+DO $artifact$
+DECLARE learner uuid:='ad000000-0000-4000-8000-000000000032'; b uuid:='ad000000-0000-4000-8000-000000000002';
+ badge uuid:='ad000000-0000-4000-8000-000000000015'; issuer uuid:='00000000-0000-4000-8000-000000000001';
+ op uuid:='00000000-0000-4000-8000-000000000004'; recipient uuid:='00000000-0000-4000-8000-00000000000b';
+ upload uuid:='ad000000-0000-4000-8000-000000000040'; doc uuid:='ad000000-0000-4000-8000-000000000041';
+ version uuid:='ad000000-0000-4000-8000-000000000042'; sha text:=repeat('b',64); artifact uuid;
+BEGIN
+ PERFORM set_config('becomuna.actor_person_id','00000000-0000-4000-8000-000000001800',true);
+ BEGIN
+  PERFORM becomuna_auth.reserve_credential_artifact(b,'synthetic-award-issuer',issuer,badge,recipient,op,
+   upload,doc,version,'image/svg+xml',512,sha);
+  RAISE EXCEPTION 'non-recipient reserved a private award artifact';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('becomuna.actor_person_id',recipient::text,true);
+ BEGIN
+  PERFORM becomuna_auth.reserve_credential_artifact(learner,'synthetic-award-learner',issuer,badge,recipient,op,
+   upload,doc,version,'application/pdf',512,sha);
+  RAISE EXCEPTION 'badge artifact declared as a PDF';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ IF NOT becomuna_auth.reserve_credential_artifact(learner,'synthetic-award-learner',issuer,badge,recipient,op,
+   upload,doc,version,'image/svg+xml',512,sha) THEN RAISE EXCEPTION 'badge artifact reservation refused'; END IF;
+ BEGIN
+  PERFORM becomuna_auth.finish_credential_artifact(learner,'synthetic-award-learner',issuer,badge,recipient,op,
+   upload,'synthetic-scan','synthetic-clean',repeat('c',64));
+  RAISE EXCEPTION 'artifact digest mismatch accepted';
+ EXCEPTION WHEN check_violation THEN NULL; END;
+ artifact:=becomuna_auth.finish_credential_artifact(learner,'synthetic-award-learner',issuer,badge,recipient,op,
+   upload,'synthetic-scan','synthetic-clean',sha);
+ IF artifact IS NULL OR becomuna_auth.finish_credential_artifact(learner,'synthetic-award-learner',issuer,badge,recipient,op,
+   upload,'synthetic-scan','synthetic-clean',sha)<>artifact THEN RAISE EXCEPTION 'artifact receipt mismatch'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM becomuna_auth.read_current_credential_artifact(learner,'synthetic-award-learner',issuer,badge,recipient,op) r
+   WHERE r.asset_id=upload AND r.content_type='image/svg+xml' AND r.sha256=sha AND r.organization_id=issuer)
+ THEN RAISE EXCEPTION 'current artifact not readable by its recipient'; END IF;
+END $artifact$;
 RESET ROLE;
 DO $verify$ BEGIN
  IF (SELECT count(*) FROM public.credential_issuances WHERE id IN (
