@@ -4,5 +4,7 @@ import { CredentialAdministration } from '../components/credential-administratio
 
 export function ClassCredentialAdministrationPage() {
   const { classId: raw = '' } = useParams();
-  return <CredentialAdministration kind="class" id={decodeUuidPathParam(raw)} />;
+  return (
+    <CredentialAdministration kind="class" id={decodeUuidPathParam(raw)} />
+  );
 }

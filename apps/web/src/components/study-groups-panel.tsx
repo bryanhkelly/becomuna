@@ -1047,7 +1047,7 @@ function AttendancePanel({
               ),
             );
           }}
-          onSuccess={() => void query.refetch()}
+          onSuccess={query.refetch}
         />
       ) : null}
     </QueryState>

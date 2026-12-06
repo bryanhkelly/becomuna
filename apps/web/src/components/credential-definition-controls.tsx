@@ -8,7 +8,11 @@ import {
   type CredentialVersion,
 } from '../lib/credential-administration.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { OperationForm, formText, type OperationField } from './operation-form.js';
+import {
+  OperationForm,
+  formText,
+  type OperationField,
+} from './operation-form.js';
 
 type Refresh = () => Promise<void>;
 
@@ -95,7 +99,10 @@ export function DeploymentCredentialDraft({
   refresh: Refresh;
 }) {
   const classes = useDeploymentCredentialClasses(deploymentId);
-  const commands = useCredentialCommands({ kind: 'deployment', id: deploymentId });
+  const commands = useCredentialCommands({
+    kind: 'deployment',
+    id: deploymentId,
+  });
   const available = classes.data?.items ?? [];
   return (
     <QueryState
@@ -120,7 +127,9 @@ export function DeploymentCredentialDraft({
             label: 'Required native Classes',
             renderControl: ({ id, value, onChange, disabled }) => {
               const selected = Array.isArray(value)
-                ? value.filter((item): item is string => typeof item === 'string')
+                ? value.filter(
+                    (item): item is string => typeof item === 'string',
+                  )
                 : [];
               return (
                 <fieldset id={id} disabled={disabled}>
@@ -152,8 +161,14 @@ export function DeploymentCredentialDraft({
             type: 'select',
             required: true,
             options: [
-              { value: 'program_completion', label: 'All selected Class completions' },
-              { value: 'verified_activity_time', label: 'Verified activity time' },
+              {
+                value: 'program_completion',
+                label: 'All selected Class completions',
+              },
+              {
+                value: 'verified_activity_time',
+                label: 'Verified activity time',
+              },
             ],
           },
           {
@@ -165,21 +180,29 @@ export function DeploymentCredentialDraft({
         submitLabel="Create draft"
         onSubmit={(values) => {
           const source = formText(values['source']);
-          if (source !== 'program_completion' && source !== 'verified_activity_time')
+          if (
+            source !== 'program_completion' &&
+            source !== 'verified_activity_time'
+          )
             throw new Error('Choose an evidence requirement.');
           const raw = values['requiredClassIds'];
           const requiredClassIds = Array.isArray(raw)
             ? raw.filter(
                 (id): id is string =>
-                  typeof id === 'string' && available.some((row) => row.id === id),
+                  typeof id === 'string' &&
+                  available.some((row) => row.id === id),
               )
             : [];
-          if (!requiredClassIds.length) throw new Error('Select at least one Class.');
+          if (!requiredClassIds.length)
+            throw new Error('Select at least one Class.');
           const minimumVerifiedMinutes =
-            source === 'verified_activity_time' ? Number(values['minutes']) : null;
+            source === 'verified_activity_time'
+              ? Number(values['minutes'])
+              : null;
           if (
             minimumVerifiedMinutes !== null &&
-            (!Number.isFinite(minimumVerifiedMinutes) || minimumVerifiedMinutes <= 0)
+            (!Number.isFinite(minimumVerifiedMinutes) ||
+              minimumVerifiedMinutes <= 0)
           )
             throw new Error('Enter positive verified minutes.');
           return commands.createDraft(draftValues(values), {
@@ -213,7 +236,10 @@ export function CredentialTransitionForms({
           fields={[
             {
               name: 'versionId',
-              label: state === 'published' ? 'Draft to publish' : 'Published version to retire',
+              label:
+                state === 'published'
+                  ? 'Draft to publish'
+                  : 'Published version to retire',
               type: 'select',
               required: true,
               options: credentialTransitionCandidates(
@@ -226,7 +252,9 @@ export function CredentialTransitionForms({
               })),
             },
           ]}
-          submitLabel={state === 'published' ? 'Approve and publish' : 'Retire version'}
+          submitLabel={
+            state === 'published' ? 'Approve and publish' : 'Retire version'
+          }
           {...(state === 'retired' ? { submitTone: 'danger' as const } : {})}
           onSubmit={(values) =>
             commands.transition(formText(values['versionId']), state)

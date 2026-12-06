@@ -1,4 +1,5 @@
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { MutationNotice } from './mutation-notice.js';
 import {
   ActionDialog,
@@ -9,13 +10,12 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ScheduleSession } from '../lib/learner-data.js';
 import { MeetingLaunchButton } from './meeting-launch-button.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
-import { useSession } from '../lib/session.js';
+import { unwrap } from '../lib/api.js';
+
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 function messageOf(error: unknown, fallback: string): string {
@@ -65,9 +65,7 @@ export function TracksPanel({
   classId: string;
   enrollmentId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const tracks = useSdkQuery(`${scopeKey}:tracks:${classId}`, async (signal) =>
     unwrap(
       await client.GET('/api/v1/classes/{classId}/instructional-tracks', {
@@ -148,9 +146,7 @@ export function EnrollmentAccessPanel({
 }: {
   enrollmentId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);

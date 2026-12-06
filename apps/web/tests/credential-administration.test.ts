@@ -28,7 +28,10 @@ void test('latest credential revisions are selected per definition', () => {
   const first = version('a1', 'a', 1, 'author', 'published');
   const second = version('a2', 'a', 2, 'author', 'draft');
   const other = version('b1', 'b', 1, 'author', 'published');
-  assert.deepEqual(latestCredentialVersions([second, first, other]), [second, other]);
+  assert.deepEqual(latestCredentialVersions([second, first, other]), [
+    second,
+    other,
+  ]);
 });
 
 void test('credential transition choices preserve independent approval and lifecycle', () => {
@@ -37,7 +40,16 @@ void test('credential transition choices preserve independent approval and lifec
   const published = version('published', 'c', 1, 'other', 'published');
   const retired = version('retired', 'd', 1, 'other', 'retired');
   const versions = [own, draft, published, retired];
-  assert.deepEqual(credentialTransitionCandidates(versions, 'actor', 'published'), [draft]);
-  assert.deepEqual(credentialTransitionCandidates(versions, 'actor', 'retired'), [published]);
-  assert.deepEqual(credentialTransitionCandidates(versions, undefined, 'published'), []);
+  assert.deepEqual(
+    credentialTransitionCandidates(versions, 'actor', 'published'),
+    [draft],
+  );
+  assert.deepEqual(
+    credentialTransitionCandidates(versions, 'actor', 'retired'),
+    [published],
+  );
+  assert.deepEqual(
+    credentialTransitionCandidates(versions, undefined, 'published'),
+    [],
+  );
 });

@@ -1,4 +1,5 @@
 import { formatDateTime } from '../lib/format.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -10,11 +11,11 @@ import {
   WorkspaceNotice,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
+
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -37,9 +38,7 @@ export function CampaignsPage() {
 }
 
 function CampaignDirectory({ organizationId }: { organizationId: string }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
   const [cursor, setCursor] = useState<string>();
   const records = useSdkQuery(
@@ -172,9 +171,7 @@ function CampaignDetail({
   organizationId: string;
   campaignId: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
   const params = { path: { organizationId, campaignId } };
   const key = `${scopeKey}:campaign:${organizationId}:${campaignId}`;

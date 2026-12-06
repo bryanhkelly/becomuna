@@ -7,12 +7,12 @@ import {
   Textarea,
   Field,
 } from '@becomuna/brentwood';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import type { paths } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { formatPrompt as promptOf } from '../lib/format.js';
-import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
-import { useSession } from '../lib/session.js';
+import { requestId, unwrap } from '../lib/api.js';
+
 type AssessmentItem =
   paths['/api/v1/assessment-attempts/{attemptId}/items']['get']['responses'][200]['content']['application/json']['items'][number];
 function messageOf(error: unknown, fallback: string): string {
@@ -20,9 +20,7 @@ function messageOf(error: unknown, fallback: string): string {
 }
 
 export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const [administrationId, setAdministrationId] = useState('');
   const [attemptId, setAttemptId] = useState('');
   const [items, setItems] = useState<AssessmentItem[]>([]);

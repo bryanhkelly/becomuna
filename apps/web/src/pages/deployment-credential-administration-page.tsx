@@ -4,5 +4,7 @@ import { CredentialAdministration } from '../components/credential-administratio
 
 export function DeploymentCredentialAdministrationPage() {
   const { deploymentId: raw = '' } = useParams();
-  return <CredentialAdministration kind="deployment" id={decodeUuidPathParam(raw)} />;
+  return (
+    <CredentialAdministration kind="deployment" id={decodeUuidPathParam(raw)} />
+  );
 }

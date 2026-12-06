@@ -19,8 +19,7 @@ export const credentialResponsibilities = [
 export type CredentialPermission =
   (typeof credentialResponsibilities)[number]['value'];
 export type CredentialScope =
-  | { kind: 'class'; id: string }
-  | { kind: 'deployment'; id: string };
+  { kind: 'class'; id: string } | { kind: 'deployment'; id: string };
 
 type ClassVersion =
   paths['/api/v1/classes/{classId}/credential-versions']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -40,7 +39,9 @@ export type CredentialEligible = Outcome | Enrollment;
 type RequiredClass =
   paths['/api/v1/deployments/{deploymentId}/credential-classes']['get']['responses'][200]['content']['application/json']['items'][number];
 
-export function latestCredentialVersions(versions: readonly CredentialVersion[]) {
+export function latestCredentialVersions(
+  versions: readonly CredentialVersion[],
+) {
   const latest = new Map<string, CredentialVersion>();
   for (const version of versions) {
     const previous = latest.get(version.definitionId);
@@ -73,14 +74,21 @@ export function useCredentialDefinitions(
     (signal) =>
       iterateCollection<CredentialVersion>(
         async (cursor) => {
-          const query = { permission, limit: 50, ...(cursor ? { cursor } : {}) };
+          const query = {
+            permission,
+            limit: 50,
+            ...(cursor ? { cursor } : {}),
+          };
           return scope.kind === 'class'
             ? unwrap(
-                await client.GET('/api/v1/classes/{classId}/credential-versions', {
-                  headers,
-                  signal,
-                  params: { path: { classId: scope.id }, query },
-                }),
+                await client.GET(
+                  '/api/v1/classes/{classId}/credential-versions',
+                  {
+                    headers,
+                    signal,
+                    params: { path: { classId: scope.id }, query },
+                  },
+                ),
               )
             : unwrap(
                 await client.GET(
@@ -108,14 +116,21 @@ export function useCredentialIssuances(
     (signal) =>
       iterateCollection<CredentialIssuance>(
         async (cursor) => {
-          const query = { permission, limit: 50, ...(cursor ? { cursor } : {}) };
+          const query = {
+            permission,
+            limit: 50,
+            ...(cursor ? { cursor } : {}),
+          };
           return scope.kind === 'class'
             ? unwrap(
-                await client.GET('/api/v1/classes/{classId}/credential-issuances', {
-                  headers,
-                  signal,
-                  params: { path: { classId: scope.id }, query },
-                }),
+                await client.GET(
+                  '/api/v1/classes/{classId}/credential-issuances',
+                  {
+                    headers,
+                    signal,
+                    params: { path: { classId: scope.id }, query },
+                  },
+                ),
               )
             : unwrap(
                 await client.GET(
@@ -273,11 +288,14 @@ export function useCredentialCommands(scope: CredentialScope) {
     async issue({ eligibleId, ...body }: Issue) {
       return scope.kind === 'class'
         ? unwrap(
-            await client.POST('/api/v1/classes/{classId}/credential-issuances', {
-              headers,
-              params: { path: { classId: scope.id } },
-              body: { ...body, outcomeId: eligibleId },
-            }),
+            await client.POST(
+              '/api/v1/classes/{classId}/credential-issuances',
+              {
+                headers,
+                params: { path: { classId: scope.id } },
+                body: { ...body, outcomeId: eligibleId },
+              },
+            ),
           )
         : unwrap(
             await client.POST(

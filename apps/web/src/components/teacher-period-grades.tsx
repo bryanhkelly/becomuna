@@ -10,12 +10,13 @@ import {
   WorkspacePanel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { useState } from 'react';
+import { unwrap } from '../lib/api.js';
+
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
+
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { MutationNotice } from './mutation-notice.js';
 
@@ -31,9 +32,7 @@ function PeriodPreview({
   classId: string;
   checkpointId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const path = { classId, checkpointId };
   const preview = useSdkQuery(
     `${scopeKey}:teacher-period:${classId}:${checkpointId}`,
@@ -279,9 +278,7 @@ function PeriodPreview({
 }
 
 export function TeacherPeriodGrades({ classId }: { classId: string }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const [selected, setSelected] = useState('');
   const checkpoints = useSdkQuery(
     `${scopeKey}:teacher-period-checkpoints:${classId}`,

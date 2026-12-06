@@ -7,11 +7,11 @@ import {
   Textarea,
   Field,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useState } from 'react';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
-import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
-import { useSession } from '../lib/session.js';
+import { requestId, unwrap } from '../lib/api.js';
+
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
 }
@@ -23,9 +23,7 @@ export function AssignmentAuthoringPanel({
   classId: string;
   reload: () => Promise<void>;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const [title, setTitle] = useState('');
   const [instructions, setInstructions] = useState('');
   const [dueAt, setDueAt] = useState('');
@@ -206,9 +204,7 @@ export function SubmissionReviewItem({
   revision: number;
   reload: () => Promise<void>;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const [nextPoints, setNextPoints] = useState(points || '');
   const [feedback, setFeedback] = useState('');
   const [revisionId, setRevisionId] = useState<string>();

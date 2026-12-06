@@ -1,8 +1,4 @@
-import {
-  useCallback,
-  useRef,
-  useSyncExternalStore,
-} from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 export interface QueryResult<T> {
   data: T | undefined;
@@ -155,14 +151,24 @@ class QueryResource<T> {
         (data) => {
           if (!current()) return;
           this.controller = undefined;
-          this.publish({ key: this.key, data, error: undefined, loading: false });
+          this.publish({
+            key: this.key,
+            data,
+            error: undefined,
+            loading: false,
+          });
           this.queue.settle(generation);
         },
         (cause: unknown) => {
           if (!current()) return;
           this.controller = undefined;
           const error = cause ?? new Error('The resource could not be loaded.');
-          this.publish({ key: this.key, data: undefined, error, loading: false });
+          this.publish({
+            key: this.key,
+            data: undefined,
+            error,
+            loading: false,
+          });
           this.queue.settle(generation, { error });
         },
       );
@@ -202,10 +208,7 @@ export function invalidateSdkQuery(key: string): Promise<void> {
   return resources.get(`${cacheEpoch}:${key}`)?.refetch() ?? Promise.resolve();
 }
 
-export function useSdkQuery<T>(
-  key: string,
-  load: Loader<T>,
-): QueryResult<T> {
+export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
   const loader = useRef(load);
   loader.current = load;
   const epoch = useQueryEpoch();

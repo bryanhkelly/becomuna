@@ -11,12 +11,13 @@ import {
   Field,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { requestId, unwrap } from '../lib/api.js';
+
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
+
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 
 function jsonOf(value: unknown): string {
@@ -44,9 +45,7 @@ function ScoringItem({
   response: unknown;
   scoringKey: unknown;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const [points, setPoints] = useState('');
   const [pending, setPending] = useState(false);
   const [receipt, setReceipt] = useState<string>();
@@ -129,9 +128,7 @@ function ScoringItem({
 
 export function AssessmentScoringPage() {
   const { scoringAssignmentId = '' } = useParams();
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const confirmation = useBrentwoodConfirmation();
   const [pendingAttempt, setPendingAttempt] = useState<string>();
   const [result, setResult] = useState<string>();

@@ -1,4 +1,5 @@
 import { formatDateTime } from '../lib/format.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -7,10 +8,10 @@ import {
   WorkspacePanel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
+
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -64,9 +65,7 @@ export function NotificationsPanel() {
 }
 
 function ScopedNotificationsPanel() {
-  const { context } = useApiContext();
-  const { organizationHeaders, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, organizationHeaders, scopeKey } = useScopedSdk();
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
   const [cursor, setCursor] = useState<string>();

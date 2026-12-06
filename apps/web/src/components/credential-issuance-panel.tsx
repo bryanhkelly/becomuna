@@ -19,7 +19,11 @@ import {
   type CredentialVersion,
 } from '../lib/credential-administration.js';
 import { formatDate } from '../lib/format.js';
-import { OperationForm, formText, type OperationField } from './operation-form.js';
+import {
+  OperationForm,
+  formText,
+  type OperationField,
+} from './operation-form.js';
 
 const columns: DirectoryColumn<CredentialIssuance>[] = [
   { id: 'learner', title: 'Learner', render: (row) => row.learnerName },
@@ -28,7 +32,9 @@ const columns: DirectoryColumn<CredentialIssuance>[] = [
     id: 'issued',
     title: 'Issued',
     render: (row) =>
-      'issuedAt' in row ? formatDate(row.issuedAt, { empty: 'Not recorded' }) : 'Not recorded',
+      'issuedAt' in row
+        ? formatDate(row.issuedAt, { empty: 'Not recorded' })
+        : 'Not recorded',
   },
   {
     id: 'state',
@@ -66,22 +72,25 @@ function IssueCredentialForm({
   const items = eligible.data?.items ?? [];
   const fields: OperationField[] = [
     ...(!versionId
-      ? [{
-          name: 'versionId',
-          label: 'Published credential',
-          type: 'select' as const,
-          required: true,
-          options: versions.map((row) => ({
-            value: row.id,
-            label: `${row.title} · revision ${row.revision}`,
-          })),
-        }]
+      ? [
+          {
+            name: 'versionId',
+            label: 'Published credential',
+            type: 'select' as const,
+            required: true,
+            options: versions.map((row) => ({
+              value: row.id,
+              label: `${row.title} · revision ${row.revision}`,
+            })),
+          },
+        ]
       : []),
     {
       name: 'eligibleId',
-      label: scope.kind === 'class'
-        ? 'Verified learner completion'
-        : 'Eligible program enrollment',
+      label:
+        scope.kind === 'class'
+          ? 'Verified learner completion'
+          : 'Eligible program enrollment',
       type: 'select',
       required: true,
       options: items.map((row) => ({ value: row.id, label: row.learnerName })),
@@ -95,14 +104,24 @@ function IssueCredentialForm({
   ];
   return (
     <QueryState
-      loading={eligible.loading ? 'Checking authorized completion evidence.' : undefined}
-      error={eligible.error instanceof Error ? eligible.error.message : undefined}
+      loading={
+        eligible.loading
+          ? 'Checking authorized completion evidence.'
+          : undefined
+      }
+      error={
+        eligible.error instanceof Error ? eligible.error.message : undefined
+      }
       onRetry={() => void eligible.refetch()}
-      isEmpty={!eligible.loading && eligible.data?.complete === true && !items.length}
+      isEmpty={
+        !eligible.loading && eligible.data?.complete === true && !items.length
+      }
       empty={<EmptyState title="No authorized eligible learners" />}
     >
       {eligible.data && !eligible.data.complete ? (
-        <WorkspaceNotice tone="attention">Additional eligible learners may exist.</WorkspaceNotice>
+        <WorkspaceNotice tone="attention">
+          Additional eligible learners may exist.
+        </WorkspaceNotice>
       ) : null}
       {versions.length && items.length ? (
         <OperationForm
@@ -146,14 +165,25 @@ export function CredentialIssuancePanel({
   const items = records.data?.items ?? [];
   const heads = items.filter((row) => !row.replaced);
   const published = versions.filter((row) => row.state === 'published');
-  const versionId = published.some((row) => row.id === selected) ? selected : '';
+  const versionId = published.some((row) => row.id === selected)
+    ? selected
+    : '';
   return (
-    <WorkspacePanel title="Issued credentials" description="Issuance history is not a public verification statement.">
+    <WorkspacePanel
+      title="Issued credentials"
+      description="Issuance history is not a public verification statement."
+    >
       <QueryState
-        loading={records.loading ? 'Loading authorized issuance history.' : undefined}
-        error={records.error instanceof Error ? records.error.message : undefined}
+        loading={
+          records.loading ? 'Loading authorized issuance history.' : undefined
+        }
+        error={
+          records.error instanceof Error ? records.error.message : undefined
+        }
         onRetry={() => void records.refetch()}
-        isEmpty={!records.loading && records.data?.complete === true && !items.length}
+        isEmpty={
+          !records.loading && records.data?.complete === true && !items.length
+        }
         empty={<EmptyState title="No issued credentials" />}
       >
         <DirectoryTable
@@ -165,23 +195,42 @@ export function CredentialIssuancePanel({
         />
       </QueryState>
       {records.data && !records.data.complete ? (
-        <WorkspaceNotice tone="attention">Additional authorized issuance history may exist.</WorkspaceNotice>
+        <WorkspaceNotice tone="attention">
+          Additional authorized issuance history may exist.
+        </WorkspaceNotice>
       ) : null}
       {permission === 'issue_learning_credential' ? (
         scope.kind === 'class' ? (
-          <IssueCredentialForm scope={scope} versions={published} heads={heads} refresh={records.refetch} />
+          <IssueCredentialForm
+            scope={scope}
+            versions={published}
+            heads={heads}
+            refresh={records.refetch}
+          />
         ) : (
           <>
             <Field label="Published award definition">
-              <Select value={versionId} onChange={(event) => setSelected(event.target.value)}>
+              <Select
+                value={versionId}
+                onChange={(event) => setSelected(event.target.value)}
+              >
                 <option value="">Choose an award</option>
                 {published.map((row) => (
-                  <option key={row.id} value={row.id}>{row.title}</option>
+                  <option key={row.id} value={row.id}>
+                    {row.title}
+                  </option>
                 ))}
               </Select>
             </Field>
             {versionId ? (
-              <IssueCredentialForm key={versionId} scope={scope} versions={published} versionId={versionId} heads={heads} refresh={records.refetch} />
+              <IssueCredentialForm
+                key={versionId}
+                scope={scope}
+                versions={published}
+                versionId={versionId}
+                heads={heads}
+                refresh={records.refetch}
+              />
             ) : null}
           </>
         )
@@ -195,12 +244,20 @@ export function CredentialIssuancePanel({
               required: true,
               options: issuanceOptions(heads.filter((row) => !row.revokedAt)),
             },
-            { name: 'reason', label: 'Revocation reason', type: 'textarea', required: true },
+            {
+              name: 'reason',
+              label: 'Revocation reason',
+              type: 'textarea',
+              required: true,
+            },
           ]}
           submitLabel="Revoke award"
           submitTone="danger"
           onSubmit={(values) =>
-            commands.revoke(formText(values['issuanceId']), formText(values['reason']))
+            commands.revoke(
+              formText(values['issuanceId']),
+              formText(values['reason']),
+            )
           }
           onSuccess={records.refetch}
           renderResult={() => <p>The issuer withdrawal has been recorded.</p>}

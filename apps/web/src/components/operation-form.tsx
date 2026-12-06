@@ -65,7 +65,12 @@ export function OperationForm<TName extends string = string, TResult = unknown>(
   props: OperationFormProps<TName, TResult>,
 ) {
   const epoch = useQueryEpoch();
-  return <OperationFormInstance key={`${epoch}:${props.draftKey ?? ''}`} {...props} />;
+  return (
+    <OperationFormInstance
+      key={`${epoch}:${props.draftKey ?? ''}`}
+      {...props}
+    />
+  );
 }
 
 function OperationFormInstance<TName extends string, TResult>({
@@ -187,7 +192,11 @@ function OperationFormInstance<TName extends string, TResult>({
       {result !== undefined ? (
         <WorkspaceNotice tone="success">
           <strong>{successLabel}</strong>
-          {renderResult ? renderResult(result) : <OperationReceipt result={result} />}
+          {renderResult ? (
+            renderResult(result)
+          ) : (
+            <OperationReceipt result={result} />
+          )}
         </WorkspaceNotice>
       ) : null}
       <ActionFooter layout="form">

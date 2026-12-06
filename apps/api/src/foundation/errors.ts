@@ -148,7 +148,11 @@ export function requireMutationResult<T>(rows: T[]): T {
 export function requireExactMutationReceipt(
   actual: string | undefined,
   expected: string,
-  failure = new ApiError(500, 'internal_error', 'An unexpected error occurred.'),
+  failure = new ApiError(
+    500,
+    'internal_error',
+    'An unexpected error occurred.',
+  ),
 ): string {
   if (actual !== expected) throw failure;
   return expected;

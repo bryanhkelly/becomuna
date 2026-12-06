@@ -3,12 +3,11 @@ import {
   withAttributedPrincipal as withActor,
   type Principal,
 } from '../../foundation/context.js';
-import { ApiError, requireExactMutationReceipt } from '../../foundation/errors.js';
 import {
-  instant,
-  pageInput,
-  pageOf,
-} from '../../foundation/http.js';
+  ApiError,
+  requireExactMutationReceipt,
+} from '../../foundation/errors.js';
+import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './internal-messaging-repository.js';
 

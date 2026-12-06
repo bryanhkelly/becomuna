@@ -259,7 +259,7 @@ export function ConferencesPage() {
                 }),
               )
             }
-            onSuccess={() => void bookings.refetch()}
+            onSuccess={bookings.refetch}
           />
         </WorkspacePanel>
         <WorkspacePanel title="Reschedule booking">
@@ -293,7 +293,7 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void bookings.refetch()}
+            onSuccess={bookings.refetch}
           />
         </WorkspacePanel>
         <WorkspacePanel title="Cancel booking">
@@ -317,7 +317,7 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void bookings.refetch()}
+            onSuccess={bookings.refetch}
           />
         </WorkspacePanel>
         <WorkspacePanel title="Create conference series">
@@ -337,7 +337,7 @@ export function ConferencesPage() {
                 }),
               )
             }
-            onSuccess={() => void series.refetch()}
+            onSuccess={series.refetch}
           />
         </WorkspacePanel>
         <WorkspacePanel title="Publish conference series">
@@ -358,7 +358,7 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void series.refetch()}
+            onSuccess={series.refetch}
           />
         </WorkspacePanel>
         <WorkspacePanel title="Create conference slot">
@@ -403,7 +403,7 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void series.refetch()}
+            onSuccess={series.refetch}
           />
         </WorkspacePanel>
         <WorkspacePanel title="Prepare conference">
@@ -518,7 +518,7 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void bookings.refetch()}
+            onSuccess={bookings.refetch}
           />
         </WorkspacePanel>
         <WorkspacePanel title="Read permitted conference notes">
