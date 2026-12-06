@@ -5,9 +5,9 @@ import {
   DirectoryTable,
   EmptyState,
   ReportChart,
-  StatCard,
-  WorkspaceNotice,
-  WorkspacePanel,
+  MetricCard,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
@@ -105,7 +105,7 @@ export function PersonalPeriodReport() {
   }
 
   return (
-    <WorkspacePanel title="Personal calendar period report">
+    <Panel title="Personal calendar period report">
       <div className="action-row" role="group" aria-label="Reporting month">
         <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
           Previous month
@@ -136,21 +136,21 @@ export function PersonalPeriodReport() {
         attendance or learning hours.
       </p>
       {result && !current ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           The source read is incomplete or contains duplicate records. Period
           counts are unavailable.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {result && compare && !prior ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Prior-month comparison is unavailable. Current-month evidence remains
           independent of the comparison.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {result ? (
         <>
           <div className="dashboard-grid">
-            <StatCard
+            <MetricCard
               label="Calendar occurrences"
               value={current?.total ?? 'Unavailable'}
               measureContext={measure}
@@ -165,7 +165,7 @@ export function PersonalPeriodReport() {
                   }
                 : {})}
             />
-            <StatCard
+            <MetricCard
               label="Class sessions"
               value={current?.learning ?? 'Unavailable'}
               measureContext={{
@@ -175,7 +175,7 @@ export function PersonalPeriodReport() {
                   'Calendar occurrences classified as Class sessions.',
               }}
             />
-            <StatCard
+            <MetricCard
               label="Community events"
               value={current?.events ?? 'Unavailable'}
               measureContext={{
@@ -255,6 +255,6 @@ export function PersonalPeriodReport() {
         empty={<EmptyState title="No records returned" />}
       />
       <Link to="/me/calendar">Open personal calendar</Link>
-    </WorkspacePanel>
+    </Panel>
   );
 }

@@ -7,8 +7,8 @@ import {
   EmptyState,
   QueryState,
   RecordFacts,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -33,7 +33,7 @@ export function SchedulePanel({ sessions }: { sessions: ScheduleSession[] }) {
   return (
     <div className="page-stack">
       {sessions.map((session) => (
-        <WorkspacePanel
+        <Panel
           key={session.id}
           title={session.title || 'Class session'}
           description={`${session.deliveryMode} · ${session.state}`}
@@ -52,7 +52,7 @@ export function SchedulePanel({ sessions }: { sessions: ScheduleSession[] }) {
             schedule={session}
             audience="learner"
           />
-        </WorkspacePanel>
+        </Panel>
       ))}
     </div>
   );
@@ -130,9 +130,7 @@ export function TracksPanel({
           </article>
         ))}
       </div>
-      {notice ? (
-        <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-      ) : null}
+      {notice ? <Notice tone="success">{notice}</Notice> : null}
       <MutationNotice
         error={mutation.error}
         refreshError={mutation.refreshError}
@@ -177,14 +175,14 @@ export function EnrollmentAccessPanel({
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Enrollment access"
       description="Withdrawal is persisted by the enrollment command. Authorized historical records remain separate."
     >
       <Button type="button" variant="destructive" onClick={() => setOpen(true)}>
         Withdraw from Class
       </Button>
-      {error ? <WorkspaceNotice tone="danger">{error}</WorkspaceNotice> : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
       <ActionDialog
         open={open}
         title="Withdraw from this Class?"
@@ -196,6 +194,6 @@ export function EnrollmentAccessPanel({
         onConfirm={() => void withdraw()}
         onClose={() => setOpen(false)}
       />
-    </WorkspacePanel>
+    </Panel>
   );
 }

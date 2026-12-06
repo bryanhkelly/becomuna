@@ -3,7 +3,7 @@ import {
   DirectoryTable,
   EmptyState,
   QueryState,
-  WorkspacePanel,
+  Panel,
   WorkspaceShell,
   StatusBadge,
 } from '@becomuna/brentwood';
@@ -88,7 +88,7 @@ function DeploymentWorkspace() {
           error={query.error instanceof Error ? query.error.message : undefined}
           onRetry={refresh}
         >
-          <WorkspacePanel
+          <Panel
             title="Deployments"
             description={`${query.data?.items.length ?? 0} authorized records`}
           >
@@ -159,9 +159,9 @@ function DeploymentWorkspace() {
                 Next page
               </Button>
             </div>
-          </WorkspacePanel>
+          </Panel>
 
-          <WorkspacePanel
+          <Panel
             title="Deploy an offering"
             description="Only a verified offering version and approved institutional authorization may be deployed."
           >
@@ -290,7 +290,7 @@ function DeploymentWorkspace() {
                 </Button>
               </div>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         </QueryState>
       )}
     </WorkspaceShell>

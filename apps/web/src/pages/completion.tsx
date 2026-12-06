@@ -1,9 +1,4 @@
-import {
-  EmptyState,
-  WorkspaceNotice,
-  WorkspacePanel,
-  WorkspaceShell,
-} from '@becomuna/brentwood';
+import { EmptyState, Notice, Panel, WorkspaceShell } from '@becomuna/brentwood';
 import { formText, OperationForm } from '../components/operation-form';
 import { apiHeaders, requestId, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
@@ -24,13 +19,13 @@ export function CompletionPage() {
         />
       ) : (
         <>
-          <WorkspaceNotice tone="info">
+          <Notice tone="info">
             Noncredit Classes may have graded assignments and assessed outcomes.
             Policy publication never records learner completion or awards
             academic credit.
-          </WorkspaceNotice>
+          </Notice>
           <div className="operations-grid">
-            <WorkspacePanel title="Publish completion policy">
+            <Panel title="Publish completion policy">
               <OperationForm
                 fields={[
                   {
@@ -96,8 +91,8 @@ export function CompletionPage() {
                   )
                 }
               />
-            </WorkspacePanel>
-            <WorkspacePanel
+            </Panel>
+            <Panel
               title="Adopt Class completion policy"
               description="Pins the exact policy version for this native Class."
             >
@@ -137,7 +132,7 @@ export function CompletionPage() {
                   )
                 }
               />
-            </WorkspacePanel>
+            </Panel>
           </div>
         </>
       )}

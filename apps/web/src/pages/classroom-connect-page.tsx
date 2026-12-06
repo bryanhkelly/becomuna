@@ -7,8 +7,8 @@ import {
   PageHeader,
   Select,
   Textarea,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -94,12 +94,12 @@ function LearnerActivity({
   }
 
   return (
-    <WorkspacePanel title={activity.title}>
+    <Panel title={activity.title}>
       <p>{activity.body}</p>
       {activity.responseId || accepted ? (
-        <WorkspaceNotice tone="success">Response recorded.</WorkspaceNotice>
+        <Notice tone="success">Response recorded.</Notice>
       ) : activity.closedAt ? (
-        <WorkspaceNotice tone="info">This activity has closed.</WorkspaceNotice>
+        <Notice tone="info">This activity has closed.</Notice>
       ) : (
         <form
           className="form-stack"
@@ -147,11 +147,11 @@ function LearnerActivity({
         </form>
       )}
       {error && !activity.responseId && (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       )}
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -413,21 +413,21 @@ function ClassroomConnect() {
           </Button>
         }
       />
-      <WorkspacePanel title="Classroom connection">
+      <Panel title="Classroom connection">
         {runId && !state && classroom.loading && <p>Checking classroom…</p>}
         {Boolean(classroom.error) && (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             Classroom state could not be verified. Check your account or
             organization. The application will retry.
-          </WorkspaceNotice>
+          </Notice>
         )}
         {state?.state === 'ended' || state?.state === 'cancelled' ? (
-          <WorkspaceNotice tone="info">This session has ended.</WorkspaceNotice>
+          <Notice tone="info">This session has ended.</Notice>
         ) : connected ? (
           <div className="form-stack">
-            <WorkspaceNotice tone="success">
+            <Notice tone="success">
               Your classroom connection is recorded by the server.
-            </WorkspaceNotice>
+            </Notice>
             <p>
               {contactConfirmed
                 ? 'Recent device contact confirmed.'
@@ -468,10 +468,10 @@ function ClassroomConnect() {
               />
             </Field>
             {code.trim() && !parsed && (
-              <WorkspaceNotice tone="attention">
+              <Notice tone="attention">
                 Open the classroom link before entering a short pairing code, or
                 paste a complete join link from this Becomuna website.
-              </WorkspaceNotice>
+              </Notice>
             )}
             <Field label="Device type">
               <Select
@@ -526,10 +526,10 @@ function ClassroomConnect() {
                   </Select>
                 </Field>
                 {state && !sites?.length && (
-                  <WorkspaceNotice tone="attention">
+                  <Notice tone="attention">
                     Personal devices are not authorized by the current room
                     policy. Ask your facilitator for a registered device.
-                  </WorkspaceNotice>
+                  </Notice>
                 )}
               </>
             ) : (
@@ -555,12 +555,12 @@ function ClassroomConnect() {
             </div>
           </form>
         )}
-      </WorkspacePanel>
-      {notice && <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>}
+      </Panel>
+      {notice && <Notice tone="success">{notice}</Notice>}
       {error && (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       )}
       {connected &&
         contactConfirmed &&
@@ -593,10 +593,10 @@ function ClassroomConnect() {
           ))}
         </div>
       )}
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Device pairing is not attendance or enrollment. Activity receipts and
         connection status refresh from the server while this page is open.
-      </WorkspaceNotice>
+      </Notice>
     </PageFrame>
   );
 }

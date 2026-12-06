@@ -4,7 +4,7 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspacePanel,
+  Panel,
 } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -42,7 +42,7 @@ function ScopedWebsiteTemplates() {
       >
         <div className="operations-grid">
           {templates.data?.map((template) => (
-            <WorkspacePanel
+            <Panel
               key={template.id}
               title={template.name}
               description={template.code}
@@ -50,7 +50,7 @@ function ScopedWebsiteTemplates() {
               <p>
                 Template version: <code>{template.versionId}</code>
               </p>
-            </WorkspacePanel>
+            </Panel>
           ))}
         </div>
       </QueryState>

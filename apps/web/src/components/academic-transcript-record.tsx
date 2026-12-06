@@ -2,7 +2,7 @@ import {
   DirectoryTable,
   EmptyState,
   StatusBadge,
-  WorkspaceNotice,
+  Notice,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
@@ -73,9 +73,9 @@ export function AcademicTranscriptRecord({
   const { snapshot } = transcript;
   if (!transcript.issuedAt) {
     return (
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         This record has no issuance date and is not an issued transcript.
-      </WorkspaceNotice>
+      </Notice>
     );
   }
   return (
@@ -111,12 +111,12 @@ export function AcademicTranscriptRecord({
         rowKey={(row) => row.grade_id}
         empty={<EmptyState title="No coursework recorded in this issuance" />}
       />
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         This is a view of the issued snapshot, not a certified document or
         graduation decision. Coursework credits exclude recognition-only awards.
         Historical snapshots may lack course, term, institution or credit
         provenance; missing historical information is not inferred.
-      </WorkspaceNotice>
+      </Notice>
     </div>
   );
 }

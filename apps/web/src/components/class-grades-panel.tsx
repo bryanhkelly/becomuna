@@ -3,7 +3,7 @@ import {
   EmptyState,
   QueryState,
   RecordFacts,
-  WorkspacePanel,
+  Panel,
 } from '@becomuna/brentwood';
 import { unwrap } from '../lib/api.js';
 import { releasedGradeValue } from '../lib/learner-rules.js';
@@ -46,7 +46,7 @@ export function GradesPanel({ classId }: { classId: string }) {
     >
       <div className="page-stack">
         {grades.data?.items.map((item) => (
-          <WorkspacePanel
+          <Panel
             key={item.id}
             title={item.title}
             description={
@@ -63,7 +63,7 @@ export function GradesPanel({ classId }: { classId: string }) {
                 { label: 'Feedback', value: item.feedback || 'None' },
               ]}
             />
-          </WorkspacePanel>
+          </Panel>
         ))}
       </div>
     </QueryState>

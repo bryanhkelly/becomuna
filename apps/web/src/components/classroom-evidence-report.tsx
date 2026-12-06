@@ -5,8 +5,8 @@ import {
   Field,
   Input,
   Select,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useId, useMemo, useState } from 'react';
@@ -60,7 +60,7 @@ export function ClassroomEvidenceReport({
     : null;
   const period = selection && classroomEvidencePeriod(selection.start);
   return (
-    <WorkspacePanel
+    <Panel
       title="Four-week Classroom Connect evidence"
       description="Assigned sessions, released activities and recorded participant responses in an authorized workspace."
     >
@@ -119,19 +119,19 @@ export function ClassroomEvidenceReport({
         </div>
       </form>
       {!complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           The assigned session collection is incomplete. Evidence counts are
           withheld.
-        </WorkspaceNotice>
+        </Notice>
       ) : selection && !selected ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           The selected period or session collection is inconsistent.
-        </WorkspaceNotice>
+        </Notice>
       ) : selected && selected.length > MAX_SESSIONS ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           More than 100 sessions match. Select a specific site; no partial
           totals will be presented.
-        </WorkspaceNotice>
+        </Notice>
       ) : selected && selection && period ? (
         <ClassroomEvidenceRows
           key={
@@ -148,7 +148,7 @@ export function ClassroomEvidenceReport({
           endsAt={period.endsAt}
         />
       ) : null}
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -214,12 +214,12 @@ function ClassroomEvidenceRows({
           {data.rows.length} assigned occurrences have readable run evidence.
         </p>
       )}
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         The classroom source returns at most 50 releases per run. Counts are
         withheld at that limit or when source validation fails. Response counts
         include assisted and direct responses; historical device counts and
         unique learners are not available in this projection.
-      </WorkspaceNotice>
+      </Notice>
       <DirectoryTable
         label="Classroom Connect session evidence"
         caption="One row per assigned session occurrence; no cross-session learner totals."

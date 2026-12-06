@@ -1,5 +1,5 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { Button, WorkspaceNotice, Typography } from '@becomuna/brentwood';
+import { Button, Notice, Typography } from '@becomuna/brentwood';
 import { useEffect, useRef, useState } from 'react';
 import {
   meetingAvailability,
@@ -106,9 +106,9 @@ export function MeetingLaunchButton({
         </Typography>
       ) : null}
       {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
     </div>
   );

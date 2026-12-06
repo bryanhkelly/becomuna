@@ -1,4 +1,4 @@
-import { EmptyState, QueryState, WorkspacePanel } from '@becomuna/brentwood';
+import { EmptyState, QueryState, Panel } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { Link } from 'react-router-dom';
 import type { QueryResult } from '../lib/query.js';
@@ -14,7 +14,7 @@ export function ClassRosterPanel({
   roster: QueryResult<Roster>;
 }) {
   return (
-    <WorkspacePanel
+    <Panel
       title="Authorized roster"
       description="Only learner records permitted for the current teaching or facilitation context are shown."
     >
@@ -40,6 +40,6 @@ export function ClassRosterPanel({
           ))}
         </ul>
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }

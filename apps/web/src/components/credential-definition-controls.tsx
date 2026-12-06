@@ -1,4 +1,4 @@
-import { Checkbox, QueryState, WorkspaceNotice } from '@becomuna/brentwood';
+import { Checkbox, QueryState, Notice } from '@becomuna/brentwood';
 import {
   credentialTransitionCandidates,
   latestCredentialVersions,
@@ -120,15 +120,15 @@ export function DeploymentCredentialDraft({
       error={classes.error instanceof Error ? classes.error.message : undefined}
       onRetry={() => void classes.refetch()}
     >
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Program completion requires every selected Class. Activity awards count
         only independently verified time from the selected Classes, not
         estimated study time or attendance alone.
-      </WorkspaceNotice>
+      </Notice>
       {classes.data && !classes.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional authorized Classes may exist.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <OperationForm
         fields={[

@@ -4,8 +4,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam, iterateCollection } from '@becomuna/sdk';
@@ -64,13 +64,13 @@ function dateValue(value: unknown): string {
 
 function SafetyGuidance() {
   return (
-    <WorkspaceNotice tone="attention">
+    <Notice tone="attention">
       If someone is in immediate danger or needs urgent medical assistance, seek
       real-world emergency help now. Follow the institution's approved
       safeguarding and reporting procedures. Do not wait for this application, a
       supervisor, or a case acknowledgment. An internal record is not an
       external report or a determination of wrongdoing.
-    </WorkspaceNotice>
+    </Notice>
   );
 }
 
@@ -193,7 +193,7 @@ function CareCommand({
           ];
 
   return (
-    <WorkspacePanel
+    <Panel
       title={careLabel(kind)}
       description={
         kind === 'safeguarding_case'
@@ -202,10 +202,10 @@ function CareCommand({
       }
     >
       {recorded ? (
-        <WorkspaceNotice tone="success">
+        <Notice tone="success">
           The server accepted the record. This is not confirmation of a
           referral, external report, medical clearance, or follow-up.
-        </WorkspaceNotice>
+        </Notice>
       ) : (
         <OperationForm
           fields={fields}
@@ -279,7 +279,7 @@ function CareCommand({
           }}
         />
       )}
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -322,7 +322,7 @@ function CareRecords({
     },
   );
   return (
-    <WorkspacePanel title="Authorized support and care records">
+    <Panel title="Authorized support and care records">
       {audience !== 'staff' ? (
         <p>
           Only authorized support and health record status is shown. Contact the
@@ -371,7 +371,7 @@ function CareRecords({
           ))}
         </ul>
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -444,11 +444,11 @@ function StaffCare({
             {subject.givenName} {subject.familyName}
           </h2>
           {source === 'class' && context.siteId ? (
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               For a site-scoped concern, open the session participant's support
               and safety workspace. Class-wide reporting requires an operation
               scope.
-            </WorkspaceNotice>
+            </Notice>
           ) : (
             <SafeguardingReportForm
               key={scopeKey + ':' + sourceId + ':' + subject.personId}
@@ -462,10 +462,10 @@ function StaffCare({
             />
           )}
           {writable.length === 0 ? (
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               Observation submission does not confer medical, intervention or
               safeguarding case-management authority.
-            </WorkspaceNotice>
+            </Notice>
           ) : null}
           {writable.map((kind) => (
             <CareCommand
@@ -487,9 +487,7 @@ function StaffCare({
           ) : null}
         </div>
       ) : subject ? (
-        <WorkspaceNotice tone="info">
-          Select an authorized operation first.
-        </WorkspaceNotice>
+        <Notice tone="info">Select an authorized operation first.</Notice>
       ) : null}
     </QueryState>
   );
@@ -560,7 +558,7 @@ export function PersonalStudentCarePage({
         </Link>
       </p>
       <SafetyGuidance />
-      <WorkspacePanel title="Get help">
+      <Panel title="Get help">
         <p>
           For bullying, harassment, a medical concern or learning difficulties,
           contact a trusted adult or the designated institutional support or
@@ -568,7 +566,7 @@ export function PersonalStudentCarePage({
           when the server confirms receipt; it does not dispatch emergency
           assistance.
         </p>
-      </WorkspacePanel>
+      </Panel>
       <PersonalSafeguardingReports family={family} />
       {valid && selected && operationId ? (
         <CareRecords
@@ -583,10 +581,10 @@ export function PersonalStudentCarePage({
           revision={0}
         />
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Select your authorized {family ? 'dependent' : 'personal'} context and
           operation to view available record status.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </PageFrame>
   );

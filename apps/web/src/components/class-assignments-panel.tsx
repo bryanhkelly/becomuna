@@ -3,8 +3,8 @@ import {
   Button,
   EmptyState,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   StatusBadge,
   FileSelectionField,
   Textarea,
@@ -198,7 +198,7 @@ function AssignmentSubmission({
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title={assignment.title}
       description={
         assignment.dueAt ? `Due ${dateTime(assignment.dueAt)}` : 'No due date'
@@ -223,10 +223,10 @@ function AssignmentSubmission({
         <p>No owned submission is currently returned.</p>
       )}
       {!context.operationId ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           A file attachment requires a selected operation. Text-only submission
           remains available through the server.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <div className="form-stack">
         <Field label="Submission response">
@@ -251,16 +251,14 @@ function AssignmentSubmission({
             Submit assignment
           </Button>
         </div>
-        {notice ? (
-          <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-        ) : null}
+        {notice ? <Notice tone="success">{notice}</Notice> : null}
         {error ? (
-          <WorkspaceNotice tone="danger" announcement="assertive">
+          <Notice tone="danger" announcement="assertive">
             {error}
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
       </div>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 

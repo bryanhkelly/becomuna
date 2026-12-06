@@ -5,9 +5,9 @@ import {
   DirectoryTable,
   EmptyState,
   QueryState,
-  StatCard,
-  WorkspaceNotice,
-  WorkspacePanel,
+  MetricCard,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { unwrap } from '../lib/api.js';
@@ -59,7 +59,7 @@ export function ExecutiveScorecard() {
   );
   const data = query.loading || query.error ? undefined : query.data;
   return (
-    <WorkspacePanel
+    <Panel
       title="Executive scorecard"
       description="Approved organizational observations for the selected UTC calendar month."
     >
@@ -92,11 +92,11 @@ export function ExecutiveScorecard() {
           Refresh
         </Button>
       </div>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Own-organization results only. Missing or unapproved observations are
         unavailable, not zero. Funding uses the selected currency without
         conversion.
-      </WorkspaceNotice>
+      </Notice>
       <QueryState
         loading={query.loading ? 'Loading executive scorecard.' : undefined}
         error={query.error instanceof Error ? query.error.message : undefined}
@@ -106,7 +106,7 @@ export function ExecutiveScorecard() {
           <>
             <div className="dashboard-grid">
               {data.items.map((row) => (
-                <StatCard
+                <MetricCard
                   key={row.metricCode}
                   label={labels[row.metricCode] ?? row.metricCode}
                   value={
@@ -177,6 +177,6 @@ export function ExecutiveScorecard() {
           </>
         ) : null}
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }

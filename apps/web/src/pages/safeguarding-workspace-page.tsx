@@ -6,8 +6,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
@@ -101,7 +101,7 @@ function IntakeQueue({ operationId }: { operationId: string }) {
             textField(item.report, 'subjectId'),
           );
           return (
-            <WorkspacePanel key={item.reportId} title="Received concern">
+            <Panel key={item.reportId} title="Received concern">
               <Observation item={item} />
               {subjectId ? (
                 <OperationForm
@@ -140,12 +140,12 @@ function IntakeQueue({ operationId }: { operationId: string }) {
                   }}
                 />
               ) : (
-                <WorkspaceNotice tone="attention">
+                <Notice tone="attention">
                   This report has no verified subject reference. Use the
                   designated restricted review procedure.
-                </WorkspaceNotice>
+                </Notice>
               )}
-            </WorkspacePanel>
+            </Panel>
           );
         })}
       </QueryState>
@@ -230,7 +230,7 @@ function CaseWorkspace({
     >
       {records.data && !records.loading && !records.error ? (
         <>
-          <WorkspacePanel title="Case state">
+          <Panel title="Case state">
             <p>{records.data.state}</p>
             {next && state && isCaseState(state) ? (
               <OperationForm
@@ -270,8 +270,8 @@ function CaseWorkspace({
               A state change records the case owner's decision. It is not
               confirmation of a finding or an outside report.
             </p>
-          </WorkspacePanel>
-          <WorkspacePanel title="Restricted original observations">
+          </Panel>
+          <Panel title="Restricted original observations">
             <QueryState
               loading={
                 intake.loading ? 'Loading case-linked intake.' : undefined
@@ -287,12 +287,12 @@ function CaseWorkspace({
                 <Observation key={item.reportId} item={item} />
               ))}
               {intake.data?.nextCursor ? (
-                <WorkspaceNotice tone="attention">
+                <Notice tone="attention">
                   More linked intake exists. This is a bounded view.
-                </WorkspaceNotice>
+                </Notice>
               ) : null}
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         </>
       ) : null}
     </QueryState>
@@ -320,16 +320,16 @@ export function SafeguardingWorkspacePage() {
           <Link to="/student-services/safeguarding">Intake queue</Link>
         ) : null}
       </div>
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         Do not delay emergency help or required reporting while using this
         application. Keep confidential information within the authorized
         safeguarding process.
-      </WorkspaceNotice>
+      </Notice>
       {!authorized ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           An authorized operation-level safeguarding workspace in your own
           account context is required.
-        </WorkspaceNotice>
+        </Notice>
       ) : params['caseId'] ? (
         caseId && personId ? (
           <CaseWorkspace

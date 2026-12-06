@@ -3,8 +3,8 @@ import {
   Field,
   Input,
   Select,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useId, useMemo, useState } from 'react';
 import { createApi, requestId, unwrap } from '../lib/api.js';
@@ -90,7 +90,7 @@ export function ClassroomMediaControls({
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Synchronized instructional video"
       description="Select a verified video assigned to this session, then control playback on connected displays."
     >
@@ -205,7 +205,7 @@ export function ClassroomMediaControls({
           No rights-cleared video is assigned to this instructional session.
         </p>
       )}
-      {error && <WorkspaceNotice tone="danger">{error}</WorkspaceNotice>}
+      {error && <Notice tone="danger">{error}</Notice>}
       {attempt && (
         <Button
           type="button"
@@ -218,6 +218,6 @@ export function ClassroomMediaControls({
           Retry playback command
         </Button>
       )}
-    </WorkspacePanel>
+    </Panel>
   );
 }

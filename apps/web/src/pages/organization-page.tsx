@@ -8,8 +8,8 @@ import {
   RecordFacts,
   RecordHeader,
   RecordLayout,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
   StatusBadge,
 } from '@becomuna/brentwood';
@@ -248,7 +248,7 @@ export function OrganizationPage() {
                     },
                   ]}
                 />
-                <WorkspacePanel
+                <Panel
                   title="Operations"
                   description="Institutional, school, community, and partner activity under this organization."
                 >
@@ -267,8 +267,8 @@ export function OrganizationPage() {
                       <EmptyState title="No operations found" kind="records" />
                     }
                   />
-                </WorkspacePanel>
-                <WorkspacePanel
+                </Panel>
+                <Panel
                   title="Sites"
                   description="Authorized learning and service locations for the organization."
                 >
@@ -285,19 +285,19 @@ export function OrganizationPage() {
                     onRetry={() => void sites.refetch()}
                     empty={<EmptyState title="No sites found" kind="records" />}
                   />
-                </WorkspacePanel>
+                </Panel>
               </div>
             }
             rail={
               <div className="rail-stack">
-                <WorkspaceNotice tone="success">
+                <Notice tone="success">
                   These views are independent API readbacks. Creation does not
                   imply accreditation, operating approval, ownership, or public
                   publication.
-                </WorkspaceNotice>
+                </Notice>
                 {canManage ? (
                   <>
-                    <WorkspacePanel title="Establish operation">
+                    <Panel title="Establish operation">
                       <OperationForm
                         compact
                         fields={[
@@ -356,8 +356,8 @@ export function OrganizationPage() {
                           return created;
                         }}
                       />
-                    </WorkspacePanel>
-                    <WorkspacePanel title="Create site">
+                    </Panel>
+                    <Panel title="Create site">
                       <OperationForm
                         compact
                         fields={[
@@ -406,8 +406,8 @@ export function OrganizationPage() {
                           return created;
                         }}
                       />
-                    </WorkspacePanel>
-                    <WorkspacePanel title="Create space">
+                    </Panel>
+                    <Panel title="Create space">
                       <OperationForm
                         compact
                         fields={[
@@ -461,7 +461,7 @@ export function OrganizationPage() {
                           return unwrap(response);
                         }}
                       />
-                    </WorkspacePanel>
+                    </Panel>
                   </>
                 ) : null}
               </div>

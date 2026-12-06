@@ -7,8 +7,8 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -160,11 +160,11 @@ export function StaffClassWorkspacePage() {
       label: 'Overview',
       content: (
         <div className="page-stack">
-          <WorkspaceNotice tone="info">
+          <Notice tone="info">
             This is one native Class for credit and noncredit learning. Session
             delivery, participation, attendance, grading, and official credit
             remain separate records.
-          </WorkspaceNotice>
+          </Notice>
           <QueryState
             loading={
               curriculum.loading ? 'Loading pinned curriculum.' : undefined
@@ -201,7 +201,7 @@ export function StaffClassWorkspacePage() {
       id: 'curriculum',
       label: 'Curriculum',
       content: (
-        <WorkspacePanel
+        <Panel
           title="Pinned curriculum"
           description="Source order and curriculum context are returned by the authorized Class projection."
         >
@@ -226,14 +226,14 @@ export function StaffClassWorkspacePage() {
               ))}
             </ol>
           </QueryState>
-        </WorkspacePanel>
+        </Panel>
       ),
     },
     {
       id: 'schedule',
       label: 'Schedule',
       content: (
-        <WorkspacePanel
+        <Panel
           title="Class schedule"
           description="Times are displayed in the browser's local timezone. Actual times are distinct from the planned schedule."
         >
@@ -266,7 +266,7 @@ export function StaffClassWorkspacePage() {
               ))}
             </ul>
           </QueryState>
-        </WorkspacePanel>
+        </Panel>
       ),
     },
     {
@@ -281,7 +281,7 @@ export function StaffClassWorkspacePage() {
             label: 'Assignments',
             content: (
               <div className="page-stack">
-                <WorkspacePanel
+                <Panel
                   title="Assignment revisions"
                   description="Review reads are authoritative. Draft authoring and publication controls are activated separately with exact server revision context."
                 >
@@ -307,12 +307,12 @@ export function StaffClassWorkspacePage() {
                       ))}
                     </ul>
                   </QueryState>
-                </WorkspacePanel>
+                </Panel>
                 <AssignmentAuthoringPanel
                   classId={classId}
                   reload={() => assignments.refetch()}
                 />
-                <WorkspacePanel title="Submission review">
+                <Panel title="Submission review">
                   <QueryState
                     loading={
                       submissions.loading
@@ -341,7 +341,7 @@ export function StaffClassWorkspacePage() {
                       ))}
                     </ul>
                   </QueryState>
-                </WorkspacePanel>
+                </Panel>
               </div>
             ),
           },
@@ -353,7 +353,7 @@ export function StaffClassWorkspacePage() {
             id: 'grades',
             label: 'Gradebook',
             content: (
-              <WorkspacePanel
+              <Panel
                 title="Authorized gradebook"
                 description="Draft, released, corrected, zero, and missing outcomes must remain distinct. This read view does not grant a facilitator scoring authority."
               >
@@ -382,7 +382,7 @@ export function StaffClassWorkspacePage() {
                     ))}
                   </ul>
                 </QueryState>
-              </WorkspacePanel>
+              </Panel>
             ),
           },
         ]

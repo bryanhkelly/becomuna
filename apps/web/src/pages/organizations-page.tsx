@@ -8,7 +8,7 @@ import {
   Input,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
+  Notice,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
@@ -102,9 +102,9 @@ export function OrganizationsPage() {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
         <PageHeader title="Organizations" />
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Your current workspace does not authorize organization administration.
-        </WorkspaceNotice>
+        </Notice>
       </PageFrame>
     );
   }
@@ -185,9 +185,9 @@ export function OrganizationsPage() {
             />
           </Field>
           {commandError ? (
-            <WorkspaceNotice tone="danger" announcement="assertive">
+            <Notice tone="danger" announcement="assertive">
               {commandError}
-            </WorkspaceNotice>
+            </Notice>
           ) : null}
         </div>
       </ActionDialog>

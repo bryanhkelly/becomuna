@@ -6,7 +6,7 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
+  Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
@@ -42,11 +42,11 @@ function PersonalClassHistory() {
 
   return (
     <>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Class placements and linked community event registrations are shown
         across organizations. Credentials and other experience sources are not
         included yet.
-      </WorkspaceNotice>
+      </Notice>
       <QueryState
         loading={history.loading ? 'Loading your Class history.' : undefined}
         error={
@@ -131,9 +131,9 @@ export function PersonalActivityPage() {
           </section>
         </div>
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Switch to your own account context to see your personal history.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </PageFrame>
   );

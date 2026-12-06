@@ -5,8 +5,8 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -70,11 +70,11 @@ export function ClassWorkspacePage() {
           label: 'Overview',
           content: (
             <div className="page-stack">
-              <WorkspaceNotice tone="info">
+              <Notice tone="info">
                 This native Class uses one learning model for credit and
                 noncredit participation. Official credit and credential issuance
                 are separate business records.
-              </WorkspaceNotice>
+              </Notice>
               <RecordFacts
                 columns={3}
                 items={[
@@ -105,7 +105,7 @@ export function ClassWorkspacePage() {
                   },
                 ]}
               />
-              <WorkspacePanel
+              <Panel
                 title="Resume"
                 description={
                   nextActivity
@@ -123,7 +123,7 @@ export function ClassWorkspacePage() {
                     Open next activity
                   </Button>
                 ) : null}
-              </WorkspacePanel>
+              </Panel>
               <EnrollmentAccessPanel
                 enrollmentId={workspace.data.progress.classEnrollmentId}
               />

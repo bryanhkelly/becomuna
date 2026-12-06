@@ -1,8 +1,8 @@
 import {
   ActionDialog,
   Button,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   Input,
   Textarea,
   Field,
@@ -139,16 +139,16 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Assessment"
       description="Open an exact authorized administration. Learner discovery of administrations is not exposed by the accepted contract."
     >
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         No assessment administration list or result projection is available to
         this learner client. Use only an administration identifier delivered by
         an accepted authorized route; unsupported practice, accommodation,
         retry, and replay policy remains an owner handoff.
-      </WorkspaceNotice>
+      </Notice>
       {!attemptId ? (
         <div className="form-stack">
           <Field label="Authorized administration ID">
@@ -206,13 +206,11 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
           </Button>
         </div>
       )}
-      {notice ? (
-        <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-      ) : null}
+      {notice ? <Notice tone="success">{notice}</Notice> : null}
       {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <ActionDialog
         open={submitOpen}
@@ -224,6 +222,6 @@ export function AssessmentPanel({ enrollmentId }: { enrollmentId: string }) {
         onConfirm={() => void submit()}
         onClose={() => setSubmitOpen(false)}
       />
-    </WorkspacePanel>
+    </Panel>
   );
 }

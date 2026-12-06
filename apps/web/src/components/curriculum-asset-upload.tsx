@@ -1,8 +1,4 @@
-import {
-  Button,
-  WorkspaceNotice,
-  FileSelectionField,
-} from '@becomuna/brentwood';
+import { Button, Notice, FileSelectionField } from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -136,7 +132,7 @@ export function CurriculumAssetUpload({
         <p>Select an authorized operation first.</p>
       ) : null}
       {status ? <p role="status">{status}</p> : null}
-      {error ? <WorkspaceNotice tone="danger">{error}</WorkspaceNotice> : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
       {assetId ? <p>Activated asset: {assetId}</p> : null}
     </div>
   );

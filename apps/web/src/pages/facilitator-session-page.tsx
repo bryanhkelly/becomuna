@@ -11,8 +11,8 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -550,11 +550,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       >
         {session ? (
           <div className="page-stack">
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               Opening or finishing a run does not mark attendance,
               participation, completion, or a grade. The presentation panel is a
               read-only view of the current server-recorded prompt.
-            </WorkspaceNotice>
+            </Notice>
             <MeetingLaunchButton
               occurrenceId={occurrenceId}
               schedule={session}
@@ -601,14 +601,14 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               setPollOptions={setPollOptions}
               onRelease={() => void releaseActivity()}
             />
-            <WorkspacePanel
+            <Panel
               title="Live classroom"
               description="Server-recorded connections and responses, not inferred presence or attendance."
             >
               {classroom.error ? (
-                <WorkspaceNotice tone="attention">
+                <Notice tone="attention">
                   Classroom state unavailable. Retrying.
-                </WorkspaceNotice>
+                </Notice>
               ) : state ? (
                 <>
                   <p>
@@ -664,7 +664,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               ) : (
                 <p>Open the instructional run to monitor classroom activity.</p>
               )}
-            </WorkspacePanel>
+            </Panel>
             {releasedPrompt && participants.data && (
               <ClassroomAssistedResponse
                 key={releasedPrompt.id}
@@ -689,7 +689,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               onRecordAttendance={(id) => void recordAttendance(id)}
               onRecordParticipation={(id) => void recordParticipation(id)}
             />
-            <WorkspacePanel
+            <Panel
               title="Classroom Connect"
               description="Open a short-lived pairing window for eligible personal or registered devices. The join code exists only in this page state."
               actions={
@@ -743,13 +743,13 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 also open the classroom entry page and enter the pairing code.
                 Sign-in and eligible device selection are still required.
               </p>
-              <WorkspaceNotice tone="attention">
+              <Notice tone="attention">
                 Device policies determine whether personal or registered devices
                 can join. An open connection is not attendance or a learning
                 outcome.
-              </WorkspaceNotice>
-            </WorkspacePanel>
-            <WorkspacePanel
+              </Notice>
+            </Panel>
+            <Panel
               title="Classroom display"
               description="Project the accepted prompt and current join code without exposing the roster or staff controls."
               actions={
@@ -815,14 +815,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   <p>The session is not currently verified as running.</p>
                 )}
               </section>
-            </WorkspacePanel>
-            {notice ? (
-              <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-            ) : null}
+            </Panel>
+            {notice ? <Notice tone="success">{notice}</Notice> : null}
             {error ? (
-              <WorkspaceNotice tone="danger" announcement="assertive">
+              <Notice tone="danger" announcement="assertive">
                 {error}
-              </WorkspaceNotice>
+              </Notice>
             ) : null}
           </div>
         ) : null}

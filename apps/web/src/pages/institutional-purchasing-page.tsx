@@ -5,8 +5,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -81,12 +81,12 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
           <Link to={`/organizations/${organizationId}/billing`}>Billing</Link>
         ) : null}
       </nav>
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         This is an administrative command workspace, not checkout. Prices must
         be independently agreed and identified before submission. The API
         currently has no price or institutional purchase directory.
-      </WorkspaceNotice>
-      <WorkspacePanel title="Submit institutional purchase">
+      </Notice>
+      <Panel title="Submit institutional purchase">
         <QueryState
           loading={deployments.loading ? 'Loading deployments.' : undefined}
           error={
@@ -185,8 +185,8 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
             </Button>
           </div>
         </QueryState>
-      </WorkspacePanel>
-      <WorkspacePanel
+      </Panel>
+      <Panel
         title="Issue content license"
         description="The selected organization is the licensee. A license record is not evidence of payment or downstream course-access enforcement."
       >
@@ -240,7 +240,7 @@ function PurchasingWorkspace({ organizationId }: { organizationId: string }) {
             );
           }}
         />
-      </WorkspacePanel>
+      </Panel>
     </PageFrame>
   );
 }

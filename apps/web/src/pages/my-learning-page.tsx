@@ -6,8 +6,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
@@ -43,11 +43,11 @@ export function MyLearningPage() {
         <Link to="/learning/report-cards">Report cards</Link>
         <Link to="/learning/credentials">Certificates and badges</Link>
       </div>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Resume means the next incomplete curriculum activity. The server does
         not provide a persisted media playback position, so this workspace does
         not claim one.
-      </WorkspaceNotice>
+      </Notice>
       <QueryState
         loading={
           learning.loading ? 'Loading your authorized Classes.' : undefined
@@ -94,13 +94,13 @@ export function MyLearningPage() {
           ))}
         </div>
         {!learning.data?.complete ? (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             Additional authorized Classes exist beyond the bounded read. Narrow
             the current operation or context before relying on this as an
             exhaustive history.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
-        <WorkspacePanel
+        <Panel
           title="Learning history"
           description="Attempt, completion, and prior placement state are read separately in each Class workspace. This list does not merge or infer those facts."
         >
@@ -108,7 +108,7 @@ export function MyLearningPage() {
             Open a Class to inspect its pinned curriculum, server-computed
             progress, study evidence, and released outcomes.
           </p>
-        </WorkspacePanel>
+        </Panel>
       </QueryState>
     </PageFrame>
   );

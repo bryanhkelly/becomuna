@@ -7,7 +7,7 @@ import {
   RecordFacts,
   RecordHeader,
   RecordLayout,
-  WorkspacePanel,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link, useParams } from 'react-router-dom';
@@ -76,7 +76,7 @@ export function DeploymentDetailPage() {
             />
           }
           main={
-            <WorkspacePanel
+            <Panel
               title="Native Classes"
               description="Classes projected from this deployment. The offering version does not itself authorize local operation."
             >
@@ -132,11 +132,11 @@ export function DeploymentDetailPage() {
                   />
                 }
               />
-            </WorkspacePanel>
+            </Panel>
           }
           rail={
             <div className="rail-stack">
-              <WorkspacePanel title="Deployment facts">
+              <Panel title="Deployment facts">
                 <RecordFacts
                   columns={1}
                   items={[
@@ -171,8 +171,8 @@ export function DeploymentDetailPage() {
                     { label: 'Ends', value: record?.endsAt || '-' },
                   ]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel title="Owned destinations">
+              </Panel>
+              <Panel title="Owned destinations">
                 <Link
                   to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
                 >
@@ -182,7 +182,7 @@ export function DeploymentDetailPage() {
                   Site qualification and branded publication remain APP-01 and
                   APP-05 workflows.
                 </p>
-              </WorkspacePanel>
+              </Panel>
             </div>
           }
         />

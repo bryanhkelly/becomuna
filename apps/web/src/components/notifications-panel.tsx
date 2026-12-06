@@ -4,8 +4,8 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
@@ -144,14 +144,14 @@ function ScopedNotificationsPanel() {
   ];
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Notifications"
       description="Authorized notification receipts for the current actor. Read state is not proof of external delivery."
     >
       {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <DirectoryTable
         label="Notifications"
@@ -188,6 +188,6 @@ function ScopedNotificationsPanel() {
           Next page
         </Button>
       </div>
-    </WorkspacePanel>
+    </Panel>
   );
 }

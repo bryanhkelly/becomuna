@@ -7,7 +7,7 @@ import {
   ProductContextSwitcher,
   ProductIcon,
   ProductShell,
-  WorkspaceNotice,
+  Notice,
   type ProductNavigationGroup,
   type ProductNavigationItem,
   Typography,
@@ -473,9 +473,7 @@ function SignInPage() {
               onChange={(event) => setAccessCode(event.target.value)}
             />
           </Field>
-          {error ? (
-            <WorkspaceNotice tone="danger">{error.message}</WorkspaceNotice>
-          ) : null}
+          {error ? <Notice tone="danger">{error.message}</Notice> : null}
           <Button type="submit" loading={pending}>
             {mode === 'invitation' ? 'Accept access invitation' : 'Sign in'}
           </Button>
@@ -1136,9 +1134,9 @@ function RoleWorkspaceRoute({
   ) : (
     <PageFrame id="main-content" tabIndex={-1}>
       <h1 tabIndex={-1}>Workspace unavailable</h1>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Switch to an authorized account context to open this workspace.
-      </WorkspaceNotice>
+      </Notice>
     </PageFrame>
   );
 }

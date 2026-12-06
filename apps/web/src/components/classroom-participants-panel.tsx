@@ -3,8 +3,8 @@ import {
   EmptyState,
   QueryState,
   Select,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { Link } from 'react-router-dom';
@@ -44,15 +44,15 @@ export function ClassroomParticipantsPanel({
   onRecordParticipation: (id: string) => void;
 }) {
   return (
-    <WorkspacePanel
+    <Panel
       title="Participants"
       description="Physical presence, session participation, and official attendance are separate actions with separate receipts."
     >
       {participants.data && !participants.data.complete && (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           The roster is incomplete. Do not use it to determine total attendance
           or participation.
-        </WorkspaceNotice>
+        </Notice>
       )}
       <QueryState
         loading={
@@ -148,6 +148,6 @@ export function ClassroomParticipantsPanel({
           ))}
         </ul>
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }

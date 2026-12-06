@@ -5,8 +5,8 @@ import {
   QueryState,
   Select,
   StatusBadge,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
@@ -119,9 +119,9 @@ function IssueCredentialForm({
       empty={<EmptyState title="No authorized eligible learners" />}
     >
       {eligible.data && !eligible.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional eligible learners may exist.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {versions.length && items.length ? (
         <OperationForm
@@ -140,9 +140,9 @@ function IssueCredentialForm({
           renderResult={() => <p>The award issuance has been recorded.</p>}
         />
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           A published definition and eligible completion are required.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </QueryState>
   );
@@ -167,7 +167,7 @@ export function CredentialIssuancePanel({
     ? selected
     : '';
   return (
-    <WorkspacePanel
+    <Panel
       title="Issued credentials"
       description="Issuance history is not a public verification statement."
     >
@@ -193,9 +193,9 @@ export function CredentialIssuancePanel({
         />
       </QueryState>
       {records.data && !records.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional authorized issuance history may exist.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {permission === 'issue_learning_credential' ? (
         scope.kind === 'class' ? (
@@ -261,6 +261,6 @@ export function CredentialIssuancePanel({
           renderResult={() => <p>The issuer withdrawal has been recorded.</p>}
         />
       )}
-    </WorkspacePanel>
+    </Panel>
   );
 }

@@ -9,8 +9,8 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -39,12 +39,12 @@ export function RegistrationPage() {
           eyebrow="Class registration"
           title="Choose your own context"
         />
-        <WorkspacePanel title="Restore your own context">
-          <WorkspaceNotice tone="info">
+        <Panel title="Restore your own context">
+          <Notice tone="info">
             Registration must be attributed to the signed-in person. Guardians
             can select an authorized dependent after switching to their own
             context.
-          </WorkspaceNotice>
+          </Notice>
           <Button
             type="button"
             loading={contextPending}
@@ -55,7 +55,7 @@ export function RegistrationPage() {
           >
             Switch to my own context
           </Button>
-        </WorkspacePanel>
+        </Panel>
       </PageFrame>
     );
   }
@@ -330,7 +330,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
         onRetry={() => void registration.refetch()}
       >
         {registration.data ? (
-          <WorkspacePanel title="Current availability">
+          <Panel title="Current availability">
             <RecordFacts
               columns={2}
               items={[
@@ -363,22 +363,22 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 },
               ]}
             />
-          </WorkspacePanel>
+          </Panel>
         ) : null}
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Registration is subject to the current eligibility and consent rules.
           If required consent has not been recorded, registration cannot
           proceed. Online consent collection is not yet available here.
-        </WorkspaceNotice>
+        </Notice>
         {registration.data?.entitlementRequired ? (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             This offering requires an existing valid entitlement. If you have
             already been sponsored or paid, you can request registration. The
             server verifies your entitlement. Online checkout is not yet
             available here.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
-        <WorkspacePanel title="Register for this Class">
+        <Panel title="Register for this Class">
           <div className="form-stack">
             {canRepresent ? (
               <>
@@ -401,7 +401,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 </Field>
                 {authorities.loading ? <p>Checking family authority…</p> : null}
                 {authorities.error ? (
-                  <WorkspaceNotice tone="attention">
+                  <Notice tone="attention">
                     Family authority could not be loaded.
                     <Button
                       type="button"
@@ -410,7 +410,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
                     >
                       Retry
                     </Button>
-                  </WorkspaceNotice>
+                  </Notice>
                 ) : null}
               </>
             ) : null}
@@ -483,7 +483,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
               ) : null}
             </div>
             {!selectedPerson && ownEnrollment.error ? (
-              <WorkspaceNotice tone="attention">
+              <Notice tone="attention">
                 Existing enrollment could not be checked. Retry before
                 submitting another request.
                 <Button
@@ -493,18 +493,18 @@ function RegistrationJourney({ classId }: { classId: string }) {
                 >
                   Retry enrollment check
                 </Button>
-              </WorkspaceNotice>
+              </Notice>
             ) : null}
             {confirmed ? (
-              <WorkspaceNotice tone="success">
+              <Notice tone="success">
                 Active enrollment confirmed for this learner.
-              </WorkspaceNotice>
+              </Notice>
             ) : null}
             {waitlisted && !confirmed ? (
-              <WorkspaceNotice tone="info">
+              <Notice tone="info">
                 A waitlist request was recorded during this visit. Promotion is
                 determined by the server.
-              </WorkspaceNotice>
+              </Notice>
             ) : null}
             {confirmed ? (
               <Button asChild variant="secondary">
@@ -514,11 +514,9 @@ function RegistrationJourney({ classId }: { classId: string }) {
               </Button>
             ) : null}
           </div>
-        </WorkspacePanel>
+        </Panel>
       </QueryState>
-      {message ? (
-        <WorkspaceNotice tone="success">{message}</WorkspaceNotice>
-      ) : null}
+      {message ? <Notice tone="success">{message}</Notice> : null}
       <MutationNotice
         error={mutation.error}
         refreshError={mutation.refreshError}

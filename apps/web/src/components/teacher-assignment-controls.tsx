@@ -1,8 +1,8 @@
 import {
   ActionDialog,
   Button,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   Input,
   Textarea,
   Field,
@@ -123,7 +123,7 @@ export function AssignmentAuthoringPanel({
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Draft assignment"
       description="Create, revise, and explicitly publish one exact assignment revision. Files remain available only through the canonical upload lifecycle."
     >
@@ -173,17 +173,15 @@ export function AssignmentAuthoringPanel({
             Publish draft
           </Button>
         </div>
-        {notice ? (
-          <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-        ) : null}
+        {notice ? <Notice tone="success">{notice}</Notice> : null}
         {error ? (
-          <WorkspaceNotice tone="danger" announcement="assertive">
+          <Notice tone="danger" announcement="assertive">
             {error}
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
       </div>
       <ActionDialog {...confirmation.dialog} />
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -310,13 +308,11 @@ export function SubmissionReviewItem({
           Release revision
         </Button>
       </div>
-      {notice ? (
-        <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-      ) : null}
+      {notice ? <Notice tone="success">{notice}</Notice> : null}
       {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <ActionDialog {...confirmation.dialog} />
     </li>

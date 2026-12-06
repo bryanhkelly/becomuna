@@ -2,8 +2,8 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
@@ -103,9 +103,9 @@ export function StudentServicesPage() {
     return (
       <PageFrame id="main-content" width="wide" tabIndex={-1}>
         <PageHeader title="Restricted student services" />
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Select an operation with explicit student-service authority.
-        </WorkspaceNotice>
+        </Notice>
       </PageFrame>
     );
   }
@@ -124,25 +124,25 @@ export function StudentServicesPage() {
           </Link>
         </div>
       ) : null}
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         This page never performs an emergency clearance, legal determination,
         medical assessment, or automatic pickup authorization. If required
         safety evidence is unavailable or denied, the workflow remains blocked
         and the institution's approved non-app emergency process applies.
-      </WorkspaceNotice>
-      <WorkspaceNotice tone="info">
+      </Notice>
+      <Notice tone="info">
         Health visits, custody holds, pickup decisions, safeguarding cases, and
         support plans are distinct records. A teacher, registrar, guardian
         relationship, or notification does not imply access to any of them.
-      </WorkspaceNotice>
+      </Notice>
       {!operationId ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Select an operation workspace before using restricted student-service
           operations.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {canRead ? (
-        <WorkspacePanel
+        <Panel
           title="Read restricted records for one subject"
           description="The API returns only fields authorized for the exact actor, represented subject, operation, and purpose."
         >
@@ -167,11 +167,11 @@ export function StudentServicesPage() {
               <RestrictedRecordsResult result={result} />
             )}
           />
-        </WorkspacePanel>
+        </Panel>
       ) : null}
       <div className="operations-grid">
         {canSupport ? (
-          <WorkspacePanel title="Create student support plan">
+          <Panel title="Create student support plan">
             <OperationForm
               compact
               fields={[
@@ -199,10 +199,10 @@ export function StudentServicesPage() {
                 )
               }
             />
-          </WorkspacePanel>
+          </Panel>
         ) : null}
         {canHealth ? (
-          <WorkspacePanel title="Record health visit">
+          <Panel title="Record health visit">
             <OperationForm
               compact
               fields={[
@@ -239,10 +239,10 @@ export function StudentServicesPage() {
                 )
               }
             />
-          </WorkspacePanel>
+          </Panel>
         ) : null}
         {canSafeguard ? (
-          <WorkspacePanel title="Record custody hold">
+          <Panel title="Record custody hold">
             <OperationForm
               compact
               fields={[
@@ -280,10 +280,10 @@ export function StudentServicesPage() {
                 )
               }
             />
-          </WorkspacePanel>
+          </Panel>
         ) : null}
         {canSafeguard ? (
-          <WorkspacePanel title="Open safeguarding case">
+          <Panel title="Open safeguarding case">
             <OperationForm
               compact
               fields={[
@@ -312,10 +312,10 @@ export function StudentServicesPage() {
                 )
               }
             />
-          </WorkspacePanel>
+          </Panel>
         ) : null}
         {canPickup ? (
-          <WorkspacePanel
+          <Panel
             title="Record pickup decision"
             description="The server rechecks current authority. This action is not an automated custody or identity clearance."
           >
@@ -344,7 +344,7 @@ export function StudentServicesPage() {
                 )
               }
             />
-          </WorkspacePanel>
+          </Panel>
         ) : null}
       </div>
     </PageFrame>

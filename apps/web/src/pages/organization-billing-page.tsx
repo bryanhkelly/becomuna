@@ -6,7 +6,7 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspacePanel,
+  Panel,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -73,7 +73,7 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
           </Link>
         ) : null}
       </nav>
-      <WorkspacePanel title="Invoices">
+      <Panel title="Invoices">
         <QueryState
           loading={invoices.loading ? 'Loading invoices.' : undefined}
           error={
@@ -123,7 +123,7 @@ function BillingDirectory({ organizationId }: { organizationId: string }) {
             </Button>
           </div>
         </QueryState>
-      </WorkspacePanel>
+      </Panel>
     </PageFrame>
   );
 }
@@ -189,7 +189,7 @@ function InvoiceDetail({
       >
         {record ? (
           <>
-            <WorkspacePanel title={record.issuerName}>
+            <Panel title={record.issuerName}>
               <p>State: {record.state}</p>
               <p>Invoice reference: {record.id}</p>
               <p>
@@ -201,8 +201,8 @@ function InvoiceDetail({
               <p>
                 Outstanding: {record.currency} {record.outstanding}
               </p>
-            </WorkspacePanel>
-            <WorkspacePanel title="Invoice lines">
+            </Panel>
+            <Panel title="Invoice lines">
               {record.lines.length ? (
                 <ul className="workspace-list">
                   {record.lines.map((line) => (
@@ -232,7 +232,7 @@ function InvoiceDetail({
               ) : (
                 <EmptyState title="No invoice lines" kind="records" />
               )}
-            </WorkspacePanel>
+            </Panel>
           </>
         ) : null}
       </QueryState>

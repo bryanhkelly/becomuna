@@ -1,9 +1,4 @@
-import {
-  Button,
-  StatusBadge,
-  WorkspaceNotice,
-  WorkspacePanel,
-} from '@becomuna/brentwood';
+import { Button, StatusBadge, Notice, Panel } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { formText, OperationForm } from './operation-form.js';
 
@@ -85,14 +80,14 @@ export function MessageThreadPanel({
   });
 
   return (
-    <WorkspacePanel title={title} description={description}>
+    <Panel title={title} description={description}>
       {readError ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {readError}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {onPost && replyTarget ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Replying to{' '}
           {replyTarget.isOwn ? 'your message' : replyTarget.authorName}.
           <Button
@@ -102,7 +97,7 @@ export function MessageThreadPanel({
           >
             Cancel reply
           </Button>
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {onPost ? (
         <OperationForm
@@ -132,15 +127,15 @@ export function MessageThreadPanel({
         />
       ) : null}
       {!complete ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Only part of the discussion could be loaded. Earlier or later messages
           may be missing.
-        </WorkspaceNotice>
+        </Notice>
       ) : ordered.length === 0 ? (
-        <WorkspaceNotice tone="info">No messages yet.</WorkspaceNotice>
+        <Notice tone="info">No messages yet.</Notice>
       ) : null}
       {ordered.map((message) => (
-        <WorkspacePanel
+        <Panel
           key={message.id}
           title={message.isOwn ? 'You' : message.authorName}
           description={`${formatter.format(new Date(message.sentAt))}${message.hidden ? ' · Hidden by moderation' : ''}`}
@@ -203,8 +198,8 @@ export function MessageThreadPanel({
               onSuccess={onRefresh}
             />
           ) : null}
-        </WorkspacePanel>
+        </Panel>
       ))}
-    </WorkspacePanel>
+    </Panel>
   );
 }

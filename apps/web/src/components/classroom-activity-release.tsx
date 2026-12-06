@@ -4,7 +4,7 @@ import {
   Input,
   Select,
   Textarea,
-  WorkspacePanel,
+  Panel,
 } from '@becomuna/brentwood';
 import { useId } from 'react';
 
@@ -42,7 +42,7 @@ export function ClassroomActivityRelease({
 }: ActivityReleaseProps) {
   const formId = useId();
   return (
-    <WorkspacePanel
+    <Panel
       title="Release instructional activity"
       description="The prompt is submitted as an explicit, accepted release. Learner responses remain a separate record type."
     >
@@ -106,6 +106,6 @@ export function ClassroomActivityRelease({
           </Button>
         </div>
       </div>
-    </WorkspacePanel>
+    </Panel>
   );
 }

@@ -8,8 +8,8 @@ import {
   PageFrame,
   PageHeader,
   Select,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
@@ -126,18 +126,18 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         title="Official daily attendance"
         subtitle="Day-level attendance for the selected operation, with explicit correction lineage."
       />
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         Open API-02/JOINT-03 handoff: registrar correction retrieval and an
         authenticated learner workspace have failed authorization resolution in
         accepted runs. This screen will display the canonical 403/404 state; it
         does not bypass either boundary or read a local substitute.
-      </WorkspaceNotice>
-      <WorkspaceNotice tone="info">
+      </Notice>
+      <Notice tone="info">
         Session attendance, room presence, and activity participation are
         different facts. Recording daily attendance requires explicit presence
         evidence IDs and a real calendar date.
-      </WorkspaceNotice>
-      <WorkspacePanel
+      </Notice>
+      <Panel
         title="Daily attendance"
         description="Only the records returned for the exact current actor, operation, and represented subject."
       >
@@ -195,17 +195,15 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
           }
         />
         {attendance.data && !attendance.data.complete ? (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             This is a partial attendance history. Additional authorized records
             may exist.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
-      </WorkspacePanel>
-      {confirmation ? (
-        <WorkspaceNotice tone="success">{confirmation}</WorkspaceNotice>
-      ) : null}
+      </Panel>
+      {confirmation ? <Notice tone="success">{confirmation}</Notice> : null}
       {operationId && canWrite ? (
-        <WorkspacePanel
+        <Panel
           title={
             correctionId
               ? 'Correct daily attendance'
@@ -227,10 +225,10 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
                   {correction.learnerId}. Current state: {correction.state}.
                 </p>
               ) : (
-                <WorkspaceNotice tone="attention">
+                <Notice tone="attention">
                   The selected revision is no longer available as a current
                   record. Refresh the history and select the current revision.
-                </WorkspaceNotice>
+                </Notice>
               )}
             </>
           ) : null}
@@ -329,7 +327,7 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
               refresh={[attendance.refetch]}
             />
           ) : null}
-        </WorkspacePanel>
+        </Panel>
       ) : null}
     </PageFrame>
   );

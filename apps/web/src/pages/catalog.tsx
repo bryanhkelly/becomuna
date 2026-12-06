@@ -2,7 +2,7 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
-  WorkspacePanel,
+  Panel,
   WorkspaceShell,
   StatusBadge,
 } from '@becomuna/brentwood';
@@ -75,7 +75,7 @@ export function CatalogPage() {
         />
       ) : (
         <div className="catalog-stack">
-          <WorkspacePanel
+          <Panel
             title="Published programs"
             description={`${programs.data?.items.length ?? 0} authorized records`}
           >
@@ -133,9 +133,9 @@ export function CatalogPage() {
                 Next page
               </Button>
             </div>
-          </WorkspacePanel>
+          </Panel>
 
-          <WorkspacePanel
+          <Panel
             title="Offering versions"
             description="The catalog does not imply local operating authority."
           >
@@ -215,9 +215,9 @@ export function CatalogPage() {
                 Next page
               </Button>
             </div>
-          </WorkspacePanel>
+          </Panel>
 
-          <WorkspacePanel
+          <Panel
             title="Publish offering"
             description="Creates the authoritative program and offering version. Existing Classes keep their prior pins."
           >
@@ -281,7 +281,7 @@ export function CatalogPage() {
                 refresh();
               }}
             />
-          </WorkspacePanel>
+          </Panel>
         </div>
       )}
     </WorkspaceShell>

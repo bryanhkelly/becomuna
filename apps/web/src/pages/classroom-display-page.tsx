@@ -2,8 +2,8 @@ import {
   Button,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -84,11 +84,11 @@ function ClassroomDisplay({ runId }: { runId: string | undefined }) {
         }
       />
       {fullscreenError && (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Fullscreen is unavailable in this browser.
-        </WorkspaceNotice>
+        </Notice>
       )}
-      <WorkspacePanel title="Shared screen">
+      <Panel title="Shared screen">
         <section
           ref={displayRef}
           aria-label="Classroom presentation"
@@ -116,7 +116,7 @@ function ClassroomDisplay({ runId }: { runId: string | undefined }) {
             </div>
           )}
         </section>
-      </WorkspacePanel>
+      </Panel>
     </PageFrame>
   );
 }

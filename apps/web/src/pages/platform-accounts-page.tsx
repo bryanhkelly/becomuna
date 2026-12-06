@@ -3,8 +3,8 @@ import {
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
@@ -34,12 +34,12 @@ function PlatformAccountCommands() {
         title="Global accounts"
         subtitle="Manage account status independently of institutional role assignments."
       />
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         Account status affects access across organizations. Institutional access
         suspension remains in People and access. A global account directory is
         not yet exposed by the canonical API.
-      </WorkspaceNotice>
-      <WorkspacePanel title="Set global account status">
+      </Notice>
+      <Panel title="Set global account status">
         <OperationForm
           fields={[
             { name: 'personId', label: 'Person reference', required: true },
@@ -86,7 +86,7 @@ function PlatformAccountCommands() {
             );
           }}
         />
-      </WorkspacePanel>
+      </Panel>
     </PageFrame>
   );
 }

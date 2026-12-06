@@ -1,11 +1,11 @@
 import {
   Grid,
   Inline,
-  PersonMark,
+  Avatar,
   Stack,
   Surface,
   Typography,
-  WorkspacePanel,
+  Panel,
 } from '@becomuna/brentwood';
 import {
   featuredRoleLabel,
@@ -26,7 +26,7 @@ export function FeaturedPeople({
 }) {
   if (!people.length) return null;
   return (
-    <WorkspacePanel title={heading}>
+    <Panel title={heading}>
       <Grid columns={3} role="list" aria-label={heading}>
         {people.map((person, index) => (
           <Surface
@@ -37,7 +37,7 @@ export function FeaturedPeople({
           >
             <Stack gap="standard">
               <Inline align="start" wrap={false}>
-                <PersonMark name={person.displayName} />
+                <Avatar name={person.displayName} />
                 <Stack gap="compact">
                   <Typography as="h3" variant="subheading">
                     {person.displayName}
@@ -71,6 +71,6 @@ export function FeaturedPeople({
           </Surface>
         ))}
       </Grid>
-    </WorkspacePanel>
+    </Panel>
   );
 }

@@ -5,8 +5,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -64,12 +64,12 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
         subtitle="Request a service for an authorized operation and deployment."
       />
       <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         A service request does not establish a provider qualification,
         engagement or payment. Provider matching and completion are not
         available until qualification and compensation safeguards are verified.
-      </WorkspaceNotice>
-      <WorkspacePanel title="Request professional service">
+      </Notice>
+      <Panel title="Request professional service">
         {context.operationId ? (
           <QueryState
             loading={deployments.loading ? 'Loading deployments.' : undefined}
@@ -166,7 +166,7 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
         ) : (
           <EmptyState title="Select an authorized operation" kind="records" />
         )}
-      </WorkspacePanel>
+      </Panel>
     </PageFrame>
   );
 }

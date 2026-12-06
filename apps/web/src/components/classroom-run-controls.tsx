@@ -1,4 +1,4 @@
-import { Button, WorkspacePanel } from '@becomuna/brentwood';
+import { Button, Panel } from '@becomuna/brentwood';
 
 export interface ClassroomRunControlsProps {
   hasRun: boolean;
@@ -20,7 +20,7 @@ export function ClassroomRunControls({
   onFinish,
 }: ClassroomRunControlsProps) {
   return (
-    <WorkspacePanel
+    <Panel
       title="Run control"
       description="Every action requires an API receipt and can be safely refreshed."
       actions={
@@ -46,6 +46,6 @@ export function ClassroomRunControls({
       }
     >
       <p>Actual room or device placement is not inferred from a reservation.</p>
-    </WorkspacePanel>
+    </Panel>
   );
 }

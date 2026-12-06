@@ -7,8 +7,8 @@ import {
   Input,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
@@ -98,13 +98,13 @@ export function InstitutionalTagsPage() {
           </nav>
         }
       />
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         Tags classify records only. A tag never broadens authorization, grants a
         role, or infers reporting sharing. The generated contract exposes tag
         creation and assignment, but not a standalone tag directory or
         assignment history read; those reads remain owner handoffs.
-      </WorkspaceNotice>
-      <WorkspacePanel
+      </Notice>
+      <Panel
         title="Organization records"
         description="Filter by an exact authorized tag ID and page through canonical records."
       >
@@ -161,10 +161,10 @@ export function InstitutionalTagsPage() {
             </div>
           }
         />
-      </WorkspacePanel>
+      </Panel>
       {canManage ? (
         <div className="operations-grid">
-          <WorkspacePanel title="Create tag">
+          <Panel title="Create tag">
             <OperationForm
               fields={[{ name: 'label', label: 'Label', required: true }]}
               submitLabel="Create tag"
@@ -183,8 +183,8 @@ export function InstitutionalTagsPage() {
                 return unwrap(response);
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Assign tag">
+          </Panel>
+          <Panel title="Assign tag">
             <OperationForm
               fields={[
                 { name: 'tagId', label: 'Tag ID', required: true },
@@ -220,8 +220,8 @@ export function InstitutionalTagsPage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Remove tag assignment">
+          </Panel>
+          <Panel title="Remove tag assignment">
             <OperationForm
               fields={[
                 {
@@ -250,7 +250,7 @@ export function InstitutionalTagsPage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
+          </Panel>
         </div>
       ) : null}
     </PageFrame>

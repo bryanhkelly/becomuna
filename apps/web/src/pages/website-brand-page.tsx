@@ -7,8 +7,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -75,7 +75,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
         </Link>
         <Link to="/website-templates">Website templates</Link>
       </nav>
-      <WorkspacePanel title="Brand identity">
+      <Panel title="Brand identity">
         <OperationForm
           fields={[
             { name: 'name', label: 'Brand name', required: true },
@@ -142,8 +142,8 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
             return record;
           }}
         />
-      </WorkspacePanel>
-      <WorkspacePanel title="Create website">
+      </Panel>
+      <Panel title="Create website">
         <OperationForm
           fields={[{ name: 'name', label: 'Website name', required: true }]}
           submitLabel="Create website"
@@ -165,8 +165,8 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
             return record;
           }}
         />
-      </WorkspacePanel>
-      <WorkspacePanel
+      </Panel>
+      <Panel
         title="Open existing website"
         description="Website directory discovery is not yet provided by the canonical API. Verify an existing reference before opening it."
       >
@@ -193,7 +193,7 @@ function WebsiteBrand({ scope }: { scope: SiteScope }) {
             return { websiteId: id, publicationRead: result.items.length };
           }}
         />
-      </WorkspacePanel>
+      </Panel>
       {websiteId ? (
         <WebsiteRevision
           key={websiteId}
@@ -250,7 +250,7 @@ function WebsiteRevision({
   );
   return (
     <>
-      <WorkspacePanel title="Website revision">
+      <Panel title="Website revision">
         <p>Website reference: {websiteId}</p>
         {templates.length ? (
           <OperationForm
@@ -338,14 +338,14 @@ function WebsiteRevision({
         ) : (
           <p>A published template is required to create a draft.</p>
         )}
-      </WorkspacePanel>
+      </Panel>
       <WebsitePreview
         key={revisionId}
         scope={scope}
         websiteId={websiteId}
         revisionId={revisionId}
       />
-      <WorkspacePanel title="Review and approve revision">
+      <Panel title="Review and approve revision">
         <OperationForm
           key={revisionId}
           fields={[
@@ -388,8 +388,8 @@ function WebsiteRevision({
             );
           }}
         />
-      </WorkspacePanel>
-      <WorkspacePanel title="Publish approved revision">
+      </Panel>
+      <Panel title="Publish approved revision">
         <OperationForm
           key={revisionId}
           fields={[
@@ -427,9 +427,9 @@ function WebsiteRevision({
           }}
           refresh={[publications.refetch]}
         />
-      </WorkspacePanel>
+      </Panel>
       <WebsiteDistribution scope={scope} websiteId={websiteId} />
-      <WorkspacePanel title="Publication history">
+      <Panel title="Publication history">
         <QueryState
           loading={publications.loading ? 'Loading publications.' : undefined}
           error={
@@ -456,8 +456,8 @@ function WebsiteRevision({
             <p>Showing the first 50 publication records.</p>
           ) : null}
         </QueryState>
-      </WorkspacePanel>
-      <WorkspacePanel title="Withdraw publication">
+      </Panel>
+      <Panel title="Withdraw publication">
         <OperationForm
           fields={[
             {
@@ -480,7 +480,7 @@ function WebsiteRevision({
           }}
           refresh={[publications.refetch]}
         />
-      </WorkspacePanel>
+      </Panel>
     </>
   );
 }
@@ -559,7 +559,7 @@ function WebsitePreview({
     }
   }
   return (
-    <WorkspacePanel
+    <Panel
       title="Private preview"
       description="A purpose-bound grant resolves a specific revision without using the signed-in session. The preview token is held only in memory."
     >
@@ -640,9 +640,7 @@ function WebsitePreview({
         onConfirm={() => void revoke()}
         onClose={() => setConfirmRevoke(false)}
       >
-        {error ? (
-          <WorkspaceNotice tone="danger">{error}</WorkspaceNotice>
-        ) : null}
+        {error ? <Notice tone="danger">{error}</Notice> : null}
       </ActionDialog>
       <QueryState
         loading={loading ? 'Checking preview authorization.' : undefined}
@@ -650,7 +648,7 @@ function WebsitePreview({
       >
         {preview ? <WebsiteContent {...preview} /> : null}
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -668,7 +666,7 @@ function WebsiteDistribution({
   const [linkCode, setLinkCode] = useState('');
   return (
     <>
-      <WorkspacePanel
+      <Panel
         title="Website domain"
         description="Request a hostname. Registration does not establish ownership, DNS configuration, TLS, or domain activation."
       >
@@ -691,8 +689,8 @@ function WebsiteDistribution({
             )
           }
         />
-      </WorkspacePanel>
-      <WorkspacePanel
+      </Panel>
+      <Panel
         title="Create Go Link"
         description="A managed code resolves only under the canonical publication and expiration rules. The API validates the destination."
       >
@@ -753,17 +751,17 @@ function WebsiteDistribution({
             return record;
           }}
         />
-      </WorkspacePanel>
+      </Panel>
       {linkCode ? (
-        <WorkspacePanel title="Open managed link">
+        <Panel title="Open managed link">
           <Link to={`/go/${linkCode}`}>Test managed link</Link>
           <p>
             The destination is checked independently of this signed-in
             workspace. Publication and expiration rules still apply.
           </p>
-        </WorkspacePanel>
+        </Panel>
       ) : null}
-      <WorkspacePanel title="Revoke Go Link">
+      <Panel title="Revoke Go Link">
         <OperationForm
           key={linkId}
           fields={[
@@ -800,7 +798,7 @@ function WebsiteDistribution({
             );
           }}
         />
-      </WorkspacePanel>
+      </Panel>
     </>
   );
 }

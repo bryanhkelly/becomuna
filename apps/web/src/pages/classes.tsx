@@ -4,7 +4,7 @@ import {
   DirectoryTable,
   EmptyState,
   QueryState,
-  WorkspacePanel,
+  Panel,
   WorkspaceShell,
   StatusBadge,
 } from '@becomuna/brentwood';
@@ -82,7 +82,7 @@ export function ClassesPage() {
           error={query.error instanceof Error ? query.error.message : undefined}
           onRetry={() => void query.refetch()}
         >
-          <WorkspacePanel
+          <Panel
             title="Native Classes"
             description={`${query.data?.classes.length ?? 0} authorized Classes`}
           >
@@ -142,9 +142,9 @@ export function ClassesPage() {
                 />
               }
             />
-          </WorkspacePanel>
+          </Panel>
 
-          <WorkspacePanel
+          <Panel
             title="Place Class"
             description="Creates a native Class. This does not create a Section or an alternate noncredit record."
           >
@@ -223,7 +223,7 @@ export function ClassesPage() {
               }
               refresh={[query.refetch]}
             />
-          </WorkspacePanel>
+          </Panel>
         </QueryState>
       )}
     </WorkspaceShell>

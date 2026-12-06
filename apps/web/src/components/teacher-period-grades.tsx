@@ -6,8 +6,8 @@ import {
   Select,
   StatusBadge,
   Textarea,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -176,23 +176,21 @@ function PeriodPreview({
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Grade readiness and finalization"
       description="The server calculates the grade from the approved policy and released, current evidence. Finalization does not issue an official academic record."
     >
       <MutationNotice error={error} refreshError={refreshError} />
-      {notice ? (
-        <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-      ) : null}
+      {notice ? <Notice tone="success">{notice}</Notice> : null}
       {staleSelection ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Selected evidence changed. Clear selection and review again.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {preview.data && !preview.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional authorized learners may exist.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <DirectoryTable
         label="Teacher period grade preview"
@@ -273,7 +271,7 @@ function PeriodPreview({
           Finalize selected ({rows.length})
         </Button>
       </div>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -304,14 +302,12 @@ export function TeacherPeriodGrades({ classId }: { classId: string }) {
   const items = checkpoints.data?.items ?? [];
   return (
     <div className="page-stack">
-      <WorkspacePanel
+      <Panel
         title="Period grades"
         description="Select an academic checkpoint configured by your institution."
       >
         {checkpoints.error instanceof Error ? (
-          <WorkspaceNotice tone="danger">
-            {checkpoints.error.message}
-          </WorkspaceNotice>
+          <Notice tone="danger">{checkpoints.error.message}</Notice>
         ) : null}
         {checkpoints.loading ? <p>Loading academic checkpoints.</p> : null}
         <Field label="Grading checkpoint">
@@ -331,11 +327,9 @@ export function TeacherPeriodGrades({ classId }: { classId: string }) {
           <EmptyState title="No configured academic checkpoints" />
         ) : null}
         {checkpoints.data && !checkpoints.data.complete ? (
-          <WorkspaceNotice tone="attention">
-            Additional checkpoints may exist.
-          </WorkspaceNotice>
+          <Notice tone="attention">Additional checkpoints may exist.</Notice>
         ) : null}
-      </WorkspacePanel>
+      </Panel>
       {items.some((row) => row.id === selected) ? (
         <PeriodPreview
           key={selected}

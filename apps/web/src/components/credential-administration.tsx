@@ -7,8 +7,8 @@ import {
   QueryState,
   Select,
   StatusBadge,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
@@ -64,7 +64,7 @@ function CredentialWorkspace({
   const versions = definitions.data?.items ?? [];
   return (
     <div className="page-stack">
-      <WorkspacePanel
+      <Panel
         title={
           scope.kind === 'class'
             ? 'Credential definitions'
@@ -103,10 +103,10 @@ function CredentialWorkspace({
           />
         </QueryState>
         {definitions.data && !definitions.data.complete ? (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             Additional versions may exist. The server validates the required
             next revision.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
         {permission === 'author_learning_credential' ? (
           scope.kind === 'class' ? (
@@ -130,7 +130,7 @@ function CredentialWorkspace({
             refresh={definitions.refetch}
           />
         ) : null}
-      </WorkspacePanel>
+      </Panel>
       {permission === 'issue_learning_credential' ||
       permission === 'revoke_learning_credential' ? (
         <CredentialIssuancePanel
@@ -175,10 +175,10 @@ export function CredentialAdministration({
         {isClass ? 'Back to Class' : 'Back to deployment'}
       </Link>
       {!id || !permission || session?.workspace.siteId ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Select an authorized organization or operation workspace with
           credential administration permission.
-        </WorkspaceNotice>
+        </Notice>
       ) : (
         <>
           <Field label="Credential responsibility">

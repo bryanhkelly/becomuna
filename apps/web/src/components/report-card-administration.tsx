@@ -5,8 +5,8 @@ import {
   Field,
   Select,
   StatusBadge,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
@@ -171,20 +171,18 @@ function PublicationPreview({
     }
   }
   return (
-    <WorkspacePanel
+    <Panel
       title={checkpoint.title}
       description="Review current finalized learning outcomes and blockers before creating official academic records. Corrections retain the prior grade."
     >
       {preview.data && !preview.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional rows may exist. Only explicitly selected rows will be
           published.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
-      {error ? <WorkspaceNotice tone="danger">{error}</WorkspaceNotice> : null}
-      {message ? (
-        <WorkspaceNotice tone="success">{message}</WorkspaceNotice>
-      ) : null}
+      {error ? <Notice tone="danger">{error}</Notice> : null}
+      {message ? <Notice tone="success">{message}</Notice> : null}
       <DirectoryTable
         label="Report card preview"
         caption="Learner readiness and publication history"
@@ -249,7 +247,7 @@ function PublicationPreview({
         records or unfinished grades are never converted into provisional
         academic grades.
       </p>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -292,7 +290,7 @@ function ClassGradingPolicies({
       ),
   );
   return (
-    <WorkspacePanel
+    <Panel
       title="Class grading policies"
       description="Choose the institution's grade thresholds and the interval they govern. Published policies and completed grade decisions retain their history."
     >
@@ -341,15 +339,15 @@ function ClassGradingPolicies({
         empty={<EmptyState title="No configured Class grading policy" />}
       />
       {policies.data && !policies.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional historical policies may exist.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Total points uses scored, released work. Excused work is excluded;
         missing or unresolved work blocks finalization. The policy interval must
         cover each entire grading checkpoint.
-      </WorkspaceNotice>
+      </Notice>
       <OperationForm
         fields={[
           { name: 'name', label: 'Institutional policy name', required: true },
@@ -429,7 +427,7 @@ function ClassGradingPolicies({
         onSuccess={() => void policies.refetch()}
         renderResult={() => <p>Institutional grading policy published.</p>}
       />
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -477,16 +475,12 @@ function ClassCheckpoints({
         operationId={operationId}
         classId={classId}
       />
-      <WorkspacePanel title="Class report card checkpoints">
+      <Panel title="Class report card checkpoints">
         {checkpoints.error instanceof Error ? (
-          <WorkspaceNotice tone="danger">
-            {checkpoints.error.message}
-          </WorkspaceNotice>
+          <Notice tone="danger">{checkpoints.error.message}</Notice>
         ) : null}
         {checkpoints.data && !checkpoints.data.complete ? (
-          <WorkspaceNotice tone="attention">
-            Additional checkpoints may exist.
-          </WorkspaceNotice>
+          <Notice tone="attention">Additional checkpoints may exist.</Notice>
         ) : null}
         <Field label="Select grading checkpoint">
           <Select
@@ -555,7 +549,7 @@ function ClassCheckpoints({
           }}
           onSuccess={() => void checkpoints.refetch()}
         />
-      </WorkspacePanel>
+      </Panel>
       {checkpoint ? (
         <PublicationPreview
           key={checkpoint.id}
@@ -614,7 +608,7 @@ export function ReportCardAdministration({
     formText(value) ? new Date(formText(value)).toISOString() : null;
   return (
     <div className="page-stack">
-      <WorkspacePanel title="Report card grading calendar">
+      <Panel title="Report card grading calendar">
         <DirectoryTable
           label="Grading periods"
           caption="Academic periods in this operation"
@@ -696,7 +690,7 @@ export function ReportCardAdministration({
             ))}
           </Select>
         </Field>
-      </WorkspacePanel>
+      </Panel>
       {classId && classes.some((row) => row.id === classId) ? (
         <ClassCheckpoints
           key={classId}

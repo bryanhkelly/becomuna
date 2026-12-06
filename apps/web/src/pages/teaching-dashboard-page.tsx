@@ -8,7 +8,7 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspacePanel,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
@@ -183,14 +183,14 @@ export function TeachingDashboardPage({
         subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
       />
       {isPersonalContext(session) ? (
-        <WorkspacePanel
+        <Panel
           title="Professional profile"
           description="Maintain your biography and areas of expertise for approved institutional use."
         >
           <Link to="/me/professional-profile">
             Manage my professional profile
           </Link>
-        </WorkspacePanel>
+        </Panel>
       ) : null}
       <ReportingLinks
         reportKeys={[
@@ -203,7 +203,7 @@ export function TeachingDashboardPage({
       />
       <div className="dashboard-grid">
         {view !== 'sessions' && (
-          <WorkspacePanel
+          <Panel
             title={view === 'grades' ? 'Class gradebooks' : 'Teaching Classes'}
             description="Native Classes where this actor has accepted teaching authority."
           >
@@ -259,10 +259,10 @@ export function TeachingDashboardPage({
                 ))}
               </ul>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         )}
         {(view === 'home' || view === 'sessions') && (
-          <WorkspacePanel
+          <Panel
             title="Facilitated sessions"
             description="Scheduled and active runs where this actor has facilitation authority."
           >
@@ -294,10 +294,10 @@ export function TeachingDashboardPage({
                 ))}
               </ul>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         )}
         {(view === 'home' || view === 'sessions') && (
-          <WorkspacePanel
+          <Panel
             title="Room supervision"
             description="Scheduled room assignments. Duty or handoff acceptance is recorded separately."
           >
@@ -326,10 +326,10 @@ export function TeachingDashboardPage({
                 ))}
               </ul>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         )}
         {view === 'home' && (
-          <WorkspacePanel
+          <Panel
             title="Authorized highlights"
             description="Real workspace highlights returned for the current staff context."
           >
@@ -349,7 +349,7 @@ export function TeachingDashboardPage({
                 ))}
               </ul>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         )}
       </div>
     </PageFrame>

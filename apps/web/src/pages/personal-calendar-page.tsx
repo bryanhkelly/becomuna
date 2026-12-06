@@ -4,7 +4,7 @@ import {
   Button,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
+  Notice,
   Select,
   Field,
 } from '@becomuna/brentwood';
@@ -146,9 +146,9 @@ export function PersonalCalendarPage() {
       {isPersonalContext(session) ? (
         <PersonalCalendarAgenda />
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Switch to your own account context to see your calendar.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </PageFrame>
   );

@@ -10,8 +10,8 @@ import {
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
   StatusBadge,
 } from '@becomuna/brentwood';
@@ -253,13 +253,13 @@ export function FamilyPage() {
           'issued-transcripts',
         ]}
       />
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Dependent identity and guardian authority are separate facts. Selecting
         an account context does not itself create institutional or legal
         authority, consent, custody, or pickup permission.
-      </WorkspaceNotice>
+      </Notice>
       <div className="operations-grid">
-        <WorkspacePanel
+        <Panel
           title="Authorized dependents"
           description="Subject-specific access returned by the canonical API for this exact context."
         >
@@ -281,8 +281,8 @@ export function FamilyPage() {
               />
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel
+        </Panel>
+        <Panel
           title="Guardian authorities"
           description="Effective, purpose-bound, server-verified authority records."
         >
@@ -308,9 +308,9 @@ export function FamilyPage() {
             error={revocation.error}
             refreshError={revocation.refreshError}
           />
-        </WorkspacePanel>
+        </Panel>
       </div>
-      <WorkspacePanel
+      <Panel
         title="Enrollment placements"
         description="Confirmed common participation for the active represented context."
       >
@@ -335,12 +335,12 @@ export function FamilyPage() {
           }
         />
         {placements.data && !placements.data.complete ? (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             More placements exist beyond the bounded collection. The displayed
             records are not the entire history.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
-      </WorkspacePanel>
+      </Panel>
       <div className="action-row">
         <Link to="/family/support">Support and wellbeing</Link>
         <Link to="/family/attendance">Attendance</Link>
@@ -353,7 +353,7 @@ export function FamilyPage() {
       </div>
       <NotificationsPanel />
       <div className="operations-grid">
-        <WorkspacePanel
+        <Panel
           title="Released learning results"
           description="Read one authorized dependent and native Class at a time."
         >
@@ -394,16 +394,16 @@ export function FamilyPage() {
             Draft grades, scorer keys, and private learner notes are not exposed
             by this read. Release state remains a server decision.
           </p>
-        </WorkspacePanel>
-        <WorkspacePanel
+        </Panel>
+        <Panel
           title="Admissions and enrollment"
           description="Continue in the APP-02 common lifecycle; this page does not infer acceptance or enrollment from interest."
         >
           <Button asChild variant="secondary">
             <Link to="/discover">Browse eligible opportunities</Link>
           </Button>
-        </WorkspacePanel>
-        <WorkspacePanel
+        </Panel>
+        <Panel
           title="Family onboarding"
           description="Accepted identity, invitation, and purpose scope remain prerequisites."
         >
@@ -413,7 +413,7 @@ export function FamilyPage() {
             accepted invitation and scope contract is reconciled with APP-01 and
             API-02; the canonical API remains the only boundary.
           </p>
-        </WorkspacePanel>
+        </Panel>
       </div>
       <ActionDialog {...confirmation.dialog} />
     </PageFrame>

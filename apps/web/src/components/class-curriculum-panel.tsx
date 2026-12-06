@@ -6,8 +6,8 @@ import {
   EmptyState,
   QueryState,
   RecordFacts,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   Textarea,
   Field,
 } from '@becomuna/brentwood';
@@ -170,7 +170,7 @@ function StudyControls({
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Study and completion"
       description="Only explicit events and API-confirmed completion are recorded. Playback and elapsed browser time are not evidence."
     >
@@ -206,14 +206,12 @@ function StudyControls({
           End study
         </Button>
       </div>
-      {notice ? (
-        <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-      ) : null}
+      {notice ? <Notice tone="success">{notice}</Notice> : null}
       <MutationNotice
         error={mutation.error}
         refreshError={mutation.refreshError}
       />
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -276,7 +274,7 @@ function LessonNotes({
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Private lesson note"
       description="Visible only through the learner's authorized note projection."
     >
@@ -306,16 +304,14 @@ function LessonNotes({
               Save private note
             </Button>
           </div>
-          {notice ? (
-            <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-          ) : null}
+          {notice ? <Notice tone="success">{notice}</Notice> : null}
           <MutationNotice
             error={mutation.error}
             refreshError={mutation.refreshError}
           />
         </div>
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -385,7 +381,7 @@ export function CurriculumPanel({
   return (
     <div className="learner-layout">
       <div className="page-stack">
-        <WorkspacePanel
+        <Panel
           title="Curriculum outline"
           description="Activities are shown in pinned lesson and activity order."
         >
@@ -410,7 +406,7 @@ export function CurriculumPanel({
               </li>
             ))}
           </ol>
-        </WorkspacePanel>
+        </Panel>
         {selected ? (
           <StudyControls
             key={`${enrollmentId}:${studyRevision}`}
@@ -425,7 +421,7 @@ export function CurriculumPanel({
       <aside className="rail-stack" aria-label="Selected activity">
         {selected ? (
           <>
-            <WorkspacePanel
+            <Panel
               title={selected.title}
               description={`${selected.kind} activity`}
             >
@@ -463,7 +459,7 @@ export function CurriculumPanel({
               ) : (
                 <p>No authorized resource is attached.</p>
               )}
-            </WorkspacePanel>
+            </Panel>
             <LessonNotes
               key={`${selected.lessonId}:${enrollmentId}`}
               classId={classId}
@@ -472,7 +468,7 @@ export function CurriculumPanel({
             />
           </>
         ) : null}
-        <WorkspacePanel
+        <Panel
           title="Course attempts"
           description="A repeat is a distinct server-authorized attempt, never a duplicate enrollment."
         >
@@ -486,16 +482,16 @@ export function CurriculumPanel({
             Start course attempt
           </Button>
           {attempt.result ? (
-            <WorkspaceNotice tone="success">
+            <Notice tone="success">
               Course attempt {attempt.result.attemptNo} started (
               {attempt.result.state}).
-            </WorkspaceNotice>
+            </Notice>
           ) : null}
           <MutationNotice
             error={attempt.error}
             refreshError={attempt.refreshError}
           />
-        </WorkspacePanel>
+        </Panel>
       </aside>
     </div>
   );

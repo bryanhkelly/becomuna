@@ -1,4 +1,4 @@
-import { WorkspaceNotice } from '@becomuna/brentwood';
+import { Notice } from '@becomuna/brentwood';
 import { ApiRequestError } from '../lib/api-error.js';
 
 function message(error: unknown): string {
@@ -17,15 +17,15 @@ export function MutationNotice({
   return (
     <>
       {error != null ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           <strong>Command not applied.</strong> {message(error)}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {refreshError != null ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           The command was accepted, but the refreshed view could not be loaded.
           Refresh before submitting again.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
     </>
   );

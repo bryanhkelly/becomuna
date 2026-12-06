@@ -5,8 +5,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { Link, useParams } from 'react-router-dom';
 import { iterateCollection } from '@becomuna/sdk';
@@ -65,9 +65,9 @@ function AssignmentList({ item }: { item: LearningClass }) {
         ))}
       </ul>
       {assignments.data && !assignments.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional assignments are available in this Class.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <Link to={`/learning/classes/${item.id}?view=assignments`}>
         Open assignments and submissions
@@ -102,11 +102,7 @@ export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
       >
         <div className="page-stack">
           {learning.data?.items.map((item) => (
-            <WorkspacePanel
-              key={item.id}
-              title={item.title}
-              description={item.state}
-            >
+            <Panel key={item.id} title={item.title} description={item.state}>
               {view === 'assignments' ? (
                 <AssignmentList item={item} />
               ) : (
@@ -117,13 +113,13 @@ export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
                   </Link>
                 </>
               )}
-            </WorkspacePanel>
+            </Panel>
           ))}
         </div>
         {learning.data && !learning.data.complete ? (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             Additional authorized Classes exist beyond this bounded read.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
       </QueryState>
     </PageFrame>
@@ -152,10 +148,10 @@ export function FamilyClassGradesPage() {
       represented.representedPersonId !== session?.actor.personId ? (
         <GradesPanel classId={classId} />
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Select an authorized dependent in the Account context switcher to view
           released results.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </PageFrame>
   );

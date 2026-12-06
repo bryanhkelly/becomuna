@@ -2,12 +2,12 @@ import {
   Button,
   EmptyState,
   Inline,
-  PersonMark,
+  Avatar,
   QueryState,
   Select,
   Stack,
   Typography,
-  WorkspaceNotice,
+  Notice,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { createApi, unwrap } from '../lib/api.js';
@@ -114,11 +114,11 @@ export function ReleasedContributorPicker({
 
   return (
     <Stack id={id} gap="standard">
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Only profiles released to this website can be featured. These selections
         do not assign teaching authority. Withdrawn permissions are checked
         again when the draft is created or published.
-      </WorkspaceNotice>
+      </Notice>
       <QueryState
         loading={
           approved.loading ? 'Loading approved contributors.' : undefined
@@ -139,7 +139,7 @@ export function ReleasedContributorPicker({
               return (
                 <li key={item.consentId}>
                   <Inline align="start">
-                    <PersonMark name={item.profile.displayName} />
+                    <Avatar name={item.profile.displayName} />
                     <Stack gap="compact">
                       <strong>{item.profile.displayName}</strong>
                       <Typography as="p" tone="muted">

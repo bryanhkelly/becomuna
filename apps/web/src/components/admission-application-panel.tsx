@@ -6,8 +6,8 @@ import {
   Field,
   RecordFacts,
   Select,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import type { paths } from '@becomuna/sdk';
 import { useRef, useState } from 'react';
@@ -32,11 +32,11 @@ export function AdmissionApplicationPanel({
   );
   if (!isPersonalContext(session)) {
     return (
-      <WorkspacePanel title="Apply for admission">
-        <WorkspaceNotice tone="info">
+      <Panel title="Apply for admission">
+        <Notice tone="info">
           Switch to your own authenticated context to apply for yourself or an
           authorized dependent.
-        </WorkspaceNotice>
+        </Notice>
         <Button
           type="button"
           loading={contextPending}
@@ -47,7 +47,7 @@ export function AdmissionApplicationPanel({
         >
           Switch to my own context
         </Button>
-      </WorkspacePanel>
+      </Panel>
     );
   }
   return (
@@ -99,7 +99,7 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Apply for admission"
       description="A submitted application is not an admission offer or a Class enrollment."
     >
@@ -125,7 +125,7 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
             </Field>
             {authorities.loading ? <p>Checking family authority.</p> : null}
             {authorities.error ? (
-              <WorkspaceNotice tone="attention">
+              <Notice tone="attention">
                 Family authority could not be loaded.
                 <Button
                   type="button"
@@ -134,16 +134,16 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
                 >
                   Retry
                 </Button>
-              </WorkspaceNotice>
+              </Notice>
             ) : null}
           </>
         ) : null}
         {receipt ? (
           <>
-            <WorkspaceNotice tone="success">
+            <Notice tone="success">
               The application command returned a receipt. An authorized
               registrar must review the application.
-            </WorkspaceNotice>
+            </Notice>
             <RecordFacts
               columns={1}
               items={[
@@ -174,6 +174,6 @@ function ApplicationForm({ deploymentId }: { deploymentId: string }) {
           refreshError={mutation.refreshError}
         />
       </div>
-    </WorkspacePanel>
+    </Panel>
   );
 }

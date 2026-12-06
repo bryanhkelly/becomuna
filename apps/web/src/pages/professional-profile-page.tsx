@@ -3,8 +3,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
@@ -26,7 +26,7 @@ function ProfileEditor() {
   );
   const current = profile.data?.profile;
   return (
-    <WorkspacePanel
+    <Panel
       title="Professional information"
       description="Maintain one personal profile across your institutional relationships."
     >
@@ -39,13 +39,13 @@ function ProfileEditor() {
       >
         {!profile.loading && !profile.error && profile.data ? (
           <>
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               {current
                 ? `Current saved version: ${current.revision}.`
                 : 'You have not created a professional profile yet.'}{' '}
               Saving creates a private version. It does not publish this
               information or change your teaching assignments.
-            </WorkspaceNotice>
+            </Notice>
             <OperationForm
               key={current?.id ?? 'new'}
               fields={[
@@ -121,7 +121,7 @@ function ProfileEditor() {
           </>
         ) : null}
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -137,9 +137,9 @@ export function ProfessionalProfilePage() {
       {isPersonalContext(session) ? (
         <ProfileEditor key={scopeKey} />
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Restore your own account context to manage your professional profile.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </PageFrame>
   );

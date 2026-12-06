@@ -4,7 +4,7 @@ import {
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspacePanel,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
@@ -69,7 +69,7 @@ export function InstitutionalSettingsPage() {
         }
       />
       <div className="operations-grid">
-        <WorkspacePanel
+        <Panel
           title="Communication preferences"
           description="Actual channel choices for the current actor and context."
         >
@@ -88,8 +88,8 @@ export function InstitutionalSettingsPage() {
               <EmptyState title="No channel choices found" kind="records" />
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Set channel preference">
+        </Panel>
+        <Panel title="Set channel preference">
           <OperationForm
             fields={[
               {
@@ -131,7 +131,7 @@ export function InstitutionalSettingsPage() {
               return result;
             }}
           />
-        </WorkspacePanel>
+        </Panel>
       </div>
     </PageFrame>
   );

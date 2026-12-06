@@ -6,8 +6,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
@@ -68,10 +68,10 @@ function AttendanceRecords({
       empty={<EmptyState title="No current daily attendance records" />}
     >
       {records.data && !records.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           This is a partial attendance history. Additional authorized records
           may exist.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <ul className="workspace-list">
         {items.map((item) => (
@@ -111,13 +111,13 @@ function TranscriptRecords({
       empty={<EmptyState title="No issued transcripts returned" />}
     >
       {records.data && !records.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional issued records may exist beyond this bounded history.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <div className="page-stack">
         {items.map((item) => (
-          <WorkspacePanel
+          <Panel
             key={item.id}
             title="Official transcript"
             {...(item.issuedAt
@@ -128,7 +128,7 @@ function TranscriptRecords({
               transcript={item}
               superseded={superseded.has(item.id)}
             />
-          </WorkspacePanel>
+          </Panel>
         ))}
       </div>
     </QueryState>
@@ -161,16 +161,16 @@ export function LearnerRecordsPage({
           {family ? 'Back to Family' : 'Back to My Learning'}
         </Link>
       </p>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         {view === 'attendance'
           ? 'Official day-level attendance is distinct from session participation.'
           : 'These are server-issued transcripts, not calculated report cards or noncredit completion certificates.'}
-      </WorkspaceNotice>
+      </Notice>
       {!operationId || !learnerId || (family && !isDependent) ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Select an authorized operation and {family ? 'dependent' : 'account'}{' '}
           context to view records.
-        </WorkspaceNotice>
+        </Notice>
       ) : view === 'attendance' ? (
         <AttendanceRecords operationId={operationId} learnerId={learnerId} />
       ) : (

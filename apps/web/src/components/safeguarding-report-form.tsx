@@ -7,8 +7,8 @@ import {
   QueryState,
   Select,
   Textarea,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
@@ -137,21 +137,21 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
 
   if (!isSelf(session)) {
     return (
-      <WorkspacePanel title="Report a safety concern">
-        <WorkspaceNotice tone="info">
+      <Panel title="Report a safety concern">
+        <Notice tone="info">
           Switch to your own account context to submit an identified report.
-        </WorkspaceNotice>
-      </WorkspacePanel>
+        </Notice>
+      </Panel>
     );
   }
 
   if (receipt) {
     return (
-      <WorkspacePanel title="Report receipt">
-        <WorkspaceNotice tone="success">
+      <Panel title="Report receipt">
+        <Notice tone="success">
           Your report was stored. This is not confirmation of staff
           acknowledgment, emergency dispatch or external reporting.
-        </WorkspaceNotice>
+        </Notice>
         <dl className="meta-list">
           <div>
             <dt>Receipt</dt>
@@ -166,20 +166,20 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
           Keep the receipt for your own records. Continue to follow the
           designated reporting process.
         </p>
-      </WorkspacePanel>
+      </Panel>
     );
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Report a safety concern"
       description={'Identified report for ' + target.label}
     >
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         This is not an emergency service. Get immediate real-world help when
         needed. Use the institution's designated reporting process if the
         application is unavailable. An allegation is not an established finding.
-      </WorkspaceNotice>
+      </Notice>
       <form className="operation-form" onSubmit={(event) => void submit(event)}>
         <Field label="Reported concern" required>
           <Select
@@ -250,9 +250,9 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
           />
         </Field>
         {error ? (
-          <WorkspaceNotice tone="danger" announcement="assertive">
+          <Notice tone="danger" announcement="assertive">
             {error}
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
         <Button type="submit" disabled={pending} loading={pending}>
           {pending
@@ -262,7 +262,7 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
               : 'Submit identified report'}
         </Button>
       </form>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -291,7 +291,7 @@ function LearnerReports() {
   );
   const selected = active.find((item) => item.id === placementId);
   return (
-    <WorkspacePanel title="Choose the learning program">
+    <Panel title="Choose the learning program">
       <QueryState
         loading={
           choices.loading ? 'Loading your authorized placements.' : undefined
@@ -334,13 +334,13 @@ function LearnerReports() {
           />
         ) : null}
         {choices.data && !choices.data.complete ? (
-          <WorkspaceNotice tone="info">
+          <Notice tone="info">
             This is a bounded placement list. Use the designated reporting
             channel if your Class is not shown.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -374,13 +374,13 @@ function GuardianReports() {
   );
   const selected = active.find((item) => item.personId === dependentId);
   return (
-    <WorkspacePanel title="Report for a dependent">
+    <Panel title="Report for a dependent">
       {!operationId || context.siteId ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Select an authorized operation workspace (not a single site) before
           submitting a concern for a dependent. Use the designated reporting
           channel when an operation is unavailable.
-        </WorkspaceNotice>
+        </Notice>
       ) : (
         <QueryState
           loading={
@@ -424,7 +424,7 @@ function GuardianReports() {
           ) : null}
         </QueryState>
       )}
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -437,7 +437,7 @@ export function PersonalSafeguardingReports({ family }: { family: boolean }) {
         item.grantKind === 'self' && item.personId === session?.actor.personId,
     );
     return (
-      <WorkspacePanel title="Report a safety concern">
+      <Panel title="Report a safety concern">
         <p>
           Reports must be attributed to the person submitting them, not the
           represented learner.
@@ -451,7 +451,7 @@ export function PersonalSafeguardingReports({ family }: { family: boolean }) {
             Switch to my own context
           </Button>
         ) : null}
-      </WorkspacePanel>
+      </Panel>
     );
   }
   return family ? (

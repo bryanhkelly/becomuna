@@ -1,4 +1,4 @@
-import { ActionFooter, Button, WorkspaceNotice } from '@becomuna/brentwood';
+import { ActionFooter, Button, Notice } from '@becomuna/brentwood';
 import { useId, type FormEvent, type ReactNode } from 'react';
 import { ApiRequestError } from '../lib/api-error.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
@@ -104,14 +104,14 @@ function OperationFormInstance<TName extends string, TResult>({
       </div>
       <MutationNotice error={error} refreshError={refreshError} />
       {accepted ? (
-        <WorkspaceNotice tone="success">
+        <Notice tone="success">
           <strong>{successLabel}</strong>
           {renderResult && result !== undefined ? (
             renderResult(result)
           ) : (
             <OperationReceipt result={result} />
           )}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <ActionFooter layout="form">
         <Button

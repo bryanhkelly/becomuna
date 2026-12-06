@@ -1,4 +1,4 @@
-import { Button, PageFrame, WorkspaceNotice } from '@becomuna/brentwood';
+import { Button, PageFrame, Notice } from '@becomuna/brentwood';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { finishOidcSignIn } from '../lib/oidc.js';
@@ -50,7 +50,7 @@ export function AuthCallbackPage() {
       </h1>
       {error ? (
         <>
-          <WorkspaceNotice tone="danger">{error}</WorkspaceNotice>
+          <Notice tone="danger">{error}</Notice>
           <Button
             type="button"
             onClick={() => void navigate('/', { replace: true })}

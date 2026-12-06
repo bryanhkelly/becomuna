@@ -2,8 +2,8 @@ import {
   DirectoryTable,
   EmptyState,
   StatusBadge,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { type paths, iterateCollection } from '@becomuna/sdk';
@@ -108,7 +108,7 @@ function ScopedCredentialGrantAdministration({
   );
   const items = grants.data?.items ?? [];
   return (
-    <WorkspacePanel
+    <Panel
       title="Credential access"
       description="Authorize named staff to issue or revoke a specific learner's credentials. Role assignment alone does not grant access to a learner."
     >
@@ -126,18 +126,16 @@ function ScopedCredentialGrantAdministration({
         empty={<EmptyState title="No credential access grants" />}
       />
       {grants.data && !grants.data.complete ? (
-        <WorkspaceNotice tone="attention">
-          Additional grant history may exist.
-        </WorkspaceNotice>
+        <Notice tone="attention">Additional grant history may exist.</Notice>
       ) : null}
       {roles.data && !roles.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional role assignments may exist; only returned active operation
           roles can be selected.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {roles.error instanceof Error ? (
-        <WorkspaceNotice tone="danger">{roles.error.message}</WorkspaceNotice>
+        <Notice tone="danger">{roles.error.message}</Notice>
       ) : null}
       <OperationForm
         fields={[
@@ -259,7 +257,7 @@ function ScopedCredentialGrantAdministration({
         onSuccess={grants.refetch}
         renderResult={() => <p>Credential access withdrawn.</p>}
       />
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -277,12 +275,12 @@ export function CredentialGrantAdministration({
     session.workspace.organizationId !== organizationId
   ) {
     return (
-      <WorkspacePanel title="Credential access">
-        <WorkspaceNotice tone="info">
+      <Panel title="Credential access">
+        <Notice tone="info">
           Choose the operation workspace to administer learner credential
           access.
-        </WorkspaceNotice>
-      </WorkspacePanel>
+        </Notice>
+      </Panel>
     );
   }
   return (

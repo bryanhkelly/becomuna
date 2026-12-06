@@ -5,8 +5,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
@@ -78,12 +78,12 @@ export function DiscoveryPage() {
             <h2>Published programs</h2>
             <div className="discovery-grid">
               {discovery.data?.programs.map((program) => (
-                <WorkspacePanel key={program.id} title={program.title}>
+                <Panel key={program.id} title={program.title}>
                   <p>{program.status}</p>
                   <p>
                     Program record <code>{program.id}</code>
                   </p>
-                </WorkspacePanel>
+                </Panel>
               ))}
             </div>
           </div>
@@ -91,7 +91,7 @@ export function DiscoveryPage() {
             <h2>Deployed Classes</h2>
             <div className="discovery-grid">
               {discovery.data?.deployments.items.map((deployment) => (
-                <WorkspacePanel key={deployment.id} title={deployment.name}>
+                <Panel key={deployment.id} title={deployment.name}>
                   <p>{deployment.state}</p>
                   <p>
                     Offering <code>{deployment.offeringVersionId}</code>
@@ -99,14 +99,14 @@ export function DiscoveryPage() {
                   <Button asChild variant="outline">
                     <Link to={`/discover/${deployment.id}`}>View Classes</Link>
                   </Button>
-                </WorkspacePanel>
+                </Panel>
               ))}
             </div>
           </div>
           {!discovery.data?.deployments.complete ? (
-            <WorkspaceNotice tone="attention">
+            <Notice tone="attention">
               More deployments exist beyond this bounded discovery read.
-            </WorkspaceNotice>
+            </Notice>
           ) : null}
         </section>
       </QueryState>

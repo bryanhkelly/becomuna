@@ -9,8 +9,8 @@ import {
   PageHeader,
   QueryState,
   StatusBadge,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
@@ -120,9 +120,9 @@ function ReportCardResults({
       empty={<EmptyState title="No finalized academic grades" />}
     >
       {records.data && !records.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional finalized records may exist. This view is not exhaustive.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <div className="page-stack">
         {[...groups.entries()].map(([key, rows]) => {
@@ -132,11 +132,7 @@ function ReportCardResults({
               .filter(Boolean)
               .join(' · ') || 'Academic records without a mapped period';
           return (
-            <WorkspacePanel
-              key={key}
-              title={title}
-              description={first.issuerName}
-            >
+            <Panel key={key} title={title} description={first.issuerName}>
               <DirectoryTable
                 label={title}
                 caption="Current officially adopted grades"
@@ -144,7 +140,7 @@ function ReportCardResults({
                 columns={gradeColumns}
                 rowKey={(row) => row.id}
               />
-            </WorkspacePanel>
+            </Panel>
           );
         })}
       </div>
@@ -168,14 +164,14 @@ export function ReportCardsPage({ family = false }: { family?: boolean }) {
         }
       />
       <Link to={family ? '/family' : '/learning'}>Back to workspace</Link>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Only current, officially adopted academic grades are shown. Released
         assignment grades and completion certificates are separate records.
-      </WorkspaceNotice>
+      </Notice>
       {!operationId || !learnerId || (family && !isDependent) ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Select an authorized operation and learner context.
-        </WorkspaceNotice>
+        </Notice>
       ) : (
         <ReportCardResults
           key={scopeKey}
@@ -272,16 +268,14 @@ function CredentialResults({
       empty={<EmptyState title="No certificates or badges from this issuer" />}
     >
       {records.data && !records.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional credential records may exist.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
-      {downloadError ? (
-        <WorkspaceNotice tone="danger">{downloadError}</WorkspaceNotice>
-      ) : null}
+      {downloadError ? <Notice tone="danger">{downloadError}</Notice> : null}
       <div className="page-stack">
         {items.map((item) => (
-          <WorkspacePanel
+          <Panel
             key={item.id}
             title={item.title ?? 'Credential record'}
             description={
@@ -320,11 +314,11 @@ function CredentialResults({
               </Button>
             ) : null}
             {item.status !== 'current' ? (
-              <WorkspaceNotice tone="attention">
+              <Notice tone="attention">
                 Historical record. This credential is not currently valid.
-              </WorkspaceNotice>
+              </Notice>
             ) : null}
-          </WorkspacePanel>
+          </Panel>
         ))}
       </div>
     </QueryState>
@@ -348,15 +342,15 @@ export function CredentialWalletPage({ family = false }: { family?: boolean }) {
         }
       />
       <Link to={family ? '/family' : '/learning'}>Back to workspace</Link>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Certificates and badges recognize verified learning outcomes. They do
         not by themselves award academic credit.
-      </WorkspaceNotice>
+      </Notice>
       {!issuerId || (family ? self || !operationId : !self) ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Select an authorized issuer and learner context. Family access also
           requires explicit credential authority.
-        </WorkspaceNotice>
+        </Notice>
       ) : (
         <CredentialResults
           key={scopeKey}

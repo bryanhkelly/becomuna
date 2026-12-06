@@ -3,8 +3,8 @@ import {
   DirectoryTable,
   EmptyState,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   WorkspaceShell,
   StatusBadge,
 } from '@becomuna/brentwood';
@@ -69,7 +69,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
           error={query.error instanceof Error ? query.error.message : undefined}
           onRetry={refresh}
         >
-          <WorkspacePanel
+          <Panel
             title="Enrollment placements"
             description="History and class placement readback for the current actor scope."
           >
@@ -136,15 +136,15 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 Next page
               </Button>
             </div>
-          </WorkspacePanel>
+          </Panel>
 
-          <WorkspaceNotice tone="info">
+          <Notice tone="info">
             Consent acceptance and revocation belong to the represented
             authorized learner or representative. This operator console does not
             collect it on their behalf.
-          </WorkspaceNotice>
+          </Notice>
           <div className="operations-grid">
-            <WorkspacePanel title="Submit application">
+            <Panel title="Submit application">
               <OperationForm
                 compact
                 fields={[
@@ -170,9 +170,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Decide application"
               description="Approval does not guarantee a seat or entitlement."
             >
@@ -227,9 +227,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Enroll in Class"
               description="Uses the common credit/noncredit participation lifecycle."
             >
@@ -283,9 +283,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Hold a seat"
               description="The returned reservation is authoritative. No client timer is inferred."
             >
@@ -339,9 +339,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel title="Join waitlist">
+            <Panel title="Join waitlist">
               <OperationForm
                 compact
                 fields={[
@@ -373,9 +373,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Claim held seat"
               description="Rechecks current consent, authority, replay state, and reservation state server-side."
             >
@@ -440,9 +440,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Release held seat"
               description="Promotion, if any, comes only from the authoritative response."
             >
@@ -473,9 +473,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel title="Withdraw Class enrollment">
+            <Panel title="Withdraw Class enrollment">
               <OperationForm
                 compact
                 submitTone="danger"
@@ -506,9 +506,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Transfer enrollment"
               description="Preserves source and destination lineage; the target must independently permit placement."
             >
@@ -550,9 +550,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Authorize repeat"
               description="Creates a distinct permitted attempt without duplicating the learner."
             >
@@ -581,9 +581,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel title="Open cohort">
+            <Panel title="Open cohort">
               <OperationForm
                 compact
                 fields={[
@@ -613,9 +613,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Join cohort"
               description="Membership does not grant Class access or create participation unless the API does so."
             >
@@ -646,9 +646,9 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel title="Associate cohort Class">
+            <Panel title="Associate cohort Class">
               <OperationForm
                 compact
                 fields={[
@@ -672,7 +672,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                 }
                 refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
           </div>
         </QueryState>
       )}

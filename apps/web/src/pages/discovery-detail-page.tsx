@@ -6,7 +6,7 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
-  WorkspaceNotice,
+  Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link, useParams } from 'react-router-dom';
@@ -59,11 +59,11 @@ export function DiscoveryDetailPage() {
                 },
               ]}
             />
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               Class discovery does not grant participation. Registration,
               consent, capacity, entitlement, and enrollment are checked
               independently by the API.
-            </WorkspaceNotice>
+            </Notice>
             {detail.data.state === 'active' && detail.data.creditEligible ? (
               <AdmissionApplicationPanel deploymentId={detail.data.id} />
             ) : null}

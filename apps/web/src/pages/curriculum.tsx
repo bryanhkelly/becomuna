@@ -1,9 +1,4 @@
-import {
-  EmptyState,
-  WorkspaceNotice,
-  WorkspacePanel,
-  WorkspaceShell,
-} from '@becomuna/brentwood';
+import { EmptyState, Notice, Panel, WorkspaceShell } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { CurriculumAssetUpload } from '../components/curriculum-asset-upload.js';
 import { useSession } from '../lib/session.js';
@@ -41,18 +36,18 @@ function CurriculumWorkspace() {
       subtitle="Governed asset rights, independent review, immutable versions, and explicit Class adoption."
       width="wide"
     >
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Author and reviewer authority is enforced by the API. Publishing an
         approved curriculum never silently repins an existing Class.
-      </WorkspaceNotice>
+      </Notice>
       <div className="operations-grid">
-        <WorkspacePanel
+        <Panel
           title="Upload curriculum asset"
           description="Private upload, byte verification and quarantine clearance are required before use."
         >
           <CurriculumAssetUpload onActivated={setAssetId} />
-        </WorkspacePanel>
-        <WorkspacePanel
+        </Panel>
+        <Panel
           title="Register existing approved asset"
           description="For existing approved storage references only. New private uploads use the upload workflow above."
         >
@@ -87,9 +82,9 @@ function CurriculumWorkspace() {
               return record;
             }}
           />
-        </WorkspacePanel>
+        </Panel>
 
-        <WorkspacePanel title="Grant content rights">
+        <Panel title="Grant content rights">
           <OperationForm
             key={assetId}
             compact
@@ -121,9 +116,9 @@ function CurriculumWorkspace() {
               )
             }
           />
-        </WorkspacePanel>
+        </Panel>
 
-        <WorkspacePanel
+        <Panel
           title="Author curriculum"
           description="A draft is unapproved until an independent review succeeds."
         >
@@ -200,9 +195,9 @@ function CurriculumWorkspace() {
               return record;
             }}
           />
-        </WorkspacePanel>
+        </Panel>
 
-        <WorkspacePanel title="Independent review">
+        <Panel title="Independent review">
           <OperationForm
             key={draftVersion}
             compact
@@ -250,9 +245,9 @@ function CurriculumWorkspace() {
               return record;
             }}
           />
-        </WorkspacePanel>
+        </Panel>
 
-        <WorkspacePanel
+        <Panel
           title="Publish curriculum"
           description="Requires an accepted review and verified rights."
         >
@@ -291,9 +286,9 @@ function CurriculumWorkspace() {
               return record;
             }}
           />
-        </WorkspacePanel>
+        </Panel>
 
-        <WorkspacePanel
+        <Panel
           title="Adopt exact version"
           description="Pins this version for a single native Class. It does not migrate existing learners."
         >
@@ -326,9 +321,9 @@ function CurriculumWorkspace() {
               )
             }
           />
-        </WorkspacePanel>
+        </Panel>
 
-        <WorkspacePanel
+        <Panel
           title="Withdraw curriculum"
           description="Withdrawal is read explicitly; existing Class adoptions remain pinned."
         >
@@ -362,9 +357,9 @@ function CurriculumWorkspace() {
               )
             }
           />
-        </WorkspacePanel>
+        </Panel>
 
-        <WorkspacePanel
+        <Panel
           title="Publish local supplement"
           description="A supplement is provider curriculum plus an approved local addition, not a replacement store."
         >
@@ -394,13 +389,13 @@ function CurriculumWorkspace() {
               )
             }
           />
-        </WorkspacePanel>
+        </Panel>
       </div>
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         Blueprint authoring, import/export, teacher guides, and standards
         mapping remain owner handoffs because this generated contract exposes no
         supported write operation for them.
-      </WorkspaceNotice>
+      </Notice>
     </WorkspaceShell>
   );
 }

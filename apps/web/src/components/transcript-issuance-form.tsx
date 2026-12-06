@@ -4,7 +4,7 @@ import {
   Field,
   Input,
   Select,
-  WorkspaceNotice,
+  Notice,
 } from '@becomuna/brentwood';
 import { useId, useState } from 'react';
 import type { paths } from '@becomuna/sdk';
@@ -78,11 +78,11 @@ export function TranscriptIssuanceForm({
       )}
       {selected ? (
         <>
-          <WorkspaceNotice tone="info">
+          <Notice tone="info">
             Issue for student {selected.studentNumber}. A new issuance does not
             certify graduation. To correct a prior issuance, select its
             reference below.
-          </WorkspaceNotice>
+          </Notice>
           <OperationForm
             key={selected.id}
             fields={[

@@ -2,8 +2,8 @@ import {
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -84,12 +84,12 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
       <Link to={`/organizations/${organizationId}/campaigns`}>
         Message campaigns
       </Link>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         This workspace issues invitations, not delivery receipts. Response
         identities and analytics are outside this administrative workflow.
         Existing survey records require known authorized references.
-      </WorkspaceNotice>
-      <WorkspacePanel title="Create survey draft">
+      </Notice>
+      <Panel title="Create survey draft">
         <OperationForm
           fields={[
             { name: 'code', label: 'Survey code', required: true },
@@ -160,8 +160,8 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
             return record;
           }}
         />
-      </WorkspacePanel>
-      <WorkspacePanel title="Add question">
+      </Panel>
+      <Panel title="Add question">
         <OperationForm
           key={versionId}
           fields={[
@@ -266,8 +266,8 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
             ))}
           </ul>
         ) : null}
-      </WorkspacePanel>
-      <WorkspacePanel
+      </Panel>
+      <Panel
         title="Add conditional branch"
         description="An exact answer can skip forward to a later question in the same draft. The server verifies the question order and publication rules."
       >
@@ -337,8 +337,8 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
             );
           }}
         />
-      </WorkspacePanel>
-      <WorkspacePanel title="Publish survey version">
+      </Panel>
+      <Panel title="Publish survey version">
         <OperationForm
           key={versionId}
           fields={[versionField, confirmation]}
@@ -363,8 +363,8 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
             return record;
           }}
         />
-      </WorkspacePanel>
-      <WorkspacePanel title="Create survey campaign">
+      </Panel>
+      <Panel title="Create survey campaign">
         <OperationForm
           key={publishedId}
           fields={[
@@ -454,8 +454,8 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
             return record;
           }}
         />
-      </WorkspacePanel>
-      <WorkspacePanel title="Open survey campaign">
+      </Panel>
+      <Panel title="Open survey campaign">
         <OperationForm
           key={campaignId}
           fields={[
@@ -488,8 +488,8 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
             return record;
           }}
         />
-      </WorkspacePanel>
-      <WorkspacePanel title="Issue recipient invitation">
+      </Panel>
+      <Panel title="Issue recipient invitation">
         <OperationForm
           key={openCampaignId}
           fields={[
@@ -540,7 +540,7 @@ function SurveyCommands({ organizationId }: { organizationId: string }) {
           }}
           successLabel="Invitation recorded. External delivery is not confirmed."
         />
-      </WorkspacePanel>
+      </Panel>
     </PageFrame>
   );
 }

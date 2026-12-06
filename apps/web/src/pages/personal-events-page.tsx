@@ -6,7 +6,7 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
+  Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
@@ -108,9 +108,9 @@ export function PersonalEventsPage() {
       {isPersonalContext(session) ? (
         <PersonalEventHistory />
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Switch to your own account context to see your event history.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </PageFrame>
   );

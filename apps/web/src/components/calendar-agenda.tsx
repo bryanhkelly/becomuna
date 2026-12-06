@@ -2,7 +2,7 @@ import {
   EmptyState,
   QueryState,
   StatusBadge,
-  WorkspaceNotice,
+  Notice,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 import { formatDateTime } from '../lib/format.js';
@@ -40,7 +40,7 @@ export function CalendarAgenda({
   return (
     <>
       {query.data && !query.data.complete ? (
-        <WorkspaceNotice tone="attention">{incompleteLabel}</WorkspaceNotice>
+        <Notice tone="attention">{incompleteLabel}</Notice>
       ) : null}
       <QueryState
         loading={query.loading ? loadingLabel : undefined}

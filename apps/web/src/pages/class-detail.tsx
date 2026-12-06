@@ -7,8 +7,8 @@ import {
   RecordFacts,
   RecordHeader,
   RecordLayout,
-  WorkspacePanel,
-  WorkspaceNotice,
+  Panel,
+  Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { attachExternalMeetingToEvent, iterateCollection } from '@becomuna/sdk';
@@ -153,7 +153,7 @@ export function ClassDetailPage() {
           }
           main={
             <div className="record-stack">
-              <WorkspacePanel title="Operational registration">
+              <Panel title="Operational registration">
                 <RecordFacts
                   columns={3}
                   items={[
@@ -201,9 +201,9 @@ export function ClassDetailPage() {
                     },
                   ]}
                 />
-              </WorkspacePanel>
+              </Panel>
 
-              <WorkspacePanel
+              <Panel
                 title="Pinned curriculum"
                 description="This version does not change silently when a newer curriculum is published."
               >
@@ -243,9 +243,9 @@ export function ClassDetailPage() {
                     },
                   ]}
                 />
-              </WorkspacePanel>
+              </Panel>
 
-              <WorkspacePanel
+              <Panel
                 title="Roster"
                 description="Enrollment facts only. No inferred attendance, grade, completion, or academic award."
               >
@@ -287,9 +287,9 @@ export function ClassDetailPage() {
                     />
                   }
                 />
-              </WorkspacePanel>
+              </Panel>
 
-              <WorkspacePanel
+              <Panel
                 title="Instructional schedule"
                 description="Planned and actual Class-session records. Times are displayed in this browser's local timezone."
               >
@@ -335,9 +335,9 @@ export function ClassDetailPage() {
                   ]}
                   empty={<EmptyState title="No scheduled occurrences" />}
                 />
-              </WorkspacePanel>
+              </Panel>
 
-              <WorkspacePanel
+              <Panel
                 title="Instructional tracks"
                 description="Track choice does not replace enrollment, grade, or history."
               >
@@ -377,12 +377,12 @@ export function ClassDetailPage() {
                     />
                   }
                 />
-              </WorkspacePanel>
+              </Panel>
             </div>
           }
           rail={
             <div className="rail-stack">
-              <WorkspacePanel title="Registration window">
+              <Panel title="Registration window">
                 <OperationForm
                   compact
                   fields={[
@@ -424,8 +424,8 @@ export function ClassDetailPage() {
                   }
                   refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Assign instructional staff"
                 description="Enter identities from APP-01's authorized placement records. This client does not guess available people or grant authority."
               >
@@ -497,22 +497,22 @@ export function ClassDetailPage() {
                     )
                   }
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Schedule a Class occurrence"
                 description="Schedule an authorized Class Session. Organization managers may optionally attach an existing Zoom, Teams, or Google Meet link without creating a separate Class or enrollment."
               >
                 {canRegisterMeeting && grantedMeetings.error ? (
-                  <WorkspaceNotice tone="attention">
+                  <Notice tone="attention">
                     Shared meeting options could not be loaded. Refresh before
                     selecting a national or partner meeting.
-                  </WorkspaceNotice>
+                  </Notice>
                 ) : null}
                 {grantedMeetings.data?.complete === false ? (
-                  <WorkspaceNotice tone="attention">
+                  <Notice tone="attention">
                     Only part of the shared meeting catalog was loaded. Refresh
                     or narrow the list before choosing a meeting.
-                  </WorkspaceNotice>
+                  </Notice>
                 ) : null}
                 <OperationForm
                   compact
@@ -685,8 +685,8 @@ export function ClassDetailPage() {
                   )}
                   refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Reserve instruction room"
                 description="Use an exact accepted space ID. Reservation state does not prove actual staff or learner presence."
               >
@@ -722,8 +722,8 @@ export function ClassDetailPage() {
                   }
                   refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Reschedule occurrence"
                 description="Expected start and end provide conflict protection; the server applies the change."
               >
@@ -792,8 +792,8 @@ export function ClassDetailPage() {
                   }
                   refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Cancel occurrence"
                 description="Cancellation changes schedule state only. It does not invent attendance or grade outcomes."
               >
@@ -845,8 +845,8 @@ export function ClassDetailPage() {
                   }
                   refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Versioned consent policy"
                 description="Learners or authorized representatives accept consent through their own persona workflow."
               >
@@ -885,8 +885,8 @@ export function ClassDetailPage() {
                     )
                   }
                 />
-              </WorkspacePanel>
-              <WorkspacePanel title="Publish instructional track">
+              </Panel>
+              <Panel title="Publish instructional track">
                 <OperationForm
                   compact
                   fields={[
@@ -926,7 +926,7 @@ export function ClassDetailPage() {
                   }
                   refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
+              </Panel>
             </div>
           }
         />

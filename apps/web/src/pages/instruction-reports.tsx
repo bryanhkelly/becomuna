@@ -6,9 +6,9 @@ import {
   EmptyState,
   QueryState,
   ReportChart,
-  StatCard,
-  WorkspaceNotice,
-  WorkspacePanel,
+  MetricCard,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
@@ -86,21 +86,21 @@ function SubmissionReview({ klass }: { klass: TeachingClass }) {
       'Counts withheld when read is incomplete or duplicates occur.',
   };
   return (
-    <WorkspacePanel title="Submission review and release evidence">
+    <Panel title="Submission review and release evidence">
       <p>
         Review current evaluation heads for this Class. These are submissions,
         not all assignment recipients. An unreleased head does not prove that a
         learner has never received a grade.
       </p>
       {data && !summary ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Source coverage is incomplete or inconsistent. Summary counts are
           unavailable; returned evidence remains visible.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {summary ? (
         <>
-          <StatCard
+          <MetricCard
             label="Submission records"
             value={summary.total}
             measureContext={measure}
@@ -165,7 +165,7 @@ function SubmissionReview({ klass }: { klass: TeachingClass }) {
           Open assignment review workspace
         </Link>
       </div>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -197,7 +197,7 @@ export function InstructorReviewReport() {
       : undefined;
   return (
     <>
-      <WorkspacePanel title="Select an assigned teaching Class">
+      <Panel title="Select an assigned teaching Class">
         <QueryState
           loading={query.loading ? 'Loading assigned Classes.' : undefined}
           error={query.error ? errorMessage(query.error) : undefined}
@@ -217,17 +217,17 @@ export function InstructorReviewReport() {
           </ul>
         </QueryState>
         {data && !completeUnique(data.items, data.complete) ? (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             Additional Classes may exist or the collection changed during read.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
-      </WorkspacePanel>
+      </Panel>
       {selected ? (
         <SubmissionReview key={`${scopeKey}:${selected.id}`} klass={selected} />
       ) : classId && data ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           The requested Class is not in the returned authorized teaching list.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
     </>
   );
@@ -312,7 +312,7 @@ export function FacilitatorPeriodReport() {
     : null;
   return (
     <>
-      <WorkspacePanel title="My monthly facilitated session evidence">
+      <Panel title="My monthly facilitated session evidence">
         <div className="action-row" role="group" aria-label="Reporting month">
           <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
             Previous month
@@ -343,14 +343,14 @@ export function FacilitatorPeriodReport() {
           completion, or individual facilitator working hours.
         </p>
         {data && !current ? (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             The assigned-session read is incomplete or inconsistent. Period
             analysis is unavailable.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
         {current ? (
           <>
-            <StatCard
+            <MetricCard
               label="Assigned session occurrences"
               value={current.total}
               measureContext={measure}
@@ -440,7 +440,7 @@ export function FacilitatorPeriodReport() {
         <Link to="/reports/facilitated-sessions">
           Open assigned session source report
         </Link>
-      </WorkspacePanel>
+      </Panel>
       {data && (
         <ClassroomEvidenceReport
           key={scopeKey}
