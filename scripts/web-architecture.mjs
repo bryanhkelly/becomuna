@@ -118,6 +118,30 @@ export function inspectWeb(files) {
   return violations;
 }
 
+/** Report substantial identical function bodies across files for review. */
+export function duplicateBodies(files) {
+  const groups = new Map();
+  for (const [path, content] of files) {
+    const source = sourceFile(path, content);
+    const visit = (node) => {
+      if (ts.isFunctionLike(node) && node.body && ts.isBlock(node.body)) {
+        const body = node.body.getText(source);
+        if (body.split('\n').length >= 12 && body.length >= 250) {
+          const normalized = body.replace(/\s+/g, ' ').trim();
+          const locations = groups.get(normalized) ?? new Set();
+          locations.add(path);
+          groups.set(normalized, locations);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return [...groups.values()]
+    .filter((locations) => locations.size > 1)
+    .map((locations) => [...locations].sort());
+}
+
 export function newViolations(current, previous) {
   return [...current].flatMap(([key, count]) =>
     count > (previous.get(key) ?? 0)
@@ -167,6 +191,10 @@ export function checkWebArchitecture(root) {
   }
   const files = currentFiles(root, join(root, prefix));
   const current = inspectWeb(files);
+  for (const locations of duplicateBodies(files))
+    process.stdout.write(
+      `Architecture reuse review: matching function bodies in ${locations.join(', ')}\n`,
+    );
   for (const [path, content] of files) {
     const limit = path.startsWith(prefix + 'pages/')
       ? 250

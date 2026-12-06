@@ -8,7 +8,6 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
   WorkspacePanel,
   StatusBadge,
 } from '@becomuna/brentwood';
