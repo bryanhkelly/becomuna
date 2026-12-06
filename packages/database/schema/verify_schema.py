@@ -90,6 +90,7 @@ PRIVATE_EVIDENCE = {
     "relationship_lifecycle_events",
     "tag_assignment_events",
     "instruction_location_evidence",
+    "attendance_absence_notices",
 }
 EXPECTED_TRIGGERS = {
     ("session_activity_releases", "classroom_poll_release"),
@@ -574,6 +575,8 @@ WHERE extname = 'btree_gist';
     expected_plain.append(signature("on calendar_events calendar_id starts_at id"))
     # Forward 0039 owns the composite participant scope index.
     expected_plain.append(signature("on field_trip_participants deployment_id operation_id"))
+    # Forward 0055 owns the composite absence-notice day lookup index.
+    expected_plain.append(signature("on attendance_absence_notices enrollment_id attendance_date"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",

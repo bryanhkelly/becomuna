@@ -5,7 +5,6 @@ DO $guard$
 BEGIN
  IF current_database() NOT LIKE 'becomuna_test_%' THEN RAISE EXCEPTION 'requires disposable database'; END IF;
 END $guard$;
-\ir attendance-advance-notices.sql
 DO $scenario$
 DECLARE
  op uuid:='00000000-0000-4000-8000-000000000004';

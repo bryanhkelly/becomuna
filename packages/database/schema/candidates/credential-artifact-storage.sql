@@ -384,7 +384,7 @@ BEGIN
  SELECT v.award_kind INTO kind FROM public.credential_issuances i JOIN public.credential_versions v ON v.id=i.credential_version_id WHERE i.id=p_issuance;
  IF p_upload IS NULL OR p_document IS NULL OR p_version IS NULL OR p_sha IS NULL OR p_sha !~ '^[a-f0-9]{64}$'
   OR p_size IS NULL OR p_size NOT BETWEEN 1 AND 10485760 OR
-  p_type IS DISTINCT FROM CASE kind WHEN 'digital_badge' THEN 'image/svg+xml' ELSE 'application/pdf' END THEN
+  p_type IS DISTINCT FROM (CASE kind WHEN 'digital_badge' THEN 'image/svg+xml' ELSE 'application/pdf' END) THEN
   RAISE EXCEPTION 'artifact declaration invalid' USING ERRCODE='check_violation';
  END IF;
  INSERT INTO public.file_upload_intents(id,organization_id,operation_id,actor_id,content_type,byte_size,sha256,expires_at)

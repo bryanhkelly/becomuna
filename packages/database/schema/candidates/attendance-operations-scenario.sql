@@ -8,8 +8,6 @@ BEGIN
   RAISE EXCEPTION 'attendance operations require a disposable test database';
  END IF;
 END $guard$;
-\ir attendance-registrar-read.sql
-\ir attendance-operations.sql
 DO $scenario$
 DECLARE
  op uuid:='00000000-0000-4000-8000-000000000004';

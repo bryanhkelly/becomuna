@@ -7,8 +7,6 @@ BEGIN
     RAISE EXCEPTION 'attendance acceptance requires a disposable test database';
   END IF;
 END $guard$;
-\ir attendance-registrar-read.sql
-\ir attendance-excuse-workflow.sql
 
 DO $attendance$
 DECLARE

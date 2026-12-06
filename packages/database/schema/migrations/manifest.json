@@ -538,6 +538,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0054-native-access and recorded its artifact checksum",
       "skippedMessage": "skipped 0054-native-access; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0055-attendance-operations",
+      "sql": "0055-attendance-operations.sql",
+      "modelSha256": "0a763e2cb2ebaa394775e3762b33e5564911e19eb53e088b6d8f5509e7a4f452",
+      "schemaSha256": "dd577eaaf3a3f376f495bbe56d9f4999082a67e9ce86b58301f13964f8715611",
+      "artifact": "../forward/0055-attendance-operations.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0055-attendance-operations and recorded its artifact checksum",
+      "skippedMessage": "skipped 0055-attendance-operations; recorded checksum matches the forward artifact"
     }
   ]
 }
