@@ -578,6 +578,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0058-enrollment-classroom-readback and recorded its artifact checksum",
       "skippedMessage": "skipped 0058-enrollment-classroom-readback; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0059-academic-transcript-snapshot",
+      "sql": "0059-academic-transcript-snapshot.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "d5af22df944d9c6eda4a408b09a51e386b1ade07d64360f1fa0f43c9d0f9dd35",
+      "artifact": "../forward/0059-academic-transcript-snapshot.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0059-academic-transcript-snapshot and recorded its artifact checksum",
+      "skippedMessage": "skipped 0059-academic-transcript-snapshot; recorded checksum matches the forward artifact"
     }
   ]
 }
