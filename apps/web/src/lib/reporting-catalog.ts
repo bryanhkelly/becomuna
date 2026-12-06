@@ -19,6 +19,7 @@ export type ReportingContext = {
     organizationId: string | null;
     operationId: string | null;
     siteId: string | null;
+    siteScoped: boolean;
     roles: string[];
     capabilities: string[];
   };
@@ -412,7 +413,7 @@ export function relevantReports(session: ReportingContext): ReportDefinition[] {
 export function reportingLevel(session: ReportingContext): string {
   if (session.context.representedPersonId !== session.actor.personId)
     return 'Represented person';
-  if (session.workspace.siteId) return 'Site workspace';
+  if (session.workspace.siteScoped) return 'Site workspace';
   if (session.workspace.operationId) return 'Operation workspace';
   if (session.workspace.organizationId) return 'Organization workspace';
   return 'Personal account';

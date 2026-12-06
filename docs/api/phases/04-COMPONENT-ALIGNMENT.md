@@ -4,7 +4,7 @@ Version 1.0 | Serial execution | Becomuna API | Single integration owner
 
 ## Assignment and entry gate
 
-Begin only after [Phase 03](03-REPOSITORY-CLEANUP.md) and the verified functional baseline tag. Read [serial execution rules](README.md), the accepted Phase 02/03 evidence, the component registry/catalog, development standards, API conventions, module template, capability registry, consumer contracts, database model/compiler/security/manifest and current application code. Review the entire backend as one product.
+Begin only after [Phase 03](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/phases/03-REPOSITORY-CLEANUP.md) and the verified functional baseline tag. Read [serial execution rules](README.md), the accepted Phase 02/03 evidence, the component registry/catalog, development standards, API conventions, module template, capability registry, consumer contracts, database model/compiler/security/manifest and current application code. Review the entire backend as one product.
 
 This is a controlled maintainability, consistency and reuse phase. Do not rebuild WS-00, reintroduce Sections or Class Versions, create a separate noncredit system, introduce microservices or alternate APIs/SDKs, copy Brentwood source, add application screens or implement WS-09 metrics/dashboards. Preserve actual verified business behavior and tenant/security boundaries. Native Classes, independently valid self-paced learning, common gradebook and separately authorized academic credit are non-negotiable.
 

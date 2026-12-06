@@ -95,8 +95,10 @@ export const workspaceSchema = {
     'operationName',
     'siteId',
     'siteName',
+    'siteScoped',
     'roles',
     'capabilities',
+    'operationIds',
   ],
   properties: {
     state: {
@@ -109,8 +111,13 @@ export const workspaceSchema = {
     operationName: { type: 'string', nullable: true },
     siteId: nullableUuidSchema,
     siteName: { type: 'string', nullable: true },
+    // Authority is narrowed to siteId (an explicit selection or site-assigned
+    // roles). Otherwise siteId is resolved placement metadata only.
+    siteScoped: { type: 'boolean' },
     roles: { type: 'array', items: { type: 'string' } },
     capabilities: { type: 'array', items: { type: 'string' } },
+    // Operations this session may select; the directory can list others.
+    operationIds: { type: 'array', items: uuidSchema },
   },
 } as const;
 
@@ -132,6 +139,8 @@ export const guardianAuthorityScopeSchema = {
   type: 'object',
   additionalProperties: false,
   properties: {
+    academic_records: guardianPurposeFlag,
+    credentials: guardianPurposeFlag,
     attendance: guardianPurposeFlag,
     conference: guardianPurposeFlag,
     custody: guardianPurposeFlag,
@@ -347,4 +356,12 @@ export function recordSchemaOf<T extends Record<string, object>>(
     required: Object.keys(properties),
     properties,
   } as const;
+}
+
+/** Decode the canonical cursor and bound the requested collection page. */
+export function pageInput(query: { limit?: number; cursor?: string }) {
+  return {
+    limit: limitOf(query.limit),
+    after: query.cursor ? decodeCursor(query.cursor) : null,
+  };
 }

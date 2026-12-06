@@ -1,4 +1,4 @@
-import { Button, WorkspaceNotice, WorkspacePanel } from '@becomuna/brentwood';
+import { Button, Notice, Panel } from '@becomuna/brentwood';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -85,11 +85,11 @@ export function ClassroomVideo({
   }, [error, loading, mediaError, refetch, retries]);
 
   return (
-    <WorkspacePanel title={playback.title}>
+    <Panel title={playback.title}>
       {source.error || mediaError ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Video unavailable. Request a fresh authorized video link.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {source.data && !mediaError && !source.loading ? (
         <video
@@ -137,6 +137,6 @@ export function ClassroomVideo({
           ? 'Following classroom playback'
           : 'Paused by facilitator'}
       </p>
-    </WorkspacePanel>
+    </Panel>
   );
 }

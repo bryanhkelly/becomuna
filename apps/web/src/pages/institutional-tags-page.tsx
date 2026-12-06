@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -6,17 +7,15 @@ import {
   Input,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type OrganizationRecord = {
   entityRefId: string;
@@ -27,9 +26,7 @@ type OrganizationRecord = {
 
 export function InstitutionalTagsPage() {
   const { organizationId = '' } = useParams();
-  const { context } = useApiContext();
-  const { scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey, session } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
@@ -101,13 +98,13 @@ export function InstitutionalTagsPage() {
           </nav>
         }
       />
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         Tags classify records only. A tag never broadens authorization, grants a
         role, or infers reporting sharing. The generated contract exposes tag
         creation and assignment, but not a standalone tag directory or
         assignment history read; those reads remain owner handoffs.
-      </WorkspaceNotice>
-      <WorkspacePanel
+      </Notice>
+      <Panel
         title="Organization records"
         description="Filter by an exact authorized tag ID and page through canonical records."
       >
@@ -164,10 +161,10 @@ export function InstitutionalTagsPage() {
             </div>
           }
         />
-      </WorkspacePanel>
+      </Panel>
       {canManage ? (
         <div className="operations-grid">
-          <WorkspacePanel title="Create tag">
+          <Panel title="Create tag">
             <OperationForm
               fields={[{ name: 'label', label: 'Label', required: true }]}
               submitLabel="Create tag"
@@ -186,8 +183,8 @@ export function InstitutionalTagsPage() {
                 return unwrap(response);
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Assign tag">
+          </Panel>
+          <Panel title="Assign tag">
             <OperationForm
               fields={[
                 { name: 'tagId', label: 'Tag ID', required: true },
@@ -223,8 +220,8 @@ export function InstitutionalTagsPage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Remove tag assignment">
+          </Panel>
+          <Panel title="Remove tag assignment">
             <OperationForm
               fields={[
                 {
@@ -253,7 +250,7 @@ export function InstitutionalTagsPage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
+          </Panel>
         </div>
       ) : null}
     </PageFrame>

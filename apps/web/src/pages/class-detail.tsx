@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -6,8 +7,8 @@ import {
   RecordFacts,
   RecordHeader,
   RecordLayout,
-  WorkspacePanel,
-  WorkspaceNotice,
+  Panel,
+  Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { attachExternalMeetingToEvent, iterateCollection } from '@becomuna/sdk';
@@ -16,24 +17,23 @@ import { Link, useParams } from 'react-router-dom';
 import { requireSupportedMeetingUrl } from '../lib/meeting-navigation.js';
 import { MeetingLinkField } from '../components/meeting-link-field.js';
 import { formText, OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { apiHeaders, requestId, unwrap, unwrapOptional } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSession } from '../lib/session.js';
-import { useApiQuery } from '../lib/use-api-query';
+import { useSdkQuery } from '../lib/query';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
-  const { context, configured } = useApiContext();
-  const { session } = useSession();
+  const { context, configured, client: api } = useApiContext();
+  const { session, scopeKey } = useSession();
   const canRegisterMeeting =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
-  const api = createApi(context);
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
   );
-  const grantedMeetings = useApiQuery(
-    `class-meeting-grants:${context.organizationId}:${canRegisterMeeting}`,
-    async () => {
+  const grantedMeetings = useSdkQuery(
+    `${scopeKey}:class-meeting-grants:${canRegisterMeeting}`,
+    async (signal) => {
       if (!canRegisterMeeting || !context.organizationId) {
         return { items: [], complete: true, nextCursor: null };
       }
@@ -43,6 +43,7 @@ export function ClassDetailPage() {
             await api.GET(
               '/api/v1/organizations/{organizationId}/external-resource-grants',
               {
+                signal,
                 headers: { 'x-becomuna-organization': context.organizationId },
                 params: {
                   path: { organizationId: context.organizationId },
@@ -55,7 +56,7 @@ export function ClassDetailPage() {
               },
             ),
           ),
-        { maxPages: 10 },
+        { maxPages: 10, signal },
       );
     },
   );
@@ -65,36 +66,34 @@ export function ClassDetailPage() {
       item.state === 'active' &&
       item.meetingId !== null,
   );
-  const query = useApiQuery(
-    `class:${classId}:${context.operationId}:${context.organizationId}`,
-    async () => {
-      const common = {
-        params: { path: { classId } },
-        headers: apiHeaders(context),
-      };
-      const [registration, curriculum, roster, tracks, schedule] =
-        await Promise.all([
-          api.GET('/api/v1/classes/{classId}/registration', common),
-          api.GET('/api/v1/classes/{classId}/curriculum', common),
-          api.GET('/api/v1/classes/{classId}/roster', {
-            ...common,
-            params: { ...common.params, query: { limit: 100 } },
-          }),
-          api.GET('/api/v1/classes/{classId}/instructional-tracks', common),
-          api.GET('/api/v1/classes/{classId}/schedule', {
-            ...common,
-            params: { ...common.params, query: { limit: 100 } },
-          }),
-        ]);
-      return {
-        registration: unwrap(registration),
-        curriculum: unwrap(curriculum),
-        roster: unwrap(roster),
-        tracks: unwrap(tracks),
-        schedule: unwrap(schedule),
-      };
-    },
-  );
+  const query = useSdkQuery(`${scopeKey}:class:${classId}`, async (signal) => {
+    const common = {
+      signal,
+      params: { path: { classId } },
+      headers: apiHeaders(context),
+    };
+    const [registration, curriculum, roster, tracks, schedule] =
+      await Promise.all([
+        api.GET('/api/v1/classes/{classId}/registration', common),
+        api.GET('/api/v1/classes/{classId}/curriculum', common),
+        api.GET('/api/v1/classes/{classId}/roster', {
+          ...common,
+          params: { ...common.params, query: { limit: 99 } },
+        }),
+        api.GET('/api/v1/classes/{classId}/instructional-tracks', common),
+        api.GET('/api/v1/classes/{classId}/schedule', {
+          ...common,
+          params: { ...common.params, query: { limit: 99 } },
+        }),
+      ]);
+    return {
+      registration: unwrap(registration),
+      curriculum: unwrapOptional(curriculum),
+      roster: unwrap(roster),
+      tracks: unwrap(tracks),
+      schedule: unwrap(schedule),
+    };
+  });
 
   if (!configured) {
     return (
@@ -112,7 +111,7 @@ export function ClassDetailPage() {
       <QueryState
         loading={query.loading ? 'Loading the Class record...' : undefined}
         error={query.error instanceof Error ? query.error.message : undefined}
-        onRetry={query.refresh}
+        onRetry={() => void query.refetch()}
       >
         <RecordLayout
           header={
@@ -135,10 +134,16 @@ export function ClassDetailPage() {
                   <Button asChild variant="outline">
                     <Link to="/classes">Back to directory</Link>
                   </Button>
+                  <Button asChild variant="outline">
+                    <Link to={`/classes/${classId}/credentials`}>
+                      Credentials
+                    </Link>
+                  </Button>
+
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={query.refresh}
+                    onClick={() => void query.refetch()}
                   >
                     Refresh
                   </Button>
@@ -148,7 +153,7 @@ export function ClassDetailPage() {
           }
           main={
             <div className="record-stack">
-              <WorkspacePanel title="Operational registration">
+              <Panel title="Operational registration">
                 <RecordFacts
                   columns={3}
                   items={[
@@ -196,9 +201,9 @@ export function ClassDetailPage() {
                     },
                   ]}
                 />
-              </WorkspacePanel>
+              </Panel>
 
-              <WorkspacePanel
+              <Panel
                 title="Pinned curriculum"
                 description="This version does not change silently when a newer curriculum is published."
               >
@@ -208,13 +213,13 @@ export function ClassDetailPage() {
                     {
                       label: 'Course',
                       value:
-                        query.data?.curriculum.courseTitle || 'Not adopted',
+                        query.data?.curriculum?.courseTitle || 'Not adopted',
                     },
                     {
                       label: 'Course version',
                       value: (
                         <code>
-                          {query.data?.curriculum.courseVersionId || '-'}
+                          {query.data?.curriculum?.courseVersionId || '-'}
                         </code>
                       ),
                     },
@@ -222,25 +227,25 @@ export function ClassDetailPage() {
                       label: 'Adoption',
                       value: (
                         <code>
-                          {query.data?.curriculum.classAdoptionId ||
-                            query.data?.curriculum.adoptionId ||
+                          {query.data?.curriculum?.classAdoptionId ||
+                            query.data?.curriculum?.adoptionId ||
                             '-'}
                         </code>
                       ),
                     },
                     {
                       label: 'State',
-                      value: query.data?.curriculum.withdrawn
+                      value: query.data?.curriculum?.withdrawn
                         ? 'Withdrawn; existing pin preserved'
-                        : query.data?.curriculum.pinned
+                        : query.data?.curriculum?.pinned
                           ? 'Pinned'
                           : 'Not pinned',
                     },
                   ]}
                 />
-              </WorkspacePanel>
+              </Panel>
 
-              <WorkspacePanel
+              <Panel
                 title="Roster"
                 description="Enrollment facts only. No inferred attendance, grade, completion, or academic award."
               >
@@ -282,9 +287,9 @@ export function ClassDetailPage() {
                     />
                   }
                 />
-              </WorkspacePanel>
+              </Panel>
 
-              <WorkspacePanel
+              <Panel
                 title="Instructional schedule"
                 description="Planned and actual Class-session records. Times are displayed in this browser's local timezone."
               >
@@ -311,7 +316,7 @@ export function ClassDetailPage() {
                       title: 'Planned',
                       render: (row) =>
                         row.startsAt
-                          ? `${new Date(row.startsAt).toLocaleString()} to ${row.endsAt ? new Date(row.endsAt).toLocaleString() : 'unspecified'}`
+                          ? `${formatDateTime(row.startsAt)} to ${row.endsAt ? formatDateTime(row.endsAt) : 'unspecified'}`
                           : 'Not scheduled',
                     },
                     {
@@ -319,7 +324,7 @@ export function ClassDetailPage() {
                       title: 'Actual',
                       render: (row) =>
                         row.actualStart
-                          ? `${new Date(row.actualStart).toLocaleString()}${row.actualEnd ? ` to ${new Date(row.actualEnd).toLocaleString()}` : ''}`
+                          ? `${formatDateTime(row.actualStart)}${row.actualEnd ? ` to ${formatDateTime(row.actualEnd)}` : ''}`
                           : 'Not started',
                     },
                     {
@@ -330,9 +335,9 @@ export function ClassDetailPage() {
                   ]}
                   empty={<EmptyState title="No scheduled occurrences" />}
                 />
-              </WorkspacePanel>
+              </Panel>
 
-              <WorkspacePanel
+              <Panel
                 title="Instructional tracks"
                 description="Track choice does not replace enrollment, grade, or history."
               >
@@ -372,12 +377,12 @@ export function ClassDetailPage() {
                     />
                   }
                 />
-              </WorkspacePanel>
+              </Panel>
             </div>
           }
           rail={
             <div className="rail-stack">
-              <WorkspacePanel title="Registration window">
+              <Panel title="Registration window">
                 <OperationForm
                   compact
                   fields={[
@@ -417,10 +422,10 @@ export function ClassDetailPage() {
                       }),
                     )
                   }
-                  onSuccess={query.refresh}
+                  refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Assign instructional staff"
                 description="Enter identities from APP-01's authorized placement records. This client does not guess available people or grant authority."
               >
@@ -492,22 +497,22 @@ export function ClassDetailPage() {
                     )
                   }
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Schedule a Class occurrence"
                 description="Schedule an authorized Class Session. Organization managers may optionally attach an existing Zoom, Teams, or Google Meet link without creating a separate Class or enrollment."
               >
                 {canRegisterMeeting && grantedMeetings.error ? (
-                  <WorkspaceNotice tone="attention">
+                  <Notice tone="attention">
                     Shared meeting options could not be loaded. Refresh before
                     selecting a national or partner meeting.
-                  </WorkspaceNotice>
+                  </Notice>
                 ) : null}
                 {grantedMeetings.data?.complete === false ? (
-                  <WorkspaceNotice tone="attention">
+                  <Notice tone="attention">
                     Only part of the shared meeting catalog was loaded. Refresh
                     or narrow the list before choosing a meeting.
-                  </WorkspaceNotice>
+                  </Notice>
                 ) : null}
                 <OperationForm
                   compact
@@ -678,10 +683,10 @@ export function ClassDetailPage() {
                         : 'Class Session scheduled without an external meeting.'}
                     </p>
                   )}
-                  onSuccess={query.refresh}
+                  refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Reserve instruction room"
                 description="Use an exact accepted space ID. Reservation state does not prove actual staff or learner presence."
               >
@@ -715,10 +720,10 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refresh}
+                  refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Reschedule occurrence"
                 description="Expected start and end provide conflict protection; the server applies the change."
               >
@@ -785,10 +790,10 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refresh}
+                  refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Cancel occurrence"
                 description="Cancellation changes schedule state only. It does not invent attendance or grade outcomes."
               >
@@ -838,10 +843,10 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refresh}
+                  refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Versioned consent policy"
                 description="Learners or authorized representatives accept consent through their own persona workflow."
               >
@@ -880,8 +885,8 @@ export function ClassDetailPage() {
                     )
                   }
                 />
-              </WorkspacePanel>
-              <WorkspacePanel title="Publish instructional track">
+              </Panel>
+              <Panel title="Publish instructional track">
                 <OperationForm
                   compact
                   fields={[
@@ -919,9 +924,9 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refresh}
+                  refresh={[query.refetch]}
                 />
-              </WorkspacePanel>
+              </Panel>
             </div>
           }
         />

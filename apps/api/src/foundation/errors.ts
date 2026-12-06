@@ -122,10 +122,18 @@ export function translateDatabaseError(error: unknown): ApiError {
 export function requireMutationReceipt(
   actual: string | undefined,
   expected: string,
-): void {
-  if (actual?.toLowerCase() !== expected.toLowerCase()) {
-    throw new ApiError(500, 'internal_error', 'An unexpected error occurred.');
+  options: { exact?: boolean; failure?: ApiError } = {},
+): string {
+  const matches = options.exact
+    ? actual === expected
+    : actual?.toLowerCase() === expected.toLowerCase();
+  if (!matches) {
+    throw (
+      options.failure ??
+      new ApiError(500, 'internal_error', 'An unexpected error occurred.')
+    );
   }
+  return expected;
 }
 
 export function requireVisibleResult<T>(rows: T[]): T {

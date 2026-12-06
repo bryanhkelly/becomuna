@@ -1,18 +1,17 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   DirectoryTable,
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspacePanel,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type ChannelChoice = {
   id: string;
@@ -23,9 +22,7 @@ type ChannelChoice = {
 
 export function InstitutionalSettingsPage() {
   const { organizationId = '' } = useParams();
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
@@ -72,7 +69,7 @@ export function InstitutionalSettingsPage() {
         }
       />
       <div className="operations-grid">
-        <WorkspacePanel
+        <Panel
           title="Communication preferences"
           description="Actual channel choices for the current actor and context."
         >
@@ -91,8 +88,8 @@ export function InstitutionalSettingsPage() {
               <EmptyState title="No channel choices found" kind="records" />
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Set channel preference">
+        </Panel>
+        <Panel title="Set channel preference">
           <OperationForm
             fields={[
               {
@@ -134,7 +131,7 @@ export function InstitutionalSettingsPage() {
               return result;
             }}
           />
-        </WorkspacePanel>
+        </Panel>
       </div>
     </PageFrame>
   );

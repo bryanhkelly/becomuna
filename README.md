@@ -2,6 +2,10 @@
 
 Becomuna is a community learning platform built on one canonical PostgreSQL model, Fastify HTTP API, generated OpenAPI contract and TypeScript SDK, and a Brentwood-based web application. It includes institutional administration, programs and enrollment, learning and instruction, communications, commerce, launch, and reporting capabilities at differing levels of acceptance.
 
+## Start here
+
+Use the [documentation index](docs/README.md) to distinguish standing rules, implementation contracts, historical evidence and active assignments. The [consolidation checkpoint](docs/engineering/CONSOLIDATION-CHECKPOINT.md) records the last reviewed integration revision, remaining branch dispositions and acceptance gaps. Refresh its evidence before treating it as current status.
+
 ## Repository status
 
 Run the following from the repository root to inspect the current checkout:
@@ -12,7 +16,7 @@ npm run status:repo
 
 The inventory derives migration counts, the last registered migration, a candidate next identifier, OpenAPI operation counts, and database scenario file counts from canonical sources. CI verifies migration sequence, file registration, artifact checksums, the latest model pin, and unique operation identifiers. The candidate identifier is not a migration reservation: coordinate with the integration owner and inspect active branches and pull requests.
 
-Repository inventory is not acceptance evidence. Consult [GitHub Actions](https://github.com/bryanhkelly/becomuna/actions), the [phase evidence and historical checkpoints](docs/api/phases/README.md), [capability registry](docs/capabilities/registry.csv), and [setup readiness](docs/setup/SETUP-READINESS.md). Verify the actual target database ledger and deployed revision independently before claiming runtime acceptance.
+Repository inventory is not acceptance evidence. Consult [GitHub Actions](https://github.com/bryanhkelly/becomuna/actions), the [phase evidence and historical checkpoints](docs/api/phases/README.md), [capability registry](docs/capabilities/registry.csv), and [build and runtime guidance](docs/setup/BUILD-RELEASE-DEPLOYMENT.md). Verify the actual target database ledger and deployed revision independently before claiming runtime acceptance.
 
 ## Architecture
 

@@ -17,6 +17,19 @@ const record = (properties: Record<string, object>) => ({
   properties,
 });
 
+const admissionFields = {
+  applicationId: uuidSchema,
+  deploymentId: uuidSchema,
+  personId: uuidSchema,
+  state: string,
+  submittedAt: nullable(string),
+  decision: nullable(string),
+  decidedAt: nullable(string),
+  offerId: nullable(uuidSchema),
+  offerState: nullable(string),
+  offerExpiresAt: nullable(string),
+};
+
 export const programResponses = {
   listPrograms: page(
     record({
@@ -88,6 +101,47 @@ export const programResponses = {
     creditEligible: boolean,
     entitlementRequired: boolean,
   }),
+  getClassRegistrationReadback: record({
+    classId: uuidSchema,
+    personId: uuidSchema,
+    windowId: nullable(uuidSchema),
+    consentVersion: nullable(string),
+    consentText: nullable(string),
+    consentDigest: nullable(string),
+    currentConsentId: nullable(uuidSchema),
+    enrollmentPlacements: {
+      type: 'array',
+      items: record({
+        classEnrollmentId: uuidSchema,
+        enrollmentId: uuidSchema,
+        state: string,
+        creditMode: string,
+        consentId: nullable(uuidSchema),
+      }),
+    },
+    waitlistEntries: {
+      type: 'array',
+      items: record({
+        waitlistId: uuidSchema,
+        windowId: uuidSchema,
+        state: string,
+        queuedAt: string,
+        creditMode: nullable(string),
+        admissionOfferId: nullable(uuidSchema),
+        repeatAuthorizationId: nullable(uuidSchema),
+        reservations: {
+          type: 'array',
+          items: record({
+            reservationId: uuidSchema,
+            state: string,
+            expiresAt: string,
+            classEnrollmentId: nullable(uuidSchema),
+            unexpiredHold: boolean,
+          }),
+        },
+      }),
+    },
+  }),
   getClassCurriculum: record({
     classId: uuidSchema,
     courseVersionId: nullable(uuidSchema),
@@ -140,6 +194,16 @@ export const programResponses = {
     offeringStatus: string,
     idempotencyKey: string,
   }),
+  listAdmissionApplications: page(record(admissionFields)),
+  listRegistrarAdmissionQueue: page(
+    record({
+      ...admissionFields,
+      deploymentName: string,
+      givenName: string,
+      familyName: string,
+      decisionReason: nullable(string),
+    }),
+  ),
   submitApplication: record({
     applicationId: uuidSchema,
     deploymentId: uuidSchema,

@@ -43,18 +43,12 @@
   align-items: center;
 }
 
-.tag {
-  display: inline-flex;
-  padding: 0.15rem 0.55rem;
-}
-
 .sign-in-panel,
 .account-summary {
   display: grid;
   gap: 0.8rem;
 }
 
-.page-pad,
 .sign-in-panel {
   padding: 1rem;
 }
@@ -173,12 +167,6 @@
 .account-summary strong,
 .account-summary span {
   overflow-wrap: anywhere;
-}
-
-.result-json {
-  max-width: 100%;
-  overflow: auto;
-  white-space: pre-wrap;
 }
 
 @media (max-width: 768px) {

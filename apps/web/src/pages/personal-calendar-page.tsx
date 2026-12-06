@@ -1,19 +1,17 @@
+import { CalendarAgenda } from '../components/calendar-agenda.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
-  EmptyState,
   PageFrame,
   PageHeader,
-  QueryState,
-  WorkspaceNotice,
+  Notice,
   Select,
   Field,
-  StatusBadge,
+  Inline,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { useState } from 'react';
+import { unwrap } from '../lib/api.js';
 import {
   orderPersonalCalendar,
   personalCalendarMonth,
@@ -23,9 +21,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
 function PersonalCalendarAgenda() {
-  const { context } = useApiContext();
-  const { session, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, scopeKey } = useScopedSdk();
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -62,10 +58,6 @@ function PersonalCalendarAgenda() {
       (item) => source === 'all' || source === item.source,
     ),
   );
-  const format = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 
   function moveMonth(amount: number) {
     setMonth((current) => {
@@ -76,7 +68,7 @@ function PersonalCalendarAgenda() {
 
   return (
     <>
-      <div className="action-row" aria-label="Calendar month">
+      <Inline role="group" aria-label="Calendar month">
         <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
           Previous month
         </Button>
@@ -101,7 +93,7 @@ function PersonalCalendarAgenda() {
         >
           Refresh
         </Button>
-      </div>
+      </Inline>
       <Field label="Activity type">
         <Select
           value={source}
@@ -117,49 +109,28 @@ function PersonalCalendarAgenda() {
           <option value="event">Community events</option>
         </Select>
       </Field>
-      {calendar.data && !calendar.data.complete ? (
-        <WorkspaceNotice tone="attention">
-          This calendar range is incomplete. Additional activities may exist.
-        </WorkspaceNotice>
-      ) : null}
-      <QueryState
-        loading={calendar.loading ? 'Loading your calendar.' : undefined}
-        error={
-          calendar.error instanceof Error ? calendar.error.message : undefined
-        }
-        onRetry={() => void calendar.refetch()}
-        isEmpty={!calendar.loading && items.length === 0}
-        empty={<EmptyState title="No scheduled activities in this range" />}
-      >
-        <ul className="workspace-list">
-          {items.map((item) => (
-            <li key={item.id}>
-              <strong>{item.title}</strong>
-              <small>{item.organizationName}</small>
-              <StatusBadge>{item.state}</StatusBadge>
-              <small>
-                {item.source === 'learning'
-                  ? 'Class session'
-                  : 'Community event'}
-              </small>
-              <time dateTime={item.startsAt}>
-                {format.format(new Date(item.startsAt))}
-              </time>
-              <small>
-                Ends{' '}
-                <time dateTime={item.endsAt}>
-                  {format.format(new Date(item.endsAt))}
-                </time>
-              </small>
-              <Link
-                to={item.source === 'learning' ? '/me/activity' : '/me/events'}
-              >
-                {item.source === 'learning' ? 'My Activity' : 'My Events'}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </QueryState>
+      <CalendarAgenda
+        query={calendar}
+        items={items.map((item) => ({
+          id: item.id,
+          title: item.title,
+          ...(item.organizationName
+            ? { organization: item.organizationName }
+            : {}),
+          state: item.state,
+          source:
+            item.source === 'learning' ? 'Class session' : 'Community event',
+          startsAt: item.startsAt,
+          endsAt: item.endsAt,
+          destination:
+            item.source === 'learning'
+              ? { href: '/me/activity', label: 'My Activity' }
+              : { href: '/me/events', label: 'My Events' },
+        }))}
+        loadingLabel="Loading your calendar."
+        incompleteLabel="This calendar range is incomplete. Additional activities may exist."
+        emptyLabel="No scheduled activities in this range"
+      />
     </>
   );
 }
@@ -176,9 +147,9 @@ export function PersonalCalendarPage() {
       {isPersonalContext(session) ? (
         <PersonalCalendarAgenda />
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Switch to your own account context to see your calendar.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </PageFrame>
   );

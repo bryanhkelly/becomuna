@@ -7,7 +7,9 @@ import {
   ProductContextSwitcher,
   ProductIcon,
   ProductShell,
-  WorkspaceNotice,
+  Notice,
+  SegmentedControl,
+  Spinner,
   type ProductNavigationGroup,
   type ProductNavigationItem,
   Typography,
@@ -32,23 +34,49 @@ import {
 } from 'react-router-dom';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useAuthentication, useSession } from './lib/session.js';
-import { AuthCallbackPage } from './pages/auth-callback-page.js';
-import {
-  CalendarPage,
-  CalendarEventPage,
-  calendarSources,
-} from './pages/calendar-page.js';
-import { DashboardPage } from './pages/dashboard-page.js';
+import { calendarSources } from './lib/calendar-sources.js';
 
-import { ClassroomDisplayPage } from './pages/classroom-display-page.js';
-import { classroomJoinPath } from './lib/classroom-code.js';
+import { classroomFragmentAfterSignIn } from './lib/classroom-code.js';
 
 import { NotFoundPage } from './pages/not-found-page.js';
 
-import { GoLinkPage } from './pages/go-link-page.js';
-import { PublicWebsitePage } from './pages/public-website-page.js';
-
 import { isPersonalContext } from './lib/personal-context.js';
+
+const CalendarPage = lazy(() =>
+  import('./pages/calendar-page.js').then((module) => ({
+    default: module.CalendarPage,
+  })),
+);
+const CalendarEventPage = lazy(() =>
+  import('./pages/calendar-page.js').then((module) => ({
+    default: module.CalendarEventPage,
+  })),
+);
+const DashboardPage = lazy(() =>
+  import('./pages/dashboard-page.js').then((module) => ({
+    default: module.DashboardPage,
+  })),
+);
+const ClassroomDisplayPage = lazy(() =>
+  import('./pages/classroom-display-page.js').then((module) => ({
+    default: module.ClassroomDisplayPage,
+  })),
+);
+const GoLinkPage = lazy(() =>
+  import('./pages/go-link-page.js').then((module) => ({
+    default: module.GoLinkPage,
+  })),
+);
+const PublicWebsitePage = lazy(() =>
+  import('./pages/public-website-page.js').then((module) => ({
+    default: module.PublicWebsitePage,
+  })),
+);
+const AuthCallbackPage = lazy(() =>
+  import('./pages/auth-callback-page.js').then((module) => ({
+    default: module.AuthCallbackPage,
+  })),
+);
 
 const IntelligencePage = lazy(() =>
   import('./pages/intelligence-page.js').then((module) => ({
@@ -236,6 +264,28 @@ const ClassroomConnectPage = lazy(() =>
     default: module.ClassroomConnectPage,
   })),
 );
+const ReportCardsPage = lazy(() =>
+  import('./pages/award-records-page.js').then((module) => ({
+    default: module.ReportCardsPage,
+  })),
+);
+const DeploymentCredentialAdministrationPage = lazy(() =>
+  import('./pages/deployment-credential-administration-page.js').then(
+    (module) => ({
+      default: module.DeploymentCredentialAdministrationPage,
+    }),
+  ),
+);
+const ClassCredentialAdministrationPage = lazy(() =>
+  import('./pages/class-credential-administration-page.js').then((module) => ({
+    default: module.ClassCredentialAdministrationPage,
+  })),
+);
+const CredentialWalletPage = lazy(() =>
+  import('./pages/award-records-page.js').then((module) => ({
+    default: module.CredentialWalletPage,
+  })),
+);
 const LearnerRecordsPage = lazy(() =>
   import('./pages/learner-records-page.js').then((module) => ({
     default: module.LearnerRecordsPage,
@@ -254,6 +304,11 @@ const LearnerWorkPage = lazy(() =>
 const FamilyClassGradesPage = lazy(() =>
   import('./pages/learner-work-page.js').then((module) => ({
     default: module.FamilyClassGradesPage,
+  })),
+);
+const InternalMessagesPage = lazy(() =>
+  import('./pages/internal-messages-page.js').then((module) => ({
+    default: module.InternalMessagesPage,
   })),
 );
 const NotificationsPage = lazy(() =>
@@ -377,8 +432,10 @@ function SignInPage() {
       } else {
         await signIn(email, accessCode);
       }
-      const fragment =
-        location.pathname === classroomJoinPath ? location.hash : '';
+      const fragment = classroomFragmentAfterSignIn(
+        location.pathname,
+        location.hash,
+      );
       await navigate(`${location.pathname}${location.search}${fragment}`, {
         replace: true,
       });
@@ -398,22 +455,18 @@ function SignInPage() {
           Native access establishes the same canonical session, roles, and
           workspace context used by every application workstream.
         </p>
-        <div className="action-row" aria-label="Access method">
-          <Button
-            type="button"
-            variant={mode === 'existing' ? 'outline-selected' : 'outline'}
-            onClick={() => setMode('existing')}
-          >
-            Sign in
-          </Button>
-          <Button
-            type="button"
-            variant={mode === 'invitation' ? 'outline-selected' : 'outline'}
-            onClick={() => setMode('invitation')}
-          >
-            Accept invitation
-          </Button>
-        </div>
+        <SegmentedControl
+          label="Access method"
+          value={mode}
+          disabled={pending}
+          options={[
+            { value: 'existing', label: 'Sign in' },
+            { value: 'invitation', label: 'Accept invitation' },
+          ]}
+          onValueChange={(value) => {
+            if (value === 'existing' || value === 'invitation') setMode(value);
+          }}
+        />
         <form className="form-stack" onSubmit={(event) => void submit(event)}>
           <Field label="Email" required>
             <Input
@@ -450,7 +503,9 @@ function SignInPage() {
             />
           </Field>
           {error ? (
-            <WorkspaceNotice tone="danger">{error.message}</WorkspaceNotice>
+            <Notice tone="danger" announcement="assertive">
+              {error.message}
+            </Notice>
           ) : null}
           <Button type="submit" loading={pending}>
             {mode === 'invitation' ? 'Accept access invitation' : 'Sign in'}
@@ -655,6 +710,17 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
             href: '/',
             current: location.pathname === '/',
           },
+          ...(canViewPersonalActivity && session.workspace.organizationId
+            ? [
+                {
+                  id: 'messages',
+                  label: 'Messages',
+                  icon: <ProductIcon name="overview" />,
+                  href: '/messages',
+                  current: location.pathname === '/messages',
+                },
+              ]
+            : []),
           {
             id: 'notifications',
             label: 'Notifications',
@@ -1112,9 +1178,9 @@ function RoleWorkspaceRoute({
   ) : (
     <PageFrame id="main-content" tabIndex={-1}>
       <h1 tabIndex={-1}>Workspace unavailable</h1>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Switch to an authorized account context to open this workspace.
-      </WorkspaceNotice>
+      </Notice>
     </PageFrame>
   );
 }
@@ -1177,6 +1243,7 @@ export function App() {
     return (
       <PageFrame id="main-content" tabIndex={-1}>
         <h1 tabIndex={-1}>Restoring your session</h1>
+        <Spinner label="Checking your authorized workspace." />
       </PageFrame>
     );
   }
@@ -1206,13 +1273,7 @@ export function App() {
 
   return (
     <AuthenticatedShell key={scopeKey}>
-      <Suspense
-        fallback={
-          <Typography as="p" variant="caption" tone="muted">
-            Loading workspace…
-          </Typography>
-        }
-      >
+      <Suspense fallback={<Spinner label="Loading workspace…" />}>
         <RouteFocus />
         <Routes>
           <Route path="/" element={<DashboardRoute />} />
@@ -1264,6 +1325,38 @@ export function App() {
             element={
               <RoleWorkspaceRoute kind="learner">
                 <LearnerRecordsPage view="attendance" />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/report-cards"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <ReportCardsPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/learning/credentials"
+            element={
+              <RoleWorkspaceRoute kind="learner">
+                <CredentialWalletPage />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/family/credentials"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <CredentialWalletPage family />
+              </RoleWorkspaceRoute>
+            }
+          />
+          <Route
+            path="/family/report-cards"
+            element={
+              <RoleWorkspaceRoute kind="family">
+                <ReportCardsPage family />
               </RoleWorkspaceRoute>
             }
           />
@@ -1377,6 +1470,7 @@ export function App() {
             path="/calendar/:source/:eventId"
             element={<CalendarEventPage />}
           />
+          <Route path="/messages" element={<InternalMessagesPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route
             path="/surveys/:invitationId"
@@ -1446,8 +1540,16 @@ export function App() {
             path="/deployments/:deploymentId"
             element={<DeploymentDetailPage />}
           />
+          <Route
+            path="/deployments/:deploymentId/credentials"
+            element={<DeploymentCredentialAdministrationPage />}
+          />
           <Route path="/classes" element={<ClassesPage />} />
           <Route path="/classes/:classId" element={<SharedClassPage />} />
+          <Route
+            path="/classes/:classId/credentials"
+            element={<ClassCredentialAdministrationPage />}
+          />
           <Route path="/class/:classId" element={<LegacyClassLink />} />
           <Route path="/enrollments" element={<EnrollmentsPage />} />
           <Route path="/registrar" element={<RegistrarPage />} />

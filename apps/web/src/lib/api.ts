@@ -1,8 +1,6 @@
-import {
-  becomunaError,
-  createBecomunaClient,
-  type BecomunaErrorBody,
-} from '@becomuna/sdk';
+import { createBecomunaClient } from '@becomuna/sdk';
+import { ApiRequestError } from './api-error.js';
+export { ApiRequestError } from './api-error.js';
 import { webConfiguration } from './config.js';
 
 export interface ApiContextValue {
@@ -10,7 +8,6 @@ export interface ApiContextValue {
   accessToken: string;
   organizationId: string;
   operationId: string;
-  siteId: string;
 }
 
 export const defaultApiContext: ApiContextValue = {
@@ -18,14 +15,24 @@ export const defaultApiContext: ApiContextValue = {
   accessToken: '',
   organizationId: '',
   operationId: '',
-  siteId: '',
 };
 
+const scopedClients = new WeakMap<
+  ApiContextValue,
+  { baseUrl: string; client: ReturnType<typeof createBecomunaClient> }
+>();
+
+/** Reuse one canonical SDK client for the same context, including legacy callers. */
 export function createApi(context: ApiContextValue) {
-  return createBecomunaClient({
-    baseUrl: context.baseUrl.replace(/\/$/, ''),
+  const baseUrl = context.baseUrl.replace(/\/$/, '');
+  const existing = scopedClients.get(context);
+  if (existing?.baseUrl === baseUrl) return existing.client;
+  const client = createBecomunaClient({
+    baseUrl,
     accessToken: () => context.accessToken || undefined,
   });
+  scopedClients.set(context, { baseUrl, client });
+  return client;
 }
 
 export function apiHeaders(context: ApiContextValue) {
@@ -36,19 +43,7 @@ export function apiHeaders(context: ApiContextValue) {
     ...(context.operationId
       ? { 'x-becomuna-operation': context.operationId }
       : {}),
-    ...(context.siteId ? { 'x-becomuna-site': context.siteId } : {}),
   };
-}
-
-export class ApiRequestError extends Error {
-  readonly body: BecomunaErrorBody | undefined;
-
-  constructor(error: unknown) {
-    const body = becomunaError(error);
-    super(body?.message || 'The request could not be completed.');
-    this.name = 'ApiRequestError';
-    this.body = body;
-  }
 }
 
 export function unwrap<T>(result: { data?: T; error?: unknown }) {
@@ -59,6 +54,16 @@ export function unwrap<T>(result: { data?: T; error?: unknown }) {
     throw new ApiRequestError(undefined);
   }
   return result.data;
+}
+
+/** Unwrap a read whose absence is a valid state: 404 yields null. */
+export function unwrapOptional<T>(result: {
+  data?: T;
+  error?: unknown;
+  response: Response;
+}): T | null {
+  if (result.response.status === 404) return null;
+  return unwrap(result);
 }
 
 export function requestId() {

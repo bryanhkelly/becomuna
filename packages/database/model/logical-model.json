@@ -1160,6 +1160,11 @@
             "suspended",
             "retired"
           ]
+        },
+        {
+          "name": "route_slug",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -1172,7 +1177,17 @@
           "name": "organizations_status_allowed",
           "kind": "check",
           "expression": "status IN ('draft', 'active', 'suspended', 'retired')"
+        },
+        {
+          "name": "organizations_route_slug_format",
+          "kind": "check",
+          "expression": "route_slug IS NULL OR (length(route_slug) BETWEEN 1 AND 80 AND route_slug COLLATE \"C\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$')"
         }
+      ],
+      "unique": [
+        [
+          "route_slug"
+        ]
       ]
     },
     "sites": {
@@ -1231,6 +1246,11 @@
           "type": "uuid",
           "nullable": false,
           "references": "organizations.id"
+        },
+        {
+          "name": "route_slug",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [
@@ -1251,7 +1271,18 @@
           "name": "sites_status_allowed",
           "kind": "check",
           "expression": "status IN ('draft', 'active', 'suspended', 'closed')"
+        },
+        {
+          "name": "sites_route_slug_format",
+          "kind": "check",
+          "expression": "route_slug IS NULL OR (length(route_slug) BETWEEN 1 AND 80 AND route_slug COLLATE \"C\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$')"
         }
+      ],
+      "unique": [
+        [
+          "owner_id",
+          "route_slug"
+        ]
       ]
     },
     "operations": {
@@ -8876,6 +8907,35 @@
           "name": "minimum_verified_minutes",
           "type": "numeric(18,6)",
           "nullable": true
+        },
+        {
+          "name": "award_kind",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "award_class_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "classes.id"
+        },
+        {
+          "name": "award_deployment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "deployments.id"
+        },
+        {
+          "name": "award_author_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "award_approver_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
         }
       ],
       "unique": [
@@ -8911,6 +8971,11 @@
           "name": "credential_versions_positive_revision",
           "kind": "check",
           "expression": "revision >= 1"
+        },
+        {
+          "name": "credential_versions_class_award_shape",
+          "kind": "check",
+          "expression": "(award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL) OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge') AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL AND ((award_class_id IS NOT NULL AND requires_completion AND minimum_verified_minutes IS NULL) OR (award_deployment_id IS NOT NULL AND ((requires_completion AND minimum_verified_minutes IS NULL) OR (NOT requires_completion AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes>0)))) AND ((state='draft' AND award_approver_id IS NULL) OR (state IN ('published','retired') AND award_approver_id IS NOT NULL AND award_approver_id<>award_author_id)))"
         }
       ]
     },
@@ -8995,6 +9060,12 @@
           "name": "expires_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "award_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
         }
       ],
       "constraints": [
@@ -13440,7 +13511,7 @@
         {
           "name": "website_id",
           "type": "uuid",
-          "nullable": false,
+          "nullable": true,
           "references": "websites.id"
         },
         {
@@ -13451,7 +13522,7 @@
         {
           "name": "destination",
           "type": "text",
-          "nullable": false
+          "nullable": true
         },
         {
           "name": "state",
@@ -13459,12 +13530,46 @@
           "nullable": false,
           "allowed_values": [
             "active",
+            "paused",
             "disabled",
             "expired"
           ]
         },
         {
           "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "owner_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "organizations.id"
+        },
+        {
+          "name": "site_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "sites.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "classes.id"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "revoked_at",
           "type": "timestamptz",
           "nullable": true
         }
@@ -13485,7 +13590,12 @@
         {
           "name": "website_go_links_state_allowed",
           "kind": "check",
-          "expression": "state IN ('active', 'disabled', 'expired')"
+          "expression": "state IN ('active', 'paused', 'disabled', 'expired')"
+        },
+        {
+          "name": "website_go_links_typed_target",
+          "kind": "check",
+          "expression": "(website_id IS NOT NULL AND destination IS NOT NULL AND owner_id IS NULL AND site_id IS NULL AND class_id IS NULL) OR (website_id IS NULL AND destination IS NULL AND owner_id IS NOT NULL AND num_nonnulls(site_id, class_id) = 1 AND title IS NOT NULL AND length(btrim(title)) BETWEEN 1 AND 200 AND starts_at IS NOT NULL AND (expires_at IS NULL OR expires_at > starts_at))"
         }
       ]
     },
@@ -14125,7 +14235,7 @@
     },
     "communication_threads": {
       "domain": "05 Websites CRM launch",
-      "meaning": "Scoped correspondence",
+      "meaning": "Internal correspondence and collaboration thread",
       "columns": [
         {
           "name": "id",
@@ -14149,6 +14259,63 @@
           "name": "subject",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "thread_kind",
+          "type": "text",
+          "nullable": false,
+          "default": "'legacy'",
+          "allowed_values": [
+            "legacy",
+            "private",
+            "group",
+            "class_discussion",
+            "lesson_discussion",
+            "study_group",
+            "session_chat",
+            "announcement"
+          ]
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'open'",
+          "allowed_values": [
+            "open",
+            "locked",
+            "closed"
+          ]
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "lessons.id"
+        },
+        {
+          "name": "study_group_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "study_groups.id"
+        },
+        {
+          "name": "guardian_authority_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "guardian_authorities.id"
+        },
+        {
+          "name": "session_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_delivery_runs.id"
         }
       ],
       "constraints": [],
@@ -14157,7 +14324,47 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "study_group_id"
+        ],
+        [
+          "session_run_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "communication_thread_kind_allowed",
+          "kind": "check",
+          "expression": "thread_kind IN ('legacy','private','group','class_discussion','lesson_discussion','study_group','session_chat','announcement')"
+        },
+        {
+          "name": "communication_thread_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open','locked','closed')"
+        },
+        {
+          "name": "communication_thread_lesson_context",
+          "kind": "check",
+          "expression": "(thread_kind='lesson_discussion')=(lesson_id IS NOT NULL)"
+        },
+        {
+          "name": "communication_thread_group_context",
+          "kind": "check",
+          "expression": "(thread_kind='study_group')=(study_group_id IS NOT NULL)"
+        },
+        {
+          "name": "communication_thread_guardian_context",
+          "kind": "check",
+          "expression": "guardian_authority_id IS NULL OR thread_kind='private'"
+        },
+        {
+          "name": "communication_thread_session_context",
+          "kind": "check",
+          "expression": "(thread_kind='session_chat')=(session_run_id IS NOT NULL)"
+        }
+      ]
     },
     "communication_participants": {
       "domain": "05 Websites CRM launch",
@@ -14186,6 +14393,17 @@
           "type": "uuid",
           "nullable": false,
           "references": "persons.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "unique": [
@@ -14201,7 +14419,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "communication_participant_validity",
+          "kind": "check",
+          "expression": "revoked_at IS NULL OR revoked_at>=valid_from"
+        }
+      ]
     },
     "communication_messages": {
       "domain": "05 Websites CRM launch",
@@ -14240,6 +14465,27 @@
           "name": "sent_at",
           "type": "timestamptz",
           "nullable": false
+        },
+        {
+          "name": "reply_to_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "hidden_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "hidden_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "hidden_reason",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -14249,7 +14495,38 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "thread_id",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "communication_message_reply_scope",
+          "kind": "foreign_key",
+          "columns": [
+            "thread_id",
+            "reply_to_id"
+          ],
+          "target_table": "communication_messages",
+          "target_columns": [
+            "thread_id",
+            "id"
+          ]
+        },
+        {
+          "name": "communication_message_not_self_reply",
+          "kind": "check",
+          "expression": "reply_to_id IS NULL OR reply_to_id<>id"
+        },
+        {
+          "name": "communication_message_moderation_complete",
+          "kind": "check",
+          "expression": "(hidden_at IS NULL AND hidden_by IS NULL AND hidden_reason IS NULL) OR (hidden_at IS NOT NULL AND hidden_by IS NOT NULL AND nullif(btrim(hidden_reason),'') IS NOT NULL)"
+        }
+      ]
     },
     "notifications": {
       "domain": "05 Websites CRM launch",
@@ -35755,6 +36032,242 @@
           "predicate": "state='requested'"
         }
       ]
+    },
+    "attendance_absence_notices": {
+      "domain": "06 SIS and student services",
+      "meaning": "Prospective learner or guardian absence notification independent of an official attendance determination",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "enrollment_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "enrollments.id"
+        },
+        {
+          "name": "attendance_date",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "reported_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'submitted'",
+          "allowed_values": [
+            "submitted",
+            "acknowledged",
+            "withdrawn"
+          ]
+        },
+        {
+          "name": "resolution_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "resolved_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "resolved_at",
+          "type": "timestamptz",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "resolution_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "attendance_notice_reason",
+          "kind": "check",
+          "expression": "length(btrim(reason)) BETWEEN 1 AND 2000"
+        },
+        {
+          "name": "attendance_notice_resolution",
+          "kind": "check",
+          "expression": "(state='submitted' AND num_nonnulls(resolution_id,resolved_by,resolved_at)=0) OR (state IN ('acknowledged','withdrawn') AND num_nonnulls(resolution_id,resolved_by,resolved_at)=3)"
+        },
+        {
+          "name": "attendance_notice_one_open_day",
+          "kind": "partial_unique",
+          "columns": [
+            "enrollment_id",
+            "attendance_date"
+          ],
+          "predicate": "state IN ('submitted','acknowledged')"
+        }
+      ],
+      "index_candidates": [],
+      "constraints": [
+        "One unresolved or acknowledged notice per enrollment and date. A withdrawn notice permits a new notice. Only an upcoming noncancelled scheduled instructional day is eligible. Acknowledgement is not approval of an excuse and must not create an official attendance decision."
+      ],
+      "verbs": "Submit; withdraw by original authorized submitter; acknowledge by authorized operation attendance staff; read through restricted projections.",
+      "history": "Original content immutable; terminal acknowledgement/withdrawal audited with stable resolution id.",
+      "security": "Deny direct app table access; live self or purpose-limited guardian authority; exact operation staff permission; no sensitive narrative in notifications."
+    },
+    "communication_read_states": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Independent per-person internal message read acknowledgment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "message_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "communication_messages.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "read_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "message_id",
+          "person_id"
+        ]
+      ],
+      "constraints": [
+        "Acknowledge a visible message as the authenticated person; notification state never implies message read."
+      ],
+      "index_candidates": [
+        "person_id"
+      ],
+      "verbs": "Restricted acknowledgment through the owning context command.",
+      "history": "First acknowledged time retained; repeated reads are idempotent.",
+      "security": "Deny direct application table access; owner and resource scope enforced in restricted commands."
+    },
+    "credential_version_class_requirements": {
+      "domain": "04 Learning and credentials",
+      "meaning": "Native Class completion required by an immutable deployment credential version",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "credential_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "credential_versions.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        }
+      ],
+      "unique": [
+        [
+          "credential_version_id",
+          "class_id"
+        ]
+      ],
+      "index_candidates": [],
+      "security": "Deny direct app table access; read and written only through award lifecycle commands."
+    },
+    "credential_artifact_uploads": {
+      "domain": "04 Learning and credentials",
+      "meaning": "Pending private credential artifact upload bound to one issuance and immutable document version",
+      "columns": [
+        {
+          "name": "upload_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "file_upload_intents.id"
+        },
+        {
+          "name": "issuance_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "credential_issuances.id"
+        },
+        {
+          "name": "document_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "document_id"
+        ],
+        [
+          "document_version_id"
+        ]
+      ],
+      "index_candidates": [],
+      "security": "Deny direct app table access; reserved and finished only through credential artifact commands."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

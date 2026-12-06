@@ -1,10 +1,11 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   DirectoryTable,
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
   StatusBadge,
 } from '@becomuna/brentwood';
@@ -36,10 +37,8 @@ type ConferenceBooking = {
 
 function formatWindow(item: ConferenceBooking): string {
   if (!item.startsAt) return 'Not scheduled';
-  const start = new Date(item.startsAt).toLocaleString();
-  return item.endsAt
-    ? `${start} - ${new Date(item.endsAt).toLocaleString()}`
-    : start;
+  const start = formatDateTime(item.startsAt);
+  return item.endsAt ? `${start} - ${formatDateTime(item.endsAt)}` : start;
 }
 
 function ConferenceSlotsResult({ result }: { result: unknown }) {
@@ -66,14 +65,10 @@ function ConferenceSlotsResult({ result }: { result: unknown }) {
         <li key={slot.id}>
           <strong>{slot.title}</strong>
           <span>
-            {slot.startsAt
-              ? new Date(slot.startsAt).toLocaleString()
-              : 'Unscheduled'}
+            {slot.startsAt ? formatDateTime(slot.startsAt) : 'Unscheduled'}
           </span>
           <span>
-            {slot.endsAt
-              ? new Date(slot.endsAt).toLocaleString()
-              : 'No end time'}
+            {slot.endsAt ? formatDateTime(slot.endsAt) : 'No end time'}
           </span>
           <StatusBadge>
             {slot.remaining} of {slot.capacity} remaining
@@ -108,7 +103,7 @@ function ConferenceNotesResult({ result }: { result: unknown }) {
           <StatusBadge>{note.visibility}</StatusBadge>
           <strong>{note.authorId}</strong>
           {note.createdAt ? (
-            <small>{new Date(note.createdAt).toLocaleString()}</small>
+            <small>{formatDateTime(note.createdAt)}</small>
           ) : null}
           <p>{note.body}</p>
         </li>
@@ -129,7 +124,7 @@ export function ConferencesPage() {
       const response = await client.GET('/api/v1/conference-series', {
         headers,
         signal,
-        params: { query: { operationId, limit: 100 } },
+        params: { query: { operationId, limit: 99 } },
       });
       return unwrap(response);
     },
@@ -140,7 +135,7 @@ export function ConferencesPage() {
       const response = await client.GET('/api/v1/conference-bookings', {
         headers,
         signal,
-        params: { query: { limit: 100 } },
+        params: { query: { limit: 99 } },
       });
       return unwrap(response);
     },
@@ -174,14 +169,14 @@ export function ConferencesPage() {
         title="Parent-teacher conferences"
         subtitle="Authorized dependent availability, booking, rescheduling, preparation, and actual conference outcome."
       />
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         A booking reserves a slot. It is not proof that a conference was held.
         Times are rendered from server-provided timestamps in the browser's
         locale; the booking request still uses the canonical learner and slot
         identifiers.
-      </WorkspaceNotice>
+      </Notice>
       <div className="operations-grid">
-        <WorkspacePanel title="Conference series">
+        <Panel title="Conference series">
           <DirectoryTable
             label="Conference series"
             caption="Authorized conference series for the current operation."
@@ -195,8 +190,8 @@ export function ConferencesPage() {
             onRetry={() => void series.refetch()}
             empty={<EmptyState title="No conference series" kind="records" />}
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Conference bookings">
+        </Panel>
+        <Panel title="Conference bookings">
           <DirectoryTable
             label="Conference bookings"
             caption="Authorized bookings and conference states for this context."
@@ -210,9 +205,9 @@ export function ConferencesPage() {
             onRetry={() => void bookings.refetch()}
             empty={<EmptyState title="No conference bookings" kind="records" />}
           />
-        </WorkspacePanel>
+        </Panel>
       </div>
-      <WorkspacePanel title="Available slots for a learner">
+      <Panel title="Available slots for a learner">
         <OperationForm
           fields={[
             {
@@ -231,16 +226,16 @@ export function ConferencesPage() {
                 params: {
                   query: {
                     learnerId: formText(values['learnerId']).trim(),
-                    limit: 100,
+                    limit: 99,
                   },
                 },
               }),
             )
           }
         />
-      </WorkspacePanel>
+      </Panel>
       <div className="operations-grid">
-        <WorkspacePanel title="Book conference">
+        <Panel title="Book conference">
           <OperationForm
             compact
             fields={[
@@ -264,10 +259,10 @@ export function ConferencesPage() {
                 }),
               )
             }
-            onSuccess={() => void bookings.refetch()}
+            onSuccess={bookings.refetch}
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Reschedule booking">
+        </Panel>
+        <Panel title="Reschedule booking">
           <OperationForm
             compact
             fields={[
@@ -298,10 +293,10 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void bookings.refetch()}
+            onSuccess={bookings.refetch}
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Cancel booking">
+        </Panel>
+        <Panel title="Cancel booking">
           <OperationForm
             compact
             fields={[
@@ -322,10 +317,10 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void bookings.refetch()}
+            onSuccess={bookings.refetch}
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Create conference series">
+        </Panel>
+        <Panel title="Create conference series">
           <OperationForm
             compact
             fields={[{ name: 'title', label: 'Series title', required: true }]}
@@ -342,10 +337,10 @@ export function ConferencesPage() {
                 }),
               )
             }
-            onSuccess={() => void series.refetch()}
+            onSuccess={series.refetch}
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Publish conference series">
+        </Panel>
+        <Panel title="Publish conference series">
           <OperationForm
             compact
             fields={[{ name: 'seriesId', label: 'Series ID', required: true }]}
@@ -363,10 +358,10 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void series.refetch()}
+            onSuccess={series.refetch}
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Create conference slot">
+        </Panel>
+        <Panel title="Create conference slot">
           <OperationForm
             compact
             fields={[
@@ -408,10 +403,10 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void series.refetch()}
+            onSuccess={series.refetch}
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Prepare conference">
+        </Panel>
+        <Panel title="Prepare conference">
           <OperationForm
             compact
             fields={[
@@ -457,8 +452,8 @@ export function ConferencesPage() {
               )
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Complete conference">
+        </Panel>
+        <Panel title="Complete conference">
           <OperationForm
             compact
             fields={[
@@ -523,10 +518,10 @@ export function ConferencesPage() {
                 ),
               )
             }
-            onSuccess={() => void bookings.refetch()}
+            onSuccess={bookings.refetch}
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Read permitted conference notes">
+        </Panel>
+        <Panel title="Read permitted conference notes">
           <OperationForm
             compact
             fields={[
@@ -549,7 +544,7 @@ export function ConferencesPage() {
               )
             }
           />
-        </WorkspacePanel>
+        </Panel>
       </div>
     </PageFrame>
   );

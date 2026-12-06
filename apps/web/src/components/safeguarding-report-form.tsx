@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -6,8 +7,10 @@ import {
   QueryState,
   Select,
   Textarea,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
+  RecordFacts,
+  Stack,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
@@ -136,132 +139,131 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
 
   if (!isSelf(session)) {
     return (
-      <WorkspacePanel title="Report a safety concern">
-        <WorkspaceNotice tone="info">
+      <Panel title="Report a safety concern">
+        <Notice tone="info">
           Switch to your own account context to submit an identified report.
-        </WorkspaceNotice>
-      </WorkspacePanel>
+        </Notice>
+      </Panel>
     );
   }
 
   if (receipt) {
     return (
-      <WorkspacePanel title="Report receipt">
-        <WorkspaceNotice tone="success">
+      <Panel title="Report receipt">
+        <Notice tone="success">
           Your report was stored. This is not confirmation of staff
           acknowledgment, emergency dispatch or external reporting.
-        </WorkspaceNotice>
-        <dl className="meta-list">
-          <div>
-            <dt>Receipt</dt>
-            <dd>{receipt.reportId}</dd>
-          </div>
-          <div>
-            <dt>Received</dt>
-            <dd>{new Date(receipt.receivedAt).toLocaleString()}</dd>
-          </div>
-        </dl>
+        </Notice>
+        <RecordFacts
+          columns={1}
+          items={[
+            { label: 'Receipt', value: receipt.reportId },
+            { label: 'Received', value: formatDateTime(receipt.receivedAt) },
+          ]}
+        />
         <p>
           Keep the receipt for your own records. Continue to follow the
           designated reporting process.
         </p>
-      </WorkspacePanel>
+      </Panel>
     );
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Report a safety concern"
       description={'Identified report for ' + target.label}
     >
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         This is not an emergency service. Get immediate real-world help when
         needed. Use the institution's designated reporting process if the
         application is unavailable. An allegation is not an established finding.
-      </WorkspaceNotice>
-      <form className="operation-form" onSubmit={(event) => void submit(event)}>
-        <Field label="Reported concern" required>
-          <Select
-            value={category}
-            disabled={Boolean(attempt)}
-            required
-            onChange={(event) => {
-              const next = categories.find(
-                (item) => item.value === event.target.value,
-              );
-              setCategory(next?.value ?? '');
-            }}
-          >
-            <option value="">Select concern</option>
-            {categories.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Source of concern" required>
-          <Select
-            value={source}
-            disabled={Boolean(attempt)}
-            required
-            onChange={(event) => {
-              const next = sources.find(
-                (item) => item.value === event.target.value,
-              );
-              setSource(next?.value ?? '');
-            }}
-          >
-            <option value="">Select source</option>
-            {sources.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Observed or reported date and time" required>
-          <Input
-            type="datetime-local"
-            required
-            value={observedAt}
-            disabled={Boolean(attempt)}
-            onChange={(event) => setObservedAt(event.target.value)}
-          />
-        </Field>
-        <Field label="Factual observations" required>
-          <Textarea
-            required
-            maxLength={12000}
-            value={observation}
-            disabled={Boolean(attempt)}
-            onChange={(event) => setObservation(event.target.value)}
-          />
-        </Field>
-        <Field label="Safety steps already taken" required>
-          <Textarea
-            required
-            maxLength={4000}
-            value={actionTaken}
-            disabled={Boolean(attempt)}
-            onChange={(event) => setActionTaken(event.target.value)}
-            placeholder="State what actually happened, or indicate that no action has been taken."
-          />
-        </Field>
-        {error ? (
-          <WorkspaceNotice tone="danger" announcement="assertive">
-            {error}
-          </WorkspaceNotice>
-        ) : null}
-        <Button type="submit" disabled={pending} loading={pending}>
-          {pending
-            ? 'Submitting...'
-            : attempt
-              ? 'Retry exact report'
-              : 'Submit identified report'}
-        </Button>
+      </Notice>
+      <form onSubmit={(event) => void submit(event)}>
+        <Stack>
+          <Field label="Reported concern" required>
+            <Select
+              value={category}
+              disabled={Boolean(attempt)}
+              required
+              onChange={(event) => {
+                const next = categories.find(
+                  (item) => item.value === event.target.value,
+                );
+                setCategory(next?.value ?? '');
+              }}
+            >
+              <option value="">Select concern</option>
+              {categories.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Source of concern" required>
+            <Select
+              value={source}
+              disabled={Boolean(attempt)}
+              required
+              onChange={(event) => {
+                const next = sources.find(
+                  (item) => item.value === event.target.value,
+                );
+                setSource(next?.value ?? '');
+              }}
+            >
+              <option value="">Select source</option>
+              {sources.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Observed or reported date and time" required>
+            <Input
+              type="datetime-local"
+              required
+              value={observedAt}
+              disabled={Boolean(attempt)}
+              onChange={(event) => setObservedAt(event.target.value)}
+            />
+          </Field>
+          <Field label="Factual observations" required>
+            <Textarea
+              required
+              maxLength={12000}
+              value={observation}
+              disabled={Boolean(attempt)}
+              onChange={(event) => setObservation(event.target.value)}
+            />
+          </Field>
+          <Field label="Safety steps already taken" required>
+            <Textarea
+              required
+              maxLength={4000}
+              value={actionTaken}
+              disabled={Boolean(attempt)}
+              onChange={(event) => setActionTaken(event.target.value)}
+              placeholder="State what actually happened, or indicate that no action has been taken."
+            />
+          </Field>
+          {error ? (
+            <Notice tone="danger" announcement="assertive">
+              {error}
+            </Notice>
+          ) : null}
+          <Button type="submit" disabled={pending} loading={pending}>
+            {pending
+              ? 'Submitting...'
+              : attempt
+                ? 'Retry exact report'
+                : 'Submit identified report'}
+          </Button>
+        </Stack>
       </form>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -290,7 +292,7 @@ function LearnerReports() {
   );
   const selected = active.find((item) => item.id === placementId);
   return (
-    <WorkspacePanel title="Choose the learning program">
+    <Panel title="Choose the learning program">
       <QueryState
         loading={
           choices.loading ? 'Loading your authorized placements.' : undefined
@@ -333,13 +335,13 @@ function LearnerReports() {
           />
         ) : null}
         {choices.data && !choices.data.complete ? (
-          <WorkspaceNotice tone="info">
+          <Notice tone="info">
             This is a bounded placement list. Use the designated reporting
             channel if your Class is not shown.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -373,13 +375,13 @@ function GuardianReports() {
   );
   const selected = active.find((item) => item.personId === dependentId);
   return (
-    <WorkspacePanel title="Report for a dependent">
-      {!operationId || context.siteId ? (
-        <WorkspaceNotice tone="info">
+    <Panel title="Report for a dependent">
+      {!operationId || session?.workspace.siteScoped ? (
+        <Notice tone="info">
           Select an authorized operation workspace (not a single site) before
           submitting a concern for a dependent. Use the designated reporting
           channel when an operation is unavailable.
-        </WorkspaceNotice>
+        </Notice>
       ) : (
         <QueryState
           loading={
@@ -423,7 +425,7 @@ function GuardianReports() {
           ) : null}
         </QueryState>
       )}
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -436,7 +438,7 @@ export function PersonalSafeguardingReports({ family }: { family: boolean }) {
         item.grantKind === 'self' && item.personId === session?.actor.personId,
     );
     return (
-      <WorkspacePanel title="Report a safety concern">
+      <Panel title="Report a safety concern">
         <p>
           Reports must be attributed to the person submitting them, not the
           represented learner.
@@ -450,7 +452,7 @@ export function PersonalSafeguardingReports({ family }: { family: boolean }) {
             Switch to my own context
           </Button>
         ) : null}
-      </WorkspacePanel>
+      </Panel>
     );
   }
   return family ? (

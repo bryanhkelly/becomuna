@@ -2,21 +2,20 @@ import {
   Button,
   DirectoryTable,
   EmptyState,
-  WorkspacePanel,
+  Panel,
   WorkspaceShell,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
 export function CatalogPage() {
-  const { context, configured } = useApiContext();
-  const api = createApi(context);
+  const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
   const [programCursor, setProgramCursor] = useState<string>();
   const [offeringCursor, setOfferingCursor] = useState<string>();
@@ -76,7 +75,7 @@ export function CatalogPage() {
         />
       ) : (
         <div className="catalog-stack">
-          <WorkspacePanel
+          <Panel
             title="Published programs"
             description={`${programs.data?.items.length ?? 0} authorized records`}
           >
@@ -134,9 +133,9 @@ export function CatalogPage() {
                 Next page
               </Button>
             </div>
-          </WorkspacePanel>
+          </Panel>
 
-          <WorkspacePanel
+          <Panel
             title="Offering versions"
             description="The catalog does not imply local operating authority."
           >
@@ -216,9 +215,9 @@ export function CatalogPage() {
                 Next page
               </Button>
             </div>
-          </WorkspacePanel>
+          </Panel>
 
-          <WorkspacePanel
+          <Panel
             title="Publish offering"
             description="Creates the authoritative program and offering version. Existing Classes keep their prior pins."
           >
@@ -282,7 +281,7 @@ export function CatalogPage() {
                 refresh();
               }}
             />
-          </WorkspacePanel>
+          </Panel>
         </div>
       )}
     </WorkspaceShell>

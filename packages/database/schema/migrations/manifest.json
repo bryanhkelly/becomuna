@@ -538,6 +538,106 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0054-native-access and recorded its artifact checksum",
       "skippedMessage": "skipped 0054-native-access; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0055-attendance-operations",
+      "sql": "0055-attendance-operations.sql",
+      "modelSha256": "0a763e2cb2ebaa394775e3762b33e5564911e19eb53e088b6d8f5509e7a4f452",
+      "schemaSha256": "dd577eaaf3a3f376f495bbe56d9f4999082a67e9ce86b58301f13964f8715611",
+      "artifact": "../forward/0055-attendance-operations.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0055-attendance-operations and recorded its artifact checksum",
+      "skippedMessage": "skipped 0055-attendance-operations; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0056-internal-communications",
+      "sql": "0056-internal-communications.sql",
+      "modelSha256": "95faf771c7fa5d5a0e7bfaff2dc3088c773c3244e6a263d31ebe190d9d3a29a3",
+      "schemaSha256": "40179a2d9e3a0dd256a9f136cd5f07d3969c62e9a56dc7190f64ad1255652593",
+      "artifact": "../forward/0056-internal-communications.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0056-internal-communications and recorded its artifact checksum",
+      "skippedMessage": "skipped 0056-internal-communications; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0057-report-cards-credentials",
+      "sql": "0057-report-cards-credentials.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "5904a8ceee5ee6cf264a8ddb94b8ca1d7a11311c31ab492e49feff7332ad62f8",
+      "artifact": "../forward/0057-report-cards-credentials.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0057-report-cards-credentials and recorded its artifact checksum",
+      "skippedMessage": "skipped 0057-report-cards-credentials; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0058-enrollment-classroom-readback",
+      "sql": "0058-enrollment-classroom-readback.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "4b1a13d5034a71019e2116a46b5b7f93f340d2525fa717e36c7abd1f8f1dafcd",
+      "artifact": "../forward/0058-enrollment-classroom-readback.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0058-enrollment-classroom-readback and recorded its artifact checksum",
+      "skippedMessage": "skipped 0058-enrollment-classroom-readback; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0059-academic-transcript-snapshot",
+      "sql": "0059-academic-transcript-snapshot.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "d5af22df944d9c6eda4a408b09a51e386b1ade07d64360f1fa0f43c9d0f9dd35",
+      "artifact": "../forward/0059-academic-transcript-snapshot.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0059-academic-transcript-snapshot and recorded its artifact checksum",
+      "skippedMessage": "skipped 0059-academic-transcript-snapshot; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0060-workspace-site-scope",
+      "sql": "0060-workspace-site-scope.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "26d9dced0b963623dc8408d8460895ac98cce14b0d309454a3dd764bf3bbfee2",
+      "artifact": "../forward/0060-workspace-site-scope.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0060-workspace-site-scope and recorded its artifact checksum",
+      "skippedMessage": "skipped 0060-workspace-site-scope; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0061-registration-readback",
+      "sql": "0061-registration-readback.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "f05cc5a7e0bcccb04ebe86b2b02c956092ca0bab9223d246c98a0786b08f226a",
+      "artifact": "../forward/0061-registration-readback.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0061-registration-readback and recorded its artifact checksum",
+      "skippedMessage": "skipped 0061-registration-readback; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0062-friendly-site-identity",
+      "sql": "0062-friendly-site-identity.sql",
+      "modelSha256": "8ee99d35ed3101055536d78e45ed9d5d8d82dc8cb3cf1c3b390c0aee9dd3ca9b",
+      "schemaSha256": "e5da71efe37d2a862d3239a04fba4052927037d62656c100a6ad3320a12ba849",
+      "artifact": "../forward/0062-friendly-site-identity.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0062-friendly-site-identity and recorded its artifact checksum",
+      "skippedMessage": "skipped 0062-friendly-site-identity; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0063-managed-go-links",
+      "sql": "0063-managed-go-links.sql",
+      "modelSha256": "8ee99d35ed3101055536d78e45ed9d5d8d82dc8cb3cf1c3b390c0aee9dd3ca9b",
+      "schemaSha256": "c447ca54ce2f069d4c19f82e5c8d278458108a3592aa9a63aaa263f5605caf1c",
+      "artifact": "../forward/0063-managed-go-links.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0063-managed-go-links and recorded its artifact checksum",
+      "skippedMessage": "skipped 0063-managed-go-links; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0064-instruction-participant-scope",
+      "sql": "0064-instruction-participant-scope.sql",
+      "modelSha256": "8ee99d35ed3101055536d78e45ed9d5d8d82dc8cb3cf1c3b390c0aee9dd3ca9b",
+      "schemaSha256": "9ca9448b07cd1ec8e5f41f726d45543b77a8b4a62815ccc2fce723546d7ab0c3",
+      "artifact": "../forward/0064-instruction-participant-scope.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0064-instruction-participant-scope and recorded its artifact checksum",
+      "skippedMessage": "skipped 0064-instruction-participant-scope; recorded checksum matches the forward artifact"
     }
   ]
 }

@@ -1,23 +1,26 @@
+import { SessionConversation } from '../components/internal-messages-panel.js';
+import { ClassroomActivityRelease } from '../components/classroom-activity-release.js';
+import { ClassroomParticipantsPanel } from '../components/classroom-participants-panel.js';
+import { ClassroomRunControls } from '../components/classroom-run-controls.js';
+import { formatDateTime as dateTime } from '../lib/format.js';
 import { iterateCollection } from '@becomuna/sdk';
 import {
   ActionDialog,
   Button,
   EmptyState,
-  Field,
-  Input,
   PageFrame,
   PageHeader,
   QueryState,
   RecordFacts,
-  Select,
-  Textarea,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
+import { MutationNotice } from '../components/mutation-notice.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -25,24 +28,27 @@ import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 import {
   classroomJoinPathForRun,
   classroomJoinUrl,
+  classroomDisplayPath,
   createClassroomPairingToken,
 } from '../lib/classroom-code.js';
 import { useClassroomState } from '../lib/classroom-state.js';
 import { ClassroomAssistedResponse } from '../components/classroom-assisted-response.js';
 import { ClassroomMediaControls } from '../components/classroom-media-controls.js';
 import { ClassroomJoinQr } from '../components/classroom-join-qr.js';
+import { ClassroomPresentationContent } from '../components/classroom-presentation-content.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-function dateTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
+const attendanceStates = [
+  'present',
+  'absent',
+  'late',
+  'excused',
+  'partial',
+] as const;
 
 export function FacilitatorSessionPage() {
   const { occurrenceId = '' } = useParams();
@@ -56,7 +62,6 @@ export function FacilitatorSessionPage() {
 }
 
 function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
-  const formId = useId();
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -65,6 +70,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
   const [runId, setRunId] = useState<string>();
+  const [openAttempt, setOpenAttempt] = useState<string>();
+  const [finishAttempt, setFinishAttempt] = useState<{
+    runId: string;
+    eventId: string;
+    requestId: string;
+  }>();
   const [promptTitle, setPromptTitle] = useState('');
   const [promptBody, setPromptBody] = useState('');
   const [promptKind, setPromptKind] = useState<'reflection' | 'poll'>(
@@ -104,6 +115,59 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }>();
   const displayRef = useRef<HTMLElement>(null);
   const [attendance, setAttendance] = useState<Record<string, string>>({});
+  const [explanations, setExplanations] = useState<Record<string, string>>({});
+  const [attendanceTarget, setAttendanceTarget] = useState<string>();
+  const attendanceMutation = useSdkMutation<{
+    revisionId: string;
+    state: string;
+  }>();
+  // Corrections name the current revision as their expected head; the
+  // server rejects a stale head instead of silently overwriting history.
+  const attendanceHistory = useSdkQuery(
+    `${scopeKey}:session-attendance-history:${occurrenceId}`,
+    async (signal) =>
+      iterateCollection(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/class-sessions/{occurrenceId}/attendance',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { occurrenceId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
+              },
+            ),
+          ),
+        { signal, maxPages: 50 },
+      ),
+  );
+  const currentAttendance = useMemo(
+    () =>
+      new Map(
+        (attendanceHistory.data?.items ?? [])
+          .filter((item) => item.isCurrent)
+          .map((item) => [
+            item.participantId,
+            { revisionId: item.revisionId, state: item.state },
+          ]),
+      ),
+    [attendanceHistory.data],
+  );
+  // Facilitated sessions need the exact run and an independent explanation;
+  // the server decides whether verification applies and when it closes.
+  const verification = useSdkQuery(
+    `${scopeKey}:attendance-verification:${occurrenceId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/class-sessions/{occurrenceId}/attendance-verification',
+          { headers, signal, params: { path: { occurrenceId } } },
+        ),
+      ),
+  );
   const sessions = useSdkQuery(
     `${scopeKey}:facilitated-session:${occurrenceId}`,
     async (signal) =>
@@ -236,12 +300,15 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }
 
   async function openSession() {
+    if (pending || activeRunId) return;
     if (!(await confirmation.ask('Open this scheduled instructional run?')))
       return;
+    const nextRunId = openAttempt ?? requestId();
+    setOpenAttempt(nextRunId);
     setPending('open');
     setError(undefined);
+    setNotice(undefined);
     try {
-      const nextRunId = activeRunId || requestId();
       const result = unwrap(
         await client.POST('/api/v1/class-sessions/{occurrenceId}/open', {
           headers,
@@ -250,17 +317,21 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
         }),
       );
       setRunId(result.runId);
+      setOpenAttempt(undefined);
       setNotice(`Instructional run ${result.runId} was opened by the server.`);
       await sessions.refetch();
-    } catch (cause) {
-      setError(messageOf(cause, 'The instructional run could not be opened.'));
+    } catch {
+      setError(
+        'Run opening was not confirmed. Check the refreshed session or retry the same request.',
+      );
+      await sessions.refetch();
     } finally {
       setPending(undefined);
     }
   }
 
   async function finishSession() {
-    if (!activeRunId) return;
+    if (!activeRunId || !running || pending) return;
     if (
       !(await confirmation.ask(
         'Finish this instructional run? This does not mark attendance or grades.',
@@ -268,21 +339,24 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
     ) {
       return;
     }
+    const attempt =
+      finishAttempt?.runId === activeRunId
+        ? finishAttempt
+        : { runId: activeRunId, eventId: requestId(), requestId: requestId() };
+    setFinishAttempt(attempt);
     setPending('finish');
     setError(undefined);
+    setNotice(undefined);
     try {
       const result = unwrap(
         await client.POST('/api/v1/class-sessions/{occurrenceId}/finish', {
           headers,
           params: { path: { occurrenceId } },
-          body: {
-            runId: activeRunId,
-            eventId: requestId(),
-            requestId: requestId(),
-          },
+          body: attempt,
         }),
       );
       setFinished(true);
+      setFinishAttempt(undefined);
       setPairingToken(undefined);
       setPairingRunId(undefined);
       setPairingExpiry(undefined);
@@ -291,10 +365,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
         `Instructional run ${result.runId} was finished by the server.`,
       );
       await sessions.refetch();
-    } catch (cause) {
+    } catch {
       setError(
-        messageOf(cause, 'The instructional run could not be finished.'),
+        'Run closure was not confirmed. Check the refreshed session or retry the same request.',
       );
+      await sessions.refetch();
+      await classroom.refetch();
     } finally {
       setPending(undefined);
     }
@@ -456,33 +532,60 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }
 
   async function recordAttendance(participantId: string) {
-    const state = attendance[participantId] || 'present';
-    setPending(`attendance:${participantId}`);
+    const state = attendanceStates.find(
+      (item) => item === attendance[participantId],
+    );
+    if (!state || !attendanceHistory.data) return;
+    const explanation = explanations[participantId]?.trim() ?? '';
+    const required = verification.data?.requiresVerification === true;
+    const verifiedRunId = verification.data?.runId ?? null;
+    if (required && (!verifiedRunId || !explanation)) return;
+    const expectedHead =
+      currentAttendance.get(participantId)?.revisionId ?? null;
+    setAttendanceTarget(participantId);
     setError(undefined);
-    try {
-      const result = unwrap(
-        await client.POST(
-          '/api/v1/session-participants/{participantId}/attendance',
-          {
-            headers,
-            params: { path: { participantId } },
-            body: { revisionId: requestId(), state },
-          },
+    // An unchanged decision retries with the same revision ID; any edit,
+    // or a new current head, is a new command.
+    await attendanceMutation.execute(
+      async (revisionId) =>
+        unwrap(
+          await client.POST(
+            '/api/v1/session-participants/{participantId}/attendance',
+            {
+              headers,
+              params: { path: { participantId } },
+              body: {
+                revisionId,
+                expectedHead,
+                state,
+                ...(required ? { runId: verifiedRunId, explanation } : {}),
+              },
+            },
+          ),
         ),
-      );
-      setNotice(
-        `Attendance revision ${result.revisionId} recorded as ${result.state}.`,
-      );
-    } catch (cause) {
-      setError(
-        messageOf(
-          cause,
-          'Attendance was not recorded. A current revision readback may be required before correction.',
-        ),
-      );
-    } finally {
-      setPending(undefined);
-    }
+      {
+        intent: JSON.stringify([
+          participantId,
+          state,
+          expectedHead,
+          required ? verifiedRunId : null,
+          required ? explanation : null,
+        ]),
+        onAccepted: () => {
+          setAttendance((current) => {
+            const next = { ...current };
+            delete next[participantId];
+            return next;
+          });
+          setExplanations((current) => {
+            const next = { ...current };
+            delete next[participantId];
+            return next;
+          });
+        },
+        refresh: [attendanceHistory.refetch, verification.refetch],
+      },
+    );
   }
 
   async function recordParticipation(participantId: string) {
@@ -538,11 +641,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       >
         {session ? (
           <div className="page-stack">
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               Opening or finishing a run does not mark attendance,
               participation, completion, or a grade. The presentation panel is a
               read-only view of the current server-recorded prompt.
-            </WorkspaceNotice>
+            </Notice>
             <MeetingLaunchButton
               occurrenceId={occurrenceId}
               schedule={session}
@@ -558,36 +661,15 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 { label: 'Run', value: activeRunId || 'Not open' },
               ]}
             />
-            <WorkspacePanel
-              title="Run control"
-              description="Every action requires an API receipt and can be safely refreshed."
-              actions={
-                <div className="action-row">
-                  <Button
-                    type="button"
-                    onClick={() => void openSession()}
-                    loading={pending === 'open'}
-                    disabled={Boolean(activeRunId)}
-                  >
-                    Open run
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => void finishSession()}
-                    loading={pending === 'finish'}
-                    disabled={!running || Boolean(pending)}
-                  >
-                    Finish run
-                  </Button>
-                </div>
-              }
-            >
-              <p>
-                Actual room or device placement is not inferred from a
-                reservation.
-              </p>
-            </WorkspacePanel>
+            <ClassroomRunControls
+              hasRun={Boolean(activeRunId)}
+              running={running}
+              pending={pending}
+              retryOpen={Boolean(openAttempt)}
+              retryFinish={Boolean(finishAttempt)}
+              onOpen={() => void openSession()}
+              onFinish={() => void finishSession()}
+            />
             {state && running && (
               <ClassroomMediaControls
                 key={state.runId}
@@ -595,84 +677,29 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 onAccepted={() => void classroom.refetch()}
               />
             )}
-            <WorkspacePanel
-              title="Release instructional activity"
-              description="The prompt is submitted as an explicit, accepted release. Learner responses remain a separate record type."
-            >
-              <div className="form-stack">
-                <Field label="Activity type" required>
-                  <Select
-                    id={formId + '-kind'}
-                    disabled={Boolean(pending) || Boolean(releaseAttempt)}
-                    value={promptKind}
-                    onChange={(event) =>
-                      setPromptKind(
-                        event.target.value === 'poll' ? 'poll' : 'reflection',
-                      )
-                    }
-                  >
-                    <option value="reflection">Written response</option>
-                    <option value="poll">Single-choice poll</option>
-                  </Select>
-                </Field>
-                <Field label="Prompt title" required>
-                  <Input
-                    id={formId + '-title'}
-                    disabled={Boolean(pending) || Boolean(releaseAttempt)}
-                    value={promptTitle}
-                    onChange={(event) => setPromptTitle(event.target.value)}
-                  />
-                </Field>
-                <Field label="Prompt" required>
-                  <Textarea
-                    id={formId + '-body'}
-                    disabled={Boolean(pending) || Boolean(releaseAttempt)}
-                    value={promptBody}
-                    onChange={(event) => setPromptBody(event.target.value)}
-                  />
-                </Field>
-                {promptKind === 'poll' && (
-                  <Field
-                    label="Options (2–8 unique choices, one per line)"
-                    required
-                  >
-                    <Textarea
-                      id={formId + '-options'}
-                      disabled={Boolean(pending) || Boolean(releaseAttempt)}
-                      value={pollOptions}
-                      onChange={(event) => setPollOptions(event.target.value)}
-                      rows={5}
-                    />
-                  </Field>
-                )}
-                <div>
-                  <Button
-                    type="button"
-                    onClick={() => void releaseActivity()}
-                    loading={pending === 'release'}
-                    disabled={
-                      !running ||
-                      Boolean(pending) ||
-                      !promptTitle.trim() ||
-                      !promptBody.trim() ||
-                      (promptKind === 'poll' && !pollValid)
-                    }
-                  >
-                    {releaseAttempt
-                      ? 'Retry activity release'
-                      : 'Release activity'}
-                  </Button>
-                </div>
-              </div>
-            </WorkspacePanel>
-            <WorkspacePanel
+            <ClassroomActivityRelease
+              running={running}
+              pending={pending}
+              retryRelease={Boolean(releaseAttempt)}
+              promptKind={promptKind}
+              promptTitle={promptTitle}
+              promptBody={promptBody}
+              pollOptions={pollOptions}
+              pollValid={pollValid}
+              setPromptKind={setPromptKind}
+              setPromptTitle={setPromptTitle}
+              setPromptBody={setPromptBody}
+              setPollOptions={setPollOptions}
+              onRelease={() => void releaseActivity()}
+            />
+            <Panel
               title="Live classroom"
               description="Server-recorded connections and responses, not inferred presence or attendance."
             >
               {classroom.error ? (
-                <WorkspaceNotice tone="attention">
+                <Notice tone="attention">
                   Classroom state unavailable. Retrying.
-                </WorkspaceNotice>
+                </Notice>
               ) : state ? (
                 <>
                   <p>
@@ -728,7 +755,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               ) : (
                 <p>Open the instructional run to monitor classroom activity.</p>
               )}
-            </WorkspacePanel>
+            </Panel>
             {releasedPrompt && participants.data && (
               <ClassroomAssistedResponse
                 key={releasedPrompt.id}
@@ -738,120 +765,47 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 onAccepted={() => void classroom.refetch()}
               />
             )}
-            <WorkspacePanel
-              title="Participants"
-              description="Physical presence, session participation, and official attendance are separate actions with separate receipts."
-            >
-              {participants.data && !participants.data.complete && (
-                <WorkspaceNotice tone="attention">
-                  The roster is incomplete. Do not use it to determine total
-                  attendance or participation.
-                </WorkspaceNotice>
-              )}
-              <QueryState
-                loading={
-                  participants.loading
-                    ? 'Loading session participants.'
-                    : undefined
-                }
-                error={messageOf(participants.error, '') || undefined}
-                onRetry={() => void participants.refetch()}
-                isEmpty={
-                  !participants.loading && !participants.data?.items.length
-                }
-                empty={<EmptyState title="No session participants" />}
-              >
-                <ul className="workspace-list">
-                  {participants.data?.items.map((participant) => (
-                    <li key={participant.id}>
-                      <strong>{`${participant.givenName} ${participant.familyName}`}</strong>
-                      <small>Participant {participant.id}</small>
-                      {state && (
-                        <small>
-                          {state.connections.some(
-                            (connection) =>
-                              connection.participantId === participant.id &&
-                              connection.recentlySeen,
-                          )
-                            ? 'Recent device contact'
-                            : state.connections.some(
-                                  (connection) =>
-                                    connection.participantId === participant.id,
-                                )
-                              ? 'Open connection; contact unconfirmed'
-                              : 'No open device connection recorded'}
-                        </small>
-                      )}
-                      {state?.connections
-                        .filter(
-                          (connection) =>
-                            connection.participantId === participant.id,
-                        )
-                        .map((connection) => (
-                          <Button
-                            key={connection.id}
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={!running || Boolean(pending)}
-                            loading={pending === 'disconnect:' + connection.id}
-                            onClick={() =>
-                              void disconnectParticipantDevice(connection.id)
-                            }
-                          >
-                            Disconnect {connection.deviceType} device
-                          </Button>
-                        ))}
-                      <Link
-                        to={`/sessions/${occurrenceId}/support/${participant.personId}`}
-                      >
-                        Support and safety
-                      </Link>
-                      <div className="action-row">
-                        <Select
-                          aria-label={`Attendance for ${participant.givenName} ${participant.familyName}`}
-                          value={attendance[participant.id] || 'present'}
-                          onChange={(event) =>
-                            setAttendance((current) => ({
-                              ...current,
-                              [participant.id]: event.target.value,
-                            }))
-                          }
-                        >
-                          <option value="present">Present</option>
-                          <option value="late">Late</option>
-                          <option value="absent">Absent</option>
-                          <option value="excused">Excused</option>
-                        </Select>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => void recordAttendance(participant.id)}
-                          loading={pending === `attendance:${participant.id}`}
-                        >
-                          Record attendance
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            void recordParticipation(participant.id)
-                          }
-                          loading={
-                            pending === `participation:${participant.id}`
-                          }
-                          disabled={!activeRunId}
-                        >
-                          Record observed participation
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </QueryState>
-            </WorkspacePanel>
-            <WorkspacePanel
+            <MutationNotice
+              error={attendanceMutation.error}
+              refreshError={attendanceMutation.refreshError}
+              accepted={
+                attendanceMutation.result
+                  ? `Attendance revision ${attendanceMutation.result.revisionId} recorded as ${attendanceMutation.result.state}.`
+                  : undefined
+              }
+            />
+            {attendanceHistory.error ? (
+              <Notice tone="attention">
+                Current attendance could not be loaded, so corrections are
+                unavailable until it is refreshed.
+              </Notice>
+            ) : null}
+            <ClassroomParticipantsPanel
+              participants={participants}
+              state={state}
+              running={running}
+              pending={pending}
+              hasRun={Boolean(activeRunId)}
+              occurrenceId={occurrenceId}
+              attendance={attendance}
+              currentAttendance={currentAttendance}
+              attendanceReady={Boolean(attendanceHistory.data)}
+              attendancePending={
+                attendanceMutation.pending ? attendanceTarget : undefined
+              }
+              onAttendanceChange={(id, value) =>
+                setAttendance((current) => ({ ...current, [id]: value }))
+              }
+              verification={verification.data}
+              explanations={explanations}
+              onExplanationChange={(id, value) =>
+                setExplanations((current) => ({ ...current, [id]: value }))
+              }
+              onDisconnect={(id) => void disconnectParticipantDevice(id)}
+              onRecordAttendance={(id) => void recordAttendance(id)}
+              onRecordParticipation={(id) => void recordParticipation(id)}
+            />
+            <Panel
               title="Classroom Connect"
               description="Open a short-lived pairing window for eligible personal or registered devices. The join code exists only in this page state."
               actions={
@@ -905,13 +859,19 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 also open the classroom entry page and enter the pairing code.
                 Sign-in and eligible device selection are still required.
               </p>
-              <WorkspaceNotice tone="attention">
+              <Notice tone="attention">
                 Device policies determine whether personal or registered devices
                 can join. An open connection is not attendance or a learning
                 outcome.
-              </WorkspaceNotice>
-            </WorkspacePanel>
-            <WorkspacePanel
+              </Notice>
+            </Panel>
+            {state && (state.state === 'running' || state.state === 'ended') ? (
+              <SessionConversation
+                runId={state.runId}
+                live={state.state === 'running'}
+              />
+            ) : null}
+            <Panel
               title="Classroom display"
               description="Project the accepted prompt and current join code without exposing the roster or staff controls."
               actions={
@@ -927,7 +887,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   {running && activeRunId && (
                     <Button asChild variant="secondary">
                       <Link
-                        to={`/classroom/display/${activeRunId}`}
+                        to={classroomDisplayPath(
+                          activeRunId,
+                          joinCode,
+                          pairingExpiry,
+                        )}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -949,23 +913,7 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 <h2>{session.title}</h2>
                 {running ? (
                   <>
-                    {releasedPrompt ? (
-                      <div>
-                        <h3>{releasedPrompt.title}</h3>
-                        <p
-                          style={{
-                            whiteSpace: 'pre-wrap',
-                            overflowWrap: 'anywhere',
-                          }}
-                        >
-                          {releasedPrompt.body}
-                        </p>
-                      </div>
-                    ) : (
-                      <p>
-                        Ready for instruction. No open activity is recorded.
-                      </p>
-                    )}
+                    {state && <ClassroomPresentationContent state={state} />}
                     {joinCode && (
                       <div>
                         <h3>Join Classroom Connect</h3>
@@ -989,14 +937,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                   <p>The session is not currently verified as running.</p>
                 )}
               </section>
-            </WorkspacePanel>
-            {notice ? (
-              <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
-            ) : null}
+            </Panel>
+            {notice ? <Notice tone="success">{notice}</Notice> : null}
             {error ? (
-              <WorkspaceNotice tone="danger" announcement="assertive">
+              <Notice tone="danger" announcement="assertive">
                 {error}
-              </WorkspaceNotice>
+              </Notice>
             ) : null}
           </div>
         ) : null}

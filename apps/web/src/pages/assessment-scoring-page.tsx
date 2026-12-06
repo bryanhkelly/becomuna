@@ -5,18 +5,19 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   Input,
   Field,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { requestId, unwrap } from '../lib/api.js';
+
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
+
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 
 function jsonOf(value: unknown): string {
@@ -44,9 +45,7 @@ function ScoringItem({
   response: unknown;
   scoringKey: unknown;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const [points, setPoints] = useState('');
   const [pending, setPending] = useState(false);
   const [receipt, setReceipt] = useState<string>();
@@ -94,12 +93,12 @@ function ScoringItem({
         <b>Learner response</b>
         <pre>{jsonOf(response)}</pre>
       </div>
-      <WorkspacePanel
+      <Panel
         title="Authorized scoring key"
         description="Visible only in this authenticated scorer assignment. Do not copy it into learner or shared views."
       >
         <pre className="prompt-block">{jsonOf(scoringKey)}</pre>
-      </WorkspacePanel>
+      </Panel>
       <Field label="Awarded points">
         <Input
           inputMode="decimal"
@@ -115,13 +114,11 @@ function ScoringItem({
       >
         Record score
       </Button>
-      {receipt ? (
-        <WorkspaceNotice tone="success">{receipt}</WorkspaceNotice>
-      ) : null}
+      {receipt ? <Notice tone="success">{receipt}</Notice> : null}
       {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
     </li>
   );
@@ -129,9 +126,7 @@ function ScoringItem({
 
 export function AssessmentScoringPage() {
   const { scoringAssignmentId = '' } = useParams();
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const confirmation = useBrentwoodConfirmation();
   const [pendingAttempt, setPendingAttempt] = useState<string>();
   const [result, setResult] = useState<string>();
@@ -147,7 +142,7 @@ export function AssessmentScoringPage() {
             signal,
             params: {
               path: { scoringAssignmentId },
-              query: { limit: 100 },
+              query: { limit: 99 },
             },
           },
         ),
@@ -200,12 +195,12 @@ export function AssessmentScoringPage() {
           </Button>
         }
       />
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Scoring-assignment discovery is not available in the accepted SDK. This
         route requires an exact authorized assignment deep link. Independent
         review and gradebook adoption require separately authorized role and
         result projections before those controls are activated.
-      </WorkspaceNotice>
+      </Notice>
       <QueryState
         loading={
           responses.loading ? 'Loading authorized responses.' : undefined
@@ -218,7 +213,7 @@ export function AssessmentScoringPage() {
         empty={<EmptyState title="No responses in this scoring assignment" />}
       >
         <div className="page-stack">
-          <WorkspacePanel
+          <Panel
             title="Score responses"
             description="The expected score revision starts at zero. Stale or duplicate corrections remain server decisions."
           >
@@ -236,8 +231,8 @@ export function AssessmentScoringPage() {
                 />
               ))}
             </ul>
-          </WorkspacePanel>
-          <WorkspacePanel
+          </Panel>
+          <Panel
             title="Finalize attempts"
             description="Finalization is explicit and does not independently review or adopt the result into the Class gradebook."
           >
@@ -253,16 +248,14 @@ export function AssessmentScoringPage() {
                 </Button>
               ))}
             </div>
-          </WorkspacePanel>
+          </Panel>
         </div>
       </QueryState>
-      {result ? (
-        <WorkspaceNotice tone="success">{result}</WorkspaceNotice>
-      ) : null}
+      {result ? <Notice tone="success">{result}</Notice> : null}
       {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <ActionDialog {...confirmation.dialog} />
     </PageFrame>

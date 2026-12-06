@@ -1,4 +1,4 @@
-import { WorkspaceNotice, WorkspacePanel } from '@becomuna/brentwood';
+import { Notice, Panel } from '@becomuna/brentwood';
 import qrcode from 'qrcode-generator';
 import { useMemo } from 'react';
 import { classroomJoinUrl } from '../lib/classroom-code.js';
@@ -45,7 +45,7 @@ export function ClassroomJoinQr({ code }: { code: string }) {
   }, [code]);
 
   return (
-    <WorkspacePanel title="Classroom join link">
+    <Panel title="Classroom join link">
       {state.kind === 'ready' ? (
         <img
           src={state.imageSrc}
@@ -55,8 +55,8 @@ export function ClassroomJoinQr({ code }: { code: string }) {
           style={{ maxWidth: '100%', height: 'auto' }}
         />
       ) : (
-        <WorkspaceNotice tone="attention">{state.detail}</WorkspaceNotice>
+        <Notice tone="attention">{state.detail}</Notice>
       )}
-    </WorkspacePanel>
+    </Panel>
   );
 }

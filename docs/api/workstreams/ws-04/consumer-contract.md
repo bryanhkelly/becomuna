@@ -91,3 +91,47 @@ Each fact has a database `created_at` record timestamp; use the explicit effecti
 - `class_completion_policies`: Applicable completion policy interval; preserve published version rather than recomputing history against current rules. Source fields: `id`, `class_id`, `policy_version_id`, `valid_from`, `valid_to`.
 
 Use class_enrollments to resolve learner/deployment/operation and pinned curriculum lineage. Private lesson notes, unreleased grades, scorer keys and raw assessment responses are not broad reporting inputs. Preserve decimal points/minutes, release state and current outcome revision.
+
+## Retained business scope and acceptance
+
+The following domain requirements, stable capability references and original scenario IDs are retained from the former parallel directive. They define business scope, not an active assignment or a claim that every scenario has passed. Current source, contracts and authorized integration state govern implementation. Review discrepancies rather than silently dropping a requirement. Original directive: [historical source](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/workstreams/ws-04/DIRECTIVE.md).
+
+| Coordination item                                       | Contract                                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capability/gap references                               | CAP-007; learning portion CAP-006, CAP-008, CAP-009; G01–05, G16                                                                                                                                                                                                                                                        |
+| Dependencies                                            | WS-02 curriculum/enrollment; WS-03 for facilitated evidence; self-paced slice independent once enrollment exists; WS-05 consumes released learning outcomes                                                                                                                                                             |
+| Single-writer module/component ownership                | extend existing learning module; assessment and completion components when required; common gradebook/evaluation for all delivery types.                                                                                                                                                                                |
+| Existing operations/DB contracts to preserve or inspect | listClassAssignments, createAssignmentSubmission, listClassSubmissions, recordSubmissionGrade, releaseGradeRevision, listClassGradebook; submit_assignment, grade_submission, release_grade, start_fixed_assessment, save_assessment_response, submit_fixed_assessment; my_assignments, my_gradebook, my_participation. |
+
+## Owned business requirements
+
+- Learner class/lesson/next action, pinned curriculum and assets, authenticated study sessions and activity events, progress/completion calculations, verified learning time, private notes, independent practice and attempts; do not infer time from playback or attendance. Preserve source clocks and validated curriculum membership.
+- Teacher assignment author/edit/publish, due dates, recipients, file refs, submissions/resubmissions, immutable evaluation revisions, rubrics/feedback/points, correction, release/excused/missing/final checkpoint under actual grading policy. Expose draft only to authorized instructor, released grades to learner/authorized guardian; all modalities share same gradebook and score semantics; separate LMS grade from academic credit and record issuance (WS-05).
+- Assessment items/forms/version/release, access grants, administrations, attempts/responses/submission, scorer appointment, scoring/review/adoption/correction, accommodations and practice under actual policy. Do not expose scoring key, unreleased grades or private notes. Completion/mastery/time eligibility, correction and ordinary noncredit recognition with durable evidence; WS-05 owns formal credentials/academic awards. File metadata/authorized access through shared service WS-00 coordinates with actual first consumer; no new storage provider.
+
+### Retained inventory from the prior complete API directive
+
+The following original requirements remain in scope subject to the ownership boundaries above; where they overlap another workstream, consume its public contract instead of rebuilding it. Treat actual retained legacy evidence and approved canonical model as the authority for specific policies.
+
+**Original phase D**
+
+- Learner dashboard/work queue, own Classes, course content and pinned curriculum, lesson/activity navigation, video/media resources, study session start/end, authenticated activity events, progress and verified learning time, private notes, independent practice, course attempts and permitted repeats. Distinguish playback from reading, activity, completion and verified contact time.
+- Teacher assignment create/edit/publish, due dates, recipients, instructions and files; learner submission/resubmission and revision history; evaluation, rubric, feedback, scoring, excused/missing status where retained, correction and release. Gradebook rows/items, learner/teacher scoped views, period checkpoint/final grade, aggregate calculations and policy. Support noncredit scored/graded Classes as first-class; no automatic official credit.
+- Assessment item/form authoring, versioning, administration/access grant, fixed-form attempt, responses, submit, scoring/review, evidence pins, correction, accommodations and other retained modes only when authorized. Formative practice is repeatable under policy and not automatically in gradebook; assessed results require accepted review/adoption before official record. Hide scoring keys from learner payloads.
+- Completion/mastery, verified learning time, outcomes, completion corrections, certificates/recognitions and eligibility evidence. Execute asynchronous learning from authenticated study to submission/assessment, grade/release/correction and completion; verify the learner and authorized guardian see only released/authorized information, private notes remain private, timestamps cannot go backwards, wrong curriculum activity is denied and evidence remains immutable.
+
+## Required executed SDK journeys
+
+The following are minimum ordinary business journeys, not exhaustive endpoint lists. Use real synthetic roles and real persistence. Preserve previously verified references and map every missing retained verb to a test.
+
+- **API-E2E-03 / WS04-01**: teacher publishes assignment to active noncredit Class, learner submits/resubmits through SDK, teacher scores with expected head, retries safely, corrects and releases; learner/authorized guardian sees only released result; readback revisions, pins and audit. Same key/different payload conflict, stale head rejected, unrelated learner denied, no credit created. Preserve REF-03/04.
+
+- **API-E2E-04 / WS04-02**: authenticated learner starts study, accesses pinned curriculum, records valid activities and ends, computes progress/verified time; reject backward clock and wrong activity/other learner; private notes learner-only. Check evidence immutability and ordinary completion correction.
+
+- **WS04-03**: fixed-form assessment administration, access grant, attempt, save/submit, score and authorized review/adoption; verify pinned delivered item and response/result evidence, reject wrong attempt, expired scorer, learner key exposure and duplicated result. Practice not automatically gradebook or credit.
+
+- **WS04-04**: credit-mode Class and noncredit workshop use same gradebook, grade release and completion paths; distinguish score, competency, completion and verified contact time. Deliver read projection for learner/teacher and separately authorized guardian; no school-specific hard requirement for community program.
+
+## Downstream handoff and boundaries
+
+Provide WS-05 official grade/adoption inputs, immutable grade checkpoints, time evidence and eligibility contract; WS-07 assignment reminders and release notification intent; WS-09 source observations/progress definitions. Do not create academic credit or transcript. Coordinate WS-02 curriculum authority and WS-03 actual participation; reuse source evidence instead of copying.

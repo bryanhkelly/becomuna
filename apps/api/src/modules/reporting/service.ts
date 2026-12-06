@@ -58,6 +58,8 @@ const reviewStates = [
   'coverage_required',
   'approved_internal_only',
 ] as const;
+export type { CaptureInput, CoverageInput };
+
 export type ReviewState = (typeof reviewStates)[number];
 
 function isReviewState(value: unknown): value is ReviewState {

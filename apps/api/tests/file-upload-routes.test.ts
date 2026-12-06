@@ -77,6 +77,7 @@ function fixture(scanner?: FileScanner) {
             site_name: null,
             role_code: teacherOnly ? 'teacher' : 'administrator',
             permission_code: teacherOnly ? 'write_gradebook' : 'write_catalog',
+            site_scoped: false,
           },
         ];
       } else if (text.includes('begin_file_upload')) {

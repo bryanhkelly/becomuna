@@ -1,0 +1,43 @@
+# Scenario-Driven Integration Standard
+
+## Purpose and authority
+
+A scenario is a permanent, repeatable reference business lifecycle spanning organizations, roles and shared capabilities. Use scenario integration to expose the full product experience before closing every functional dependency. Apply this standard together with root AGENTS.md, applicable phase and release rules, and CAPABILITY-RESTORATION-STANDARD.md. CAN OS is the functional reference, Becomuna the architectural authority, Brentwood the exclusive authenticated-product design authority, and canonical HTTP APIs, OpenAPI and the generated SDK the integration contracts. Public partner branding follows its existing authorized surface. No visual overrides. Do not reopen closed workstreams or supersede the serial integration owner; scenario assignments authorize only their explicitly scoped work.
+
+## 1. Discover and reconcile
+
+Refresh main and remote refs. Enumerate and paginate open/draft PRs, relevant branches and closed unmerged work in Becomuna and dependency repositories. Inspect actual diffs, code, migration allocation, contracts, tests, CAN OS reference paths/revision and ownership, not titles alone. Record baseline SHA, candidate heads, disposition, owners, dependencies, access limitations and intentional departures. Recover viable code before creating new code; coordinate overlap with active owners and continue independent work. Repeat discovery before integration. Never force-push, blindly merge stale work, alter applied checksums or retire unique work without authorization.
+
+## 2. Specify and seed
+
+Use the scenario template. Define the business objective, organization and scope relationships, actors and represented subjects, role permissions, program ownership, lifecycle, policy and exception paths, expected persisted records, reports and evidence. Distinguish verified business facts from synthetic assumptions. Use the shared ecosystem and existing isolated environment, migration runner, approved synthetic authentication and scenario harness. Seed deterministic identities, record IDs or stable lookup keys, relationships, dates and fixtures through canonical mechanisms. Make reset/replay safe, scenario data isolated and external communications/payment/credential side effects sandboxed. Never use real partner records, contact real people or mutate primary without separate authorization.
+
+## 3. Gate E: experience completeness
+
+Walk the entire intended lifecycle from public discovery and organizational setup through delivery, completion and reporting, across every relevant persona. Map each step to permanent route or existing interaction, role/scope, canonical operation/SDK method, dependency and evidence in the coverage matrix. Reuse existing screens, routes, navigation and shared components. Integrate working APIs immediately. Fix navigation and integration defects within scope; coordinate changes in shared modules.
+
+Where a capability is absent, use a permanent route or an existing page's explicit unavailable state, not a scenario-specific alternate application. Use real authentication, role/scope authorization, native ProductShell, Brentwood public components and real permitted data. If security or context cannot be established, fail closed; do not invent permissions or create a temporary bypass. Mark every placeholder visibly as not implemented; disable unavailable mutations; distinguish unknown data from zero. Synthetic preview data may be used only in an explicitly marked isolated demo, never as operational data or evidence. No fake successful transactions, invented credentials, shadow APIs, local business logic or mock production responses. Do not enable incomplete features for live tenants. Keep preview routing governed by existing access/release mechanisms; if none exists, stop that exposure and register a dependency.
+
+Register each placeholder against a stable shared capability/gap ID before integration. Record route/component, affected scenarios and steps, reason, owner, required canonical dependency and deletion/acceptance criteria. Reuse a shared stub where appropriate. A missing upstream mutation must not be silently simulated to continue a downstream journey: use an independently seeded valid checkpoint with clear provenance, and mark the end-to-end functional chain blocked. A visual walkthrough is not an executed business transaction.
+
+Gate E passes only when every required step and persona is navigable in an authorized isolated environment (including clearly identified checkpoints where necessary), expected states and errors are visible, no unregistered stubs remain, no security bypasses exist, and available operations have actual evidence. Mark any inaccessible required experience blocked, not passed. Record screenshots, route/role coverage, build and relevant browser results. Gate E permits tracked functional gaps; it does not imply production readiness.
+
+## 4. Product review and consolidation
+
+After the initial scenario implementations, the integration owner reconciles duplicate routes, UI patterns, domain services, fixtures, requirements and gap IDs; validates cross-scenario behavior and conducts holistic product review of discovery, navigation, administration, teaching, learner experience and reporting. Record accepted product decisions and revisions to scenario expectations. Do not advance to a new closure phase without the designated owner's phase authorization. Existing authorized capability restoration may continue.
+
+## 5. Gate F: functional completeness
+
+Execute CAPABILITY-RESTORATION-STANDARD.md for outstanding gaps, within assigned ownership. Implement missing DB constraints, restricted commands, services, canonical Fastify routes, generated SDK and Brentwood capabilities in their respective layers; use native Classes, common enrollment and shared credit/noncredit learning. No alternate APIs, direct UI database access, competing identity integrations or separate QA infrastructure. Coordinate migration numbering with the serial owner; verify isolated fresh/upgrade targets using approved guards. Primary application requires separate authorization.
+
+Replace stubs with fully integrated behavior and remove preview/checkpoint dependencies from the accepted workflow. Run real authenticated HTTP/SDK and production-built browser workflows beginning with valid initial prerequisites, not preseeded results. Verify allowed/denied roles, cross-tenant data boundaries, revocation, integrity, invalid input, replay, concurrency, corrections, cancellation and recovery where applicable. Independently read persisted records and reconcile downstream reports, including denominators, coverage and data disclosure. Record exact commands, environment, revision, results and evidence. Run required Brentwood checks and canonical verify and browser-regression gates on the same revision; never weaken gates. Regress all affected scenarios.
+
+Gate F passes only with every required step fully integrated and verified, no required stubs, no synthetic success, no unresolved required dependency, and accepted integration into main through the authorized process. Report migration and deployment separately; any required unauthorized primary application or failed release gate remains a release blocker. Never equate source completion, a merged PR or a passed unit test with production readiness.
+
+## 6. Status and coordination
+
+Use U = unassessed, L0 = confirmed absent, L1 = authorized navigable stub, L2 = partially functional, L3 = canonical implementation integrated but not fully verified, L4 = authenticated workflow and applicable regression verified on identified revision. Track blocked separately; U is not a gap finding. Maintain separate Gate E and Gate F results with evidence, not estimated percentages. Each scenario owner maintains its journey evidence; shared gap owner owns canonical implementation. Only the serial integration owner integrates or allocates migrations, resolves overlapping work and authorizes closure sequencing. Use per-scenario evidence files or existing repository convention to avoid concurrent edits to central registers.
+
+## 7. Completion report
+
+State scenario/phase, baseline and CAN OS evidence, discovered PRs/branches and disposition, persona/route coverage, actual operations and persisted verification, stub IDs and owners, cross-scenario impact, tests with exact revision and target, PR/main status, primary/deploy status and unresolved blockers. Report what could not be inspected or executed. Do not stop at planning; execute the assigned gate. See ../scenarios/EXECUTION-PROMPTS.md for reusable assignments.

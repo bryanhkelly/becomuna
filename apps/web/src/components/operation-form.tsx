@@ -1,208 +1,131 @@
+import { ActionFooter, Button, Grid, Stack } from '@becomuna/brentwood';
+import { useId, type FormEvent, type ReactNode } from 'react';
+import { ApiRequestError } from '../lib/api-error.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useQueryEpoch } from '../lib/query.js';
+import { MutationNotice } from './mutation-notice.js';
+import { OperationFieldControl } from './operation-field-control.js';
+import { OperationReceipt } from './operation-receipt.js';
 import {
-  ActionFooter,
-  Button,
-  Checkbox,
-  Field,
-  Input,
-  Select,
-  Textarea,
-  WorkspaceNotice,
-} from '@becomuna/brentwood';
-import {
-  useId,
-  useState,
-  type FormEvent,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-import { ApiRequestError } from '../lib/api';
+  useOperationDraft,
+  type OperationField,
+  type OperationValues,
+} from '../lib/operation-draft.js';
+export { formText } from '../lib/operation-draft.js';
+export type {
+  OperationField,
+  OperationValues,
+} from '../lib/operation-draft.js';
 
-export interface OperationField {
-  name: string;
-  label: string;
-  description?: string;
-  required?: boolean;
-  type?:
-    'text' | 'number' | 'datetime-local' | 'textarea' | 'checkbox' | 'select';
-  options?: readonly { value: string; label: string }[];
-  placeholder?: string;
-  initialValue?: string | number | boolean;
-  renderControl?: (props: {
-    id: string;
-    value: unknown;
-    onChange: (value: unknown) => void;
-    disabled: boolean;
-  }) => ReactElement<{ id?: string; required?: boolean }>;
-}
-
-export function formText(value: unknown): string {
-  return typeof value === 'string' || typeof value === 'number'
-    ? String(value)
-    : '';
-}
-
-interface OperationFormProps {
-  fields: readonly OperationField[];
+interface OperationFormProps<TName extends string, TResult> {
+  fields: readonly OperationField<TName>[];
   submitLabel: string;
-  onSubmit: (values: Record<string, unknown>) => Promise<unknown>;
-  onSuccess?: (result: unknown) => void;
-  renderResult?: (result: unknown) => ReactNode;
+  onSubmit: (values: OperationValues<TName>) => Promise<TResult>;
+  onSuccess?: ((result: TResult) => void | Promise<void>) | undefined;
+  renderResult?: (result: TResult) => ReactNode;
+  refresh?: readonly (() => Promise<void>)[];
+  /** Explicitly identify a different command target or external draft. */
+  draftKey?: string;
   successLabel?: string;
   submitTone?: 'primary' | 'danger';
   compact?: boolean;
 }
 
-export function OperationForm({
+export function OperationForm<TName extends string = string, TResult = unknown>(
+  props: OperationFormProps<TName, TResult>,
+) {
+  const epoch = useQueryEpoch();
+  return (
+    <OperationFormInstance
+      key={`${epoch}:${props.draftKey ?? ''}`}
+      {...props}
+    />
+  );
+}
+
+function OperationFormInstance<TName extends string, TResult>({
   fields,
   submitLabel,
   onSubmit,
   onSuccess,
   renderResult,
+  refresh,
   successLabel = 'Command applied.',
   submitTone = 'primary',
   compact = false,
-}: OperationFormProps) {
+}: OperationFormProps<TName, TResult>) {
   const formId = useId();
-  const [values, setValues] = useState<Record<string, unknown>>(() =>
-    Object.fromEntries(
-      fields.map((field) => [
-        field.name,
-        field.initialValue ?? (field.type === 'checkbox' ? false : ''),
-      ]),
-    ),
-  );
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<unknown>();
-  const [result, setResult] = useState<unknown>();
-  const [idempotencyKey, setIdempotencyKey] = useState(() =>
-    crypto.randomUUID(),
-  );
+  const draft = useOperationDraft(fields);
+  const mutation = useSdkMutation<TResult>();
+  const { pending, accepted, result, error, refreshError } = mutation;
+  const serverFields =
+    error instanceof ApiRequestError ? error.body?.details?.fields : undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
-    setPending(true);
-    setError(undefined);
-    setResult(undefined);
-    try {
-      const response = await onSubmit({ ...values, idempotencyKey });
-      setResult(response);
-      setIdempotencyKey(crypto.randomUUID());
-      onSuccess?.(response);
-    } catch (caught) {
-      setError(caught);
-    } finally {
-      setPending(false);
-    }
+    if (!draft.validate()) return;
+    await mutation.execute(
+      (idempotencyKey) =>
+        onSubmit({ ...draft.values, idempotencyKey } as OperationValues<TName>),
+      { onAccepted: onSuccess, ...(refresh ? { refresh } : {}) },
+    );
   }
 
   function update(name: string, value: unknown) {
-    setValues((current) => ({ ...current, [name]: value }));
-    setIdempotencyKey(crypto.randomUUID());
+    if (pending) return;
+    draft.update(name, value);
+    mutation.reset();
   }
 
   return (
-    <form
-      onSubmit={(event) => void submit(event)}
-      className="operation-form"
-      data-compact={compact ? 'true' : undefined}
-    >
-      <div className="form-grid">
-        {fields.map((field) => {
-          const controlId = `${formId}-${field.name}`;
-          const value = values[field.name];
-          return (
-            <Field
-              key={field.name}
-              label={field.label}
-              {...(field.description ? { description: field.description } : {})}
-              {...(field.required ? { required: true } : {})}
-            >
-              {field.renderControl ? (
-                field.renderControl({
-                  id: controlId,
-                  value,
-                  onChange: (next) => update(field.name, next),
-                  disabled: pending,
-                })
-              ) : field.type === 'textarea' ? (
-                <Textarea
-                  id={controlId}
-                  required={field.required}
-                  value={formText(value)}
-                  onChange={(event) => update(field.name, event.target.value)}
-                />
-              ) : field.type === 'select' ? (
-                <Select
-                  id={controlId}
-                  required={field.required}
-                  value={formText(value)}
-                  onChange={(event) => update(field.name, event.target.value)}
-                >
-                  <option value="">Select an option</option>
-                  {field.options?.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              ) : field.type === 'checkbox' ? (
-                <Checkbox
-                  id={controlId}
-                  checked={Boolean(value)}
-                  onChange={(event) => update(field.name, event.target.checked)}
-                />
-              ) : (
-                <Input
-                  id={controlId}
-                  type={field.type || 'text'}
-                  required={field.required}
-                  placeholder={field.placeholder}
-                  value={formText(value)}
-                  onChange={(event) =>
-                    update(
-                      field.name,
-                      field.type === 'number'
-                        ? Number(event.target.value)
-                        : event.target.value,
-                    )
-                  }
-                />
-              )}
-            </Field>
-          );
-        })}
-      </div>
-      {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
-          <strong>Command not applied.</strong>{' '}
-          {error instanceof ApiRequestError && error.body
-            ? `${error.message} (${error.body.correlationId})`
-            : error instanceof Error
-              ? error.message
-              : 'The command failed.'}
-        </WorkspaceNotice>
-      ) : null}
-      {result ? (
-        <WorkspaceNotice tone="success">
-          <strong>{successLabel}</strong>
-          {renderResult ? (
-            renderResult(result)
-          ) : (
-            <pre className="result-json">{JSON.stringify(result, null, 2)}</pre>
-          )}
-        </WorkspaceNotice>
-      ) : null}
-      <ActionFooter layout="form">
-        <Button
-          type="submit"
-          variant={submitTone === 'danger' ? 'destructive' : 'default'}
-          disabled={pending}
-          loading={pending}
-        >
-          {pending ? 'Applying...' : submitLabel}
-        </Button>
-      </ActionFooter>
+    <form onSubmit={(event) => void submit(event)}>
+      <Stack>
+        <Grid columns={compact ? 1 : 2}>
+          {fields.map((field) => {
+            const controlId = `${formId}-${field.name}`;
+            const fieldError =
+              draft.errors[field.name] ?? serverFields?.[field.name]?.join(' ');
+            return (
+              <OperationFieldControl
+                key={field.name}
+                field={field}
+                id={controlId}
+                value={draft.values[field.name]}
+                error={fieldError}
+                disabled={pending}
+                onChange={(value) => update(field.name, value)}
+              />
+            );
+          })}
+        </Grid>
+        <MutationNotice
+          error={error}
+          refreshError={refreshError}
+          accepted={
+            accepted ? (
+              <>
+                <strong>{successLabel}</strong>
+                {renderResult && result !== undefined ? (
+                  renderResult(result)
+                ) : (
+                  <OperationReceipt result={result} />
+                )}
+              </>
+            ) : undefined
+          }
+        />
+        <ActionFooter layout="form">
+          <Button
+            type="submit"
+            variant={submitTone === 'danger' ? 'destructive' : 'default'}
+            disabled={pending}
+            loading={pending}
+          >
+            {pending ? 'Applying...' : submitLabel}
+          </Button>
+        </ActionFooter>
+      </Stack>
     </form>
   );
 }

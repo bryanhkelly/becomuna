@@ -1,31 +1,25 @@
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { MutationNotice } from '../components/mutation-notice.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formatDateTime as dateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ReportingLinks } from '../components/reporting-links.js';
-import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { requestId, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { isPersonalContext } from '../lib/personal-context.js';
-import { useSession } from '../lib/session.js';
 
 function messageOf(error: unknown): string | undefined {
   return error instanceof Error ? error.message : undefined;
-}
-
-function dateTime(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
 }
 
 function SupervisionAssignmentItem({
@@ -43,35 +37,47 @@ function SupervisionAssignmentItem({
   endsAt: string;
   releasedAt: string | null;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const [pending, setPending] = useState<'check_in' | 'check_out'>();
-  const [receipt, setReceipt] = useState<string>();
-  const [error, setError] = useState<string>();
+  const mutation = useSdkMutation<string>();
+  const attempts = useRef(
+    new Map<string, { eventId: string; requestId: string }>(),
+  );
+  const busy = useRef(false);
 
   async function recordDuty(action: 'check_in' | 'check_out') {
+    if (busy.current) return;
+    busy.current = true;
     setPending(action);
-    setError(undefined);
+    const intent = JSON.stringify([supervisionStaffId, action]);
+    const command = attempts.current.get(intent) ?? {
+      eventId: requestId(),
+      requestId: requestId(),
+    };
+    attempts.current.set(intent, command);
     try {
-      const result = unwrap(
-        await client.POST(
-          '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
-          {
-            headers,
-            params: { path: { supervisionStaffId } },
-            body: {
-              eventId: requestId(),
-              requestId: requestId(),
-              action,
-            },
+      await mutation.execute(
+        async () => {
+          const result = unwrap(
+            await client.POST(
+              '/api/v1/supervision-assignments/{supervisionStaffId}/duty',
+              {
+                headers,
+                params: { path: { supervisionStaffId } },
+                body: { ...command, action },
+              },
+            ),
+          );
+          return `${result.action} receipt ${result.eventId}`;
+        },
+        {
+          onAccepted: () => {
+            attempts.current.delete(intent);
           },
-        ),
+        },
       );
-      setReceipt(`${result.action} receipt ${result.eventId}`);
-    } catch (cause) {
-      setError(messageOf(cause) || 'The supervision duty was not recorded.');
     } finally {
+      busy.current = false;
       setPending(undefined);
     }
   }
@@ -89,7 +95,7 @@ function SupervisionAssignmentItem({
           size="sm"
           onClick={() => void recordDuty('check_in')}
           loading={pending === 'check_in'}
-          disabled={Boolean(releasedAt)}
+          disabled={Boolean(releasedAt || pending)}
         >
           Check in for duty
         </Button>
@@ -99,17 +105,16 @@ function SupervisionAssignmentItem({
           variant="outline"
           onClick={() => void recordDuty('check_out')}
           loading={pending === 'check_out'}
-          disabled={Boolean(releasedAt)}
+          disabled={Boolean(releasedAt || pending)}
         >
           Check out of duty
         </Button>
       </div>
-      {receipt ? <small>{receipt}</small> : null}
-      {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
-          {error}
-        </WorkspaceNotice>
-      ) : null}
+      {mutation.result ? <small>{mutation.result}</small> : null}
+      <MutationNotice
+        error={mutation.error}
+        refreshError={mutation.refreshError}
+      />
     </li>
   );
 }
@@ -119,9 +124,7 @@ export function TeachingDashboardPage({
 }: {
   view?: 'home' | 'classes' | 'grades' | 'sessions';
 }) {
-  const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const teaching = useSdkQuery(`${scopeKey}:teaching-classes`, async (signal) =>
     unwrap(
       await client.GET('/api/v1/teaching-classes', {
@@ -180,14 +183,14 @@ export function TeachingDashboardPage({
         subtitle="Teaching, facilitation, scoring context, and room coverage assigned to the current actor."
       />
       {isPersonalContext(session) ? (
-        <WorkspacePanel
+        <Panel
           title="Professional profile"
           description="Maintain your biography and areas of expertise for approved institutional use."
         >
           <Link to="/me/professional-profile">
             Manage my professional profile
           </Link>
-        </WorkspacePanel>
+        </Panel>
       ) : null}
       <ReportingLinks
         reportKeys={[
@@ -200,7 +203,7 @@ export function TeachingDashboardPage({
       />
       <div className="dashboard-grid">
         {view !== 'sessions' && (
-          <WorkspacePanel
+          <Panel
             title={view === 'grades' ? 'Class gradebooks' : 'Teaching Classes'}
             description="Native Classes where this actor has accepted teaching authority."
           >
@@ -256,10 +259,10 @@ export function TeachingDashboardPage({
                 ))}
               </ul>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         )}
         {(view === 'home' || view === 'sessions') && (
-          <WorkspacePanel
+          <Panel
             title="Facilitated sessions"
             description="Scheduled and active runs where this actor has facilitation authority."
           >
@@ -291,10 +294,10 @@ export function TeachingDashboardPage({
                 ))}
               </ul>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         )}
         {(view === 'home' || view === 'sessions') && (
-          <WorkspacePanel
+          <Panel
             title="Room supervision"
             description="Scheduled room assignments. Duty or handoff acceptance is recorded separately."
           >
@@ -323,10 +326,10 @@ export function TeachingDashboardPage({
                 ))}
               </ul>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         )}
         {view === 'home' && (
-          <WorkspacePanel
+          <Panel
             title="Authorized highlights"
             description="Real workspace highlights returned for the current staff context."
           >
@@ -346,7 +349,7 @@ export function TeachingDashboardPage({
                 ))}
               </ul>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         )}
       </div>
     </PageFrame>

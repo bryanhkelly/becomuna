@@ -1,24 +1,19 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
-  EmptyState,
+  Grid,
   PageFrame,
   PageHeader,
-  QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Panel,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { CollectionState } from '../components/collection-state.js';
+import { unwrap } from '../lib/api.js';
 import { loadDeployments } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 export function DiscoveryPage() {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, headers, scopeKey } = useScopedSdk();
   const discovery = useSdkQuery(
     `${scopeKey}:learner-discovery`,
     async (signal) => {
@@ -26,15 +21,15 @@ export function DiscoveryPage() {
         client.GET('/api/v1/programs', {
           headers,
           signal,
-          params: { query: { limit: 100 } },
+          params: { query: { limit: 99 } },
         }),
         loadDeployments({ api: context, client }, signal),
       ]);
+      const page = unwrap(programs);
       return {
-        programs: unwrap(programs).items.filter(
-          (item) => item.status === 'published',
-        ),
+        programs: page.items.filter((item) => item.status === 'published'),
         deployments,
+        complete: !page.nextCursor && deployments.complete,
       };
     },
   );
@@ -55,47 +50,36 @@ export function DiscoveryPage() {
           </Button>
         }
       />
-      <QueryState
-        loading={
-          discovery.loading
-            ? 'Loading authorized learning opportunities.'
-            : undefined
+      <CollectionState
+        query={discovery}
+        itemCount={
+          (discovery.data?.programs.length ?? 0) +
+          (discovery.data?.deployments.items.length ?? 0)
         }
-        error={
-          discovery.error instanceof Error ? discovery.error.message : undefined
-        }
-        onRetry={() => void discovery.refetch()}
-        isEmpty={
-          !discovery.loading &&
-          !discovery.data?.programs.length &&
-          !discovery.data?.deployments.items.length
-        }
-        empty={
-          <EmptyState
-            title="No learning opportunities in scope"
-            description="Published programs and deployed Classes appear only where the active account has discovery access."
-          />
-        }
+        loadingLabel="Loading authorized learning opportunities."
+        emptyLabel="No learning opportunities in scope"
+        emptyDescription="Published programs and deployed Classes appear only where the active account has discovery access."
+        incompleteLabel="More programs or deployments may exist beyond this bounded discovery read."
       >
         <section className="page-stack">
           <div>
             <h2>Published programs</h2>
-            <div className="discovery-grid">
+            <Grid columns={3}>
               {discovery.data?.programs.map((program) => (
-                <WorkspacePanel key={program.id} title={program.title}>
+                <Panel key={program.id} title={program.title}>
                   <p>{program.status}</p>
                   <p>
                     Program record <code>{program.id}</code>
                   </p>
-                </WorkspacePanel>
+                </Panel>
               ))}
-            </div>
+            </Grid>
           </div>
           <div>
             <h2>Deployed Classes</h2>
-            <div className="discovery-grid">
+            <Grid columns={3}>
               {discovery.data?.deployments.items.map((deployment) => (
-                <WorkspacePanel key={deployment.id} title={deployment.name}>
+                <Panel key={deployment.id} title={deployment.name}>
                   <p>{deployment.state}</p>
                   <p>
                     Offering <code>{deployment.offeringVersionId}</code>
@@ -103,17 +87,12 @@ export function DiscoveryPage() {
                   <Button asChild variant="outline">
                     <Link to={`/discover/${deployment.id}`}>View Classes</Link>
                   </Button>
-                </WorkspacePanel>
+                </Panel>
               ))}
-            </div>
+            </Grid>
           </div>
-          {!discovery.data?.deployments.complete ? (
-            <WorkspaceNotice tone="attention">
-              More deployments exist beyond this bounded discovery read.
-            </WorkspaceNotice>
-          ) : null}
         </section>
-      </QueryState>
+      </CollectionState>
     </PageFrame>
   );
 }

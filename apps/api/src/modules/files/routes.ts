@@ -8,6 +8,7 @@ import {
 } from '../../foundation/http.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { createFileUploadService } from './service.js';
+import { createPrivateAwardArtifactService } from './private-award-artifact.js';
 import type { FileScanner } from './quarantine.js';
 import type { FileStorage } from './storage.js';
 
@@ -89,6 +90,66 @@ export function registerFileUploadRoutes(
   scanner?: FileScanner,
 ): void {
   const service = createFileUploadService(database, storage, scanner);
+
+  const awards = createPrivateAwardArtifactService(database, storage, scanner);
+  app.get<{
+    Params: { issuerId: string; issuanceId: string };
+    Querystring: { operationId?: string };
+  }>(
+    '/api/v1/issuers/:issuerId/credentials/:issuanceId/artifact',
+    {
+      schema: {
+        operationId: 'downloadMyCredentialArtifact',
+        tags: ['Files'],
+        security,
+        params: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['issuerId', 'issuanceId'],
+          properties: { issuerId: uuidSchema, issuanceId: uuidSchema },
+        },
+        querystring: {
+          type: 'object',
+          additionalProperties: false,
+          properties: { operationId: uuidSchema },
+        },
+        response: {
+          200: {
+            type: 'object',
+            additionalProperties: false,
+            required: [
+              'issuanceId',
+              'filename',
+              'contentType',
+              'sha256',
+              'contentBase64',
+            ],
+            properties: {
+              issuanceId: uuidSchema,
+              filename: { type: 'string' },
+              contentType: {
+                type: 'string',
+                enum: ['application/pdf', 'image/svg+xml'],
+              },
+              sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+              contentBase64: { type: 'string' },
+            },
+          },
+          ...errors,
+        },
+      },
+    },
+    async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { issuerId, issuanceId } = request.params;
+      return awards.download(
+        bearerCredential(request.headers.authorization),
+        issuerId,
+        issuanceId,
+        request.query.operationId,
+      );
+    },
+  );
 
   app.post<{
     Body: {

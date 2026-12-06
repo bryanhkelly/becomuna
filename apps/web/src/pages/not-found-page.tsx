@@ -1,9 +1,4 @@
-import {
-  Button,
-  PageFrame,
-  PageHeader,
-  WorkspaceNotice,
-} from '@becomuna/brentwood';
+import { Button, PageFrame, PageHeader, Notice } from '@becomuna/brentwood';
 import { useNavigate } from 'react-router-dom';
 
 export function NotFoundPage() {
@@ -14,9 +9,9 @@ export function NotFoundPage() {
         title="Page not found"
         subtitle="This route is not part of the current application manifest."
       />
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         No application content was loaded for this address.
-      </WorkspaceNotice>
+      </Notice>
       <Button type="button" onClick={() => void navigate('/')}>
         Return to workspace
       </Button>

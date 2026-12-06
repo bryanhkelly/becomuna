@@ -1,8 +1,4 @@
-import {
-  EmptyState,
-  WorkspacePanel,
-  WorkspaceShell,
-} from '@becomuna/brentwood';
+import { EmptyState, Panel, WorkspaceShell } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
 
 const packages = [
@@ -99,7 +95,7 @@ export function OverviewPage() {
         ))}
       </div>
       <div className="handoff-band">
-        <WorkspacePanel
+        <Panel
           title="Owner boundaries"
           description="Missing contracts are explicit handoffs, never local success states."
         >
@@ -107,7 +103,7 @@ export function OverviewPage() {
             title="Adjacent product ownership"
             description="APP-01 owns institutional records; APP-03 learner self-service; APP-04 staffing and schedules; APP-05 launch qualification and publication; APP-06 specialized family intake and SIS; APP-07 funding, licensing, and benefits; APP-08 reporting."
           />
-        </WorkspacePanel>
+        </Panel>
       </div>
     </WorkspaceShell>
   );

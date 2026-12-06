@@ -100,3 +100,46 @@ Each fact has a database `created_at` record timestamp; use the explicit effecti
 - `pickup_events`: Restricted release decision; retain authorization lineage without broad disclosure. Source fields: `id`, `presence_id`, `dependent_person_id`, `collector_id`, `actor_id`, `decision`, `occurred_at`.
 
 Resolve site from the actual event, room or supervision scope where available, not an arbitrary site assigned to a deployment. Pairing secrets, response payloads and restricted pickup identities are excluded. Operational presence is evidence for SIS, not an official daily attendance decision.
+
+## Retained business scope and acceptance
+
+The following domain requirements, stable capability references and original scenario IDs are retained from the former parallel directive. They define business scope, not an active assignment or a claim that every scenario has passed. Current source, contracts and authorized integration state govern implementation. Review discrepancies rather than silently dropping a requirement. Original directive: [historical source](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/workstreams/ws-03/DIRECTIVE.md).
+
+| Coordination item                                       | Contract                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capability/gap references                               | CAP-006, CAP-008; G01, G15; facilitated learning, school-day supervision                                                                                                                                                                                                          |
+| Dependencies                                            | WS-01 scoped authority, WS-02 Class/enrollment/adoption; WS-04 consumes participation; WS-05 owns official daily attendance and restricted safeguarding decisions                                                                                                                 |
+| Single-writer module/component ownership                | extend existing instruction module; session scheduling, staffing, facilitation, room/resource use. Own reusable scheduling/availability/capacity adapter with WS-02 and WS-05 as consumers; no universal scheduling engine.                                                       |
+| Existing operations/DB contracts to preserve or inspect | listTeachingClasses, listLearningClasses, getClassRoster, getClassSchedule; becomuna_auth.open_instructional_session, finish_instructional_session, accept_room_handoff, record_room_presence, record_attendance; my_supervision, class_schedule, class_roster, my_participation. |
+
+## Owned business requirements
+
+- Native Class staff assignment and scoped roster; scheduled Class session, calendar/time zone, conflicts, room/reservation, reschedule/cancel; scheduled vs actual run. Instructor opens/releases activity and closes actual session; recording/assisted/live participation, response evidence, device registration/pairing and shared-device cleanup according to policy. A self-paced Class has no fake scheduled sessions.
+- Room facilitator eligibility, supervision block, primary/backup duty assignment, check-in, handoff, presence, authorized checkout/pickup and closure. Distinguish onsite presence, actual supervision, instructional participation and recorded attendance decision; no attendance inferred from connection or telemetry. Safeguarding/custody access belongs to WS-05; do not invent policy. Reuse canonical learner presence evidence for official SIS attendance.
+- Teacher and facilitator workspace projections: next scheduled/actual sessions, rosters and appropriate duty queues, start/finish state, attendance and exception status; no separate persona persistence. WS-05 owns cross-domain workspace composition.
+
+### Retained inventory from the prior complete API directive
+
+The following original requirements remain in scope subject to the ownership boundaries above; where they overlap another workstream, consume its public contract instead of rebuilding it. Treat actual retained legacy evidence and approved canonical model as the authority for specific policies.
+
+**Original phase C**
+
+- Native Classes, staff assignments, Class calendar/schedule, scheduled occurrences, room/resource reservations, class roster, planned vs actual session, opening/finishing/cancellation/rescheduling, release of activities/materials, participant and attendance evidence, session controls, live/assisted participation and responses, device connection/pairing and shared-device policies.
+- Room facilitator duties, qualification/eligibility, supervision blocks, primary/backup assignment, check-in/out, handoff, onsite presence and closure; distinguish scheduled duty, actual presence and attendance. Preserve school-day staffing and authorized pickup/safety workflows; never infer authorization from proximity or device pairing. Self-paced Classes do not require fake scheduled sessions.
+- Execute: teacher schedules and opens an occurrence; facilitator accepts assigned duty, checks a learner in, handles a normal handoff, records presence/attendance, checks learner out; teacher closes delivery; devices/resources/activities close according to policy. Verify durable event history and correct roster, absence of unauthorized attendance or unassigned staff changes.
+
+## Required executed SDK journeys
+
+The following are minimum ordinary business journeys, not exhaustive endpoint lists. Use real synthetic roles and real persistence. Preserve previously verified references and map every missing retained verb to a test.
+
+- **API-E2E-05 / WS03-01**: assign teacher and facilitator, schedule/open Class Session, list roster, release activity, record learner participation, onsite check-in, attendance decision, handoff to eligible backup, checkout and finish. Independent readback staff/duty/run/event/presence/attendance chain; verify after closing no stale open duty/run/device state.
+
+- **WS03-02**: reschedule/cancel scheduled occurrence, enforce ordinary room/time/capacity conflict; unassigned staff and unrelated tenant cannot start, mutate roster/attendance or accept handoff; existing learner evidence remains.
+
+- **WS03-03**: facilitator opens only assigned authorized room duty; check-in/out and handoff maintain primary coverage; deny another learner pickup without explicit authority. Shared-device credential/pairing policy and clean exit; pairing alone does not mark attendance.
+
+- **WS03-04**: teacher/student see correct schedule, roster and session state; facilitator sees only assigned sessions; self-paced learner can use WS-04 without scheduled session. Preserve REF-02 and registered delivery/concurrency tests.
+
+## Downstream handoff and boundaries
+
+Hand actual session/attendance/participation evidence to WS-04 and WS-05, scheduling and availability primitives to conference owner WS-05, events to WS-07, metrics to WS-09. WS-02 owns enrollment/seat placement; WS-05 owns official daily attendance, safeguarding, academic record decisions. Do not duplicate them.

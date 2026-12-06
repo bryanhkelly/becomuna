@@ -25,6 +25,7 @@ assert.equal(owner.port || '5432', '5432');
 const apiUrl = 'http://127.0.0.1:3418';
 const webUrl = 'http://127.0.0.1:4173';
 const evidence = '/tmp/becomuna-brentwood-browser';
+const attendanceSessionId = '1000000c-0000-4000-8000-000000000002';
 const runtimePassword = randomBytes(24).toString('hex');
 const accessCode = randomBytes(24).toString('hex');
 const runtime = new URL(owner);
@@ -58,6 +59,7 @@ execFileSync('psql', ['-d', owner.toString(), '-v', 'ON_ERROR_STOP=1', '-X'], {
 
 const children = [];
 const coverage = [];
+const adaptations = [];
 function start(args, env, cwd) {
   const child = spawn(process.execPath, args, {
     env,
@@ -110,6 +112,84 @@ async function inspect(page, label, width) {
   );
 }
 
+async function inspectAdaptations(page, label, evidenceKey) {
+  const original = await page.evaluate(() => {
+    const root = globalThis.document.documentElement;
+    return ['data-theme', 'data-density', 'dir'].map((name) => ({
+      name,
+      value: root.getAttribute(name),
+    }));
+  });
+  try {
+    for (const mode of [
+      {
+        name: 'dark',
+        theme: 'dark',
+        density: 'standard',
+        dir: 'ltr',
+        forced: 'none',
+      },
+      {
+        name: 'compact',
+        theme: 'light',
+        density: 'compact',
+        dir: 'ltr',
+        forced: 'none',
+      },
+      {
+        name: 'rtl',
+        theme: 'light',
+        density: 'standard',
+        dir: 'rtl',
+        forced: 'none',
+      },
+      {
+        name: 'forced-colors',
+        theme: 'light',
+        density: 'standard',
+        dir: 'ltr',
+        forced: 'active',
+      },
+    ]) {
+      await page.emulateMedia({
+        colorScheme: mode.theme,
+        forcedColors: mode.forced,
+        reducedMotion: 'reduce',
+      });
+      await page.evaluate(({ theme, density, dir }) => {
+        const root = globalThis.document.documentElement;
+        root.setAttribute('data-theme', theme);
+        root.setAttribute('data-density', density);
+        root.setAttribute('dir', dir);
+      }, mode);
+      for (const width of [320, 1280]) {
+        await inspect(page, label + ' ' + mode.name, width);
+        const filename = evidenceKey + '-' + mode.name + '-' + width + '.png';
+        await page.screenshot({
+          path: evidence + '/' + filename,
+          fullPage: true,
+          animations: 'disabled',
+        });
+        adaptations.push({ label, mode: mode.name, width, filename });
+      }
+    }
+  } finally {
+    await page.evaluate((attributes) => {
+      const root = globalThis.document.documentElement;
+      for (const { name, value } of attributes) {
+        if (value === null) root.removeAttribute(name);
+        else root.setAttribute(name, value);
+      }
+    }, original);
+    await page.emulateMedia({
+      colorScheme: null,
+      forcedColors: null,
+      reducedMotion: null,
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+}
+
 async function assertWorkspace(page) {
   await page.locator('[data-product-shell]').waitFor({ state: 'visible' });
   await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor();
@@ -143,9 +223,8 @@ try {
         fullPage: true,
       });
     }
-    await page
-      .getByRole('button', { name: 'Accept invitation', exact: true })
-      .click();
+    await inspectAdaptations(page, 'Native sign-in', 'sign-in');
+    await page.getByText('Accept invitation', { exact: true }).click();
     await page.getByLabel('Invitation code').waitFor();
     await page.screenshot({
       path: evidence + '/accept-invitation.png',
@@ -186,6 +265,19 @@ try {
       '-X',
       '-f',
       'packages/database/schema/fixtures/study_groups_browser.sql',
+    ],
+    { stdio: 'inherit' },
+  );
+  execFileSync(
+    'psql',
+    [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-f',
+      'packages/database/schema/fixtures/session_attendance_browser.sql',
     ],
     { stdio: 'inherit' },
   );
@@ -259,6 +351,11 @@ try {
         });
       }
       if (persona.key === 'teacher' || persona.key === 'learner-harbor') {
+        await inspectAdaptations(
+          page,
+          persona.key + ' home',
+          persona.key + '-home',
+        );
         const classId = '1000000b-0000-4000-8000-000000000007';
         const role = persona.key === 'teacher' ? 'teaching' : 'learning';
         const destination = `/${role}/classes/${classId}?view=study-groups`;
@@ -289,6 +386,16 @@ try {
             .getByRole('button', { name: 'Send invitation', exact: true })
             .click();
           await page.getByText('invited', { exact: true }).waitFor();
+          await page.getByText('No messages yet.', { exact: true }).waitFor();
+          await page
+            .getByLabel('Message (required)', { exact: true })
+            .fill('Browser instructor discussion prompt.');
+          await page
+            .getByRole('button', { name: 'Post message', exact: true })
+            .click();
+          await page
+            .getByText('Browser instructor discussion prompt.', { exact: true })
+            .waitFor();
         } else {
           await page
             .getByLabel('Response (required)', { exact: true })
@@ -300,14 +407,43 @@ try {
             .getByRole('button', { name: 'Open group', exact: true })
             .click();
           await page
+            .getByText('Browser instructor discussion prompt.', { exact: true })
+            .waitFor();
+          // Recovered from #84: read state and a threaded reply are
+          // persisted commands, verified in the readback below.
+          await page.getByText('Unread', { exact: true }).waitFor();
+          await page
+            .getByRole('button', { name: 'Mark read', exact: true })
+            .click();
+          await page
+            .getByText('Unread', { exact: true })
+            .waitFor({ state: 'hidden' });
+          await page
+            .getByRole('button', { name: 'Reply', exact: true })
+            .click();
+          await page.getByText('Replying to', { exact: false }).waitFor();
+          await page
             .getByLabel('Message (required)', { exact: true })
             .fill('Browser collaboration acceptance.');
           await page
             .getByRole('button', { name: 'Post message', exact: true })
             .click();
+          // Wait for the posted message in the thread, not the composer text.
           await page
-            .getByText('Browser collaboration acceptance.', { exact: true })
+            .locator('p')
+            .filter({ hasText: /^Browser collaboration acceptance\.$/ })
             .waitFor();
+          const discussionMessages = await page.locator('p').allTextContents();
+          const promptIndex = discussionMessages.indexOf(
+            'Browser instructor discussion prompt.',
+          );
+          const replyIndex = discussionMessages.indexOf(
+            'Browser collaboration acceptance.',
+          );
+          assert.ok(
+            promptIndex >= 0 && replyIndex > promptIndex,
+            'Instructor prompt precedes learner reply in the discussion',
+          );
         }
         for (const width of [390, 1440]) {
           await inspect(page, persona.key + ' Study Groups', width);
@@ -317,6 +453,28 @@ try {
             fullPage: true,
           });
         }
+        coverage.push({ persona: persona.key, destination });
+        visited.add(destination);
+      }
+      if (persona.key === 'teacher') {
+        // Record, then correct, the learner's session attendance. The
+        // correction must name the first revision as its expected head.
+        const destination = `/sessions/${attendanceSessionId}`;
+        await page.goto(new URL(destination, webUrl).toString());
+        await assertWorkspace(page);
+        const decision = page.getByLabel(/^Attendance for /);
+        const record = page.getByRole('button', {
+          name: 'Record attendance',
+          exact: true,
+        });
+        for (const state of ['late', 'present']) {
+          await decision.selectOption(state);
+          await record.click();
+          await page
+            .getByText(new RegExp(`recorded as ${state}\\.$`))
+            .waitFor();
+        }
+        await inspect(page, persona.key + ' session attendance', 1440);
         coverage.push({ persona: persona.key, destination });
         visited.add(destination);
       }
@@ -365,15 +523,62 @@ try {
       '-X',
       '-At',
       '-c',
-      `SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
-        JOIN study_group_posts p ON p.group_id=g.id
-        WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
-          AND g.title='Browser peer study' AND m.state='active'
-          AND p.body='Browser collaboration acceptance.'`,
+      // 0056: group discussion persists as canonical thread messages only.
+      `SELECT (SELECT count(*) FROM study_groups g
+          JOIN study_group_members m ON m.group_id=g.id AND m.state='active'
+          JOIN class_enrollments ce ON ce.id=m.class_enrollment_id
+          JOIN communication_threads t ON t.study_group_id=g.id AND t.thread_kind='study_group'
+          JOIN communication_messages c ON c.thread_id=t.id
+          JOIN communication_read_states rs ON rs.message_id=c.id AND rs.person_id=ce.person_id
+          WHERE g.class_id='1000000b-0000-4000-8000-000000000007' AND g.title='Browser peer study'
+            AND c.body='Browser instructor discussion prompt.')
+        || '|' || (SELECT count(*) FROM study_groups g
+          JOIN communication_threads t ON t.study_group_id=g.id AND t.thread_kind='study_group'
+          JOIN communication_messages c ON c.thread_id=t.id
+          JOIN communication_messages parent ON parent.id=c.reply_to_id AND parent.thread_id=c.thread_id
+          WHERE g.class_id='1000000b-0000-4000-8000-000000000007' AND g.title='Browser peer study'
+            AND c.body='Browser collaboration acceptance.'
+            AND parent.body='Browser instructor discussion prompt.')
+        || '|' || (SELECT count(*) FROM study_groups g JOIN study_group_members m ON m.group_id=g.id
+          JOIN communication_threads t ON t.study_group_id=g.id AND t.thread_kind='study_group'
+          JOIN communication_messages c ON c.thread_id=t.id
+          WHERE g.class_id='1000000b-0000-4000-8000-000000000007'
+            AND g.title='Browser peer study' AND m.state='active'
+            AND c.body IN ('Browser instructor discussion prompt.', 'Browser collaboration acceptance.'))
+        || '|' || (SELECT count(*) FROM study_groups g JOIN study_group_posts p ON p.group_id=g.id
+          WHERE g.class_id='1000000b-0000-4000-8000-000000000007' AND g.title='Browser peer study')`,
     ],
     { encoding: 'utf8' },
   ).trim();
-  assert.equal(studyGroupReadback, '1', 'Study Groups browser persistence');
+  assert.equal(
+    studyGroupReadback,
+    '1|1|2|0',
+    'Study Groups cross-role browser persistence (read state, threaded reply, canonical messages, no legacy posts)',
+  );
+  const attendanceReadback = execFileSync(
+    'psql',
+    [
+      '-d',
+      owner.toString(),
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-X',
+      '-At',
+      '-c',
+      `SELECT string_agg(a.state || ':' || a.is_current || ':' ||
+          coalesce(p.state, 'none'), ',' ORDER BY a.observed_at)
+        FROM session_attendance a
+        LEFT JOIN session_attendance p ON p.id = a.supersedes_id
+        WHERE a.participant_id = '1000000c-0000-4000-8000-000000000004'
+          AND a.recorded_by = '10000000-0000-4000-8000-000000001003'`,
+    ],
+    { encoding: 'utf8' },
+  ).trim();
+  assert.equal(
+    attendanceReadback,
+    'late:false:none,present:true:late',
+    'Browser attendance correction supersedes the recorded revision',
+  );
   assert.ok(visited.size > 0, 'No authorized navigation destinations tested.');
   process.stdout.write(
     `Browser regression passed: ${syntheticNativePersonas.length} personas, ${visited.size} distinct destinations, ${coverage.length} persona-route checks.\n`,
@@ -382,7 +587,11 @@ try {
   writeFileSync(
     evidence + '/coverage.json',
     JSON.stringify(
-      { expectedPersonas: syntheticNativePersonas.length, coverage },
+      {
+        expectedPersonas: syntheticNativePersonas.length,
+        coverage,
+        adaptations,
+      },
       null,
       2,
     ),

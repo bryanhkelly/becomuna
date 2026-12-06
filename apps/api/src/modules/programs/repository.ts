@@ -63,6 +63,45 @@ export interface RegistrationRow extends QueryResultRow {
   session_count: number;
 }
 
+export interface RegistrationPlacement {
+  classEnrollmentId: string;
+  enrollmentId: string;
+  state: string;
+  creditMode: string;
+  consentId: string | null;
+}
+
+interface RegistrationReservation {
+  reservationId: string;
+  state: string;
+  expiresAt: string;
+  classEnrollmentId: string | null;
+  unexpiredHold: boolean;
+}
+
+export interface RegistrationWaitlist {
+  waitlistId: string;
+  windowId: string;
+  state: string;
+  queuedAt: string;
+  creditMode: string | null;
+  admissionOfferId: string | null;
+  repeatAuthorizationId: string | null;
+  reservations: RegistrationReservation[];
+}
+
+export interface RegistrationReadbackRow extends QueryResultRow {
+  class_id: string;
+  person_id: string;
+  window_id: string | null;
+  consent_version: string | null;
+  consent_text: string | null;
+  consent_digest: string | null;
+  current_consent_id: string | null;
+  enrollment_placements: RegistrationPlacement[];
+  waitlist_entries: RegistrationWaitlist[];
+}
+
 export interface CurriculumRow extends QueryResultRow {
   class_id: string;
   course_version_id: string;
@@ -80,6 +119,26 @@ export interface PlacementRow extends QueryResultRow {
   class_id: string;
   state: string;
   credit_mode: string;
+}
+
+export interface AdmissionApplicationRow extends QueryResultRow {
+  application_id: string;
+  deployment_id: string;
+  person_id: string;
+  application_state: string;
+  submitted_at: Date | null;
+  decision: string | null;
+  decided_at: Date | null;
+  offer_id: string | null;
+  offer_state: string | null;
+  offer_expires_at: Date | null;
+}
+
+export interface RegistrarAdmissionRow extends AdmissionApplicationRow {
+  deployment_name: string;
+  given_name: string;
+  family_name: string;
+  decision_reason: string | null;
 }
 
 interface Command {
@@ -138,6 +197,19 @@ export function registration(sql: Sql, classId: string) {
   );
 }
 
+export function registrationReadback(
+  sql: Sql,
+  classId: string,
+  personId: string,
+) {
+  return sql.query<RegistrationReadbackRow>(
+    `SELECT class_id, person_id, window_id, consent_version, consent_text,
+            consent_digest, current_consent_id, enrollment_placements, waitlist_entries
+     FROM becomuna_auth.class_registration_readback($1, $2)`,
+    [classId, personId],
+  );
+}
+
 export function curriculum(sql: Sql, classId: string) {
   return sql.query<CurriculumRow>(
     `SELECT class_id, course_version_id, course_title, adoption_id, class_adoption_id, pinned, withdrawn
@@ -151,6 +223,38 @@ export function placements(sql: Sql, limit: number, after: string | null) {
     `SELECT enrollment_id, deployment_id, class_enrollment_id, class_id, state, credit_mode
      FROM becomuna_auth.my_enrollment_placements($1, $2)`,
     [limit, after],
+  );
+}
+
+export function admissionApplications(
+  sql: Sql,
+  deploymentId: string,
+  personId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AdmissionApplicationRow>(
+    `SELECT application_id, deployment_id, person_id, application_state,
+            submitted_at, decision, decided_at, offer_id, offer_state, offer_expires_at
+     FROM becomuna_auth.admission_application_readback($1,$2,$3,$4)`,
+    [deploymentId, personId, limit, after],
+  );
+}
+
+export function registrarAdmissionQueue(
+  sql: Sql,
+  operationId: string,
+  deploymentId: string | null,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<RegistrarAdmissionRow>(
+    `SELECT application_id, deployment_id, deployment_name, person_id,
+            given_name, family_name, application_state, submitted_at,
+            decision, decided_at, decision_reason, offer_id, offer_state,
+            offer_expires_at
+     FROM becomuna_auth.registrar_admission_queue($1,$2,$3,$4)`,
+    [operationId, deploymentId, limit, after],
   );
 }
 

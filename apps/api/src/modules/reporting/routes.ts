@@ -3,7 +3,7 @@ import type { Database } from '../../foundation/database.js';
 import { bearerCredential } from '../../foundation/identity.js';
 import { errorSchema, uuidSchema } from '../../foundation/http.js';
 import { createReportingService } from './service.js';
-import type { CaptureInput, CoverageInput } from './repository.js';
+import type { CaptureInput, CoverageInput } from './service.js';
 
 const errors = {
   400: errorSchema,

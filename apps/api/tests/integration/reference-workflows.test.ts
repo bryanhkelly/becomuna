@@ -311,10 +311,8 @@ void test(
           `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name,birth_date)
            VALUES(gen_random_uuid(),'${IDS.ada}','${IDS.harborOperation}','Ada','2000-01-01')
            ON CONFLICT(person_id,operation_id) DO UPDATE SET birth_date=excluded.birth_date;
-           INSERT INTO role_permissions(id,role_id,permission_id)
-           SELECT gen_random_uuid(),r.id,p.id FROM roles r CROSS JOIN permissions p
-           WHERE r.id='f1000000-0000-4000-8000-000000000073' AND p.code='manage_delivery'
-           ON CONFLICT(role_id,permission_id) DO NOTHING;`,
+           SELECT becomuna_auth.ensure_role_permission(
+             'f1000000-0000-4000-8000-000000000073','manage_delivery');`,
         );
         await signIn('learner-a');
         const proposed = await client.POST(
@@ -461,6 +459,23 @@ void test(
         assert.equal(post.response.status, 200, JSON.stringify(post.error));
         const postId = post.data?.postId;
         assert.ok(postId);
+        // The group discussion is the canonical internal thread (0056).
+        const inbox = await client.GET('/api/v1/me/communication-threads', {
+          headers,
+        });
+        assert.equal(inbox.response.status, 200);
+        const thread = inbox.data?.items.find(
+          (item) => item.studyGroupId === groupId,
+        );
+        assert.ok(thread);
+        const history = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path: { threadId: thread.threadId } } },
+        );
+        assert.equal(history.response.status, 200);
+        assert.ok(
+          history.data?.items.some((item) => item.messageId === postId),
+        );
         const moderation = {
           headers,
           params: { path: { classId, groupId, postId } },
@@ -480,6 +495,13 @@ void test(
           moderation,
         );
         assert.equal(hidden.response.status, 200, JSON.stringify(hidden.error));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM communication_messages m JOIN communication_threads t ON t.id=m.thread_id WHERE m.id='${postId}' AND t.study_group_id='${groupId}' AND m.hidden_at IS NOT NULL`,
+          ).trim(),
+          '1',
+        );
         const cancel = await client.POST(
           '/api/v1/classes/{classId}/study-groups/{groupId}/sessions/{occurrenceId}/transitions',
           {
@@ -517,7 +539,8 @@ void test(
         assert.equal(
           psql(
             DATABASE,
-            `SELECT count(*) FROM study_group_posts WHERE id='${postId}' AND hidden_at IS NOT NULL`,
+            // Posts persist as canonical communication messages (migration 0056).
+            `SELECT count(*) FROM communication_messages WHERE id='${postId}' AND hidden_at IS NOT NULL`,
           ).trim(),
           '1',
         );
@@ -532,6 +555,322 @@ void test(
           psql(
             DATABASE,
             `SELECT count(*) FROM study_group_members WHERE group_id='${groupId}' AND state='active'`,
+          ).trim(),
+          '1',
+        );
+      });
+      await test('COM-01 authenticated internal correspondence through generated SDK', async () => {
+        const classId = IDS.writing;
+        const headers = {
+          'x-becomuna-organization': IDS.harbor,
+          'x-becomuna-operation': IDS.harborOperation,
+        };
+        await signIn('teacher-a');
+        const contacts = await client.GET(
+          '/api/v1/classes/{classId}/message-contacts',
+          { headers, params: { path: { classId } } },
+        );
+        assert.equal(contacts.response.status, 200);
+        assert.ok(
+          contacts.data?.items.some(
+            (contact) => contact.personId === IDS.ada && contact.directAllowed,
+          ),
+        );
+        const request = {
+          headers,
+          params: { path: { classId } },
+          body: {
+            recipientId: IDS.ada,
+            subject: 'Synthetic class correspondence',
+            body: 'Please review the writing assignment.',
+            idempotencyKey: 'com-01-start-private',
+          },
+        };
+        const created = await client.POST(
+          '/api/v1/classes/{classId}/private-threads',
+          request,
+        );
+        assert.equal(
+          created.response.status,
+          200,
+          JSON.stringify(created.error),
+        );
+        const threadId = created.data?.threadId;
+        assert.ok(threadId);
+        const replay = await client.POST(
+          '/api/v1/classes/{classId}/private-threads',
+          request,
+        );
+        assert.equal(replay.response.status, 200);
+        assert.equal(replay.data?.threadId, threadId);
+        await signIn('learner-a');
+        const inbox = await client.GET('/api/v1/me/communication-threads', {
+          headers,
+        });
+        assert.equal(inbox.response.status, 200);
+        assert.ok(
+          inbox.data?.items.some(
+            (item) => item.threadId === threadId && item.unreadCount === 1,
+          ),
+        );
+        const path = { threadId };
+        const history = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path } },
+        );
+        assert.equal(history.response.status, 200);
+        const first = history.data?.items.find(
+          (item) => item.body === request.body.body,
+        );
+        assert.ok(first?.unread);
+        const read = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/read',
+          {
+            headers,
+            params: { path: { threadId, messageId: first.messageId } },
+          },
+        );
+        assert.equal(read.response.status, 200);
+        const reply = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          {
+            headers,
+            params: { path },
+            body: {
+              body: 'I reviewed the assignment.',
+              replyToId: first.messageId,
+              idempotencyKey: 'com-01-reply',
+            },
+          },
+        );
+        assert.equal(reply.response.status, 200, JSON.stringify(reply.error));
+        const replyId = reply.data?.messageId;
+        assert.ok(replyId);
+        await signIn('teacher-a');
+        const returned = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path } },
+        );
+        assert.equal(returned.response.status, 200);
+        assert.ok(
+          returned.data?.items.some(
+            (item) =>
+              item.messageId === replyId && item.replyToId === first.messageId,
+          ),
+        );
+        await signIn('learner-b');
+        const denied = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path } },
+        );
+        assert.ok([403, 404].includes(denied.response.status));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM communication_messages WHERE thread_id='${threadId}'`,
+          ).trim(),
+          '2',
+        );
+      });
+      await test('COM-02 live classroom chat follows the canonical delivery run', async () => {
+        // A dedicated live Class and learner, derived from the seeded Harbor
+        // writing Class, so this scenario changes no record another
+        // scenario reads (the writing schedule or Ada's enrollments).
+        const classId = 'e2000000-0000-4000-8000-000000000001';
+        const classRef = 'e2000000-0000-4000-8000-000000000002';
+        const learnerId = 'e2000000-0000-4000-8000-000000000003';
+        const account = 'e2000000-0000-4000-8000-000000000004';
+        const enrollment = 'e2000000-0000-4000-8000-000000000005';
+        psql(
+          DATABASE,
+          `INSERT INTO persons(id,given_name,family_name,status)
+           VALUES('${learnerId}','Cora','Chat','active');
+           INSERT INTO accounts(id,status) VALUES('${account}','active');
+           INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,purpose,valid_from,valid_to)
+           VALUES('e2000000-0000-4000-8000-000000000006','${account}','${learnerId}','self',NULL,now()-interval '1 day',NULL);
+           INSERT INTO auth_identities(id,account_id,issuer,subject)
+           SELECT 'e2000000-0000-4000-8000-000000000007','${account}',issuer,'learner-chat'
+           FROM auth_identities WHERE subject='learner-a';
+           INSERT INTO classes(id,deployment_id,title,state,delivery_mode,starts_at,ends_at)
+           SELECT '${classId}',deployment_id,'Synthetic live chat Class',state,'online_live',starts_at,ends_at
+           FROM classes WHERE id='${IDS.writing}';
+           INSERT INTO entity_refs(id,class_id,kind) VALUES('${classRef}','${classId}','class');
+           INSERT INTO enrollments(id,person_id,deployment_id,state,starts_at)
+           SELECT '${enrollment}','${learnerId}',deployment_id,'active',now()-interval '1 day'
+           FROM classes WHERE id='${IDS.writing}';
+           INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id)
+           SELECT 'e2000000-0000-4000-8000-000000000008','${classId}','${enrollment}','${learnerId}','active','noncredit',
+                  now()-interval '1 day',c.deployment_id,d.operation_id
+           FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id='${IDS.writing}';
+           INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from)
+           SELECT gen_random_uuid(),'${classId}',person_id,role,valid_from
+           FROM class_staff_assignments WHERE class_id='${IDS.writing}'
+            AND role IN ('teacher','instructor')
+            AND valid_from<=now() AND (valid_to IS NULL OR valid_to>now());
+           INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+           SELECT gen_random_uuid(),ra.person_id,ra.role_id,'${classRef}',ra.valid_from
+           FROM role_assignments ra JOIN entity_refs er ON er.id=ra.scope_id
+           WHERE er.class_id='${IDS.writing}' AND ra.revoked_at IS NULL
+            AND (ra.valid_to IS NULL OR ra.valid_to>now());`,
+        );
+        const occurrenceId = 'f1000000-0000-4000-8000-0000000000e1';
+        const runId = 'f1000000-0000-4000-8000-0000000000e2';
+        const eventId = 'f1000000-0000-4000-8000-0000000000e3';
+        const headers = {
+          'x-becomuna-organization': IDS.harbor,
+          'x-becomuna-operation': IDS.harborOperation,
+        };
+        psql(
+          DATABASE,
+          `INSERT INTO calendar_events(id,calendar_id,title,kind,starts_at,ends_at,state)
+           VALUES('${eventId}','${IDS.harborCalendar}','Synthetic chat session','instruction',now()-interval '5 minutes',now()+interval '30 minutes','scheduled');
+           INSERT INTO class_sessions(id,class_id,delivery_mode,event_id,state)
+           VALUES('${occurrenceId}','${classId}','online_live','${eventId}','scheduled');
+           INSERT INTO session_staff(id,session_id,person_id,role)
+           SELECT gen_random_uuid(),'${occurrenceId}',a.person_id,'teacher'
+           FROM class_staff_assignments a WHERE a.class_id='${classId}'
+            AND a.role IN ('teacher','instructor')
+            AND a.valid_from<=now() AND (a.valid_to IS NULL OR a.valid_to>now());`,
+        );
+        await signIn('teacher-a');
+        const opened = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/open',
+          {
+            headers,
+            params: { path: { occurrenceId } },
+            body: { runId },
+          },
+        );
+        assert.equal(opened.response.status, 200, JSON.stringify(opened.error));
+        const inboxRequest = {
+          headers,
+          params: { query: { sessionRunId: runId } },
+        };
+        const inbox = await client.GET(
+          '/api/v1/me/communication-threads',
+          inboxRequest,
+        );
+        assert.equal(inbox.response.status, 200);
+        assert.equal(inbox.data?.items.length, 1);
+        const conversation = inbox.data?.items[0];
+        assert.ok(conversation);
+        assert.equal(conversation.threadKind, 'session_chat');
+        assert.equal(conversation.sessionRunId, runId);
+        assert.equal(conversation.canPost, true);
+        assert.equal(conversation.canModerate, true);
+        const threadId = conversation.threadId;
+        const path = { threadId };
+        const messageRequest = {
+          headers,
+          params: { path },
+          body: {
+            body: 'Synthetic live session prompt.',
+            idempotencyKey: 'com-02-prompt',
+          },
+        };
+        const prompt = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          messageRequest,
+        );
+        assert.equal(prompt.response.status, 200);
+        const promptId = prompt.data?.messageId;
+        assert.ok(promptId);
+        await signIn('learner-chat');
+        const unjoined = await client.GET(
+          '/api/v1/me/communication-threads',
+          inboxRequest,
+        );
+        assert.equal(unjoined.response.status, 200);
+        assert.equal(unjoined.data?.items.length, 0);
+        // Synthetic joined-device evidence; device pairing has its own
+        // canonical delivery acceptance, not a second chat identity.
+        psql(
+          DATABASE,
+          `INSERT INTO session_device_connections(id,run_id,participant_id,client_id,connected_at)
+           SELECT gen_random_uuid(),'${runId}',sp.id,gen_random_uuid(),clock_timestamp()
+           FROM session_participants sp JOIN class_enrollments ce ON ce.id=sp.class_enrollment_id
+           WHERE sp.session_id='${occurrenceId}' AND ce.person_id='${learnerId}';`,
+        );
+        const joined = await client.GET(
+          '/api/v1/me/communication-threads',
+          inboxRequest,
+        );
+        assert.equal(joined.response.status, 200);
+        assert.equal(joined.data?.items[0]?.threadId, threadId);
+        assert.equal(joined.data?.items[0]?.unreadCount, 1);
+        assert.equal(joined.data?.items[0]?.canModerate, false);
+        const read = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages/{messageId}/read',
+          { headers, params: { path: { threadId, messageId: promptId } } },
+        );
+        assert.equal(read.response.status, 200);
+        const replyRequest = {
+          headers,
+          params: { path },
+          body: {
+            body: 'Synthetic live session reply.',
+            replyToId: promptId,
+            idempotencyKey: 'com-02-reply',
+          },
+        };
+        const reply = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          replyRequest,
+        );
+        assert.equal(reply.response.status, 200);
+        const replay = await client.POST(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          replyRequest,
+        );
+        assert.equal(replay.response.status, 200);
+        assert.equal(replay.data?.messageId, reply.data?.messageId);
+        await signIn('learner-b');
+        const denied = await client.GET(
+          '/api/v1/me/communication-threads/{threadId}/messages',
+          { headers, params: { path } },
+        );
+        assert.ok([403, 404].includes(denied.response.status));
+        await signIn('teacher-a');
+        const finished = await client.POST(
+          '/api/v1/class-sessions/{occurrenceId}/finish',
+          {
+            headers,
+            params: { path: { occurrenceId } },
+            body: {
+              runId,
+              eventId: 'f1000000-0000-4000-8000-0000000000e4',
+              requestId: 'f1000000-0000-4000-8000-0000000000e5',
+            },
+          },
+        );
+        assert.equal(
+          finished.response.status,
+          200,
+          JSON.stringify(finished.error),
+        );
+        const closed = await client.GET(
+          '/api/v1/me/communication-threads',
+          inboxRequest,
+        );
+        assert.equal(closed.response.status, 200);
+        assert.equal(closed.data?.items[0]?.state, 'closed');
+        assert.equal(closed.data?.items[0]?.canPost, false);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM communication_messages m
+             JOIN communication_threads t ON t.id=m.thread_id
+             JOIN session_delivery_runs r ON r.id=t.session_run_id
+             WHERE t.id='${threadId}' AND r.id='${runId}'
+               AND r.state='ended' AND t.state='closed'`,
+          ).trim(),
+          '2',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM communication_read_states
+             WHERE message_id='${promptId}' AND person_id='${learnerId}'`,
           ).trim(),
           '1',
         );
@@ -730,6 +1069,8 @@ void test(
         assert.equal(ready.response.status, 200);
         assert.equal(ready.data?.status, 'ready');
 
+        // Earlier subtests sign in; this request must carry no credential.
+        credentials.replace('');
         const anonymous = await client.GET('/api/v1/auth/sessions/current');
         assert.equal(anonymous.response.status, 401);
         assert.equal(becomunaError(anonymous.error)?.code, 'unauthenticated');
@@ -1033,6 +1374,24 @@ void test(
           harborWorkspace.data?.workspace.siteId,
           'f1000000-0000-4000-8000-000000000004',
         );
+        // Grace's Class role resolves the operation's placement site as
+        // metadata only; her authority is not narrowed to it.
+        assert.equal(harborWorkspace.data?.workspace.siteScoped, false);
+        const harborSite = await client.GET('/api/v1/auth/sessions/current', {
+          headers: {
+            'x-becomuna-organization': IDS.harbor,
+            'x-becomuna-site': 'f1000000-0000-4000-8000-000000000004',
+          },
+        });
+        assert.equal(harborSite.response.status, 200);
+        assert.equal(harborSite.data?.workspace.siteScoped, true);
+        const otherSite = await client.GET('/api/v1/auth/sessions/current', {
+          headers: {
+            'x-becomuna-organization': IDS.harbor,
+            'x-becomuna-site': IDS.fieldsSite,
+          },
+        });
+        assert.equal(otherSite.response.status, 404);
         assert.equal(harborWorkspace.data?.actor.personId, IDS.grace);
         const teaching = await client.GET('/api/v1/teaching-classes');
         assert.equal(teaching.response.status, 200);
@@ -1833,6 +2192,63 @@ void test(
           JSON.stringify(correctedAttendance.error),
         );
 
+        const correctedAttendanceId = field(
+          correctedAttendance.data ?? {},
+          'attendanceId',
+        );
+        const attendanceReplay = await client.POST('/api/v1/daily-attendance', {
+          body: {
+            enrollmentId: IDS.fieldsEnrollment,
+            attendanceDate,
+            state: 'late',
+            priorAttendanceId: attendanceId,
+            presenceIds: ['f5000000-0000-4000-8000-00000000010b'],
+            idempotencyKey: 'milo-late-correction',
+          },
+        });
+        assert.equal(attendanceReplay.response.status, 200);
+        assert.equal(
+          field(attendanceReplay.data ?? {}, 'attendanceId'),
+          correctedAttendanceId,
+        );
+        const staleCorrection = await client.POST('/api/v1/daily-attendance', {
+          body: {
+            enrollmentId: IDS.fieldsEnrollment,
+            attendanceDate,
+            state: 'excused',
+            priorAttendanceId: attendanceId,
+            presenceIds: [],
+            idempotencyKey: 'milo-stale-correction',
+          },
+        });
+        assert.equal(staleCorrection.response.status, 422);
+        const attendanceRows: unknown = JSON.parse(
+          psql(
+            DATABASE,
+            `SELECT json_agg(json_build_object(
+                'id', id, 'state', state, 'isCurrent', is_current,
+                'supersedesId', supersedes_id
+              ) ORDER BY is_current)
+              FROM daily_attendance
+              WHERE enrollment_id='${IDS.fieldsEnrollment}'
+                AND attendance_date='${attendanceDate}'`,
+          ),
+        );
+        assert.deepEqual(attendanceRows, [
+          {
+            id: attendanceId,
+            state: 'present',
+            isCurrent: false,
+            supersedesId: null,
+          },
+          {
+            id: correctedAttendanceId,
+            state: 'late',
+            isCurrent: true,
+            supersedesId: attendanceId,
+          },
+        ]);
+
         const adopted = await client.POST('/api/v1/official-academic-grades', {
           body: {
             studentRecordId,
@@ -1877,6 +2293,21 @@ void test(
           kind: 'transcript',
           supersedesId: null,
         });
+
+        const originalSnapshot = psql(
+          DATABASE,
+          `SELECT snapshot::text FROM academic_record_issuances
+             WHERE id='${issuanceId}'`,
+        ).trim();
+        const replay = await client.POST('/api/v1/academic-transcripts', {
+          body: {
+            studentRecordId,
+            operationId: IDS.fieldsOperation,
+            idempotencyKey: 'milo-transcript-1',
+          },
+        });
+        assert.equal(replay.response.status, 200);
+        assert.deepEqual(replay.data, transcript.data);
 
         psql(
           DATABASE,
@@ -1923,6 +2354,42 @@ void test(
           kind: 'transcript',
           supersedesId: issuanceId,
         });
+
+        const correctionReplay = await client.POST(
+          '/api/v1/academic-transcripts',
+          {
+            body: {
+              studentRecordId,
+              operationId: IDS.fieldsOperation,
+              priorIssuanceId: issuanceId,
+              idempotencyKey: 'milo-transcript-2',
+            },
+          },
+        );
+        assert.equal(correctionReplay.response.status, 200);
+        assert.deepEqual(correctionReplay.data, transcriptCorrection.data);
+        const staleTranscriptCorrection = await client.POST(
+          '/api/v1/academic-transcripts',
+          {
+            body: {
+              studentRecordId,
+              operationId: IDS.fieldsOperation,
+              priorIssuanceId: issuanceId,
+              idempotencyKey: 'milo-transcript-stale',
+            },
+          },
+        );
+        assert.ok(
+          [400, 409, 422].includes(staleTranscriptCorrection.response.status),
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT snapshot::text FROM academic_record_issuances
+               WHERE id='${issuanceId}'`,
+          ).trim(),
+          originalSnapshot,
+        );
 
         psql(
           DATABASE,
@@ -2136,6 +2603,59 @@ void test(
         assert.equal(issued.snapshot.grades[0]?.class_id, IDS.fieldsClass);
         assert.deepEqual(issued.snapshot.grades[0]?.result, { grade: 'A-' });
         assert.equal(issued.snapshot.grades[0]?.credits, 1);
+
+        const identity = issued.snapshot.metadata;
+        assert.ok(identity);
+        assert.equal(identity.version, 2);
+        assert.equal(identity.issuer_id, IDS.fields);
+        assert.equal(identity.operation_id, IDS.fieldsOperation);
+        assert.equal(
+          identity.student_name,
+          psql(
+            DATABASE,
+            `SELECT concat_ws(' ',given_name,family_name)
+               FROM persons WHERE id='${IDS.milo}'`,
+          ).trim(),
+        );
+        assert.equal(
+          identity.issuer_name,
+          psql(
+            DATABASE,
+            `SELECT coalesce(legal_name,name) FROM organizations
+               WHERE id='${IDS.fields}'`,
+          ).trim(),
+        );
+        const coursework = issued.snapshot.grades[0]?.metadata;
+        assert.ok(coursework);
+        assert.equal(coursework.term_id, termId);
+        assert.equal(coursework.term_name, 'Fall 2026');
+        assert.equal(coursework.year_name, '2026-2027');
+        assert.equal(
+          coursework.class_title,
+          psql(
+            DATABASE,
+            `SELECT title FROM classes WHERE id='${IDS.fieldsClass}'`,
+          ).trim(),
+        );
+        assert.equal(Number(coursework.recorded_credit_units), 1);
+        assert.equal(coursework.credit_awards.length, 1);
+        assert.equal(coursework.credit_awards[0]?.award_id, creditAwardId);
+        assert.equal(coursework.credit_awards[0]?.grade_id, gradeId);
+        assert.equal(coursework.credit_awards[0]?.subject, 'Composition');
+        assert.equal(Number(coursework.credit_awards[0]?.credit_units), 1);
+        const original = transcripts.data?.items.find(
+          (item) => item.id === issuanceId,
+        );
+        assert.ok(original);
+        assert.deepEqual(original.snapshot, JSON.parse(originalSnapshot));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT grade_id FROM academic_record_grade_pins
+               WHERE issuance_id='${correctedIssuanceId}'`,
+          ).trim(),
+          field(correctedGrade.data ?? {}, 'officialGradeId'),
+        );
 
         const formalRead = psql(
           DATABASE,
@@ -2532,6 +3052,8 @@ void test(
 
         // Shared SDK uses the same commands and verifies the persisted
         // resource, meeting, association and idempotent replay.
+        await signIn('staff-a');
+        workspaceOrganization = IDS.harbor;
         const managedEventId = 'f3200000-0000-4000-8000-000000000315';
         psql(
           DATABASE,
@@ -2825,6 +3347,244 @@ void test(
           params: { query: range },
         });
         assert.equal(deniedCalendar.response.status, 403);
+      });
+
+      await test('REF-09 friendly site identity and scope', async () => {
+        const owner = await signIn('staff-a');
+        assert.ok(owner?.credential);
+        const siteId = 'f1000000-0000-4000-8000-000000000004';
+        const orgPath = `/api/v1/organizations/${IDS.harbor}`;
+        const claimPath = `${orgPath}/sites/${siteId}/route-identity`;
+        const slug = {
+          organizationSlug: 'harbor-network',
+          siteSlug: 'main-hall',
+        };
+        const lookupPath =
+          '/api/v1/site-route-identities/harbor-network/main-hall';
+        async function request(
+          method: string,
+          url: string,
+          credential: string,
+          selection: Record<string, string> = {},
+          payload?: object,
+        ) {
+          return fetch('http://127.0.0.1:' + apiPort + url, {
+            method,
+            headers: {
+              authorization: 'Bearer ' + credential,
+              ...selection,
+              ...(payload ? { 'content-type': 'application/json' } : {}),
+            },
+            ...(payload ? { body: JSON.stringify(payload) } : {}),
+          });
+        }
+        const ownerSelection = { 'x-becomuna-organization': IDS.harbor };
+        const claimed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          slug,
+        );
+        assert.equal(claimed.status, 200);
+        const identity = {
+          organizationId: IDS.harbor,
+          siteId,
+          ...slug,
+        };
+        assert.deepEqual(await claimed.json(), identity);
+        const replay = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          slug,
+        );
+        assert.equal(replay.status, 200);
+        assert.deepEqual(await replay.json(), identity);
+        const renamed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          ownerSelection,
+          { ...slug, siteSlug: 'new-hall' },
+        );
+        assert.equal(renamed.status, 409);
+        const narrowed = await request(
+          'POST',
+          claimPath,
+          owner.credential,
+          {
+            ...ownerSelection,
+            'x-becomuna-operation': IDS.harborOperation,
+          },
+          slug,
+        );
+        assert.equal(narrowed.status, 403);
+        const resolved = await request(
+          'GET',
+          lookupPath,
+          owner.credential,
+          ownerSelection,
+        );
+        assert.equal(resolved.status, 200);
+        assert.deepEqual(await resolved.json(), identity);
+        const cacheControl = resolved.headers.get('cache-control');
+        assert.equal(cacheControl, 'private, no-store');
+        const outsider = await signIn('outsider');
+        assert.ok(outsider?.credential);
+        const hidden = await request('GET', lookupPath, outsider.credential, {
+          'x-becomuna-organization': IDS.fields,
+        });
+        assert.equal(hidden.status, 404);
+        const learner = await signIn('learner-a');
+        assert.ok(learner?.credential);
+        const privateRoute = await request(
+          'GET',
+          lookupPath,
+          learner.credential,
+        );
+        assert.equal(privateRoute.status, 404);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT o.route_slug || '/' || s.route_slug
+               FROM organizations o JOIN sites s ON s.owner_id=o.id
+               WHERE o.id='${IDS.harbor}' AND s.id='${siteId}'`,
+          ).trim(),
+          'harbor-network/main-hall',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE action='route.site.claimed' AND object_id='${siteId}'`,
+          ).trim(),
+          '1',
+        );
+      });
+      await test('REF-10 managed Go Link lifecycle and visibility', async () => {
+        const owner = await signIn('staff-a');
+        assert.ok(owner?.credential);
+        const org = IDS.harbor;
+        const siteId = 'f1000000-0000-4000-8000-000000000004';
+        const path = '/api/v1/organizations/' + org + '/go-links';
+        const code = 'fixture-http-managed-site';
+        const destinationPath = '/api/v1/go/' + code + '/destination';
+        const baseUrl = 'http://127.0.0.1:' + apiPort;
+        const payload = {
+          code,
+          title: 'Harbor Hall link',
+          siteId,
+          classId: null,
+          startsAt: new Date(Date.now() - 60000).toISOString(),
+          expiresAt: new Date(Date.now() + 3600000).toISOString(),
+          idempotencyKey: 'managed-go-link-reference-01',
+        };
+        async function request(
+          method: string,
+          route: string,
+          credential: string,
+          organization: string,
+          body?: object,
+        ) {
+          return fetch(baseUrl + route, {
+            method,
+            headers: {
+              authorization: 'Bearer ' + credential,
+              'x-becomuna-organization': organization,
+              ...(body ? { 'content-type': 'application/json' } : {}),
+            },
+            ...(body ? { body: JSON.stringify(body) } : {}),
+          });
+        }
+        const create = await request(
+          'POST',
+          path,
+          owner.credential,
+          org,
+          payload,
+        );
+        assert.equal(create.status, 200);
+        const result = (await create.json()) as { id: string };
+        assert.ok(result.id);
+        const replay = await request(
+          'POST',
+          path,
+          owner.credential,
+          org,
+          payload,
+        );
+        assert.equal(replay.status, 200);
+        assert.deepEqual(await replay.json(), result);
+        const resolved = await fetch(baseUrl + destinationPath);
+        assert.equal(resolved.status, 200);
+        assert.equal(resolved.headers.get('cache-control'), 'no-store');
+        assert.deepEqual(await resolved.json(), {
+          id: result.id,
+          kind: 'site',
+          websiteId: null,
+          destination: null,
+          siteId,
+          classId: null,
+        });
+        const list = await request(
+          'GET',
+          path + '?search=' + code,
+          owner.credential,
+          org,
+        );
+        assert.equal(list.status, 200);
+        const page = (await list.json()) as { items: { id: string }[] };
+        assert.equal(page.items.length, 1);
+        assert.equal(page.items[0]?.id, result.id);
+        const outsider = await signIn('outsider');
+        assert.ok(outsider?.credential);
+        const foreign = await request(
+          'GET',
+          path,
+          outsider.credential,
+          IDS.fields,
+        );
+        assert.equal(foreign.status, 404);
+        const transition = path + '/' + result.id + '/transitions';
+        for (const action of ['pause', 'resume', 'revoke'] as const) {
+          const changed = await request(
+            'POST',
+            transition,
+            owner.credential,
+            org,
+            { action },
+          );
+          assert.equal(changed.status, 200);
+          const publicLink = await fetch(baseUrl + destinationPath);
+          assert.equal(publicLink.status, action === 'resume' ? 200 : 404);
+        }
+        const denied = await request(
+          'POST',
+          transition,
+          owner.credential,
+          org,
+          { action: 'resume' },
+        );
+        assert.equal(denied.status, 422);
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM website_go_links
+               WHERE id='${result.id}' AND state='disabled'
+                 AND revoked_at IS NOT NULL AND site_id='${siteId}'`,
+          ).trim(),
+          '1',
+        );
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT count(*) FROM audit_events
+               WHERE object_id='${result.id}' AND action='go_link.created'`,
+          ).trim(),
+          '1',
+        );
       });
     } finally {
       await app.close();

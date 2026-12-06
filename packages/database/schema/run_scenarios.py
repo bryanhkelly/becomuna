@@ -37,8 +37,12 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "resource_meetings.sql",
     ROOT / "schema" / "scenarios" / "shared_foundation_structure.sql",
     ROOT / "schema" / "scenarios" / "resource_grants_meeting_launch.sql",
+    ROOT / "schema" / "candidates" / "contextual-messaging-scenario.sql",
     ROOT / "schema" / "candidates" / "student-safeguarding-readiness-scenario.sql",
     ROOT / "schema" / "candidates" / "student-support-lifecycle-scenario.sql",
+    ROOT / "schema" / "scenarios" / "friendly_site_identity.sql",
+    ROOT / "schema" / "scenarios" / "managed_go_links.sql",
+    ROOT / "schema" / "scenarios" / "instruction_participant_scope.sql",
 ]
 
 
@@ -63,12 +67,69 @@ def main() -> None:
     print("professional profile publication scenarios passed")
     psql_file(ROOT / "schema" / "scenarios" / "study_groups.sql", database)
     print("study group canonical collaboration scenarios passed")
+    psql_file(ROOT / "schema" / "candidates" / "attendance-restoration-scenario.sql", database)
+    print("attendance candidate authorization and lineage scenarios passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "attendance-operations-scenario.sql", database)
+    print("attendance schedule and batch scenarios passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "attendance-site-verification-scenario.sql", database)
+    print("attendance exact-site and facilitated verification scenarios passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "attendance-advance-notices-scenario.sql", database)
+    print("advance absence notices passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "admission-application-readback-scenario.sql", database)
+    print("admission application readback passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "registrar-admission-queue-scenario.sql", database)
+    print("registrar admission queue passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "report-cards-credential-read-projections-scenario.sql", database)
+    print("report card and credential read projections passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "class-completion-award-lifecycle-scenario.sql", database)
+    print("class and deployment award lifecycle and private artifacts passed (rolled back)")
+    psql_file(ROOT / "schema" / "scenarios" / "report_card_configuration.sql", database)
+    print("report card configuration and teacher checkpoints passed (rolled back)")
+    psql_file(ROOT / "schema" / "scenarios" / "learner_credential_access.sql", database)
+    print("learner credential access grants passed (rolled back)")
+    run_migrated_media_acceptance(maintenance)
     print(
         "scenarios passed database="
         + database
         + " files=" + ",".join(str(p.relative_to(ROOT)) for p in SCENARIOS)
         + " production_ready=false"
     )
+
+
+def run_migrated_media_acceptance(maintenance: str) -> None:
+    """Classroom rehearsal media (0058) on the numbered migration chain with the
+    API foundation seed and instruction delivery fixture it was written against."""
+    import subprocess
+    from urllib.parse import quote
+
+    database = "becomuna_test_classroom_media"
+    assert_disposable(database)
+    run(
+        f"DROP DATABASE IF EXISTS {database} WITH (FORCE);\n"
+        f"CREATE DATABASE {database};\n",
+        maintenance,
+    )
+    user = quote(os.environ.get("PGUSER", "postgres"), safe="")
+    password = os.environ.get("PGPASSWORD")
+    credentials = user + (":" + quote(password, safe="") if password else "")
+    host = os.environ.get("PGHOST", "localhost")
+    port = os.environ.get("PGPORT", "5432")
+    repository = ROOT.parents[1]
+    subprocess.run(
+        ["node", "scripts/db-migrate.mjs"],
+        cwd=repository,
+        env={
+            **os.environ,
+            "MIGRATION_DATABASE_URL": f"postgresql://{credentials}@{host}:{port}/{database}",
+            "BECOMUNA_ALLOW_DATABASE_MIGRATION": "1",
+        },
+        check=True,
+        capture_output=True,
+    )
+    psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)
+    psql_file(repository / "apps" / "api" / "tests" / "integration" / "fixtures" / "instruction_delivery.sql", database)
+    psql_file(ROOT / "schema" / "closure" / "classroom-rehearsal-media-scenario.sql", database)
+    print("classroom rehearsal media eligibility passed on migrated chain (rolled back)")
 
 
 if __name__ == "__main__":

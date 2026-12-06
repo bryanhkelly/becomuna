@@ -1,26 +1,17 @@
-function envString(name: string): string {
+import { parseApiBaseUrl } from './api-base-url.js';
+
+function envString(name: string): string | undefined {
   const viteEnv = (
     import.meta as ImportMeta & { env?: Record<string, string | undefined> }
   ).env;
   const value: unknown = viteEnv?.[name];
-  return typeof value === 'string' ? value.trim() : '';
+  return typeof value === 'string' ? value : undefined;
 }
-
-const apiBaseUrl = envString('VITE_API_BASE_URL');
 
 export interface WebConfiguration {
   apiBaseUrl: string;
 }
 
-if (!apiBaseUrl) {
-  throw new Error('VITE_API_BASE_URL is required.');
-}
-
-const parsedApiBaseUrl = new URL(apiBaseUrl);
-if (!['http:', 'https:'].includes(parsedApiBaseUrl.protocol)) {
-  throw new Error('VITE_API_BASE_URL must be an absolute HTTP(S) URL.');
-}
-
 export const webConfiguration: WebConfiguration = {
-  apiBaseUrl: parsedApiBaseUrl.toString().replace(/\/$/, ''),
+  apiBaseUrl: parseApiBaseUrl(envString('VITE_API_BASE_URL')),
 };

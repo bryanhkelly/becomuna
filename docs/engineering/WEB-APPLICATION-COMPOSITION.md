@@ -1,0 +1,47 @@
+# Web application composition
+
+## Ownership
+
+Route pages resolve the authenticated workspace, route parameters, navigation and feature composition. Extract cohesive feature panels, forms, read projections and controls into components. A component may own a canonical SDK interaction; pure presentation components receive explicit state and callbacks. Avoid page-to-page component imports and duplicate visual primitives. All authenticated UI uses the approved Brentwood public exports and layout-only application styles.
+
+## Reads
+
+Use `useSdkQuery` from `apps/web/src/lib/query.ts`. Query keys include the effective actor/represented subject and workspace scope, plus resource identity and relevant filters. Pass the supplied AbortSignal to SDK reads and collection iteration. Distinguish unavailable, failed, loading, empty, incomplete and successful projections. A request completion from a prior scope must not be published into the current workspace.
+
+## Writes
+
+Use `useSdkMutation` or the shared `OperationForm` for a single logical command. The shared lifecycle owns the in-flight lock, command error, accepted receipt, retry key and readback callback. Keep the same key on an ambiguous retry of an unchanged command; reset it when the user changes the draft or pass an explicit intent representing the exact payload. New resource IDs and multi-command lifecycle receipts are not interchangeable with idempotency keys. For a multi-command workflow preserve each stable identifier, accepted receipt and dependent operation; do not mechanically replace its retry logic. Do not report a successful write as rejected merely because readback failed. Scope changes hide old results and prevent stale callbacks, not necessarily server execution already in flight. Use the application `MutationNotice` adapter (composing Brentwood `Notice`) for command and readback errors. It is not a separate Brentwood component.
+
+## Dates
+
+Use `formatDate`, `formatDateTime`, `formatMonth` and `viewerTimeZone` from `lib/format.ts` for date display. Date-only values are civil dates and do not shift with viewer timezone. Supply an authoritative site/event timezone when returned by the API; otherwise instant display follows viewer locale and zone. Invalid site zones use explicit ISO display, not an invented zone. Business scheduling calculations, input conversion, and stored dates remain in their canonical domain logic.
+
+## Verification
+
+Component tests run with React Testing Library and jsdom under the existing web test command. Use controlled fake command callbacks only in isolated component tests; actual authorization and persisted effects remain covered by canonical API and browser workflows. Exercise permission-dependent controls, busy/disabled behavior, errors, empty states, retries, scope changes and readback. Run the full canonical lint, format, typecheck, build, Brentwood, unit, database/API and browser gates before integration into main.
+
+The consolidation refactor prioritizes learner Class, staff Class and facilitator workflows. Remaining large pages and specialized multi-step mutations require incremental extraction and complete regression evidence, not mechanical rewrites.
+
+## Shared infrastructure contracts
+
+Use `useScopedSdk` for authenticated feature access. The API context provider owns one SDK client per context; the session supplies the effective scope and headers. Do not construct another client in ordinary feature code. Authentication and public routes may still use unscoped access explicitly.
+
+Queries with the same complete scope/resource/filter key share one active resource and one initial request. Refreshing or invalidating that exact key updates mounted consumers. A failed explicit refresh rejects its completion promise, while the query also exposes its error; fire-and-forget retry buttons may ignore it. Mutation readback callbacks must return the refresh promise, not discard it with `void`. Cache epoch changes abort reads and suppress stale publication.
+
+Operation forms infer field names and accepted result types. Use `draftKey` for an external command identity change, and `renderResult` for domain-specific receipts (including codes or links that the operator must retain). Do not dump arbitrary response JSON into the UI.
+
+Credential administration composes shared definition, lifecycle and issuance controls for Class and deployment scopes. The model separates pure projections from SDK transport, and deployment evidence remains a scope-specific input. Prefer the form's `refresh` callbacks for readback and `onSuccess` only for accepted-result side effects. Use field validators for user-correctable input and map API field errors to Brentwood fields; server validation and authorization remain authoritative.
+
+## Frontend architectural guardrails
+
+The architecture check scans web source imports and command boundaries. The fixed pre-alignment commit is the initial debt ceiling: new violations fail CI, including new dependency cycles and additional direct SDK construction. The baseline is immutable; do not advance it to hide debt. A full Git checkout is required to compare the initial snapshot. Review page and component complexity reports rather than splitting files solely to meet a line count. Existing Brentwood checks remain mandatory.
+
+## Resource and workflow reuse
+
+Own SDK resource definitions in shared resource hooks. A typed definition serializes the scope and argument tuple rather than concatenating ambiguous filters. Keep page size and bounded completeness in the key when they change the projection. Register shared query resources only after a consumer subscribes. The calendar agenda shares presentation, not authorization or the underlying personal/institutional query. Use the operation draft, field control and receipt modules through OperationForm. Study-session retries retain event identity, timestamp and accepted intermediate steps; use the shared mutation lifecycle for final receipt/readback. Credential artifacts verify the server checksum and current query scope before browser download.
+
+## Selection and projection boundaries
+
+Preserve explicit workspace selection separately from the server's resolved operation and site display metadata. Session and SDK request infrastructure own that distinction; feature components must not silently turn a displayed site into a request header. See the [API development standards](../api/foundation/DEVELOPMENT-STANDARDS.md) and [consolidation checkpoint](CONSOLIDATION-CHECKPOINT.md).
+
+For bounded collections, use `CollectionState` where its completeness contract applies. It adapts data to canonical Brentwood feedback and must not claim an incomplete result is empty. See the [Brentwood integration audit](BRENTWOOD-INTEGRATION-AUDIT.md) for presentation-pattern evidence.

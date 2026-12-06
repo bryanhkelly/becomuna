@@ -30,6 +30,9 @@ environments use `npm run doctor`. Keep credentials outside Git.
 Confirm the Netlify package directory and Cloudflare dashboard settings.
 The Worker name must match the existing project. Set VITE_API_BASE_URL to
 the intended HTTPS API endpoint; never put secrets in VITE_ variables.
+The production build refuses to run when VITE_API_BASE_URL is missing or is
+not an absolute HTTP(S) URL, so an unbound artifact is never emitted; set it
+for local `npm run check` and `npm run build` as well.
 Preview and staging must use isolated APIs and databases. Build jobs must
 not have production database migration credentials.
 
@@ -56,3 +59,11 @@ CI records the report. The proposed budgets (250 KB initial JavaScript,
 150 KB per route chunk) are observational until an accepted baseline exists.
 Run `npm run security:audit` to check production dependencies at high severity.
 Registry access is required; investigate findings before promoting releases.
+
+## Clean contract and SDK verification
+
+Install exact dependencies at the root. When canonical routes or schemas change, build the API, generate OpenAPI with `npm run contracts:generate`, run `npm run sdk:generate`, then `npm run build -w @becomuna/sdk`. Run `npm run contracts:check` and `npm run sdk:check` to verify drift. Build the SDK before linting or typechecking consumers, especially after cleaning compiled output. Use the dependency-aware `npm run build:web` path, not direct Vite invocation for acceptance.
+
+`npm run sdk:prepare` runs that dependency chain in order: build the API, verify the OpenAPI contract against registered routes, verify the generated SDK against the contract, then build SDK declarations. The root `check` command and the web prebuild both start with it, so documentation, lint, formatting and consumer types never run against a stale or drifted SDK. Regeneration is still explicit when canonical routes change. Do not suppress drift or lint failures.
+
+Run canonical integration and browser suites against disposable PostgreSQL 18 using the synthetic fixtures and configuration in `.github/workflows/ci.yml`. Browser acceptance requires `BECOMUNA_DISPOSABLE=1` and the approved local disposable `MIGRATION_DATABASE_URL`. Never use primary credentials. Local checks do not substitute for both exact-revision CI jobs.

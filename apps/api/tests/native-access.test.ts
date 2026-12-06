@@ -93,6 +93,7 @@ void test('native sessions use the common workspace without OIDC', async () => {
               site_name: null,
               role_code: 'platform_operator',
               permission_code: 'administer_accounts',
+              site_scoped: false,
             },
           ],
         } as never;
@@ -123,7 +124,9 @@ void test('native sessions use the common workspace without OIDC', async () => {
     operationName: null,
     siteId: null,
     siteName: null,
+    siteScoped: false,
     roles: ['platform_operator'],
     capabilities: ['administer_accounts'],
+    operationIds: [],
   });
 });

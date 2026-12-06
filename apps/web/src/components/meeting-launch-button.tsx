@@ -1,13 +1,12 @@
-import { Button, WorkspaceNotice, Typography } from '@becomuna/brentwood';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { Button, Notice, Typography } from '@becomuna/brentwood';
+import { useEffect, useRef, useState } from 'react';
 import {
   meetingAvailability,
   type MeetingSchedule,
 } from '../lib/meeting-availability.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { safeMeetingUrl } from '../lib/meeting-navigation.js';
-import { useSession } from '../lib/session.js';
 
 export function MeetingLaunchButton({
   occurrenceId,
@@ -18,9 +17,7 @@ export function MeetingLaunchButton({
   schedule?: MeetingSchedule;
   audience?: 'learner' | 'staff';
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const [pending, setPending] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const availability = schedule
@@ -109,9 +106,9 @@ export function MeetingLaunchButton({
         </Typography>
       ) : null}
       {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
     </div>
   );

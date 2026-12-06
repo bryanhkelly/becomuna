@@ -1,20 +1,30 @@
+import { useAcademicTranscripts } from '../lib/academic-record-queries.js';
+import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
+import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import {
+  AcademicTranscriptRecord,
+  type AcademicTranscript,
+} from '../components/academic-transcript-record.js';
+import { ReportCardAdministration } from '../components/report-card-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { TranscriptIssuanceForm } from '../components/transcript-issuance-form.js';
+import { unwrap } from '../lib/api.js';
+import { returnedSupersededTranscripts } from '../lib/learner-records.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type EnrollmentPlacement = {
   enrollmentId: string;
@@ -25,63 +35,36 @@ type EnrollmentPlacement = {
   creditMode: string;
 };
 
-type AcademicStudent = {
-  id: string;
-  personId: string;
-  institutionId: string;
-  studentNumber: string;
-  status: string;
-};
-
-type AcademicTranscript = {
-  id: string;
-  studentRecordId: string;
-  learnerId: string;
-  snapshot: Record<string, unknown>;
-  issuedAt: string | null;
-  supersedesId: string | null;
-};
+type AcademicStudent =
+  paths['/api/v1/academic-students']['get']['responses'][200]['content']['application/json']['items'][number];
 
 export function RegistrarPage() {
-  const { context } = useApiContext();
-  const { headers, scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
-  const operationId = session?.workspace.operationId || '';
-  const placements = useSdkQuery(
-    `${scopeKey}:registrar:enrollment-placements`,
-    async (signal) => {
-      const response = await client.GET('/api/v1/enrollments', {
-        headers,
-        signal,
-        params: { query: { limit: 100 } },
-      });
-      return unwrap(response);
-    },
-  );
+  const { client, headers, scopeKey, operationId } = useScopedSdk();
+  const placements = useEnrollmentPlacements();
   const students = useSdkQuery(
     `${scopeKey}:registrar:academic-students`,
     async (signal) => {
       if (!operationId) throw new Error('Select an operation workspace first.');
-      const response = await client.GET('/api/v1/academic-students', {
-        headers,
-        signal,
-        params: { query: { operationId, limit: 100 } },
-      });
-      return unwrap(response);
+      return iterateCollection<AcademicStudent>(
+        async (cursor) =>
+          unwrap(
+            await client.GET('/api/v1/academic-students', {
+              headers,
+              signal,
+              params: {
+                query: {
+                  operationId,
+                  limit: 99,
+                  ...(cursor ? { cursor } : {}),
+                },
+              },
+            }),
+          ),
+        { maxPages: 10, signal },
+      );
     },
   );
-  const transcripts = useSdkQuery(
-    `${scopeKey}:registrar:academic-transcripts`,
-    async (signal) => {
-      if (!operationId) throw new Error('Select an operation workspace first.');
-      const response = await client.GET('/api/v1/academic-transcripts', {
-        headers,
-        signal,
-        params: { query: { operationId, limit: 100 } },
-      });
-      return unwrap(response);
-    },
-  );
+  const transcripts = useAcademicTranscripts(operationId, 99);
 
   const placementColumns = useMemo<DirectoryColumn<EnrollmentPlacement>[]>(
     () => [
@@ -114,18 +97,22 @@ export function RegistrarPage() {
     ],
     [],
   );
+  const superseded = useMemo(
+    () => returnedSupersededTranscripts(transcripts.data?.items ?? []),
+    [transcripts.data],
+  );
   const transcriptColumns = useMemo<DirectoryColumn<AcademicTranscript>[]>(
     () => [
       {
         id: 'issued',
         title: 'Issued',
         render: (item) =>
-          item.issuedAt ? new Date(item.issuedAt).toLocaleString() : 'Pending',
+          item.issuedAt ? formatDateTime(item.issuedAt) : 'Pending',
       },
       {
         id: 'student',
         title: 'Academic student',
-        render: (item) => item.studentRecordId,
+        render: (item) => item.snapshot.student_number,
       },
       {
         id: 'revision',
@@ -138,14 +125,15 @@ export function RegistrarPage() {
         render: (item) => (
           <details>
             <summary>View server-issued snapshot</summary>
-            <pre className="result-json">
-              {JSON.stringify(item.snapshot, null, 2)}
-            </pre>
+            <AcademicTranscriptRecord
+              transcript={item}
+              superseded={superseded.has(item.id)}
+            />
           </details>
         ),
       },
     ],
-    [],
+    [superseded],
   );
 
   return (
@@ -166,25 +154,25 @@ export function RegistrarPage() {
         }
       />
       {!operationId ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Select an operation workspace before using registrar records or
           commands.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Credit and noncredit participation share the native Class lifecycle. An
         academic student record and placement are not substitutes for program
         enrollment, and the browser never calculates official credit or
         graduation eligibility.
-      </WorkspaceNotice>
+      </Notice>
       <div className="operations-grid">
-        <WorkspacePanel
+        <Panel
           title="Enrollment placements"
-          description="Confirmed common participation and native Class placement readback."
+          description="Personal and guardian-authorized placements. This is not an operation-wide registrar roster."
         >
           <DirectoryTable
             label="Enrollment placements"
-            caption="Authorized enrollment placements for the current context."
+            caption="Self and guardian placement history returned by the canonical enrollment API."
             rows={placements.data?.items || []}
             columns={placementColumns}
             rowKey={(item) => item.classEnrollmentId}
@@ -200,8 +188,14 @@ export function RegistrarPage() {
               />
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel
+          {placements.data && !placements.data.complete ? (
+            <Notice tone="attention">
+              More placements exist beyond the bounded collection. The displayed
+              records are not the entire history.
+            </Notice>
+          ) : null}
+        </Panel>
+        <Panel
           title="Academic students"
           description="Formal school records scoped to the selected operation."
         >
@@ -218,9 +212,16 @@ export function RegistrarPage() {
             onRetry={() => void students.refetch()}
             empty={<EmptyState title="No academic students" kind="records" />}
           />
-        </WorkspacePanel>
+        </Panel>
       </div>
-      <WorkspacePanel
+      <ReportCardAdministration
+        key={scopeKey}
+        operationId={operationId}
+        classes={[
+          ...new Set((placements.data?.items ?? []).map((row) => row.classId)),
+        ].map((id) => ({ id, title: id }))}
+      />
+      <Panel
         title="Issued transcripts"
         description="Read-only snapshots returned by the API. Locally rendered content is not an issued credential or downloadable legal record."
       >
@@ -237,9 +238,46 @@ export function RegistrarPage() {
           onRetry={() => void transcripts.refetch()}
           empty={<EmptyState title="No issued transcripts" kind="records" />}
         />
-      </WorkspacePanel>
+      </Panel>
+      <Panel
+        title="Issue academic transcript"
+        description="Choose an authorized academic student and, for a correction, an existing issuance. The server determines whether coursework and issuer authority permit issuance."
+      >
+        {students.data?.complete === false ||
+        transcripts.data?.complete === false ? (
+          <Notice tone="attention">
+            The returned academic records exceed the current search bound.
+            Issuance selection is unavailable until a complete scoped search is
+            supported.
+          </Notice>
+        ) : (students.loading && !students.data) ||
+          (transcripts.loading && !transcripts.data) ? (
+          <Notice tone="info">Loading authorized academic records.</Notice>
+        ) : students.error || transcripts.error ? (
+          <Notice tone="danger">
+            Academic records could not be loaded. Retry the tables above before
+            issuing a transcript.
+          </Notice>
+        ) : operationId && students.data && transcripts.data ? (
+          <TranscriptIssuanceForm
+            key={scopeKey}
+            students={students.data.items}
+            transcripts={transcripts.data.items}
+            refreshing={students.loading || transcripts.loading}
+            onIssue={async (values) =>
+              unwrap(
+                await client.POST('/api/v1/academic-transcripts', {
+                  headers,
+                  body: { operationId, ...values },
+                }),
+              )
+            }
+            refresh={[transcripts.refetch]}
+          />
+        ) : null}
+      </Panel>
       <div className="operations-grid">
-        <WorkspacePanel title="Create academic year">
+        <Panel title="Create academic year">
           <OperationForm
             compact
             fields={[
@@ -267,8 +305,8 @@ export function RegistrarPage() {
               )
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Create academic term">
+        </Panel>
+        <Panel title="Create academic term">
           <OperationForm
             compact
             fields={[
@@ -301,8 +339,8 @@ export function RegistrarPage() {
               )
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Create academic student">
+        </Panel>
+        <Panel title="Create academic student">
           <OperationForm
             compact
             fields={[
@@ -327,10 +365,10 @@ export function RegistrarPage() {
                 }),
               )
             }
-            onSuccess={() => void students.refetch()}
+            refresh={[students.refetch]}
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Place academic student">
+        </Panel>
+        <Panel title="Place academic student">
           <OperationForm
             compact
             fields={[
@@ -373,8 +411,8 @@ export function RegistrarPage() {
               )
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel
+        </Panel>
+        <Panel
           title="Adopt official grade"
           description="Uses a released outcome; it does not average assignments or promote a draft grade."
         >
@@ -416,8 +454,8 @@ export function RegistrarPage() {
               )
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Award academic credit">
+        </Panel>
+        <Panel title="Award academic credit">
           <OperationForm
             compact
             fields={[
@@ -444,42 +482,8 @@ export function RegistrarPage() {
               )
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Issue academic transcript">
-          <OperationForm
-            compact
-            fields={[
-              {
-                name: 'studentRecordId',
-                label: 'Academic student ID',
-                required: true,
-              },
-              { name: 'priorIssuanceId', label: 'Prior transcript ID' },
-            ]}
-            submitLabel="Issue transcript"
-            onSubmit={async (values) =>
-              unwrap(
-                await client.POST('/api/v1/academic-transcripts', {
-                  headers,
-                  body: {
-                    studentRecordId: formText(values['studentRecordId']).trim(),
-                    operationId,
-                    ...(formText(values['priorIssuanceId']).trim()
-                      ? {
-                          priorIssuanceId: formText(
-                            values['priorIssuanceId'],
-                          ).trim(),
-                        }
-                      : {}),
-                    idempotencyKey: formText(values['idempotencyKey']),
-                  },
-                }),
-              )
-            }
-            onSuccess={() => void transcripts.refetch()}
-          />
-        </WorkspacePanel>
-        <WorkspacePanel title="Check graduation eligibility">
+        </Panel>
+        <Panel title="Check graduation eligibility">
           <OperationForm
             compact
             fields={[
@@ -529,8 +533,8 @@ export function RegistrarPage() {
               )
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel title="Record graduation decision">
+        </Panel>
+        <Panel title="Record graduation decision">
           <OperationForm
             compact
             fields={[
@@ -580,7 +584,7 @@ export function RegistrarPage() {
               )
             }
           />
-        </WorkspacePanel>
+        </Panel>
       </div>
     </PageFrame>
   );

@@ -1,14 +1,13 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSession } from '../lib/session.js';
 
 export function PlatformAccountsPage() {
@@ -27,9 +26,7 @@ export function PlatformAccountsPage() {
 }
 
 function PlatformAccountCommands() {
-  const { context } = useApiContext();
-  const { session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session } = useScopedSdk();
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
@@ -37,12 +34,12 @@ function PlatformAccountCommands() {
         title="Global accounts"
         subtitle="Manage account status independently of institutional role assignments."
       />
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         Account status affects access across organizations. Institutional access
         suspension remains in People and access. A global account directory is
         not yet exposed by the canonical API.
-      </WorkspaceNotice>
-      <WorkspacePanel title="Set global account status">
+      </Notice>
+      <Panel title="Set global account status">
         <OperationForm
           fields={[
             { name: 'personId', label: 'Person reference', required: true },
@@ -89,7 +86,7 @@ function PlatformAccountCommands() {
             );
           }}
         />
-      </WorkspacePanel>
+      </Panel>
     </PageFrame>
   );
 }

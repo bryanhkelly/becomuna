@@ -1,5 +1,7 @@
 # Prepared primary migration sequence
 
+**Historical environment ledger evidence.** These records are not the current primary database version or migration allocation. The numbered manifest governs source order; query the intended target ledger read-only before planning migration. See the [consolidation checkpoint](../../engineering/CONSOLIDATION-CHECKPOINT.md) for the reviewed source baseline.
+
 Primary `becomuna_v1` (`br-quiet-surf-bedh51zp`) is ledger-verified through `0019-funding-index-alignment`. Owner-authorized application of `0010`–`0019` completed on December 4, 2026 at 04:25 AM Pacific. This file preserves the frozen forward sequence and its execution evidence.
 
 For future applies, use the existing runner on explicit owner instruction, with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1` and `MIGRATION_DATABASE_URL` pointed at the approved target. Do not edit an artifact after it is recorded. Isolated branch `br-odd-paper-bezg6tnb` and primary now both record `0010` through `0019`.

@@ -7,6 +7,7 @@ import {
   uuidSchema,
 } from '../../foundation/http.js';
 import { createInstructionService } from './service.js';
+import { registerSessionAttendanceReadRoutes } from './attendance-history-routes.js';
 import type { Database } from '../../foundation/database.js';
 
 const classroomStateSchema = {
@@ -171,7 +172,17 @@ const attendanceBody = {
   properties: {
     revisionId: uuidSchema,
     expectedHead: { ...uuidSchema, nullable: true },
-    state: { type: 'string', minLength: 1, maxLength: 32 },
+    state: {
+      type: 'string',
+      enum: ['present', 'absent', 'late', 'excused', 'partial'],
+    },
+    runId: { ...uuidSchema, nullable: true },
+    explanation: {
+      type: 'string',
+      minLength: 1,
+      maxLength: 2000,
+      nullable: true,
+    },
   },
 } as const;
 
@@ -376,6 +387,7 @@ export function registerInstructionRoutes(
   app: FastifyInstance,
   database: Database,
 ): void {
+  registerSessionAttendanceReadRoutes(app, database);
   const service = createInstructionService(database);
   app.post(
     '/api/v1/organizations/:organizationId/operations/:operationId/staff-assignments',
@@ -651,6 +663,8 @@ export function registerInstructionRoutes(
           revisionId: string;
           expectedHead?: string | null;
           state: string;
+          runId?: string | null;
+          explanation?: string | null;
         },
       );
     },

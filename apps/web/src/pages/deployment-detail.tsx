@@ -1,3 +1,4 @@
+import { useSession } from '../lib/session.js';
 import {
   Button,
   DirectoryTable,
@@ -6,23 +7,24 @@ import {
   RecordFacts,
   RecordHeader,
   RecordLayout,
-  WorkspacePanel,
+  Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link, useParams } from 'react-router-dom';
-import { apiHeaders, createApi, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { useApiQuery } from '../lib/use-api-query';
+import { useSdkQuery } from '../lib/query';
 
 export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
-  const { context, configured } = useApiContext();
-  const api = createApi(context);
-  const query = useApiQuery(
-    `deployment:${deploymentId}:${context.operationId}`,
-    async () =>
+  const { context, configured, client: api } = useApiContext();
+  const { scopeKey } = useSession();
+  const query = useSdkQuery(
+    `${scopeKey}:deployment:${deploymentId}`,
+    async (signal) =>
       unwrap(
         await api.GET('/api/v1/deployments/{deploymentId}', {
+          signal,
           params: { path: { deploymentId } },
           headers: apiHeaders(context),
         }),
@@ -43,7 +45,7 @@ export function DeploymentDetailPage() {
       <QueryState
         loading={query.loading ? 'Loading deployment...' : undefined}
         error={query.error instanceof Error ? query.error.message : undefined}
-        onRetry={query.refresh}
+        onRetry={() => void query.refetch()}
       >
         <RecordLayout
           header={
@@ -57,10 +59,15 @@ export function DeploymentDetailPage() {
                   <Button asChild variant="outline">
                     <Link to="/deployments">Directory</Link>
                   </Button>
+                  <Button asChild variant="outline">
+                    <Link to={`/deployments/${deploymentId}/credentials`}>
+                      Program credentials
+                    </Link>
+                  </Button>
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={query.refresh}
+                    onClick={() => void query.refetch()}
                   >
                     Refresh
                   </Button>
@@ -69,7 +76,7 @@ export function DeploymentDetailPage() {
             />
           }
           main={
-            <WorkspacePanel
+            <Panel
               title="Native Classes"
               description="Classes projected from this deployment. The offering version does not itself authorize local operation."
             >
@@ -125,11 +132,11 @@ export function DeploymentDetailPage() {
                   />
                 }
               />
-            </WorkspacePanel>
+            </Panel>
           }
           rail={
             <div className="rail-stack">
-              <WorkspacePanel title="Deployment facts">
+              <Panel title="Deployment facts">
                 <RecordFacts
                   columns={1}
                   items={[
@@ -164,8 +171,8 @@ export function DeploymentDetailPage() {
                     { label: 'Ends', value: record?.endsAt || '-' },
                   ]}
                 />
-              </WorkspacePanel>
-              <WorkspacePanel title="Owned destinations">
+              </Panel>
+              <Panel title="Owned destinations">
                 <Link
                   to={`/classes?deployment=${encodeURIComponent(deploymentId)}`}
                 >
@@ -175,7 +182,7 @@ export function DeploymentDetailPage() {
                   Site qualification and branded publication remain APP-01 and
                   APP-05 workflows.
                 </p>
-              </WorkspacePanel>
+              </Panel>
             </div>
           }
         />

@@ -1,91 +1,21 @@
+import { PersonalAttendancePanel } from '../components/personal-attendance-panel.js';
+import { useAcademicTranscripts } from '../lib/academic-record-queries.js';
+import { formatDateTime } from '../lib/format.js';
 import {
-  EmptyState,
+  Stack,
   PageFrame,
   PageHeader,
-  QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
-  StatusBadge,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
-import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { CollectionState } from '../components/collection-state.js';
+import { AcademicTranscriptRecord } from '../components/academic-transcript-record.js';
 import {
-  currentAttendance,
   representedRecords,
+  returnedSupersededTranscripts,
 } from '../lib/learner-records.js';
-import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-
-type Attendance =
-  paths['/api/v1/daily-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
-type Transcript =
-  paths['/api/v1/academic-transcripts']['get']['responses'][200]['content']['application/json']['items'][number];
-
-function AttendanceRecords({
-  operationId,
-  learnerId,
-}: {
-  operationId: string;
-  learnerId: string;
-}) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
-  const records = useSdkQuery(
-    `${scopeKey}:learner-attendance:${operationId}:${learnerId}`,
-    (signal) =>
-      iterateCollection<Attendance>(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/daily-attendance', {
-              headers,
-              signal,
-              params: {
-                query: {
-                  operationId,
-                  limit: 50,
-                  ...(cursor ? { cursor } : {}),
-                },
-              },
-            }),
-          ),
-        { maxPages: 10, signal },
-      ),
-  );
-  const items = currentAttendance(records.data?.items ?? [], learnerId);
-  return (
-    <QueryState
-      loading={records.loading ? 'Loading attendance.' : undefined}
-      error={records.error instanceof Error ? records.error.message : undefined}
-      onRetry={() => void records.refetch()}
-      isEmpty={
-        !records.loading &&
-        items.length === 0 &&
-        records.data?.complete === true
-      }
-      empty={<EmptyState title="No current daily attendance records" />}
-    >
-      {records.data && !records.data.complete ? (
-        <WorkspaceNotice tone="attention">
-          This is a partial attendance history. Additional authorized records
-          may exist.
-        </WorkspaceNotice>
-      ) : null}
-      <ul className="workspace-list">
-        {items.map((item) => (
-          <li key={item.id}>
-            <strong>{item.attendanceDate}</strong>
-            <StatusBadge>{item.state}</StatusBadge>
-            {item.supersedesId ? <small>Corrected record</small> : null}
-          </li>
-        ))}
-      </ul>
-    </QueryState>
-  );
-}
 
 function TranscriptRecords({
   operationId,
@@ -94,72 +24,36 @@ function TranscriptRecords({
   operationId: string;
   learnerId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
-  const records = useSdkQuery(
-    `${scopeKey}:learner-transcripts:${operationId}:${learnerId}`,
-    (signal) =>
-      iterateCollection<Transcript>(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/academic-transcripts', {
-              headers,
-              signal,
-              params: {
-                query: {
-                  operationId,
-                  limit: 50,
-                  ...(cursor ? { cursor } : {}),
-                },
-              },
-            }),
-          ),
-        { maxPages: 10, signal },
-      ),
-  );
+  const records = useAcademicTranscripts(operationId, 50);
   const items = representedRecords(records.data?.items ?? [], learnerId)
     .filter((item) => item.issuedAt)
     .sort((a, b) => (b.issuedAt ?? '').localeCompare(a.issuedAt ?? ''));
+  const superseded = returnedSupersededTranscripts(items);
   return (
-    <QueryState
-      loading={records.loading ? 'Loading issued transcripts.' : undefined}
-      error={records.error instanceof Error ? records.error.message : undefined}
-      onRetry={() => void records.refetch()}
-      isEmpty={
-        !records.loading &&
-        items.length === 0 &&
-        records.data?.complete === true
-      }
-      empty={<EmptyState title="No issued transcripts returned" />}
+    <CollectionState
+      query={records}
+      itemCount={items.length}
+      loadingLabel="Loading issued transcripts."
+      emptyLabel="No issued transcripts returned"
+      incompleteLabel="Additional issued records may exist beyond this bounded history."
     >
-      {records.data && !records.data.complete ? (
-        <WorkspaceNotice tone="attention">
-          Additional issued records may exist beyond this bounded history.
-        </WorkspaceNotice>
-      ) : null}
-      <div className="page-stack">
+      <Stack>
         {items.map((item) => (
-          <WorkspacePanel
+          <Panel
             key={item.id}
             title="Official transcript"
             {...(item.issuedAt
-              ? { description: new Date(item.issuedAt).toLocaleString() }
+              ? { description: formatDateTime(item.issuedAt) }
               : {})}
           >
-            <p>
-              {item.supersedesId ? 'Corrected issuance' : 'Initial issuance'}
-            </p>
-            <details>
-              <summary>View issued record</summary>
-              <pre className="result-json">
-                {JSON.stringify(item.snapshot, null, 2)}
-              </pre>
-            </details>
-          </WorkspacePanel>
+            <AcademicTranscriptRecord
+              transcript={item}
+              superseded={superseded.has(item.id)}
+            />
+          </Panel>
         ))}
-      </div>
-    </QueryState>
+      </Stack>
+    </CollectionState>
   );
 }
 
@@ -189,18 +83,18 @@ export function LearnerRecordsPage({
           {family ? 'Back to Family' : 'Back to My Learning'}
         </Link>
       </p>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         {view === 'attendance'
           ? 'Official day-level attendance is distinct from session participation.'
           : 'These are server-issued transcripts, not calculated report cards or noncredit completion certificates.'}
-      </WorkspaceNotice>
-      {!operationId || !learnerId || (family && !isDependent) ? (
-        <WorkspaceNotice tone="info">
+      </Notice>
+      {view === 'attendance' ? (
+        <PersonalAttendancePanel family={family} />
+      ) : !operationId || !learnerId || (family && !isDependent) ? (
+        <Notice tone="info">
           Select an authorized operation and {family ? 'dependent' : 'account'}{' '}
           context to view records.
-        </WorkspaceNotice>
-      ) : view === 'attendance' ? (
-        <AttendanceRecords operationId={operationId} learnerId={learnerId} />
+        </Notice>
       ) : (
         <TranscriptRecords operationId={operationId} learnerId={learnerId} />
       )}

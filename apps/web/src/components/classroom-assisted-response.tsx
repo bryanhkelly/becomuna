@@ -3,8 +3,8 @@ import {
   Field,
   Select,
   Textarea,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { useId, useMemo, useState } from 'react';
 import { createApi, requestId, unwrap } from '../lib/api.js';
@@ -92,7 +92,7 @@ export function ClassroomAssistedResponse({
   }
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Record an assisted response"
       description="For a learner without a device, record only the answer they actually provide. This is not an attendance or grade decision."
     >
@@ -100,9 +100,9 @@ export function ClassroomAssistedResponse({
       <p>{activity.body}</p>
       {receipt ? (
         <>
-          <WorkspaceNotice tone="success">
+          <Notice tone="success">
             Assisted response accepted. Receipt: {receipt}
-          </WorkspaceNotice>
+          </Notice>
           <Button
             type="button"
             variant="secondary"
@@ -180,10 +180,10 @@ export function ClassroomAssistedResponse({
         </form>
       )}
       {error && (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       )}
-    </WorkspacePanel>
+    </Panel>
   );
 }

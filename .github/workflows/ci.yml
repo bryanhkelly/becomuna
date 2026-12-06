@@ -37,9 +37,14 @@ jobs:
       PGDATABASE: postgres
       BECOMUNA_DATABASE: becomuna_test_core
       BECOMUNA_DISPOSABLE: '1'
+      # The production web build is bound to its API and refuses to build
+      # without one; this verifies the artifact against the local API.
+      VITE_API_BASE_URL: http://127.0.0.1:3418
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -56,6 +61,30 @@ jobs:
           npm run brentwood:test
       - name: Install exact dependency tree
         run: npm ci --no-audit --no-fund
+      - name: Audit installed Brentwood exports and canonical usage
+        run: |
+          npm run brentwood:audit -- /tmp/becomuna-brentwood-audit.json
+          node --test scripts/audit-brentwood-usage.test.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: brentwood-usage-${{ github.sha }}
+          path: /tmp/becomuna-brentwood-audit.json
+          if-no-files-found: ignore
+      - name: Enforce frontend architecture and exercise rule fixtures
+        run: |
+          npm run architecture:check
+          node --test scripts/web-architecture.test.mjs
+      - name: Verify agent documentation and coordination state
+        run: |
+          npm run docs:check
+          npm run docs:test
+          node scripts/docs-inventory.mjs > /tmp/becomuna-docs-inventory.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: documentation-inventory-${{ github.sha }}
+          path: /tmp/becomuna-docs-inventory.json
+          if-no-files-found: error
       - name: Verify clean standalone web deployment build
         run: |
           rm -rf packages/sdk/dist apps/web/dist
@@ -114,7 +143,7 @@ jobs:
       - run: npm run smoke
       - name: Verify release artifact integrity
         run: npm run release:artifact:check
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-${{ github.sha }}
           path: apps/web/dist
@@ -148,8 +177,8 @@ jobs:
       MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/becomuna_test_migration
       VITE_API_BASE_URL: http://127.0.0.1:3418
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -182,7 +211,7 @@ jobs:
             -f packages/database/schema/seed_synthetic_ecosystem.sql
       - name: Authenticated Brentwood browser regression
         run: npm run test:browser
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: brentwood-browser-${{ github.sha }}

@@ -24,12 +24,17 @@ import {
   loadResendReceiptTarget,
   type ResendReceiptTarget,
 } from './modules/communications/receipt-route.js';
+import { registerClassMessagingRoutes } from './modules/communications/class-messaging-routes.js';
+import { registerInternalMessagingRoutes } from './modules/communications/internal-messaging-routes.js';
 import { registerCommunicationsRoutes } from './modules/communications/routes.js';
 import { registerConferenceRoutes } from './modules/conferences/routes.js';
 import { registerCrmRoutes } from './modules/crm/routes.js';
 import { registerIdentityRoutes } from './modules/identity/routes.js';
 import { createIdentityService } from './modules/identity/service.js';
-import { registerOrganizationRoutes } from './modules/organization/routes.js';
+import {
+  registerFriendlySiteIdentityRoutes,
+  registerOrganizationRoutes,
+} from './modules/organization/routes.js';
 import { registerInstructionRoutes } from './modules/instruction/routes.js';
 import { registerLearningRoutes } from './modules/learning/routes.js';
 import { registerStudyGroupRoutes } from './modules/study-groups/routes.js';
@@ -395,6 +400,7 @@ export async function createApp(
 
   registerIdentityRoutes(app, createIdentityService(database, verifier));
   registerOrganizationRoutes(app, database, verifier);
+  registerFriendlySiteIdentityRoutes(app, database);
   registerInstructionRoutes(app, database);
   registerLearningRoutes(app, database);
   registerStudyGroupRoutes(app, database);
@@ -405,6 +411,8 @@ export async function createApp(
   registerWorkspaceRoutes(app, database);
   registerCommerceRoutes(app, database);
   registerCommunicationsRoutes(app, database);
+  registerClassMessagingRoutes(app, database);
+  registerInternalMessagingRoutes(app, database);
   const receiptTarget =
     overrides.resendReceiptTarget ?? loadResendReceiptTarget(process.env);
   await registerResendReceiptRoute(app, receiptTarget);

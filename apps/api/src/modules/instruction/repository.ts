@@ -90,31 +90,6 @@ export function schedule(
   );
 }
 
-/** Restricted, session-attributed attendance revision; no direct table mutation. */
-export function recordAttendance(
-  sql: Sql,
-  input: {
-    sessionId: string;
-    digest: string;
-    participantId: string;
-    revisionId: string;
-    expectedHead: string | null;
-    state: string;
-  },
-) {
-  return sql.query<{ id: string }>(
-    `SELECT becomuna_auth.record_attendance($1,$2,$3,$4,$5,$6) AS id`,
-    [
-      input.sessionId,
-      input.digest,
-      input.participantId,
-      input.revisionId,
-      input.expectedHead,
-      input.state,
-    ],
-  );
-}
-
 /** Onsite evidence, not an official daily-attendance or custody decision. */
 export function recordPresence(
   sql: Sql,
@@ -941,5 +916,109 @@ export function heartbeatDevice(
   return sql.query<{ id: string }>(
     'SELECT becomuna_auth.instruction_device_heartbeat($1,$2,$3) AS id',
     [input.sessionId, input.digest, input.connectionId],
+  );
+}
+
+export interface SessionAttendanceRow extends QueryResultRow {
+  revision_id: string;
+  participant_id: string;
+  learner_id: string;
+  state: string;
+  recorded_by: string;
+  observed_at: Date;
+  is_current: boolean;
+  supersedes_id: string | null;
+}
+
+export function sessionAttendanceHistory(
+  sql: Sql,
+  occurrenceId: string,
+  limit: number,
+  after: string | null,
+  subjectId: string | null,
+) {
+  return sql.query<SessionAttendanceRow>(
+    `SELECT revision_id, participant_id, learner_id, state, recorded_by,
+            observed_at, is_current, supersedes_id
+     FROM becomuna_auth.session_attendance_history($1,$2,$3,$4)`,
+    [occurrenceId, limit, after, subjectId],
+  );
+}
+
+export interface SiteSessionAttendanceRow extends QueryResultRow {
+  participant_id: string;
+  occurrence_id: string;
+  class_id: string;
+  class_title: string;
+  enrollment_id: string;
+  learner_id: string;
+  given_name: string;
+  family_name: string;
+  starts_at: Date;
+  ends_at: Date;
+  session_state: string;
+  revision_id: string | null;
+  attendance_state: string | null;
+  run_id: string | null;
+  verification_closes_at: Date | null;
+  can_record: boolean;
+}
+
+export function siteSessionAttendanceRoster(
+  sql: Sql,
+  operationId: string,
+  siteId: string,
+  date: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<SiteSessionAttendanceRow>(
+    `SELECT participant_id, occurrence_id, class_id, class_title, enrollment_id,
+            learner_id, given_name, family_name, starts_at, ends_at, session_state,
+            revision_id, attendance_state, run_id, verification_closes_at, can_record
+     FROM becomuna_auth.site_session_attendance_roster($1,$2,$3,$4,$5)`,
+    [operationId, siteId, date, limit, after],
+  );
+}
+
+export function recordVerifiedSessionAttendance(
+  sql: Sql,
+  input: {
+    sessionId: string;
+    digest: string;
+    participantId: string;
+    revisionId: string;
+    expectedHead: string | null;
+    state: string;
+    runId: string | null;
+    explanation: string | null;
+    siteId: string | null;
+  },
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.record_attendance($1,$2,$3,$4,$5,$6,$7,$8,$9) AS id',
+    [
+      input.sessionId,
+      input.digest,
+      input.participantId,
+      input.revisionId,
+      input.expectedHead,
+      input.state,
+      input.runId,
+      input.explanation,
+      input.siteId,
+    ],
+  );
+}
+
+export function attendanceVerificationContext(sql: Sql, occurrenceId: string) {
+  return sql.query<{
+    requires_verification: boolean;
+    run_id: string | null;
+    closes_at: Date | null;
+    verification_open: boolean;
+  }>(
+    'SELECT requires_verification, run_id, closes_at, verification_open FROM becomuna_auth.session_attendance_verification_context($1)',
+    [occurrenceId],
   );
 }

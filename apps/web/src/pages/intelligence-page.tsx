@@ -1,3 +1,5 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -8,14 +10,13 @@ import {
   QueryState,
   RecordFacts,
   ReportChart,
-  StatCard,
-  WorkspaceNotice,
-  WorkspacePanel,
+  MetricCard,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { collectLearningClasses } from '../lib/learner-data.js';
 import {
   currentAttendance,
@@ -68,7 +69,7 @@ function ReportCards({ reports }: { reports: readonly ReportDefinition[] }) {
   return (
     <div className="dashboard-grid">
       {reports.map((report) => (
-        <WorkspacePanel
+        <Panel
           key={report.key}
           title={report.title}
           description={report.description}
@@ -87,7 +88,7 @@ function ReportCards({ reports }: { reports: readonly ReportDefinition[] }) {
                 : 'View report definition'}
             </Link>
           </Button>
-        </WorkspacePanel>
+        </Panel>
       ))}
     </div>
   );
@@ -147,7 +148,7 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
         subtitle={scope || 'Current account context'}
       />
       <ReportingNavigation />
-      <WorkspacePanel
+      <Panel
         title="Reporting context"
         description="Your available reporting experiences follow the current account and workspace."
       >
@@ -160,7 +161,7 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
           Change your account or workspace using the existing context switcher.
           Reporting access is always rechecked by the source API.
         </p>
-      </WorkspacePanel>
+      </Panel>
       <nav className="action-row" aria-label="Intelligence domains">
         <NavLink to="/intelligence" end>
           Overview
@@ -231,7 +232,7 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
                 <InstructorReviewReport />
               ) : null}
               {priorities[0] && priorities[0] !== 'personal' ? (
-                <WorkspacePanel
+                <Panel
                   title="Priority insights"
                   description="Relevant to your current responsibilities; availability is shown on each report."
                 >
@@ -240,9 +241,9 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
                       (report) => report.domain === priorities[0],
                     )}
                   />
-                </WorkspacePanel>
+                </Panel>
               ) : null}
-              <WorkspacePanel
+              <Panel
                 title="Ready to use"
                 description="Reports connected to canonical source reads."
               >
@@ -251,8 +252,8 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
                 ) : (
                   <EmptyState title="No connected reports for this context yet" />
                 )}
-              </WorkspacePanel>
-              <WorkspacePanel
+              </Panel>
+              <Panel
                 title="Intelligence domains"
                 description="Governed analytics will appear here as the reporting service is released."
               >
@@ -263,7 +264,7 @@ function ReportingHome({ catalog = false }: { catalog?: boolean }) {
                     </Button>
                   ))}
                 </div>
-              </WorkspacePanel>
+              </Panel>
             </>
           ) : filtered.length ? (
             <ReportCards reports={filtered} />
@@ -285,7 +286,7 @@ export function ReportCenterPage() {
 }
 
 function timestamp(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : 'Not recorded';
+  return value ? formatDateTime(value) : 'Not recorded';
 }
 
 type ClassReader = 'progress' | 'assignments' | 'grades';
@@ -300,9 +301,7 @@ function SourceReport({
   >;
   classId?: string;
 }) {
-  const { context } = useApiContext();
-  const { session, headers, scopeKey, operationId } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, scopeKey, operationId } = useScopedSdk();
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
   const query = useSdkQuery(
@@ -525,7 +524,7 @@ function SourceReport({
   );
   const data = query.loading || query.error ? undefined : query.data;
   return (
-    <WorkspacePanel title="Source evidence">
+    <Panel title="Source evidence">
       <DirectoryTable
         label="Report records"
         caption="Authorized records in the active context. No population totals are inferred."
@@ -590,7 +589,7 @@ function SourceReport({
           Refresh
         </Button>
       </div>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -601,9 +600,7 @@ function ClassProgress({
   classId: string;
   classTitle: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey, headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey, headers } = useScopedSdk();
   const progress = useSdkQuery(
     `${scopeKey}:report:learning-progress:${classId}`,
     async (signal) => ({
@@ -623,7 +620,7 @@ function ClassProgress({
     ? classProgressContexts(classTitle, data.readAt)
     : undefined;
   return (
-    <WorkspacePanel title="Class learning progress">
+    <Panel title="Class learning progress">
       <QueryState
         loading={
           progress.loading ? 'Loading verified learning progress.' : undefined
@@ -640,19 +637,19 @@ function ClassProgress({
               {timestamp(data.readAt)}.
             </p>
             <div className="dashboard-grid">
-              <StatCard
+              <MetricCard
                 label="Completed activities"
                 value={values.activities}
                 measureContext={measures.activities}
                 hint="Server-computed curriculum activity counts"
               />
-              <StatCard
+              <MetricCard
                 label="Verified learning minutes"
                 value={values.minutes}
                 measureContext={measures.minutes}
                 hint="Verified learning time, not active study time"
               />
-              <StatCard
+              <MetricCard
                 label="Active study seconds"
                 value={values.seconds}
                 measureContext={measures.seconds}
@@ -675,11 +672,11 @@ function ClassProgress({
                 measureContext={measures.activities}
               />
             ) : (
-              <WorkspaceNotice tone="info">
+              <Notice tone="info">
                 {values.partition
                   ? 'No curriculum activities in this projection.'
                   : 'Activity counts do not reconcile; chart unavailable.'}
-              </WorkspaceNotice>
+              </Notice>
             )}
             <RecordFacts
               columns={2}
@@ -700,7 +697,7 @@ function ClassProgress({
           </>
         ) : null}
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }
 
@@ -711,9 +708,7 @@ function ClassReport({
   reader: ClassReader;
   reportKey: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey, session } = useScopedSdk();
   const [params] = useSearchParams();
   const classId = params.get('classId');
   const classes = useSdkQuery(
@@ -739,7 +734,7 @@ function ClassReport({
       : undefined;
   return (
     <>
-      <WorkspacePanel title="Select a Class">
+      <Panel title="Select a Class">
         <QueryState
           loading={classes.loading ? 'Loading authorized Classes.' : undefined}
           error={
@@ -763,12 +758,12 @@ function ClassReport({
             ))}
           </ul>
           {data && !data.complete ? (
-            <WorkspaceNotice tone="attention">
+            <Notice tone="attention">
               Additional Classes may exist. Narrow the current workspace.
-            </WorkspaceNotice>
+            </Notice>
           ) : null}
         </QueryState>
-      </WorkspacePanel>
+      </Panel>
       {selected ? (
         reader === 'progress' ? (
           <ClassProgress
@@ -784,9 +779,9 @@ function ClassReport({
           />
         )
       ) : classId && data ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           This Class is not in the returned authorized collection.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
     </>
   );
@@ -808,13 +803,13 @@ export function StandardReportPage() {
       <ReportingNavigation />
       {report ? (
         <>
-          <WorkspacePanel title="Report definition">
+          <Panel title="Report definition">
             <p>Definition version: {report.version}</p>
             <p>{report.source ?? 'Governed reporting service required'}</p>
             {report.metrics.length ? (
               <p>Planned governed measures: {report.metrics.join(', ')}</p>
             ) : null}
-          </WorkspacePanel>
+          </Panel>
           {report.key === 'executive-scorecard' ? (
             <ExecutiveScorecard key={scopeKey} />
           ) : report.reader === 'progress' ||
@@ -837,10 +832,10 @@ export function StandardReportPage() {
               reader={report.reader}
             />
           ) : (
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               Governed reporting execution is not yet available. No substitute
               population count, estimate or zero is displayed.
-            </WorkspaceNotice>
+            </Notice>
           )}
         </>
       ) : (

@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -7,18 +8,16 @@ import {
   RecordFacts,
   RecordHeader,
   RecordLayout,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type Operation = {
   id: string;
@@ -39,9 +38,7 @@ type Site = {
 
 export function OrganizationPage() {
   const { organizationId = '' } = useParams();
-  const { context } = useApiContext();
-  const { scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey, session } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
@@ -251,7 +248,7 @@ export function OrganizationPage() {
                     },
                   ]}
                 />
-                <WorkspacePanel
+                <Panel
                   title="Operations"
                   description="Institutional, school, community, and partner activity under this organization."
                 >
@@ -270,8 +267,8 @@ export function OrganizationPage() {
                       <EmptyState title="No operations found" kind="records" />
                     }
                   />
-                </WorkspacePanel>
-                <WorkspacePanel
+                </Panel>
+                <Panel
                   title="Sites"
                   description="Authorized learning and service locations for the organization."
                 >
@@ -288,19 +285,19 @@ export function OrganizationPage() {
                     onRetry={() => void sites.refetch()}
                     empty={<EmptyState title="No sites found" kind="records" />}
                   />
-                </WorkspacePanel>
+                </Panel>
               </div>
             }
             rail={
               <div className="rail-stack">
-                <WorkspaceNotice tone="success">
+                <Notice tone="success">
                   These views are independent API readbacks. Creation does not
                   imply accreditation, operating approval, ownership, or public
                   publication.
-                </WorkspaceNotice>
+                </Notice>
                 {canManage ? (
                   <>
-                    <WorkspacePanel title="Establish operation">
+                    <Panel title="Establish operation">
                       <OperationForm
                         compact
                         fields={[
@@ -359,8 +356,8 @@ export function OrganizationPage() {
                           return created;
                         }}
                       />
-                    </WorkspacePanel>
-                    <WorkspacePanel title="Create site">
+                    </Panel>
+                    <Panel title="Create site">
                       <OperationForm
                         compact
                         fields={[
@@ -409,8 +406,8 @@ export function OrganizationPage() {
                           return created;
                         }}
                       />
-                    </WorkspacePanel>
-                    <WorkspacePanel title="Create space">
+                    </Panel>
+                    <Panel title="Create space">
                       <OperationForm
                         compact
                         fields={[
@@ -418,7 +415,7 @@ export function OrganizationPage() {
                             name: 'siteId',
                             label: 'Site ID',
                             required: true,
-                            initialValue: context.siteId,
+                            initialValue: session?.workspace.siteId ?? '',
                           },
                           { name: 'name', label: 'Space name', required: true },
                           {
@@ -464,7 +461,7 @@ export function OrganizationPage() {
                           return unwrap(response);
                         }}
                       />
-                    </WorkspacePanel>
+                    </Panel>
                   </>
                 ) : null}
               </div>

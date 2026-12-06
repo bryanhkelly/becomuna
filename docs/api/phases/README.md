@@ -1,13 +1,15 @@
 # Becomuna — serial API completion directives
 
+**Historical phase index.** Use the [documentation index](../../README.md) for standing rules and the [consolidation checkpoint](../../engineering/CONSOLIDATION-CHECKPOINT.md) for the separately authorized integration assignment. The historical phase acceptance decisions below are preserved.
+
 Version 1.0 | Effective after consolidation of WS-03 through WS-08
 
 These directives record the original serial API completion scope and acceptance order on the canonical repository, `bryanhkelly/becomuna`. Current separately authorized capability and reporting work follows the standing rules in [AGENTS.md](../../../AGENTS.md). One designated integration owner serializes accepted merges and migration allocation. Each phase has a separate acceptance gate and recorded revision.
 
 ## Execution order
 
-1. [Phase 02 — Functional consolidation and database alignment](02-CONSOLIDATION.md). **Accepted** at `909cc11` ([02-EVIDENCE](02-EVIDENCE.md), [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087)). Primary application status must be checked against the actual target ledger.
-2. [Phase 03 — Repository cleanup and functional baseline](03-REPOSITORY-CLEANUP.md). **Accepted** at `44751f9` with tag `api-functional-baseline-v1.0` ([03-EVIDENCE](03-EVIDENCE.md), [verify 47302828254](https://github.com/bryanhkelly/becomuna/actions/runs/47302828254)). `api-consolidated-v1.0` remains at `32b8ba0`.
+1. [Phase 02 — Functional consolidation and database alignment](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/phases/02-CONSOLIDATION.md). **Accepted** at `909cc11` ([02-EVIDENCE](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/phases/02-EVIDENCE.md), [verify 47300476087](https://github.com/bryanhkelly/becomuna/actions/runs/47300476087)). Primary application status must be checked against the actual target ledger.
+2. [Phase 03 — Repository cleanup and functional baseline](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/phases/03-REPOSITORY-CLEANUP.md). **Accepted** at `44751f9` with tag `api-functional-baseline-v1.0` ([03-EVIDENCE](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/phases/03-EVIDENCE.md), [verify 47302828254](https://github.com/bryanhkelly/becomuna/actions/runs/47302828254)). `api-consolidated-v1.0` remains at `32b8ba0`.
 3. [Phase 04 — Architecture cleanup and component alignment](04-COMPONENT-ALIGNMENT.md). **In progress; not accepted.** See [04-EVIDENCE](04-EVIDENCE.md) for committed and verified alignment slices, remaining internal work, and the acceptance gate.
 4. Phase 05 — Reporting, analytics and intelligence (WS-09). Reporting work is separately assigned and source exists; this is not evidence of phase acceptance.
 5. Application consumption and Brentwood wiring are separately assigned product work. Product screens exist; their acceptance remains revision-specific.

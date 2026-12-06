@@ -1,11 +1,12 @@
+import { formatDateTime as dateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
   QueryState,
   RecordFacts,
   StatusBadge,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
@@ -13,6 +14,7 @@ import { apiHeaders, createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { StudyGroupConversation } from './internal-messages-panel.js';
 import {
   formText,
   OperationForm,
@@ -103,12 +105,6 @@ function settingsBody(
   };
 }
 
-function dateTime(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
-}
 function iso(value: unknown) {
   const date = new Date(formText(value));
   if (!Number.isFinite(date.getTime()))
@@ -209,7 +205,7 @@ export function StudyGroupsPanel({
       onRetry={refresh}
     >
       <div className="page-stack">
-        <WorkspacePanel
+        <Panel
           title="Study groups"
           description="Private, class-based collaboration. Participation is separate from academic credit and official attendance."
         >
@@ -217,10 +213,10 @@ export function StudyGroupsPanel({
           (!query.data.groups.complete ||
             !query.data.invitations.complete ||
             !query.data.requests.complete) ? (
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               Some results could not be loaded. Refresh before making decisions
               based on this list.
-            </WorkspaceNotice>
+            </Notice>
           ) : null}
           {query.data?.groups.items.length === 0 ? (
             <EmptyState
@@ -229,7 +225,7 @@ export function StudyGroupsPanel({
             />
           ) : null}
           {query.data?.groups.items.map((group) => (
-            <WorkspacePanel
+            <Panel
               key={group.groupId}
               title={group.title}
               description={group.canManage ? 'Managed group' : 'Your group'}
@@ -246,11 +242,11 @@ export function StudyGroupsPanel({
                     : 'Open group'}
                 </Button>
               </div>
-            </WorkspacePanel>
+            </Panel>
           ))}
-        </WorkspacePanel>
+        </Panel>
         {!staff ? (
-          <WorkspacePanel
+          <Panel
             title="Invitations"
             description="An invitation does not grant access until you accept and all eligibility requirements are satisfied."
           >
@@ -258,7 +254,7 @@ export function StudyGroupsPanel({
               <p>No pending invitations.</p>
             ) : null}
             {query.data?.invitations.items.map((invite) => (
-              <WorkspacePanel key={invite.memberId} title={invite.title}>
+              <Panel key={invite.memberId} title={invite.title}>
                 <OperationForm
                   compact
                   fields={[
@@ -298,12 +294,12 @@ export function StudyGroupsPanel({
                   }
                   onSuccess={refresh}
                 />
-              </WorkspacePanel>
+              </Panel>
             ))}
-          </WorkspacePanel>
+          </Panel>
         ) : null}
         {staff ? (
-          <WorkspacePanel title="Create a group">
+          <Panel title="Create a group">
             <OperationForm
               fields={[{ name: 'title', label: 'Group name', required: true }]}
               submitLabel="Create group"
@@ -320,9 +316,9 @@ export function StudyGroupsPanel({
               }
               onSuccess={refresh}
             />
-          </WorkspacePanel>
+          </Panel>
         ) : enrollmentId ? (
-          <WorkspacePanel
+          <Panel
             title="Propose a group"
             description="A teacher must approve your proposal before invitations are issued."
           >
@@ -342,14 +338,14 @@ export function StudyGroupsPanel({
               }
               onSuccess={refresh}
             />
-          </WorkspacePanel>
+          </Panel>
         ) : null}
-        <WorkspacePanel title={staff ? 'Group proposals' : 'Your proposals'}>
+        <Panel title={staff ? 'Group proposals' : 'Your proposals'}>
           {query.data?.requests.items.length === 0 ? (
             <p>No proposals.</p>
           ) : null}
           {query.data?.requests.items.map((item) => (
-            <WorkspacePanel
+            <Panel
               key={item.requestId}
               title={item.title}
               description={item.description}
@@ -421,9 +417,9 @@ export function StudyGroupsPanel({
                   onSuccess={refresh}
                 />
               ) : null}
-            </WorkspacePanel>
+            </Panel>
           ))}
-        </WorkspacePanel>
+        </Panel>
         {chosen ? (
           <GroupWorkspace
             key={`${scopeKey}:${classId}:${chosen.groupId}`}
@@ -455,7 +451,7 @@ function GroupWorkspace({
   const query = useSdkQuery(
     `${scopeKey}:study-group-detail:${classId}:${groupId}`,
     async (signal) => {
-      const [detail, members, sessions, posts, calendars] = await Promise.all([
+      const [detail, members, sessions, calendars] = await Promise.all([
         client
           .GET('/api/v1/classes/{classId}/study-groups/{groupId}', {
             ...common,
@@ -496,23 +492,6 @@ function GroupWorkspace({
             ),
           { signal },
         ),
-        iterateCollection(
-          async (cursor) =>
-            unwrap(
-              await client.GET(
-                '/api/v1/classes/{classId}/study-groups/{groupId}/posts',
-                {
-                  ...common,
-                  signal,
-                  params: {
-                    ...common.params,
-                    query: { limit: 99, ...(cursor ? { cursor } : {}) },
-                  },
-                },
-              ),
-            ),
-          { signal },
-        ),
         group.canManage
           ? iterateCollection(
               async (cursor) =>
@@ -533,7 +512,7 @@ function GroupWorkspace({
             )
           : Promise.resolve({ items: [], complete: true }),
       ]);
-      return { detail, members, sessions, posts, calendars };
+      return { detail, members, sessions, calendars };
     },
   );
   const data = query.data;
@@ -576,7 +555,7 @@ function GroupWorkspace({
     >
       {data ? (
         <div className="page-stack">
-          <WorkspacePanel
+          <Panel
             title={data.detail.title}
             description={data.detail.description}
           >
@@ -618,8 +597,8 @@ function GroupWorkspace({
                 onSuccess={refresh}
               />
             ) : null}
-          </WorkspacePanel>
-          <WorkspacePanel title={manage ? 'Memberships' : 'Your membership'}>
+          </Panel>
+          <Panel title={manage ? 'Memberships' : 'Your membership'}>
             {manage && active ? (
               <OperationForm
                 compact
@@ -658,7 +637,7 @@ function GroupWorkspace({
               />
             ) : null}
             {data.members.items.map((member) => (
-              <WorkspacePanel
+              <Panel
                 key={member.memberId}
                 title={manage ? nameOf(member.enrollmentId) : 'Your membership'}
                 description={member.state}
@@ -692,10 +671,10 @@ function GroupWorkspace({
                     onSuccess={refresh}
                   />
                 ) : null}
-              </WorkspacePanel>
+              </Panel>
             ))}
-          </WorkspacePanel>
-          <WorkspacePanel
+          </Panel>
+          <Panel
             title="Sessions"
             description="Times are shown in your local timezone. Scheduled sessions appear on authorized personal calendars."
           >
@@ -753,7 +732,7 @@ function GroupWorkspace({
               <p>No sessions scheduled.</p>
             ) : null}
             {data.sessions.items.map((item) => (
-              <WorkspacePanel
+              <Panel
                 key={item.occurrenceId}
                 title={item.title}
                 description={`${dateTime(item.startsAt)} – ${dateTime(item.endsAt)} · ${item.state}`}
@@ -847,88 +826,16 @@ function GroupWorkspace({
                       }))}
                   />
                 ) : null}
-              </WorkspacePanel>
+              </Panel>
             ))}
-          </WorkspacePanel>
-          <WorkspacePanel
-            title="Discussion"
-            description="Messages are visible only to authorized group participants and staff."
-          >
-            {active ? (
-              <OperationForm
-                compact
-                fields={[
-                  {
-                    name: 'body',
-                    label: 'Message',
-                    type: 'textarea',
-                    required: true,
-                  },
-                ]}
-                submitLabel="Post message"
-                onSubmit={async (values) =>
-                  unwrap(
-                    await client.POST(
-                      '/api/v1/classes/{classId}/study-groups/{groupId}/posts',
-                      {
-                        ...common,
-                        body: {
-                          body: formText(values['body']),
-                          idempotencyKey: formText(values['idempotencyKey']),
-                        },
-                      },
-                    ),
-                  )
-                }
-                onSuccess={refresh}
-              />
-            ) : null}
-            {data.posts.items.map((post) => (
-              <WorkspacePanel
-                key={post.postId}
-                title={post.isOwn ? 'You' : post.authorName}
-                description={`${dateTime(post.createdAt)}${post.hidden ? ' · Hidden by moderation' : ''}`}
-              >
-                <p>{post.body}</p>
-                {manage && !post.hidden ? (
-                  <OperationForm
-                    compact
-                    fields={[
-                      {
-                        name: 'reason',
-                        label: 'Moderation reason',
-                        required: true,
-                      },
-                    ]}
-                    submitLabel="Hide message"
-                    submitTone="danger"
-                    onSubmit={async (values) =>
-                      unwrap(
-                        await client.POST(
-                          '/api/v1/classes/{classId}/study-groups/{groupId}/posts/{postId}/moderation',
-                          {
-                            headers,
-                            params: {
-                              path: { classId, groupId, postId: post.postId },
-                            },
-                            body: {
-                              reason: formText(values['reason']),
-                              idempotencyKey: formText(
-                                values['idempotencyKey'],
-                              ),
-                            },
-                          },
-                        ),
-                      )
-                    }
-                    onSuccess={refresh}
-                  />
-                ) : null}
-              </WorkspacePanel>
-            ))}
-          </WorkspacePanel>
+          </Panel>
+          <StudyGroupConversation
+            key={groupId}
+            classId={classId}
+            groupId={groupId}
+          />
           {manage && active ? (
-            <WorkspacePanel
+            <Panel
               title="Close group"
               description="Scheduled sessions must be resolved first. Historical participation is retained."
             >
@@ -955,7 +862,7 @@ function GroupWorkspace({
                 }
                 onSuccess={refresh}
               />
-            </WorkspacePanel>
+            </Panel>
           ) : null}
         </div>
       ) : null}
@@ -1083,7 +990,7 @@ function AttendancePanel({
               ),
             );
           }}
-          onSuccess={() => void query.refetch()}
+          onSuccess={query.refetch}
         />
       ) : null}
     </QueryState>

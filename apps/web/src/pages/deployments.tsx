@@ -3,14 +3,14 @@ import {
   DirectoryTable,
   EmptyState,
   QueryState,
-  WorkspacePanel,
+  Panel,
   WorkspaceShell,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -21,10 +21,9 @@ export function DeploymentsPage() {
 }
 
 function DeploymentWorkspace() {
-  const { context, configured } = useApiContext();
+  const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
   const [search] = useSearchParams();
-  const api = createApi(context);
   const [cursor, setCursor] = useState<string>();
   const [offeringCursor, setOfferingCursor] = useState<string>();
   const query = useSdkQuery(
@@ -89,7 +88,7 @@ function DeploymentWorkspace() {
           error={query.error instanceof Error ? query.error.message : undefined}
           onRetry={refresh}
         >
-          <WorkspacePanel
+          <Panel
             title="Deployments"
             description={`${query.data?.items.length ?? 0} authorized records`}
           >
@@ -160,9 +159,9 @@ function DeploymentWorkspace() {
                 Next page
               </Button>
             </div>
-          </WorkspacePanel>
+          </Panel>
 
-          <WorkspacePanel
+          <Panel
             title="Deploy an offering"
             description="Only a verified offering version and approved institutional authorization may be deployed."
           >
@@ -291,7 +290,7 @@ function DeploymentWorkspace() {
                 </Button>
               </div>
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
         </QueryState>
       )}
     </WorkspaceShell>

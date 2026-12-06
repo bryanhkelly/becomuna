@@ -1,17 +1,18 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formatDateTime, viewerTimeZone } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
   EmptyState,
   ReportChart,
-  StatCard,
-  WorkspaceNotice,
-  WorkspacePanel,
+  MetricCard,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import {
   orderPersonalCalendar,
   personalCalendarMonth,
@@ -19,15 +20,12 @@ import {
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { calendarPeriodCounts } from '../lib/reporting-measures.js';
-import { useSession } from '../lib/session.js';
 
 type CalendarItem =
   paths['/api/v1/me/calendar']['get']['responses'][200]['content']['application/json']['items'][number];
 
 export function PersonalPeriodReport() {
-  const { context } = useApiContext();
-  const { session, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, scopeKey } = useScopedSdk();
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
@@ -35,7 +33,7 @@ export function PersonalPeriodReport() {
   const [compare, setCompare] = useState(false);
   const range = personalCalendarMonth(month.year, month.month);
   const previous = personalCalendarMonth(month.year, month.month - 1);
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timezone = viewerTimeZone();
   const query = useSdkQuery(
     `${scopeKey}:report:personal-calendar:${range.startsAt}:${compare}`,
     async (signal) => {
@@ -107,7 +105,7 @@ export function PersonalPeriodReport() {
   }
 
   return (
-    <WorkspacePanel title="Personal calendar period report">
+    <Panel title="Personal calendar period report">
       <div className="action-row" role="group" aria-label="Reporting month">
         <Button type="button" variant="outline" onClick={() => moveMonth(-1)}>
           Previous month
@@ -138,21 +136,21 @@ export function PersonalPeriodReport() {
         attendance or learning hours.
       </p>
       {result && !current ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           The source read is incomplete or contains duplicate records. Period
           counts are unavailable.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {result && compare && !prior ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Prior-month comparison is unavailable. Current-month evidence remains
           independent of the comparison.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       {result ? (
         <>
           <div className="dashboard-grid">
-            <StatCard
+            <MetricCard
               label="Calendar occurrences"
               value={current?.total ?? 'Unavailable'}
               measureContext={measure}
@@ -167,7 +165,7 @@ export function PersonalPeriodReport() {
                   }
                 : {})}
             />
-            <StatCard
+            <MetricCard
               label="Class sessions"
               value={current?.learning ?? 'Unavailable'}
               measureContext={{
@@ -177,7 +175,7 @@ export function PersonalPeriodReport() {
                   'Calendar occurrences classified as Class sessions.',
               }}
             />
-            <StatCard
+            <MetricCard
               label="Community events"
               value={current?.events ?? 'Unavailable'}
               measureContext={{
@@ -241,7 +239,7 @@ export function PersonalPeriodReport() {
           {
             id: 'start',
             title: 'Starts',
-            render: (row) => new Date(row.startsAt).toLocaleString(),
+            render: (row) => formatDateTime(row.startsAt),
           },
         ]}
         loading={query.loading ? 'Loading calendar report.' : false}
@@ -257,6 +255,6 @@ export function PersonalPeriodReport() {
         empty={<EmptyState title="No records returned" />}
       />
       <Link to="/me/calendar">Open personal calendar</Link>
-    </WorkspacePanel>
+    </Panel>
   );
 }

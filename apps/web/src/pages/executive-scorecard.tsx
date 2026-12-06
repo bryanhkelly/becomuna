@@ -1,17 +1,17 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
   EmptyState,
   QueryState,
-  StatCard,
-  WorkspaceNotice,
-  WorkspacePanel,
+  MetricCard,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { useState } from 'react';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 const labels: Record<string, string> = {
   unique_enrolled_learners: 'Unique enrolled learners',
@@ -36,9 +36,7 @@ export function executiveMonth(offset: number, now = new Date()) {
 }
 
 export function ExecutiveScorecard() {
-  const { context } = useApiContext();
-  const { session, scopeKey, headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, scopeKey, headers } = useScopedSdk();
   const [offset, setOffset] = useState(-1);
   const [currency, setCurrency] = useState('USD');
   const range = executiveMonth(offset);
@@ -61,7 +59,7 @@ export function ExecutiveScorecard() {
   );
   const data = query.loading || query.error ? undefined : query.data;
   return (
-    <WorkspacePanel
+    <Panel
       title="Executive scorecard"
       description="Approved organizational observations for the selected UTC calendar month."
     >
@@ -94,11 +92,11 @@ export function ExecutiveScorecard() {
           Refresh
         </Button>
       </div>
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Own-organization results only. Missing or unapproved observations are
         unavailable, not zero. Funding uses the selected currency without
         conversion.
-      </WorkspaceNotice>
+      </Notice>
       <QueryState
         loading={query.loading ? 'Loading executive scorecard.' : undefined}
         error={query.error instanceof Error ? query.error.message : undefined}
@@ -108,7 +106,7 @@ export function ExecutiveScorecard() {
           <>
             <div className="dashboard-grid">
               {data.items.map((row) => (
-                <StatCard
+                <MetricCard
                   key={row.metricCode}
                   label={labels[row.metricCode] ?? row.metricCode}
                   value={
@@ -170,7 +168,7 @@ export function ExecutiveScorecard() {
                   title: 'Captured',
                   render: (row) =>
                     row.capturedAt
-                      ? new Date(row.capturedAt).toLocaleString()
+                      ? formatDateTime(row.capturedAt)
                       : 'Not captured',
                 },
               ]}
@@ -179,6 +177,6 @@ export function ExecutiveScorecard() {
           </>
         ) : null}
       </QueryState>
-    </WorkspacePanel>
+    </Panel>
   );
 }

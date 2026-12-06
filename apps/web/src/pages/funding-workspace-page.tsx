@@ -2,17 +2,17 @@ import {
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   OperationForm,
   formText,
   type OperationField,
 } from '../components/operation-form.js';
-import { apiHeaders, createApi, unwrap } from '../lib/api.js';
+import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { currencyCode, positiveDecimal } from '../lib/finance-input.js';
 import { useSession } from '../lib/session.js';
@@ -73,8 +73,7 @@ function FundingCommands({
   organizationId: string;
   finance: boolean;
 }) {
-  const { context } = useApiContext();
-  const client = useMemo(() => createApi(context), [context]);
+  const { context, client } = useApiContext();
   const headers = apiHeaders(context);
   const [opportunityId, setOpportunityId] = useState('');
   const [applicationId, setApplicationId] = useState('');
@@ -88,13 +87,13 @@ function FundingCommands({
         subtitle="Publish opportunities, submit applications and record authorized funding decisions."
       />
       <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         These are canonical funding ledger commands. They do not send money.
         Existing opportunities, applications and awards require known record
         references because the API has no funding directories.
-      </WorkspaceNotice>
+      </Notice>
       {finance ? (
-        <WorkspacePanel title="Publish funding opportunity">
+        <Panel title="Publish funding opportunity">
           <OperationForm
             fields={[
               {
@@ -127,9 +126,9 @@ function FundingCommands({
               return record;
             }}
           />
-        </WorkspacePanel>
+        </Panel>
       ) : null}
-      <WorkspacePanel title="Submit funding application">
+      <Panel title="Submit funding application">
         <OperationForm
           key={opportunityId}
           fields={[
@@ -162,10 +161,10 @@ function FundingCommands({
             return record;
           }}
         />
-      </WorkspacePanel>
+      </Panel>
       {finance ? (
         <>
-          <WorkspacePanel
+          <Panel
             title="Award funding"
             description="Only the authorized sponsor can approve an application and allocate funding to an eligible deployment and beneficiary."
           >
@@ -231,8 +230,8 @@ function FundingCommands({
                 return record;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Submit funding claim">
+          </Panel>
+          <Panel title="Submit funding claim">
             <OperationForm
               key={allocationId}
               fields={[
@@ -262,8 +261,8 @@ function FundingCommands({
                 return record;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel
+          </Panel>
+          <Panel
             title="Reconcile received disbursement"
             description="Record an independently verified receipt. This does not initiate a bank transfer."
           >
@@ -311,7 +310,7 @@ function FundingCommands({
                 );
               }}
             />
-          </WorkspacePanel>
+          </Panel>
         </>
       ) : null}
     </PageFrame>

@@ -1,0 +1,47 @@
+# Learning and instruction
+
+This is the permanent business-domain entry point. Requirements below are not a declaration of complete production acceptance. Inspect the linked implementation, generated contract and evidence for the assigned revision.
+
+## Purpose
+
+Deliver native Classes and measure learner activity without confusing telemetry with official evidence.
+
+## Actors
+
+Learners, teachers, instructors, facilitators and program operators.
+
+## Capabilities
+
+Curriculum pinning, class staffing, live occurrences, private learner notes, self-paced study, completion and learning progress.
+
+## Business rules
+
+Self-paced Classes do not create live session occurrences. Published content is pinned. Telemetry is not independently verified contact time; durable completion follows the canonical activity command.
+
+## Lifecycle
+
+Assign staff, schedule/open and finish live instruction or start/record/end self-paced study; record durable completion against pinned activity.
+
+## Authorization
+
+Class enrollment and authorized instructional staff determine access; private notes remain learner-only.
+
+## Dependencies
+
+Programs, scheduling, Classroom Connect, assessment and attendance.
+
+## Implementation
+
+- [instruction module](../../apps/api/src/modules/instruction)
+- [learning module](../../apps/api/src/modules/learning)
+- [WS-03 detailed consumer contract](../api/workstreams/ws-03/consumer-contract.md)
+- [WS-04 detailed consumer contract](../api/workstreams/ws-04/consumer-contract.md)
+- [Generated OpenAPI](../../packages/contracts/openapi/openapi.json) and [SDK](../../packages/sdk).
+
+## Acceptance
+
+Start with [learning-journeys integration scenarios](../../apps/api/tests/integration/learning-journeys.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
+
+## Limitations
+
+Validate complete role-specific browser mutations rather than treating route coverage as full learning acceptance. Review [active development state](../development/STATE.json) before assigning work.

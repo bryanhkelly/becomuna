@@ -1,4 +1,4 @@
-import { WorkspacePanel } from '@becomuna/brentwood';
+import { Panel } from '@becomuna/brentwood';
 import { FeaturedPeople } from './featured-people.js';
 import { parseFeaturedPeople } from '../lib/featured-people.js';
 
@@ -38,7 +38,7 @@ export function WebsiteContent({ content, media }: WebsiteContentProps) {
   );
   return (
     <div className="record-stack">
-      <WorkspacePanel title={identity || 'Site information'}>
+      <Panel title={identity || 'Site information'}>
         {about ? <p>{about}</p> : null}
         {images.map((item) => (
           <img
@@ -49,29 +49,27 @@ export function WebsiteContent({ content, media }: WebsiteContentProps) {
             style={{ maxWidth: '100%', height: 'auto' }}
           />
         ))}
-      </WorkspacePanel>
+      </Panel>
       <FeaturedPeople people={featuredPeople} />
       {programs.length ? (
-        <WorkspacePanel title="Programs">
+        <Panel title="Programs">
           <ul>
             {programs.map((item, index) => (
               <li key={`${index}:${item}`}>{item}</li>
             ))}
           </ul>
-        </WorkspacePanel>
+        </Panel>
       ) : null}
       {audiences.length ? (
-        <WorkspacePanel title="Audiences">
+        <Panel title="Audiences">
           <ul>
             {audiences.map((item, index) => (
               <li key={`${index}:${item}`}>{item}</li>
             ))}
           </ul>
-        </WorkspacePanel>
+        </Panel>
       ) : null}
-      {contact ? (
-        <WorkspacePanel title="Contact">{contact}</WorkspacePanel>
-      ) : null}
+      {contact ? <Panel title="Contact">{contact}</Panel> : null}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { isPersonalContext } from '../src/lib/personal-context.js';
 import {
   enrollmentDependents,
   registrationActions,
@@ -58,4 +59,40 @@ void test('held seats and unavailable requests cannot start another enrollment',
     reservationId: 'hold',
   });
   assert.deepEqual(blocked, { enroll: false, waitlist: false, claim: false });
+});
+
+void test('registration commands use the guardian actor rather than a represented child', () => {
+  const actor = { personId: 'guardian' };
+  assert.equal(
+    isPersonalContext({
+      actor,
+      context: { grantKind: 'self', representedPersonId: 'guardian' },
+    }),
+    true,
+  );
+  assert.equal(
+    isPersonalContext({
+      actor,
+      context: { grantKind: 'guardian', representedPersonId: 'child' },
+    }),
+    false,
+  );
+  assert.equal(isPersonalContext(undefined), false);
+});
+
+void test('a guardian can select multiple distinct currently authorized children', () => {
+  const now = Date.parse('2026-12-05T12:00:00Z');
+  const base = { scope: { enrollment: true }, validFrom: null, validTo: null };
+  assert.deepEqual(
+    enrollmentDependents(
+      [
+        { ...base, personId: 'first-child' },
+        { ...base, personId: 'second-child' },
+        { ...base, personId: 'first-child' },
+        { ...base, personId: 'expired-child', validTo: '2026-12-01T00:00:00Z' },
+      ],
+      now,
+    ).map((item) => item.personId),
+    ['first-child', 'second-child'],
+  );
 });

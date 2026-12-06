@@ -1,17 +1,17 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   EmptyState,
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { apiHeaders, createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { apiHeaders, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -37,9 +37,7 @@ export function ProfessionalServicesPage() {
 }
 
 function ServiceRequests({ organizationId }: { organizationId: string }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey } = useScopedSdk();
   const headers = apiHeaders(context);
   const [cursor, setCursor] = useState<string>();
   const deployments = useSdkQuery(
@@ -66,12 +64,12 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
         subtitle="Request a service for an authorized operation and deployment."
       />
       <Link to={`/organizations/${organizationId}`}>Organization overview</Link>
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         A service request does not establish a provider qualification,
         engagement or payment. Provider matching and completion are not
         available until qualification and compensation safeguards are verified.
-      </WorkspaceNotice>
-      <WorkspacePanel title="Request professional service">
+      </Notice>
+      <Panel title="Request professional service">
         {context.operationId ? (
           <QueryState
             loading={deployments.loading ? 'Loading deployments.' : undefined}
@@ -168,7 +166,7 @@ function ServiceRequests({ organizationId }: { organizationId: string }) {
         ) : (
           <EmptyState title="Select an authorized operation" kind="records" />
         )}
-      </WorkspacePanel>
+      </Panel>
     </PageFrame>
   );
 }

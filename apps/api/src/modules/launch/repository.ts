@@ -975,3 +975,97 @@ export function listReleasedProfessionalProfiles(
     ],
   );
 }
+
+export interface ManagedGoLinkCommand {
+  sessionId: string;
+  digest: string;
+  organizationId: string;
+}
+
+export interface ManagedGoLinkInput {
+  code: string;
+  title: string;
+  siteId: string | null;
+  classId: string | null;
+  startsAt: string;
+  expiresAt: string | null;
+}
+
+export interface ManagedGoLinkRow {
+  id: string;
+  code: string;
+  title: string;
+  kind: string;
+  site_id: string | null;
+  class_id: string | null;
+  state: string;
+  starts_at: Date;
+  expires_at: Date | null;
+  revoked_at: Date | null;
+}
+
+export function createManagedGoLink(
+  sql: Sql,
+  command: ManagedGoLinkCommand,
+  id: string,
+  input: ManagedGoLinkInput,
+) {
+  return sql.query<{ id: string }>(
+    'SELECT becomuna_auth.create_managed_go_link($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) AS id',
+    [
+      command.sessionId,
+      command.digest,
+      command.organizationId,
+      id,
+      input.code,
+      input.title,
+      input.siteId,
+      input.classId,
+      input.startsAt,
+      input.expiresAt,
+    ],
+  );
+}
+
+export function transitionManagedGoLink(
+  sql: Sql,
+  command: ManagedGoLinkCommand,
+  id: string,
+  action: 'pause' | 'resume' | 'revoke',
+) {
+  return sql.query<{ state: string }>(
+    'SELECT becomuna_auth.transition_managed_go_link($1,$2,$3,$4,$5) AS state',
+    [command.sessionId, command.digest, command.organizationId, id, action],
+  );
+}
+
+export function listManagedGoLinks(
+  sql: Sql,
+  command: ManagedGoLinkCommand,
+  limit: number,
+  after: string | null,
+  search: string | null,
+) {
+  return sql.query<ManagedGoLinkRow>(
+    'SELECT * FROM becomuna_auth.list_managed_go_links($1,$2,$3,$4,$5,$6)',
+    [
+      command.sessionId,
+      command.digest,
+      command.organizationId,
+      limit,
+      after,
+      search,
+    ],
+  );
+}
+
+export function resolveGoLinkDestination(sql: Sql, code: string) {
+  return sql.query<{
+    id: string;
+    kind: string;
+    website_id: string | null;
+    destination: string | null;
+    site_id: string | null;
+    class_id: string | null;
+  }>('SELECT * FROM becomuna_auth.resolve_go_link_destination($1)', [code]);
+}

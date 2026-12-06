@@ -1,13 +1,15 @@
+import { CalendarAgenda } from '../components/calendar-agenda.js';
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
   Select,
   Field,
-  StatusBadge,
+  SegmentedControl,
+  RecordFacts,
 } from '@becomuna/brentwood';
 import {
   loadPersonalCalendar,
@@ -23,30 +25,10 @@ import {
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
+import { calendarSources } from '../lib/calendar-sources.js';
 import { MeetingLaunchButton } from '../components/meeting-launch-button.js';
 
-export function calendarSources(
-  capabilities: readonly string[],
-  roles: readonly string[],
-): PersonalCalendarSource[] {
-  const sources: PersonalCalendarSource[] = [];
-  if (capabilities.includes('read_learner')) sources.push('learning');
-  if (
-    roles.some((role) =>
-      /teacher|instructor|educator|facilitator|scorer|assessor|supervisor/i.test(
-        role,
-      ),
-    )
-  ) {
-    sources.push('teaching', 'facilitation', 'supervision');
-  }
-  if (
-    capabilities.includes('guardian_relationship') ||
-    capabilities.includes('write_conference')
-  )
-    sources.push('conference');
-  return sources;
-}
+export { calendarSources } from '../lib/calendar-sources.js';
 
 function usePersonalCalendar() {
   const { context } = useApiContext();
@@ -89,10 +71,6 @@ export function CalendarPage() {
       (source === 'all' || event.source === source) &&
       (filter === 'all' || Date.parse(event.endsAt) >= Date.now()),
   );
-  const format = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
@@ -117,22 +95,17 @@ export function CalendarPage() {
         />
       ) : (
         <>
-          <div className="action-row" aria-label="Calendar range">
-            <Button
-              type="button"
-              variant={filter === 'upcoming' ? 'outline-selected' : 'outline'}
-              onClick={() => setFilter('upcoming')}
-            >
-              Upcoming
-            </Button>
-            <Button
-              type="button"
-              variant={filter === 'all' ? 'outline-selected' : 'outline'}
-              onClick={() => setFilter('all')}
-            >
-              All events
-            </Button>
-          </div>
+          <SegmentedControl
+            label="Calendar range"
+            value={filter}
+            options={[
+              { value: 'upcoming', label: 'Upcoming' },
+              { value: 'all', label: 'All events' },
+            ]}
+            onValueChange={(value) => {
+              if (value === 'upcoming' || value === 'all') setFilter(value);
+            }}
+          />
           <Field label="Event type">
             <Select
               value={source}
@@ -157,48 +130,22 @@ export function CalendarPage() {
               <option value="facilitation">Facilitation</option>
             </Select>
           </Field>
-          {calendar.data && !calendar.data.complete ? (
-            <WorkspaceNotice tone="attention">
-              This calendar read is incomplete. Additional events may exist.
-            </WorkspaceNotice>
-          ) : null}
-          <QueryState
-            loading={
-              calendar.loading ? 'Loading your authorized calendar.' : undefined
-            }
-            error={
-              calendar.error instanceof Error
-                ? calendar.error.message
-                : undefined
-            }
-            onRetry={() => void calendar.refetch()}
-            isEmpty={!calendar.loading && events.length === 0}
-            empty={<EmptyState title="No events in this range" />}
-          >
-            <ul className="workspace-list">
-              {events.map((event) => (
-                <li key={`${event.source}:${event.id}`}>
-                  <StatusBadge>{event.state.replaceAll('_', ' ')}</StatusBadge>
-                  <Link to={calendarEventPath(event)}>
-                    <strong>{event.title}</strong>
-                  </Link>
-                  <small>{event.source}</small>
-                  <time dateTime={event.startsAt}>
-                    {format.format(new Date(event.startsAt))}
-                  </time>
-                  <small>
-                    Ends{' '}
-                    <time dateTime={event.endsAt}>
-                      {format.format(new Date(event.endsAt))}
-                    </time>
-                  </small>
-                  <Link to={calendarEventDestination(event).href}>
-                    {calendarEventDestination(event).label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </QueryState>
+          <CalendarAgenda
+            query={calendar}
+            items={events.map((event) => ({
+              id: `${event.source}:${event.id}`,
+              title: event.title,
+              titleHref: calendarEventPath(event),
+              state: event.state.replaceAll('_', ' '),
+              source: event.source,
+              startsAt: event.startsAt,
+              endsAt: event.endsAt,
+              destination: calendarEventDestination(event),
+            }))}
+            loadingLabel="Loading your authorized calendar."
+            incompleteLabel="This calendar read is incomplete. Additional events may exist."
+            emptyLabel="No events in this range"
+          />
         </>
       )}
     </PageFrame>
@@ -209,10 +156,6 @@ export function CalendarEventPage() {
   const { source, eventId } = useParams();
   const { calendar, available } = usePersonalCalendar();
   const event = findCalendarEvent(calendar.data?.items ?? [], source, eventId);
-  const format = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'full',
-    timeStyle: 'short',
-  });
   const destination = event ? calendarEventDestination(event) : null;
   return (
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
@@ -251,24 +194,28 @@ export function CalendarEventPage() {
           {event && destination ? (
             <section className="page-stack">
               <h2>{event.title}</h2>
-              <dl>
-                <dt>Type</dt>
-                <dd>{event.source}</dd>
-                <dt>Status</dt>
-                <dd>{event.state.replaceAll('_', ' ')}</dd>
-                <dt>Starts</dt>
-                <dd>
-                  <time dateTime={event.startsAt}>
-                    {format.format(new Date(event.startsAt))}
-                  </time>
-                </dd>
-                <dt>Ends</dt>
-                <dd>
-                  <time dateTime={event.endsAt}>
-                    {format.format(new Date(event.endsAt))}
-                  </time>
-                </dd>
-              </dl>
+              <RecordFacts
+                items={[
+                  { label: 'Type', value: event.source },
+                  { label: 'Status', value: event.state.replaceAll('_', ' ') },
+                  {
+                    label: 'Starts',
+                    value: (
+                      <time dateTime={event.startsAt}>
+                        {formatDateTime(event.startsAt, { dateStyle: 'full' })}
+                      </time>
+                    ),
+                  },
+                  {
+                    label: 'Ends',
+                    value: (
+                      <time dateTime={event.endsAt}>
+                        {formatDateTime(event.endsAt, { dateStyle: 'full' })}
+                      </time>
+                    ),
+                  },
+                ]}
+              />
               <Button asChild>
                 <Link to={destination.href}>{destination.label}</Link>
               </Button>

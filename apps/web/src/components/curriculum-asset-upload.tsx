@@ -1,10 +1,12 @@
 import {
   Button,
-  WorkspaceNotice,
+  Notice,
   FileSelectionField,
+  Spinner,
+  Stack,
 } from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
-import { apiHeaders, createApi, unwrap } from '../lib/api.js';
+import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 
 export function CurriculumAssetUpload({
@@ -12,7 +14,7 @@ export function CurriculumAssetUpload({
 }: {
   onActivated: (assetId: string) => void;
 }) {
-  const { context } = useApiContext();
+  const { context, client: api } = useApiContext();
   const [file, setFile] = useState<File>();
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState('');
@@ -33,7 +35,6 @@ export function CurriculumAssetUpload({
           'Select a nonempty file with a recognized type, up to 100 MiB.',
         );
       }
-      const api = createApi(context);
       const headers = apiHeaders(context);
       const operationId = context.operationId;
       setStatus('Calculating file digest.');
@@ -112,7 +113,7 @@ export function CurriculumAssetUpload({
   }
 
   return (
-    <div className="record-stack">
+    <Stack>
       <FileSelectionField
         label="Curriculum file"
         file={file ?? null}
@@ -136,9 +137,18 @@ export function CurriculumAssetUpload({
       {!context.operationId ? (
         <p>Select an authorized operation first.</p>
       ) : null}
-      {status ? <p role="status">{status}</p> : null}
-      {error ? <WorkspaceNotice tone="danger">{error}</WorkspaceNotice> : null}
+      {pending && status ? <Spinner label={status} /> : null}
+      {!pending && status ? (
+        <Notice tone="success" announcement="polite">
+          {status}
+        </Notice>
+      ) : null}
+      {error ? (
+        <Notice tone="danger" announcement="assertive">
+          {error}
+        </Notice>
+      ) : null}
       {assetId ? <p>Activated asset: {assetId}</p> : null}
-    </div>
+    </Stack>
   );
 }

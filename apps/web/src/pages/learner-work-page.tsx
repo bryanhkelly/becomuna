@@ -1,16 +1,16 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formatDateTime } from '../lib/format.js';
 import {
   EmptyState,
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { iterateCollection } from '@becomuna/sdk';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import {
   collectLearningClasses,
   type Assignment,
@@ -18,12 +18,10 @@ import {
 } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
-import { GradesPanel } from './class-workspace-page.js';
+import { GradesPanel } from '../components/class-grades-panel.js';
 
 function AssignmentList({ item }: { item: LearningClass }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const assignments = useSdkQuery(
     `${scopeKey}:assignment-index:${item.id}`,
     (signal) =>
@@ -60,16 +58,16 @@ function AssignmentList({ item }: { item: LearningClass }) {
             <strong>{assignment.title}</strong>
             <small>
               {assignment.dueAt
-                ? new Date(assignment.dueAt).toLocaleString()
+                ? formatDateTime(assignment.dueAt)
                 : 'No due date'}
             </small>
           </li>
         ))}
       </ul>
       {assignments.data && !assignments.data.complete ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           Additional assignments are available in this Class.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <Link to={`/learning/classes/${item.id}?view=assignments`}>
         Open assignments and submissions
@@ -79,9 +77,7 @@ function AssignmentList({ item }: { item: LearningClass }) {
 }
 
 export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey } = useScopedSdk();
   const learning = useSdkQuery(`${scopeKey}:learner-work-classes`, (signal) =>
     collectLearningClasses({ api: context, client }, signal),
   );
@@ -106,11 +102,7 @@ export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
       >
         <div className="page-stack">
           {learning.data?.items.map((item) => (
-            <WorkspacePanel
-              key={item.id}
-              title={item.title}
-              description={item.state}
-            >
+            <Panel key={item.id} title={item.title} description={item.state}>
               {view === 'assignments' ? (
                 <AssignmentList item={item} />
               ) : (
@@ -121,13 +113,13 @@ export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
                   </Link>
                 </>
               )}
-            </WorkspacePanel>
+            </Panel>
           ))}
         </div>
         {learning.data && !learning.data.complete ? (
-          <WorkspaceNotice tone="attention">
+          <Notice tone="attention">
             Additional authorized Classes exist beyond this bounded read.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
       </QueryState>
     </PageFrame>
@@ -156,10 +148,10 @@ export function FamilyClassGradesPage() {
       represented.representedPersonId !== session?.actor.personId ? (
         <GradesPanel classId={classId} />
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Select an authorized dependent in the Account context switcher to view
           released results.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </PageFrame>
   );

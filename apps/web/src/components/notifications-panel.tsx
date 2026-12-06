@@ -1,14 +1,17 @@
+import { formatDateTime } from '../lib/format.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
   EmptyState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { unwrap } from '../lib/api.js';
+
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -20,15 +23,49 @@ type Notification = {
   createdAt: string;
 };
 
+function achievementNotice(
+  item: Notification,
+): { label: string; destination: string } | null {
+  if (item.kind !== 'academic') return null;
+  const { source, event, family } = item.payload;
+  if (
+    source === 'report_card' &&
+    (event === 'published' || event === 'corrected')
+  ) {
+    return {
+      label:
+        event === 'corrected'
+          ? 'Academic grade corrected'
+          : 'Academic grade published',
+      destination:
+        family === true ? '/family/report-cards' : '/learning/report-cards',
+    };
+  }
+  if (
+    source === 'learning_credential' &&
+    (event === 'issued' || event === 'reissued' || event === 'revoked')
+  ) {
+    return {
+      label:
+        event === 'issued'
+          ? 'Credential issued'
+          : event === 'reissued'
+            ? 'Credential replaced'
+            : 'Credential revoked',
+      destination:
+        family === true ? '/family/credentials' : '/learning/credentials',
+    };
+  }
+  return null;
+}
+
 export function NotificationsPanel() {
   const { scopeKey } = useSession();
   return <ScopedNotificationsPanel key={scopeKey} />;
 }
 
 function ScopedNotificationsPanel() {
-  const { context } = useApiContext();
-  const { organizationHeaders, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, organizationHeaders, scopeKey } = useScopedSdk();
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
   const [cursor, setCursor] = useState<string>();
@@ -68,40 +105,53 @@ function ScopedNotificationsPanel() {
   }
 
   const columns: DirectoryColumn<Notification>[] = [
-    { id: 'kind', title: 'Kind', render: (item) => item.kind },
+    {
+      id: 'kind',
+      title: 'Notification',
+      render: (item) => achievementNotice(item)?.label ?? item.kind,
+    },
     {
       id: 'created',
       title: 'Created',
-      render: (item) => new Date(item.createdAt).toLocaleString(),
+      render: (item) => formatDateTime(item.createdAt),
     },
     { id: 'state', title: 'Read state', render: (item) => item.state },
     {
       id: 'action',
       title: 'Action',
       render: (item) => (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={item.state !== 'unread' || Boolean(pending)}
-          loading={pending === item.id}
-          onClick={() => void markRead(item.id)}
-        >
-          Mark read
-        </Button>
+        <div className="action-row">
+          {achievementNotice(item) ? (
+            <Button asChild variant="ghost" size="sm">
+              <Link to={achievementNotice(item)!.destination}>
+                View records
+              </Link>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={item.state !== 'unread' || Boolean(pending)}
+            loading={pending === item.id}
+            onClick={() => void markRead(item.id)}
+          >
+            Mark read
+          </Button>
+        </div>
       ),
     },
   ];
 
   return (
-    <WorkspacePanel
+    <Panel
       title="Notifications"
       description="Authorized notification receipts for the current actor. Read state is not proof of external delivery."
     >
       {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
+        <Notice tone="danger" announcement="assertive">
           {error}
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
       <DirectoryTable
         label="Notifications"
@@ -138,6 +188,6 @@ function ScopedNotificationsPanel() {
           Next page
         </Button>
       </div>
-    </WorkspacePanel>
+    </Panel>
   );
 }

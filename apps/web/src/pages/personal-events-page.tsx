@@ -1,38 +1,22 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
+  Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { useState } from 'react';
+import { unwrap } from '../lib/api.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
-function eventDate(value: string, timezone: string) {
-  const options = {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  } as const;
-  try {
-    return new Intl.DateTimeFormat(undefined, {
-      ...options,
-      timeZone: timezone,
-    }).format(new Date(value));
-  } catch {
-    return new Date(value).toISOString();
-  }
-}
-
 export function PersonalEventHistory() {
-  const { context } = useApiContext();
-  const { session, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, scopeKey } = useScopedSdk();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors[cursors.length - 1];
   const events = useSdkQuery(
@@ -71,12 +55,12 @@ export function PersonalEventHistory() {
               </StatusBadge>
               <small>Event: {item.eventState.replaceAll('_', ' ')}</small>
               <time dateTime={item.startsAt}>
-                {eventDate(item.startsAt, item.timezone)}
+                {formatDateTime(item.startsAt, { timeZone: item.timezone })}
               </time>
               <small>
                 Ends{' '}
                 <time dateTime={item.endsAt}>
-                  {eventDate(item.endsAt, item.timezone)}
+                  {formatDateTime(item.endsAt, { timeZone: item.timezone })}
                 </time>
               </small>
               <small>{item.timezone}</small>
@@ -124,9 +108,9 @@ export function PersonalEventsPage() {
       {isPersonalContext(session) ? (
         <PersonalEventHistory />
       ) : (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Switch to your own account context to see your event history.
-        </WorkspaceNotice>
+        </Notice>
       )}
     </PageFrame>
   );

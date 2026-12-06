@@ -71,6 +71,8 @@ BEGIN
     INSERT INTO session_staff(id,session_id,person_id,role) VALUES(gen_random_uuid(),occurrence_id,facilitator,'facilitator');
     INSERT INTO session_participants(id,session_id,class_enrollment_id) VALUES(gen_random_uuid(),occurrence_id,class_enrollment);
     SELECT id INTO STRICT facilitator_role FROM roles WHERE code='room_facilitator';
+    -- Direct fixture assignment bypasses role provisioning; grant its canonical room permission.
+    PERFORM becomuna_auth.ensure_role_permission(facilitator_role,'facilitate_room');
     INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
       VALUES(facilitator_assignment,facilitator,facilitator_role,site_ref,at_time);
 

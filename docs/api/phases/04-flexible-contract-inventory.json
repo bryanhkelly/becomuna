@@ -294,5 +294,29 @@
     "owner": "WS-06",
     "rationale": "Published package release pins brand version; owner requires who, what, do and how.",
     "status": "candidate"
+  },
+  {
+    "operationId": "listReportCardGrades",
+    "fields": ["200.items[].result"],
+    "disposition": "versioned",
+    "owner": "WS-04",
+    "rationale": "Finalized checkpoint grade result pinned to its grading scale version; read-only report card projection.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "previewTeacherPeriodGrades",
+    "fields": ["200.items[].result"],
+    "disposition": "versioned",
+    "owner": "WS-04",
+    "rationale": "Teacher preview of computed period grade results pinned to the class grading policy and scale version; not a release.",
+    "status": "candidate"
+  },
+  {
+    "operationId": "previewReportCardPeriod",
+    "fields": ["200.items[].result"],
+    "disposition": "versioned",
+    "owner": "WS-04",
+    "rationale": "Report card grade result pinned to its grading policy and scale version; read-only projection.",
+    "status": "candidate"
   }
 ]

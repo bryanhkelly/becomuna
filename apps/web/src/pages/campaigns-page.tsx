@@ -1,3 +1,5 @@
+import { formatDateTime } from '../lib/format.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -5,15 +7,15 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspacePanel,
-  WorkspaceNotice,
+  Panel,
+  Notice,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
+
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -36,9 +38,7 @@ export function CampaignsPage() {
 }
 
 function CampaignDirectory({ organizationId }: { organizationId: string }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
   const [cursor, setCursor] = useState<string>();
   const records = useSdkQuery(
@@ -70,9 +70,7 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
       id: 'scheduled',
       title: 'Scheduled',
       render: (item) =>
-        item.scheduledAt
-          ? new Date(item.scheduledAt).toLocaleString()
-          : 'Not scheduled',
+        item.scheduledAt ? formatDateTime(item.scheduledAt) : 'Not scheduled',
     },
   ];
   return (
@@ -83,7 +81,7 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
         subtitle="Organization-owned campaign records and message versions."
       />
       <Link to={`/organizations/${organizationId}`}>Back to organization</Link>
-      <WorkspacePanel title="Campaign directory">
+      <Panel title="Campaign directory">
         <DirectoryTable
           label="Campaigns"
           caption="Authorized campaign records"
@@ -115,9 +113,9 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
             Next page
           </Button>
         </div>
-      </WorkspacePanel>
+      </Panel>
       {records.data && !records.error ? (
-        <WorkspacePanel
+        <Panel
           title="Create draft"
           description="Use an existing authorized sender identity. Creation does not send a message."
         >
@@ -148,7 +146,7 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
               void records.refetch();
             }}
           />
-        </WorkspacePanel>
+        </Panel>
       ) : null}
     </PageFrame>
   );
@@ -173,9 +171,7 @@ function CampaignDetail({
   organizationId: string;
   campaignId: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': organizationId };
   const params = { path: { organizationId, campaignId } };
   const key = `${scopeKey}:campaign:${organizationId}:${campaignId}`;
@@ -214,21 +210,21 @@ function CampaignDetail({
         onRetry={() => void record.refetch()}
       >
         {record.data ? (
-          <WorkspacePanel title="Campaign record">
+          <Panel title="Campaign record">
             <p>State: {record.data.state}</p>
             <p>Sender identity: {record.data.senderId}</p>
             <p>
               Scheduled:{' '}
               {record.data.scheduledAt
-                ? new Date(record.data.scheduledAt).toLocaleString()
+                ? formatDateTime(record.data.scheduledAt)
                 : 'Not scheduled'}
             </p>
-          </WorkspacePanel>
+          </Panel>
         ) : null}
       </QueryState>
       {record.data && !record.error ? (
         <>
-          <WorkspacePanel title="Current message version">
+          <Panel title="Current message version">
             <QueryState
               loading={message.loading ? 'Loading message.' : undefined}
               error={
@@ -248,9 +244,9 @@ function CampaignDetail({
                 </>
               ) : null}
             </QueryState>
-          </WorkspacePanel>
+          </Panel>
           {record.data.state === 'draft' ? (
-            <WorkspacePanel
+            <Panel
               title="Append message version"
               description="Provide the next expected revision. The server validates the version sequence."
             >
@@ -292,10 +288,10 @@ function CampaignDetail({
                 }
                 onSuccess={refresh}
               />
-            </WorkspacePanel>
+            </Panel>
           ) : null}
           {record.data.state === 'draft' && message.data && !message.error ? (
-            <WorkspacePanel
+            <Panel
               title="Schedule campaign"
               description="The server freezes the approved audience and message revision. Actual delivery is handled separately by the dispatch worker."
             >
@@ -347,15 +343,15 @@ function CampaignDetail({
                 onSuccess={refresh}
                 successLabel="Campaign scheduled. No delivery receipt has been established."
               />
-              <WorkspaceNotice tone="info">
+              <Notice tone="info">
                 Mailing list and sender directories are not yet available
                 through the canonical API. Use only independently confirmed
                 organization-owned references.
-              </WorkspaceNotice>
-            </WorkspacePanel>
+              </Notice>
+            </Panel>
           ) : null}
           {record.data.state === 'scheduled' ? (
-            <WorkspacePanel
+            <Panel
               title="Prepare recipient delivery"
               description="Prepare a single recipient already in the frozen audience. Consent and suppression are evaluated by the API."
             >
@@ -394,11 +390,11 @@ function CampaignDetail({
                 successLabel="Delivery decision recorded, not provider acceptance."
                 onSuccess={refresh}
               />
-            </WorkspacePanel>
+            </Panel>
           ) : null}
           {record.data.state === 'draft' ||
           record.data.state === 'scheduled' ? (
-            <WorkspacePanel title="Cancel campaign">
+            <Panel title="Cancel campaign">
               <OperationForm
                 fields={[
                   {
@@ -421,7 +417,7 @@ function CampaignDetail({
                 }}
                 onSuccess={refresh}
               />
-            </WorkspacePanel>
+            </Panel>
           ) : null}
         </>
       ) : null}

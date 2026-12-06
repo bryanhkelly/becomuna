@@ -14,7 +14,167 @@ const nullableInstant = {
 } as const;
 const nullableText = { ...text, nullable: true } as const;
 
+const awardKind = {
+  type: 'string',
+  enum: ['completion_certificate', 'digital_badge'],
+} as const;
+
 export const learningProjections = {
+  teacherPeriodCheckpoints: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      title: text,
+      periodTitle: text,
+      windowStart: nullableInstant,
+      windowEnd: nullableInstant,
+    }),
+  ),
+  teacherPeriodPreview: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      learnerName: text,
+      policyId: nullableUuid,
+      result: { type: 'object', additionalProperties: true, nullable: true },
+      blockers: {
+        type: 'array',
+        items: recordSchemaOf({
+          itemId: nullableUuid,
+          title: nullableText,
+          reason: text,
+        }),
+      },
+      previewToken: text,
+      priorOutcomeId: nullableUuid,
+      state: {
+        type: 'string',
+        enum: ['ready', 'blocked', 'finalized', 'correction_ready'],
+      },
+    }),
+  ),
+  teacherPeriodFinalization: recordSchemaOf({
+    finalized: {
+      type: 'array',
+      items: recordSchemaOf({
+        enrollmentId: uuidSchema,
+        outcomeId: uuidSchema,
+      }),
+    },
+  }),
+  learnerCredentialGrants: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      learnerId: uuidSchema,
+      learnerName: text,
+      granteeId: uuidSchema,
+      granteeName: text,
+      classId: uuidSchema,
+      classTitle: text,
+      permission: {
+        type: 'string',
+        enum: ['issue_learning_credential', 'revoke_learning_credential'],
+      },
+      roleAssignmentId: uuidSchema,
+      evidenceVersionId: uuidSchema,
+      validFrom: nullableInstant,
+      validTo: nullableInstant,
+      revokedAt: nullableInstant,
+      state: {
+        type: 'string',
+        enum: ['active', 'pending', 'expired', 'revoked', 'inactive'],
+      },
+    }),
+  ),
+  awardVersions: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      definitionId: uuidSchema,
+      title: text,
+      kind: awardKind,
+      revision: integer,
+      state: { type: 'string', enum: ['draft', 'published', 'retired'] },
+      authorId: uuidSchema,
+      approverId: nullableUuid,
+    }),
+  ),
+  deploymentAwardVersions: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      definitionId: uuidSchema,
+      title: text,
+      kind: awardKind,
+      revision: integer,
+      state: { type: 'string', enum: ['draft', 'published', 'retired'] },
+      authorId: uuidSchema,
+      approverId: nullableUuid,
+      requiredClassIds: { type: 'array', items: uuidSchema },
+      minimumVerifiedMinutes: nullableText,
+    }),
+  ),
+  deploymentAwardClasses: collectionSchemaOf(
+    recordSchemaOf({ id: uuidSchema, title: text }),
+  ),
+  deploymentAwardEligibleEnrollments: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      learnerId: uuidSchema,
+      learnerName: text,
+    }),
+  ),
+  awardEligibleOutcomes: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      learnerId: uuidSchema,
+      learnerName: text,
+      completedAt: nullableInstant,
+    }),
+  ),
+  awardIssuances: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      versionId: uuidSchema,
+      learnerId: uuidSchema,
+      learnerName: text,
+      title: text,
+      kind: awardKind,
+      issuedAt: nullableInstant,
+      revokedAt: nullableInstant,
+      supersedesId: nullableUuid,
+      replaced: { type: 'boolean' },
+    }),
+  ),
+  sourceBackedCredentials: collectionSchemaOf(
+    recordSchemaOf({
+      id: uuidSchema,
+      credentialVersionId: uuidSchema,
+      personId: uuidSchema,
+      issuerId: uuidSchema,
+      kind: { ...awardKind, nullable: true },
+      title: nullableText,
+      classId: nullableUuid,
+      issuerName: nullableText,
+      classTitle: nullableText,
+      recipientName: nullableText,
+      deploymentId: nullableUuid,
+      source: {
+        type: 'string',
+        enum: [
+          'class_completion',
+          'program_completion',
+          'verified_activity_time',
+        ],
+        nullable: true,
+      },
+      verifiedMinutes: nullableText,
+      issuedAt: nullableInstant,
+      expiresAt: nullableInstant,
+      revokedAt: nullableInstant,
+      supersedesId: nullableUuid,
+      status: {
+        type: 'string',
+        enum: ['current', 'expired', 'revoked', 'superseded', 'source_invalid'],
+      },
+    }),
+  ),
   curriculumActivities: collectionSchemaOf(
     recordSchemaOf({
       activityId: uuidSchema,

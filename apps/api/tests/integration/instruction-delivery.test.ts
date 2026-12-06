@@ -471,6 +471,9 @@ void test(
               body: {
                 revisionId: 'f3000000-0000-4000-8000-000000000012',
                 state: 'present',
+                runId,
+                explanation:
+                  'Facilitator verified the learner in the paired classroom.',
               },
             },
           )
@@ -487,6 +490,9 @@ void test(
                 revisionId: 'f3000000-0000-4000-8000-000000000013',
                 expectedHead: 'f3000000-0000-4000-8000-000000000012',
                 state: 'late',
+                runId,
+                explanation:
+                  'Facilitator verified the learner in the paired classroom.',
               },
             },
           )
@@ -500,6 +506,9 @@ void test(
           body: {
             revisionId: 'f3000000-0000-4000-8000-000000000014',
             state: 'absent',
+            runId,
+            explanation:
+              'Facilitator verified the learner in the paired classroom.',
           },
         },
       );
@@ -622,7 +631,8 @@ void test(
       assert.equal(selfPaced.response.status, 200);
       assert.deepEqual(selfPaced.data?.items, []);
 
-      await signIn('staff-a', true);
+      // Closing requires the checked-in primary facilitator, not the backup.
+      await signIn('teacher-a', true);
       const facilitatorClassroom = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
         { params: { path: { runId } } },
@@ -754,7 +764,7 @@ void test(
         personalReadback.data?.connectionId,
         personalBody.connectionId,
       );
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const pollId = 'f3000000-0000-4000-8000-000000000049';
       const pollBody = {
         releaseId: pollId,
@@ -859,7 +869,7 @@ void test(
         },
       );
       assert.equal(duplicateVote.response.status, 409);
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const aggregate = await client.GET(
         '/api/v1/class-runs/{runId}/classroom',
         { params: { path: { runId } } },
@@ -890,7 +900,7 @@ void test(
         { params: { path: { connectionId: personalBody.connectionId } } },
       );
       assert.equal(disconnectedHeartbeat.response.status, 404);
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       await signIn('learner-a');
       const reconnectBody = {
         ...personalBody,
@@ -921,7 +931,7 @@ void test(
         { params: { path: { connectionId: reconnectBody.connectionId } } },
       );
       assert.equal(deniedDisconnect.response.status, 404);
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const staffDisconnect = await client.POST(
         '/api/v1/session-device-connections/{connectionId}/disconnect',
         { params: { path: { connectionId: reconnectBody.connectionId } } },
@@ -957,7 +967,7 @@ void test(
           ?.responseId,
         voteBody.responseId,
       );
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const assistedReleaseId = 'f3000000-0000-4000-8000-000000000060';
       const assistedRelease = await client.POST(
         '/api/v1/class-runs/{runId}/activities',
@@ -993,7 +1003,7 @@ void test(
         },
       );
       assert.equal(deniedAssisted.response.status, 404);
-      await signIn('staff-a', true);
+      await signIn('teacher-a', true);
       const assisted = await client.POST(
         '/api/v1/activity-releases/{releaseId}/responses',
         {
@@ -1228,9 +1238,9 @@ void test(
       assert.deepEqual(JSON.parse(activityEvidence), {
         prompt: releaseBody.prompt,
         response: responseBody.response,
-        releaseCount: 2,
+        releaseCount: 3,
         responseCount: 1,
-        releaseEventCount: 2,
+        releaseEventCount: 3,
         assisted: false,
       });
       assert.equal(
@@ -1241,6 +1251,69 @@ void test(
         ).trim(),
         '1',
       );
+      // Historical reporting reads the same authorized run after closure.
+      const historical = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(historical.response.status, 200);
+      assert.equal(historical.data?.role, 'facilitator');
+      assert.equal(historical.data?.state, 'ended');
+      assert.equal(historical.data?.occurrenceId, occurrenceId);
+      assert.equal(historical.data?.openConnectionCount, 0);
+      assert.deepEqual(historical.data?.connections, []);
+      assert.equal(historical.data?.pairingExpiresAt, null);
+      assert.equal(historical.data?.playback, null);
+      const historicalCounts = psql(
+        DATABASE,
+        `SELECT jsonb_build_object(
+          'releases', count(DISTINCT rel.id),
+          'closed', count(DISTINCT rel.id) FILTER (WHERE rel.closed_at IS NOT NULL),
+          'participantActivityResponses', count(DISTINCT (ar.release_id, ar.participant_id))
+            FILTER (WHERE ar.id IS NOT NULL)
+        ) FROM session_activity_releases rel
+        LEFT JOIN session_activity_responses ar ON ar.release_id=rel.id
+        WHERE rel.run_id='${runId}'`,
+      );
+      const historicalActivities = historical.data?.activities ?? [];
+      assert.deepEqual(
+        {
+          releases: historicalActivities.length,
+          closed: historicalActivities.filter((item) => item.closedAt !== null)
+            .length,
+          participantActivityResponses: historicalActivities.reduce(
+            (sum, item) => sum + (item.responseCount ?? 0),
+            0,
+          ),
+        },
+        JSON.parse(historicalCounts),
+      );
+      assert.deepEqual(
+        historicalActivities.map((item) => item.id).sort(),
+        [releaseId, pollId, assistedReleaseId].sort(),
+      );
+      await signIn('learner-a');
+      const historicalLearner = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(historicalLearner.response.status, 200);
+      assert.equal(historicalLearner.data?.role, 'learner');
+      assert.equal(historicalLearner.data?.openConnectionCount, null);
+      assert.ok(
+        historicalLearner.data?.activities.every(
+          (item) =>
+            item.responseCount === null && item.pollResults.length === 0,
+        ),
+      );
+      await signIn('outsider');
+      const deniedHistorical = await client.GET(
+        '/api/v1/class-runs/{runId}/classroom',
+        { params: { path: { runId } } },
+      );
+      assert.equal(deniedHistorical.response.status, 404);
+      await signIn('staff-a', true);
+
       const facilitated = await client.GET('/api/v1/facilitated-sessions', {
         params: { query: { limit: 10 } },
       });

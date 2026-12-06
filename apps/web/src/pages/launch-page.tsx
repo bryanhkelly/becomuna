@@ -1,3 +1,5 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formatDateTime } from '../lib/format.js';
 import {
   ActionDialog,
   Button,
@@ -5,14 +7,13 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -45,9 +46,7 @@ function LaunchEntry({
   organizationId: string;
   siteId: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const navigate = useNavigate();
   const headers = { 'x-becomuna-organization': organizationId };
   const operations = useSdkQuery(
@@ -57,7 +56,7 @@ function LaunchEntry({
         await client.GET('/api/v1/organizations/{organizationId}/operations', {
           headers,
           signal,
-          params: { path: { organizationId }, query: { limit: 100 } },
+          params: { path: { organizationId }, query: { limit: 99 } },
         }),
       ),
   );
@@ -82,12 +81,12 @@ function LaunchEntry({
       >
         {options.length ? (
           <>
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               Select the operation that owns this site. The server validates the
               complete organization, operation and site scope. Existing launch
               discovery is not yet exposed by the API.
-            </WorkspaceNotice>
-            <WorkspacePanel title="Establish a launch">
+            </Notice>
+            <Panel title="Establish a launch">
               <OperationForm
                 fields={[
                   {
@@ -121,8 +120,8 @@ function LaunchEntry({
                   return record;
                 }}
               />
-            </WorkspacePanel>
-            <WorkspacePanel title="Open an existing launch">
+            </Panel>
+            <Panel title="Open an existing launch">
               <OperationForm
                 fields={[
                   {
@@ -152,7 +151,7 @@ function LaunchEntry({
                   return record;
                 }}
               />
-            </WorkspacePanel>
+            </Panel>
           </>
         ) : null}
       </QueryState>
@@ -185,9 +184,7 @@ function LaunchWorkspace({
   scope: SiteScope;
   launchId: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const params = { path: { ...scope, launchId } };
   const key = `${scopeKey}:launch:${launchHref(scope, launchId)}`;
@@ -313,28 +310,28 @@ function LaunchWorkspace({
       >
         {stages ? (
           <div className="operations-grid">
-            <WorkspacePanel title="Overview">
+            <Panel title="Overview">
               <p>State: {stages.overview.state}</p>
-            </WorkspacePanel>
-            <WorkspacePanel title="Establish">
+            </Panel>
+            <Panel title="Establish">
               <p>Ready: {stages.establish.ready ? 'Yes' : 'No'}</p>
               <p>Qualified: {stages.establish.qualified ? 'Yes' : 'No'}</p>
-            </WorkspacePanel>
-            <WorkspacePanel title="Introduce">
+            </Panel>
+            <Panel title="Introduce">
               <p>Ready: {stages.introduce.ready ? 'Yes' : 'No'}</p>
               <p>Published: {stages.introduce.published ? 'Yes' : 'No'}</p>
-            </WorkspacePanel>
-            <WorkspacePanel title="Prepare">
+            </Panel>
+            <Panel title="Prepare">
               <p>Ready: {stages.prepare.ready ? 'Yes' : 'No'}</p>
-            </WorkspacePanel>
-            <WorkspacePanel title="Open">
+            </Panel>
+            <Panel title="Open">
               <p>Ready: {stages.open.ready ? 'Yes' : 'No'}</p>
               <p>
                 Enrollment available:{' '}
                 {stages.open.enrollmentAvailable ? 'Yes' : 'No'}
               </p>
-            </WorkspacePanel>
-            <WorkspacePanel title="Blockers">
+            </Panel>
+            <Panel title="Blockers">
               {overview.data?.blockers.length ? (
                 <ul>
                   {overview.data.blockers.map((blocker, index) => (
@@ -344,13 +341,13 @@ function LaunchWorkspace({
               ) : (
                 <p>No blockers returned.</p>
               )}
-            </WorkspacePanel>
+            </Panel>
           </div>
         ) : null}
       </QueryState>
       {overview.data && !overview.error ? (
         <>
-          <WorkspacePanel title="Readiness">
+          <Panel title="Readiness">
             <QueryState
               loading={readiness.loading ? 'Loading readiness.' : undefined}
               error={
@@ -367,12 +364,12 @@ function LaunchWorkspace({
                 </p>
               ) : null}
             </QueryState>
-          </WorkspacePanel>
-          <WorkspacePanel title="Launch tasks">
+          </Panel>
+          <Panel title="Launch tasks">
             {taskError ? (
-              <WorkspaceNotice tone="danger" announcement="assertive">
+              <Notice tone="danger" announcement="assertive">
                 {taskError}
-              </WorkspaceNotice>
+              </Notice>
             ) : null}
             <QueryState
               loading={tasks.loading ? 'Loading tasks.' : undefined}
@@ -425,8 +422,8 @@ function LaunchWorkspace({
                 </Button>
               </div>
             </QueryState>
-          </WorkspacePanel>
-          <WorkspacePanel title="Task dependencies">
+          </Panel>
+          <Panel title="Task dependencies">
             <OperationForm
               fields={[
                 {
@@ -465,8 +462,8 @@ function LaunchWorkspace({
               }
               onSuccess={refresh}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Task history">
+          </Panel>
+          <Panel title="Task history">
             <QueryState
               loading={history.loading ? 'Loading task history.' : undefined}
               error={
@@ -482,7 +479,7 @@ function LaunchWorkspace({
                 {history.data?.items.map((event) => (
                   <li key={event.id}>
                     <strong>{event.action}</strong>
-                    <span>{new Date(event.occurredAt).toLocaleString()}</span>
+                    <span>{formatDateTime(event.occurredAt)}</span>
                     <small>Task: {event.taskId}</small>
                     <small>Actor: {event.actorId}</small>
                   </li>
@@ -509,8 +506,8 @@ function LaunchWorkspace({
                 </Button>
               </div>
             </QueryState>
-          </WorkspacePanel>
-          <WorkspacePanel title="Create launch task">
+          </Panel>
+          <Panel title="Create launch task">
             <OperationForm
               fields={[{ name: 'title', label: 'Task title', required: true }]}
               submitLabel="Create task"
@@ -531,7 +528,7 @@ function LaunchWorkspace({
               }
               onSuccess={refresh}
             />
-          </WorkspacePanel>
+          </Panel>
         </>
       ) : null}
       <ActionDialog
@@ -545,9 +542,7 @@ function LaunchWorkspace({
         }}
         onClose={() => setConfirmTask(undefined)}
       >
-        {taskError ? (
-          <WorkspaceNotice tone="danger">{taskError}</WorkspaceNotice>
-        ) : null}
+        {taskError ? <Notice tone="danger">{taskError}</Notice> : null}
       </ActionDialog>
     </PageFrame>
   );

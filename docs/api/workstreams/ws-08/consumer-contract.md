@@ -49,3 +49,48 @@ Each fact has a database `created_at` record timestamp; use the explicit effecti
 - `content_licenses`: Pinned use right and temporal interval; not enrollment or delivery. Source fields: `id`, `course_version_id`, `licensee_id`, `valid_from`, `valid_to`, `status`.
 
 Resolve sponsor, recipient, deployment, beneficiary, seller and payer separately. Preserve currency and exact amount/quantity, reversal lineage and approved actor. Do not add together currencies without an explicit metric policy or equate earnings with payouts. The composed marketplace scheduling/evidence/settlement path and provider acceptance remain open.
+
+## Retained business scope and acceptance
+
+The following domain requirements, stable capability references and original scenario IDs are retained from the former parallel directive. They define business scope, not an active assignment or a claim that every scenario has passed. Current source, contracts and authorized integration state govern implementation. Review discrepancies rather than silently dropping a requirement. Original directive: [historical source](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/workstreams/ws-08/DIRECTIVE.md).
+
+| Coordination item                                       | Contract                                                                                                                                                                                                                          |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capability/gap references                               | CAP-012; G10, G11, G18; purchasing, benefits, funding, professional services                                                                                                                                                      |
+| Dependencies                                            | WS-01 buyer/seller/finance scope, WS-02 offering/catalog and deployment, WS-06 task/evidence and WS-03 scheduling where applicable; free offerings not blocked by paid provider                                                   |
+| Single-writer module/component ownership                | extend existing commerce module; funding/benefit/marketplace components with one financial ledger and scoped permission; exact money primitive and provider integration owner.                                                    |
+| Existing operations/DB contracts to preserve or inspect | listInvoices, getInvoice, listOrganizationInvoices; my_invoices, my_entitlements, my_benefit_balance, invoice_balance; canonical purchase, allocation, refund, funding and benefit commands/invariants, inspect actual signature. |
+
+## Owned business requirements
+
+- Price/version and purchase line snapshot, personal/guardian/institutional buyer/payer/beneficiary/seller roles, purchase order, payment attempt/provider event, allocations, invoices issue/void/reissue, partial/full refund, receipt/reconciliation, entitlement/license/subscription/renew/cancel and fulfillment lineage. Exact decimal/currency. Paid/outstanding derived from allocations; allocated invoice cannot void until valid net reversal; void outstanding zero. Explicit finance permission, not affiliation. Preserve REF-06 and existing balance calculation.
+- Sponsored learning/funding opportunity, program version, eligibility application, award/deployment/cost/budget/caps, reservations/claims, disbursement/reconciliation, benefit consume/release/reverse with predecessor lineage. Budget replacement must not reset cap. Claim approval is not payment. Distinct legal entitlement and actual enrollment; hand entitlement to WS-02.
+- Professional provider qualification, service request, screen/match, availability/booking/engagement, deliverables/review, earnings/payout/reconcile, creator/publisher usage attribution and rights/commissions where retained. Use existing task/evidence and scheduling; approved engagement may staff Class or supervision through WS-03 but no unrelated learner access. Avoid separate marketplace ledger or fabricated payout policy.
+- External providers only sandbox/approved synthetic testing; verify signatures, amounts, currency, beneficiary, merchant and event dedupe, out-of-order/replay as required, no real charge/payout without separate authorization. If credentials absent prove internal commands and mark external acceptance blocked.
+
+### Retained inventory from the prior complete API directive
+
+The following original requirements remain in scope subject to the ownership boundaries above; where they overlap another workstream, consume its public contract instead of rebuilding it. Treat actual retained legacy evidence and approved canonical model as the authority for specific policies.
+
+**Original phase I**
+
+- Catalog offerings/price versions, purchase order and lines, buyer/payer/beneficiary and seller scopes, individual/guardian/institutional purchase, quantity and fulfillment lineage, payment intent/attempt, provider events, allocations, invoices draft/issue/void, balance derived from allocations, partial/full refund, retry/reconciliation, obligations, receipts, subscriptions, content licenses, entitlements, cancellation and renewal under actual product terms. Void allocated invoices only after valid net allocation reversal; voided line outstanding balance is zero. No stored paid/overdue state if derived. Organization financial views require `read_finance` or other explicit scoped authority.
+- Sponsored learning/funding: opportunity/program version, application, eligibility, award and deployment/cost scope, approved budget/caps, allocations, claim/expense evidence, reservations/consumption/release/reversal, benefit ledger, disbursement and reconciliation, reporting. Budget version replacement must not reset caps. A funding claim is not itself a payment. Maintain exact decimal/currency and predecessor lineage.
+- Professional services: provider/profile/qualification, service request, screening/matching, engagement/availability, booking/assignment, delivery, deliverables, evidence/review, earnings/payout/reconciliation; curriculum publisher and creator usage/right/commission attribution where retained. A professional engagement may fill Class staff or supervision duty without granting unrelated learner data. Use existing work/task and entitlement models, no parallel marketplace financial ledger.
+- Execute individual, parent-funded and institutional purchases; partial payment, refund and retry, pinned fulfillment and correct entitlement, subscription/license lifecycle where supported; sponsored benefit contention; funded claim and disbursement proof; professional engagement from approved request through completion/earnings. No real money movement in development. If provider credentials or payout policy are absent, implement internal authorized contracts and sandbox tests, clearly separate external acceptance. Do not ship a real charge/payout endpoint without provider signature, authorization and reconciliation evidence.
+
+## Required executed SDK journeys
+
+The following are minimum ordinary business journeys, not exhaustive endpoint lists. Use real synthetic roles and real persistence. Preserve previously verified references and map every missing retained verb to a test.
+
+- **API-E2E-10 / WS08-01**: individual purchase, guardian-funded purchase for learner, institutional quantity order; pinned offer/price and actual fulfillment/entitlement, partial payment, allocation, refund/reversal and safe event retry. Verify invoice totals/outstanding exactly, void while allocated denied, after reversal valid void/reissue, duplicate event no double pay, buyer/finance view only. Preserve REF-06.
+
+- **API-E2E-11 / WS08-02**: funding opportunity eligibility -> award -> scoped deployment/cost reservation -> claim -> explicit disbursement receipt/reconcile; benefit reserve/consume/release/reverse; concurrent cap and cost reservation one winner, budget version change no cap reset. Verify balances and lineage, reject unrelated site/learner and over-allocation. No real money.
+
+- **API-E2E-12 / WS08-03**: qualified provider request, approved match, schedule/engage, delivery/evidence/review and earning; explicit sandbox payout/reconcile where approved, verify no unrelated learner access and no duplicate earning, deny unqualified provider. Coordinate actual staff assignment with WS-03.
+
+- **WS08-04**: subscription/license renewal/cancellation and entitlement expiration, historical fulfillment remains pinned, no implicit learner enrollment. Provider webhook/test receipt signature and duplicate correlation; distinguish unapproved integration from internal accepted state.
+
+## Downstream handoff and boundaries
+
+Expose approved price/entitlement/benefit contract to WS-02/06, financial and funding evidence to WS-09, payment/booking notification intent to WS-07, qualified engagement assignment to WS-03. No reporting-specific ledger or direct enrollment. Preserve organization-finance scopes.

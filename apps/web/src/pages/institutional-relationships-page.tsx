@@ -1,19 +1,18 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   DirectoryTable,
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type Affiliation = {
   id: string;
@@ -30,9 +29,7 @@ type Affiliation = {
 
 export function InstitutionalRelationshipsPage() {
   const { organizationId = '' } = useParams();
-  const { context } = useApiContext();
-  const { scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey, session } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
@@ -98,13 +95,13 @@ export function InstitutionalRelationshipsPage() {
           </nav>
         }
       />
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         A proposal is not accepted membership. Network membership, affiliation,
         and tags do not grant access to unrelated institutional data. The
         current API exposes create-network but not a network directory
         operation.
-      </WorkspaceNotice>
-      <WorkspacePanel
+      </Notice>
+      <Panel
         title="Affiliations"
         description="Source, target, state, actor, and actual effective dates from persisted readback."
       >
@@ -121,10 +118,10 @@ export function InstitutionalRelationshipsPage() {
           onRetry={() => void affiliations.refetch()}
           empty={<EmptyState title="No affiliations found" kind="records" />}
         />
-      </WorkspacePanel>
+      </Panel>
       {canManage ? (
         <div className="operations-grid">
-          <WorkspacePanel title="Create network">
+          <Panel title="Create network">
             <OperationForm
               fields={[{ name: 'name', label: 'Network name', required: true }]}
               submitLabel="Create network"
@@ -143,8 +140,8 @@ export function InstitutionalRelationshipsPage() {
                 return unwrap(response);
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Propose affiliation">
+          </Panel>
+          <Panel title="Propose affiliation">
             <OperationForm
               fields={[
                 {
@@ -196,8 +193,8 @@ export function InstitutionalRelationshipsPage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Accept affiliation">
+          </Panel>
+          <Panel title="Accept affiliation">
             <OperationForm
               fields={[
                 {
@@ -224,8 +221,8 @@ export function InstitutionalRelationshipsPage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Revoke affiliation">
+          </Panel>
+          <Panel title="Revoke affiliation">
             <OperationForm
               fields={[
                 {
@@ -253,7 +250,7 @@ export function InstitutionalRelationshipsPage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
+          </Panel>
         </div>
       ) : null}
     </PageFrame>

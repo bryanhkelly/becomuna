@@ -1,4 +1,4 @@
-import { Input, WorkspaceNotice } from '@becomuna/brentwood';
+import { Input, Notice } from '@becomuna/brentwood';
 import { detectMeetingProvider } from '../lib/meeting-navigation.js';
 
 export function MeetingLinkField({
@@ -24,15 +24,15 @@ export function MeetingLinkField({
         onChange={(event) => onChange(event.target.value)}
       />
       {detected ? (
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           {detected.label} meeting link recognized. The provider has not been
           contacted, and joining remains subject to provider and Class
           authorization.
-        </WorkspaceNotice>
+        </Notice>
       ) : value.trim().length > 12 ? (
-        <WorkspaceNotice tone="attention">
+        <Notice tone="attention">
           This is not a supported Zoom, Teams or Google Meet joining link.
-        </WorkspaceNotice>
+        </Notice>
       ) : null}
     </div>
   );

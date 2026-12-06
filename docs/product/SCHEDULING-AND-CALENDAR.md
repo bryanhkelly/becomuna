@@ -1,0 +1,49 @@
+# Scheduling and calendar
+
+This is the permanent business-domain entry point. Requirements below are not a declaration of complete production acceptance. Inspect the linked implementation, generated contract and evidence for the assigned revision.
+
+## Purpose
+
+Expose authoritative occurrences, reservations, conferences and personal schedules.
+
+## Actors
+
+Learners, teachers, facilitators, registrars, guardians and event operators.
+
+## Capabilities
+
+Native Class events, rooms, calendar readbacks, conferences, personal and institutional calendar projections, meeting association.
+
+## Business rules
+
+Do not double-book physical resources. Self-paced work has no fabricated live session. Reschedule with expected current timestamps and valid lifecycle. Personal and institutional calendars share presentation, not authority. Meeting association is not attendance.
+
+## Lifecycle
+
+Schedule, reserve, reschedule or cancel; create/run conference or meeting association; independently read back.
+
+## Authorization
+
+Scoped calendar/resource grants and personal or named-dependent access.
+
+## Dependencies
+
+Instruction, SIS, launch and shared resource services.
+
+## Implementation
+
+- [instruction module](../../apps/api/src/modules/instruction)
+- [conferences module](../../apps/api/src/modules/conferences)
+- [resources module](../../apps/api/src/modules/resources)
+- [workspaces module](../../apps/api/src/modules/workspaces)
+- [WS-03 detailed consumer contract](../api/workstreams/ws-03/consumer-contract.md)
+- [WS-05 detailed consumer contract](../api/workstreams/ws-05/consumer-contract.md)
+- [Generated OpenAPI](../../packages/contracts/openapi/openapi.json) and [SDK](../../packages/sdk).
+
+## Acceptance
+
+Start with [instruction-delivery integration scenarios](../../apps/api/tests/integration/instruction-delivery.test.ts), the [business scenario index](../scenarios/README.md) and relevant canonical database scenarios. Verify actual business outcomes, denied operations, persisted readback, replay/corrections and applicable browser workflows. Use the existing capability registry for evidence status.
+
+## Limitations
+
+Verify mixed online/physical schedules and bounded completeness; route optimization must preserve calendar sources. Review [active development state](../development/STATE.json) before assigning work.

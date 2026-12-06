@@ -1,4 +1,4 @@
--- Registration readback candidate. Not a migration: allocate and verify with JOINT-03.
+-- Person-specific registration readback for consent and recovery.
 -- Reuses the canonical Class, registration, consent, and placement records.
 -- Read only; no consent, admission, reservation, or enrollment is created here.
 CREATE FUNCTION becomuna_auth.class_registration_readback(p_class uuid, p_person uuid)

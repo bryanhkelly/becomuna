@@ -1,5 +1,5 @@
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { unwrap, type ApiContextValue } from './api.js';
+import { unwrap, unwrapOptional, type ApiContextValue } from './api.js';
 import { apiHeaders, createApi } from './api.js';
 
 export type Workspace =
@@ -158,7 +158,7 @@ export async function loadClassWorkspace(
       ...options({ classId }),
       params: {
         ...options({ classId }).params,
-        query: { limit: 100 },
+        query: { limit: 99 },
       },
     }),
     context.client.GET(
@@ -169,12 +169,12 @@ export async function loadClassWorkspace(
       ...options({ classId }),
       params: {
         ...options({ classId }).params,
-        query: { limit: 100 },
+        query: { limit: 99 },
       },
     }),
   ]);
   return {
-    curriculum: unwrap(curriculum),
+    curriculum: unwrapOptional(curriculum),
     activities: unwrap(activities).items,
     progress: unwrap(progress),
     schedule: unwrap(schedule).items,
@@ -193,7 +193,7 @@ export function listPrivateNotes(
       params: {
         header: apiHeaders(context.api),
         path: { classId },
-        query: { lessonId, limit: 100 },
+        query: { lessonId, limit: 99 },
       },
     })
     .then((result) => unwrap(result).items);

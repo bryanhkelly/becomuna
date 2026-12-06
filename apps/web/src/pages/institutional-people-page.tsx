@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -6,17 +7,16 @@ import {
   Input,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type PersonRow = {
   personId: string;
@@ -44,6 +44,10 @@ const roleOptions = [
   'guardian',
   'partner_administrator',
   'organization_administrator',
+  'credential_author',
+  'credential_approver',
+  'credential_issuer',
+  'credential_revoker',
 ].map((value) => ({ value, label: value.replaceAll('_', ' ') }));
 
 const scopeOptions = [
@@ -62,9 +66,7 @@ function isoDateTime(value: unknown): string {
 
 export function InstitutionalPeoplePage() {
   const { organizationId = '' } = useParams();
-  const { context } = useApiContext();
-  const { scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey, session } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],
@@ -187,12 +189,12 @@ export function InstitutionalPeoplePage() {
           </nav>
         }
       />
-      <WorkspaceNotice tone="attention">
+      <Notice tone="attention">
         An account, Person, role, operation placement, and Class staffing
         assignment are separate records. A role does not grant identity access,
         and an operation placement does not grant Class gradebook authority.
-      </WorkspaceNotice>
-      <WorkspacePanel
+      </Notice>
+      <Panel
         title="People directory"
         description="Bounded, server-filtered records. Duplicate names do not imply identical Persons."
       >
@@ -253,8 +255,8 @@ export function InstitutionalPeoplePage() {
             </div>
           }
         />
-      </WorkspacePanel>
-      <WorkspacePanel
+      </Panel>
+      <Panel
         title="Role assignments"
         description="Pending, accepted, expired, and revoked assignments with their effective scope."
       >
@@ -273,10 +275,10 @@ export function InstitutionalPeoplePage() {
             <EmptyState title="No role assignments found" kind="records" />
           }
         />
-      </WorkspacePanel>
+      </Panel>
       {canManage ? (
         <div className="operations-grid">
-          <WorkspacePanel title="Invite staff">
+          <Panel title="Invite staff">
             <OperationForm
               fields={[
                 { name: 'givenName', label: 'Given name', required: true },
@@ -291,7 +293,9 @@ export function InstitutionalPeoplePage() {
                   label: 'Role',
                   type: 'select',
                   options: roleOptions.filter(
-                    (option) => option.value !== 'organization_administrator',
+                    (option) =>
+                      option.value !== 'organization_administrator' &&
+                      !option.value.startsWith('credential_'),
                   ),
                   required: true,
                 },
@@ -343,8 +347,8 @@ export function InstitutionalPeoplePage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Assign role">
+          </Panel>
+          <Panel title="Assign role">
             <OperationForm
               fields={[
                 { name: 'personId', label: 'Person ID', required: true },
@@ -382,7 +386,11 @@ export function InstitutionalPeoplePage() {
                         | 'learner'
                         | 'guardian'
                         | 'partner_administrator'
-                        | 'organization_administrator',
+                        | 'organization_administrator'
+                        | 'credential_author'
+                        | 'credential_approver'
+                        | 'credential_issuer'
+                        | 'credential_revoker',
                       scopeKind: formText(values['scopeKind']) as
                         | 'organization'
                         | 'operation'
@@ -398,8 +406,9 @@ export function InstitutionalPeoplePage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Accept role assignment">
+          </Panel>
+          <CredentialGrantAdministration organizationId={organizationId} />
+          <Panel title="Accept role assignment">
             <OperationForm
               fields={[
                 {
@@ -424,8 +433,8 @@ export function InstitutionalPeoplePage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Revoke role assignment">
+          </Panel>
+          <Panel title="Revoke role assignment">
             <OperationForm
               fields={[
                 {
@@ -451,8 +460,8 @@ export function InstitutionalPeoplePage() {
                 return result;
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Operation profile">
+          </Panel>
+          <Panel title="Operation profile">
             <OperationForm
               fields={[
                 { name: 'operationId', label: 'Operation ID', required: true },
@@ -491,8 +500,8 @@ export function InstitutionalPeoplePage() {
                 return unwrap(response);
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="List operation profiles">
+          </Panel>
+          <Panel title="List operation profiles">
             <OperationForm
               fields={[
                 { name: 'operationId', label: 'Operation ID', required: true },
@@ -515,8 +524,8 @@ export function InstitutionalPeoplePage() {
                 return unwrap(response);
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Place operation staff">
+          </Panel>
+          <Panel title="Place operation staff">
             <OperationForm
               fields={[
                 { name: 'operationId', label: 'Operation ID', required: true },
@@ -575,8 +584,8 @@ export function InstitutionalPeoplePage() {
                 return unwrap(response);
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="End operation staff placement">
+          </Panel>
+          <Panel title="End operation staff placement">
             <OperationForm
               fields={[
                 { name: 'operationId', label: 'Operation ID', required: true },
@@ -612,8 +621,8 @@ export function InstitutionalPeoplePage() {
                 return unwrap(response);
               }}
             />
-          </WorkspacePanel>
-          <WorkspacePanel title="Organization account">
+          </Panel>
+          <Panel title="Organization account">
             <OperationForm
               fields={[
                 { name: 'personId', label: 'Person ID', required: true },
@@ -678,7 +687,7 @@ export function InstitutionalPeoplePage() {
                 return unwrap(response);
               }}
             />
-          </WorkspacePanel>
+          </Panel>
         </div>
       ) : null}
     </PageFrame>

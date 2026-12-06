@@ -3,16 +3,18 @@ import {
   DirectoryTable,
   EmptyState,
   QueryState,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   WorkspaceShell,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { useApiQuery } from '../lib/use-api-query';
+import { useSdkQuery } from '../lib/query';
+import { useSession } from '../lib/session';
 
 const creditModes = [
   { value: 'noncredit', label: 'Noncredit' },
@@ -21,19 +23,26 @@ const creditModes = [
 ];
 
 export function EnrollmentsPage() {
-  const { context, configured } = useApiContext();
-  const api = createApi(context);
-  const query = useApiQuery(
-    `enrollments:${context.organizationId}:${context.operationId}`,
-    async () =>
+  const { scopeKey } = useSession();
+  return <EnrollmentWorkspace key={scopeKey} scopeKey={scopeKey} />;
+}
+
+function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
+  const { context, configured, client: api } = useApiContext();
+  const [cursorHistory, setCursorHistory] = useState<string[]>([]);
+  const cursor = cursorHistory.at(-1);
+  const query = useSdkQuery(
+    `${scopeKey}:enrollments:${cursor ?? 'first'}`,
+    async (signal) =>
       unwrap(
         await api.GET('/api/v1/enrollments', {
-          params: { query: { limit: 100 } },
+          params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
           headers: apiHeaders(context),
+          signal,
         }),
       ),
   );
-  const refresh = query.refresh;
+  const refresh = () => void query.refetch();
 
   return (
     <WorkspaceShell
@@ -60,7 +69,7 @@ export function EnrollmentsPage() {
           error={query.error instanceof Error ? query.error.message : undefined}
           onRetry={refresh}
         >
-          <WorkspacePanel
+          <Panel
             title="Enrollment placements"
             description="History and class placement readback for the current actor scope."
           >
@@ -103,21 +112,39 @@ export function EnrollmentsPage() {
                 />
               }
             />
-            {query.data?.nextCursor ? (
-              <WorkspaceNotice tone="attention">
-                More placements exist. The current read is bounded to 100
-                records; narrow the authorized scope before continuing.
-              </WorkspaceNotice>
-            ) : null}
-          </WorkspacePanel>
+            <div className="inline-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={query.loading || cursorHistory.length === 0}
+                onClick={() =>
+                  setCursorHistory((history) => history.slice(0, -1))
+                }
+              >
+                Previous page
+              </Button>
+              <span>Page {cursorHistory.length + 1}</span>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={query.loading || !query.data?.nextCursor}
+                onClick={() => {
+                  const next = query.data?.nextCursor;
+                  if (next) setCursorHistory((history) => [...history, next]);
+                }}
+              >
+                Next page
+              </Button>
+            </div>
+          </Panel>
 
-          <WorkspaceNotice tone="info">
+          <Notice tone="info">
             Consent acceptance and revocation belong to the represented
             authorized learner or representative. This operator console does not
             collect it on their behalf.
-          </WorkspaceNotice>
+          </Notice>
           <div className="operations-grid">
-            <WorkspacePanel title="Submit application">
+            <Panel title="Submit application">
               <OperationForm
                 compact
                 fields={[
@@ -136,16 +163,16 @@ export function EnrollmentsPage() {
                       body: {
                         deploymentId: String(values['deploymentId']),
                         personId: String(values['personId']),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Decide application"
               description="Approval does not guarantee a seat or entitlement."
             >
@@ -192,17 +219,17 @@ export function EnrollmentsPage() {
                           decision: String(values['decision']) as
                             'admit' | 'deny' | 'waitlist' | 'defer',
                           reason: String(values['reason']),
-                          idempotencyKey: requestId(),
+                          idempotencyKey: String(values['idempotencyKey']),
                         },
                       },
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Enroll in Class"
               description="Uses the common credit/noncredit participation lifecycle."
             >
@@ -249,16 +276,16 @@ export function EnrollmentsPage() {
                               ),
                             }
                           : {}),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Hold a seat"
               description="The returned reservation is authoritative. No client timer is inferred."
             >
@@ -305,16 +332,16 @@ export function EnrollmentsPage() {
                               ),
                             }
                           : {}),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel title="Join waitlist">
+            <Panel title="Join waitlist">
               <OperationForm
                 compact
                 fields={[
@@ -339,16 +366,16 @@ export function EnrollmentsPage() {
                         classId: String(values['classId']),
                         creditMode: String(values['creditMode']) as
                           'credit' | 'noncredit' | 'audit',
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Claim held seat"
               description="Rechecks current consent, authority, replay state, and reservation state server-side."
             >
@@ -405,17 +432,17 @@ export function EnrollmentsPage() {
                                 ),
                               }
                             : {}),
-                          idempotencyKey: requestId(),
+                          idempotencyKey: String(values['idempotencyKey']),
                         },
                       },
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Release held seat"
               description="Promotion, if any, comes only from the authoritative response."
             >
@@ -444,11 +471,11 @@ export function EnrollmentsPage() {
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel title="Withdraw Class enrollment">
+            <Panel title="Withdraw Class enrollment">
               <OperationForm
                 compact
                 submitTone="danger"
@@ -477,11 +504,11 @@ export function EnrollmentsPage() {
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Transfer enrollment"
               description="Preserves source and destination lineage; the target must independently permit placement."
             >
@@ -515,17 +542,17 @@ export function EnrollmentsPage() {
                         headers: apiHeaders(context),
                         body: {
                           targetClassId: String(values['targetClassId']),
-                          idempotencyKey: requestId(),
+                          idempotencyKey: String(values['idempotencyKey']),
                         },
                       },
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Authorize repeat"
               description="Creates a distinct permitted attempt without duplicating the learner."
             >
@@ -547,16 +574,16 @@ export function EnrollmentsPage() {
                         priorClassEnrollmentId: String(
                           values['priorClassEnrollmentId'],
                         ),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel title="Open cohort">
+            <Panel title="Open cohort">
               <OperationForm
                 compact
                 fields={[
@@ -579,16 +606,16 @@ export function EnrollmentsPage() {
                         code: String(values['code']),
                         title: String(values['title']),
                         capacity: Number(values['capacity']) || null,
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel
+            <Panel
               title="Join cohort"
               description="Membership does not grant Class access or create participation unless the API does so."
             >
@@ -612,16 +639,16 @@ export function EnrollmentsPage() {
                       headers: apiHeaders(context),
                       body: {
                         enrollmentId: String(values['enrollmentId']),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
 
-            <WorkspacePanel title="Associate cohort Class">
+            <Panel title="Associate cohort Class">
               <OperationForm
                 compact
                 fields={[
@@ -638,14 +665,14 @@ export function EnrollmentsPage() {
                       headers: apiHeaders(context),
                       body: {
                         classId: String(values['classId']),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
-            </WorkspacePanel>
+            </Panel>
           </div>
         </QueryState>
       )}

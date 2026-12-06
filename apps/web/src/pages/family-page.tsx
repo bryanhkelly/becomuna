@@ -1,3 +1,8 @@
+import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
+import { MutationNotice } from '../components/mutation-notice.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
+import { formatDate, formatDateTime } from '../lib/format.js';
 import {
   ActionDialog,
   Button,
@@ -5,8 +10,8 @@ import {
   EmptyState,
   PageFrame,
   PageHeader,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
   type DirectoryColumn,
   StatusBadge,
 } from '@becomuna/brentwood';
@@ -15,10 +20,8 @@ import { Link } from 'react-router-dom';
 import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { ReportingLinks } from '../components/reporting-links.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 
 type Dependent = {
@@ -87,7 +90,7 @@ function ReleasedGradebookResult({ result }: { result: unknown }) {
           </span>
           {item.feedback ? <p>{item.feedback}</p> : null}
           {item.releasedAt ? (
-            <small>Released {new Date(item.releasedAt).toLocaleString()}</small>
+            <small>Released {formatDateTime(item.releasedAt)}</small>
           ) : null}
         </li>
       ))}
@@ -96,12 +99,11 @@ function ReleasedGradebookResult({ result }: { result: unknown }) {
 }
 
 export function FamilyPage() {
-  const { context } = useApiContext();
-  const { session, headers, organizationHeaders, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, organizationHeaders, scopeKey } =
+    useScopedSdk();
   const confirmation = useBrentwoodConfirmation();
   const [revokingId, setRevokingId] = useState<string>();
-  const [commandError, setCommandError] = useState<string>();
+  const revocation = useSdkMutation<void>();
   const dependents = useSdkQuery(
     `${scopeKey}:family:dependents`,
     async (signal) => {
@@ -124,17 +126,7 @@ export function FamilyPage() {
       return unwrap(response);
     },
   );
-  const placements = useSdkQuery(
-    `${scopeKey}:family:enrollment-placements`,
-    async (signal) => {
-      const response = await client.GET('/api/v1/enrollments', {
-        headers,
-        signal,
-        params: { query: { limit: 50 } },
-      });
-      return unwrap(response);
-    },
-  );
+  const placements = useEnrollmentPlacements();
 
   const dependentColumns = useMemo<DirectoryColumn<Dependent>[]>(
     () => [
@@ -148,55 +140,52 @@ export function FamilyPage() {
         id: 'validity',
         title: 'Authority interval',
         render: (item) =>
-          `${item.validFrom ? new Date(item.validFrom).toLocaleDateString() : 'No start'} - ${item.validTo ? new Date(item.validTo).toLocaleDateString() : 'Open ended'}`,
+          `${item.validFrom ? formatDate(item.validFrom) : 'No start'} - ${item.validTo ? formatDate(item.validTo) : 'Open ended'}`,
       },
     ],
     [],
   );
-  const authorityColumns = useMemo<DirectoryColumn<GuardianAuthority>[]>(
-    () => [
-      {
-        id: 'dependent',
-        title: 'Dependent',
-        render: (item) => `${item.givenName} ${item.familyName}`,
-      },
-      {
-        id: 'state',
-        title: 'State',
-        render: (item) => <StatusBadge>{authorityState(item)}</StatusBadge>,
-      },
-      {
-        id: 'scope',
-        title: 'Purpose',
-        render: (item) =>
-          Object.keys(item.scope).length
-            ? Object.keys(item.scope).join(', ')
-            : 'No declared purpose',
-      },
-      {
-        id: 'verified',
-        title: 'Verified by',
-        render: (item) => item.verifiedBy,
-      },
-      {
-        id: 'action',
-        title: 'Action',
-        render: (item) => (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={authorityState(item) !== 'active' || Boolean(revokingId)}
-            loading={revokingId === item.authorityId}
-            onClick={() => void revokeAuthority(item.authorityId)}
-          >
-            Revoke
-          </Button>
-        ),
-      },
-    ],
-    [revokingId],
-  );
+  const authorityColumns: DirectoryColumn<GuardianAuthority>[] = [
+    {
+      id: 'dependent',
+      title: 'Dependent',
+      render: (item) => `${item.givenName} ${item.familyName}`,
+    },
+    {
+      id: 'state',
+      title: 'State',
+      render: (item) => <StatusBadge>{authorityState(item)}</StatusBadge>,
+    },
+    {
+      id: 'scope',
+      title: 'Purpose',
+      render: (item) =>
+        Object.keys(item.scope).length
+          ? Object.keys(item.scope).join(', ')
+          : 'No declared purpose',
+    },
+    {
+      id: 'verified',
+      title: 'Verified by',
+      render: (item) => item.verifiedBy,
+    },
+    {
+      id: 'action',
+      title: 'Action',
+      render: (item) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={authorityState(item) !== 'active' || Boolean(revokingId)}
+          loading={revokingId === item.authorityId}
+          onClick={() => void revokeAuthority(item.authorityId)}
+        >
+          Revoke
+        </Button>
+      ),
+    },
+  ];
 
   const placementColumns = useMemo<DirectoryColumn<EnrollmentPlacement>[]>(
     () => [
@@ -210,6 +199,9 @@ export function FamilyPage() {
             </Link>
             <Link to={`/family/classes/${item.classId}/study-groups`}>
               Study group permissions
+            </Link>
+            <Link to={`/messages?classId=${encodeURIComponent(item.classId)}`}>
+              Message Class contacts
             </Link>
           </div>
         ),
@@ -229,22 +221,20 @@ export function FamilyPage() {
       return;
     }
     setRevokingId(authorityId);
-    setCommandError(undefined);
     try {
-      const response = await client.POST(
-        '/api/v1/guardian-authorities/{authorityId}/revocation',
-        {
-          headers: organizationHeaders,
-          params: { path: { authorityId } },
+      await revocation.execute(
+        async () => {
+          unwrap(
+            await client.POST(
+              '/api/v1/guardian-authorities/{authorityId}/revocation',
+              {
+                headers: organizationHeaders,
+                params: { path: { authorityId } },
+              },
+            ),
+          );
         },
-      );
-      unwrap(response);
-      await Promise.all([dependents.refetch(), authorities.refetch()]);
-    } catch (error) {
-      setCommandError(
-        error instanceof Error
-          ? error.message
-          : 'The guardian authority was not revoked.',
+        { refresh: [dependents.refetch, authorities.refetch] },
       );
     } finally {
       setRevokingId(undefined);
@@ -266,13 +256,13 @@ export function FamilyPage() {
           'issued-transcripts',
         ]}
       />
-      <WorkspaceNotice tone="info">
+      <Notice tone="info">
         Dependent identity and guardian authority are separate facts. Selecting
         an account context does not itself create institutional or legal
         authority, consent, custody, or pickup permission.
-      </WorkspaceNotice>
+      </Notice>
       <div className="operations-grid">
-        <WorkspacePanel
+        <Panel
           title="Authorized dependents"
           description="Subject-specific access returned by the canonical API for this exact context."
         >
@@ -294,8 +284,8 @@ export function FamilyPage() {
               />
             }
           />
-        </WorkspacePanel>
-        <WorkspacePanel
+        </Panel>
+        <Panel
           title="Guardian authorities"
           description="Effective, purpose-bound, server-verified authority records."
         >
@@ -317,14 +307,13 @@ export function FamilyPage() {
               />
             }
           />
-          {commandError ? (
-            <WorkspaceNotice tone="danger" announcement="assertive">
-              {commandError}
-            </WorkspaceNotice>
-          ) : null}
-        </WorkspacePanel>
+          <MutationNotice
+            error={revocation.error}
+            refreshError={revocation.refreshError}
+          />
+        </Panel>
       </div>
-      <WorkspacePanel
+      <Panel
         title="Enrollment placements"
         description="Confirmed common participation for the active represented context."
       >
@@ -348,18 +337,26 @@ export function FamilyPage() {
             />
           }
         />
-      </WorkspacePanel>
+        {placements.data && !placements.data.complete ? (
+          <Notice tone="attention">
+            More placements exist beyond the bounded collection. The displayed
+            records are not the entire history.
+          </Notice>
+        ) : null}
+      </Panel>
       <div className="action-row">
         <Link to="/family/support">Support and wellbeing</Link>
         <Link to="/family/attendance">Attendance</Link>
         <Link to="/family/records">Issued academic records</Link>
+        <Link to="/family/report-cards">Report cards</Link>
+        <Link to="/family/credentials">Certificates and badges</Link>
         <Link to="/calendar">Family calendar</Link>
         <Link to="/conferences">Parent-teacher conferences</Link>
         <Link to="/notifications">Notifications</Link>
       </div>
       <NotificationsPanel />
       <div className="operations-grid">
-        <WorkspacePanel
+        <Panel
           title="Released learning results"
           description="Read one authorized dependent and native Class at a time."
         >
@@ -389,7 +386,7 @@ export function FamilyPage() {
                         learnerId: formText(values['learnerId']).trim(),
                         classId: formText(values['classId']).trim(),
                       },
-                      query: { limit: 100 },
+                      query: { limit: 99 },
                     },
                   },
                 ),
@@ -400,16 +397,16 @@ export function FamilyPage() {
             Draft grades, scorer keys, and private learner notes are not exposed
             by this read. Release state remains a server decision.
           </p>
-        </WorkspacePanel>
-        <WorkspacePanel
+        </Panel>
+        <Panel
           title="Admissions and enrollment"
           description="Continue in the APP-02 common lifecycle; this page does not infer acceptance or enrollment from interest."
         >
           <Button asChild variant="secondary">
             <Link to="/discover">Browse eligible opportunities</Link>
           </Button>
-        </WorkspacePanel>
-        <WorkspacePanel
+        </Panel>
+        <Panel
           title="Family onboarding"
           description="Accepted identity, invitation, and purpose scope remain prerequisites."
         >
@@ -419,7 +416,7 @@ export function FamilyPage() {
             accepted invitation and scope contract is reconciled with APP-01 and
             API-02; the canonical API remains the only boundary.
           </p>
-        </WorkspacePanel>
+        </Panel>
       </div>
       <ActionDialog {...confirmation.dialog} />
     </PageFrame>

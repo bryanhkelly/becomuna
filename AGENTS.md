@@ -1,37 +1,40 @@
-# Becomuna agent notes
+# Becomuna agent instructions
 
-The API foundation in `docs/api/foundation/` is the current backend standard. `docs/api/foundation/DEVELOPMENT-STANDARDS.md` is the permanent rule for later API changes. `docs/api/workstreams/WS-00.md` records shared ownership of the foundation contracts.
+This file is the sole repository-wide standing instruction source. The [documentation index](docs/README.md) links to specialized standards and evidence. Historical directives, handoffs and log entries are not active assignments.
 
-- Extend `apps/api` through a module that follows `MODULE-TEMPLATE.md`.
-- Keep one generated SDK in `packages/sdk`.
-- Call database commands through the transaction boundary in `apps/api/src/foundation/database.ts`.
-- Activate demand-driven components through the component registry when a real business consumer exists; unactivated components remain unregistered.
-- WS-00 owns migration allocation and application to primary `becomuna_v1`. Verify on an approved isolated target first and use the existing migration runner with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`.
-- Disposable tests require `BECOMUNA_DISPOSABLE=1`.
+## Discover the assignment
+
+1. Read [development state](docs/development/STATE.json), the assigned work specification and only the relevant [product domains](docs/product/README.md) and engineering standards.
+2. Inspect current main, the designated integration branch, relevant open/draft PRs, existing implementations, actual contracts, tests and current acceptance. Main is the release baseline, not the sole location of existing work. Recover and reconcile before creating replacements.
+3. Confirm ownership with the integration coordinator. Queued state is not an exclusive lock. Do not overwrite another agent's work. Continue independent authorized work through documented blockers.
+4. Use `npm run status:repo` and `npm run docs:inventory` for source facts; verify exact CI and target ledgers independently. Historical counts, green builds and source presence do not prove current functional or deployed acceptance.
 
 ## Canonical architecture
 
-- Preserve dependency order: database, design system, canonical API and generated SDK, then application screens.
-- The logical model and authored migration bodies are authoritative; compile and verify generated schema. Never hand-edit generated OpenAPI or SDK artifacts.
-- Use native Classes and shared credit/noncredit enrollment and gradebook architecture. Do not introduce Sections, invented Class Versions, or competing legacy implementations.
-- Protected reads and writes use the verified actor within one restricted transaction: `becomuna_api_runtime`, then `SET LOCAL ROLE becomuna_app`. Do not query protected data directly on pooled connections.
-- Prove tenant isolation, authorized success, and denied operations using restricted non-owner roles. RLS alone is not evidence.
-- Continue independent work through documented blockers without bypassing authorization or inventing QA-only APIs.
+- Preserve dependency order: canonical database, Brentwood, Fastify HTTP API and generated SDK, then application screens. Use native Classes and shared credit/noncredit enrollment and gradebook; no Sections, invented Class Versions, parallel APIs, legacy engines or QA-only APIs.
+- The logical model and authored migrations are authoritative; compile and verify generated schema. Generate OpenAPI from registered routes and SDK from OpenAPI. Never hand-edit generated artifacts.
+- Follow [API development standards](docs/api/foundation/DEVELOPMENT-STANDARDS.md) and [module template](docs/api/foundation/MODULE-TEMPLATE.md). Extend the owning module; activate demand-driven components only for real consumers through the existing registry. Unactivated components remain unregistered.
+- Protected reads/writes use the common transaction in `apps/api/src/foundation/database.ts`: verified actor, `becomuna_api_runtime`, then `SET LOCAL ROLE becomuna_app`. No direct protected pooled queries or browser-to-database access. Keep actor, represented subject, explicit selection, resolved workspace and effective grants distinct. Prove tenant isolation and denied operations under restricted non-owner roles; RLS alone is not evidence.
+- [WS-00](docs/api/workstreams/WS-00.md) coordinates shared contracts and migration allocation. Preserve frozen migrations. Verify on approved isolated targets, use the existing runner with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`, and require separate owner authorization for primary `becomuna_v1` application. Disposable tests require `BECOMUNA_DISPOSABLE=1`. Never reset primary or rotate shared credentials as routine work.
 
-## Integration and current-state discovery
+## Brentwood and application composition
 
-- Re-read current main, open and draft pull requests, relevant branches, and current acceptance evidence before beginning work. Historical instructions and counts are not current status.
-- Run `npm run status:repo` to inspect the checkout. Reserve migration identifiers with WS-00 after inspecting the manifest and concurrent work; a computed next identifier is not an allocation.
-- Follow the assigned work scope and the existing serial integration owner. Historical phases govern their own acceptance, not unrelated separately authorized reporting or application work. Do not infer acceptance from source presence.
-- Work on a reconciled branch. Do not merge or push directly to main until both canonical CI jobs, `verify` and `browser-regression`, have passed on the same proposed integration revision. Confirm the post-merge main revision and deployment independently.
-- Do not weaken checks, bypass repository protections, or change a frozen migration. Record remaining blockers instead of claiming green. Primary migration application requires separate owner authorization.
-- This is the sole repository-wide agent instruction source; tool-specific entry points link here.
-- Keep this file limited to standing rules; record dated milestones, environment ledgers, and revision-specific verification in the relevant evidence files.
+Brentwood is the sole authenticated visual design authority. Import public `@becomuna/brentwood` exports and its stylesheet once at the root. No selector overrides, local design tokens, hardcoded visual appearance or competing primitives; application CSS is layout-only. Extend and verify missing patterns in Brentwood, then promote the exact approved artifact. Public partner branding is a separate surface, not a product-wide exception. Use native `ProductShell` skip navigation. Run `npm run brentwood:check`, `npm run brentwood:test` and installed `npm run brentwood:audit`; never weaken checks or bypass the approved pin.
 
-## Brentwood: mandatory application contract
+Follow [web composition](docs/engineering/WEB-APPLICATION-COMPOSITION.md): shared scoped SDK, query and mutation lifecycle, feature components, common date policy and actual Brentwood controls. Keep presentation, transport and business decisions separate.
 
-Brentwood is the only visual design authority for the authenticated product. Import public exports from `@becomuna/brentwood` and its stylesheet once at the root. Never override its selectors, define design tokens, hardcode colors, typography, borders, shadows or component appearance, or introduce competing primitives. Application styles are layout-only. If a pattern is missing, extend and verify Brentwood first, then promote its exact approved artifact. Public partner-site content is a separate branding surface, not a product-wide exception. Run `npm run brentwood:check` and `npm run brentwood:test` before integrating every web change. Do not weaken either gate or change the approved package pin to bypass a failure. Use the native skip-navigation behavior provided by `ProductShell`; do not add a competing shell control. The canonical CI workflow requires both the `verify` and `browser-regression` jobs to pass on the same revision. Browser acceptance uses the production build, existing migrations, synthetic personas and canonical HTTP API, never a separate implementation or a shared database.
+## Scope-specific standards
 
-## Capability restoration: mandatory implementation standard
+- [Capability restoration](docs/engineering/CAPABILITY-RESTORATION-STANDARD.md): CAN OS is the functional reference, Becomuna the architecture authority, Brentwood the visual authority; recover existing work and verify complete authenticated business outcomes.
+- [Scenario-driven integration](docs/engineering/SCENARIO-DRIVEN-INTEGRATION-STANDARD.md) and [scenarios](docs/scenarios/README.md): Gate E experience completeness is distinct from Gate F functional acceptance. Registered Brentwood stubs are allowed only for assigned experience gates, never as production transaction success.
+- Assigned scope, existing phase gates, shared integration ownership and separate primary authorization remain binding. Historical phases govern their own acceptance, not unrelated separately authorized work.
 
-For missing or incomplete CAN OS capabilities, follow [CAPABILITY-RESTORATION-STANDARD.md](docs/engineering/CAPABILITY-RESTORATION-STANDARD.md). Restore business outcomes using current Becomuna architecture, canonical APIs and generated SDK, and Brentwood. Build missing canonical dependencies within assigned ownership, verify complete authenticated workflows, and integrate through existing gates. This standard does not supersede phase boundaries, integration ownership or separate primary migration authorization.
+## Verification and integration
+
+Follow [build/release guidance](docs/setup/BUILD-RELEASE-DEPLOYMENT.md). Build SDK declarations before linting/typechecking consumers; regenerate contracts and SDK when canonical routes change. Isolate independent fixtures; do not reorder tests to hide interference, weaken assertions, bypass checks or fabricate evidence. Verify persisted results, authorization, lifecycle, retries and corrections. Browser acceptance uses the production build, canonical APIs, existing migrations and synthetic personas in a disposable database; route rendering is not command success.
+
+The integration owner coordinates shared changes and merges. Both canonical CI jobs, `verify` and `browser-regression`, must pass on the same proposed integration revision before merging to main. Confirm main, environment migration and deployment separately. Do not force-push or bypass repository protections. Record blockers and continue independent work.
+
+## Definition of done
+
+Complete actual implementation and acceptance, update affected permanent knowledge and existing capability/scenario registers, and record a uniquely named development log entry with exact revision, meaningful changes, evidence and limitations. The coordinator updates shared STATE.json, removes completed work specifications and satisfied dependencies, and preserves relevant history in Git. Use [development coordination](docs/development/README.md); run `npm run docs:check` and `npm run docs:test`. Do not keep completed assignments as active instructions or maintain competing registers.

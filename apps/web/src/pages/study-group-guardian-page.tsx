@@ -5,14 +5,13 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
-  WorkspaceNotice,
-  WorkspacePanel,
+  Notice,
+  Panel,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
-import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { apiHeaders, createApi, unwrap } from '../lib/api.js';
+import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -42,11 +41,11 @@ export function StudyGroupGuardianPage() {
         }
       />
       {!self ? (
-        <WorkspacePanel title="Restore your own context">
-          <WorkspaceNotice tone="info">
+        <Panel title="Restore your own context">
+          <Notice tone="info">
             A guardian's consent must be attributed to the guardian, not to the
             represented learner.
-          </WorkspaceNotice>
+          </Notice>
           <Button
             type="button"
             loading={contextPending}
@@ -57,7 +56,7 @@ export function StudyGroupGuardianPage() {
           >
             Switch to my own context
           </Button>
-        </WorkspacePanel>
+        </Panel>
       ) : (
         <GuardianQueue key={`${scopeKey}:${classId}`} classId={classId} />
       )}
@@ -67,8 +66,7 @@ export function StudyGroupGuardianPage() {
 
 function GuardianQueue({ classId }: { classId: string }) {
   const { scopeKey, contexts } = useSession();
-  const { context } = useApiContext();
-  const client = useMemo(() => createApi(context), [context]);
+  const { context, client } = useApiContext();
   const headers = apiHeaders(context);
   const query = useSdkQuery(
     `${scopeKey}:study-group-guardian:${classId}`,
@@ -100,16 +98,16 @@ function GuardianQueue({ classId }: { classId: string }) {
       onRetry={() => void query.refetch()}
     >
       <div className="page-stack">
-        <WorkspaceNotice tone="info">
+        <Notice tone="info">
           Permission is scoped to the institution's study group policy for this
           Class. A grant or withdrawal may affect other groups using the same
           policy. It does not enroll a learner or grant access to peers'
           records.
-        </WorkspaceNotice>
+        </Notice>
         {query.data && !query.data.complete ? (
-          <WorkspaceNotice tone="info">
+          <Notice tone="info">
             Some permission records were not loaded. Refresh to continue.
-          </WorkspaceNotice>
+          </Notice>
         ) : null}
         {query.data?.items.length === 0 ? (
           <EmptyState
@@ -122,7 +120,7 @@ function GuardianQueue({ classId }: { classId: string }) {
             (entry) => entry.personId === item.dependentId,
           );
           return (
-            <WorkspacePanel
+            <Panel
               key={item.memberId}
               title={item.groupTitle}
               description={
@@ -187,7 +185,7 @@ function GuardianQueue({ classId }: { classId: string }) {
                       ),
                     );
                   }}
-                  onSuccess={() => void query.refetch()}
+                  refresh={[query.refetch]}
                 />
               ) : (
                 <OperationForm
@@ -224,10 +222,10 @@ function GuardianQueue({ classId }: { classId: string }) {
                       ),
                     );
                   }}
-                  onSuccess={() => void query.refetch()}
+                  refresh={[query.refetch]}
                 />
               )}
-            </WorkspacePanel>
+            </Panel>
           );
         })}
       </div>

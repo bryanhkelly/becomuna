@@ -97,3 +97,57 @@ Each fact has a database `created_at` record timestamp; use the explicit effecti
 - `website_form_submissions`: Consented interest capture, not enrolled learner. Response body and contacts are restricted. Source fields: `id`, `form_id`, `form_version_id`, `prospect_id`, `consent_id`, `submitted_at`.
 
 Resolve qualification application subject and site/operation ownership; publication, consented interest, qualification, operating authorization, enrollment availability and first actual delivery remain distinct. The formal-school-to-first-session composition still needs executable acceptance.
+
+## Retained business scope and acceptance
+
+The following domain requirements, stable capability references and original scenario IDs are retained from the former parallel directive. They define business scope, not an active assignment or a claim that every scenario has passed. Current source, contracts and authorized integration state govern implementation. Review discrepancies rather than silently dropping a requirement. Original directive: [historical source](https://github.com/bryanhkelly/becomuna/blob/1244ed2dfd2223d6c6f87ac3a88e08242c14e919/docs/api/workstreams/ws-06/DIRECTIVE.md).
+
+| Coordination item                                       | Contract                                                                                                                                                                                       |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Capability/gap references                               | CAP-003, CAP-004, CAP-015; G07, G13, G14, G16; qualification and public lifecycle                                                                                                              |
+| Dependencies                                            | WS-01 organization/site/team, WS-02 catalog/deployment/enrollment, WS-07 campaigns/notification intent; WS-08 funding/entitlement only where actual requirement                                |
+| Single-writer module/component ownership                | launch/qualification, website/brand/publication, Go Link resolver; own reusable BIZ-06/07/08 task, requirements/evidence, versioned publication mechanisms only as justified (WS-07/08 reuse). |
+| Existing operations/DB contracts to preserve or inspect | Existing organization/site, qualification, operating authorization, task/requirement and publication entities from model; inspect grants; no foundation launch route exists.                   |
+
+## Owned business requirements
+
+- Preserve Launch Studio V6.1 navigation and business lifecycle: Overview -> Establish -> Introduce -> Prepare -> Open. Implement stage summaries, readiness, next task and evidence. Establish site profile/information, programs/audiences, website/brand, facility questionnaire, qualification. Introduce Promote, Recruit Families, Interest Events and Who/What/Do/How packages, sender identity, Go Links via WS-07. Prepare Invite Team, Prepare Academics/catalog, opening/compliance, Publish Site, Enable Enrollment as distinct actions. Open only after valid authorization; run enrollment/sessions via their owners.
+- Physical/virtual sites, K–12 where applicable plus adults and older adults, capabilities/jurisdiction program suitability, 20-question facility questionnaire per retained CAN OS evidence, resource needs/fulfillments, conditional approval/reassessment, invalidation when prerequisites change. Distinguish conditional fit from operating authorization, and publication from enrollment.
+- Brand tokens, palette/typography/image slots and seven site templates as retained metadata, immutable brand versions, draft preview (shareable revocable link), publish/withdraw immutable website snapshot, public route resolver and forms, selected audience/program changes reflected in public content data. No UI/rendering. Go Links `/go/:code` with opaque code, expiry/revocation and role-aware authorized destinations; no open redirects. Site Story consent and provenance. Do not create duplicate template or announcement engine.
+- Reuse existing tasks and requirements for assurance, not generic workflow platform; WS-07 uses these for engagement follow-up, WS-08 for professional engagement when appropriate. Implement only demanded reusable pieces.
+
+### Retained inventory from the prior complete API directive
+
+The following original requirements remain in scope subject to the ownership boundaries above; where they overlap another workstream, consume its public contract instead of rebuilding it. Treat actual retained legacy evidence and approved canonical model as the authority for specific policies.
+
+**Original phase G**
+
+Implement the previously established Launch Studio lifecycle, not just generic site CRUD. Use the current canonical workflow/task/requirement/qualification entities; no second workflow engine. Preserve independent readiness, qualification, publishing and enrollment decisions.
+
+| Stage     | Required business capabilities                                                                                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview  | Scoped readiness, stage status, next tasks, blockers and evidence                                                                                                                      |
+| Establish | Site profile/information, organization and operation, programs and audiences, website/brand configuration, facility questionnaire and qualification evidence                           |
+| Introduce | Promote, recruit families, interest events, Who/What/Do/How communication packages, sender identities, audience capture, campaigns and Go Links                                        |
+| Prepare   | Invite team and scoped roles, Prepare Academics/program catalog, curriculum/resource fit, opening/compliance, readiness decisions, Publish Site, Enable Enrollment as separate actions |
+| Open      | Enrollment enabled only after valid operating authorization and applicable prerequisites; enroll learners, run sessions, track operational status                                      |
+
+- Support physical/virtual sites, adult and older-adult audiences, programs selected by capabilities/jurisdiction, conditional qualification and requirement/evidence fulfillment, staff eligibility, invalidation when prerequisite evidence changes. A conditional approval does not authorize operations.
+- Brand/site templates, palette/typography/image slot configuration, immutable brand/publication versions, draft content, revocable shareable preview, approve/publish/withdraw, public route resolver, published content and forms; future web templates are application work, not API-rendered UI. Distinguish website preview and published website; publication does not enable enrollment. Program/audience selections must influence website content data. Preserve consent for Site Story or equivalent published content. Go Link resolver uses opaque code, expiry/revocation, role-aware authorized destination, safe redirect policy.
+- Execute: establish a new community site, choose program/audience, qualification/evidence review, team invitation, preview, publish, enable enrollment, admit first learner, schedule first session. Verify draft not publicly visible, revoked preview fails, publish alone does not open enrollment, and failed prerequisite blocks opening. Keep no manual DB shortcut for opening.
+
+## Required executed SDK journeys
+
+The following are minimum ordinary business journeys, not exhaustive endpoint lists. Use real synthetic roles and real persistence. Preserve previously verified references and map every missing retained verb to a test.
+
+- **API-E2E-08 / WS06-01**: new community learning center, Establish profile/site/program/audience and qualification questionnaire/evidence, Introduce interest/campaign package, Prepare team invite/program/resource readiness, conditional decision resolution, preview/revoke, approve/publish, explicitly enable enrollment, first learner registers and first session scheduled via WS-02/03. Verify each persisted readiness/evidence/publication/authorization transition.
+
+- **WS06-02**: publication alone leaves enrollment closed; missing/stale prerequisites block enable/open; conditional qualification not authority; revoked preview inaccessible, draft hidden publicly, withdrawal removes public access without erasing historical version. Test unrelated site leader/reviewer denial.
+
+- **WS06-03**: change audience/program selection (including older adult), brand template/config and publish new version; public resolver exposes correct approved metadata only, prior snapshot reproducible; no unpublished media/PII/secret. Go Link correct destination under authorized role, revoke/expiry and unsafe redirect denied.
+
+- **WS06-04**: licensed school qualification vs ordinary community site; only applicable obligations and program fit, evidence task/remediation history preserved. Consume common enrollment and communication contracts rather than shortcuts.
+
+## Downstream handoff and boundaries
+
+Hand public route and versioned brand/published content contracts to future app; WS-07 owns prospect/consent/campaign/send, WS-01 team/site records, WS-02 registration, WS-03 delivery; provide qualification/readiness/operating authorization and audience evidence to WS-09. Cross-domain business action must use owner interface, not direct table mutation.

@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   EmptyState,
@@ -5,22 +6,17 @@ import {
   PageHeader,
   QueryState,
   RecordFacts,
-  WorkspaceNotice,
+  Notice,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { createApi } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { AdmissionApplicationPanel } from '../components/admission-application-panel.js';
 import { loadDeployment } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 export function DiscoveryDetailPage() {
   const { deploymentId = '' } = useParams();
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey } = useScopedSdk();
   const detail = useSdkQuery(
     `${scopeKey}:discovery:${deploymentId}`,
     (signal) => loadDeployment({ api: context, client }, deploymentId, signal),
@@ -44,13 +40,6 @@ export function DiscoveryDetailPage() {
         }
         error={detail.error instanceof Error ? detail.error.message : undefined}
         onRetry={() => void detail.refetch()}
-        isEmpty={!detail.loading && detail.data?.classes.length === 0}
-        empty={
-          <EmptyState
-            title="No Classes are available"
-            description="A deployed offering can exist before a native Class is placed."
-          />
-        }
       >
         {detail.data ? (
           <>
@@ -70,11 +59,20 @@ export function DiscoveryDetailPage() {
                 },
               ]}
             />
-            <WorkspaceNotice tone="info">
+            <Notice tone="info">
               Class discovery does not grant participation. Registration,
               consent, capacity, entitlement, and enrollment are checked
               independently by the API.
-            </WorkspaceNotice>
+            </Notice>
+            {detail.data.state === 'active' && detail.data.creditEligible ? (
+              <AdmissionApplicationPanel deploymentId={detail.data.id} />
+            ) : null}
+            {detail.data.classes.length === 0 ? (
+              <EmptyState
+                title="No Classes are available"
+                description="A deployed offering can exist before a native Class is placed."
+              />
+            ) : null}
             <div className="discovery-grid">
               {detail.data.classes.map((item) => (
                 <article className="discovery-card" key={item.id}>

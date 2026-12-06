@@ -90,6 +90,9 @@ PRIVATE_EVIDENCE = {
     "relationship_lifecycle_events",
     "tag_assignment_events",
     "instruction_location_evidence",
+    "attendance_absence_notices",
+    "credential_version_class_requirements",
+    "credential_artifact_uploads",
 }
 EXPECTED_TRIGGERS = {
     ("session_activity_releases", "classroom_poll_release"),
@@ -100,6 +103,19 @@ EXPECTED_TRIGGERS = {
     ("field_trip_participants", "field_trip_participants_pin_scope"),
     ("study_group_members", "study_group_members_pin_class"),
     ("study_group_attendance", "study_group_attendance_pin_group"),
+    # Forward 0056 internal communications context and lifecycle triggers.
+    ("communication_threads", "communication_thread_context_guard"),
+    ("communication_threads", "communication_session_context_guard"),
+    ("session_delivery_runs", "communication_session_run_lifecycle"),
+    ("study_groups", "study_group_communication_thread_create"),
+    ("study_groups", "study_group_communication_thread_sync"),
+    # Forward 0057 typed award and private credential artifact guards.
+    ("credential_version_class_requirements", "credential_class_requirement_guard"),
+    ("credential_versions", "class_award_version_guard"),
+    ("credential_issuances", "class_award_issuance_guard"),
+    ("credential_outcome_evidence", "class_award_outcome_pin_guard"),
+    ("credential_time_pins", "class_award_time_pin_guard"),
+    ("credential_artifacts", "private_credential_artifact_guard"),
     ("metric_definitions", "ws09a_freeze_metric_identity"),
     ("metric_observation_sources", "ws09a_no_pin_conversion"),
     ("metric_observation_sources", "ws09a_protect_source_pin"),
@@ -486,6 +502,11 @@ WHERE extname = 'btree_gist';
             if notnull != (not column["nullable"]):
                 raise SystemExit(f"nullability mismatch {name}.{column['name']}")
             expected_default = column.get("default", "")
+            # PostgreSQL deparses a bare text literal with an explicit ::text
+            # cast. Compare its canonical representation without accepting
+            # different literal values, expressions, types or nullability.
+            if column["type"] == "text" and re.fullmatch(r"'(?:[^']|'')*'", expected_default):
+                expected_default += "::text"
             if default != expected_default:
                 raise SystemExit(f"default mismatch {name}.{column['name']}: {default!r} != {expected_default!r}")
 
@@ -569,6 +590,14 @@ WHERE extname = 'btree_gist';
     expected_plain.append(signature("on calendar_events calendar_id starts_at id"))
     # Forward 0039 owns the composite participant scope index.
     expected_plain.append(signature("on field_trip_participants deployment_id operation_id"))
+    # Forward 0055 owns the composite absence-notice day lookup index.
+    expected_plain.append(signature("on attendance_absence_notices enrollment_id attendance_date"))
+    # Forward 0056 owns the composite thread message ordering index.
+    expected_plain.append(signature("on communication_messages thread_id sent_at id"))
+    # Forward 0057 owns the pending credential artifact issuance lookup.
+    expected_plain.append(signature("on credential_artifact_uploads issuance_id"))
+    # Forward 0063 owns the composite managed Go Link owner listing index.
+    expected_plain.append(signature("on website_go_links owner_id id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",
