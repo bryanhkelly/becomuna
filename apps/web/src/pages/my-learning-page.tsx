@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate } from '../lib/format.js';
 import {
   Button,
@@ -9,18 +10,13 @@ import {
   WorkspacePanel,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { createApi } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
 import { collectLearningClasses } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 export function MyLearningPage() {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey } = useScopedSdk();
   const learning = useSdkQuery(`${scopeKey}:my-learning`, (signal) =>
     collectLearningClasses({ api: context, client }, signal),
   );

@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
@@ -13,10 +14,9 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { collectLearningClasses } from '../lib/learner-data.js';
 import {
   currentAttendance,
@@ -301,9 +301,7 @@ function SourceReport({
   >;
   classId?: string;
 }) {
-  const { context } = useApiContext();
-  const { session, headers, scopeKey, operationId } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, scopeKey, operationId } = useScopedSdk();
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const cursor = cursors[cursors.length - 1];
   const query = useSdkQuery(
@@ -602,9 +600,7 @@ function ClassProgress({
   classId: string;
   classTitle: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey, headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey, headers } = useScopedSdk();
   const progress = useSdkQuery(
     `${scopeKey}:report:learning-progress:${classId}`,
     async (signal) => ({
@@ -712,9 +708,7 @@ function ClassReport({
   reader: ClassReader;
   reportKey: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey, session } = useScopedSdk();
   const [params] = useSearchParams();
   const classId = params.get('classId');
   const classes = useSdkQuery(

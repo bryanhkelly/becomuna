@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
@@ -9,10 +10,10 @@ import {
   WorkspacePanel,
 } from '@becomuna/brentwood';
 import { decodeUuidPathParam, type paths } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
+import { unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -69,9 +70,7 @@ function Observation({ item }: { item: IntakeItem }) {
 }
 
 function IntakeQueue({ operationId }: { operationId: string }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const navigate = useNavigate();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors[cursors.length - 1];
@@ -186,9 +185,7 @@ function CaseWorkspace({
   caseId: string;
   personId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const records = useSdkQuery(
     scopeKey + ':safeguarding-case:' + caseId + ':' + personId,
     async (signal) => {
@@ -248,7 +245,7 @@ function CaseWorkspace({
                 ]}
                 submitLabel={'Advance to ' + next}
                 renderResult={() => null}
-                onSuccess={() => void records.refetch()}
+                refresh={[records.refetch]}
                 onSubmit={async (values) =>
                   unwrap(
                     await client.POST(

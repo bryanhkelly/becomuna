@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   ActionDialog,
@@ -9,11 +10,10 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -46,9 +46,7 @@ function LaunchEntry({
   organizationId: string;
   siteId: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const navigate = useNavigate();
   const headers = { 'x-becomuna-organization': organizationId };
   const operations = useSdkQuery(
@@ -186,9 +184,7 @@ function LaunchWorkspace({
   scope: SiteScope;
   launchId: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const headers = { 'x-becomuna-organization': scope.organizationId };
   const params = { path: { ...scope, launchId } };
   const key = `${scopeKey}:launch:${launchHref(scope, launchId)}`;

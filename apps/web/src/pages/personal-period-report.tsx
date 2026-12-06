@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime, viewerTimeZone } from '../lib/format.js';
 import {
   Button,
@@ -9,10 +10,9 @@ import {
   WorkspacePanel,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import {
   orderPersonalCalendar,
   personalCalendarMonth,
@@ -20,15 +20,12 @@ import {
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { calendarPeriodCounts } from '../lib/reporting-measures.js';
-import { useSession } from '../lib/session.js';
 
 type CalendarItem =
   paths['/api/v1/me/calendar']['get']['responses'][200]['content']['application/json']['items'][number];
 
 export function PersonalPeriodReport() {
-  const { context } = useApiContext();
-  const { session, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, scopeKey } = useScopedSdk();
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };

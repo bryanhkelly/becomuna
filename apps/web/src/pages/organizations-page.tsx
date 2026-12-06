@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   ActionDialog,
   Button,
@@ -12,10 +13,8 @@ import {
 } from '@becomuna/brentwood';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ApiRequestError, createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { ApiRequestError, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type Organization = {
   id: string;
@@ -25,9 +24,7 @@ type Organization = {
 };
 
 export function OrganizationsPage() {
-  const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const [params, setParams] = useSearchParams();
   const cursor = params.get('cursor');
   const [dialogOpen, setDialogOpen] = useState(false);

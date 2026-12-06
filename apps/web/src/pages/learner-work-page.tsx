@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   EmptyState,
@@ -7,11 +8,9 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { iterateCollection } from '@becomuna/sdk';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import {
   collectLearningClasses,
   type Assignment,
@@ -22,9 +21,7 @@ import { useSession } from '../lib/session.js';
 import { GradesPanel } from '../components/class-grades-panel.js';
 
 function AssignmentList({ item }: { item: LearningClass }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const assignments = useSdkQuery(
     `${scopeKey}:assignment-index:${item.id}`,
     (signal) =>
@@ -80,9 +77,7 @@ function AssignmentList({ item }: { item: LearningClass }) {
 }
 
 export function LearnerWorkPage({ view }: { view: 'assignments' | 'grades' }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey } = useScopedSdk();
   const learning = useSdkQuery(`${scopeKey}:learner-work-classes`, (signal) =>
     collectLearningClasses({ api: context, client }, signal),
   );

@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   EmptyState,
@@ -7,11 +8,10 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { apiHeaders, createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { apiHeaders, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -37,9 +37,7 @@ export function ProfessionalServicesPage() {
 }
 
 function ServiceRequests({ organizationId }: { organizationId: string }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey } = useScopedSdk();
   const headers = apiHeaders(context);
   const [cursor, setCursor] = useState<string>();
   const deployments = useSdkQuery(

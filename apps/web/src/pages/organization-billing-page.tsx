@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate } from '../lib/format.js';
 import {
   Button,
@@ -7,10 +8,9 @@ import {
   QueryState,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -40,9 +40,7 @@ export function OrganizationBillingPage() {
 }
 
 function BillingDirectory({ organizationId }: { organizationId: string }) {
-  const { context } = useApiContext();
-  const { scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey, session } = useScopedSdk();
   const [cursor, setCursor] = useState<string>();
   const invoices = useSdkQuery(
     `${scopeKey}:billing:${organizationId}:${cursor || 'first'}`,
@@ -155,9 +153,7 @@ function InvoiceDetail({
   organizationId: string;
   invoiceId: string;
 }) {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const invoice = useSdkQuery(
     `${scopeKey}:billing:${organizationId}:${invoiceId}`,
     async (signal) => {

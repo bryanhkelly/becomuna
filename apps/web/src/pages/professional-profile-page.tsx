@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   PageFrame,
   PageHeader,
@@ -5,18 +6,14 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
 function ProfileEditor() {
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey } = useScopedSdk();
   const profile = useSdkQuery(
     `${scopeKey}:professional-profile`,
     async (signal) =>
@@ -119,7 +116,7 @@ function ProfileEditor() {
                   ),
                 );
               }}
-              onSuccess={() => void profile.refetch()}
+              refresh={[profile.refetch]}
             />
           </>
         ) : null}
