@@ -5,28 +5,12 @@
   "coordination": "Integration owner serializes shared state changes, merges and migration allocation. Refresh current remote refs and ownership before claiming work.",
   "work": [
     {
-      "id": "WS-SCOPE",
-      "status": "queued",
-      "title": "Correct workspace selection and authorization",
-      "dependsOn": [],
-      "pullRequests": [104],
-      "spec": "work/SCOPE.md"
-    },
-    {
       "id": "WS-ATTENDANCE",
       "status": "queued",
       "title": "Recover and complete session attendance",
-      "dependsOn": ["WS-SCOPE"],
+      "dependsOn": [],
       "pullRequests": [83, 86],
       "spec": "work/ATTENDANCE.md"
-    },
-    {
-      "id": "WS-MESSAGING",
-      "status": "queued",
-      "title": "Reconcile internal messaging",
-      "dependsOn": ["WS-SCOPE"],
-      "pullRequests": [78, 84],
-      "spec": "work/MESSAGING.md"
     },
     {
       "id": "WS-URLS",
@@ -40,29 +24,15 @@
       "id": "WS-REGISTRATION",
       "status": "queued",
       "title": "Recover registration consent and readback",
-      "dependsOn": ["WS-SCOPE"],
+      "dependsOn": [],
       "pullRequests": [72],
       "spec": "work/REGISTRATION.md"
-    },
-    {
-      "id": "WS-PERFORMANCE",
-      "status": "queued",
-      "title": "Integrate route isolation",
-      "dependsOn": [],
-      "pullRequests": [105],
-      "spec": "work/PERFORMANCE.md"
     },
     {
       "id": "WS-ACCEPTANCE",
       "status": "queued",
       "title": "Complete consolidation verification and integration",
-      "dependsOn": [
-        "WS-ATTENDANCE",
-        "WS-MESSAGING",
-        "WS-URLS",
-        "WS-REGISTRATION",
-        "WS-PERFORMANCE"
-      ],
+      "dependsOn": ["WS-ATTENDANCE", "WS-URLS", "WS-REGISTRATION"],
       "pullRequests": [104],
       "spec": "work/ACCEPTANCE.md"
     }
