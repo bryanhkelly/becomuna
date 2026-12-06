@@ -61,6 +61,6 @@ Registry access is required; investigate findings before promoting releases.
 
 Install exact dependencies at the root. When canonical routes or schemas change, build the API, generate OpenAPI with `npm run contracts:generate`, run `npm run sdk:generate`, then `npm run build -w @becomuna/sdk`. Run `npm run contracts:check` and `npm run sdk:check` to verify drift. Build the SDK before linting or typechecking consumers, especially after cleaning compiled output. Use the dependency-aware `npm run build:web` path, not direct Vite invocation for acceptance.
 
-At the reviewed consolidation revision, root `check` invokes lint before its own SDK build. Explicitly prebuild the SDK on a clean checkout until the command order is corrected. This is a workflow limitation, not permission to ignore lint failures.
+The root `check` command now builds SDK declarations first, then checks documentation, lint, formatting and consumer types. Regeneration is still explicit when canonical routes change. Do not suppress drift or lint failures.
 
 Run canonical integration and browser suites against disposable PostgreSQL 18 using the synthetic fixtures and configuration in `.github/workflows/ci.yml`. Browser acceptance requires `BECOMUNA_DISPOSABLE=1` and the approved local disposable `MIGRATION_DATABASE_URL`. Never use primary credentials. Local checks do not substitute for both exact-revision CI jobs.

@@ -78,6 +78,7 @@ export function validateDocs(files, read) {
         errors.push(file + ': invalid encoded link ' + link);
         continue;
       }
+      target = target.replace(/\/+$/, '');
       if (!known.has(target) && !directories.has(target)) {
         errors.push(file + ': broken local link ' + link);
       } else {

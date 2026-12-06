@@ -74,3 +74,10 @@ test('ignore links in code, external URLs and heading-only references', () => {
     ['a.md'],
   );
 });
+
+test('directory links may have a trailing slash', () => {
+  const result = fixture((state, files) => {
+    files['docs/README.md'] = '[work directory](development/work/)';
+  });
+  assert.deepEqual(result.errors, []);
+});

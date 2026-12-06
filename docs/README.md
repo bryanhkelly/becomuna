@@ -27,14 +27,14 @@ Start here to find the right authority. Earlier directives and evidence remain a
 ## Contracts and business coverage
 
 - [Database model](../packages/database/model/README.md) and [database API handoff](../packages/database/docs/API-HANDOFF.md).
-- [API conventions](api/foundation/API-CONVENTIONS.md), [consumption guide](api/foundation/CONSUMPTION-GUIDE.md), [OpenAPI](../packages/contracts/openapi/openapi.json), and [generated SDK](../packages/sdk).
+- [API foundation references](api/foundation), [API conventions](api/foundation/API-CONVENTIONS.md), [consumption guide](api/foundation/CONSUMPTION-GUIDE.md), [OpenAPI](../packages/contracts/openapi/openapi.json), and [generated SDK](../packages/sdk).
 - [Capability registry](capabilities/README.md), [registry data](capabilities/registry.csv), and [database coverage](../packages/database/coverage/CAPABILITY-COVERAGE.md).
 - [Business scenarios](scenarios/README.md), [coverage matrix](scenarios/SCENARIO-COVERAGE-MATRIX.md), [gap register](scenarios/CAPABILITY-GAP-REGISTER.md), and [stub registry](scenarios/STUB-REGISTRY.md).
 
 ## Historical evidence and assignments
 
-- [Original setup directive](setup/SOLUTION-SETUP.md), [setup readiness checkpoint](setup/SETUP-READINESS.md), and [engineering foundation](setup/engineering-baseline.md).
-- [API phase index](api/phases/README.md), [workstream handoffs](api/workstreams), [application evidence](application), and [architecture decisions](architecture).
+- [Development log](development/log): concise historical setup and completed-phase evidence, with immutable links to retired originals.
+- [API phase index](api/phases/README.md), [remaining phase contracts and evidence](api/phases), [workstream handoffs](api/workstreams), [application evidence](application), and [architecture decisions](architecture), [database import evidence](setup/database-import.md), [capability disposition](capabilities/retirement-register.md), and [classroom rehearsal evidence](engineering/CLASSROOM-REHEARSAL-EVIDENCE.md).
 - [Transcript restoration](engineering/ACADEMIC-TRANSCRIPT-RESTORATION.md), [enrollment restoration](engineering/ENROLLMENT-RESTORATION-EVIDENCE.md), and [communications boundaries](engineering/INTERNAL-COMMUNICATIONS-BOUNDARIES.md).
 
 ## Interpreting status

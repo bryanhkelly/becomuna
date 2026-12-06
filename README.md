@@ -16,7 +16,7 @@ npm run status:repo
 
 The inventory derives migration counts, the last registered migration, a candidate next identifier, OpenAPI operation counts, and database scenario file counts from canonical sources. CI verifies migration sequence, file registration, artifact checksums, the latest model pin, and unique operation identifiers. The candidate identifier is not a migration reservation: coordinate with the integration owner and inspect active branches and pull requests.
 
-Repository inventory is not acceptance evidence. Consult [GitHub Actions](https://github.com/bryanhkelly/becomuna/actions), the [phase evidence and historical checkpoints](docs/api/phases/README.md), [capability registry](docs/capabilities/registry.csv), and [setup readiness](docs/setup/SETUP-READINESS.md). Verify the actual target database ledger and deployed revision independently before claiming runtime acceptance.
+Repository inventory is not acceptance evidence. Consult [GitHub Actions](https://github.com/bryanhkelly/becomuna/actions), the [phase evidence and historical checkpoints](docs/api/phases/README.md), [capability registry](docs/capabilities/registry.csv), and [build and runtime guidance](docs/setup/BUILD-RELEASE-DEPLOYMENT.md). Verify the actual target database ledger and deployed revision independently before claiming runtime acceptance.
 
 ## Architecture
 
