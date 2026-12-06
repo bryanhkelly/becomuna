@@ -11,15 +11,14 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { Link, useParams } from 'react-router-dom';
-import { apiHeaders, createApi, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
 
 export function DeploymentDetailPage() {
   const { deploymentId = '' } = useParams();
-  const { context, configured } = useApiContext();
+  const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
-  const api = createApi(context);
   const query = useSdkQuery(
     `${scopeKey}:deployment:${deploymentId}`,
     async (signal) =>

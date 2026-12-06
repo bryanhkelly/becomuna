@@ -30,11 +30,10 @@ import { useSdkQuery } from '../lib/query';
 
 export function ClassDetailPage() {
   const { classId = '' } = useParams();
-  const { context, configured } = useApiContext();
+  const { context, configured, client: api } = useApiContext();
   const { session, scopeKey } = useSession();
   const canRegisterMeeting =
     session?.workspace.capabilities.includes('manage_organization') ?? false;
-  const api = createApi(context);
   const meetingScheduleRequests = useRef(
     new Map<string, { occurrenceId: string; eventId: string }>(),
   );
@@ -429,7 +428,7 @@ export function ClassDetailPage() {
                       }),
                     )
                   }
-                  onSuccess={query.refetch}
+                  refresh={[query.refetch]}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -690,7 +689,7 @@ export function ClassDetailPage() {
                         : 'Class Session scheduled without an external meeting.'}
                     </p>
                   )}
-                  onSuccess={query.refetch}
+                  refresh={[query.refetch]}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -727,7 +726,7 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refetch}
+                  refresh={[query.refetch]}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -797,7 +796,7 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refetch}
+                  refresh={[query.refetch]}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -850,7 +849,7 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refetch}
+                  refresh={[query.refetch]}
                 />
               </WorkspacePanel>
               <WorkspacePanel
@@ -931,7 +930,7 @@ export function ClassDetailPage() {
                       ),
                     )
                   }
-                  onSuccess={query.refetch}
+                  refresh={[query.refetch]}
                 />
               </WorkspacePanel>
             </div>

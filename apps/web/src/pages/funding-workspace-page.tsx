@@ -5,14 +5,14 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   OperationForm,
   formText,
   type OperationField,
 } from '../components/operation-form.js';
-import { apiHeaders, createApi, unwrap } from '../lib/api.js';
+import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { currencyCode, positiveDecimal } from '../lib/finance-input.js';
 import { useSession } from '../lib/session.js';
@@ -73,8 +73,7 @@ function FundingCommands({
   organizationId: string;
   finance: boolean;
 }) {
-  const { context } = useApiContext();
-  const client = useMemo(() => createApi(context), [context]);
+  const { context, client } = useApiContext();
   const headers = apiHeaders(context);
   const [opportunityId, setOpportunityId] = useState('');
   const [applicationId, setApplicationId] = useState('');

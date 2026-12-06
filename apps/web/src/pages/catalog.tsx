@@ -9,14 +9,13 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
 export function CatalogPage() {
-  const { context, configured } = useApiContext();
-  const api = createApi(context);
+  const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
   const [programCursor, setProgramCursor] = useState<string>();
   const [offeringCursor, setOfferingCursor] = useState<string>();

@@ -5,12 +5,11 @@ import {
   WorkspaceShell,
 } from '@becomuna/brentwood';
 import { formText, OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { apiHeaders, requestId, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 
 export function CompletionPage() {
-  const { context, configured } = useApiContext();
-  const api = createApi(context);
+  const { context, configured, client: api } = useApiContext();
   return (
     <WorkspaceShell
       eyebrow="APP-02 / Completion policy"

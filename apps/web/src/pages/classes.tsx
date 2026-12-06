@@ -10,16 +10,15 @@ import {
 } from '@becomuna/brentwood';
 import { Link, useSearchParams } from 'react-router-dom';
 import { formText, OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
 
 export function ClassesPage() {
-  const { context, configured } = useApiContext();
+  const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
   const [search] = useSearchParams();
   const deploymentFilter = search.get('deployment');
-  const api = createApi(context);
   const query = useSdkQuery(
     `${scopeKey}:classes:${deploymentFilter || ''}`,
     async (signal) => {
@@ -222,7 +221,7 @@ export function ClassesPage() {
                   }),
                 )
               }
-              onSuccess={query.refetch}
+              refresh={[query.refetch]}
             />
           </WorkspacePanel>
         </QueryState>

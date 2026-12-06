@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
@@ -8,11 +9,9 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useState } from 'react';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { useState } from 'react';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 const labels: Record<string, string> = {
   unique_enrolled_learners: 'Unique enrolled learners',
@@ -37,9 +36,7 @@ export function executiveMonth(offset: number, now = new Date()) {
 }
 
 export function ExecutiveScorecard() {
-  const { context } = useApiContext();
-  const { session, scopeKey, headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, scopeKey, headers } = useScopedSdk();
   const [offset, setOffset] = useState(-1);
   const [currency, setCurrency] = useState('USD');
   const range = executiveMonth(offset);

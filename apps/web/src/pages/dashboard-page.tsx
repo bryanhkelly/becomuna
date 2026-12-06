@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DashboardLayout,
@@ -8,17 +9,12 @@ import {
   QueryState,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 export function DashboardPage() {
-  const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, scopeKey } = useScopedSdk();
   const workspace = useSdkQuery(`${scopeKey}:workspace`, async (signal) => {
     const response = await client.GET('/api/v1/workspaces/me', {
       headers,

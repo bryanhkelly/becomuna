@@ -10,7 +10,7 @@ import {
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -21,10 +21,9 @@ export function DeploymentsPage() {
 }
 
 function DeploymentWorkspace() {
-  const { context, configured } = useApiContext();
+  const { context, configured, client: api } = useApiContext();
   const { scopeKey } = useSession();
   const [search] = useSearchParams();
-  const api = createApi(context);
   const [cursor, setCursor] = useState<string>();
   const [offeringCursor, setOfferingCursor] = useState<string>();
   const query = useSdkQuery(

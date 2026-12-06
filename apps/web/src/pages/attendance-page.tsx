@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -14,8 +15,7 @@ import {
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -31,9 +31,7 @@ export function AttendancePage() {
 }
 
 function AttendanceWorkspace({ operationId }: { operationId: string }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey, session } = useScopedSdk();
   const [correctionId, setCorrectionId] = useState<string>();
   const [confirmation, setConfirmation] = useState<string>();
   const [dateFilter, setDateFilter] = useState('');
@@ -327,8 +325,8 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
                 );
                 setCorrectionId(undefined);
                 setFormEpoch((epoch) => epoch + 1);
-                void attendance.refetch();
               }}
+              refresh={[attendance.refetch]}
             />
           ) : null}
         </WorkspacePanel>

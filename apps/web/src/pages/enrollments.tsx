@@ -11,7 +11,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 import { useSdkQuery } from '../lib/query';
 import { useSession } from '../lib/session';
@@ -28,8 +28,7 @@ export function EnrollmentsPage() {
 }
 
 function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
-  const { context, configured } = useApiContext();
-  const api = createApi(context);
+  const { context, configured, client: api } = useApiContext();
   const [cursorHistory, setCursorHistory] = useState<string[]>([]);
   const cursor = cursorHistory.at(-1);
   const query = useSdkQuery(
@@ -169,7 +168,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -226,7 +225,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -282,7 +281,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -338,7 +337,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -372,7 +371,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -439,7 +438,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -472,7 +471,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -505,7 +504,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -549,7 +548,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     ),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -580,7 +579,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -612,7 +611,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -645,7 +644,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
 
@@ -671,7 +670,7 @@ function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
                     }),
                   )
                 }
-                onSuccess={refresh}
+                refresh={[query.refetch]}
               />
             </WorkspacePanel>
           </div>

@@ -10,7 +10,7 @@ import { useSession } from '../lib/session.js';
 import { CurriculumStructureEditor } from '../components/curriculum-structure-editor.js';
 import { parseCurriculumUnits } from '../lib/curriculum-input.js';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, unwrap } from '../lib/api';
+import { apiHeaders, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
 
 export function CurriculumPage() {
@@ -19,8 +19,7 @@ export function CurriculumPage() {
 }
 
 function CurriculumWorkspace() {
-  const { context, configured } = useApiContext();
-  const api = createApi(context);
+  const { context, configured, client: api } = useApiContext();
   const [assetId, setAssetId] = useState('');
   const [draftVersion, setDraftVersion] = useState('');
   const [reviewedVersion, setReviewedVersion] = useState('');

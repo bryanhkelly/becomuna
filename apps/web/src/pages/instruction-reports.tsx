@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime, viewerTimeZone } from '../lib/format.js';
 import {
   Button,
@@ -10,11 +11,10 @@ import {
   WorkspacePanel,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ClassroomEvidenceReport } from '../components/classroom-evidence-report.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import {
   completeUnique,
   recordedInterval,
@@ -24,7 +24,6 @@ import {
 } from '../lib/instruction-reporting.js';
 import { personalCalendarMonth } from '../lib/personal-calendar.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type TeachingClass =
   paths['/api/v1/teaching-classes']['get']['responses'][200]['content']['application/json']['items'][number];
@@ -38,9 +37,7 @@ function errorMessage(error: unknown) {
 }
 
 function SubmissionReview({ klass }: { klass: TeachingClass }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const query = useSdkQuery(
     `${scopeKey}:report:submission-review:${klass.id}`,
     async (signal) => {
@@ -173,9 +170,7 @@ function SubmissionReview({ klass }: { klass: TeachingClass }) {
 }
 
 export function InstructorReviewReport() {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const [params] = useSearchParams();
   const classId = params.get('classId');
   const query = useSdkQuery(`${scopeKey}:report:teacher-classes`, (signal) =>
@@ -239,9 +234,7 @@ export function InstructorReviewReport() {
 }
 
 export function FacilitatorPeriodReport() {
-  const { context } = useApiContext();
-  const { headers, scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey, session } = useScopedSdk();
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };

@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   EmptyState,
@@ -8,20 +9,15 @@ import {
   WorkspaceNotice,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AdmissionApplicationPanel } from '../components/admission-application-panel.js';
 import { createApi } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
 import { loadDeployment } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 export function DiscoveryDetailPage() {
   const { deploymentId = '' } = useParams();
-  const { context } = useApiContext();
-  const { scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey } = useScopedSdk();
   const detail = useSdkQuery(
     `${scopeKey}:discovery:${deploymentId}`,
     (signal) => loadDeployment({ api: context, client }, deploymentId, signal),

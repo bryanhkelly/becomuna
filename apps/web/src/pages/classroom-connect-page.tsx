@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   Field,
@@ -9,10 +10,9 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { requestId, unwrap } from '../lib/api.js';
 import { useSession } from '../lib/session.js';
 import { ClassroomVideo } from '../components/classroom-video.js';
 import { classroomMediaInFocus } from '../lib/classroom-playback.js';
@@ -45,9 +45,7 @@ function LearnerActivity({
   enabled: boolean;
   onAccepted: () => void;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const answerId = useId();
   const [answer, setAnswer] = useState('');
   const [attempt, setAttempt] = useState<{
@@ -164,9 +162,7 @@ export function ClassroomConnectPage() {
 
 function ClassroomConnect() {
   const fieldId = useId();
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const location = useLocation();
   const navigate = useNavigate();
   const [code, setCode] = useState(() =>
