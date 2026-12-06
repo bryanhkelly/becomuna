@@ -1,3 +1,5 @@
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { MutationNotice } from './mutation-notice.js';
 import {
   Button,
   EmptyState,
@@ -199,9 +201,9 @@ function LessonNotes({
   );
   const [draft, setDraft] = useState('');
   const [initialized, setInitialized] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<string>();
-  const [error, setError] = useState<string>();
+  const mutation = useSdkMutation<{ body: string; revision: number }>();
+  const { pending, result } = mutation;
+  const notice = result ? `Private note revision ${result.revision} saved.` : undefined;
 
   useEffect(() => {
     if (!initialized && notes.data) {
@@ -211,36 +213,26 @@ function LessonNotes({
   }, [initialized, notes.data]);
 
   async function save() {
-    setPending(true);
-    setError(undefined);
-    try {
-      const result = unwrap(
-        await client.PUT(
-          '/api/v1/class-enrollments/{enrollmentId}/lessons/{lessonId}/note',
-          {
-            headers,
-            params: { path: { enrollmentId, lessonId } },
-            body: {
-              expectedRevision: notes.data?.[0]?.revision || 0,
-              body: draft,
-              idempotencyKey: requestId(),
+    if (notes.loading || notes.error || !notes.data) return;
+    const expectedRevision = notes.data[0]?.revision || 0;
+    await mutation.execute(
+      async (idempotencyKey) =>
+        unwrap(
+          await client.PUT(
+            '/api/v1/class-enrollments/{enrollmentId}/lessons/{lessonId}/note',
+            {
+              headers,
+              params: { path: { enrollmentId, lessonId } },
+              body: { expectedRevision, body: draft, idempotencyKey },
             },
-          },
+          ),
         ),
-      );
-      setDraft(result.body);
-      setNotice(`Private note revision ${result.revision} saved.`);
-      await notes.refetch();
-    } catch (cause) {
-      setError(
-        messageOf(
-          cause,
-          'The private note could not be saved. Your draft is retained.',
-        ),
-      );
-    } finally {
-      setPending(false);
-    }
+      {
+        intent: JSON.stringify([enrollmentId, lessonId, expectedRevision, draft]),
+        onAccepted: (receipt) => setDraft(receipt.body),
+        refresh: [notes.refetch],
+      },
+    );
   }
 
   return (
@@ -257,22 +249,22 @@ function LessonNotes({
           <Field label="Note">
             <Textarea
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              disabled={pending}
+              onChange={(event) => {
+                setDraft(event.target.value);
+                mutation.reset();
+              }}
             />
           </Field>
           <div>
-            <Button type="button" onClick={() => void save()} loading={pending}>
+            <Button type="button" onClick={() => void save()} loading={pending} disabled={pending || notes.loading || Boolean(notes.error)}>
               Save private note
             </Button>
           </div>
           {notice ? (
             <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
           ) : null}
-          {error ? (
-            <WorkspaceNotice tone="danger" announcement="assertive">
-              {error}
-            </WorkspaceNotice>
-          ) : null}
+          <MutationNotice error={mutation.error} refreshError={mutation.refreshError} />
         </div>
       </QueryState>
     </WorkspacePanel>

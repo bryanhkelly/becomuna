@@ -4,6 +4,8 @@ import { isQueryEpochCurrent, useQueryEpoch } from './query.js';
 interface MutationOptions<TResult> {
   onAccepted?: ((result: TResult) => void | Promise<void>) | undefined;
   refresh?: readonly (() => Promise<void>)[];
+  /** Identity of the exact command payload, not a generated entity ID. */
+  intent?: string;
 }
 
 interface Attempt {
@@ -11,6 +13,7 @@ interface Attempt {
   active: boolean;
   busy: boolean;
   key: string;
+  intent?: string | undefined;
 }
 
 interface MutationState<TResult> {
@@ -74,6 +77,7 @@ export function useSdkMutation<TResult>() {
     )
       return;
     attempt.key = crypto.randomUUID();
+    attempt.intent = undefined;
     setState(emptyState(epoch));
   }
 
@@ -89,6 +93,10 @@ export function useSdkMutation<TResult>() {
       !isCurrent(attempt)
     )
       return undefined;
+    if (options.intent !== undefined && attempt.intent !== options.intent) {
+      attempt.key = crypto.randomUUID();
+      attempt.intent = options.intent;
+    }
     attempt.busy = true;
     setState({ ...emptyState<TResult>(epoch), pending: true });
     try {

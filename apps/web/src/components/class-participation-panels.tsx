@@ -1,3 +1,5 @@
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { MutationNotice } from './mutation-notice.js';
 import {
   ActionDialog,
   Button,
@@ -11,7 +13,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ScheduleSession } from '../lib/learner-data.js';
 import { MeetingLaunchButton } from './meeting-launch-button.js';
-import { createApi, requestId, unwrap } from '../lib/api.js';
+import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import { useSession } from '../lib/session.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -75,29 +77,31 @@ export function TracksPanel({
       }),
     ),
   );
-  const [pending, setPending] = useState<string>();
-  const [notice, setNotice] = useState<string>();
-  const [error, setError] = useState<string>();
+  const mutation = useSdkMutation<{ selectionId: string }>();
+  const { pending, result } = mutation;
+  const [activeTrack, setActiveTrack] = useState<string>();
+  const notice = result ? `Track selection ${result.selectionId} was recorded.` : undefined;
+
   async function choose(trackAdoptionId: string) {
-    setPending(trackAdoptionId);
-    setError(undefined);
-    try {
-      const result = unwrap(
-        await client.POST(
-          '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
-          {
-            headers,
-            params: { path: { classEnrollmentId: enrollmentId } },
-            body: { trackAdoptionId, idempotencyKey: requestId() },
-          },
-        ),
-      );
-      setNotice(`Track selection ${result.selectionId} was recorded.`);
-    } catch (cause) {
-      setError(messageOf(cause, 'The track could not be selected.'));
-    } finally {
-      setPending(undefined);
-    }
+    await mutation.execute(
+      async (idempotencyKey) => {
+        setActiveTrack(trackAdoptionId);
+        return unwrap(
+          await client.POST(
+            '/api/v1/class-enrollments/{classEnrollmentId}/track-selections',
+            {
+              headers,
+              params: { path: { classEnrollmentId: enrollmentId } },
+              body: { trackAdoptionId, idempotencyKey },
+            },
+          ),
+        );
+      },
+      {
+        intent: `${enrollmentId}:${trackAdoptionId}`,
+        refresh: [tracks.refetch],
+      },
+    );
   }
   return (
     <QueryState
@@ -117,8 +121,8 @@ export function TracksPanel({
             </p>
             <Button
               type="button"
-              disabled={!track.learnerChoiceEnabled}
-              loading={pending === track.trackAdoptionId}
+              disabled={!track.learnerChoiceEnabled || pending}
+              loading={pending && activeTrack === track.trackAdoptionId}
               onClick={() => void choose(track.trackAdoptionId)}
             >
               Choose track
@@ -129,7 +133,7 @@ export function TracksPanel({
       {notice ? (
         <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
       ) : null}
-      {error ? <WorkspaceNotice tone="danger">{error}</WorkspaceNotice> : null}
+      <MutationNotice error={mutation.error} refreshError={mutation.refreshError} />
     </QueryState>
   );
 }

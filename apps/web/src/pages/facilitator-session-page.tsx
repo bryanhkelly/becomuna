@@ -1,3 +1,4 @@
+import { ClassroomActivityRelease } from '../components/classroom-activity-release.js';
 import { ClassroomParticipantsPanel } from '../components/classroom-participants-panel.js';
 import { ClassroomRunControls } from '../components/classroom-run-controls.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
@@ -6,19 +7,16 @@ import {
   ActionDialog,
   Button,
   EmptyState,
-  Field,
-  Input,
   PageFrame,
   PageHeader,
   QueryState,
   RecordFacts,
   Select,
-  Textarea,
   WorkspaceNotice,
   WorkspacePanel,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createApi, requestId, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -54,7 +52,6 @@ export function FacilitatorSessionPage() {
 }
 
 function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
-  const formId = useId();
   const { context } = useApiContext();
   const { headers, scopeKey } = useSession();
   const client = useMemo(() => createApi(context), [context]);
@@ -590,76 +587,21 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 onAccepted={() => void classroom.refetch()}
               />
             )}
-            <WorkspacePanel
-              title="Release instructional activity"
-              description="The prompt is submitted as an explicit, accepted release. Learner responses remain a separate record type."
-            >
-              <div className="form-stack">
-                <Field label="Activity type" required>
-                  <Select
-                    id={formId + '-kind'}
-                    disabled={Boolean(pending) || Boolean(releaseAttempt)}
-                    value={promptKind}
-                    onChange={(event) =>
-                      setPromptKind(
-                        event.target.value === 'poll' ? 'poll' : 'reflection',
-                      )
-                    }
-                  >
-                    <option value="reflection">Written response</option>
-                    <option value="poll">Single-choice poll</option>
-                  </Select>
-                </Field>
-                <Field label="Prompt title" required>
-                  <Input
-                    id={formId + '-title'}
-                    disabled={Boolean(pending) || Boolean(releaseAttempt)}
-                    value={promptTitle}
-                    onChange={(event) => setPromptTitle(event.target.value)}
-                  />
-                </Field>
-                <Field label="Prompt" required>
-                  <Textarea
-                    id={formId + '-body'}
-                    disabled={Boolean(pending) || Boolean(releaseAttempt)}
-                    value={promptBody}
-                    onChange={(event) => setPromptBody(event.target.value)}
-                  />
-                </Field>
-                {promptKind === 'poll' && (
-                  <Field
-                    label="Options (2–8 unique choices, one per line)"
-                    required
-                  >
-                    <Textarea
-                      id={formId + '-options'}
-                      disabled={Boolean(pending) || Boolean(releaseAttempt)}
-                      value={pollOptions}
-                      onChange={(event) => setPollOptions(event.target.value)}
-                      rows={5}
-                    />
-                  </Field>
-                )}
-                <div>
-                  <Button
-                    type="button"
-                    onClick={() => void releaseActivity()}
-                    loading={pending === 'release'}
-                    disabled={
-                      !running ||
-                      Boolean(pending) ||
-                      !promptTitle.trim() ||
-                      !promptBody.trim() ||
-                      (promptKind === 'poll' && !pollValid)
-                    }
-                  >
-                    {releaseAttempt
-                      ? 'Retry activity release'
-                      : 'Release activity'}
-                  </Button>
-                </div>
-              </div>
-            </WorkspacePanel>
+            <ClassroomActivityRelease
+              running={running}
+              pending={pending}
+              retryRelease={Boolean(releaseAttempt)}
+              promptKind={promptKind}
+              promptTitle={promptTitle}
+              promptBody={promptBody}
+              pollOptions={pollOptions}
+              pollValid={pollValid}
+              setPromptKind={setPromptKind}
+              setPromptTitle={setPromptTitle}
+              setPromptBody={setPromptBody}
+              setPollOptions={setPollOptions}
+              onRelease={() => void releaseActivity()}
+            />
             <WorkspacePanel
               title="Live classroom"
               description="Server-recorded connections and responses, not inferred presence or attendance."
