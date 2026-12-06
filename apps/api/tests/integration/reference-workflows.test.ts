@@ -1935,6 +1935,21 @@ void test(
           supersedesId: null,
         });
 
+        const originalSnapshot = psql(
+          DATABASE,
+          `SELECT snapshot::text FROM academic_record_issuances
+             WHERE id='${issuanceId}'`,
+        ).trim();
+        const replay = await client.POST('/api/v1/academic-transcripts', {
+          body: {
+            studentRecordId,
+            operationId: IDS.fieldsOperation,
+            idempotencyKey: 'milo-transcript-1',
+          },
+        });
+        assert.equal(replay.response.status, 200);
+        assert.deepEqual(replay.data, transcript.data);
+
         psql(
           DATABASE,
           `UPDATE class_outcomes SET is_current=false
@@ -1980,6 +1995,40 @@ void test(
           kind: 'transcript',
           supersedesId: issuanceId,
         });
+
+        const correctionReplay = await client.POST(
+          '/api/v1/academic-transcripts',
+          {
+            body: {
+              studentRecordId,
+              operationId: IDS.fieldsOperation,
+              priorIssuanceId: issuanceId,
+              idempotencyKey: 'milo-transcript-2',
+            },
+          },
+        );
+        assert.equal(correctionReplay.response.status, 200);
+        assert.deepEqual(correctionReplay.data, transcriptCorrection.data);
+        const staleCorrection = await client.POST(
+          '/api/v1/academic-transcripts',
+          {
+            body: {
+              studentRecordId,
+              operationId: IDS.fieldsOperation,
+              priorIssuanceId: issuanceId,
+              idempotencyKey: 'milo-transcript-stale',
+            },
+          },
+        );
+        assert.ok([400, 409, 422].includes(staleCorrection.response.status));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT snapshot::text FROM academic_record_issuances
+               WHERE id='${issuanceId}'`,
+          ).trim(),
+          originalSnapshot,
+        );
 
         psql(
           DATABASE,
@@ -2193,6 +2242,59 @@ void test(
         assert.equal(issued.snapshot.grades[0]?.class_id, IDS.fieldsClass);
         assert.deepEqual(issued.snapshot.grades[0]?.result, { grade: 'A-' });
         assert.equal(issued.snapshot.grades[0]?.credits, 1);
+
+        const identity = issued.snapshot.metadata;
+        assert.ok(identity);
+        assert.equal(identity.version, 2);
+        assert.equal(identity.issuer_id, IDS.fields);
+        assert.equal(identity.operation_id, IDS.fieldsOperation);
+        assert.equal(
+          identity.student_name,
+          psql(
+            DATABASE,
+            `SELECT concat_ws(' ',given_name,family_name)
+               FROM persons WHERE id='${IDS.milo}'`,
+          ).trim(),
+        );
+        assert.equal(
+          identity.issuer_name,
+          psql(
+            DATABASE,
+            `SELECT coalesce(legal_name,name) FROM organizations
+               WHERE id='${IDS.fields}'`,
+          ).trim(),
+        );
+        const coursework = issued.snapshot.grades[0]?.metadata;
+        assert.ok(coursework);
+        assert.equal(coursework.term_id, termId);
+        assert.equal(coursework.term_name, 'Fall 2026');
+        assert.equal(coursework.year_name, '2026-2027');
+        assert.equal(
+          coursework.class_title,
+          psql(
+            DATABASE,
+            `SELECT title FROM classes WHERE id='${IDS.fieldsClass}'`,
+          ).trim(),
+        );
+        assert.equal(Number(coursework.recorded_credit_units), 1);
+        assert.equal(coursework.credit_awards.length, 1);
+        assert.equal(coursework.credit_awards[0]?.award_id, creditAwardId);
+        assert.equal(coursework.credit_awards[0]?.grade_id, gradeId);
+        assert.equal(coursework.credit_awards[0]?.subject, 'Composition');
+        assert.equal(Number(coursework.credit_awards[0]?.credit_units), 1);
+        const original = transcripts.data?.items.find(
+          (item) => item.id === issuanceId,
+        );
+        assert.ok(original);
+        assert.deepEqual(original.snapshot, JSON.parse(originalSnapshot));
+        assert.equal(
+          psql(
+            DATABASE,
+            `SELECT grade_id FROM academic_record_grade_pins
+               WHERE issuance_id='${correctedIssuanceId}'`,
+          ).trim(),
+          field(correctedGrade.data ?? {}, 'officialGradeId'),
+        );
 
         const formalRead = psql(
           DATABASE,

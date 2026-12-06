@@ -10,11 +10,13 @@ import {
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { AcademicTranscriptRecord } from '../components/academic-transcript-record.js';
 import { createApi, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
 import {
   currentAttendance,
   representedRecords,
+  returnedSupersededTranscripts,
 } from '../lib/learner-records.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
@@ -121,6 +123,7 @@ function TranscriptRecords({
   const items = representedRecords(records.data?.items ?? [], learnerId)
     .filter((item) => item.issuedAt)
     .sort((a, b) => (b.issuedAt ?? '').localeCompare(a.issuedAt ?? ''));
+  const superseded = returnedSupersededTranscripts(items);
   return (
     <QueryState
       loading={records.loading ? 'Loading issued transcripts.' : undefined}
@@ -147,15 +150,10 @@ function TranscriptRecords({
               ? { description: new Date(item.issuedAt).toLocaleString() }
               : {})}
           >
-            <p>
-              {item.supersedesId ? 'Corrected issuance' : 'Initial issuance'}
-            </p>
-            <details>
-              <summary>View issued record</summary>
-              <pre className="result-json">
-                {JSON.stringify(item.snapshot, null, 2)}
-              </pre>
-            </details>
+            <AcademicTranscriptRecord
+              transcript={item}
+              superseded={superseded.has(item.id)}
+            />
           </WorkspacePanel>
         ))}
       </div>
