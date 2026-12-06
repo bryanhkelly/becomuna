@@ -55,10 +55,11 @@
     "security:audit": "npm audit --omit=dev --audit-level=high",
     "status:repo": "node scripts/repository-status.mjs",
     "docs:check": "node scripts/check-docs.mjs",
-    "docs:test": "node --test scripts/check-docs.test.mjs",
+    "docs:test": "node --test scripts/check-docs.test.mjs scripts/docs-inventory.test.mjs",
     "docs:status": "node scripts/check-docs.mjs --status",
     "docs:log": "node scripts/check-docs.mjs --log",
-    "docs:references": "node scripts/check-docs.mjs --references"
+    "docs:references": "node scripts/check-docs.mjs --references",
+    "docs:inventory": "node scripts/docs-inventory.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.3",

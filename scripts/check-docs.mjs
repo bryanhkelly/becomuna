@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
+import console from 'node:console';
 import { readFileSync, existsSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import process from 'node:process';
@@ -147,6 +148,9 @@ export function validateDocs(files, read) {
     if (!item || typeof item.id !== 'string') continue;
     if (!workStatuses.has(item.status)) errors.push(item.id + ': invalid active status');
     if (typeof item.title !== 'string' || !item.title.trim()) errors.push(item.id + ': missing title');
+    if (item.status === 'in_progress' && (typeof item.owner !== 'string' || !item.owner.trim())) {
+      errors.push(item.id + ': in-progress work requires assigned owner');
+    }
     if (item.status === 'blocked' && (typeof item.blocker !== 'string' || !item.blocker.trim())) {
       errors.push(item.id + ': blocked work requires blocker');
     }
@@ -207,7 +211,7 @@ export function validateDocs(files, read) {
       if (!coveredByDirectory) warnings.push(file + ': not reachable from documentation index');
     }
   }
-  if ((read('AGENTS.md').length ?? 0) > 12000) warnings.push('AGENTS.md exceeds the 12,000-character context budget');
+  if (read('AGENTS.md').length > 12000) warnings.push('AGENTS.md exceeds the 12,000-character context budget');
   return { errors, warnings };
 }
 
@@ -223,7 +227,9 @@ function main() {
   }
   if (mode === '--log') {
     for (const file of files.filter((file) => file.startsWith(logDir) && file.endsWith('.md')).sort().reverse()) {
-      console.log('\n' + file + '\n' + read(file));
+      const source = read(file);
+      console.log(file + ': ' + source.split('\n')[0].replace(/^# /, ''));
+      if (process.argv.includes('--full')) console.log(source);
     }
     return;
   }

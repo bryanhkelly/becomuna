@@ -14,7 +14,7 @@ Start here to find the right authority. Earlier directives and evidence remain a
 
 - [Product knowledge](product/README.md): business rules, domain ownership and source entry points.
 - [Development coordination](development/README.md), [machine-readable state](development/STATE.json), and [development log](development/log): work discovery and evidence. Use `npm run docs:status` and `npm run docs:log` to render current projections.
-- Run `npm run docs:check` and `npm run docs:test` before integration.
+- Run `npm run docs:check` and `npm run docs:test` before integration. Use `npm run docs:inventory` for generated source inventory (registered operations, declared route paths, example environment key names, migration inventory and Brentwood package identity). The existing `npm run brentwood:audit` checks actual installed component use.
 
 ## Integration and release
 

@@ -76,6 +76,12 @@ jobs:
         run: |
           npm run docs:check
           npm run docs:test
+          node scripts/docs-inventory.mjs > /tmp/becomuna-docs-inventory.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: documentation-inventory-${{ github.sha }}
+          path: /tmp/becomuna-docs-inventory.json
+          if-no-files-found: error
       - name: Verify clean standalone web deployment build
         run: |
           rm -rf packages/sdk/dist apps/web/dist

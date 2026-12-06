@@ -81,3 +81,10 @@ test('directory links may have a trailing slash', () => {
   });
   assert.deepEqual(result.errors, []);
 });
+
+test('in-progress assignment requires an identified owner', () => {
+  const result = fixture((state) => {
+    state.work[0].status = 'in_progress';
+  });
+  assert.ok(result.errors.some((e) => e.includes('requires assigned owner')));
+});
