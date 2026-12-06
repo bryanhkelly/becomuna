@@ -16,10 +16,10 @@ void test('failed command retries reuse the draft key; edits create a new key', 
     <OperationForm
       fields={[{ name: 'title', label: 'Title', initialValue: 'Draft' }]}
       submitLabel="Save record"
-      onSubmit={async (values) => {
+      onSubmit={(values) => {
         calls.push(values);
-        if (calls.length < 3) throw new Error('Connection lost');
-        return { accepted: true };
+        if (calls.length < 3) return Promise.reject(new Error('Connection lost'));
+        return Promise.resolve({ accepted: true });
       }}
     />,
   );
@@ -76,10 +76,8 @@ void test('an accepted write is not reported as a failed command when readback f
     <OperationForm
       fields={[]}
       submitLabel="Save record"
-      onSubmit={async () => ({ accepted: true })}
-      onSuccess={async () => {
-        throw new Error('Readback unavailable');
-      }}
+      onSubmit={() => Promise.resolve({ accepted: true })}
+      onSuccess={() => Promise.reject(new Error('Readback unavailable'))}
     />,
   );
   fireEvent.click(view.getByRole('button', { name: 'Save record' }));

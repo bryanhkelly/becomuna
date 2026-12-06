@@ -117,7 +117,7 @@ export function ClassDetailPage() {
       <QueryState
         loading={query.loading ? 'Loading the Class record...' : undefined}
         error={query.error instanceof Error ? query.error.message : undefined}
-        onRetry={query.refetch}
+        onRetry={() => void query.refetch()}
       >
         <RecordLayout
           header={
@@ -149,7 +149,7 @@ export function ClassDetailPage() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={query.refetch}
+                    onClick={() => void query.refetch()}
                   >
                     Refresh
                   </Button>

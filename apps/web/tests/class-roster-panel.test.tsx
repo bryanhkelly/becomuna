@@ -12,8 +12,9 @@ void test('authorized empty roster is distinct from a denied or failed roster', 
   let retries = 0;
   const base = {
     loading: false,
-    refetch: async () => {
+    refetch: () => {
       retries += 1;
+      return Promise.resolve();
     },
     setData: () => undefined,
   };

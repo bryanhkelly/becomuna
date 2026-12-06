@@ -63,7 +63,7 @@ export function ClassesPage() {
       subtitle="One native Class model for credit and noncredit participation. Schedule and staffing remain APP-04 facts."
       width="wide"
       actions={
-        <Button type="button" variant="secondary" onClick={query.refetch}>
+        <Button type="button" variant="secondary" onClick={() => void query.refetch()}>
           Refresh
         </Button>
       }
@@ -77,7 +77,7 @@ export function ClassesPage() {
         <QueryState
           loading={query.loading ? 'Loading native Classes...' : undefined}
           error={query.error instanceof Error ? query.error.message : undefined}
-          onRetry={query.refetch}
+          onRetry={() => void query.refetch()}
         >
           <WorkspacePanel
             title="Native Classes"

@@ -1,4 +1,4 @@
-name: One-time consolidation web artifact generation
+name: One-time consolidation web validation
 on:
   push:
     branches: [integration/consolidate-2026-12]
@@ -37,8 +37,10 @@ jobs:
       - name: Check web source and tests without weakening canonical gates
         run: |
           npm run build -w @becomuna/sdk
-          npm run lint
-          npm run typecheck -w @becomuna/web
-          npm run brentwood:check
-          npm run brentwood:test
-          npm run test -w @becomuna/web
+          result=0
+          npm run lint || result=1
+          npm run typecheck -w @becomuna/web || result=1
+          npm run brentwood:check || result=1
+          npm run brentwood:test || result=1
+          npm run test -w @becomuna/web || result=1
+          exit "$result"

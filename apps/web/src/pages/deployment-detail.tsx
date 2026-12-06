@@ -46,7 +46,7 @@ export function DeploymentDetailPage() {
       <QueryState
         loading={query.loading ? 'Loading deployment...' : undefined}
         error={query.error instanceof Error ? query.error.message : undefined}
-        onRetry={query.refetch}
+        onRetry={() => void query.refetch()}
       >
         <RecordLayout
           header={
@@ -68,7 +68,7 @@ export function DeploymentDetailPage() {
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={query.refetch}
+                    onClick={() => void query.refetch()}
                   >
                     Refresh
                   </Button>
