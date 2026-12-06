@@ -18,7 +18,8 @@ void test('failed command retries reuse the draft key; edits create a new key', 
       submitLabel="Save record"
       onSubmit={(values) => {
         calls.push(values);
-        if (calls.length < 3) return Promise.reject(new Error('Connection lost'));
+        if (calls.length < 3)
+          return Promise.reject(new Error('Connection lost'));
         return Promise.resolve({ accepted: true });
       }}
     />,

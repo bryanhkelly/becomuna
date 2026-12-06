@@ -63,7 +63,11 @@ export function ClassesPage() {
       subtitle="One native Class model for credit and noncredit participation. Schedule and staffing remain APP-04 facts."
       width="wide"
       actions={
-        <Button type="button" variant="secondary" onClick={() => void query.refetch()}>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => void query.refetch()}
+        >
           Refresh
         </Button>
       }
