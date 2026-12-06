@@ -62,8 +62,7 @@ const ExternalAuthenticationContext =
   createContext<ExternalAuthenticationValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const { context, update } = useApiContext();
-  const client = useMemo(() => createApi(context), [context]);
+  const { context, client, update } = useApiContext();
   const headers = useMemo(() => apiHeaders(context), [context]);
   const [session, setSession] = useState<SessionData>();
   const [contexts, setContexts] = useState<AuthContext[]>([]);

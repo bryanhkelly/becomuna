@@ -122,3 +122,33 @@ void test('scope invalidation removes pending draft and ignores its late receipt
   assert.equal(accepted, 0);
   assert.equal(view.queryByText('Command applied.'), null);
 });
+
+void test('field validation prevents invalid commands and clears after an edit', async () => {
+  let calls = 0;
+  const view = render(
+    <OperationForm
+      fields={[
+        {
+          name: 'title',
+          label: 'Title',
+          validate: (value) =>
+            String(value).trim().length < 3 ? 'Enter a longer title.' : undefined,
+        },
+      ]}
+      submitLabel="Save record"
+      onSubmit={() => {
+        calls += 1;
+        return Promise.resolve({ accepted: true });
+      }}
+    />,
+  );
+  fireEvent.click(view.getByRole('button', { name: 'Save record' }));
+  await view.findByText('Enter a longer title.');
+  assert.equal(calls, 0);
+  fireEvent.change(view.getByRole('textbox', { name: 'Title' }), {
+    target: { value: 'Valid title' },
+  });
+  fireEvent.click(view.getByRole('button', { name: 'Save record' }));
+  await view.findByText('Command applied.');
+  assert.equal(calls, 1);
+});

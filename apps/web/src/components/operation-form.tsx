@@ -15,6 +15,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { ApiRequestError } from '../lib/api-error.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useQueryEpoch } from '../lib/query.js';
 import { MutationNotice } from './mutation-notice.js';
@@ -29,6 +30,7 @@ export interface OperationField<TName extends string = string> {
   options?: readonly { value: string; label: string }[];
   placeholder?: string;
   initialValue?: string | number | boolean;
+  validate?: (value: unknown, values: Readonly<Record<string, unknown>>) => string | undefined;
   renderControl?: (props: {
     id: string;
     value: unknown;
@@ -44,9 +46,9 @@ export function formText(value: unknown): string {
 }
 
 export type OperationValues<TName extends string = string> = Record<
-  TName | 'idempotencyKey',
+  string | TName,
   unknown
->;
+> & { idempotencyKey: string };
 
 interface OperationFormProps<TName extends string, TResult> {
   fields: readonly OperationField<TName>[];
@@ -54,6 +56,7 @@ interface OperationFormProps<TName extends string, TResult> {
   onSubmit: (values: OperationValues<TName>) => Promise<TResult>;
   onSuccess?: ((result: TResult) => void | Promise<void>) | undefined;
   renderResult?: (result: TResult) => ReactNode;
+  refresh?: readonly (() => Promise<void>)[];
   /** Explicitly identify a different command target or external draft. */
   draftKey?: string;
   successLabel?: string;
@@ -79,6 +82,7 @@ function OperationFormInstance<TName extends string, TResult>({
   onSubmit,
   onSuccess,
   renderResult,
+  refresh,
   successLabel = 'Command applied.',
   submitTone = 'primary',
   compact = false,
@@ -92,21 +96,35 @@ function OperationFormInstance<TName extends string, TResult>({
       ]),
     ),
   );
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const mutation = useSdkMutation<TResult>();
-  const { pending, result, error, refreshError } = mutation;
+  const { pending, accepted, result, error, refreshError } = mutation;
+  const serverFields = error instanceof ApiRequestError ? error.body?.details?.fields : undefined;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (pending) return;
+    const invalid: Record<string, string> = {};
+    for (const field of fields) {
+      const value = values[field.name];
+      const message = field.validate?.(value, values);
+      if (message) invalid[field.name] = message;
+      else if (field.type === 'select' && value && !field.options?.some((option) => option.value === value))
+        invalid[field.name] = 'Select an available option.';
+    }
+    setFieldErrors(invalid);
+    if (Object.keys(invalid).length) return;
     await mutation.execute(
       (idempotencyKey) =>
         onSubmit({ ...values, idempotencyKey } as OperationValues<TName>),
-      { onAccepted: onSuccess },
+      { onAccepted: onSuccess, ...(refresh ? { refresh } : {}) },
     );
   }
 
   function update(name: string, value: unknown) {
     if (pending) return;
     setValues((current) => ({ ...current, [name]: value }));
+    setFieldErrors({});
     mutation.reset();
   }
 
@@ -120,10 +138,12 @@ function OperationFormInstance<TName extends string, TResult>({
         {fields.map((field) => {
           const controlId = `${formId}-${field.name}`;
           const value = values[field.name];
+          const fieldError = fieldErrors[field.name] ?? serverFields?.[field.name]?.join(' ');
           return (
             <Field
               key={field.name}
               label={field.label}
+              {...(fieldError ? { error: fieldError } : {})}
               {...(field.description ? { description: field.description } : {})}
               {...(field.required ? { required: true } : {})}
             >
@@ -189,10 +209,10 @@ function OperationFormInstance<TName extends string, TResult>({
         })}
       </div>
       <MutationNotice error={error} refreshError={refreshError} />
-      {result !== undefined ? (
+      {accepted ? (
         <WorkspaceNotice tone="success">
           <strong>{successLabel}</strong>
-          {renderResult ? (
+          {renderResult && result !== undefined ? (
             renderResult(result)
           ) : (
             <OperationReceipt result={result} />

@@ -209,14 +209,16 @@ export function invalidateSdkQuery(key: string): Promise<void> {
 }
 
 export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
-  const loader = useRef(load);
-  loader.current = load;
   const epoch = useQueryEpoch();
   const resource = resourceFor<T>(`${epoch}:${key}`, epoch);
+  const loader = useRef({ resource, load });
+  if (loader.current.resource !== resource) loader.current = { resource, load };
+  else loader.current.load = load;
+  const binding = loader.current;
   const subscribe = useCallback(
     (listener: () => void) =>
-      resource.subscribe(listener, (signal) => loader.current(signal)),
-    [resource],
+      resource.subscribe(listener, (signal) => binding.load(signal)),
+    [resource, binding],
   );
   const state = useSyncExternalStore(subscribe, resource.snapshot);
   return {

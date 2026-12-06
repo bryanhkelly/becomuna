@@ -19,6 +19,7 @@ interface Attempt {
 interface MutationState<TResult> {
   epoch: number;
   pending: boolean;
+  accepted: boolean;
   error: unknown;
   refreshError: unknown;
   result: TResult | undefined;
@@ -28,6 +29,7 @@ function emptyState<TResult>(epoch: number): MutationState<TResult> {
   return {
     epoch,
     pending: false,
+    accepted: false,
     error: undefined,
     refreshError: undefined,
     result: undefined,
@@ -113,17 +115,29 @@ export function useSdkMutation<TResult>() {
       setState({
         ...emptyState<TResult>(epoch),
         pending: true,
+        accepted: true,
         result: accepted,
       });
+      let readbackFailure: unknown;
       try {
         await options.onAccepted?.(accepted);
-        if (isCurrent(attempt))
-          await Promise.all(
-            (options.refresh ?? []).map((refresh) => refresh()),
-          );
       } catch (cause) {
-        if (isCurrent(attempt))
-          setState((previous) => ({ ...previous, refreshError: cause }));
+        readbackFailure = cause ?? new Error('Accepted callback failed.');
+      }
+      if (isCurrent(attempt)) {
+        const outcomes = await Promise.allSettled(
+          (options.refresh ?? []).map((refresh) =>
+            Promise.resolve().then(refresh),
+          ),
+        );
+        const rejected = outcomes.find((outcome) => outcome.status === 'rejected');
+        if (rejected?.status === 'rejected')
+          readbackFailure ??= rejected.reason ?? new Error('Readback failed.');
+        if (isCurrent(attempt) && readbackFailure !== undefined)
+          setState((previous) => ({
+            ...previous,
+            refreshError: readbackFailure,
+          }));
       }
       return isCurrent(attempt) ? accepted : undefined;
     } finally {
@@ -136,6 +150,7 @@ export function useSdkMutation<TResult>() {
   const visible = state.epoch === epoch ? state : emptyState<TResult>(epoch);
   return {
     pending: visible.pending,
+    accepted: visible.accepted,
     error: visible.error,
     refreshError: visible.refreshError,
     result: visible.result,

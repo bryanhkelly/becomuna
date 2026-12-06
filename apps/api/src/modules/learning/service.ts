@@ -9,7 +9,7 @@ import {
 } from '../../foundation/context.js';
 import {
   ApiError,
-  requireExactMutationReceipt as awardReceipt,
+  requireMutationReceipt,
 } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
@@ -18,6 +18,7 @@ import {
   limitOf,
   numericText,
   pageOf,
+  pageInput,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
 
@@ -193,8 +194,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -237,8 +237,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -280,8 +279,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -361,7 +359,7 @@ export function createLearningService(database: Database) {
           );
           return {
             definitionId,
-            versionId: awardReceipt(result.rows[0]?.id, versionId),
+            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, { exact: true }),
           };
         },
       );
@@ -392,7 +390,7 @@ export function createLearningService(database: Database) {
             state,
           );
           return {
-            versionId: awardReceipt(result.rows[0]?.id, versionId),
+            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, { exact: true }),
             state,
           };
         },
@@ -428,7 +426,7 @@ export function createLearningService(database: Database) {
             issuanceId,
             body,
           );
-          return { issuanceId: awardReceipt(result.rows[0]?.id, issuanceId) };
+          return { issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, { exact: true }) };
         },
       );
     },
@@ -457,7 +455,7 @@ export function createLearningService(database: Database) {
             issuanceId,
             reason,
           );
-          return { issuanceId: awardReceipt(result.rows[0]?.id, issuanceId) };
+          return { issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, { exact: true }) };
         },
       );
     },
@@ -471,8 +469,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -521,8 +518,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -559,8 +555,7 @@ export function createLearningService(database: Database) {
       deploymentId: string,
       query: { versionId: string; limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -602,8 +597,7 @@ export function createLearningService(database: Database) {
         cursor?: string;
       },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -683,7 +677,7 @@ export function createLearningService(database: Database) {
           );
           return {
             definitionId,
-            versionId: awardReceipt(result.rows[0]?.id, versionId),
+            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, { exact: true }),
           };
         },
       );
@@ -714,7 +708,7 @@ export function createLearningService(database: Database) {
             state,
           );
           return {
-            versionId: awardReceipt(result.rows[0]?.id, versionId),
+            versionId: requireMutationReceipt(result.rows[0]?.id, versionId, { exact: true }),
             state,
           };
         },
@@ -750,7 +744,7 @@ export function createLearningService(database: Database) {
             issuanceId,
             body,
           );
-          return { issuanceId: awardReceipt(result.rows[0]?.id, issuanceId) };
+          return { issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, { exact: true }) };
         },
       );
     },
@@ -779,7 +773,7 @@ export function createLearningService(database: Database) {
             issuanceId,
             reason,
           );
-          return { issuanceId: awardReceipt(result.rows[0]?.id, issuanceId) };
+          return { issuanceId: requireMutationReceipt(result.rows[0]?.id, issuanceId, { exact: true }) };
         },
       );
     },
@@ -789,8 +783,7 @@ export function createLearningService(database: Database) {
       issuerId: string,
       query: { limit?: number; cursor?: string; operationId?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1045,7 +1038,7 @@ export function createLearningService(database: Database) {
               row.previewToken,
               row.reason ?? null,
             );
-            awardReceipt(result.rows[0]?.id, outcomeId);
+            requireMutationReceipt(result.rows[0]?.id, outcomeId, { exact: true });
             finalized.push({ enrollmentId: row.enrollmentId, outcomeId });
           }
           return { finalized };
@@ -1059,8 +1052,7 @@ export function createLearningService(database: Database) {
       path: { organizationId: string; operationId: string },
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1383,8 +1375,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner && !access.rows[0]?.as_teacher) {
@@ -1438,8 +1429,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { lessonId?: string; limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.notes(
           sql,
@@ -1555,8 +1545,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner) {
@@ -1639,8 +1628,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1871,8 +1859,7 @@ export function createLearningService(database: Database) {
       attemptId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1907,8 +1894,7 @@ export function createLearningService(database: Database) {
       scoringAssignmentId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.scoringResponses(
           sql,
@@ -2689,8 +2675,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const access = await repository.classAccess(sql, classId);
         if (!access.rows[0]?.as_learner) {
@@ -2711,8 +2696,7 @@ export function createLearningService(database: Database) {
       classId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(database, credential, true, async (sql) => {
         const rows = await repository.guardianGradebook(
           sql,

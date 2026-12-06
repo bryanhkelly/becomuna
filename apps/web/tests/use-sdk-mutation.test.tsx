@@ -47,3 +47,23 @@ void test('refresh runs after acceptance and a read failure retains the receipt'
   assert.equal(result.current.error, undefined);
   assert.ok(result.current.refreshError instanceof Error);
 });
+
+void test('all readbacks settle even if one callback fails', async () => {
+  const { result } = renderHook(() => useSdkMutation<string>());
+  let refreshed = false;
+  await act(async () => {
+    await result.current.execute(() => Promise.resolve('receipt'), {
+      onAccepted: () => Promise.reject(new Error('Callback failed')),
+      refresh: [
+        () => {
+          refreshed = true;
+          return Promise.resolve();
+        },
+      ],
+    });
+  });
+  assert.equal(refreshed, true);
+  assert.equal(result.current.accepted, true);
+  assert.equal(result.current.result, 'receipt');
+  assert.ok(result.current.refreshError instanceof Error);
+});

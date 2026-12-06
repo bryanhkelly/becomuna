@@ -5,7 +5,7 @@ import {
 } from '../../foundation/context.js';
 import {
   ApiError,
-  requireExactMutationReceipt,
+  requireMutationReceipt,
 } from '../../foundation/errors.js';
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
@@ -25,10 +25,10 @@ function context(principal: Principal) {
 }
 
 function receipt(rows: { id: string }[], messageId: string) {
-  requireExactMutationReceipt(
+  requireMutationReceipt(
     rows[0]?.id,
     messageId,
-    new ApiError(503, 'unavailable', 'Message receipt unavailable.'),
+    { exact: true, failure: new ApiError(503, 'unavailable', 'Message receipt unavailable.') },
   );
   return { messageId };
 }

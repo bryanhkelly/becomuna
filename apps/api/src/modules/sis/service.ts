@@ -15,6 +15,7 @@ import {
   instant,
   limitOf,
   pageOf,
+  pageInput,
 } from '../../foundation/http.js';
 import * as repository from './repository.js';
 import { projectRestrictedRecords } from './restricted-records.js';
@@ -385,8 +386,7 @@ export function createSisService(database: Database) {
       operationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -727,8 +727,7 @@ export function createSisService(database: Database) {
       },
       personal: boolean,
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -802,8 +801,7 @@ export function createSisService(database: Database) {
         cursor?: string;
       },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1019,8 +1017,7 @@ export function createSisService(database: Database) {
       operationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1342,8 +1339,7 @@ export function createSisService(database: Database) {
       path: { classId: string; checkpointId: string },
       query: { operationId: string; limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1462,8 +1458,7 @@ export function createSisService(database: Database) {
       operationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
@@ -1517,8 +1512,7 @@ export function createSisService(database: Database) {
       operationId: string,
       query: { limit?: number; cursor?: string },
     ) {
-      const limit = limitOf(query.limit);
-      const after = query.cursor ? decodeCursor(query.cursor) : null;
+      const { limit, after } = pageInput(query);
       return withPrincipal(
         database,
         credential,
