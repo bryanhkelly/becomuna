@@ -21,15 +21,11 @@ import {
   formatDateTime as dateTime,
   formatPrompt as promptOf,
 } from '../lib/format.js';
-import { createApi, requestId, unwrap } from '../lib/api.js';
+import { createApi, unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { apiHeaders } from '../lib/api.js';
 type Client = ReturnType<typeof createApi>;
 type Headers = ReturnType<typeof apiHeaders>;
-
-function messageOf(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
-}
 
 function StudyControls({
   client,
@@ -66,7 +62,12 @@ function StudyControls({
     setNotice(undefined);
     try {
       await mutation.execute(command, {
-        intent: JSON.stringify([action, enrollmentId, studyId, activity.activityId]),
+        intent: JSON.stringify([
+          action,
+          enrollmentId,
+          studyId,
+          activity.activityId,
+        ]),
         onAccepted,
         ...(refresh ? { refresh: [onComplete] } : {}),
       });
@@ -188,7 +189,9 @@ function StudyControls({
           onClick={() => void completeActivity()}
           loading={pending === 'complete'}
           disabled={
-            !studyId || Boolean(pending || activity.completedAt) || completed.has(activity.activityId)
+            !studyId ||
+            Boolean(pending || activity.completedAt) ||
+            completed.has(activity.activityId)
           }
         >
           Mark activity complete
@@ -333,34 +336,23 @@ export function CurriculumPanel({
     activities.find((item) => item.activityId === selectedId) ||
     activities.find((item) => !item.completedAt) ||
     activities[0];
-  const [attemptPending, setAttemptPending] = useState(false);
-  const [attemptNotice, setAttemptNotice] = useState<string>();
-  const [attemptError, setAttemptError] = useState<string>();
+  const attempt = useSdkMutation<{ attemptNo: number; state: string }>();
 
   async function startAttempt() {
-    setAttemptPending(true);
-    setAttemptError(undefined);
-    try {
-      const result = unwrap(
-        await client.POST(
-          '/api/v1/class-enrollments/{classEnrollmentId}/course-attempts',
-          {
-            headers,
-            params: { path: { classEnrollmentId: enrollmentId } },
-            body: { idempotencyKey: requestId() },
-          },
+    await attempt.execute(
+      async (idempotencyKey) =>
+        unwrap(
+          await client.POST(
+            '/api/v1/class-enrollments/{classEnrollmentId}/course-attempts',
+            {
+              headers,
+              params: { path: { classEnrollmentId: enrollmentId } },
+              body: { idempotencyKey },
+            },
+          ),
         ),
-      );
-      setAttemptNotice(
-        `Course attempt ${result.attemptNo} started (${result.state}).`,
-      );
-    } catch (cause) {
-      setAttemptError(
-        messageOf(cause, 'A new course attempt could not be started.'),
-      );
-    } finally {
-      setAttemptPending(false);
-    }
+      { intent: enrollmentId, refresh: [reload] },
+    );
   }
 
   async function openResource(activityId: string, assetId: string) {
@@ -483,16 +475,21 @@ export function CurriculumPanel({
             type="button"
             variant="secondary"
             onClick={() => void startAttempt()}
-            loading={attemptPending}
+            loading={attempt.pending}
+            disabled={attempt.pending}
           >
             Start course attempt
           </Button>
-          {attemptNotice ? (
-            <WorkspaceNotice tone="success">{attemptNotice}</WorkspaceNotice>
+          {attempt.result ? (
+            <WorkspaceNotice tone="success">
+              Course attempt {attempt.result.attemptNo} started (
+              {attempt.result.state}).
+            </WorkspaceNotice>
           ) : null}
-          {attemptError ? (
-            <WorkspaceNotice tone="danger">{attemptError}</WorkspaceNotice>
-          ) : null}
+          <MutationNotice
+            error={attempt.error}
+            refreshError={attempt.refreshError}
+          />
         </WorkspacePanel>
       </aside>
     </div>

@@ -1,11 +1,11 @@
-import { iterateCollection, type paths } from '@becomuna/sdk';
+import { iterateCollection, type CollectionResult, type paths } from '@becomuna/sdk';
 import { unwrap } from './api.js';
 import { defineSdkResource } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
 type Placement =
   paths['/api/v1/enrollments']['get']['responses'][200]['content']['application/json']['items'][number];
-type PlacementCollection = Awaited<ReturnType<typeof iterateCollection<Placement>>>;
+type PlacementCollection = CollectionResult<Placement>;
 
 const placements = defineSdkResource<[], PlacementCollection>(
   'enrollment-placements',

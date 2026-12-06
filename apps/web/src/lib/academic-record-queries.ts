@@ -1,11 +1,11 @@
-import { iterateCollection, type paths } from '@becomuna/sdk';
+import { iterateCollection, type CollectionResult, type paths } from '@becomuna/sdk';
 import { unwrap } from './api.js';
 import { defineSdkResource } from './query.js';
 import { useScopedSdk } from './use-scoped-sdk.js';
 
 type Transcript =
   paths['/api/v1/academic-transcripts']['get']['responses'][200]['content']['application/json']['items'][number];
-type TranscriptCollection = Awaited<ReturnType<typeof iterateCollection<Transcript>>>;
+type TranscriptCollection = CollectionResult<Transcript>;
 
 const transcripts = defineSdkResource<
   [operationId: string, limit: number],

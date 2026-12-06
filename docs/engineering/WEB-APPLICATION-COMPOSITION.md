@@ -35,3 +35,7 @@ Credential administration composes shared definition, lifecycle and issuance con
 ## Frontend architectural guardrails
 
 The architecture check scans web source imports and command boundaries. The fixed pre-alignment commit is the initial debt ceiling: new violations fail CI, including new dependency cycles and additional direct SDK construction. The baseline is immutable; do not advance it to hide debt. A full Git checkout is required to compare the initial snapshot. Review page and component complexity reports rather than splitting files solely to meet a line count. Existing Brentwood checks remain mandatory.
+
+## Resource and workflow reuse
+
+Own SDK resource definitions in shared resource hooks. A typed definition serializes the scope and argument tuple rather than concatenating ambiguous filters. Keep page size and bounded completeness in the key when they change the projection. Register shared query resources only after a consumer subscribes. The calendar agenda shares presentation, not authorization or the underlying personal/institutional query. Use the operation draft, field control and receipt modules through OperationForm. Study-session retries retain event identity, timestamp and accepted intermediate steps; use the shared mutation lifecycle for final receipt/readback. Credential artifacts verify the server checksum and current query scope before browser download.

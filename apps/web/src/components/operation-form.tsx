@@ -1,58 +1,26 @@
 import {
   ActionFooter,
   Button,
-  Checkbox,
-  Field,
-  Input,
-  Select,
-  Textarea,
   WorkspaceNotice,
 } from '@becomuna/brentwood';
 import {
   useId,
-  useState,
   type FormEvent,
-  type ReactElement,
   type ReactNode,
 } from 'react';
 import { ApiRequestError } from '../lib/api-error.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useQueryEpoch } from '../lib/query.js';
 import { MutationNotice } from './mutation-notice.js';
-
-export interface OperationField<TName extends string = string> {
-  name: TName;
-  label: string;
-  description?: string;
-  required?: boolean;
-  type?:
-    'text' | 'number' | 'datetime-local' | 'textarea' | 'checkbox' | 'select';
-  options?: readonly { value: string; label: string }[];
-  placeholder?: string;
-  initialValue?: string | number | boolean;
-  validate?: (
-    value: unknown,
-    values: Readonly<Record<string, unknown>>,
-  ) => string | undefined;
-  renderControl?: (props: {
-    id: string;
-    value: unknown;
-    onChange: (value: unknown) => void;
-    disabled: boolean;
-  }) => ReactElement<{ id?: string; required?: boolean }>;
-}
-
-export function formText(value: unknown): string {
-  return typeof value === 'string' || typeof value === 'number'
-    ? String(value)
-    : '';
-}
-
-export type OperationValues<TName extends string = string> = Record<
-  TName,
-  unknown
-> &
-  Record<string, unknown> & { idempotencyKey: string };
+import { OperationFieldControl } from './operation-field-control.js';
+import { OperationReceipt } from './operation-receipt.js';
+import {
+  useOperationDraft,
+  type OperationField,
+  type OperationValues,
+} from '../lib/operation-draft.js';
+export { formText } from '../lib/operation-draft.js';
+export type { OperationField, OperationValues } from '../lib/operation-draft.js';
 
 interface OperationFormProps<TName extends string, TResult> {
   fields: readonly OperationField<TName>[];
@@ -92,15 +60,7 @@ function OperationFormInstance<TName extends string, TResult>({
   compact = false,
 }: OperationFormProps<TName, TResult>) {
   const formId = useId();
-  const [values, setValues] = useState<Record<string, unknown>>(() =>
-    Object.fromEntries(
-      fields.map((field) => [
-        field.name,
-        field.initialValue ?? (field.type === 'checkbox' ? false : ''),
-      ]),
-    ),
-  );
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const draft = useOperationDraft(fields);
   const mutation = useSdkMutation<TResult>();
   const { pending, accepted, result, error, refreshError } = mutation;
   const serverFields =
@@ -109,32 +69,17 @@ function OperationFormInstance<TName extends string, TResult>({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending) return;
-    const invalid: Record<string, string> = {};
-    for (const field of fields) {
-      const value = values[field.name];
-      const message = field.validate?.(value, values);
-      if (message) invalid[field.name] = message;
-      else if (
-        field.type === 'select' &&
-        field.options &&
-        value &&
-        !field.options.some((option) => option.value === value)
-      )
-        invalid[field.name] = 'Select an available option.';
-    }
-    setFieldErrors(invalid);
-    if (Object.keys(invalid).length) return;
+    if (!draft.validate()) return;
     await mutation.execute(
       (idempotencyKey) =>
-        onSubmit({ ...values, idempotencyKey } as OperationValues<TName>),
+        onSubmit({ ...draft.values, idempotencyKey } as OperationValues<TName>),
       { onAccepted: onSuccess, ...(refresh ? { refresh } : {}) },
     );
   }
 
   function update(name: string, value: unknown) {
     if (pending) return;
-    setValues((current) => ({ ...current, [name]: value }));
-    setFieldErrors({});
+    draft.update(name, value);
     mutation.reset();
   }
 
@@ -147,75 +92,18 @@ function OperationFormInstance<TName extends string, TResult>({
       <div className="form-grid">
         {fields.map((field) => {
           const controlId = `${formId}-${field.name}`;
-          const value = values[field.name];
           const fieldError =
-            fieldErrors[field.name] ?? serverFields?.[field.name]?.join(' ');
+            draft.errors[field.name] ?? serverFields?.[field.name]?.join(' ');
           return (
-            <Field
+            <OperationFieldControl
               key={field.name}
-              label={field.label}
-              {...(fieldError ? { error: fieldError } : {})}
-              {...(field.description ? { description: field.description } : {})}
-              {...(field.required ? { required: true } : {})}
-            >
-              {field.renderControl ? (
-                field.renderControl({
-                  id: controlId,
-                  value,
-                  onChange: (next) => update(field.name, next),
-                  disabled: pending,
-                })
-              ) : field.type === 'textarea' ? (
-                <Textarea
-                  id={controlId}
-                  required={field.required}
-                  disabled={pending}
-                  value={formText(value)}
-                  onChange={(event) => update(field.name, event.target.value)}
-                />
-              ) : field.type === 'select' ? (
-                <Select
-                  id={controlId}
-                  required={field.required}
-                  disabled={pending}
-                  value={formText(value)}
-                  onChange={(event) => update(field.name, event.target.value)}
-                >
-                  <option value="">Select an option</option>
-                  {field.options?.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              ) : field.type === 'checkbox' ? (
-                <Checkbox
-                  id={controlId}
-                  checked={Boolean(value)}
-                  disabled={pending}
-                  onChange={(event) => update(field.name, event.target.checked)}
-                />
-              ) : (
-                <Input
-                  id={controlId}
-                  type={field.type || 'text'}
-                  required={field.required}
-                  disabled={pending}
-                  placeholder={field.placeholder}
-                  value={formText(value)}
-                  onChange={(event) =>
-                    update(
-                      field.name,
-                      field.type === 'number'
-                        ? event.target.value === ''
-                          ? ''
-                          : Number(event.target.value)
-                        : event.target.value,
-                    )
-                  }
-                />
-              )}
-            </Field>
+              field={field}
+              id={controlId}
+              value={draft.values[field.name]}
+              error={fieldError}
+              disabled={pending}
+              onChange={(value) => update(field.name, value)}
+            />
           );
         })}
       </div>
@@ -242,26 +130,4 @@ function OperationFormInstance<TName extends string, TResult>({
       </ActionFooter>
     </form>
   );
-}
-
-function OperationReceipt({ result }: { result: unknown }) {
-  if (!result || typeof result !== 'object' || Array.isArray(result))
-    return null;
-  const fields = Object.entries(result).filter(
-    ([name, value]) =>
-      /^(?:id|[a-zA-Z]+Id|url|[a-zA-Z]+Url|code|[a-zA-Z]+Code|state|status|revision|count|[a-zA-Z]+Count)$/.test(
-        name,
-      ) &&
-      (typeof value === 'string' || typeof value === 'number'),
-  );
-  return fields.length > 0 ? (
-    <dl>
-      {fields.map(([name, value]) => (
-        <div key={name}>
-          <dt>{name.replace(/([a-z])([A-Z])/g, '$1 $2')}</dt>
-          <dd>{String(value)}</dd>
-        </div>
-      ))}
-    </dl>
-  ) : null;
 }

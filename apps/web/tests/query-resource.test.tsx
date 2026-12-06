@@ -3,6 +3,7 @@ import { after, afterEach, test } from 'node:test';
 import { installTestDom } from './dom.js';
 import {
   clearQueryCache,
+  defineSdkResource,
   invalidateSdkQuery,
   useSdkQuery,
 } from '../src/lib/query.js';
@@ -62,4 +63,19 @@ void test('different scopes cannot share a resource', async () => {
   );
   await waitFor(() => assert.equal(first.result.current.data, 'a'));
   await waitFor(() => assert.equal(second.result.current.data, 'b'));
+});
+
+void test('typed resource keys preserve argument boundaries and reuse matching reads', async () => {
+  const resource = defineSdkResource<[string, string], number>('example');
+  assert.notEqual(
+    resource.key('scope', ['a:b', 'c']),
+    resource.key('scope', ['a', 'b:c']),
+  );
+  let calls = 0;
+  const load = () => Promise.resolve(++calls);
+  const first = renderHook(() => resource.use('scope', ['a', 'b'], load));
+  const second = renderHook(() => resource.use('scope', ['a', 'b'], load));
+  await waitFor(() => assert.equal(first.result.current.data, 1));
+  assert.equal(second.result.current.data, 1);
+  assert.equal(calls, 1);
 });

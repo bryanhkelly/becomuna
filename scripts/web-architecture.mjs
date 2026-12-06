@@ -141,7 +141,10 @@ function currentFiles(root, directory, files = new Map()) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) currentFiles(root, path, files);
     else if (/\.tsx?$/.test(entry.name))
-      files.set(relative(root, path).replaceAll('\\', '/'), readFileSync(path, 'utf8'));
+      files.set(
+        relative(root, path).replaceAll('\\', '/'),
+        readFileSync(path, 'utf8'),
+      );
   }
   return files;
 }
@@ -155,7 +158,9 @@ export function checkWebArchitecture(root) {
       .filter((path) => /\.tsx?$/.test(path));
     if (!paths.length) throw new Error('Frontend baseline is empty.');
     previous = inspectWeb(
-      new Map(paths.map((path) => [path, git(root, 'show', `${baseline}:${path}`)])),
+      new Map(
+        paths.map((path) => [path, git(root, 'show', `${baseline}:${path}`)]),
+      ),
     );
   } catch {
     return [

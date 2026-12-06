@@ -232,7 +232,7 @@ export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
     const entry = {
       load,
       snapshot: () =>
-        (resources.get(fullKey) as QueryResource<T> | undefined)?.snapshot() ??
+        (resources.get(fullKey) as unknown as QueryResource<T> | undefined)?.snapshot() ??
         initial,
       subscribe: (listener: () => void) =>
         isQueryEpochCurrent(epoch)
@@ -240,14 +240,12 @@ export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
               entry.load(signal),
             )
           : () => undefined,
-      refetch: () =>
-        resources.get(fullKey)?.refetch() ?? Promise.resolve(),
+      refetch: () => resources.get(fullKey)?.refetch() ?? Promise.resolve(),
       setData: (data: T | undefined) =>
-        (resources.get(fullKey) as QueryResource<T> | undefined)?.setData(data),
+        (resources.get(fullKey) as unknown as QueryResource<T> | undefined)?.setData(data),
     };
+    // Loader updates are committed below without changing resource identity.
     return entry;
-    // Loader updates are committed below; changing a closure does not change
-    // the identity of the authenticated resource.
   }, [fullKey, epoch]);
   useLayoutEffect(() => {
     binding.load = load;

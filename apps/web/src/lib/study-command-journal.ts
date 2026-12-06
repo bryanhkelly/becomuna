@@ -7,8 +7,8 @@ interface CompletionAttempt {
 
 /** Retain exact command identities across ambiguous and partial failures. */
 export function createStudyJournal(
-  nextId = () => crypto.randomUUID(),
-  now = () => new Date().toISOString(),
+  nextId: () => string = () => crypto.randomUUID(),
+  now: () => string = () => new Date().toISOString(),
 ) {
   const starts = new Map<string, { clientId: string; idempotencyKey: string }>();
   const completions = new Map<string, Map<string, CompletionAttempt>>();

@@ -113,9 +113,10 @@ function PersonalCalendarAgenda() {
         items={items.map((item) => ({
           id: item.id,
           title: item.title,
-          organization: item.organizationName,
+          ...(item.organizationName ? { organization: item.organizationName } : {}),
           state: item.state,
-          source: item.source === 'learning' ? 'Class session' : 'Community event',
+          source:
+            item.source === 'learning' ? 'Class session' : 'Community event',
           startsAt: item.startsAt,
           endsAt: item.endsAt,
           destination:

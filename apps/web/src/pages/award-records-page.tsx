@@ -1,3 +1,4 @@
+import { downloadVerifiedArtifact } from '../lib/artifact-download.js';
 import { formatDate } from '../lib/format.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
@@ -16,7 +17,7 @@ import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
-import { useSdkQuery } from '../lib/query.js';
+import { isQueryEpochCurrent, useQueryEpoch, useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
 type Grade =
@@ -215,6 +216,7 @@ function CredentialResults({
   const items = (records.data?.items ?? []).filter(
     (item) => item.kind !== null,
   );
+  const epoch = useQueryEpoch();
   const [downloadingId, setDownloadingId] = useState<string>();
   const [downloadError, setDownloadError] = useState<string>();
 
@@ -237,24 +239,7 @@ function CredentialResults({
       );
       if (artifact.issuanceId !== item.id)
         throw new Error('Credential artifact mismatch.');
-      const bytes = Uint8Array.from(atob(artifact.contentBase64), (char) =>
-        char.charCodeAt(0),
-      );
-      const checksum = Array.from(
-        new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
-      )
-        .map((byte) => byte.toString(16).padStart(2, '0'))
-        .join('');
-      if (checksum !== artifact.sha256)
-        throw new Error('Credential artifact integrity check failed.');
-      const url = URL.createObjectURL(
-        new Blob([bytes], { type: artifact.contentType }),
-      );
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = artifact.filename;
-      anchor.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadVerifiedArtifact(artifact, () => isQueryEpochCurrent(epoch));
     } catch (error) {
       setDownloadError(
         error instanceof Error
