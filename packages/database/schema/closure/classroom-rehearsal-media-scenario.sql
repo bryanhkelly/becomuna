@@ -1,6 +1,6 @@
--- Candidate regression, not a numbered migration.
--- Prerequisites: canonical migrations through 0049+, API foundation seed,
--- instruction_delivery.sql fixture, and classroom-rehearsal-media-candidate.sql.
+-- Canonical regression for migration 0058 classroom rehearsal media eligibility.
+-- Prerequisites: the numbered migration chain, API foundation seed and the
+-- instruction_delivery.sql fixture (run_scenarios.py prepares all three).
 -- Synthetic file metadata is not evidence of a real object-store transfer.
 BEGIN;
 DO $$ BEGIN

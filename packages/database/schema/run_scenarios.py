@@ -72,12 +72,51 @@ def main() -> None:
     print("attendance exact-site and facilitated verification scenarios passed (rolled back)")
     psql_file(ROOT / "schema" / "candidates" / "attendance-advance-notices-scenario.sql", database)
     print("advance absence notices passed (rolled back)")
+    psql_file(ROOT / "schema" / "candidates" / "admission-application-readback-scenario.sql", database)
+    print("admission application readback passed (rolled back)")
+    run_migrated_media_acceptance(maintenance)
     print(
         "scenarios passed database="
         + database
         + " files=" + ",".join(str(p.relative_to(ROOT)) for p in SCENARIOS)
         + " production_ready=false"
     )
+
+
+def run_migrated_media_acceptance(maintenance: str) -> None:
+    """Classroom rehearsal media (0058) on the numbered migration chain with the
+    API foundation seed and instruction delivery fixture it was written against."""
+    import subprocess
+    from urllib.parse import quote
+
+    database = "becomuna_test_classroom_media"
+    assert_disposable(database)
+    run(
+        f"DROP DATABASE IF EXISTS {database} WITH (FORCE);\n"
+        f"CREATE DATABASE {database};\n",
+        maintenance,
+    )
+    user = quote(os.environ.get("PGUSER", "postgres"), safe="")
+    password = os.environ.get("PGPASSWORD")
+    credentials = user + (":" + quote(password, safe="") if password else "")
+    host = os.environ.get("PGHOST", "localhost")
+    port = os.environ.get("PGPORT", "5432")
+    repository = ROOT.parents[1]
+    subprocess.run(
+        ["node", "scripts/db-migrate.mjs"],
+        cwd=repository,
+        env={
+            **os.environ,
+            "MIGRATION_DATABASE_URL": f"postgresql://{credentials}@{host}:{port}/{database}",
+            "BECOMUNA_ALLOW_DATABASE_MIGRATION": "1",
+        },
+        check=True,
+        capture_output=True,
+    )
+    psql_file(ROOT / "schema" / "fixtures" / "api_foundation_seed.sql", database)
+    psql_file(repository / "apps" / "api" / "tests" / "integration" / "fixtures" / "instruction_delivery.sql", database)
+    psql_file(ROOT / "schema" / "closure" / "classroom-rehearsal-media-scenario.sql", database)
+    print("classroom rehearsal media eligibility passed on migrated chain (rolled back)")
 
 
 if __name__ == "__main__":

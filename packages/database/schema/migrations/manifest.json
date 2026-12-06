@@ -558,6 +558,26 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0056-internal-communications and recorded its artifact checksum",
       "skippedMessage": "skipped 0056-internal-communications; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0057-report-cards-credentials",
+      "sql": "0057-report-cards-credentials.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "5904a8ceee5ee6cf264a8ddb94b8ca1d7a11311c31ab492e49feff7332ad62f8",
+      "artifact": "../forward/0057-report-cards-credentials.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0057-report-cards-credentials and recorded its artifact checksum",
+      "skippedMessage": "skipped 0057-report-cards-credentials; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0058-enrollment-classroom-readback",
+      "sql": "0058-enrollment-classroom-readback.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "4b1a13d5034a71019e2116a46b5b7f93f340d2525fa717e36c7abd1f8f1dafcd",
+      "artifact": "../forward/0058-enrollment-classroom-readback.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0058-enrollment-classroom-readback and recorded its artifact checksum",
+      "skippedMessage": "skipped 0058-enrollment-classroom-readback; recorded checksum matches the forward artifact"
     }
   ]
 }

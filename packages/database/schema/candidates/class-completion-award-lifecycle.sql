@@ -2,12 +2,16 @@
 -- credential ledger. Apply only after allocation/model review and isolated acceptance.
 -- Existing generic credential versions remain untyped and are not treated as awards.
 ALTER TABLE public.credential_versions
-  ADD COLUMN award_kind text,
-  ADD COLUMN award_class_id uuid REFERENCES public.classes(id),
-  ADD COLUMN award_deployment_id uuid REFERENCES public.deployments(id),
-  ADD COLUMN award_author_id uuid REFERENCES public.persons(id),
-  ADD COLUMN award_approver_id uuid REFERENCES public.persons(id),
-  ADD CONSTRAINT credential_versions_class_award_shape CHECK (
+  ADD COLUMN IF NOT EXISTS award_kind text,
+  ADD COLUMN IF NOT EXISTS award_class_id uuid REFERENCES public.classes(id),
+  ADD COLUMN IF NOT EXISTS award_deployment_id uuid REFERENCES public.deployments(id),
+  ADD COLUMN IF NOT EXISTS award_author_id uuid REFERENCES public.persons(id),
+  ADD COLUMN IF NOT EXISTS award_approver_id uuid REFERENCES public.persons(id);
+DO $constraints$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_constraint WHERE conrelid='public.credential_versions'::regclass AND conname='credential_versions_class_award_shape') THEN
+  ALTER TABLE public.credential_versions ADD CONSTRAINT credential_versions_class_award_shape
+  CHECK (
     (award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL)
     OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge')
         AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL
@@ -18,9 +22,12 @@ ALTER TABLE public.credential_versions
           OR (state IN ('published','retired') AND award_approver_id IS NOT NULL
               AND award_approver_id<>award_author_id)))
   );
+ END IF;
+END
+$constraints$;
 ALTER TABLE public.credential_issuances ADD COLUMN award_enrollment_id uuid REFERENCES public.enrollments(id);
 -- Required native Class pins are part of the immutable deployment credential version.
-CREATE TABLE public.credential_version_class_requirements (
+CREATE TABLE IF NOT EXISTS public.credential_version_class_requirements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   created_at timestamptz NOT NULL DEFAULT now(),
   credential_version_id uuid NOT NULL REFERENCES public.credential_versions(id),

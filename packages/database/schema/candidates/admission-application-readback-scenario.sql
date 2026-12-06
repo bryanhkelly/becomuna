@@ -1,5 +1,5 @@
 -- Run only against the synthetic becomuna_test_core fixture database,
--- after installing admission-application-readback.sql on an isolated branch.
+-- after canonical migration 0058 (admission application readback).
 -- Do not run on primary or a shared integration database.
 BEGIN;
 DO $guard$
@@ -24,10 +24,12 @@ INSERT INTO public.admission_offers(id,decision_id,expires_at,state) VALUES
 ('ad520000-0000-4000-8000-000000000021','ad520000-0000-4000-8000-000000000011',now()+interval '10 days','pending'),
 ('ad520000-0000-4000-8000-000000000022','ad520000-0000-4000-8000-000000000013',now()-interval '1 day','pending');
 
--- Only alter the reserved synthetic guardian fixture inside this rollback test.
-UPDATE public.guardian_authorities
-SET scope='{"kind":"care","conference":true}'::jsonb, revoked_at=NULL
-WHERE id='00000000-0000-4000-8000-000000000040';
+-- Guardian authority history is append-only: revoke the reserved fixture and
+-- issue care-only successors inside this rollback test.
+UPDATE public.guardian_authorities SET revoked_at=now()
+WHERE id='00000000-0000-4000-8000-000000000040' AND revoked_at IS NULL;
+INSERT INTO public.guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+VALUES('ad520000-0000-4000-8000-000000000041','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-00000000000b','{"kind":"care","conference":true}'::jsonb,'00000000-0000-4000-8000-00000000000c',now()-interval '1 day');
 
 SET LOCAL ROLE becomuna_app;
 SELECT set_config('becomuna.actor_person_id','00000000-0000-4000-8000-00000000000b',true);
@@ -69,8 +71,10 @@ END
 $care$;
 
 RESET ROLE;
-UPDATE public.guardian_authorities SET scope=scope || '{"enrollment":true}'::jsonb
-WHERE id='00000000-0000-4000-8000-000000000040';
+UPDATE public.guardian_authorities SET revoked_at=now()
+WHERE id='ad520000-0000-4000-8000-000000000041' AND revoked_at IS NULL;
+INSERT INTO public.guardian_authorities(id,guardian_id,dependent_id,scope,verified_by,valid_from)
+VALUES('ad520000-0000-4000-8000-000000000042','00000000-0000-4000-8000-00000000000e','00000000-0000-4000-8000-00000000000b','{"kind":"care","conference":true,"enrollment":true}'::jsonb,'00000000-0000-4000-8000-00000000000c',now()-interval '1 day');
 
 SET LOCAL ROLE becomuna_app;
 DO $guardian$
@@ -83,7 +87,7 @@ $guardian$;
 
 RESET ROLE;
 UPDATE public.guardian_authorities SET revoked_at=now()
-WHERE id='00000000-0000-4000-8000-000000000040';
+WHERE id='ad520000-0000-4000-8000-000000000042';
 
 SET LOCAL ROLE becomuna_app;
 DO $revoked$

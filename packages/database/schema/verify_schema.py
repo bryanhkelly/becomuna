@@ -91,6 +91,8 @@ PRIVATE_EVIDENCE = {
     "tag_assignment_events",
     "instruction_location_evidence",
     "attendance_absence_notices",
+    "credential_version_class_requirements",
+    "credential_artifact_uploads",
 }
 EXPECTED_TRIGGERS = {
     ("session_activity_releases", "classroom_poll_release"),
@@ -107,6 +109,13 @@ EXPECTED_TRIGGERS = {
     ("session_delivery_runs", "communication_session_run_lifecycle"),
     ("study_groups", "study_group_communication_thread_create"),
     ("study_groups", "study_group_communication_thread_sync"),
+    # Forward 0057 typed award and private credential artifact guards.
+    ("credential_version_class_requirements", "credential_class_requirement_guard"),
+    ("credential_versions", "class_award_version_guard"),
+    ("credential_issuances", "class_award_issuance_guard"),
+    ("credential_outcome_evidence", "class_award_outcome_pin_guard"),
+    ("credential_time_pins", "class_award_time_pin_guard"),
+    ("credential_artifacts", "private_credential_artifact_guard"),
     ("metric_definitions", "ws09a_freeze_metric_identity"),
     ("metric_observation_sources", "ws09a_no_pin_conversion"),
     ("metric_observation_sources", "ws09a_protect_source_pin"),
@@ -585,6 +594,8 @@ WHERE extname = 'btree_gist';
     expected_plain.append(signature("on attendance_absence_notices enrollment_id attendance_date"))
     # Forward 0056 owns the composite thread message ordering index.
     expected_plain.append(signature("on communication_messages thread_id sent_at id"))
+    # Forward 0057 owns the pending credential artifact issuance lookup.
+    expected_plain.append(signature("on credential_artifact_uploads issuance_id"))
     # Forward 0034 owns six exact derived GIN search indexes; validate them separately.
     expected_search_indexes = {
         "CREATE INDEX shared_search_class_title_idx ON public.classes USING gin (to_tsvector('simple'::regconfig, title))",

@@ -2,7 +2,7 @@
 -- Reuse upload intents, storage verification, scanning, assets, immutable document
 -- versions and credential_artifacts. The existing maintenance worker owns expired
 -- pending objects. Generic upload, document and catalog attachment paths deny the binding.
-CREATE TABLE public.credential_artifact_uploads (
+CREATE TABLE IF NOT EXISTS public.credential_artifact_uploads (
   upload_id uuid PRIMARY KEY REFERENCES public.file_upload_intents(id),
   issuance_id uuid NOT NULL REFERENCES public.credential_issuances(id),
   document_id uuid NOT NULL UNIQUE,
@@ -11,7 +11,7 @@ CREATE TABLE public.credential_artifact_uploads (
 );
 ALTER TABLE public.credential_artifact_uploads ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.credential_artifact_uploads FROM PUBLIC,becomuna_app;
-CREATE INDEX credential_artifact_uploads_issuance_idx ON public.credential_artifact_uploads(issuance_id);
+CREATE INDEX IF NOT EXISTS credential_artifact_uploads_issuance_idx ON public.credential_artifact_uploads(issuance_id);
 
 CREATE OR REPLACE FUNCTION becomuna_auth.begin_file_upload(
   p_session uuid, p_digest text, p_operation uuid, p_upload uuid,

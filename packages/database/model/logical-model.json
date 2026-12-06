@@ -8876,6 +8876,35 @@
           "name": "minimum_verified_minutes",
           "type": "numeric(18,6)",
           "nullable": true
+        },
+        {
+          "name": "award_kind",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "award_class_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "classes.id"
+        },
+        {
+          "name": "award_deployment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "deployments.id"
+        },
+        {
+          "name": "award_author_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "award_approver_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
         }
       ],
       "unique": [
@@ -8911,6 +8940,11 @@
           "name": "credential_versions_positive_revision",
           "kind": "check",
           "expression": "revision >= 1"
+        },
+        {
+          "name": "credential_versions_class_award_shape",
+          "kind": "check",
+          "expression": "(award_kind IS NULL AND award_class_id IS NULL AND award_deployment_id IS NULL AND award_author_id IS NULL AND award_approver_id IS NULL) OR (award_kind IS NOT NULL AND award_kind IN ('completion_certificate','digital_badge') AND num_nonnulls(award_class_id,award_deployment_id)=1 AND award_author_id IS NOT NULL AND ((award_class_id IS NOT NULL AND requires_completion AND minimum_verified_minutes IS NULL) OR (award_deployment_id IS NOT NULL AND ((requires_completion AND minimum_verified_minutes IS NULL) OR (NOT requires_completion AND minimum_verified_minutes IS NOT NULL AND minimum_verified_minutes>0)))) AND ((state='draft' AND award_approver_id IS NULL) OR (state IN ('published','retired') AND award_approver_id IS NOT NULL AND award_approver_id<>award_author_id)))"
         }
       ]
     },
@@ -8995,6 +9029,12 @@
           "name": "expires_at",
           "type": "timestamptz",
           "nullable": true
+        },
+        {
+          "name": "award_enrollment_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "enrollments.id"
         }
       ],
       "constraints": [
@@ -36074,6 +36114,90 @@
       "verbs": "Restricted acknowledgment through the owning context command.",
       "history": "First acknowledged time retained; repeated reads are idempotent.",
       "security": "Deny direct application table access; owner and resource scope enforced in restricted commands."
+    },
+    "credential_version_class_requirements": {
+      "domain": "04 Learning and credentials",
+      "meaning": "Native Class completion required by an immutable deployment credential version",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "credential_version_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "credential_versions.id"
+        },
+        {
+          "name": "class_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "classes.id"
+        }
+      ],
+      "unique": [
+        [
+          "credential_version_id",
+          "class_id"
+        ]
+      ],
+      "index_candidates": [],
+      "security": "Deny direct app table access; read and written only through award lifecycle commands."
+    },
+    "credential_artifact_uploads": {
+      "domain": "04 Learning and credentials",
+      "meaning": "Pending private credential artifact upload bound to one issuance and immutable document version",
+      "columns": [
+        {
+          "name": "upload_id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "references": "file_upload_intents.id"
+        },
+        {
+          "name": "issuance_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "credential_issuances.id"
+        },
+        {
+          "name": "document_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "document_id"
+        ],
+        [
+          "document_version_id"
+        ]
+      ],
+      "index_candidates": [],
+      "security": "Deny direct app table access; reserved and finished only through credential artifact commands."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
