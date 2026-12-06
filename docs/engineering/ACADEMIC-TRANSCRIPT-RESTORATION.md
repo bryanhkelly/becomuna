@@ -1,5 +1,7 @@
 # Academic transcript restoration — partial implementation
 
+**Earlier restoration checkpoint.** Later integration source registers migration `0059-academic-transcript-snapshot`, adding version-2 identity and credit provenance for newly issued records without rewriting older snapshots. See the [consolidation checkpoint](CONSOLIDATION-CHECKPOINT.md). Reassess original open items below against current source and actual acceptance; do not recreate completed snapshot work.
+
 Reference: CAN OS `e8a513cded5e3140551f92e2ef464444b49f3324`
 (`src/routes/admissions.transcripts.tsx`, `src/routes/student.report-card.tsx`,
 `src/routes/guardian.report-cards.tsx`, `src/routes/admissions.credential-delivery.tsx`,

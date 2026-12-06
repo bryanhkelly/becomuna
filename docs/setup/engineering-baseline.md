@@ -1,5 +1,7 @@
 # Engineering baseline
 
+**Historical engineering foundation.** The health-only host, dependency and deployment descriptions below record initial setup, not the current application. Use [build and release guidance](BUILD-RELEASE-DEPLOYMENT.md) and the [consolidation checkpoint](../engineering/CONSOLIDATION-CHECKPOINT.md) for subsequent evidence. Current package manifests and runtime configuration govern actual versions and dependencies.
+
 ## Toolchain
 
 The workspace pins Node 24.22.1 and npm 11.19.1 in the local/runtime metadata and GitHub Actions. Python 3.11.18 is pinned for the imported compiler and verification scripts. That patch is available on the current GitHub-hosted Ubuntu image. Dependency versions are exact and `package-lock.json` is the only install resolution.

@@ -1,5 +1,7 @@
 # Enrollment restoration checkpoint
 
+**Earlier restoration checkpoint.** PR #82 is contained in the reviewed consolidation branch; registration recovery PR #72 requires reconciliation. The original status below is historical. See the [consolidation checkpoint](CONSOLIDATION-CHECKPOINT.md) for reviewed ancestry and remaining work.
+
 Status: partial implementation; not accepted or production-ready.
 
 ## Authority and scope

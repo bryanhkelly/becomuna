@@ -1,5 +1,7 @@
 # Becomuna — serial API completion directives
 
+**Historical phase index.** Use the [documentation index](../../README.md) for standing rules and the [consolidation checkpoint](../../engineering/CONSOLIDATION-CHECKPOINT.md) for the separately authorized integration assignment. The historical phase acceptance decisions below are preserved.
+
 Version 1.0 | Effective after consolidation of WS-03 through WS-08
 
 These directives record the original serial API completion scope and acceptance order on the canonical repository, `bryanhkelly/becomuna`. Current separately authorized capability and reporting work follows the standing rules in [AGENTS.md](../../../AGENTS.md). One designated integration owner serializes accepted merges and migration allocation. Each phase has a separate acceptance gate and recorded revision.

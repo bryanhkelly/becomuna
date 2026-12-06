@@ -1,5 +1,7 @@
 # Internal communications boundaries
 
+**Boundary decision and historical candidate evidence.** The message-engine ownership rules below remain applicable. Migration `0056-internal-communications` is registered in the reviewed integration source and PR #78 is an ancestor. PR #84 has additional diagnostic changes requiring selective review, not a second authorized message engine. See the [consolidation checkpoint](CONSOLIDATION-CHECKPOINT.md).
+
 Status: implementation candidate, not a released or accepted capability.
 
 Reference: CAN OS `e8a513c`, contextual messaging, native Class and lesson discussions, and Study Groups. Becomuna baseline `c23aeaa`; restoration PR #78.

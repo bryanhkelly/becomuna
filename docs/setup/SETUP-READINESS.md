@@ -1,5 +1,7 @@
 # Setup readiness
 
+**Historical setup checkpoint (December 2–3, 2026).** The statuses and counts below describe original setup acceptance, not current product readiness. The stop boundary belongs to SETUP-001 and does not prohibit separately authorized product work. See the [consolidation checkpoint](../engineering/CONSOLIDATION-CHECKPOINT.md) and the actual target ledger for later evidence.
+
 Status is evidence-based. A provisional candidate is not an accepted foundation.
 
 | Gate                                  | Status                | Evidence / blocker                                                                                                                                                                                                                                                                                                                                                                                                                                      |

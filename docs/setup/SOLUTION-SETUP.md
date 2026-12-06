@@ -1,5 +1,7 @@
 # Becomuna — Solution Setup Directive
 
+**Historical directive.** SETUP-001 records the original initialization assignment. It is retained as evidence, not an active instruction to recreate the repository or work directly on main. Follow [AGENTS.md](../../AGENTS.md) and the [documentation index](../README.md) for current authority.
+
 **Directive:** SETUP-001 · **Revision:** 1.0 · **Date:** December 2, 2026  
 **Audience:** GitHub Copilot / solution foundation implementation agent  
 **Target repository:** `bryanhkelly/becomuna` (proposed, private)  
