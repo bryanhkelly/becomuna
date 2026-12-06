@@ -39,7 +39,7 @@ jobs:
       BECOMUNA_DISPOSABLE: '1'
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -114,7 +114,7 @@ jobs:
       - run: npm run smoke
       - name: Verify release artifact integrity
         run: npm run release:artifact:check
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-${{ github.sha }}
           path: apps/web/dist
@@ -149,7 +149,7 @@ jobs:
       VITE_API_BASE_URL: http://127.0.0.1:3418
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -182,7 +182,7 @@ jobs:
             -f packages/database/schema/seed_synthetic_ecosystem.sql
       - name: Authenticated Brentwood browser regression
         run: npm run test:browser
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: brentwood-browser-${{ github.sha }}
