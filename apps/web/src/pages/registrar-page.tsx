@@ -1,3 +1,5 @@
+import { useAcademicTranscripts } from '../lib/academic-record-queries.js';
+import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -38,23 +40,7 @@ type AcademicStudent =
 
 export function RegistrarPage() {
   const { client, headers, scopeKey, operationId } = useScopedSdk();
-  const placements = useSdkQuery(
-    `${scopeKey}:registrar:enrollment-placements`,
-    (signal) =>
-      iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/enrollments', {
-              headers,
-              signal,
-              params: {
-                query: { limit: 99, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          ),
-        { signal },
-      ),
-  );
+  const placements = useEnrollmentPlacements();
   const students = useSdkQuery(
     `${scopeKey}:registrar:academic-students`,
     async (signal) => {
@@ -78,29 +64,7 @@ export function RegistrarPage() {
       );
     },
   );
-  const transcripts = useSdkQuery(
-    `${scopeKey}:registrar:academic-transcripts`,
-    async (signal) => {
-      if (!operationId) throw new Error('Select an operation workspace first.');
-      return iterateCollection<AcademicTranscript>(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/academic-transcripts', {
-              headers,
-              signal,
-              params: {
-                query: {
-                  operationId,
-                  limit: 99,
-                  ...(cursor ? { cursor } : {}),
-                },
-              },
-            }),
-          ),
-        { maxPages: 10, signal },
-      );
-    },
-  );
+  const transcripts = useAcademicTranscripts(operationId, 99);
 
   const placementColumns = useMemo<DirectoryColumn<EnrollmentPlacement>[]>(
     () => [

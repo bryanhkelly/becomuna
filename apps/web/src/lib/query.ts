@@ -1,4 +1,4 @@
-import { useCallback, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 
 export interface QueryResult<T> {
   data: T | undefined;
@@ -208,24 +208,56 @@ export function invalidateSdkQuery(key: string): Promise<void> {
   return resources.get(`${cacheEpoch}:${key}`)?.refetch() ?? Promise.resolve();
 }
 
+/** A definition binds argument and result types to an owned resource name. */
+export function defineSdkResource<
+  TArgs extends readonly (string | number | boolean | null)[],
+  TResult,
+>(name: string) {
+  return {
+    key: (scope: string, args: TArgs) =>
+      JSON.stringify(['sdk-resource', scope, name, ...args]),
+    use: (scope: string, args: TArgs, load: Loader<TResult>) =>
+      useSdkQuery<TResult>(
+        JSON.stringify(['sdk-resource', scope, name, ...args]),
+        load,
+      ),
+  };
+}
+
 export function useSdkQuery<T>(key: string, load: Loader<T>): QueryResult<T> {
   const epoch = useQueryEpoch();
-  const resource = resourceFor<T>(`${epoch}:${key}`, epoch);
-  const loader = useRef({ resource, load });
-  if (loader.current.resource !== resource) loader.current = { resource, load };
-  else loader.current.load = load;
-  const binding = loader.current;
-  const subscribe = useCallback(
-    (listener: () => void) =>
-      resource.subscribe(listener, (signal) => binding.load(signal)),
-    [resource, binding],
-  );
-  const state = useSyncExternalStore(subscribe, resource.snapshot);
+  const fullKey = `${epoch}:${key}`;
+  const binding = useMemo(() => {
+    const initial = queryStateForKey<T>(fullKey);
+    const entry = {
+      load,
+      snapshot: () =>
+        (resources.get(fullKey) as QueryResource<T> | undefined)?.snapshot() ??
+        initial,
+      subscribe: (listener: () => void) =>
+        isQueryEpochCurrent(epoch)
+          ? resourceFor<T>(fullKey, epoch).subscribe(listener, (signal) =>
+              entry.load(signal),
+            )
+          : () => undefined,
+      refetch: () =>
+        resources.get(fullKey)?.refetch() ?? Promise.resolve(),
+      setData: (data: T | undefined) =>
+        (resources.get(fullKey) as QueryResource<T> | undefined)?.setData(data),
+    };
+    return entry;
+    // Loader updates are committed below; changing a closure does not change
+    // the identity of the authenticated resource.
+  }, [fullKey, epoch]);
+  useLayoutEffect(() => {
+    binding.load = load;
+  }, [binding, load]);
+  const state = useSyncExternalStore(binding.subscribe, binding.snapshot);
   return {
     data: state.data,
     error: state.error,
     loading: state.loading,
-    refetch: resource.refetch,
-    setData: resource.setData,
+    refetch: binding.refetch,
+    setData: binding.setData,
   };
 }

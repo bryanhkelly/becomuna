@@ -1,3 +1,4 @@
+import { CalendarAgenda } from '../components/calendar-agenda.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
@@ -5,10 +6,8 @@ import {
   PageFrame,
   PageHeader,
   QueryState,
-  WorkspaceNotice,
   Select,
   Field,
-  StatusBadge,
 } from '@becomuna/brentwood';
 import {
   loadPersonalCalendar,
@@ -154,48 +153,22 @@ export function CalendarPage() {
               <option value="facilitation">Facilitation</option>
             </Select>
           </Field>
-          {calendar.data && !calendar.data.complete ? (
-            <WorkspaceNotice tone="attention">
-              This calendar read is incomplete. Additional events may exist.
-            </WorkspaceNotice>
-          ) : null}
-          <QueryState
-            loading={
-              calendar.loading ? 'Loading your authorized calendar.' : undefined
-            }
-            error={
-              calendar.error instanceof Error
-                ? calendar.error.message
-                : undefined
-            }
-            onRetry={() => void calendar.refetch()}
-            isEmpty={!calendar.loading && events.length === 0}
-            empty={<EmptyState title="No events in this range" />}
-          >
-            <ul className="workspace-list">
-              {events.map((event) => (
-                <li key={`${event.source}:${event.id}`}>
-                  <StatusBadge>{event.state.replaceAll('_', ' ')}</StatusBadge>
-                  <Link to={calendarEventPath(event)}>
-                    <strong>{event.title}</strong>
-                  </Link>
-                  <small>{event.source}</small>
-                  <time dateTime={event.startsAt}>
-                    {formatDateTime(event.startsAt)}
-                  </time>
-                  <small>
-                    Ends{' '}
-                    <time dateTime={event.endsAt}>
-                      {formatDateTime(event.endsAt)}
-                    </time>
-                  </small>
-                  <Link to={calendarEventDestination(event).href}>
-                    {calendarEventDestination(event).label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </QueryState>
+          <CalendarAgenda
+            query={calendar}
+            items={events.map((event) => ({
+              id: `${event.source}:${event.id}`,
+              title: event.title,
+              titleHref: calendarEventPath(event),
+              state: event.state.replaceAll('_', ' '),
+              source: event.source,
+              startsAt: event.startsAt,
+              endsAt: event.endsAt,
+              destination: calendarEventDestination(event),
+            }))}
+            loadingLabel="Loading your authorized calendar."
+            incompleteLabel="This calendar read is incomplete. Additional events may exist."
+            emptyLabel="No events in this range"
+          />
         </>
       )}
     </PageFrame>

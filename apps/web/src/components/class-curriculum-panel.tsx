@@ -11,7 +11,8 @@ import {
   Textarea,
   Field,
 } from '@becomuna/brentwood';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createStudyJournal } from '../lib/study-command-journal.js';
 import {
   listPrivateNotes,
   type CurriculumActivity,
@@ -46,94 +47,125 @@ function StudyControls({
   const [studyId, setStudyId] = useState<string>();
   const [pending, setPending] = useState<string>();
   const [notice, setNotice] = useState<string>();
-  const [error, setError] = useState<string>();
+  const mutation = useSdkMutation<string>();
+  const journal = useRef(createStudyJournal());
+  const inFlight = useRef(false);
+  const [completed, setCompleted] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
 
-  async function startStudy() {
-    setPending('start');
-    setError(undefined);
+  async function perform(
+    action: string,
+    command: (key: string) => Promise<string>,
+    onAccepted: (receipt: string) => void,
+    refresh = false,
+  ) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setPending(action);
+    setNotice(undefined);
     try {
-      const result = unwrap(
-        await client.POST(
-          '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
-          {
-            headers,
-            params: { path: { enrollmentId } },
-            body: {
-              clientId: crypto.randomUUID(),
-              idempotencyKey: requestId(),
-            },
-          },
-        ),
-      );
-      setStudyId(result.studyId);
-      setNotice(`Study session ${result.studyId} started.`);
-    } catch (cause) {
-      setError(messageOf(cause, 'The study session could not be started.'));
+      await mutation.execute(command, {
+        intent: JSON.stringify([action, enrollmentId, studyId, activity.activityId]),
+        onAccepted,
+        ...(refresh ? { refresh: [onComplete] } : {}),
+      });
     } finally {
+      inFlight.current = false;
       setPending(undefined);
     }
   }
 
+  async function startStudy() {
+    await perform(
+      'start',
+      async () => {
+        const attempt = journal.current.start(enrollmentId);
+        const result = unwrap(
+          await client.POST(
+            '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
+            {
+              headers,
+              params: { path: { enrollmentId } },
+              body: attempt,
+            },
+          ),
+        );
+        return result.studyId;
+      },
+      (id) => {
+        journal.current.acceptStart(enrollmentId);
+        setStudyId(id);
+        setNotice(`Study session ${id} started.`);
+      },
+    );
+  }
+
   async function completeActivity() {
-    if (!studyId) return;
-    setPending('complete');
-    setError(undefined);
-    try {
-      unwrap(
-        await client.POST('/api/v1/study-sessions/{studyId}/activities', {
-          headers,
-          params: { path: { studyId } },
-          body: {
-            activityId: activity.activityId,
-            eventKey: requestId(),
-            kind: 'completed',
-            occurredAt: new Date().toISOString(),
-            payload: { source: 'becomuna-web', explicit: true },
-          },
-        }),
-      );
-      const completion = unwrap(
-        await client.POST(
-          '/api/v1/study-sessions/{studyId}/activities/{activityId}/completion',
-          {
-            headers,
-            params: { path: { studyId, activityId: activity.activityId } },
-            body: { idempotencyKey: requestId() },
-          },
-        ),
-      );
-      setNotice(
-        `Completion ${completion.completionId} was recorded by the server.`,
-      );
-      await onComplete();
-    } catch (cause) {
-      setError(messageOf(cause, 'The activity could not be completed.'));
-    } finally {
-      setPending(undefined);
-    }
+    if (!studyId || completed.has(activity.activityId)) return;
+    const activityId = activity.activityId;
+    await perform(
+      'complete',
+      async () => {
+        const attempt = journal.current.completion(studyId, activityId);
+        if (!attempt.eventAccepted) {
+          unwrap(
+            await client.POST('/api/v1/study-sessions/{studyId}/activities', {
+              headers,
+              params: { path: { studyId } },
+              body: {
+                activityId,
+                eventKey: attempt.eventKey,
+                kind: 'completed',
+                occurredAt: attempt.occurredAt,
+                payload: { source: 'becomuna-web', explicit: true },
+              },
+            }),
+          );
+          attempt.eventAccepted = true;
+        }
+        const completion = unwrap(
+          await client.POST(
+            '/api/v1/study-sessions/{studyId}/activities/{activityId}/completion',
+            {
+              headers,
+              params: { path: { studyId, activityId } },
+              body: { idempotencyKey: attempt.idempotencyKey },
+            },
+          ),
+        );
+        return completion.completionId;
+      },
+      (id) => {
+        setCompleted((current) => new Set([...current, activityId]));
+        setNotice(`Completion ${id} was recorded by the server.`);
+      },
+      true,
+    );
   }
 
   async function endStudy() {
     if (!studyId) return;
-    setPending('end');
-    setError(undefined);
-    try {
-      unwrap(
-        await client.POST('/api/v1/study-sessions/{studyId}/end', {
-          headers,
-          params: { path: { studyId } },
-        }),
-      );
-      setStudyId(undefined);
-      setNotice(
-        'The study session ended. No time was inferred in the browser.',
-      );
-      await onComplete();
-    } catch (cause) {
-      setError(messageOf(cause, 'The study session could not be ended.'));
-    } finally {
-      setPending(undefined);
-    }
+    await perform(
+      'end',
+      async () => {
+        unwrap(
+          await client.POST('/api/v1/study-sessions/{studyId}/end', {
+            headers,
+            params: { path: { studyId } },
+          }),
+        );
+        return studyId;
+      },
+      (id) => {
+        journal.current.end(id);
+        setStudyId(undefined);
+        setNotice(
+          'The study session ended. No time was inferred in the browser.',
+        );
+      },
+      true,
+    );
   }
 
   return (
@@ -146,7 +178,7 @@ function StudyControls({
           type="button"
           onClick={() => void startStudy()}
           loading={pending === 'start'}
-          disabled={Boolean(studyId)}
+          disabled={Boolean(studyId || pending)}
         >
           Start study
         </Button>
@@ -155,7 +187,9 @@ function StudyControls({
           variant="outline"
           onClick={() => void completeActivity()}
           loading={pending === 'complete'}
-          disabled={!studyId || Boolean(activity.completedAt)}
+          disabled={
+            !studyId || Boolean(pending || activity.completedAt) || completed.has(activity.activityId)
+          }
         >
           Mark activity complete
         </Button>
@@ -164,7 +198,7 @@ function StudyControls({
           variant="secondary"
           onClick={() => void endStudy()}
           loading={pending === 'end'}
-          disabled={!studyId}
+          disabled={!studyId || Boolean(pending)}
         >
           End study
         </Button>
@@ -172,11 +206,10 @@ function StudyControls({
       {notice ? (
         <WorkspaceNotice tone="success">{notice}</WorkspaceNotice>
       ) : null}
-      {error ? (
-        <WorkspaceNotice tone="danger" announcement="assertive">
-          {error}
-        </WorkspaceNotice>
-      ) : null}
+      <MutationNotice
+        error={mutation.error}
+        refreshError={mutation.refreshError}
+      />
     </WorkspacePanel>
   );
 }
@@ -383,6 +416,7 @@ export function CurriculumPanel({
         </WorkspacePanel>
         {selected ? (
           <StudyControls
+            key={enrollmentId}
             client={client}
             headers={headers}
             enrollmentId={enrollmentId}

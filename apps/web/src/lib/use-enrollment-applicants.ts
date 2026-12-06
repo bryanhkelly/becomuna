@@ -1,15 +1,11 @@
 import { iterateCollection } from '@becomuna/sdk';
-import { useMemo } from 'react';
-import { createApi, unwrap } from './api.js';
-import { useApiContext } from './api-context.js';
+import { unwrap } from './api.js';
 import { useSdkQuery } from './query.js';
 import { enrollmentDependents } from './registration-state.js';
-import { useSession } from './session.js';
+import { useScopedSdk } from './use-scoped-sdk.js';
 
 export function useEnrollmentApplicants() {
-  const { context } = useApiContext();
-  const { session, organizationHeaders, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, organizationHeaders, scopeKey } = useScopedSdk();
   const canRepresent = Boolean(
     session?.workspace.capabilities.includes('guardian_relationship'),
   );

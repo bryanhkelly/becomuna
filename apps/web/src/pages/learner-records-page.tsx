@@ -1,3 +1,4 @@
+import { useAcademicTranscripts } from '../lib/academic-record-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
@@ -23,8 +24,6 @@ import { useSession } from '../lib/session.js';
 
 type Attendance =
   paths['/api/v1/daily-attendance']['get']['responses'][200]['content']['application/json']['items'][number];
-type Transcript =
-  paths['/api/v1/academic-transcripts']['get']['responses'][200]['content']['application/json']['items'][number];
 
 function AttendanceRecords({
   operationId,
@@ -94,28 +93,7 @@ function TranscriptRecords({
   operationId: string;
   learnerId: string;
 }) {
-  const { client, headers, scopeKey } = useScopedSdk();
-  const records = useSdkQuery(
-    `${scopeKey}:learner-transcripts:${operationId}:${learnerId}`,
-    (signal) =>
-      iterateCollection<Transcript>(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/academic-transcripts', {
-              headers,
-              signal,
-              params: {
-                query: {
-                  operationId,
-                  limit: 50,
-                  ...(cursor ? { cursor } : {}),
-                },
-              },
-            }),
-          ),
-        { maxPages: 10, signal },
-      ),
-  );
+  const records = useAcademicTranscripts(operationId, 50);
   const items = representedRecords(records.data?.items ?? [], learnerId)
     .filter((item) => item.issuedAt)
     .sort((a, b) => (b.issuedAt ?? '').localeCompare(a.issuedAt ?? ''));

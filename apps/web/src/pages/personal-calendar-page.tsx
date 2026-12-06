@@ -1,19 +1,15 @@
+import { CalendarAgenda } from '../components/calendar-agenda.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDateTime } from '../lib/format.js';
 import {
   Button,
-  EmptyState,
   PageFrame,
   PageHeader,
-  QueryState,
   WorkspaceNotice,
   Select,
   Field,
-  StatusBadge,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { unwrap } from '../lib/api.js';
 import {
   orderPersonalCalendar,
@@ -112,49 +108,25 @@ function PersonalCalendarAgenda() {
           <option value="event">Community events</option>
         </Select>
       </Field>
-      {calendar.data && !calendar.data.complete ? (
-        <WorkspaceNotice tone="attention">
-          This calendar range is incomplete. Additional activities may exist.
-        </WorkspaceNotice>
-      ) : null}
-      <QueryState
-        loading={calendar.loading ? 'Loading your calendar.' : undefined}
-        error={
-          calendar.error instanceof Error ? calendar.error.message : undefined
-        }
-        onRetry={() => void calendar.refetch()}
-        isEmpty={!calendar.loading && items.length === 0}
-        empty={<EmptyState title="No scheduled activities in this range" />}
-      >
-        <ul className="workspace-list">
-          {items.map((item) => (
-            <li key={item.id}>
-              <strong>{item.title}</strong>
-              <small>{item.organizationName}</small>
-              <StatusBadge>{item.state}</StatusBadge>
-              <small>
-                {item.source === 'learning'
-                  ? 'Class session'
-                  : 'Community event'}
-              </small>
-              <time dateTime={item.startsAt}>
-                {formatDateTime(item.startsAt)}
-              </time>
-              <small>
-                Ends{' '}
-                <time dateTime={item.endsAt}>
-                  {formatDateTime(item.endsAt)}
-                </time>
-              </small>
-              <Link
-                to={item.source === 'learning' ? '/me/activity' : '/me/events'}
-              >
-                {item.source === 'learning' ? 'My Activity' : 'My Events'}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </QueryState>
+      <CalendarAgenda
+        query={calendar}
+        items={items.map((item) => ({
+          id: item.id,
+          title: item.title,
+          organization: item.organizationName,
+          state: item.state,
+          source: item.source === 'learning' ? 'Class session' : 'Community event',
+          startsAt: item.startsAt,
+          endsAt: item.endsAt,
+          destination:
+            item.source === 'learning'
+              ? { href: '/me/activity', label: 'My Activity' }
+              : { href: '/me/events', label: 'My Events' },
+        }))}
+        loadingLabel="Loading your calendar."
+        incompleteLabel="This calendar range is incomplete. Additional activities may exist."
+        emptyLabel="No scheduled activities in this range"
+      />
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { MutationNotice } from '../components/mutation-notice.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
@@ -14,7 +15,6 @@ import {
   type DirectoryColumn,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { iterateCollection } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NotificationsPanel } from '../components/notifications-panel.js';
@@ -99,7 +99,8 @@ function ReleasedGradebookResult({ result }: { result: unknown }) {
 }
 
 export function FamilyPage() {
-  const { client, session, headers, organizationHeaders, scopeKey } = useScopedSdk();
+  const { client, session, headers, organizationHeaders, scopeKey } =
+    useScopedSdk();
   const confirmation = useBrentwoodConfirmation();
   const [revokingId, setRevokingId] = useState<string>();
   const revocation = useSdkMutation<void>();
@@ -125,23 +126,7 @@ export function FamilyPage() {
       return unwrap(response);
     },
   );
-  const placements = useSdkQuery(
-    `${scopeKey}:family:enrollment-placements`,
-    (signal) =>
-      iterateCollection(
-        async (cursor) =>
-          unwrap(
-            await client.GET('/api/v1/enrollments', {
-              headers,
-              signal,
-              params: {
-                query: { limit: 99, ...(cursor ? { cursor } : {}) },
-              },
-            }),
-          ),
-        { signal },
-      ),
-  );
+  const placements = useEnrollmentPlacements();
 
   const dependentColumns = useMemo<DirectoryColumn<Dependent>[]>(
     () => [
