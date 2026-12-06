@@ -7,10 +7,9 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { type paths, iterateCollection } from '@becomuna/sdk';
-import { useMemo } from 'react';
 import { OperationForm, formText } from './operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -56,9 +55,7 @@ function ScopedCredentialGrantAdministration({
   organizationId: string;
   operationId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const path = { organizationId, operationId };
   const grants = useSdkQuery(
     `${scopeKey}:credential-grants:${organizationId}:${operationId}`,
@@ -219,7 +216,7 @@ function ScopedCredentialGrantAdministration({
             ),
           );
         }}
-        onSuccess={() => void grants.refetch()}
+        onSuccess={grants.refetch}
         renderResult={() => <p>Credential access recorded.</p>}
       />
       <OperationForm
@@ -259,7 +256,7 @@ function ScopedCredentialGrantAdministration({
             ),
           )
         }
-        onSuccess={() => void grants.refetch()}
+        onSuccess={grants.refetch}
         renderResult={() => <p>Credential access withdrawn.</p>}
       />
     </WorkspacePanel>
