@@ -14,6 +14,8 @@ import {
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useState } from 'react';
+import { AttendanceOperationsPanel } from '../components/attendance-operations-panel.js';
+import { SiteSessionAttendancePage } from '../components/site-session-attendance-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -26,7 +28,16 @@ type AttendanceState =
   paths['/api/v1/daily-attendance']['post']['requestBody']['content']['application/json']['state'];
 
 export function AttendancePage() {
-  const { operationId, scopeKey } = useSession();
+  const { operationId, scopeKey, session } = useSession();
+  if (session?.workspace.siteId) {
+    return (
+      <SiteSessionAttendancePage
+        key={scopeKey}
+        operationId={operationId}
+        siteId={session.workspace.siteId}
+      />
+    );
+  }
   return <AttendanceWorkspace key={scopeKey} operationId={operationId} />;
 }
 
@@ -137,6 +148,10 @@ function AttendanceWorkspace({ operationId }: { operationId: string }) {
         different facts. Recording daily attendance requires explicit presence
         evidence IDs and a real calendar date.
       </Notice>
+      <AttendanceOperationsPanel
+        operationId={operationId}
+        onChange={() => void attendance.refetch()}
+      />
       <Panel
         title="Daily attendance"
         description="Only the records returned for the exact current actor, operation, and represented subject."

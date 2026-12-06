@@ -3,6 +3,7 @@ import {
   EmptyState,
   QueryState,
   Select,
+  Textarea,
   Notice,
   Panel,
 } from '@becomuna/brentwood';
@@ -24,6 +25,9 @@ export function ClassroomParticipantsPanel({
   occurrenceId,
   attendance,
   onAttendanceChange,
+  verification,
+  explanations,
+  onExplanationChange,
   onDisconnect,
   onRecordAttendance,
   onRecordParticipation,
@@ -39,6 +43,16 @@ export function ClassroomParticipantsPanel({
   occurrenceId: string;
   attendance: Record<string, string>;
   onAttendanceChange: (id: string, value: string) => void;
+  verification:
+    | {
+        requiresVerification: boolean;
+        runId: string | null;
+        closesAt: string | null;
+        verificationOpen: boolean;
+      }
+    | undefined;
+  explanations: Record<string, string>;
+  onExplanationChange: (id: string, value: string) => void;
   onDisconnect: (id: string) => void;
   onRecordAttendance: (id: string) => void;
   onRecordParticipation: (id: string) => void;
@@ -124,12 +138,32 @@ export function ClassroomParticipantsPanel({
                   <option value="absent">Absent</option>
                   <option value="excused">Excused</option>
                 </Select>
+                {verification?.requiresVerification && (
+                  <Textarea
+                    aria-label={`Verification explanation for ${participant.givenName} ${participant.familyName}`}
+                    placeholder="How you independently verified attendance"
+                    maxLength={2000}
+                    disabled={
+                      Boolean(pending) || !verification.verificationOpen
+                    }
+                    value={explanations[participant.id] ?? ''}
+                    onChange={(event) =>
+                      onExplanationChange(participant.id, event.target.value)
+                    }
+                  />
+                )}
                 <Button
                   type="button"
                   size="sm"
                   onClick={() => onRecordAttendance(participant.id)}
                   loading={pending === `attendance:${participant.id}`}
-                  disabled={Boolean(pending)}
+                  disabled={
+                    Boolean(pending) ||
+                    (verification?.requiresVerification === true &&
+                      (!verification.verificationOpen ||
+                        !verification.runId ||
+                        !explanations[participant.id]?.trim()))
+                  }
                 >
                   Record attendance
                 </Button>

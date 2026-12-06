@@ -112,6 +112,19 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
   }>();
   const displayRef = useRef<HTMLElement>(null);
   const [attendance, setAttendance] = useState<Record<string, string>>({});
+  const [explanations, setExplanations] = useState<Record<string, string>>({});
+  // Facilitated sessions need the exact run and an independent explanation;
+  // the server decides whether verification applies and when it closes.
+  const verification = useSdkQuery(
+    `${scopeKey}:attendance-verification:${occurrenceId}`,
+    async (signal) =>
+      unwrap(
+        await client.GET(
+          '/api/v1/class-sessions/{occurrenceId}/attendance-verification',
+          { headers, signal, params: { path: { occurrenceId } } },
+        ),
+      ),
+  );
   const sessions = useSdkQuery(
     `${scopeKey}:facilitated-session:${occurrenceId}`,
     async (signal) =>
@@ -482,6 +495,14 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
       setError('Choose a recognized attendance state.');
       return;
     }
+    const explanation = explanations[participantId]?.trim() ?? '';
+    const required = verification.data?.requiresVerification === true;
+    if (required && (!verification.data?.runId || !explanation)) {
+      setError(
+        'Facilitated attendance needs the open run and a verification explanation.',
+      );
+      return;
+    }
     setPending(`attendance:${participantId}`);
     setError(undefined);
     try {
@@ -491,7 +512,13 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
           {
             headers,
             params: { path: { participantId } },
-            body: { revisionId: requestId(), state },
+            body: {
+              revisionId: requestId(),
+              state,
+              ...(required
+                ? { runId: verification.data?.runId ?? null, explanation }
+                : {}),
+            },
           },
         ),
       );
@@ -697,6 +724,11 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
               attendance={attendance}
               onAttendanceChange={(id, value) =>
                 setAttendance((current) => ({ ...current, [id]: value }))
+              }
+              verification={verification.data}
+              explanations={explanations}
+              onExplanationChange={(id, value) =>
+                setExplanations((current) => ({ ...current, [id]: value }))
               }
               onDisconnect={(id) => void disconnectParticipantDevice(id)}
               onRecordAttendance={(id) => void recordAttendance(id)}
