@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
@@ -11,10 +12,9 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { iterateCollection } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import {
   orderPersonalCalendar,
   personalCalendarMonth,
@@ -24,9 +24,7 @@ import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
 function PersonalCalendarAgenda() {
-  const { context } = useApiContext();
-  const { session, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, scopeKey } = useScopedSdk();
   const [month, setMonth] = useState(() => {
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };

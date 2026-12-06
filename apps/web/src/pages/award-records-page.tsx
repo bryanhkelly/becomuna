@@ -1,3 +1,5 @@
+import { formatDate } from '../lib/format.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -11,10 +13,9 @@ import {
   type DirectoryColumn,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -24,7 +25,7 @@ type Credential =
   paths['/api/v1/my-learning/credentials']['get']['responses'][200]['content']['application/json']['items'][number];
 
 function dateLabel(value: string | null) {
-  return value ? new Date(value).toLocaleDateString() : 'Not recorded';
+  return formatDate(value, { empty: 'Not recorded' });
 }
 
 function gradeLabel(result: Grade['result']) {
@@ -62,9 +63,7 @@ function ReportCardResults({
   operationId: string;
   learnerId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const records = useSdkQuery(
     `${scopeKey}:report-card:${operationId}:${learnerId}`,
     (signal) =>
@@ -190,9 +189,7 @@ function CredentialResults({
   issuerId: string;
   operationId?: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const records = useSdkQuery(
     `${scopeKey}:credentials:${issuerId}:${operationId ?? ''}`,
     (signal) =>

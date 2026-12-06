@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { MutationNotice } from './mutation-notice.js';
 import {
@@ -10,7 +11,7 @@ import {
   Textarea,
   Field,
 } from '@becomuna/brentwood';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   listPrivateNotes,
   type CurriculumActivity,
@@ -20,8 +21,6 @@ import {
   formatPrompt as promptOf,
 } from '../lib/format.js';
 import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
-import { useSession } from '../lib/session.js';
 import { useSdkQuery } from '../lib/query.js';
 import { apiHeaders } from '../lib/api.js';
 type Client = ReturnType<typeof createApi>;
@@ -191,9 +190,7 @@ function LessonNotes({
   enrollmentId: string;
   lessonId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, headers, scopeKey } = useScopedSdk();
   const notes = useSdkQuery(
     `${scopeKey}:lesson-notes:${classId}:${lessonId}`,
     (signal) =>
@@ -297,9 +294,7 @@ export function CurriculumPanel({
   activities: CurriculumActivity[];
   reload: () => Promise<void>;
 }) {
-  const { context } = useApiContext();
-  const { headers } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers } = useScopedSdk();
   const [selectedId, setSelectedId] = useState('');
   const selected =
     activities.find((item) => item.activityId === selectedId) ||

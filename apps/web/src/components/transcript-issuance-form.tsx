@@ -8,6 +8,7 @@ import {
 } from '@becomuna/brentwood';
 import { useId, useState } from 'react';
 import type { paths } from '@becomuna/sdk';
+import { formatDateTime } from '../lib/format.js';
 import type { AcademicTranscript } from './academic-transcript-record.js';
 import { OperationForm, formText } from './operation-form.js';
 import {
@@ -28,11 +29,13 @@ export function TranscriptIssuanceForm({
   transcripts,
   refreshing,
   onIssue,
+  refresh,
 }: {
   students: readonly Student[];
   transcripts: readonly AcademicTranscript[];
   refreshing: boolean;
   onIssue: (input: IssueInput) => Promise<unknown>;
+  refresh?: readonly (() => Promise<void>)[];
 }) {
   const id = useId();
   const [search, setSearch] = useState('');
@@ -89,7 +92,7 @@ export function TranscriptIssuanceForm({
                 type: 'select',
                 options: revisions.map((revision) => ({
                   value: revision.id,
-                  label: `${new Date(revision.issuedAt).toLocaleString()} — ${revision.id}`,
+                  label: `${formatDateTime(revision.issuedAt)} — ${revision.id}`,
                 })),
                 description: 'Leave blank to issue a new transcript.',
               },
@@ -112,6 +115,7 @@ export function TranscriptIssuanceForm({
                 idempotencyKey: formText(values['idempotencyKey']),
               });
             }}
+            {...(refresh ? { refresh } : {})}
             renderResult={(result) => {
               const receipt = result as { issuanceId?: string };
               return <p>Issuance reference: {receipt.issuanceId}</p>;

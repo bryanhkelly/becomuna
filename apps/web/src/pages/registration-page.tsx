@@ -1,3 +1,6 @@
+import { MutationNotice } from '../components/mutation-notice.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   Field,
@@ -9,10 +12,9 @@ import {
   WorkspaceNotice,
   WorkspacePanel,
 } from '@becomuna/brentwood';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { createApi, requestId, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { requestId, unwrap } from '../lib/api.js';
 import { loadRegistration } from '../lib/learner-data.js';
 import { isPersonalContext } from '../lib/personal-context.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -63,9 +65,7 @@ export function RegistrationPage() {
 }
 
 function RegistrationJourney({ classId }: { classId: string }) {
-  const { context } = useApiContext();
-  const { session, headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, session, headers, scopeKey } = useScopedSdk();
   const registration = useSdkQuery(
     `${scopeKey}:registration:${classId}`,
     (signal) => loadRegistration({ api: context, client }, classId, signal),
@@ -79,7 +79,7 @@ function RegistrationJourney({ classId }: { classId: string }) {
   const [reservationId, setReservationId] = useState<string>();
   const [pending, setPending] = useState<string>();
   const [message, setMessage] = useState<string>();
-  const [error, setError] = useState<string>();
+  const mutation = useSdkMutation<() => void>();
   const [confirmedPeople, setConfirmedPeople] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -115,7 +115,6 @@ function RegistrationJourney({ classId }: { classId: string }) {
       next.delete(id);
       return next;
     });
-    void ownEnrollment.refetch();
   }
   const inFlight = useRef(false);
   const replayKeys = useRef(new Map<string, string>());
@@ -124,7 +123,6 @@ function RegistrationJourney({ classId }: { classId: string }) {
     if (inFlight.current) return false;
     inFlight.current = true;
     setPending(action);
-    setError(undefined);
     setMessage(undefined);
     return true;
   }
@@ -151,42 +149,55 @@ function RegistrationJourney({ classId }: { classId: string }) {
 
   function resetSelection() {
     setMessage(undefined);
-    setError(undefined);
+    mutation.reset();
   }
 
-  async function enroll() {
-    if (!session || !personId || !authorizedSelection || !begin('enroll'))
-      return;
+  async function perform(
+    action: string,
+    command: () => Promise<() => void>,
+    refreshOwn = false,
+  ) {
+    if (!begin(action)) return;
     try {
-      const result = unwrap(
-        await client.POST('/api/v1/class-enrollments', {
-          headers,
-          body: {
-            personId,
-            classId,
-            creditMode,
-            idempotencyKey: intentKey('enroll'),
-          },
-        }),
-      );
-      if (result.state === 'active') markConfirmed(personId);
-      setMessage(`Enrollment status: ${result.state}.`);
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Registration could not be completed.',
-      );
-      await registration.refetch();
+      await mutation.execute(command, {
+        onAccepted: (apply) => apply(),
+        refresh: refreshOwn
+          ? [registration.refetch, ownEnrollment.refetch]
+          : [registration.refetch],
+      });
     } finally {
       finish();
     }
   }
 
+  async function enroll() {
+    if (!session || !personId || !authorizedSelection) return;
+    await perform(
+      'enroll',
+      async () => {
+        const result = unwrap(
+          await client.POST('/api/v1/class-enrollments', {
+            headers,
+            body: {
+              personId,
+              classId,
+              creditMode,
+              idempotencyKey: intentKey('enroll'),
+            },
+          }),
+        );
+        return () => {
+          if (result.state === 'active') markConfirmed(personId);
+          setMessage(`Enrollment status: ${result.state}.`);
+        };
+      },
+      true,
+    );
+  }
+
   async function holdSeat() {
-    if (!session || !personId || !authorizedSelection || !begin('hold')) return;
-    try {
+    if (!session || !personId || !authorizedSelection) return;
+    await perform('hold', async () => {
       const result = unwrap(
         await client.POST('/api/v1/seat-reservations', {
           headers,
@@ -198,24 +209,18 @@ function RegistrationJourney({ classId }: { classId: string }) {
           },
         }),
       );
-      setReservationId(
-        result.state === 'held' ? result.reservationId : undefined,
-      );
-      setMessage(`Seat reservation is ${result.state}.`);
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error ? cause.message : 'The seat could not be held.',
-      );
-    } finally {
-      finish();
-    }
+      return () => {
+        setReservationId(
+          result.state === 'held' ? result.reservationId : undefined,
+        );
+        setMessage(`Seat reservation is ${result.state}.`);
+      };
+    });
   }
 
   async function joinWaitlist() {
-    if (!session || !personId || !authorizedSelection || !begin('waitlist'))
-      return;
-    try {
+    if (!session || !personId || !authorizedSelection) return;
+    await perform('waitlist', async () => {
       const result = unwrap(
         await client.POST('/api/v1/waitlist-entries', {
           headers,
@@ -227,84 +232,60 @@ function RegistrationJourney({ classId }: { classId: string }) {
           },
         }),
       );
-      if (result.state === 'waiting' || result.state === 'offered') {
-        setWaitlistedPeople((current) => new Set([...current, personId]));
-      }
-      setMessage(`Waitlist status: ${result.state}.`);
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The waitlist could not be joined.',
-      );
-    } finally {
-      finish();
-    }
+      return () => {
+        if (result.state === 'waiting' || result.state === 'offered')
+          setWaitlistedPeople((current) => new Set([...current, personId]));
+        setMessage(`Waitlist status: ${result.state}.`);
+      };
+    });
   }
 
   async function releaseSeat() {
-    if (!reservationId || !begin('release')) return;
-    try {
+    if (!reservationId) return;
+    await perform('release', async () => {
       const result = unwrap(
         await client.POST('/api/v1/seat-reservations/{reservationId}/release', {
           headers,
           params: { path: { reservationId } },
         }),
       );
-      setReservationId(undefined);
-      replayKeys.current.clear();
-      setMessage(`Reservation is ${result.state}.`);
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The held seat could not be released.',
-      );
-    } finally {
-      finish();
-    }
+      return () => {
+        setReservationId(undefined);
+        replayKeys.current.clear();
+        setMessage(`Reservation is ${result.state}.`);
+      };
+    });
   }
 
   async function claimSeat() {
-    if (
-      !session ||
-      !personId ||
-      !authorizedSelection ||
-      !reservationId ||
-      !begin('claim')
-    )
+    if (!session || !personId || !authorizedSelection || !reservationId)
       return;
-    try {
-      const result = unwrap(
-        await client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
-          headers,
-          params: { path: { reservationId } },
-          body: {
-            personId,
-            creditMode,
-            idempotencyKey: intentKey('claim'),
-          },
-        }),
-      );
-      setReservationId(undefined);
-      if (result.reservationState === 'consumed') markConfirmed(personId);
-      setMessage(
-        result.reservationState === 'consumed'
-          ? `Enrollment confirmed (${result.creditMode}).`
-          : `Reservation ${result.reservationState}.`,
-      );
-      await registration.refetch();
-    } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'The reservation could not be claimed.',
-      );
-    } finally {
-      finish();
-    }
+    await perform(
+      'claim',
+      async () => {
+        const result = unwrap(
+          await client.POST('/api/v1/seat-reservations/{reservationId}/claim', {
+            headers,
+            params: { path: { reservationId } },
+            body: {
+              personId,
+              creditMode,
+              idempotencyKey: intentKey('claim'),
+            },
+          }),
+        );
+        return () => {
+          setReservationId(undefined);
+          if (result.reservationState === 'consumed') markConfirmed(personId);
+          setMessage(
+            result.reservationState === 'consumed'
+              ? `Enrollment confirmed (${result.creditMode}).`
+              : `Reservation ${result.reservationState}.`,
+          );
+        };
+      },
+      true,
+    );
   }
 
   const ready = Boolean(
@@ -536,11 +517,10 @@ function RegistrationJourney({ classId }: { classId: string }) {
             {message ? (
               <WorkspaceNotice tone="success">{message}</WorkspaceNotice>
             ) : null}
-            {error ? (
-              <WorkspaceNotice tone="danger" announcement="assertive">
-                {error}
-              </WorkspaceNotice>
-            ) : null}
+            <MutationNotice
+              error={mutation.error}
+              refreshError={mutation.refreshError}
+            />
           </div>
         </WorkspacePanel>
       </QueryState>

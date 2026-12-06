@@ -1,3 +1,6 @@
+import { MutationNotice } from '../components/mutation-notice.js';
+import { useSdkMutation } from '../lib/use-sdk-mutation.js';
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate, formatDateTime } from '../lib/format.js';
 import {
   ActionDialog,
@@ -17,10 +20,8 @@ import { Link } from 'react-router-dom';
 import { NotificationsPanel } from '../components/notifications-panel.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { ReportingLinks } from '../components/reporting-links.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 import { useBrentwoodConfirmation } from '../lib/use-brentwood-confirmation.js';
 
 type Dependent = {
@@ -98,12 +99,10 @@ function ReleasedGradebookResult({ result }: { result: unknown }) {
 }
 
 export function FamilyPage() {
-  const { context } = useApiContext();
-  const { session, headers, organizationHeaders, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, session, headers, organizationHeaders, scopeKey } = useScopedSdk();
   const confirmation = useBrentwoodConfirmation();
   const [revokingId, setRevokingId] = useState<string>();
-  const [commandError, setCommandError] = useState<string>();
+  const revocation = useSdkMutation<void>();
   const dependents = useSdkQuery(
     `${scopeKey}:family:dependents`,
     async (signal) => {
@@ -161,50 +160,47 @@ export function FamilyPage() {
     ],
     [],
   );
-  const authorityColumns = useMemo<DirectoryColumn<GuardianAuthority>[]>(
-    () => [
-      {
-        id: 'dependent',
-        title: 'Dependent',
-        render: (item) => `${item.givenName} ${item.familyName}`,
-      },
-      {
-        id: 'state',
-        title: 'State',
-        render: (item) => <StatusBadge>{authorityState(item)}</StatusBadge>,
-      },
-      {
-        id: 'scope',
-        title: 'Purpose',
-        render: (item) =>
-          Object.keys(item.scope).length
-            ? Object.keys(item.scope).join(', ')
-            : 'No declared purpose',
-      },
-      {
-        id: 'verified',
-        title: 'Verified by',
-        render: (item) => item.verifiedBy,
-      },
-      {
-        id: 'action',
-        title: 'Action',
-        render: (item) => (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={authorityState(item) !== 'active' || Boolean(revokingId)}
-            loading={revokingId === item.authorityId}
-            onClick={() => void revokeAuthority(item.authorityId)}
-          >
-            Revoke
-          </Button>
-        ),
-      },
-    ],
-    [revokingId],
-  );
+  const authorityColumns: DirectoryColumn<GuardianAuthority>[] = [
+    {
+      id: 'dependent',
+      title: 'Dependent',
+      render: (item) => `${item.givenName} ${item.familyName}`,
+    },
+    {
+      id: 'state',
+      title: 'State',
+      render: (item) => <StatusBadge>{authorityState(item)}</StatusBadge>,
+    },
+    {
+      id: 'scope',
+      title: 'Purpose',
+      render: (item) =>
+        Object.keys(item.scope).length
+          ? Object.keys(item.scope).join(', ')
+          : 'No declared purpose',
+    },
+    {
+      id: 'verified',
+      title: 'Verified by',
+      render: (item) => item.verifiedBy,
+    },
+    {
+      id: 'action',
+      title: 'Action',
+      render: (item) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={authorityState(item) !== 'active' || Boolean(revokingId)}
+          loading={revokingId === item.authorityId}
+          onClick={() => void revokeAuthority(item.authorityId)}
+        >
+          Revoke
+        </Button>
+      ),
+    },
+  ];
 
   const placementColumns = useMemo<DirectoryColumn<EnrollmentPlacement>[]>(
     () => [
@@ -237,22 +233,20 @@ export function FamilyPage() {
       return;
     }
     setRevokingId(authorityId);
-    setCommandError(undefined);
     try {
-      const response = await client.POST(
-        '/api/v1/guardian-authorities/{authorityId}/revocation',
-        {
-          headers: organizationHeaders,
-          params: { path: { authorityId } },
+      await revocation.execute(
+        async () => {
+          unwrap(
+            await client.POST(
+              '/api/v1/guardian-authorities/{authorityId}/revocation',
+              {
+                headers: organizationHeaders,
+                params: { path: { authorityId } },
+              },
+            ),
+          );
         },
-      );
-      unwrap(response);
-      await Promise.all([dependents.refetch(), authorities.refetch()]);
-    } catch (error) {
-      setCommandError(
-        error instanceof Error
-          ? error.message
-          : 'The guardian authority was not revoked.',
+        { refresh: [dependents.refetch, authorities.refetch] },
       );
     } finally {
       setRevokingId(undefined);
@@ -325,11 +319,10 @@ export function FamilyPage() {
               />
             }
           />
-          {commandError ? (
-            <WorkspaceNotice tone="danger" announcement="assertive">
-              {commandError}
-            </WorkspaceNotice>
-          ) : null}
+          <MutationNotice
+            error={revocation.error}
+            refreshError={revocation.refreshError}
+          />
         </WorkspacePanel>
       </div>
       <WorkspacePanel

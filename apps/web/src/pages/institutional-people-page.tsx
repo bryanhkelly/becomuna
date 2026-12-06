@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -14,10 +15,8 @@ import { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { CredentialGrantAdministration } from '../components/credential-grant-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type PersonRow = {
   personId: string;
@@ -67,9 +66,7 @@ function isoDateTime(value: unknown): string {
 
 export function InstitutionalPeoplePage() {
   const { organizationId = '' } = useParams();
-  const { context } = useApiContext();
-  const { scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, scopeKey, session } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],

@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
@@ -15,10 +16,8 @@ import {
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type Operation = {
   id: string;
@@ -39,9 +38,7 @@ type Site = {
 
 export function OrganizationPage() {
   const { organizationId = '' } = useParams();
-  const { context } = useApiContext();
-  const { scopeKey, session } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, context, scopeKey, session } = useScopedSdk();
   const headers = useMemo(
     () => ({ 'x-becomuna-organization': organizationId }),
     [organizationId],

@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   Button,
@@ -19,11 +20,9 @@ import {
 import { ReportCardAdministration } from '../components/report-card-administration.js';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { TranscriptIssuanceForm } from '../components/transcript-issuance-form.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import { returnedSupersededTranscripts } from '../lib/learner-records.js';
 import { useSdkQuery } from '../lib/query.js';
-import { useSession } from '../lib/session.js';
 
 type EnrollmentPlacement = {
   enrollmentId: string;
@@ -38,9 +37,7 @@ type AcademicStudent =
   paths['/api/v1/academic-students']['get']['responses'][200]['content']['application/json']['items'][number];
 
 export function RegistrarPage() {
-  const { context } = useApiContext();
-  const { headers, scopeKey, operationId } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey, operationId } = useScopedSdk();
   const placements = useSdkQuery(
     `${scopeKey}:registrar:enrollment-placements`,
     (signal) =>
@@ -305,16 +302,15 @@ export function RegistrarPage() {
             students={students.data.items}
             transcripts={transcripts.data.items}
             refreshing={students.loading || transcripts.loading}
-            onIssue={async (values) => {
-              const receipt = unwrap(
+            onIssue={async (values) =>
+              unwrap(
                 await client.POST('/api/v1/academic-transcripts', {
                   headers,
                   body: { operationId, ...values },
                 }),
-              );
-              void transcripts.refetch();
-              return receipt;
-            }}
+              )
+            }
+            refresh={[transcripts.refetch]}
           />
         ) : null}
       </WorkspacePanel>
@@ -407,7 +403,7 @@ export function RegistrarPage() {
                 }),
               )
             }
-            onSuccess={() => void students.refetch()}
+            refresh={[students.refetch]}
           />
         </WorkspacePanel>
         <WorkspacePanel title="Place academic student">

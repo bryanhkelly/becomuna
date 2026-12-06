@@ -1,3 +1,4 @@
+import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
   EmptyState,
@@ -9,11 +10,9 @@ import {
   StatusBadge,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { AcademicTranscriptRecord } from '../components/academic-transcript-record.js';
-import { createApi, unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
+import { unwrap } from '../lib/api.js';
 import {
   currentAttendance,
   representedRecords,
@@ -34,9 +33,7 @@ function AttendanceRecords({
   operationId: string;
   learnerId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const records = useSdkQuery(
     `${scopeKey}:learner-attendance:${operationId}:${learnerId}`,
     (signal) =>
@@ -97,9 +94,7 @@ function TranscriptRecords({
   operationId: string;
   learnerId: string;
 }) {
-  const { context } = useApiContext();
-  const { headers, scopeKey } = useSession();
-  const client = useMemo(() => createApi(context), [context]);
+  const { client, headers, scopeKey } = useScopedSdk();
   const records = useSdkQuery(
     `${scopeKey}:learner-transcripts:${operationId}:${learnerId}`,
     (signal) =>
