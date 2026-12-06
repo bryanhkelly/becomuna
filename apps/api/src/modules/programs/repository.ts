@@ -82,6 +82,26 @@ export interface PlacementRow extends QueryResultRow {
   credit_mode: string;
 }
 
+export interface AdmissionApplicationRow extends QueryResultRow {
+  application_id: string;
+  deployment_id: string;
+  person_id: string;
+  application_state: string;
+  submitted_at: Date | null;
+  decision: string | null;
+  decided_at: Date | null;
+  offer_id: string | null;
+  offer_state: string | null;
+  offer_expires_at: Date | null;
+}
+
+export interface RegistrarAdmissionRow extends AdmissionApplicationRow {
+  deployment_name: string;
+  given_name: string;
+  family_name: string;
+  decision_reason: string | null;
+}
+
 interface Command {
   sessionId: string;
   digest: string;
@@ -151,6 +171,38 @@ export function placements(sql: Sql, limit: number, after: string | null) {
     `SELECT enrollment_id, deployment_id, class_enrollment_id, class_id, state, credit_mode
      FROM becomuna_auth.my_enrollment_placements($1, $2)`,
     [limit, after],
+  );
+}
+
+export function admissionApplications(
+  sql: Sql,
+  deploymentId: string,
+  personId: string,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<AdmissionApplicationRow>(
+    `SELECT application_id, deployment_id, person_id, application_state,
+            submitted_at, decision, decided_at, offer_id, offer_state, offer_expires_at
+     FROM becomuna_auth.admission_application_readback($1,$2,$3,$4)`,
+    [deploymentId, personId, limit, after],
+  );
+}
+
+export function registrarAdmissionQueue(
+  sql: Sql,
+  operationId: string,
+  deploymentId: string | null,
+  limit: number,
+  after: string | null,
+) {
+  return sql.query<RegistrarAdmissionRow>(
+    `SELECT application_id, deployment_id, deployment_name, person_id,
+            given_name, family_name, application_state, submitted_at,
+            decision, decided_at, decision_reason, offer_id, offer_state,
+            offer_expires_at
+     FROM becomuna_auth.registrar_admission_queue($1,$2,$3,$4)`,
+    [operationId, deploymentId, limit, after],
   );
 }
 

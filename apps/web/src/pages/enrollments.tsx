@@ -8,11 +8,13 @@ import {
   WorkspaceShell,
   StatusBadge,
 } from '@becomuna/brentwood';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { OperationForm } from '../components/operation-form';
-import { apiHeaders, createApi, requestId, unwrap } from '../lib/api';
+import { apiHeaders, createApi, unwrap } from '../lib/api';
 import { useApiContext } from '../lib/api-context';
-import { useApiQuery } from '../lib/use-api-query';
+import { useSdkQuery } from '../lib/query';
+import { useSession } from '../lib/session';
 
 const creditModes = [
   { value: 'noncredit', label: 'Noncredit' },
@@ -21,19 +23,27 @@ const creditModes = [
 ];
 
 export function EnrollmentsPage() {
+  const { scopeKey } = useSession();
+  return <EnrollmentWorkspace key={scopeKey} scopeKey={scopeKey} />;
+}
+
+function EnrollmentWorkspace({ scopeKey }: { scopeKey: string }) {
   const { context, configured } = useApiContext();
   const api = createApi(context);
-  const query = useApiQuery(
-    `enrollments:${context.organizationId}:${context.operationId}`,
-    async () =>
+  const [cursorHistory, setCursorHistory] = useState<string[]>([]);
+  const cursor = cursorHistory.at(-1);
+  const query = useSdkQuery(
+    `${scopeKey}:enrollments:${cursor ?? 'first'}`,
+    async (signal) =>
       unwrap(
         await api.GET('/api/v1/enrollments', {
-          params: { query: { limit: 100 } },
+          params: { query: { limit: 99, ...(cursor ? { cursor } : {}) } },
           headers: apiHeaders(context),
+          signal,
         }),
       ),
   );
-  const refresh = query.refresh;
+  const refresh = () => void query.refetch();
 
   return (
     <WorkspaceShell
@@ -103,12 +113,30 @@ export function EnrollmentsPage() {
                 />
               }
             />
-            {query.data?.nextCursor ? (
-              <WorkspaceNotice tone="attention">
-                More placements exist. The current read is bounded to 100
-                records; narrow the authorized scope before continuing.
-              </WorkspaceNotice>
-            ) : null}
+            <div className="inline-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={query.loading || cursorHistory.length === 0}
+                onClick={() =>
+                  setCursorHistory((history) => history.slice(0, -1))
+                }
+              >
+                Previous page
+              </Button>
+              <span>Page {cursorHistory.length + 1}</span>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={query.loading || !query.data?.nextCursor}
+                onClick={() => {
+                  const next = query.data?.nextCursor;
+                  if (next) setCursorHistory((history) => [...history, next]);
+                }}
+              >
+                Next page
+              </Button>
+            </div>
           </WorkspacePanel>
 
           <WorkspaceNotice tone="info">
@@ -136,7 +164,7 @@ export function EnrollmentsPage() {
                       body: {
                         deploymentId: String(values['deploymentId']),
                         personId: String(values['personId']),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
@@ -192,7 +220,7 @@ export function EnrollmentsPage() {
                           decision: String(values['decision']) as
                             'admit' | 'deny' | 'waitlist' | 'defer',
                           reason: String(values['reason']),
-                          idempotencyKey: requestId(),
+                          idempotencyKey: String(values['idempotencyKey']),
                         },
                       },
                     ),
@@ -249,7 +277,7 @@ export function EnrollmentsPage() {
                               ),
                             }
                           : {}),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
@@ -305,7 +333,7 @@ export function EnrollmentsPage() {
                               ),
                             }
                           : {}),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
@@ -339,7 +367,7 @@ export function EnrollmentsPage() {
                         classId: String(values['classId']),
                         creditMode: String(values['creditMode']) as
                           'credit' | 'noncredit' | 'audit',
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
@@ -405,7 +433,7 @@ export function EnrollmentsPage() {
                                 ),
                               }
                             : {}),
-                          idempotencyKey: requestId(),
+                          idempotencyKey: String(values['idempotencyKey']),
                         },
                       },
                     ),
@@ -515,7 +543,7 @@ export function EnrollmentsPage() {
                         headers: apiHeaders(context),
                         body: {
                           targetClassId: String(values['targetClassId']),
-                          idempotencyKey: requestId(),
+                          idempotencyKey: String(values['idempotencyKey']),
                         },
                       },
                     ),
@@ -547,7 +575,7 @@ export function EnrollmentsPage() {
                         priorClassEnrollmentId: String(
                           values['priorClassEnrollmentId'],
                         ),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
@@ -579,7 +607,7 @@ export function EnrollmentsPage() {
                         code: String(values['code']),
                         title: String(values['title']),
                         capacity: Number(values['capacity']) || null,
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
@@ -612,7 +640,7 @@ export function EnrollmentsPage() {
                       headers: apiHeaders(context),
                       body: {
                         enrollmentId: String(values['enrollmentId']),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )
@@ -638,7 +666,7 @@ export function EnrollmentsPage() {
                       headers: apiHeaders(context),
                       body: {
                         classId: String(values['classId']),
-                        idempotencyKey: requestId(),
+                        idempotencyKey: String(values['idempotencyKey']),
                       },
                     }),
                   )

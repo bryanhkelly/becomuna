@@ -17,6 +17,19 @@ const record = (properties: Record<string, object>) => ({
   properties,
 });
 
+const admissionFields = {
+  applicationId: uuidSchema,
+  deploymentId: uuidSchema,
+  personId: uuidSchema,
+  state: string,
+  submittedAt: nullable(string),
+  decision: nullable(string),
+  decidedAt: nullable(string),
+  offerId: nullable(uuidSchema),
+  offerState: nullable(string),
+  offerExpiresAt: nullable(string),
+};
+
 export const programResponses = {
   listPrograms: page(
     record({
@@ -140,6 +153,16 @@ export const programResponses = {
     offeringStatus: string,
     idempotencyKey: string,
   }),
+  listAdmissionApplications: page(record(admissionFields)),
+  listRegistrarAdmissionQueue: page(
+    record({
+      ...admissionFields,
+      deploymentName: string,
+      givenName: string,
+      familyName: string,
+      decisionReason: nullable(string),
+    }),
+  ),
   submitApplication: record({
     applicationId: uuidSchema,
     deploymentId: uuidSchema,
