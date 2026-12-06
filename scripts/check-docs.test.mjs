@@ -70,7 +70,9 @@ test('blocked records need a reason and product/log headings are required', () =
 
 test('ignore links in code, external URLs and heading-only references', () => {
   assert.deepEqual(
-    relativeLinks('[a](a.md#heading) [b](https://example.com) [c](#heading)\n`[d](no.md)`\n```sh\n[e](no.md)\n```'),
+    relativeLinks(
+      '[a](a.md#heading) [b](https://example.com) [c](#heading)\n`[d](no.md)`\n```sh\n[e](no.md)\n```',
+    ),
     ['a.md'],
   );
 });

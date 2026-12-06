@@ -24,7 +24,9 @@ test('inventory reports literal routes and does not guess dynamic paths', () => 
 
 test('environment inventory emits keys only', () => {
   assert.deepEqual(
-    exampleEnvironmentKeys('API_SECRET=not-for-output\n# COMMENT=skip\nPORT=1\nPORT=2\n'),
+    exampleEnvironmentKeys(
+      'API_SECRET=not-for-output\n# COMMENT=skip\nPORT=1\nPORT=2\n',
+    ),
     ['API_SECRET', 'PORT'],
   );
 });

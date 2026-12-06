@@ -90,18 +90,26 @@ export function validateDocs(files, read) {
     if (file.startsWith(productDir) && file !== productDir + 'README.md') {
       const headings = sections(source);
       for (const required of productSections) {
-        if (!headings.has(required)) errors.push(file + ': missing ' + required);
+        if (!headings.has(required))
+          errors.push(file + ': missing ' + required);
       }
     }
     if (file.startsWith(logDir)) {
-      if (!/^docs\/development\/log\/\d{4}-\d{2}\/\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/.test(file)) {
+      if (
+        !/^docs\/development\/log\/\d{4}-\d{2}\/\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$/.test(
+          file,
+        )
+      ) {
         errors.push(file + ': invalid development log path');
-      } else if (posix.basename(file).slice(0, 7) !== posix.basename(posix.dirname(file))) {
+      } else if (
+        posix.basename(file).slice(0, 7) !== posix.basename(posix.dirname(file))
+      ) {
         errors.push(file + ': development log month mismatch');
       }
       const headings = sections(source);
       for (const required of logSections) {
-        if (!headings.has(required)) errors.push(file + ': missing ' + required);
+        if (!headings.has(required))
+          errors.push(file + ': missing ' + required);
       }
     }
   }
@@ -135,7 +143,10 @@ export function validateDocs(files, read) {
     }
     if (ids.has(item.id)) errors.push(statePath + ': duplicate ' + item.id);
     ids.add(item.id);
-    if (!Array.isArray(item.pullRequests) || item.pullRequests.some((pr) => !Number.isInteger(pr) || pr < 1)) {
+    if (
+      !Array.isArray(item.pullRequests) ||
+      item.pullRequests.some((pr) => !Number.isInteger(pr) || pr < 1)
+    ) {
       errors.push(item.id + ': invalid pull request references');
     }
   }
@@ -146,20 +157,34 @@ export function validateDocs(files, read) {
   }
   for (const item of state.work) {
     if (!item || typeof item.id !== 'string') continue;
-    if (!workStatuses.has(item.status)) errors.push(item.id + ': invalid active status');
-    if (typeof item.title !== 'string' || !item.title.trim()) errors.push(item.id + ': missing title');
-    if (item.status === 'in_progress' && (typeof item.owner !== 'string' || !item.owner.trim())) {
+    if (!workStatuses.has(item.status))
+      errors.push(item.id + ': invalid active status');
+    if (typeof item.title !== 'string' || !item.title.trim())
+      errors.push(item.id + ': missing title');
+    if (
+      item.status === 'in_progress' &&
+      (typeof item.owner !== 'string' || !item.owner.trim())
+    ) {
       errors.push(item.id + ': in-progress work requires assigned owner');
     }
-    if (item.status === 'blocked' && (typeof item.blocker !== 'string' || !item.blocker.trim())) {
+    if (
+      item.status === 'blocked' &&
+      (typeof item.blocker !== 'string' || !item.blocker.trim())
+    ) {
       errors.push(item.id + ': blocked work requires blocker');
     }
-    if (!Array.isArray(item.dependsOn) || item.dependsOn.some((id) => typeof id !== 'string')) {
+    if (
+      !Array.isArray(item.dependsOn) ||
+      item.dependsOn.some((id) => typeof id !== 'string')
+    ) {
       errors.push(item.id + ': invalid dependencies');
     } else {
       active.set(item.id, item.dependsOn);
     }
-    if (typeof item.spec !== 'string' || !/^work\/[A-Z0-9-]+\.md$/.test(item.spec)) {
+    if (
+      typeof item.spec !== 'string' ||
+      !/^work\/[A-Z0-9-]+\.md$/.test(item.spec)
+    ) {
       errors.push(item.id + ': invalid specification path');
       continue;
     }
@@ -170,9 +195,11 @@ export function validateDocs(files, read) {
       errors.push(item.id + ': missing specification ' + spec);
     } else {
       const source = read(spec);
-      if (!source.startsWith('# ' + item.id + ':')) errors.push(spec + ': work identifier mismatch');
+      if (!source.startsWith('# ' + item.id + ':'))
+        errors.push(spec + ': work identifier mismatch');
       for (const required of ['Outcome', 'Acceptance']) {
-        if (!sections(source).has(required)) errors.push(spec + ': missing ' + required);
+        if (!sections(source).has(required))
+          errors.push(spec + ': missing ' + required);
       }
     }
   }
@@ -189,7 +216,8 @@ export function validateDocs(files, read) {
     if (visited.has(id)) return;
     visiting.add(id);
     for (const dependency of active.get(id) ?? []) {
-      if (!active.has(dependency)) errors.push(id + ': missing active dependency ' + dependency);
+      if (!active.has(dependency))
+        errors.push(id + ': missing active dependency ' + dependency);
       else visit(dependency);
     }
     visiting.delete(id);
@@ -206,12 +234,20 @@ export function validateDocs(files, read) {
     queue.push(...(graph.get(file) ?? []));
   }
   for (const file of markdown) {
-    if (file.startsWith('docs/') && !file.startsWith(logDir) && !reachable.has(file)) {
-      const coveredByDirectory = [...reachable].some((entry) => directories.has(entry) && file.startsWith(entry + '/'));
-      if (!coveredByDirectory) warnings.push(file + ': not reachable from documentation index');
+    if (
+      file.startsWith('docs/') &&
+      !file.startsWith(logDir) &&
+      !reachable.has(file)
+    ) {
+      const coveredByDirectory = [...reachable].some(
+        (entry) => directories.has(entry) && file.startsWith(entry + '/'),
+      );
+      if (!coveredByDirectory)
+        warnings.push(file + ': not reachable from documentation index');
     }
   }
-  if (read('AGENTS.md').length > 12000) warnings.push('AGENTS.md exceeds the 12,000-character context budget');
+  if (read('AGENTS.md').length > 12000)
+    warnings.push('AGENTS.md exceeds the 12,000-character context budget');
   return { errors, warnings };
 }
 
@@ -226,7 +262,10 @@ function main() {
     return;
   }
   if (mode === '--log') {
-    for (const file of files.filter((file) => file.startsWith(logDir) && file.endsWith('.md')).sort().reverse()) {
+    for (const file of files
+      .filter((file) => file.startsWith(logDir) && file.endsWith('.md'))
+      .sort()
+      .reverse()) {
       const source = read(file);
       console.log(file + ': ' + source.split('\n')[0].replace(/^# /, ''));
       if (process.argv.includes('--full')) console.log(source);
@@ -235,8 +274,13 @@ function main() {
   }
   if (mode === '--references') {
     for (const path of process.argv.slice(3)) {
-      const result = spawnSync('git', ['grep', '-I', '-l', '-F', '-e', posix.basename(path), '--'], { encoding: 'utf8' });
-      if (result.status !== 0 && result.status !== 1) throw new Error(result.stderr);
+      const result = spawnSync(
+        'git',
+        ['grep', '-I', '-l', '-F', '-e', posix.basename(path), '--'],
+        { encoding: 'utf8' },
+      );
+      if (result.status !== 0 && result.status !== 1)
+        throw new Error(result.stderr);
       console.log(path + '\n' + result.stdout.trim());
     }
     return;
@@ -244,10 +288,21 @@ function main() {
   const result = validateDocs(files, read);
   for (const warning of result.warnings) console.warn('WARN ' + warning);
   for (const error of result.errors) console.error('ERROR ' + error);
-  console.log('Documentation check: ' + files.filter((file) => file.endsWith('.md')).length + ' Markdown files, ' + result.errors.length + ' errors, ' + result.warnings.length + ' warnings.');
+  console.log(
+    'Documentation check: ' +
+      files.filter((file) => file.endsWith('.md')).length +
+      ' Markdown files, ' +
+      result.errors.length +
+      ' errors, ' +
+      result.warnings.length +
+      ' warnings.',
+  );
   process.exitCode = result.errors.length ? 1 : 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
   main();
 }

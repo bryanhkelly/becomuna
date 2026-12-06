@@ -9,35 +9,23 @@
       "status": "queued",
       "title": "Correct workspace selection and authorization",
       "dependsOn": [],
-      "pullRequests": [
-        104
-      ],
+      "pullRequests": [104],
       "spec": "work/SCOPE.md"
     },
     {
       "id": "WS-ATTENDANCE",
       "status": "queued",
       "title": "Recover and complete session attendance",
-      "dependsOn": [
-        "WS-SCOPE"
-      ],
-      "pullRequests": [
-        83,
-        86
-      ],
+      "dependsOn": ["WS-SCOPE"],
+      "pullRequests": [83, 86],
       "spec": "work/ATTENDANCE.md"
     },
     {
       "id": "WS-MESSAGING",
       "status": "queued",
       "title": "Reconcile internal messaging",
-      "dependsOn": [
-        "WS-SCOPE"
-      ],
-      "pullRequests": [
-        78,
-        84
-      ],
+      "dependsOn": ["WS-SCOPE"],
+      "pullRequests": [78, 84],
       "spec": "work/MESSAGING.md"
     },
     {
@@ -45,22 +33,15 @@
       "status": "queued",
       "title": "Reconcile friendly URLs and managed Go Links",
       "dependsOn": [],
-      "pullRequests": [
-        55,
-        56
-      ],
+      "pullRequests": [55, 56],
       "spec": "work/URLS.md"
     },
     {
       "id": "WS-REGISTRATION",
       "status": "queued",
       "title": "Recover registration consent and readback",
-      "dependsOn": [
-        "WS-SCOPE"
-      ],
-      "pullRequests": [
-        72
-      ],
+      "dependsOn": ["WS-SCOPE"],
+      "pullRequests": [72],
       "spec": "work/REGISTRATION.md"
     },
     {
@@ -68,9 +49,7 @@
       "status": "queued",
       "title": "Integrate route isolation",
       "dependsOn": [],
-      "pullRequests": [
-        105
-      ],
+      "pullRequests": [105],
       "spec": "work/PERFORMANCE.md"
     },
     {
@@ -84,18 +63,14 @@
         "WS-REGISTRATION",
         "WS-PERFORMANCE"
       ],
-      "pullRequests": [
-        104
-      ],
+      "pullRequests": [104],
       "spec": "work/ACCEPTANCE.md"
     }
   ],
   "deferred": [
     {
       "id": "WS-TOOLCHAIN",
-      "pullRequests": [
-        99
-      ],
+      "pullRequests": [99],
       "reason": "Major compiler and lint upgrades belong to separate compatibility work."
     }
   ]
