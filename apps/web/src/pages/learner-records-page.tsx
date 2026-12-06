@@ -2,16 +2,16 @@ import { useAcademicTranscripts } from '../lib/academic-record-queries.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDateTime } from '../lib/format.js';
 import {
-  EmptyState,
+  Stack,
   PageFrame,
   PageHeader,
-  QueryState,
   Notice,
   Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { Link } from 'react-router-dom';
+import { CollectionState } from '../components/collection-state.js';
 import { AcademicTranscriptRecord } from '../components/academic-transcript-record.js';
 import { unwrap } from '../lib/api.js';
 import {
@@ -56,23 +56,13 @@ function AttendanceRecords({
   );
   const items = currentAttendance(records.data?.items ?? [], learnerId);
   return (
-    <QueryState
-      loading={records.loading ? 'Loading attendance.' : undefined}
-      error={records.error instanceof Error ? records.error.message : undefined}
-      onRetry={() => void records.refetch()}
-      isEmpty={
-        !records.loading &&
-        items.length === 0 &&
-        records.data?.complete === true
-      }
-      empty={<EmptyState title="No current daily attendance records" />}
+    <CollectionState
+      query={records}
+      itemCount={items.length}
+      loadingLabel="Loading attendance."
+      emptyLabel="No current daily attendance records"
+      incompleteLabel="This is a partial attendance history. Additional authorized records may exist."
     >
-      {records.data && !records.data.complete ? (
-        <Notice tone="attention">
-          This is a partial attendance history. Additional authorized records
-          may exist.
-        </Notice>
-      ) : null}
       <ul className="workspace-list">
         {items.map((item) => (
           <li key={item.id}>
@@ -82,7 +72,7 @@ function AttendanceRecords({
           </li>
         ))}
       </ul>
-    </QueryState>
+    </CollectionState>
   );
 }
 
@@ -99,23 +89,14 @@ function TranscriptRecords({
     .sort((a, b) => (b.issuedAt ?? '').localeCompare(a.issuedAt ?? ''));
   const superseded = returnedSupersededTranscripts(items);
   return (
-    <QueryState
-      loading={records.loading ? 'Loading issued transcripts.' : undefined}
-      error={records.error instanceof Error ? records.error.message : undefined}
-      onRetry={() => void records.refetch()}
-      isEmpty={
-        !records.loading &&
-        items.length === 0 &&
-        records.data?.complete === true
-      }
-      empty={<EmptyState title="No issued transcripts returned" />}
+    <CollectionState
+      query={records}
+      itemCount={items.length}
+      loadingLabel="Loading issued transcripts."
+      emptyLabel="No issued transcripts returned"
+      incompleteLabel="Additional issued records may exist beyond this bounded history."
     >
-      {records.data && !records.data.complete ? (
-        <Notice tone="attention">
-          Additional issued records may exist beyond this bounded history.
-        </Notice>
-      ) : null}
-      <div className="page-stack">
+      <Stack>
         {items.map((item) => (
           <Panel
             key={item.id}
@@ -130,8 +111,8 @@ function TranscriptRecords({
             />
           </Panel>
         ))}
-      </div>
-    </QueryState>
+      </Stack>
+    </CollectionState>
   );
 }
 

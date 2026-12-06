@@ -9,6 +9,7 @@ export function CollectionState({
   itemCount,
   loadingLabel,
   emptyLabel,
+  emptyDescription,
   incompleteLabel,
   children,
 }: {
@@ -21,6 +22,7 @@ export function CollectionState({
   itemCount: number;
   loadingLabel: string;
   emptyLabel: string;
+  emptyDescription?: string;
   incompleteLabel: string;
   children: ReactNode;
 }) {
@@ -41,7 +43,9 @@ export function CollectionState({
         query.data?.complete === true &&
         itemCount === 0
       }
-      empty={<EmptyState title={emptyLabel} />}
+      empty={
+        <EmptyState title={emptyLabel} description={emptyDescription} />
+      }
     >
       {query.data?.complete === false ? (
         <Notice tone="attention">{incompleteLabel}</Notice>

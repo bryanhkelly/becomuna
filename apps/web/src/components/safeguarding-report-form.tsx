@@ -9,6 +9,8 @@ import {
   Textarea,
   Notice,
   Panel,
+  RecordFacts,
+  Stack,
 } from '@becomuna/brentwood';
 import { iterateCollection, type paths } from '@becomuna/sdk';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
@@ -152,16 +154,13 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
           Your report was stored. This is not confirmation of staff
           acknowledgment, emergency dispatch or external reporting.
         </Notice>
-        <dl className="meta-list">
-          <div>
-            <dt>Receipt</dt>
-            <dd>{receipt.reportId}</dd>
-          </div>
-          <div>
-            <dt>Received</dt>
-            <dd>{formatDateTime(receipt.receivedAt)}</dd>
-          </div>
-        </dl>
+        <RecordFacts
+          columns={1}
+          items={[
+            { label: 'Receipt', value: receipt.reportId },
+            { label: 'Received', value: formatDateTime(receipt.receivedAt) },
+          ]}
+        />
         <p>
           Keep the receipt for your own records. Continue to follow the
           designated reporting process.
@@ -180,87 +179,89 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
         needed. Use the institution's designated reporting process if the
         application is unavailable. An allegation is not an established finding.
       </Notice>
-      <form className="operation-form" onSubmit={(event) => void submit(event)}>
-        <Field label="Reported concern" required>
-          <Select
-            value={category}
-            disabled={Boolean(attempt)}
-            required
-            onChange={(event) => {
-              const next = categories.find(
-                (item) => item.value === event.target.value,
-              );
-              setCategory(next?.value ?? '');
-            }}
-          >
-            <option value="">Select concern</option>
-            {categories.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Source of concern" required>
-          <Select
-            value={source}
-            disabled={Boolean(attempt)}
-            required
-            onChange={(event) => {
-              const next = sources.find(
-                (item) => item.value === event.target.value,
-              );
-              setSource(next?.value ?? '');
-            }}
-          >
-            <option value="">Select source</option>
-            {sources.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Observed or reported date and time" required>
-          <Input
-            type="datetime-local"
-            required
-            value={observedAt}
-            disabled={Boolean(attempt)}
-            onChange={(event) => setObservedAt(event.target.value)}
-          />
-        </Field>
-        <Field label="Factual observations" required>
-          <Textarea
-            required
-            maxLength={12000}
-            value={observation}
-            disabled={Boolean(attempt)}
-            onChange={(event) => setObservation(event.target.value)}
-          />
-        </Field>
-        <Field label="Safety steps already taken" required>
-          <Textarea
-            required
-            maxLength={4000}
-            value={actionTaken}
-            disabled={Boolean(attempt)}
-            onChange={(event) => setActionTaken(event.target.value)}
-            placeholder="State what actually happened, or indicate that no action has been taken."
-          />
-        </Field>
-        {error ? (
-          <Notice tone="danger" announcement="assertive">
-            {error}
-          </Notice>
-        ) : null}
-        <Button type="submit" disabled={pending} loading={pending}>
-          {pending
-            ? 'Submitting...'
-            : attempt
-              ? 'Retry exact report'
-              : 'Submit identified report'}
-        </Button>
+      <form onSubmit={(event) => void submit(event)}>
+        <Stack>
+          <Field label="Reported concern" required>
+            <Select
+              value={category}
+              disabled={Boolean(attempt)}
+              required
+              onChange={(event) => {
+                const next = categories.find(
+                  (item) => item.value === event.target.value,
+                );
+                setCategory(next?.value ?? '');
+              }}
+            >
+              <option value="">Select concern</option>
+              {categories.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Source of concern" required>
+            <Select
+              value={source}
+              disabled={Boolean(attempt)}
+              required
+              onChange={(event) => {
+                const next = sources.find(
+                  (item) => item.value === event.target.value,
+                );
+                setSource(next?.value ?? '');
+              }}
+            >
+              <option value="">Select source</option>
+              {sources.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Observed or reported date and time" required>
+            <Input
+              type="datetime-local"
+              required
+              value={observedAt}
+              disabled={Boolean(attempt)}
+              onChange={(event) => setObservedAt(event.target.value)}
+            />
+          </Field>
+          <Field label="Factual observations" required>
+            <Textarea
+              required
+              maxLength={12000}
+              value={observation}
+              disabled={Boolean(attempt)}
+              onChange={(event) => setObservation(event.target.value)}
+            />
+          </Field>
+          <Field label="Safety steps already taken" required>
+            <Textarea
+              required
+              maxLength={4000}
+              value={actionTaken}
+              disabled={Boolean(attempt)}
+              onChange={(event) => setActionTaken(event.target.value)}
+              placeholder="State what actually happened, or indicate that no action has been taken."
+            />
+          </Field>
+          {error ? (
+            <Notice tone="danger" announcement="assertive">
+              {error}
+            </Notice>
+          ) : null}
+          <Button type="submit" disabled={pending} loading={pending}>
+            {pending
+              ? 'Submitting...'
+              : attempt
+                ? 'Retry exact report'
+                : 'Submit identified report'}
+          </Button>
+        </Stack>
       </form>
     </Panel>
   );

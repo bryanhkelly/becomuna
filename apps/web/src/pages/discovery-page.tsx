@@ -1,14 +1,13 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
-  EmptyState,
+  Grid,
   PageFrame,
   PageHeader,
-  QueryState,
-  Notice,
   Panel,
 } from '@becomuna/brentwood';
 import { Link } from 'react-router-dom';
+import { CollectionState } from '../components/collection-state.js';
 import { unwrap } from '../lib/api.js';
 import { loadDeployments } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -26,11 +25,11 @@ export function DiscoveryPage() {
         }),
         loadDeployments({ api: context, client }, signal),
       ]);
+      const page = unwrap(programs);
       return {
-        programs: unwrap(programs).items.filter(
-          (item) => item.status === 'published',
-        ),
+        programs: page.items.filter((item) => item.status === 'published'),
         deployments,
+        complete: !page.nextCursor && deployments.complete,
       };
     },
   );
@@ -51,32 +50,21 @@ export function DiscoveryPage() {
           </Button>
         }
       />
-      <QueryState
-        loading={
-          discovery.loading
-            ? 'Loading authorized learning opportunities.'
-            : undefined
+      <CollectionState
+        query={discovery}
+        itemCount={
+          (discovery.data?.programs.length ?? 0) +
+          (discovery.data?.deployments.items.length ?? 0)
         }
-        error={
-          discovery.error instanceof Error ? discovery.error.message : undefined
-        }
-        onRetry={() => void discovery.refetch()}
-        isEmpty={
-          !discovery.loading &&
-          !discovery.data?.programs.length &&
-          !discovery.data?.deployments.items.length
-        }
-        empty={
-          <EmptyState
-            title="No learning opportunities in scope"
-            description="Published programs and deployed Classes appear only where the active account has discovery access."
-          />
-        }
+        loadingLabel="Loading authorized learning opportunities."
+        emptyLabel="No learning opportunities in scope"
+        emptyDescription="Published programs and deployed Classes appear only where the active account has discovery access."
+        incompleteLabel="More programs or deployments may exist beyond this bounded discovery read."
       >
         <section className="page-stack">
           <div>
             <h2>Published programs</h2>
-            <div className="discovery-grid">
+            <Grid columns={3}>
               {discovery.data?.programs.map((program) => (
                 <Panel key={program.id} title={program.title}>
                   <p>{program.status}</p>
@@ -85,11 +73,11 @@ export function DiscoveryPage() {
                   </p>
                 </Panel>
               ))}
-            </div>
+            </Grid>
           </div>
           <div>
             <h2>Deployed Classes</h2>
-            <div className="discovery-grid">
+            <Grid columns={3}>
               {discovery.data?.deployments.items.map((deployment) => (
                 <Panel key={deployment.id} title={deployment.name}>
                   <p>{deployment.state}</p>
@@ -101,15 +89,10 @@ export function DiscoveryPage() {
                   </Button>
                 </Panel>
               ))}
-            </div>
+            </Grid>
           </div>
-          {!discovery.data?.deployments.complete ? (
-            <Notice tone="attention">
-              More deployments exist beyond this bounded discovery read.
-            </Notice>
-          ) : null}
         </section>
-      </QueryState>
+      </CollectionState>
     </PageFrame>
   );
 }

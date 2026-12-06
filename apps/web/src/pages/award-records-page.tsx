@@ -1,13 +1,13 @@
+import { CollectionState } from '../components/collection-state.js';
 import { downloadVerifiedArtifact } from '../lib/artifact-download.js';
 import { formatDate } from '../lib/format.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
   DirectoryTable,
-  EmptyState,
+  Stack,
   PageFrame,
   PageHeader,
-  QueryState,
   StatusBadge,
   Notice,
   Panel,
@@ -106,25 +106,14 @@ function ReportCardResults({
     groups.set(key, group);
   }
   return (
-    <QueryState
-      loading={
-        records.loading ? 'Loading finalized report card grades.' : undefined
-      }
-      error={records.error instanceof Error ? records.error.message : undefined}
-      onRetry={() => void records.refetch()}
-      isEmpty={
-        !records.loading &&
-        records.data?.complete === true &&
-        items.length === 0
-      }
-      empty={<EmptyState title="No finalized academic grades" />}
+    <CollectionState
+      query={records}
+      itemCount={items.length}
+      loadingLabel="Loading finalized report card grades."
+      emptyLabel="No finalized academic grades"
+      incompleteLabel="Additional finalized records may exist. This view is not exhaustive."
     >
-      {records.data && !records.data.complete ? (
-        <Notice tone="attention">
-          Additional finalized records may exist. This view is not exhaustive.
-        </Notice>
-      ) : null}
-      <div className="page-stack">
+      <Stack>
         {[...groups.entries()].map(([key, rows]) => {
           const first = rows[0]!;
           const title =
@@ -143,8 +132,8 @@ function ReportCardResults({
             </Panel>
           );
         })}
-      </div>
-    </QueryState>
+      </Stack>
+    </CollectionState>
   );
 }
 
@@ -254,26 +243,15 @@ function CredentialResults({
     }
   }
   return (
-    <QueryState
-      loading={
-        records.loading ? 'Loading your certificates and badges.' : undefined
-      }
-      error={records.error instanceof Error ? records.error.message : undefined}
-      onRetry={() => void records.refetch()}
-      isEmpty={
-        !records.loading &&
-        records.data?.complete === true &&
-        items.length === 0
-      }
-      empty={<EmptyState title="No certificates or badges from this issuer" />}
+    <CollectionState
+      query={records}
+      itemCount={items.length}
+      loadingLabel="Loading your certificates and badges."
+      emptyLabel="No certificates or badges from this issuer"
+      incompleteLabel="Additional credential records may exist."
     >
-      {records.data && !records.data.complete ? (
-        <Notice tone="attention">
-          Additional credential records may exist.
-        </Notice>
-      ) : null}
       {downloadError ? <Notice tone="danger">{downloadError}</Notice> : null}
-      <div className="page-stack">
+      <Stack>
         {items.map((item) => (
           <Panel
             key={item.id}
@@ -320,8 +298,8 @@ function CredentialResults({
             ) : null}
           </Panel>
         ))}
-      </div>
-    </QueryState>
+      </Stack>
+    </CollectionState>
   );
 }
 

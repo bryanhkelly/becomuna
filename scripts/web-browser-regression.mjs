@@ -200,8 +200,8 @@ try {
     }
     await inspectAdaptations(page, 'Native sign-in', 'sign-in');
     await page
-      .getByRole('radio', { name: 'Accept invitation', exact: true })
-      .check();
+      .getByText('Accept invitation', { exact: true })
+      .click();
     await page.getByLabel('Invitation code').waitFor();
     await page.screenshot({
       path: evidence + '/accept-invitation.png',

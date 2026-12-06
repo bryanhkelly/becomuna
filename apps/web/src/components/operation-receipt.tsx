@@ -1,3 +1,5 @@
+import { RecordFacts } from '@becomuna/brentwood';
+
 export function OperationReceipt({ result }: { result: unknown }) {
   if (!result || typeof result !== 'object' || Array.isArray(result))
     return null;
@@ -9,13 +11,13 @@ export function OperationReceipt({ result }: { result: unknown }) {
       (typeof value === 'string' || typeof value === 'number'),
   );
   return fields.length > 0 ? (
-    <dl>
-      {fields.map(([name, value]) => (
-        <div key={name}>
-          <dt>{name.replace(/([a-z])([A-Z])/g, '$1 $2')}</dt>
-          <dd>{String(value)}</dd>
-        </div>
-      ))}
-    </dl>
+    <RecordFacts
+      columns={1}
+      items={fields.map(([name, value]) => ({
+        id: name,
+        label: name.replace(/([a-z])([A-Z])/g, '$1 $2'),
+        value: String(value),
+      }))}
+    />
   ) : null;
 }

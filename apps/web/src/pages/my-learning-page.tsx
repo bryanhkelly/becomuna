@@ -2,15 +2,17 @@ import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import { formatDate } from '../lib/format.js';
 import {
   Button,
-  EmptyState,
+  Grid,
+  Inline,
+  Link,
   PageFrame,
   PageHeader,
-  QueryState,
   Notice,
   Panel,
   StatusBadge,
 } from '@becomuna/brentwood';
-import { Link } from 'react-router-dom';
+import { Link as RouterLink } from 'react-router-dom';
+import { CollectionState } from '../components/collection-state.js';
 import { collectLearningClasses } from '../lib/learner-data.js';
 import { useSdkQuery } from '../lib/query.js';
 
@@ -36,70 +38,66 @@ export function MyLearningPage() {
           </Button>
         }
       />
-      <div className="action-row">
-        <Link to="/learning/support">Support and wellbeing</Link>
-        <Link to="/learning/attendance">Attendance</Link>
-        <Link to="/learning/records">Issued academic records</Link>
-        <Link to="/learning/report-cards">Report cards</Link>
-        <Link to="/learning/credentials">Certificates and badges</Link>
-      </div>
+      <Inline>
+        {[
+          { href: '/learning/support', label: 'Support and wellbeing' },
+          { href: '/learning/attendance', label: 'Attendance' },
+          { href: '/learning/records', label: 'Issued academic records' },
+          { href: '/learning/report-cards', label: 'Report cards' },
+          { href: '/learning/credentials', label: 'Certificates and badges' },
+        ].map((item) => (
+          <Link asChild key={item.href}>
+            <RouterLink to={item.href}>{item.label}</RouterLink>
+          </Link>
+        ))}
+      </Inline>
       <Notice tone="info">
         Resume means the next incomplete curriculum activity. The server does
         not provide a persisted media playback position, so this workspace does
         not claim one.
       </Notice>
-      <QueryState
-        loading={
-          learning.loading ? 'Loading your authorized Classes.' : undefined
-        }
-        error={
-          learning.error instanceof Error ? learning.error.message : undefined
-        }
-        onRetry={() => void learning.refetch()}
-        isEmpty={!learning.loading && learning.data?.items.length === 0}
-        empty={
-          <EmptyState
-            title="No learning Classes"
-            description="Authorized Class placements will appear here after enrollment is confirmed."
-          />
-        }
+      <CollectionState
+        query={learning}
+        itemCount={learning.data?.items.length ?? 0}
+        loadingLabel="Loading your authorized Classes."
+        emptyLabel="No learning Classes"
+        emptyDescription="Authorized Class placements will appear here after enrollment is confirmed."
+        incompleteLabel="Additional authorized Classes exist beyond the bounded read. Narrow the current operation or context before relying on this as an exhaustive history."
       >
-        <div className="class-grid">
+        <Grid columns={3}>
           {learning.data?.items.map((item) => (
-            <article className="class-card" key={item.id}>
-              <div className="card-actions">
+            <Panel key={item.id} title={item.title}>
+              <Inline>
                 <StatusBadge>{item.state}</StatusBadge>
                 <StatusBadge>{item.deliveryMode}</StatusBadge>
-              </div>
-              <h2>{item.title}</h2>
+              </Inline>
               <p>
                 {formatDate(item.startsAt)}
                 {item.endsAt ? ` to ${formatDate(item.endsAt)}` : ''}
               </p>
               <Button asChild variant="default">
-                <Link to={`/learning/classes/${item.id}`}>Open Class</Link>
+                <RouterLink to={`/learning/classes/${item.id}`}>
+                  Open Class
+                </RouterLink>
               </Button>
-              <div className="action-row">
-                <Link to={`/learning/classes/${item.id}?view=assignments`}>
-                  Assignments
-                </Link>
-                <Link to={`/learning/classes/${item.id}?view=grades`}>
-                  Released grades
-                </Link>
-                <Link to={`/learning/classes/${item.id}?view=schedule`}>
-                  Schedule
-                </Link>
-              </div>
-            </article>
+              <Inline>
+                {[
+                  { view: 'assignments', label: 'Assignments' },
+                  { view: 'grades', label: 'Released grades' },
+                  { view: 'schedule', label: 'Schedule' },
+                ].map((action) => (
+                  <Link asChild key={action.view}>
+                    <RouterLink
+                      to={`/learning/classes/${item.id}?view=${action.view}`}
+                    >
+                      {action.label}
+                    </RouterLink>
+                  </Link>
+                ))}
+              </Inline>
+            </Panel>
           ))}
-        </div>
-        {!learning.data?.complete ? (
-          <Notice tone="attention">
-            Additional authorized Classes exist beyond the bounded read. Narrow
-            the current operation or context before relying on this as an
-            exhaustive history.
-          </Notice>
-        ) : null}
+        </Grid>
         <Panel
           title="Learning history"
           description="Attempt, completion, and prior placement state are read separately in each Class workspace. This list does not merge or infer those facts."
@@ -109,7 +107,7 @@ export function MyLearningPage() {
             progress, study evidence, and released outcomes.
           </p>
         </Panel>
-      </QueryState>
+      </CollectionState>
     </PageFrame>
   );
 }

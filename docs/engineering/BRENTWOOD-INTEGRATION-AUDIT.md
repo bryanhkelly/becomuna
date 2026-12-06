@@ -27,3 +27,5 @@ Use `Stack`, `Inline`, `Grid`, `Panel`, `RecordFacts` and the canonical `Link` w
 | Credential download and correction history | LearningCredentialCard, ArtifactPreview, RecordVersionHistory | Document safe artifact availability and supersession patterns; checksum and authorization remain app-owned. |
 
 These are candidate pattern requests, not claims that Brentwood lacks all underlying components. Validate with Storybook and real consumers before adding exports. Do not copy Brentwood component internals into application source.
+
+The initial migration also replaces learner opportunity cards and discovery grids, attendance and academic transcript states, award collections, restricted report receipt facts, and generic operation forms with these canonical compositions. Safeguarding keeps its exact-request retry and confidentiality semantics.
