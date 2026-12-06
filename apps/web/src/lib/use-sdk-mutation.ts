@@ -130,7 +130,9 @@ export function useSdkMutation<TResult>() {
             Promise.resolve().then(refresh),
           ),
         );
-        const rejected = outcomes.find((outcome) => outcome.status === 'rejected');
+        const rejected = outcomes.find(
+          (outcome) => outcome.status === 'rejected',
+        );
         if (rejected?.status === 'rejected')
           readbackFailure ??= rejected.reason ?? new Error('Readback failed.');
         if (isCurrent(attempt) && readbackFailure !== undefined)

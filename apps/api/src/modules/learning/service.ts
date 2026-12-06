@@ -8,10 +8,7 @@ import {
   requireWorkspaceSelection,
   withPrincipal,
 } from '../../foundation/context.js';
-import {
-  ApiError,
-  requireMutationReceipt,
-} from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
 import { deterministicId } from '../../foundation/identity.js';
 import {
   decodeCursor,
@@ -1036,7 +1033,9 @@ export function createLearningService(database: Database) {
               row.previewToken,
               row.reason ?? null,
             );
-            requireMutationReceipt(result.rows[0]?.id, outcomeId, { exact: true });
+            requireMutationReceipt(result.rows[0]?.id, outcomeId, {
+              exact: true,
+            });
             finalized.push({ enrollmentId: row.enrollmentId, outcomeId });
           }
           return { finalized };

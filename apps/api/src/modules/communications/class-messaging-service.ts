@@ -3,10 +3,7 @@ import {
   withAttributedPrincipal as withActor,
   type Principal,
 } from '../../foundation/context.js';
-import {
-  ApiError,
-  requireMutationReceipt,
-} from '../../foundation/errors.js';
+import { ApiError, requireMutationReceipt } from '../../foundation/errors.js';
 import { instant, pageInput, pageOf } from '../../foundation/http.js';
 import { deterministicId } from '../../foundation/identity.js';
 import * as repository from './class-messaging-repository.js';
@@ -47,11 +44,10 @@ function commandId(
 }
 
 function receipt(rows: { id: string }[], expected: string) {
-  requireMutationReceipt(
-    rows[0]?.id,
-    expected,
-    { exact: true, failure: new ApiError(503, 'unavailable', 'Message receipt unavailable.') },
-  );
+  requireMutationReceipt(rows[0]?.id, expected, {
+    exact: true,
+    failure: new ApiError(503, 'unavailable', 'Message receipt unavailable.'),
+  });
 }
 
 export function createClassMessagingService(database: Database) {

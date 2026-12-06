@@ -132,7 +132,9 @@ void test('field validation prevents invalid commands and clears after an edit',
           name: 'title',
           label: 'Title',
           validate: (value) =>
-            String(value).trim().length < 3 ? 'Enter a longer title.' : undefined,
+            String(value).trim().length < 3
+              ? 'Enter a longer title.'
+              : undefined,
         },
       ]}
       submitLabel="Save record"
