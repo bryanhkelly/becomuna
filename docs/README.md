@@ -10,6 +10,12 @@ Start here to find the right authority. Earlier directives and evidence remain a
 - [Capability restoration standard](engineering/CAPABILITY-RESTORATION-STANDARD.md): recovery before rebuilding and complete vertical delivery.
 - [Scenario-driven integration standard](engineering/SCENARIO-DRIVEN-INTEGRATION-STANDARD.md): experience versus functional acceptance.
 
+## Agent entry points
+
+- [Product knowledge](product/README.md): business rules, domain ownership and source entry points.
+- [Development coordination](development/README.md), [machine-readable state](development/STATE.json), and [development log](development/log): work discovery and evidence. Use `npm run docs:status` and `npm run docs:log` to render current projections.
+- Run `npm run docs:check` and `npm run docs:test` before integration.
+
 ## Integration and release
 
 - [Consolidation checkpoint](engineering/CONSOLIDATION-CHECKPOINT.md): dated branch dispositions, verified revision, gaps and closure order.

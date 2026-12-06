@@ -72,6 +72,10 @@ jobs:
         run: |
           npm run architecture:check
           node --test scripts/web-architecture.test.mjs
+      - name: Verify agent documentation and coordination state
+        run: |
+          npm run docs:check
+          npm run docs:test
       - name: Verify clean standalone web deployment build
         run: |
           rm -rf packages/sdk/dist apps/web/dist

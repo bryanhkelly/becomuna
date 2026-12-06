@@ -9,6 +9,12 @@ The API foundation in `docs/api/foundation/` is the current backend standard. `d
 - WS-00 owns migration allocation and application to primary `becomuna_v1`. Verify on an approved isolated target first and use the existing migration runner with `BECOMUNA_ALLOW_DATABASE_MIGRATION=1`.
 - Disposable tests require `BECOMUNA_DISPOSABLE=1`.
 
+## Agent discovery and definition of done
+
+Read this file, then [development state](docs/development/STATE.json) and the assigned work specification. Read only the applicable [product domain](docs/product/README.md) and engineering standards from the [documentation index](docs/README.md). Inspect actual source, tests, contracts and existing PRs before implementation. Do not load all historical directives.
+
+At completion, reconcile existing work, verify actual business outcomes, update affected permanent knowledge and existing capability/scenario registers, and add a unique development log entry with exact evidence. The integration owner updates shared STATE.json and removes completed work specifications. Do not keep completed assignments as active work or invent verification results. Run `npm run docs:check` and `npm run docs:test`. See [development coordination](docs/development/README.md).
+
 ## Documentation authority
 
 - Start with [the documentation index](docs/README.md). This file supplies standing rules; domain standards refine them, current source and generated contracts establish implemented behavior, and dated evidence establishes only the acceptance actually exercised.

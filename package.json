@@ -39,7 +39,7 @@
     "test:integration": "npm run test:integration -w @becomuna/api",
     "smoke": "node scripts/smoke.mjs",
     "test:browser": "node scripts/web-browser-regression.mjs",
-    "check": "npm run lint && npm run format && npm run build -w @becomuna/sdk && npm run typecheck && npm run architecture:check && npm run brentwood:check && npm run brentwood:test && npm run foundation:check && npm run db:verify && npm run status:repo && npm run build && npm test && npm run smoke",
+    "check": "npm run build -w @becomuna/sdk && npm run docs:check && npm run docs:test && npm run lint && npm run format && npm run typecheck && npm run architecture:check && npm run brentwood:check && npm run brentwood:test && npm run foundation:check && npm run db:verify && npm run status:repo && npm run build && npm test && npm run smoke",
     "brentwood:check": "node scripts/check-brentwood.mjs",
     "brentwood:audit": "node scripts/audit-brentwood-usage.mjs",
     "brentwood:test": "node --test scripts/check-brentwood.test.mjs",
@@ -53,7 +53,12 @@
     "deploy:verify": "node scripts/release.mjs live",
     "release:bundle": "node scripts/bundle-budget.mjs",
     "security:audit": "npm audit --omit=dev --audit-level=high",
-    "status:repo": "node scripts/repository-status.mjs"
+    "status:repo": "node scripts/repository-status.mjs",
+    "docs:check": "node scripts/check-docs.mjs",
+    "docs:test": "node --test scripts/check-docs.test.mjs",
+    "docs:status": "node scripts/check-docs.mjs --status",
+    "docs:log": "node scripts/check-docs.mjs --log",
+    "docs:references": "node scripts/check-docs.mjs --references"
   },
   "devDependencies": {
     "@eslint/js": "9.39.3",
