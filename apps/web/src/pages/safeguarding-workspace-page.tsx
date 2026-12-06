@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -49,7 +50,7 @@ function Observation({ item }: { item: IntakeItem }) {
     <dl className="meta-list">
       <div>
         <dt>Received</dt>
-        <dd>{new Date(item.receivedAt).toLocaleString()}</dd>
+        <dd>{formatDateTime(item.receivedAt)}</dd>
       </div>
       {[
         ['category', 'Reported category'],

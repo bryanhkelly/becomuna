@@ -1,3 +1,4 @@
+import { formatDateTime, viewerTimeZone } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -249,7 +250,7 @@ export function FacilitatorPeriodReport() {
   const [focus, setFocus] = useState<string | null>(null);
   const range = personalCalendarMonth(month.year, month.month);
   const priorRange = personalCalendarMonth(month.year, month.month - 1);
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timezone = viewerTimeZone();
   const query = useSdkQuery(
     `${scopeKey}:report:facilitation-period`,
     async (signal) => {
@@ -424,7 +425,7 @@ export function FacilitatorPeriodReport() {
             {
               id: 'start',
               title: 'Scheduled start',
-              render: (row) => new Date(row.startsAt).toLocaleString(),
+              render: (row) => formatDateTime(row.startsAt),
             },
             {
               id: 'evidence',

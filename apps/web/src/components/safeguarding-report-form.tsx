@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   EmptyState,
@@ -158,7 +159,7 @@ export function SafeguardingReportForm({ target }: { target: ReportTarget }) {
           </div>
           <div>
             <dt>Received</dt>
-            <dd>{new Date(receipt.receivedAt).toLocaleString()}</dd>
+            <dd>{formatDateTime(receipt.receivedAt)}</dd>
           </div>
         </dl>
         <p>

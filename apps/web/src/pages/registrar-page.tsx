@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -145,7 +146,7 @@ export function RegistrarPage() {
         id: 'issued',
         title: 'Issued',
         render: (item) =>
-          item.issuedAt ? new Date(item.issuedAt).toLocaleString() : 'Pending',
+          item.issuedAt ? formatDateTime(item.issuedAt) : 'Pending',
       },
       {
         id: 'student',

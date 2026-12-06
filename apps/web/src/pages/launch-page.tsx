@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   ActionDialog,
   Button,
@@ -482,7 +483,7 @@ function LaunchWorkspace({
                 {history.data?.items.map((event) => (
                   <li key={event.id}>
                     <strong>{event.action}</strong>
-                    <span>{new Date(event.occurredAt).toLocaleString()}</span>
+                    <span>{formatDateTime(event.occurredAt)}</span>
                     <small>Task: {event.taskId}</small>
                     <small>Actor: {event.actorId}</small>
                   </li>

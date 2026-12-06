@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   EmptyState,
   PageFrame,
@@ -147,7 +148,7 @@ function TranscriptRecords({
             key={item.id}
             title="Official transcript"
             {...(item.issuedAt
-              ? { description: new Date(item.issuedAt).toLocaleString() }
+              ? { description: formatDateTime(item.issuedAt) }
               : {})}
           >
             <AcademicTranscriptRecord

@@ -1,3 +1,4 @@
+import { formatDateTime, viewerTimeZone } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -35,7 +36,7 @@ export function PersonalPeriodReport() {
   const [compare, setCompare] = useState(false);
   const range = personalCalendarMonth(month.year, month.month);
   const previous = personalCalendarMonth(month.year, month.month - 1);
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timezone = viewerTimeZone();
   const query = useSdkQuery(
     `${scopeKey}:report:personal-calendar:${range.startsAt}:${compare}`,
     async (signal) => {
@@ -241,7 +242,7 @@ export function PersonalPeriodReport() {
           {
             id: 'start',
             title: 'Starts',
-            render: (row) => new Date(row.startsAt).toLocaleString(),
+            render: (row) => formatDateTime(row.startsAt),
           },
         ]}
         loading={query.loading ? 'Loading calendar report.' : false}

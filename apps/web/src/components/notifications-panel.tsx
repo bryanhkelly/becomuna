@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -113,7 +114,7 @@ function ScopedNotificationsPanel() {
     {
       id: 'created',
       title: 'Created',
-      render: (item) => new Date(item.createdAt).toLocaleString(),
+      render: (item) => formatDateTime(item.createdAt),
     },
     { id: 'state', title: 'Read state', render: (item) => item.state },
     {

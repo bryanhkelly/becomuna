@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   DirectoryTable,
   EmptyState,
@@ -36,9 +37,9 @@ type ConferenceBooking = {
 
 function formatWindow(item: ConferenceBooking): string {
   if (!item.startsAt) return 'Not scheduled';
-  const start = new Date(item.startsAt).toLocaleString();
+  const start = formatDateTime(item.startsAt);
   return item.endsAt
-    ? `${start} - ${new Date(item.endsAt).toLocaleString()}`
+    ? `${start} - ${formatDateTime(item.endsAt)}`
     : start;
 }
 
@@ -67,12 +68,12 @@ function ConferenceSlotsResult({ result }: { result: unknown }) {
           <strong>{slot.title}</strong>
           <span>
             {slot.startsAt
-              ? new Date(slot.startsAt).toLocaleString()
+              ? formatDateTime(slot.startsAt)
               : 'Unscheduled'}
           </span>
           <span>
             {slot.endsAt
-              ? new Date(slot.endsAt).toLocaleString()
+              ? formatDateTime(slot.endsAt)
               : 'No end time'}
           </span>
           <StatusBadge>
@@ -108,7 +109,7 @@ function ConferenceNotesResult({ result }: { result: unknown }) {
           <StatusBadge>{note.visibility}</StatusBadge>
           <strong>{note.authorId}</strong>
           {note.createdAt ? (
-            <small>{new Date(note.createdAt).toLocaleString()}</small>
+            <small>{formatDateTime(note.createdAt)}</small>
           ) : null}
           <p>{note.body}</p>
         </li>

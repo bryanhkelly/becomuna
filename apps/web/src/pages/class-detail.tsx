@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -322,7 +323,7 @@ export function ClassDetailPage() {
                       title: 'Planned',
                       render: (row) =>
                         row.startsAt
-                          ? `${new Date(row.startsAt).toLocaleString()} to ${row.endsAt ? new Date(row.endsAt).toLocaleString() : 'unspecified'}`
+                          ? `${formatDateTime(row.startsAt)} to ${row.endsAt ? formatDateTime(row.endsAt) : 'unspecified'}`
                           : 'Not scheduled',
                     },
                     {
@@ -330,7 +331,7 @@ export function ClassDetailPage() {
                       title: 'Actual',
                       render: (row) =>
                         row.actualStart
-                          ? `${new Date(row.actualStart).toLocaleString()}${row.actualEnd ? ` to ${new Date(row.actualEnd).toLocaleString()}` : ''}`
+                          ? `${formatDateTime(row.actualStart)}${row.actualEnd ? ` to ${formatDateTime(row.actualEnd)}` : ''}`
                           : 'Not started',
                     },
                     {

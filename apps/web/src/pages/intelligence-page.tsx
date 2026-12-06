@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -285,7 +286,7 @@ export function ReportCenterPage() {
 }
 
 function timestamp(value: string | null): string {
-  return value ? new Date(value).toLocaleString() : 'Not recorded';
+  return value ? formatDateTime(value) : 'Not recorded';
 }
 
 type ClassReader = 'progress' | 'assignments' | 'grades';

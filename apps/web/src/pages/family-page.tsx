@@ -1,4 +1,4 @@
-import { formatDate } from '../lib/format.js';
+import { formatDate, formatDateTime } from '../lib/format.js';
 import {
   ActionDialog,
   Button,
@@ -89,7 +89,7 @@ function ReleasedGradebookResult({ result }: { result: unknown }) {
           </span>
           {item.feedback ? <p>{item.feedback}</p> : null}
           {item.releasedAt ? (
-            <small>Released {new Date(item.releasedAt).toLocaleString()}</small>
+            <small>Released {formatDateTime(item.releasedAt)}</small>
           ) : null}
         </li>
       ))}

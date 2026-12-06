@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   ActionDialog,
   Button,
@@ -450,7 +451,7 @@ function WebsiteRevision({
               <li key={item.id}>
                 <strong>Revision {item.revision}</strong>
                 <span>{item.withdrawnAt ? 'Withdrawn' : 'Published'}</span>
-                <small>{new Date(item.publishedAt).toLocaleString()}</small>
+                <small>{formatDateTime(item.publishedAt)}</small>
               </li>
             ))}
           </ul>

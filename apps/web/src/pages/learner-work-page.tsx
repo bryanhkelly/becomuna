@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   EmptyState,
   PageFrame,
@@ -60,7 +61,7 @@ function AssignmentList({ item }: { item: LearningClass }) {
             <strong>{assignment.title}</strong>
             <small>
               {assignment.dueAt
-                ? new Date(assignment.dueAt).toLocaleString()
+                ? formatDateTime(assignment.dueAt)
                 : 'No due date'}
             </small>
           </li>

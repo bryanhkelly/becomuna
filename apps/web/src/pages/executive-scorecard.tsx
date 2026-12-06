@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -170,7 +171,7 @@ export function ExecutiveScorecard() {
                   title: 'Captured',
                   render: (row) =>
                     row.capturedAt
-                      ? new Date(row.capturedAt).toLocaleString()
+                      ? formatDateTime(row.capturedAt)
                       : 'Not captured',
                 },
               ]}

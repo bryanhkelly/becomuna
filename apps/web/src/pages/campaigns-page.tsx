@@ -1,3 +1,4 @@
+import { formatDateTime } from '../lib/format.js';
 import {
   Button,
   DirectoryTable,
@@ -71,7 +72,7 @@ function CampaignDirectory({ organizationId }: { organizationId: string }) {
       title: 'Scheduled',
       render: (item) =>
         item.scheduledAt
-          ? new Date(item.scheduledAt).toLocaleString()
+          ? formatDateTime(item.scheduledAt)
           : 'Not scheduled',
     },
   ];
@@ -220,7 +221,7 @@ function CampaignDetail({
             <p>
               Scheduled:{' '}
               {record.data.scheduledAt
-                ? new Date(record.data.scheduledAt).toLocaleString()
+                ? formatDateTime(record.data.scheduledAt)
                 : 'Not scheduled'}
             </p>
           </WorkspacePanel>
