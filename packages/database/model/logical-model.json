@@ -14125,7 +14125,7 @@
     },
     "communication_threads": {
       "domain": "05 Websites CRM launch",
-      "meaning": "Scoped correspondence",
+      "meaning": "Internal correspondence and collaboration thread",
       "columns": [
         {
           "name": "id",
@@ -14149,6 +14149,63 @@
           "name": "subject",
           "type": "text",
           "nullable": false
+        },
+        {
+          "name": "thread_kind",
+          "type": "text",
+          "nullable": false,
+          "default": "'legacy'",
+          "allowed_values": [
+            "legacy",
+            "private",
+            "group",
+            "class_discussion",
+            "lesson_discussion",
+            "study_group",
+            "session_chat",
+            "announcement"
+          ]
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'open'",
+          "allowed_values": [
+            "open",
+            "locked",
+            "closed"
+          ]
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "lesson_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "lessons.id"
+        },
+        {
+          "name": "study_group_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "study_groups.id"
+        },
+        {
+          "name": "guardian_authority_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "guardian_authorities.id"
+        },
+        {
+          "name": "session_run_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "session_delivery_runs.id"
         }
       ],
       "constraints": [],
@@ -14157,7 +14214,47 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "study_group_id"
+        ],
+        [
+          "session_run_id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "communication_thread_kind_allowed",
+          "kind": "check",
+          "expression": "thread_kind IN ('legacy','private','group','class_discussion','lesson_discussion','study_group','session_chat','announcement')"
+        },
+        {
+          "name": "communication_thread_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('open','locked','closed')"
+        },
+        {
+          "name": "communication_thread_lesson_context",
+          "kind": "check",
+          "expression": "(thread_kind='lesson_discussion')=(lesson_id IS NOT NULL)"
+        },
+        {
+          "name": "communication_thread_group_context",
+          "kind": "check",
+          "expression": "(thread_kind='study_group')=(study_group_id IS NOT NULL)"
+        },
+        {
+          "name": "communication_thread_guardian_context",
+          "kind": "check",
+          "expression": "guardian_authority_id IS NULL OR thread_kind='private'"
+        },
+        {
+          "name": "communication_thread_session_context",
+          "kind": "check",
+          "expression": "(thread_kind='session_chat')=(session_run_id IS NOT NULL)"
+        }
+      ]
     },
     "communication_participants": {
       "domain": "05 Websites CRM launch",
@@ -14186,6 +14283,17 @@
           "type": "uuid",
           "nullable": false,
           "references": "persons.id"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "revoked_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "unique": [
@@ -14201,7 +14309,14 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "communication_participant_validity",
+          "kind": "check",
+          "expression": "revoked_at IS NULL OR revoked_at>=valid_from"
+        }
+      ]
     },
     "communication_messages": {
       "domain": "05 Websites CRM launch",
@@ -14240,6 +14355,27 @@
           "name": "sent_at",
           "type": "timestamptz",
           "nullable": false
+        },
+        {
+          "name": "reply_to_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "hidden_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "hidden_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "hidden_reason",
+          "type": "text",
+          "nullable": true
         }
       ],
       "constraints": [],
@@ -14249,7 +14385,38 @@
       ],
       "verbs": "Domain-specific operations only; see invariants and verification plan.",
       "history": "Stable identity; audit consequential changes; preserve evidence and applicable retention",
-      "security": "Owner and resource scope; deny by default; no implicit relationship access"
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "unique": [
+        [
+          "thread_id",
+          "id"
+        ]
+      ],
+      "structured_constraints": [
+        {
+          "name": "communication_message_reply_scope",
+          "kind": "foreign_key",
+          "columns": [
+            "thread_id",
+            "reply_to_id"
+          ],
+          "target_table": "communication_messages",
+          "target_columns": [
+            "thread_id",
+            "id"
+          ]
+        },
+        {
+          "name": "communication_message_not_self_reply",
+          "kind": "check",
+          "expression": "reply_to_id IS NULL OR reply_to_id<>id"
+        },
+        {
+          "name": "communication_message_moderation_complete",
+          "kind": "check",
+          "expression": "(hidden_at IS NULL AND hidden_by IS NULL AND hidden_reason IS NULL) OR (hidden_at IS NOT NULL AND hidden_by IS NOT NULL AND nullif(btrim(hidden_reason),'') IS NOT NULL)"
+        }
+      ]
     },
     "notifications": {
       "domain": "05 Websites CRM launch",
@@ -35855,6 +36022,58 @@
       "verbs": "Submit; withdraw by original authorized submitter; acknowledge by authorized operation attendance staff; read through restricted projections.",
       "history": "Original content immutable; terminal acknowledgement/withdrawal audited with stable resolution id.",
       "security": "Deny direct app table access; live self or purpose-limited guardian authority; exact operation staff permission; no sensitive narrative in notifications."
+    },
+    "communication_read_states": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Independent per-person internal message read acknowledgment",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true,
+          "default": "gen_random_uuid()"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "message_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "communication_messages.id"
+        },
+        {
+          "name": "person_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "read_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "clock_timestamp()"
+        }
+      ],
+      "unique": [
+        [
+          "message_id",
+          "person_id"
+        ]
+      ],
+      "constraints": [
+        "Acknowledge a visible message as the authenticated person; notification state never implies message read."
+      ],
+      "index_candidates": [
+        "person_id"
+      ],
+      "verbs": "Restricted acknowledgment through the owning context command.",
+      "history": "First acknowledged time retained; repeated reads are idempotent.",
+      "security": "Deny direct application table access; owner and resource scope enforced in restricted commands."
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",

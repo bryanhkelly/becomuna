@@ -195,17 +195,26 @@ CREATE TRIGGER study_group_communication_thread_sync
 
 -- Preserve stable post identities, timestamps, author and moderation history.
 -- Existing legacy rows remain read-only evidence until all consumers migrate.
-DO $backfill$
-DECLARE g record; thread_id uuid;
+-- Idempotent and owner-only: the migration runs it once; acceptance reruns it
+-- after seeding legacy history so the upgrade path stays exercised.
+CREATE FUNCTION becomuna_auth.backfill_study_group_messages()
+RETURNS integer LANGUAGE plpgsql SET search_path=public,pg_temp AS $backfill$
+DECLARE g record; thread_id uuid; copied integer:=0; batch integer;
 BEGIN
  FOR g IN SELECT id AS group_id FROM study_groups ORDER BY id LOOP
   thread_id:=becomuna_auth.study_group_communication_thread(g.group_id);
   INSERT INTO communication_messages(id,created_at,thread_id,sender_id,body,sent_at,hidden_at,hidden_by,hidden_reason)
   SELECT p.id,p.created_at,thread_id,p.author_id,p.body,p.created_at,p.hidden_at,p.hidden_by,p.hidden_reason
-  FROM study_group_posts p WHERE p.group_id=g.group_id;
+  FROM study_group_posts p WHERE p.group_id=g.group_id
+  ON CONFLICT (id) DO NOTHING;
+  GET DIAGNOSTICS batch=ROW_COUNT;
+  copied:=copied+batch;
  END LOOP;
+ RETURN copied;
 END
 $backfill$;
+REVOKE ALL ON FUNCTION becomuna_auth.backfill_study_group_messages() FROM PUBLIC,becomuna_app;
+SELECT becomuna_auth.backfill_study_group_messages();
 
 -- Preserve the existing Study Groups API contract while switching the source
 -- of truth. There is no dual-write or second messaging engine.

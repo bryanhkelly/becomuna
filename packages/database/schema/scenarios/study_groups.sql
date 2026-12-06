@@ -194,7 +194,11 @@ END $$;
 RESET ROLE;
 DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM calendar_events WHERE id='d3000000-0000-4000-8000-000000000016' AND state='cancelled')
- OR NOT EXISTS(SELECT 1 FROM study_group_posts WHERE id='d3000000-0000-4000-8000-000000000014' AND hidden_at IS NOT NULL)
+ -- 0056: posts persist as canonical messages on the group's thread only.
+ OR NOT EXISTS(SELECT 1 FROM communication_messages m JOIN communication_threads t ON t.id=m.thread_id
+  WHERE m.id='d3000000-0000-4000-8000-000000000014' AND m.hidden_at IS NOT NULL
+  AND t.thread_kind='study_group' AND t.study_group_id IS NOT NULL)
+ OR EXISTS(SELECT 1 FROM study_group_posts WHERE id='d3000000-0000-4000-8000-000000000014')
  OR NOT EXISTS(SELECT 1 FROM consents WHERE id='d3000000-0000-4000-8000-00000000001a' AND is_current AND decision='revoked')
  OR NOT EXISTS(SELECT 1 FROM study_group_attendance WHERE id='d3000000-0000-4000-8000-000000000022' AND state='excused' AND revision=2)
  OR (SELECT count(*) FROM domain_events WHERE aggregate_type='study_group_attendance' AND aggregate_id='d3000000-0000-4000-8000-000000000022')<>2

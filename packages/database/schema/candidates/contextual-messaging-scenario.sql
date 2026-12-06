@@ -114,11 +114,9 @@ VALUES('d3000000-0000-4000-8000-000000000041','d3000000-0000-4000-8000-000000000
  'd3000000-0000-4000-8000-000000000003','Historical hidden post',now()-interval '2 days',now()-interval '1 day',
  'd3000000-0000-4000-8000-000000000003','Retained moderation');
 
-\ir internal-communications-foundation.sql
-\ir contextual-messaging.sql
-\ir class-discussions.sql
-\ir session-chat.sql
-\ir internal-inbox.sql
+-- Messaging is canonical (0056); rerun its owner-only legacy backfill.
+SELECT becomuna_auth.backfill_study_group_messages();
+
 
 DO $check$
 BEGIN

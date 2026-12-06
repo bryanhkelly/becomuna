@@ -548,6 +548,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0055-attendance-operations and recorded its artifact checksum",
       "skippedMessage": "skipped 0055-attendance-operations; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0056-internal-communications",
+      "sql": "0056-internal-communications.sql",
+      "modelSha256": "95faf771c7fa5d5a0e7bfaff2dc3088c773c3244e6a263d31ebe190d9d3a29a3",
+      "schemaSha256": "4d605fc6f7a221695867ce43d10427f3d2e9d27a6acb6c44d144d0c1df61c36d",
+      "artifact": "../forward/0056-internal-communications.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0056-internal-communications and recorded its artifact checksum",
+      "skippedMessage": "skipped 0056-internal-communications; recorded checksum matches the forward artifact"
     }
   ]
 }
