@@ -121,10 +121,34 @@ async function inspectAdaptations(page, label, evidenceKey) {
   });
   try {
     for (const mode of [
-      { name: 'dark', theme: 'dark', density: 'standard', dir: 'ltr', forced: 'none' },
-      { name: 'compact', theme: 'light', density: 'compact', dir: 'ltr', forced: 'none' },
-      { name: 'rtl', theme: 'light', density: 'standard', dir: 'rtl', forced: 'none' },
-      { name: 'forced-colors', theme: 'light', density: 'standard', dir: 'ltr', forced: 'active' },
+      {
+        name: 'dark',
+        theme: 'dark',
+        density: 'standard',
+        dir: 'ltr',
+        forced: 'none',
+      },
+      {
+        name: 'compact',
+        theme: 'light',
+        density: 'compact',
+        dir: 'ltr',
+        forced: 'none',
+      },
+      {
+        name: 'rtl',
+        theme: 'light',
+        density: 'standard',
+        dir: 'rtl',
+        forced: 'none',
+      },
+      {
+        name: 'forced-colors',
+        theme: 'light',
+        density: 'standard',
+        dir: 'ltr',
+        forced: 'active',
+      },
     ]) {
       await page.emulateMedia({
         colorScheme: mode.theme,
@@ -199,9 +223,7 @@ try {
       });
     }
     await inspectAdaptations(page, 'Native sign-in', 'sign-in');
-    await page
-      .getByText('Accept invitation', { exact: true })
-      .click();
+    await page.getByText('Accept invitation', { exact: true }).click();
     await page.getByLabel('Invitation code').waitFor();
     await page.screenshot({
       path: evidence + '/accept-invitation.png',
@@ -477,7 +499,11 @@ try {
   writeFileSync(
     evidence + '/coverage.json',
     JSON.stringify(
-      { expectedPersonas: syntheticNativePersonas.length, coverage, adaptations },
+      {
+        expectedPersonas: syntheticNativePersonas.length,
+        coverage,
+        adaptations,
+      },
       null,
       2,
     ),

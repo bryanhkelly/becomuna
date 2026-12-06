@@ -43,11 +43,6 @@
   align-items: center;
 }
 
-.tag {
-  display: inline-flex;
-  padding: 0.15rem 0.55rem;
-}
-
 .sign-in-panel,
 .account-summary {
   display: grid;

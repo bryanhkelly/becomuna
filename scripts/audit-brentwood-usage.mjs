@@ -49,7 +49,11 @@ export function auditUsage(files, catalog) {
         violations.push(path + ': unknown Brentwood public export ' + name);
       else if (entry.deprecated)
         violations.push(
-          path + ': deprecated Brentwood export ' + name + '; use ' + entry.canonicalName,
+          path +
+            ': deprecated Brentwood export ' +
+            name +
+            '; use ' +
+            entry.canonicalName,
         );
       increment(imports, name);
     }
@@ -80,11 +84,10 @@ export function auditUsage(files, catalog) {
         for (const prop of node.attributes.properties) {
           if (!ts.isJsxAttribute(prop) || !prop.initializer) continue;
           const attr = prop.name.getText(source);
-          if (
-            attr === 'className' &&
-            ts.isStringLiteral(prop.initializer)
-          )
-            for (const css of prop.initializer.text.split(/\s+/).filter(Boolean))
+          if (attr === 'className' && ts.isStringLiteral(prop.initializer))
+            for (const css of prop.initializer.text
+              .split(/\s+/)
+              .filter(Boolean))
               increment(localLayouts, css);
           if (
             !name &&
@@ -95,7 +98,9 @@ export function auditUsage(files, catalog) {
           )
             rawFeedback.push({
               path,
-              line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+              line:
+                source.getLineAndCharacterOfPosition(node.getStart(source))
+                  .line + 1,
               role: prop.initializer.text,
             });
         }
@@ -112,17 +117,28 @@ export function auditUsage(files, catalog) {
     components: sorted(components),
     localLayouts: sorted(localLayouts),
     rawFeedback,
-    violations,
+    violations: [
+      ...violations,
+      ...rawFeedback.map(
+        ({ path, line, role }) =>
+          `${path}:${line}: use canonical Brentwood feedback for role=${role}`,
+      ),
+    ],
   };
 }
 
 function main() {
-  const catalog = JSON.parse(readFileSync(join(packageRoot, 'dist/catalog.json')));
+  const catalog = JSON.parse(
+    readFileSync(join(packageRoot, 'dist/catalog.json')),
+  );
   const installed = JSON.parse(readFileSync(join(packageRoot, 'package.json')));
   const provenance = JSON.parse(
     readFileSync(join(root, 'apps/web/vendor/provenance.json')),
   );
-  if (installed.version !== provenance.version || catalog.version !== installed.version)
+  if (
+    installed.version !== provenance.version ||
+    catalog.version !== installed.version
+  )
     throw new Error('Installed Brentwood package version mismatch');
   const files = new Map(
     ['apps/web/src', 'apps/web/tests']

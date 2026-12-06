@@ -59,9 +59,7 @@ export function CalendarAgenda({
             </time>
             <small>
               Ends{' '}
-              <time dateTime={item.endsAt}>
-                {formatDateTime(item.endsAt)}
-              </time>
+              <time dateTime={item.endsAt}>{formatDateTime(item.endsAt)}</time>
             </small>
             <Link asChild>
               <RouterLink to={item.destination.href}>

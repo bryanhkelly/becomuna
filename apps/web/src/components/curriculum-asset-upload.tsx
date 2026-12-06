@@ -1,4 +1,10 @@
-import { Button, Notice, FileSelectionField } from '@becomuna/brentwood';
+import {
+  Button,
+  Notice,
+  FileSelectionField,
+  Spinner,
+  Stack,
+} from '@becomuna/brentwood';
 import { useRef, useState } from 'react';
 import { apiHeaders, unwrap } from '../lib/api.js';
 import { useApiContext } from '../lib/api-context.js';
@@ -107,7 +113,7 @@ export function CurriculumAssetUpload({
   }
 
   return (
-    <div className="record-stack">
+    <Stack>
       <FileSelectionField
         label="Curriculum file"
         file={file ?? null}
@@ -131,9 +137,18 @@ export function CurriculumAssetUpload({
       {!context.operationId ? (
         <p>Select an authorized operation first.</p>
       ) : null}
-      {status ? <p role="status">{status}</p> : null}
-      {error ? <Notice tone="danger">{error}</Notice> : null}
+      {pending && status ? <Spinner label={status} /> : null}
+      {!pending && status ? (
+        <Notice tone="success" announcement="polite">
+          {status}
+        </Notice>
+      ) : null}
+      {error ? (
+        <Notice tone="danger" announcement="assertive">
+          {error}
+        </Notice>
+      ) : null}
       {assetId ? <p>Activated asset: {assetId}</p> : null}
-    </div>
+    </Stack>
   );
 }

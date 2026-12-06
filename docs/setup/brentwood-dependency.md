@@ -2,15 +2,15 @@
 
 The integration branch consumes the exact clean package from Brentwood PR #26, not a mutable version label or a source copy.
 
-| Evidence | Selected candidate |
-| --- | --- |
-| Package | `@becomuna/brentwood@1.0.0-alpha.1` |
-| Source | [43da2de](https://github.com/bryanhkelly/brentwood/commit/43da2de43d866bad98afcf37dff258b1252bc05d) |
+| Evidence             | Selected candidate                                                                                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Package              | `@becomuna/brentwood@1.0.0-alpha.1`                                                                                                                             |
+| Source               | [43da2de](https://github.com/bryanhkelly/brentwood/commit/43da2de43d866bad98afcf37dff258b1252bc05d)                                                             |
 | Merged main revision | [2cebc62](https://github.com/bryanhkelly/brentwood/commit/2cebc623158e2f111aff1b37d3ef26539ce69ba3), identical Git tree `0d4a6cf3a033617272db0d2f7130a1a81530d` |
-| Verified run | [47612501977](https://github.com/bryanhkelly/brentwood/actions/runs/47612501977) |
-| Integration artifact | [15972032561](https://github.com/bryanhkelly/brentwood/actions/runs/47612501977/artifacts/15972032561) |
-| SHA-256 | `a165c98ac6afba67191a27eb6550afa89794f0d61d458395c275a2e9d09e78bf` |
-| Previous source | `ff793e563b20f8a106931a65235c96393cfc96d0` |
+| Verified run         | [47612501977](https://github.com/bryanhkelly/brentwood/actions/runs/47612501977)                                                                                |
+| Integration artifact | [15972032561](https://github.com/bryanhkelly/brentwood/actions/runs/47612501977/artifacts/15972032561)                                                          |
+| SHA-256              | `a165c98ac6afba67191a27eb6550afa89794f0d61d458395c275a2e9d09e78bf`                                                                                              |
+| Previous source      | `ff793e563b20f8a106931a65235c96393cfc96d0`                                                                                                                      |
 
 The archive filename and alpha package version did not change. The source revision, archive checksum, npm integrity and CI provenance did change, and all are pinned. Promotion uses the retained CI archive, never a locally rebuilt substitute. The upstream binding-aware migration replaces deprecated imports without changing business strings or authorization. The application gate checks the package manifest, lock, artifact and catalog against each other; the installed-package audit enforces canonical public names.
 

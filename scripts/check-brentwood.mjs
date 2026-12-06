@@ -177,9 +177,11 @@ if (
 )
   fail('Brentwood must have exactly one locked package instance');
 const brentwoodClasses = new Set(
-  [...archiveEntry('package/dist/styles.css').matchAll(/\.([a-zA-Z][\w-]*)\b/g)].map(
-    (match) => match[1],
-  ),
+  [
+    ...archiveEntry('package/dist/styles.css').matchAll(
+      /\.([a-zA-Z][\w-]*)\b/g,
+    ),
+  ].map((match) => match[1]),
 );
 for (const name of localClasses) {
   if (brentwoodClasses.has(name))
