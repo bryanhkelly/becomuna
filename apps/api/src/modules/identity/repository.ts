@@ -1,5 +1,8 @@
 import type { QueryResultRow } from 'pg';
-import { listActorWorkspaces } from '../../foundation/context.js';
+import {
+  listActorWorkspaces,
+  type WorkspaceRow,
+} from '../../foundation/context.js';
 import type { Sql } from '../../foundation/database.js';
 
 export interface OpenedSession extends QueryResultRow {
@@ -178,16 +181,7 @@ export function revokeSession(
   ]);
 }
 
-export interface WorkspaceRow {
-  organization_id: string;
-  organization_name: string;
-  operation_id: string | null;
-  operation_name: string | null;
-  site_id: string | null;
-  site_name: string | null;
-  role_code: string;
-  permission_code: string;
-}
+export type { WorkspaceRow } from '../../foundation/context.js';
 
 export interface GuardianAuthorityRow extends QueryResultRow {
   authority_id: string;

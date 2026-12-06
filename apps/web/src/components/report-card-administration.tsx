@@ -575,7 +575,7 @@ export function ReportCardAdministration({
   const [classId, setClassId] = useState('');
   const allowed = Boolean(
     operationId &&
-    !session?.workspace.siteId &&
+    !session?.workspace.siteScoped &&
     session?.workspace.capabilities.includes('issue_academic_record'),
   );
   const periods = useSdkQuery(

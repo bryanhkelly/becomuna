@@ -95,6 +95,7 @@ export const workspaceSchema = {
     'operationName',
     'siteId',
     'siteName',
+    'siteScoped',
     'roles',
     'capabilities',
     'operationIds',
@@ -110,6 +111,9 @@ export const workspaceSchema = {
     operationName: { type: 'string', nullable: true },
     siteId: nullableUuidSchema,
     siteName: { type: 'string', nullable: true },
+    // Authority is narrowed to siteId (an explicit selection or site-assigned
+    // roles). Otherwise siteId is resolved placement metadata only.
+    siteScoped: { type: 'boolean' },
     roles: { type: 'array', items: { type: 'string' } },
     capabilities: { type: 'array', items: { type: 'string' } },
     // Operations this session may select; the directory can list others.

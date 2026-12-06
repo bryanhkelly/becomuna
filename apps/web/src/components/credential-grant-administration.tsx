@@ -271,7 +271,7 @@ export function CredentialGrantAdministration({
   if (
     !session ||
     !operationId ||
-    session.workspace.siteId ||
+    session.workspace.siteScoped ||
     session.workspace.organizationId !== organizationId
   ) {
     return (

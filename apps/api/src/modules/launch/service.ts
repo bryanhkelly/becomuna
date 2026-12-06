@@ -1,6 +1,7 @@
 import type { Database } from '../../foundation/database.js';
 import {
   requireCommandAttribution,
+  requireResourceInWorkspace,
   requireWorkspaceSelection,
   withPrincipal,
   type Principal,
@@ -26,18 +27,11 @@ import * as repository from './repository.js';
 
 function requireScope(principal: Principal, scope: LaunchScope) {
   requireCommandAttribution(principal);
-  requireWorkspaceSelection(principal);
-  const workspace = principal.workspace;
-  if (
-    workspace.state !== 'resolved' ||
-    workspace.organizationId !== scope.organizationId ||
-    (workspace.operationId && workspace.operationId !== scope.operationId) ||
-    (workspace.siteId && workspace.siteId !== scope.siteId) ||
-    (!workspace.organizationWide &&
-      !workspace.operationIds.includes(scope.operationId))
-  ) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
+  requireResourceInWorkspace(principal, {
+    organization_id: scope.organizationId,
+    operation_id: scope.operationId,
+    site_id: scope.siteId,
+  });
 }
 
 // Public and bearer-preview content must not expose the internal subject

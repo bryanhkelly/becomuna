@@ -376,7 +376,7 @@ function GuardianReports() {
   const selected = active.find((item) => item.personId === dependentId);
   return (
     <Panel title="Report for a dependent">
-      {!operationId || context.siteId ? (
+      {!operationId || session?.workspace.siteScoped ? (
         <Notice tone="info">
           Select an authorized operation workspace (not a single site) before
           submitting a concern for a dependent. Use the designated reporting

@@ -81,7 +81,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           accessToken: credential,
           organizationId,
           operationId: '',
-          siteId: '',
         });
         const response = await scopedClient.GET(
           '/api/v1/organizations/{organizationId}/operations',
@@ -119,7 +118,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         accessToken: next.credential,
         organizationId,
         operationId,
-        siteId: next.workspace.siteId || '',
       });
       clearQueryCache();
       setOperations(availableOperations);
@@ -154,7 +152,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           : context.operationId);
       setOperations(availableOperations);
       if (operationId !== context.operationId) {
-        update({ operationId, siteId: next.workspace.siteId || '' });
+        update({ operationId });
       }
       setSession(next);
       const resolved = await client.GET('/api/v1/auth/contexts', { headers });
@@ -164,7 +162,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         cause instanceof Error
           ? cause
           : new Error('The session could not be restored.');
-      update({ accessToken: '', operationId: '', siteId: '' });
+      update({ accessToken: '', operationId: '' });
       setSession(undefined);
       setContexts([]);
       setOperations([]);
@@ -182,14 +180,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!session) return;
     const remaining = new Date(session.expiresAt).getTime() - Date.now();
     if (remaining <= 0) {
-      update({ accessToken: '', operationId: '', siteId: '' });
+      update({ accessToken: '', operationId: '' });
       setSession(undefined);
       setContexts([]);
       return;
     }
     const timer = window.setTimeout(
       () => {
-        update({ accessToken: '', operationId: '', siteId: '' });
+        update({ accessToken: '', operationId: '' });
         setSession(undefined);
         setContexts([]);
       },
@@ -324,7 +322,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!operations.some((operation) => operation.id === operationId)) {
         throw new Error('The selected operation is not in this workspace.');
       }
-      update({ operationId, siteId: '' });
+      update({ operationId });
       clearQueryCache();
     },
     [operations, update],
@@ -335,10 +333,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       try {
         await client.DELETE('/api/v1/auth/sessions/current', { headers });
       } finally {
-        update({ accessToken: '', operationId: '', siteId: '' });
+        update({ accessToken: '', operationId: '' });
       }
     } else {
-      update({ accessToken: '', operationId: '', siteId: '' });
+      update({ accessToken: '', operationId: '' });
     }
     clearQueryCache();
     setSession(undefined);
@@ -364,7 +362,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         session,
         context.organizationId,
         context.operationId,
-        context.siteId,
       ),
       headers,
       organizationHeaders: context.organizationId

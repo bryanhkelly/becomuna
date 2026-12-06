@@ -553,7 +553,7 @@
       "version": "0056-internal-communications",
       "sql": "0056-internal-communications.sql",
       "modelSha256": "95faf771c7fa5d5a0e7bfaff2dc3088c773c3244e6a263d31ebe190d9d3a29a3",
-      "schemaSha256": "4d605fc6f7a221695867ce43d10427f3d2e9d27a6acb6c44d144d0c1df61c36d",
+      "schemaSha256": "40179a2d9e3a0dd256a9f136cd5f07d3969c62e9a56dc7190f64ad1255652593",
       "artifact": "../forward/0056-internal-communications.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0056-internal-communications and recorded its artifact checksum",
@@ -588,6 +588,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0059-academic-transcript-snapshot and recorded its artifact checksum",
       "skippedMessage": "skipped 0059-academic-transcript-snapshot; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0060-workspace-site-scope",
+      "sql": "0060-workspace-site-scope.sql",
+      "modelSha256": "3b289507b674db7afb1bc6a3b0ff599755a753e0adbace918a2faecc1eb5f272",
+      "schemaSha256": "26d9dced0b963623dc8408d8460895ac98cce14b0d309454a3dd764bf3bbfee2",
+      "artifact": "../forward/0060-workspace-site-scope.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0060-workspace-site-scope and recorded its artifact checksum",
+      "skippedMessage": "skipped 0060-workspace-site-scope; recorded checksum matches the forward artifact"
     }
   ]
 }

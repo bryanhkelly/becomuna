@@ -215,7 +215,7 @@ export function createPrivateAwardArtifactService(
           principal.representedPersonId !== principal.actorPersonId;
         if (
           principal.workspace.organizationId !== issuerId ||
-          principal.workspace.siteId ||
+          principal.workspace.siteScoped ||
           (operationId &&
             !classInWorkspace(principal, {
               organization_id: issuerId,

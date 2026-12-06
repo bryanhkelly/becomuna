@@ -14,7 +14,6 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { OperationForm, formText } from '../components/operation-form.js';
 import { unwrap } from '../lib/api.js';
-import { useApiContext } from '../lib/api-context.js';
 import { useSdkQuery } from '../lib/query.js';
 import { useSession } from '../lib/session.js';
 
@@ -300,7 +299,6 @@ function CaseWorkspace({
 }
 
 export function SafeguardingWorkspacePage() {
-  const { context } = useApiContext();
   const { session, operationId, scopeKey } = useSession();
   const params = useParams();
   const caseId = decodeUuidPathParam(params['caseId'] ?? '');
@@ -310,7 +308,7 @@ export function SafeguardingWorkspacePage() {
     session.context.representedPersonId === session.actor.personId &&
     session.workspace.capabilities.includes('write_safeguarding') &&
     Boolean(operationId) &&
-    !context.siteId;
+    !session.workspace.siteScoped;
   return (
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader eyebrow="Restricted student services" title="Safeguarding" />

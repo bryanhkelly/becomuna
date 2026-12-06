@@ -67,7 +67,7 @@ export function AttendanceOperationsPanel({
     session?.context.grantKind === 'self' &&
     session.context.representedPersonId === session.actor.personId &&
     session.workspace.capabilities.includes('write_attendance');
-  if (!operationId || session?.workspace.siteId) {
+  if (!operationId || session?.workspace.siteScoped) {
     return (
       <Notice tone="info">
         Select an authorized operation-wide workspace for the recording roster

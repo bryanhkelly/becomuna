@@ -1,11 +1,11 @@
 import type { Database } from '../../foundation/database.js';
 import {
-  classInWorkspace,
   requireCommandAttribution,
   requireOrganizationLevelSelection,
   requireWorkspaceSelection,
   withPrincipal,
   type Principal,
+  requireResourceInWorkspace,
 } from '../../foundation/context.js';
 import {
   ApiError,
@@ -335,14 +335,9 @@ export function createResourceService(
           requireWorkspaceSelection(principal);
           const scope = (await repository.occurrenceScope(sql, occurrenceId))
             .rows[0];
-          if (
-            !scope ||
-            !classInWorkspace(principal, scope) ||
-            (principal.workspace.siteId !== null &&
-              principal.workspace.siteId !== scope.site_id)
-          ) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          // A learner without a workspace joins through enrollment; the
+          // database authorizes the launch.
+          requireResourceInWorkspace(principal, scope, { participants: true });
           const row = requireVisibleResult(
             (
               await repository.authorizeMeetingLaunch(
@@ -354,7 +349,7 @@ export function createResourceService(
                 },
                 occurrenceId,
                 scope.operation_id,
-                principal.workspace.siteId,
+                principal.workspace.selectedSiteId,
               )
             ).rows,
           );

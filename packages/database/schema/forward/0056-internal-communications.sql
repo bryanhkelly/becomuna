@@ -403,8 +403,6 @@ DECLARE actor_id uuid:=becomuna_auth.require_command_actor(p_session,p_digest); 
 BEGIN
  IF NOT becomuna_auth.class_message_active(p_class)
  THEN RAISE EXCEPTION 'class correspondence unavailable' USING ERRCODE='insufficient_privilege'; END IF;
- IF nullif(current_setting('becomuna.workspace_organization_id',true),'') IS NULL
- THEN RAISE EXCEPTION 'communication workspace required' USING ERRCODE='insufficient_privilege'; END IF;
  SELECT d.operation_id INTO op FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id=p_class;
  PERFORM becomuna_auth.require_workspace_operation(op);
  IF NOT (becomuna_auth.class_message_staff(p_class,actor_id,'teacher')
@@ -922,7 +920,6 @@ BEGIN
  SELECT * INTO d FROM deployments WHERE id=c.deployment_id;
  IF r.id IS NULL OR r.state NOT IN ('running','ended') OR d.id IS NULL
   OR NOT EXISTS(SELECT 1 FROM operations o WHERE o.id=d.operation_id AND o.status='active')
-  OR nullif(current_setting('becomuna.workspace_organization_id',true),'') IS NULL
  THEN RAISE EXCEPTION 'session conversation unavailable' USING ERRCODE='insufficient_privilege'; END IF;
  PERFORM becomuna_auth.require_workspace_operation(d.operation_id);
  staff:=coalesce(becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery'),false)
@@ -1020,8 +1017,6 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE t communication_threads%ROWTYPE; scoped_class uuid; scoped_operation uuid;
 BEGIN
  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
- IF nullif(current_setting('becomuna.workspace_organization_id',true),'') IS NULL
- THEN RAISE EXCEPTION 'communication workspace required' USING ERRCODE='insufficient_privilege'; END IF;
  SELECT * INTO t FROM communication_threads WHERE id=p_thread;
  SELECT er.class_id,d.operation_id INTO scoped_class,scoped_operation
  FROM entity_refs er JOIN classes c ON c.id=er.class_id
@@ -1059,14 +1054,15 @@ DECLARE actor_id uuid:=becomuna_auth.require_command_actor(p_session,p_digest);
  org_wide boolean:=coalesce(current_setting('becomuna.workspace_organization_wide',true),'false')='true';
  item record; staff boolean; returned integer:=0;
 BEGIN
- IF org_id IS NULL THEN RAISE EXCEPTION 'communication workspace required' USING ERRCODE='insufficient_privilege'; END IF;
- -- Prefilter the selected workspace before invoking domain access checks.
+ -- Prefilter the selected workspace before invoking domain access checks. A
+ -- learner or guardian has no workspace: participation alone authorizes them.
  FOR item IN
   SELECT t.*,er.class_id AS scoped_class FROM communication_threads t
   JOIN entity_refs er ON er.id=t.scope_id JOIN classes c ON c.id=er.class_id
   JOIN deployments d ON d.id=c.deployment_id JOIN operations o ON o.id=d.operation_id
-  WHERE o.operator_id=org_id AND o.status='active'
-   AND (org_wide OR o.id::text=ANY(string_to_array(op_ids,',')))
+  WHERE o.status='active'
+   AND (org_id IS NULL OR (o.operator_id=org_id
+    AND (org_wide OR o.id::text=ANY(string_to_array(op_ids,',')))))
    AND t.thread_kind IN ('private','class_discussion','lesson_discussion','study_group','session_chat')
    AND (p_run IS NULL OR t.session_run_id=p_run)
    AND (p_after IS NULL OR t.id>p_after)

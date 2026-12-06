@@ -1,3 +1,4 @@
+import { SessionConversation } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -593,6 +594,12 @@ function ClassroomConnect() {
           ))}
         </div>
       )}
+      {state?.participantId && (connected || state.state === 'ended') ? (
+        <SessionConversation
+          runId={state.runId}
+          live={connected && contactConfirmed}
+        />
+      ) : null}
       <Notice tone="info">
         Device pairing is not attendance or enrollment. Activity receipts and
         connection status refresh from the server while this page is open.

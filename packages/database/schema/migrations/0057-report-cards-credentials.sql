@@ -9,7 +9,7 @@ BEGIN
     SELECT 1 FROM public.becomuna_migration_history
     WHERE version='0056-internal-communications'
       AND model_sha256='95faf771c7fa5d5a0e7bfaff2dc3088c773c3244e6a263d31ebe190d9d3a29a3'
-      AND schema_sha256='4d605fc6f7a221695867ce43d10427f3d2e9d27a6acb6c44d144d0c1df61c36d'
+      AND schema_sha256='40179a2d9e3a0dd256a9f136cd5f07d3969c62e9a56dc7190f64ad1255652593'
   ) THEN
     RAISE EXCEPTION '0057-report-cards-credentials requires the frozen 0056-internal-communications ledger row';
   END IF;

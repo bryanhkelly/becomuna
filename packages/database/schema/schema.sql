@@ -41616,8 +41616,6 @@ DECLARE actor_id uuid:=becomuna_auth.require_command_actor(p_session,p_digest); 
 BEGIN
  IF NOT becomuna_auth.class_message_active(p_class)
  THEN RAISE EXCEPTION 'class correspondence unavailable' USING ERRCODE='insufficient_privilege'; END IF;
- IF nullif(current_setting('becomuna.workspace_organization_id',true),'') IS NULL
- THEN RAISE EXCEPTION 'communication workspace required' USING ERRCODE='insufficient_privilege'; END IF;
  SELECT d.operation_id INTO op FROM classes c JOIN deployments d ON d.id=c.deployment_id WHERE c.id=p_class;
  PERFORM becomuna_auth.require_workspace_operation(op);
  IF NOT (becomuna_auth.class_message_staff(p_class,actor_id,'teacher')
@@ -42135,7 +42133,6 @@ BEGIN
  SELECT * INTO d FROM deployments WHERE id=c.deployment_id;
  IF r.id IS NULL OR r.state NOT IN ('running','ended') OR d.id IS NULL
   OR NOT EXISTS(SELECT 1 FROM operations o WHERE o.id=d.operation_id AND o.status='active')
-  OR nullif(current_setting('becomuna.workspace_organization_id',true),'') IS NULL
  THEN RAISE EXCEPTION 'session conversation unavailable' USING ERRCODE='insufficient_privilege'; END IF;
  PERFORM becomuna_auth.require_workspace_operation(d.operation_id);
  staff:=coalesce(becomuna_auth.has_role_permission(d.operation_id,d.id,c.id,'manage_delivery'),false)
@@ -42233,8 +42230,6 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE t communication_threads%ROWTYPE; scoped_class uuid; scoped_operation uuid;
 BEGIN
  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
- IF nullif(current_setting('becomuna.workspace_organization_id',true),'') IS NULL
- THEN RAISE EXCEPTION 'communication workspace required' USING ERRCODE='insufficient_privilege'; END IF;
  SELECT * INTO t FROM communication_threads WHERE id=p_thread;
  SELECT er.class_id,d.operation_id INTO scoped_class,scoped_operation
  FROM entity_refs er JOIN classes c ON c.id=er.class_id
@@ -42272,14 +42267,15 @@ DECLARE actor_id uuid:=becomuna_auth.require_command_actor(p_session,p_digest);
  org_wide boolean:=coalesce(current_setting('becomuna.workspace_organization_wide',true),'false')='true';
  item record; staff boolean; returned integer:=0;
 BEGIN
- IF org_id IS NULL THEN RAISE EXCEPTION 'communication workspace required' USING ERRCODE='insufficient_privilege'; END IF;
- -- Prefilter the selected workspace before invoking domain access checks.
+ -- Prefilter the selected workspace before invoking domain access checks. A
+ -- learner or guardian has no workspace: participation alone authorizes them.
  FOR item IN
   SELECT t.*,er.class_id AS scoped_class FROM communication_threads t
   JOIN entity_refs er ON er.id=t.scope_id JOIN classes c ON c.id=er.class_id
   JOIN deployments d ON d.id=c.deployment_id JOIN operations o ON o.id=d.operation_id
-  WHERE o.operator_id=org_id AND o.status='active'
-   AND (org_wide OR o.id::text=ANY(string_to_array(op_ids,',')))
+  WHERE o.status='active'
+   AND (org_id IS NULL OR (o.operator_id=org_id
+    AND (org_wide OR o.id::text=ANY(string_to_array(op_ids,',')))))
    AND t.thread_kind IN ('private','class_discussion','lesson_discussion','study_group','session_chat')
    AND (p_run IS NULL OR t.session_run_id=p_run)
    AND (p_after IS NULL OR t.id>p_after)
@@ -45325,5 +45321,83 @@ REVOKE ALL ON FUNCTION becomuna_auth.issue_transcript(uuid,text,uuid,uuid,uuid,u
   FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION becomuna_auth.issue_transcript(uuid,text,uuid,uuid,uuid,uuid)
   TO becomuna_app;
+
+-- forward/0060-workspace-site-scope.sql
+-- Workspace site scope: distinguish site-scoped roles from operation roles
+-- placed at an operation's sites.
+-- Promoted from candidate SQL; apply only through the numbered migration runner.
+
+-- Source: candidates/workspace-site-scope.sql
+-- Workspace site scope: actor_workspaces() places an operation-scoped role at
+-- the operation's sites for display, which made an operation-wide role at a
+-- one-site operation indistinguishable from a role assigned to that site.
+-- site_scoped reports whether the role assignment itself is scoped to the
+-- site, so the API infers a workspace site only for site-confined authority.
+DROP FUNCTION IF EXISTS becomuna_auth.actor_workspaces();
+
+CREATE FUNCTION becomuna_auth.actor_workspaces()
+RETURNS TABLE (
+  organization_id uuid,
+  organization_name text,
+  operation_id uuid,
+  operation_name text,
+  site_id uuid,
+  site_name text,
+  role_code text,
+  permission_code text,
+  site_scoped boolean
+)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public, pg_temp AS $$
+  WITH assigned AS (
+    SELECT r.code AS role_code, perm.code AS permission_code, s.organization_id, s.site_id,
+           s.operation_id, s.class_id, s.deployment_id
+    FROM role_assignments ra
+    JOIN roles r ON r.id = ra.role_id
+    JOIN role_permissions rp ON rp.role_id = r.id
+    JOIN permissions perm ON perm.id = rp.permission_id
+    JOIN entity_refs s ON s.id = ra.scope_id
+    WHERE ra.person_id = becomuna_auth.actor()
+      AND ra.revoked_at IS NULL
+      AND ra.valid_from <= now()
+      AND (ra.valid_to IS NULL OR ra.valid_to > now())
+  ),
+  resolved AS (
+    SELECT assigned.role_code, assigned.permission_code,
+      COALESCE(
+        assigned.organization_id,
+        direct_operation.operator_id,
+        deployment_operation.operator_id,
+        class_operation.operator_id,
+        scope_site.owner_id
+      ) AS organization_id,
+      COALESCE(assigned.operation_id, deployment.operation_id, class_deployment.operation_id) AS operation_id,
+      assigned.site_id
+    FROM assigned
+    LEFT JOIN operations direct_operation ON direct_operation.id = assigned.operation_id
+    LEFT JOIN sites scope_site ON scope_site.id = assigned.site_id
+    LEFT JOIN deployments deployment ON deployment.id = assigned.deployment_id
+    LEFT JOIN operations deployment_operation ON deployment_operation.id = deployment.operation_id
+    LEFT JOIN classes class_row ON class_row.id = assigned.class_id
+    LEFT JOIN deployments class_deployment ON class_deployment.id = class_row.deployment_id
+    LEFT JOIN operations class_operation ON class_operation.id = class_deployment.operation_id
+  )
+  SELECT org.id, org.name, operation_row.id, operation_row.name, site.id, site.name,
+         resolved.role_code, resolved.permission_code,
+         resolved.site_id IS NOT NULL
+  FROM resolved
+  JOIN organizations org ON org.id = resolved.organization_id
+  LEFT JOIN operations operation_row ON operation_row.id = resolved.operation_id
+  LEFT JOIN operation_sites placement
+    ON resolved.site_id IS NULL
+   AND placement.operation_id = resolved.operation_id
+   AND placement.valid_from <= now()
+   AND (placement.valid_to IS NULL OR placement.valid_to > now())
+  LEFT JOIN sites site ON site.id = COALESCE(resolved.site_id, placement.site_id)
+  ORDER BY org.name, operation_row.name NULLS LAST, site.name NULLS LAST,
+           resolved.role_code, resolved.permission_code
+$$;
+
+REVOKE ALL ON FUNCTION becomuna_auth.actor_workspaces() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION becomuna_auth.actor_workspaces() TO becomuna_app;
 
 COMMIT;

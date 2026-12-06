@@ -384,8 +384,7 @@ function StaffCare({
   sourceId: string;
   personId: string;
 }) {
-  const { client, context, headers, scopeKey, session, operationId } =
-    useScopedSdk();
+  const { client, headers, scopeKey, session, operationId } = useScopedSdk();
   const capabilities = session?.workspace.capabilities ?? [];
   const [revision, setRevision] = useState(0);
   const subjects = useSdkQuery(
@@ -443,7 +442,7 @@ function StaffCare({
           <h2>
             {subject.givenName} {subject.familyName}
           </h2>
-          {source === 'class' && context.siteId ? (
+          {source === 'class' && session?.workspace.siteScoped ? (
             <Notice tone="info">
               For a site-scoped concern, open the session participant's support
               and safety workspace. Class-wide reporting requires an operation

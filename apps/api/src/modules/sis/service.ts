@@ -1,5 +1,4 @@
 import {
-  explicitSiteSelection,
   requireAttributedWorkspace,
   requireCommandAttribution,
   requireOperationWorkspace as requireOperation,
@@ -194,7 +193,7 @@ export function createSisService(database: Database) {
         false,
         async (sql, principal) => {
           requireAttributedWorkspace(principal);
-          if (explicitSiteSelection()) {
+          if (principal.workspace.siteScoped) {
             throw new ApiError(
               403,
               'forbidden',
@@ -467,7 +466,7 @@ export function createSisService(database: Database) {
                 'Select an operation.',
               );
             requireOperation(principal, query.operationId);
-            if (explicitSiteSelection())
+            if (principal.workspace.siteScoped)
               throw new ApiError(
                 403,
                 'forbidden',
@@ -567,7 +566,7 @@ export function createSisService(database: Database) {
                 'Select an operation.',
               );
             requireOperation(principal, body.operationId);
-            if (explicitSiteSelection())
+            if (principal.workspace.siteScoped)
               throw new ApiError(
                 403,
                 'forbidden',
@@ -604,7 +603,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
-          if (explicitSiteSelection())
+          if (principal.workspace.siteScoped)
             throw new ApiError(
               403,
               'forbidden',
@@ -677,7 +676,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
-          if (explicitSiteSelection()) {
+          if (principal.workspace.siteScoped) {
             throw new ApiError(
               403,
               'forbidden',
@@ -738,7 +737,7 @@ export function createSisService(database: Database) {
               );
             }
             requireOperation(principal, query.operationId);
-            if (explicitSiteSelection()) {
+            if (principal.workspace.siteScoped) {
               throw new ApiError(
                 403,
                 'forbidden',
@@ -852,7 +851,7 @@ export function createSisService(database: Database) {
           requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             !principal.workspace.capabilities.includes('read_attendance')
           ) {
             throw new ApiError(
@@ -904,7 +903,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
-          if (explicitSiteSelection()) {
+          if (principal.workspace.siteScoped) {
             throw new ApiError(
               403,
               'forbidden',
@@ -1056,7 +1055,7 @@ export function createSisService(database: Database) {
           requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== query.operationId)
           )
@@ -1119,7 +1118,7 @@ export function createSisService(database: Database) {
           requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== body.operationId)
           )
@@ -1171,7 +1170,7 @@ export function createSisService(database: Database) {
           requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== query.operationId)
           )
@@ -1217,7 +1216,7 @@ export function createSisService(database: Database) {
           requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== body.operationId)
           )
@@ -1256,7 +1255,7 @@ export function createSisService(database: Database) {
           requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== query.operationId)
           )
@@ -1303,7 +1302,7 @@ export function createSisService(database: Database) {
           requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== body.operationId)
           )
@@ -1343,7 +1342,7 @@ export function createSisService(database: Database) {
           requireCommandAttribution(principal);
           requireOperation(principal, query.operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== query.operationId)
           ) {
@@ -1394,7 +1393,7 @@ export function createSisService(database: Database) {
           requireCommandAttribution(principal);
           requireOperation(principal, body.operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== body.operationId)
           ) {
@@ -1461,7 +1460,7 @@ export function createSisService(database: Database) {
         async (sql, principal) => {
           requireOperation(principal, operationId);
           if (
-            explicitSiteSelection() ||
+            principal.workspace.siteScoped ||
             (principal.workspace.operationId &&
               principal.workspace.operationId !== operationId)
           ) {

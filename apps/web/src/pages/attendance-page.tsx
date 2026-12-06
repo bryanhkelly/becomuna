@@ -29,7 +29,9 @@ type AttendanceState =
 
 export function AttendancePage() {
   const { operationId, scopeKey, session } = useSession();
-  if (session?.workspace.siteId) {
+  // Site attendance is for site-scoped authority. A site that is only the
+  // placement of an operation-wide role keeps the operation workspace.
+  if (session?.workspace.siteScoped && session.workspace.siteId) {
     return (
       <SiteSessionAttendancePage
         key={scopeKey}

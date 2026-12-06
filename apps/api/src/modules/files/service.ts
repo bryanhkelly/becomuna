@@ -8,6 +8,7 @@ import {
   requireTeacherWorkspace,
   requireWorkspaceSelection,
   withPrincipal,
+  requireResourceInWorkspace,
 } from '../../foundation/context.js';
 import type { Database } from '../../foundation/database.js';
 import { ApiError, requireVisibleResult } from '../../foundation/errors.js';
@@ -240,15 +241,7 @@ export function createFileUploadService(
           [occurrenceId],
         )
       ).rows[0];
-      if (
-        !scope ||
-        principal.workspace.state !== 'resolved' ||
-        !classInWorkspace(principal, scope) ||
-        (principal.workspace.siteId !== null &&
-          principal.workspace.siteId !== scope.site_id)
-      ) {
-        throw new ApiError(404, 'not_found', 'The resource was not found.');
-      }
+      requireResourceInWorkspace(principal, scope);
       const allowed = (
         await sql.query<{ allowed: boolean }>(
           'SELECT becomuna_auth.instruction_classroom_rehearsal_allowed($1) AS allowed',
@@ -607,15 +600,7 @@ export function createFileUploadService(
               [runId],
             )
           ).rows[0];
-          if (
-            !scope ||
-            principal.workspace.state !== 'resolved' ||
-            !classInWorkspace(principal, scope) ||
-            (principal.workspace.siteId !== null &&
-              principal.workspace.siteId !== scope.site_id)
-          ) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          requireResourceInWorkspace(principal, scope);
           const result = await sql.query<{
             asset_id: string;
             upload_id: string;

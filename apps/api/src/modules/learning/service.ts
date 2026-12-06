@@ -133,7 +133,7 @@ async function requireAwardScope(
   if (
     !scope ||
     principal.workspace.state !== 'resolved' ||
-    principal.workspace.siteId !== null ||
+    principal.workspace.siteScoped ||
     !classInWorkspace(principal, scope)
   ) {
     throw new ApiError(
@@ -166,7 +166,7 @@ async function requireDeploymentAwardScope(
   if (
     !scope ||
     principal.workspace.state !== 'resolved' ||
-    principal.workspace.siteId !== null ||
+    principal.workspace.siteScoped ||
     !classInWorkspace(principal, scope)
   ) {
     throw new ApiError(
@@ -813,7 +813,7 @@ export function createLearningService(database: Database) {
           requireWorkspaceSelection(principal);
           if (
             principal.workspace.organizationId !== issuerId ||
-            principal.workspace.siteId ||
+            principal.workspace.siteScoped ||
             (query.operationId &&
               !classInWorkspace(principal, {
                 organization_id: issuerId,
@@ -1080,7 +1080,7 @@ export function createLearningService(database: Database) {
         true,
         async (sql, principal) => {
           const scope = requireLearnerGrantScope(principal, path);
-          if (principal.workspace.siteId) {
+          if (principal.workspace.siteScoped) {
             throw new ApiError(
               403,
               'forbidden',
@@ -1127,7 +1127,7 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           const scope = requireLearnerGrantScope(principal, path);
-          if (principal.workspace.siteId)
+          if (principal.workspace.siteScoped)
             throw new ApiError(
               403,
               'forbidden',
@@ -1167,7 +1167,7 @@ export function createLearningService(database: Database) {
         false,
         async (sql, principal) => {
           const scope = requireLearnerGrantScope(principal, path);
-          if (principal.workspace.siteId)
+          if (principal.workspace.siteScoped)
             throw new ApiError(
               403,
               'forbidden',

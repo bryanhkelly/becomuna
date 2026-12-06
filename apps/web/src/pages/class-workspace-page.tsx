@@ -1,3 +1,4 @@
+import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import {
   Button,
   ContentTabs,
@@ -165,6 +166,19 @@ export function ClassWorkspacePage() {
           id: 'schedule',
           label: 'Schedule',
           content: <SchedulePanel sessions={workspace.data.schedule} />,
+        },
+        {
+          id: 'messages',
+          label: 'Messages',
+          // Mounted only while selected: the conversation polls for new
+          // messages, which must not run behind a hidden tab.
+          content:
+            searchParams.get('view') === 'messages' ? (
+              <InternalMessagesPanel
+                key={`${scopeKey}:${classId}`}
+                classId={classId}
+              />
+            ) : null,
         },
         {
           id: 'study-groups',

@@ -22,7 +22,10 @@ function initialContext(): ApiContextValue {
   try {
     const saved = JSON.parse(
       localStorage.getItem(configurationKey) || '{}',
-    ) as Partial<ApiContextValue>;
+    ) as Partial<ApiContextValue> & { siteId?: unknown };
+    // Earlier releases persisted a server-inferred site as an explicit
+    // selection; discard it so only deliberate selections are sent.
+    delete saved.siteId;
     return {
       ...defaultApiContext,
       ...saved,

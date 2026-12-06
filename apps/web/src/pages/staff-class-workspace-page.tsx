@@ -1,3 +1,4 @@
+import { InternalMessagesPanel } from '../components/internal-messages-panel.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
 import {
   Button,
@@ -127,6 +128,19 @@ export function StaffClassWorkspacePage() {
   const tabs = [
     ...(canTeach
       ? [
+          {
+            id: 'messages',
+            label: 'Messages',
+            // Mounted only while selected: the conversation polls for new
+            // messages, which must not run behind a hidden tab.
+            content:
+              searchParams.get('view') === 'messages' ? (
+                <InternalMessagesPanel
+                  key={`${scopeKey}:${classId}`}
+                  classId={classId}
+                />
+              ) : null,
+          },
           {
             id: 'period-grades',
             label: 'Period grades',

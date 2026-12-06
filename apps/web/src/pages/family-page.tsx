@@ -200,6 +200,9 @@ export function FamilyPage() {
             <Link to={`/family/classes/${item.classId}/study-groups`}>
               Study group permissions
             </Link>
+            <Link to={`/messages?classId=${encodeURIComponent(item.classId)}`}>
+              Message Class contacts
+            </Link>
           </div>
         ),
       },

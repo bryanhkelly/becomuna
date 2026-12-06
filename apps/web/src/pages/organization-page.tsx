@@ -415,7 +415,7 @@ export function OrganizationPage() {
                             name: 'siteId',
                             label: 'Site ID',
                             required: true,
-                            initialValue: context.siteId,
+                            initialValue: session?.workspace.siteId ?? '',
                           },
                           { name: 'name', label: 'Space name', required: true },
                           {

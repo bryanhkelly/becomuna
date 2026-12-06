@@ -8,7 +8,8 @@ import {
   requireWorkspaceSelection,
   withPrincipal,
   requireCommandAttribution,
-  explicitSiteSelection,
+  requireResourceInWorkspace,
+  siteInWorkspace,
 } from '../../foundation/context.js';
 import { ApiError } from '../../foundation/errors.js';
 import {
@@ -30,30 +31,6 @@ function classItem(row: repository.ClassRow) {
   };
 }
 
-// An actor with no organization workspace holds no staff role; learner
-// participation is then authorized by the database through active enrollment.
-// Any actor with a workspace keeps the full workspace and site boundary.
-function requireResourceWorkspace(
-  principal: Principal,
-  scope:
-    | { organization_id: string; operation_id: string; site_id: string | null }
-    | undefined,
-) {
-  requireWorkspaceSelection(principal);
-  if (scope && principal.workspace.state === 'none') {
-    return;
-  }
-  if (
-    !scope ||
-    principal.workspace.state !== 'resolved' ||
-    !classInWorkspace(principal, scope) ||
-    (principal.workspace.siteId !== null &&
-      principal.workspace.siteId !== scope.site_id)
-  ) {
-    throw new ApiError(404, 'not_found', 'The resource was not found.');
-  }
-}
-
 function requireReceipt(actual: string | undefined, expected: string) {
   if (actual !== expected) {
     throw new ApiError(
@@ -72,7 +49,9 @@ async function requireInstructionResourceWorkspace(
   resourceId: string,
 ) {
   const scope = (await repository.resourceScope(sql, kind, resourceId)).rows[0];
-  requireResourceWorkspace(principal, scope);
+  // A learner without any workspace is authorized by the database through
+  // active enrollment; staff keep the workspace boundary.
+  requireResourceInWorkspace(principal, scope, { participants: true });
 }
 
 // Class-wide administration is operation scoped; a site-only selection
@@ -553,19 +532,15 @@ export function createInstructionService(database: Database) {
         false,
         async (sql, principal) => {
           requireCommandAttribution(principal);
-          requireWorkspaceSelection(principal);
           const scope = (await repository.resourceScope(sql, 'run', runId))
             .rows[0];
-          if (
-            !scope ||
-            (principal.workspace.state !== 'none' &&
-              (principal.workspace.state !== 'resolved' ||
-                !classInWorkspace(principal, scope) ||
-                (principal.workspace.siteId !== null &&
-                  principal.workspace.siteId !== body.siteId)))
-          ) {
-            throw new ApiError(404, 'not_found', 'The resource was not found.');
-          }
+          // The device pairs at the site it reports; an explicitly selected
+          // site must match it.
+          requireResourceInWorkspace(
+            principal,
+            scope && { ...scope, site_id: body.siteId },
+            { participants: true },
+          );
           const result = await repository.pairPersonalDevice(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -821,7 +796,7 @@ export function createInstructionService(database: Database) {
           const scope = (
             await repository.deliveryScope(sql, occurrenceId, null)
           ).rows[0];
-          requireResourceWorkspace(principal, scope);
+          requireResourceInWorkspace(principal, scope, { participants: true });
           const result = await repository.openDelivery(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -849,7 +824,7 @@ export function createInstructionService(database: Database) {
           const scope = (
             await repository.deliveryScope(sql, occurrenceId, body.runId)
           ).rows[0];
-          requireResourceWorkspace(principal, scope);
+          requireResourceInWorkspace(principal, scope, { participants: true });
           const result = await repository.finishDelivery(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -882,7 +857,7 @@ export function createInstructionService(database: Database) {
           requireCommandAttribution(principal);
           const scope = (await repository.supervisionScope(sql, blockId))
             .rows[0];
-          requireResourceWorkspace(principal, scope);
+          requireResourceInWorkspace(principal, scope, { participants: true });
           const result = await repository.acceptHandoff(sql, {
             sessionId: principal.sessionId,
             digest: principal.digest,
@@ -1062,7 +1037,7 @@ export function createInstructionService(database: Database) {
             state: body.state,
             runId: body.runId ?? null,
             explanation: body.explanation ?? null,
-            siteId: explicitSiteSelection(),
+            siteId: principal.workspace.selectedSiteId,
           });
           const receipt = row.rows[0];
           if (receipt?.id !== body.revisionId) {
@@ -1238,8 +1213,7 @@ export function createInstructionService(database: Database) {
                 principal.workspace.operationIds.includes(row.operation_id) &&
                 (!principal.workspace.operationId ||
                   principal.workspace.operationId === row.operation_id) &&
-                (!principal.workspace.siteId ||
-                  principal.workspace.siteId === row.site_id)
+                siteInWorkspace(principal, row.site_id)
               ) {
                 visible.push(row);
                 if (visible.length > limit) break;

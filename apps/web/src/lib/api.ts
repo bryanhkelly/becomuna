@@ -8,7 +8,6 @@ export interface ApiContextValue {
   accessToken: string;
   organizationId: string;
   operationId: string;
-  siteId: string;
 }
 
 export const defaultApiContext: ApiContextValue = {
@@ -16,7 +15,6 @@ export const defaultApiContext: ApiContextValue = {
   accessToken: '',
   organizationId: '',
   operationId: '',
-  siteId: '',
 };
 
 const scopedClients = new WeakMap<
@@ -45,7 +43,6 @@ export function apiHeaders(context: ApiContextValue) {
     ...(context.operationId
       ? { 'x-becomuna-operation': context.operationId }
       : {}),
-    ...(context.siteId ? { 'x-becomuna-site': context.siteId } : {}),
   };
 }
 

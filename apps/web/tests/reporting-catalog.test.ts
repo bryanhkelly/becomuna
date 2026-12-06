@@ -20,6 +20,7 @@ function context(
       organizationId,
       operationId: null,
       siteId: null,
+      siteScoped: false,
       roles,
       capabilities,
     },
@@ -83,7 +84,10 @@ void test('organization, operation and site levels follow selected scope', () =>
   assert.equal(reportingLevel(session), 'Organization workspace');
   session.workspace.operationId = 'operation';
   assert.equal(reportingLevel(session), 'Operation workspace');
+  // A resolved placement site alone does not narrow an operation workspace.
   session.workspace.siteId = 'site';
+  assert.equal(reportingLevel(session), 'Operation workspace');
+  session.workspace.siteScoped = true;
   assert.equal(reportingLevel(session), 'Site workspace');
 });
 

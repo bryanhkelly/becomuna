@@ -33,8 +33,16 @@ export interface Workspace {
   organizationName: string | null;
   operationId: string | null;
   operationName: string | null;
+  /** Resolved site metadata: the single site visible in scope, including the
+   * placement of an operation-scoped role. It does not by itself narrow. */
   siteId: string | null;
   siteName: string | null;
+  /** Authority is narrowed to `siteId`: the site was explicitly selected, or
+   * every role in scope is assigned to sites. Operation- and
+   * organization-wide authority is never narrowed by an inferred site. */
+  siteScoped: boolean;
+  /** The site this request explicitly selected, if any. */
+  selectedSiteId: string | null;
   roles: string[];
   capabilities: string[];
   operationIds: string[];
@@ -55,6 +63,9 @@ export interface WorkspaceRow extends QueryResultRow {
   site_name: string | null;
   role_code: string;
   permission_code: string;
+  /** The role assignment itself is scoped to the site. An operation-scoped
+   * role is also listed at each site where the operation is placed. */
+  site_scoped: boolean;
 }
 
 export interface RequestSelection {
@@ -218,6 +229,13 @@ export function projectWorkspace(
   const activeOperation =
     visibleOperations.length === 1 ? visibleOperations[0] : undefined;
   const activeSite = visibleSites.length === 1 ? visibleSites[0] : undefined;
+  // The resolved site narrows authority only when it was selected or when
+  // every role in scope is assigned to sites. Operation- and organization-wide
+  // roles are never narrowed by their operation's placement.
+  const siteConfined =
+    scoped.length > 0 && scoped.every((row) => row.site_scoped);
+  const siteScoped =
+    activeSite !== undefined && (Boolean(requested.siteId) || siteConfined);
   const state =
     organizations.length === 0
       ? 'none'
@@ -236,6 +254,8 @@ export function projectWorkspace(
       operationName: activeOperation?.name ?? null,
       siteId: activeSite?.siteId ?? null,
       siteName: activeSite?.name ?? null,
+      siteScoped,
+      selectedSiteId: requested.siteId ?? null,
       roles: [...new Set(scoped.map((row) => row.role_code))],
       capabilities: [...new Set(scoped.map((row) => row.permission_code))],
       operationIds: visibleOperations.map((item) => item.operationId),
@@ -334,6 +354,30 @@ const operationPermissions = new Set([
 ]);
 const directoryPermissions = new Set(['read_directory', 'manage_organization']);
 
+/** Every operation of an organization, read in ordered pages so a network
+ * of any size expands completely rather than truncating at one page. */
+async function listAllOperations(
+  sql: Sql,
+  organizationId: string,
+): Promise<{ id: string; name: string }[]> {
+  const pageSize = 100;
+  const operations: { id: string; name: string }[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const page: { rows: { id: string; name: string }[] } = await sql.query<{
+      id: string;
+      name: string;
+    }>(`SELECT id, name FROM becomuna_auth.list_operations($1, $2, $3)`, [
+      organizationId,
+      pageSize,
+      after,
+    ]);
+    operations.push(...page.rows);
+    if (page.rows.length < pageSize) return operations;
+    after = page.rows[page.rows.length - 1]?.id ?? null;
+  }
+}
+
 /** The actor's workspace rows. Organization-wide roles that carry an
  * operation-level permission are expanded to the organization's operations,
  * so the operation projected at sign-in is accepted when it is selected on
@@ -346,7 +390,7 @@ export async function listActorWorkspaces(
 ): Promise<{ rows: WorkspaceRow[] }> {
   const { rows } = await sql.query<WorkspaceRow>(
     `SELECT organization_id, organization_name, operation_id, operation_name,
-            site_id, site_name, role_code, permission_code
+            site_id, site_name, role_code, permission_code, site_scoped
      FROM becomuna_auth.actor_workspaces()`,
   );
   const directory = new Set(
@@ -365,14 +409,11 @@ export async function listActorWorkspaces(
   for (const organizationId of new Set(
     expandable.map((row) => row.organization_id),
   )) {
-    const operations = await sql.query<{ id: string; name: string }>(
-      `SELECT id, name FROM becomuna_auth.list_operations($1, 100, NULL)`,
-      [organizationId],
-    );
+    const operations = await listAllOperations(sql, organizationId);
     for (const row of expandable.filter(
       (item) => item.organization_id === organizationId,
     )) {
-      for (const operation of operations.rows) {
+      for (const operation of operations) {
         expanded.push({
           ...row,
           operation_id: operation.id,
@@ -539,9 +580,54 @@ export function requireOrganizationLevelSelection(
   }
 }
 
-/** The site the request explicitly selected, never one inferred from a single visible site. */
-export function explicitSiteSelection(): string | null {
-  return activeSelection().siteId ?? null;
+/** The site rule shared by every workspace resource check and list filter.
+ * An explicitly selected site must match exactly. A site-scoped workspace
+ * excludes other sites but not work without a site (an online session),
+ * which grants decide. Resolved site metadata alone never narrows. */
+export function siteInWorkspace(
+  principal: Principal,
+  resourceSiteId: string | null,
+): boolean {
+  const { selectedSiteId, siteId, siteScoped } = principal.workspace;
+  if (selectedSiteId !== null) {
+    return selectedSiteId === resourceSiteId;
+  }
+  return !siteScoped || resourceSiteId === null || siteId === resourceSiteId;
+}
+
+export interface ResourceScope {
+  organization_id: string;
+  operation_id: string;
+  site_id: string | null;
+}
+
+/** The canonical resource workspace guard. The resource must lie in the
+ * resolved organization and operations. An explicitly selected site must
+ * match the resource's site exactly. A site-confined workspace excludes
+ * resources at other sites but not work without a site (an online session),
+ * which its grants decide. With `participants`, an actor without any
+ * workspace (a learner or guardian) passes through to the database, whose
+ * participation grants remain authoritative. A missing scope is not found.
+ */
+export function requireResourceInWorkspace(
+  principal: Principal,
+  scope: ResourceScope | undefined,
+  options: { participants?: boolean } = {},
+): asserts scope is ResourceScope {
+  requireWorkspaceSelection(principal);
+  if (!scope) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
+  if (options.participants && principal.workspace.state === 'none') {
+    return;
+  }
+  if (
+    principal.workspace.state !== 'resolved' ||
+    !classInWorkspace(principal, scope) ||
+    !siteInWorkspace(principal, scope.site_id)
+  ) {
+    throw new ApiError(404, 'not_found', 'The resource was not found.');
+  }
 }
 
 /** Apply the shared attribution and workspace preconditions in their original order. */

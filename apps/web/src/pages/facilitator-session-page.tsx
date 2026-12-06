@@ -1,3 +1,4 @@
+import { SessionConversation } from '../components/internal-messages-panel.js';
 import { ClassroomActivityRelease } from '../components/classroom-activity-release.js';
 import { ClassroomParticipantsPanel } from '../components/classroom-participants-panel.js';
 import { ClassroomRunControls } from '../components/classroom-run-controls.js';
@@ -794,6 +795,12 @@ function FacilitatorSession({ occurrenceId }: { occurrenceId: string }) {
                 outcome.
               </Notice>
             </Panel>
+            {state && (state.state === 'running' || state.state === 'ended') ? (
+              <SessionConversation
+                runId={state.runId}
+                live={state.state === 'running'}
+              />
+            ) : null}
             <Panel
               title="Classroom display"
               description="Project the accepted prompt and current join code without exposing the roster or staff controls."

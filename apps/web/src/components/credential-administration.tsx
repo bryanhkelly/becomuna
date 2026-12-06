@@ -174,7 +174,7 @@ export function CredentialAdministration({
       <Link to={id ? `${base}/${id}` : base}>
         {isClass ? 'Back to Class' : 'Back to deployment'}
       </Link>
-      {!id || !permission || session?.workspace.siteId ? (
+      {!id || !permission || session?.workspace.siteScoped ? (
         <Notice tone="info">
           Select an authorized organization or operation workspace with
           credential administration permission.
