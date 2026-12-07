@@ -423,7 +423,9 @@ for (const name of [fresh, upgraded, compiled]) {
     platformRole !==
     'platform_operator|Platform Super Administrator|administer_accounts,establish_organization|0'
   ) {
-    throw new Error(`Unexpected platform role catalog or assignment in ${name}.`);
+    throw new Error(
+      `Unexpected platform role catalog or assignment in ${name}.`,
+    );
   }
 }
 
