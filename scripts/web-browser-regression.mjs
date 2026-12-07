@@ -319,8 +319,16 @@ try {
         response.url().endsWith('/' + other.assignmentId + '/acceptance'),
     );
     await submitRole.click();
-    assert.equal((await rejected).status(), 403);
-    await submitRole.waitFor({ state: 'visible' });
+    // Conceal assignments that do not belong to the actor.
+    assert.equal((await rejected).status(), 404);
+    await page.waitForFunction(() => {
+      const buttons = [...globalThis.document.querySelectorAll('button')];
+      return buttons.some(
+        (button) =>
+          button.textContent?.trim() === 'Accept assigned role' &&
+          !button.disabled,
+      );
+    });
     await assignment.fill(learner.assignmentId);
     const accepted = page.waitForResponse(
       (response) =>

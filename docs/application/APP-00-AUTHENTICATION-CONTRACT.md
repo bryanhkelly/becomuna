@@ -95,10 +95,12 @@ belongs to the actor. Refresh the session and verify `platform_operator`,
 `establish_organization`, and `administer_accounts` in the platform scope.
 Verify unrelated tenant access remains denied.
 
-**Release blocker:** an independently authorized production owner provisioning
-mechanism and its operational approval/delivery channel must exist before the
-first real administrator can activate access. The owner cannot self-register
-as a platform operator through the ordinary institutional invitation API.
+**Release blocker:** the first real administrator must be provisioned through
+the independently authorized owner-controlled procedure in
+[production owner enrollment](../setup/BUILD-RELEASE-DEPLOYMENT.md#production-owner-enrollment).
+The owner cannot self-register as a platform operator through the ordinary
+institutional invitation API. The local preflight utility verifies readiness;
+it cannot authorize or execute privileged account provisioning.
 
 ## Synthetic Development Sessions
 

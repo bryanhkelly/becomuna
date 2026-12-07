@@ -72,6 +72,32 @@ arguments. The script exits nonzero if any required native account or role
 state is missing. It does not create accounts, grants, or invitations and
 cannot substitute for authenticated live API acceptance.
 
+### Production owner enrollment
+
+The first platform administrator is a separately approved operational change,
+not an application self-registration or a migration that grants a person
+privileges. The owner must independently verify the intended recipient and
+mailbox, the approval record, and the exact production database. Maintain
+evidence of this approval in the owner's private change-management system.
+
+Run the read-only preflight `npm run auth:owner:preflight` from the approved
+revision with the intended database name, platform organization UUID and owner
+email as arguments. Use the authorized owner connection in
+`MIGRATION_DATABASE_URL`. Set `BECOMUNA_OWNER_DB_HOST` and
+`BECOMUNA_OWNER_DB_ROLE` to the independently confirmed direct database host
+and database owner principal. The preflight checks the owner, TLS, migration
+ledger, role catalog, platform scope and first-owner eligibility. It neither
+creates identities nor issues invitation codes.
+
+A database owner with the separately approved operational provisioning
+capability must perform the actual account and invitation creation. Do not
+execute synthetic scripts against production, reuse a reserved persona,
+manually activate an unverified identity, or infer approval from possession of
+an email address. Keep invitation delivery private and complete the ordinary
+native invitation and role acceptance lifecycle. If provisioning is not
+authorized in the current execution environment, stop and escalate to the
+authorized owner rather than routing around the restriction.
+
 ## Performance and dependency security
 
 Run `npm run release:bundle` after the web build to measure the gzip size of

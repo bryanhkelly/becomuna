@@ -27,6 +27,7 @@
     "auth:bootstrap-native-personas": "node scripts/bootstrap-synthetic-administrator.mjs",
     "auth:activate-native-personas": "node scripts/accept-synthetic-administrator.mjs",
     "auth:open-native-persona": "node scripts/synthetic-native-session.mjs",
+    "auth:owner:preflight": "node scripts/preflight-platform-owner.mjs",
     "db:migrate": "node scripts/db-migrate.mjs",
     "db:migration-equivalence": "node scripts/verify-migration-equivalence.mjs",
     "contracts:generate": "node packages/contracts/scripts/generate-contract.mjs --write",
