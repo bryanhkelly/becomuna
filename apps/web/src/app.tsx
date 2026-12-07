@@ -539,8 +539,9 @@ function RoleInvitationPage() {
     <PageFrame id="main-content" width="reading" tabIndex={-1}>
       <h1 tabIndex={-1}>Accept role invitation</h1>
       <p>
-        Enter the assignment reference supplied by your authorized administrator.
-        Accepting an invitation does not create a new role or grant.
+        Enter the assignment reference supplied by your authorized
+        administrator. Accepting an invitation does not create a new role or
+        grant.
       </p>
       <OperationForm
         compact
@@ -1347,10 +1348,7 @@ export function App() {
         <RouteFocus />
         <Routes>
           <Route path="/" element={<DashboardRoute />} />
-          <Route
-            path="/me/role-invitation"
-            element={<RoleInvitationPage />}
-          />
+          <Route path="/me/role-invitation" element={<RoleInvitationPage />} />
           <Route path="/intelligence" element={<IntelligencePage />} />
           <Route path="/intelligence/:domain" element={<IntelligencePage />} />
           <Route path="/reports" element={<ReportCenterPage />} />
