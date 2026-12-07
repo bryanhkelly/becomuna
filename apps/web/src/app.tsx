@@ -34,6 +34,9 @@ import {
 } from 'react-router-dom';
 import { decodeUuidPathParam } from '@becomuna/sdk';
 import { useAuthentication, useSession } from './lib/session.js';
+import { useScopedSdk } from './lib/use-scoped-sdk.js';
+import { unwrap } from './lib/api.js';
+import { OperationForm, formText } from './components/operation-form.js';
 import { calendarSources } from './lib/calendar-sources.js';
 
 import { classroomFragmentAfterSignIn } from './lib/classroom-code.js';
@@ -512,6 +515,62 @@ function SignInPage() {
           </Button>
         </form>
       </div>
+    </PageFrame>
+  );
+}
+
+/** Accept only an assignment already issued to the authenticated actor. */
+function RoleInvitationPage() {
+  const { client, session, reload } = useScopedSdk();
+  const navigate = useNavigate();
+
+  if (!isPersonalContext(session)) {
+    return (
+      <PageFrame id="main-content" width="reading" tabIndex={-1}>
+        <h1 tabIndex={-1}>Accept role invitation</h1>
+        <Notice tone="attention">
+          Switch to your own account context before accepting an invitation.
+        </Notice>
+      </PageFrame>
+    );
+  }
+
+  return (
+    <PageFrame id="main-content" width="reading" tabIndex={-1}>
+      <h1 tabIndex={-1}>Accept role invitation</h1>
+      <p>
+        Enter the assignment reference supplied by your authorized administrator.
+        Accepting an invitation does not create a new role or grant.
+      </p>
+      <OperationForm
+        compact
+        fields={[
+          {
+            name: 'assignmentId',
+            label: 'Assignment reference',
+            required: true,
+          },
+        ]}
+        submitLabel="Accept assigned role"
+        successLabel="Role accepted."
+        onSubmit={async (values) => {
+          const assignmentId = decodeUuidPathParam(
+            formText(values['assignmentId']).trim(),
+          );
+          if (!assignmentId) {
+            throw new Error('Enter a valid assignment reference.');
+          }
+          return unwrap(
+            await client.POST('/api/v1/role-assignments/{assignmentId}/acceptance', {
+              params: { path: { assignmentId } },
+            }),
+          );
+        }}
+        onSuccess={async () => {
+          await reload();
+          await navigate('/', { replace: true });
+        }}
+      />
     </PageFrame>
   );
 }
@@ -1133,6 +1192,16 @@ function AuthenticatedShell({ children }: { children: ReactNode }) {
           <span>
             {session.workspace.roles.join(', ') || 'No workspace role'}
           </span>
+          {canViewPersonalActivity ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => void navigate('/me/role-invitation')}
+            >
+              Accept role invitation
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="ghost"
@@ -1277,6 +1346,10 @@ export function App() {
         <RouteFocus />
         <Routes>
           <Route path="/" element={<DashboardRoute />} />
+          <Route
+            path="/me/role-invitation"
+            element={<RoleInvitationPage />}
+          />
           <Route path="/intelligence" element={<IntelligencePage />} />
           <Route path="/intelligence/:domain" element={<IntelligencePage />} />
           <Route path="/reports" element={<ReportCenterPage />} />

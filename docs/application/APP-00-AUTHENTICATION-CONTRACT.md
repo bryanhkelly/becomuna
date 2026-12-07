@@ -67,6 +67,34 @@ Alex Platform Administrator (`10000000-0000-4000-8000-000000001009`) is the rese
 
 The existing canonical `platform_operator` role is the super-administrator role. It carries `establish_organization` and `administer_accounts`. Alex's explicit assignments over the eight approved synthetic tenant organizations remain separate from that platform role. The activation script verifies that the unrelated tenant is still denied. APP-00 does not create a second super-administrator role or infer authority from a display name.
 
+### Production owner onboarding
+
+Production owner enrollment must be authorized independently through the
+database owner's approved operational process. The synthetic bootstrap is
+never a production onboarding mechanism. Do not expose a public endpoint,
+email allowlist, or automatic grant on sign-in to establish platform authority.
+
+The initial owner must have a distinct real person and account, a self grant,
+a verified contact through the approved invitation process, and an explicit
+platform-scoped `platform_operator` assignment. A pending assignment does not
+provide privileges. Deliver a short-lived, single-use native access invitation
+through a verified private channel; do not log or commit its code. The
+authorized operator provides the assignment reference separately.
+
+After accepting the native invitation in APP-00, the owner opens **Accept role
+invitation** from the signed-in account controls. This is also available to a
+signed-in person without an institutional workspace. It calls the existing
+authenticated role-acceptance API; it does not create roles, bind identities,
+or confer authority on its own. The API must verify that the assignment
+belongs to the actor. Refresh the session and verify `platform_operator`,
+`establish_organization`, and `administer_accounts` in the platform scope.
+Verify unrelated tenant access remains denied.
+
+**Release blocker:** an independently authorized production owner provisioning
+mechanism and its operational approval/delivery channel must exist before the
+first real administrator can activate access. The owner cannot self-register
+as a platform operator through the ordinary institutional invitation API.
+
 ## Synthetic Development Sessions
 
 Owner-controlled scripts in the repository root:

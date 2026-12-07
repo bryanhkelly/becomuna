@@ -50,6 +50,20 @@ protected environments, pinned deployment tooling, production approval,
 deployment serialization and rollback permissions. Verify environment-specific
 configuration before sharing an artifact across providers.
 
+## Production platform owner readiness
+
+Before declaring a first production deployment administratively ready, the
+authorized database owner must verify that a real platform operator is
+provisioned for the intended platform organization, has accepted the role
+through the canonical API, and has an active authenticated account. Do not run
+synthetic bootstrap scripts or use reserved synthetic personas in production.
+
+Use the [APP-00 production owner onboarding contract](../application/APP-00-AUTHENTICATION-CONTRACT.md)
+for activation and authorization acceptance criteria. Missing owner
+provisioning is a release blocker, not a reason to relax access controls.
+Record the approval, target environment, role scope and acceptance outcome
+without recording access or invitation codes.
+
 ## Performance and dependency security
 
 Run `npm run release:bundle` after the web build to measure the gzip size of
