@@ -159,7 +159,8 @@ if (
   !first.includes('applied 0061-registration-readback') ||
   !first.includes('applied 0062-friendly-site-identity') ||
   !first.includes('applied 0063-managed-go-links') ||
-  !first.includes('applied 0064-instruction-participant-scope')
+  !first.includes('applied 0064-instruction-participant-scope') ||
+  !first.includes('applied 0065-platform-role-catalog')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -220,7 +221,8 @@ if (
   !second.includes('skipped 0061-registration-readback') ||
   !second.includes('skipped 0062-friendly-site-identity') ||
   !second.includes('skipped 0063-managed-go-links') ||
-  !second.includes('skipped 0064-instruction-participant-scope')
+  !second.includes('skipped 0064-instruction-participant-scope') ||
+  !second.includes('skipped 0065-platform-role-catalog')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -315,7 +317,8 @@ if (
   !upgrade.includes('applied 0061-registration-readback') ||
   !upgrade.includes('applied 0062-friendly-site-identity') ||
   !upgrade.includes('applied 0063-managed-go-links') ||
-  !upgrade.includes('applied 0064-instruction-participant-scope')
+  !upgrade.includes('applied 0064-instruction-participant-scope') ||
+  !upgrade.includes('applied 0065-platform-role-catalog')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
@@ -402,6 +405,26 @@ if (
   reportingBaseline !== reportingCatalog(compiled)
 ) {
   throw new Error('Reporting catalogs or private ACLs differ.');
+}
+
+// A clean schema must define the platform role, but must not grant it.
+for (const name of [fresh, upgraded, compiled]) {
+  const platformRole = psql(name, [
+    '-At',
+    '-c',
+    `SELECT r.code || '|' || r.name || '|' ||
+        (SELECT string_agg(p.code, ',' ORDER BY p.code)
+         FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id
+         WHERE rp.role_id=r.id) || '|' ||
+        (SELECT count(*) FROM role_assignments ra WHERE ra.role_id=r.id)
+       FROM roles r WHERE r.code='platform_operator'`,
+  ]).trim();
+  if (
+    platformRole !==
+    'platform_operator|Platform Super Administrator|administer_accounts,establish_organization|0'
+  ) {
+    throw new Error(`Unexpected platform role catalog or assignment in ${name}.`);
+  }
 }
 
 const freshCatalog = catalog(fresh);

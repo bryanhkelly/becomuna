@@ -69,6 +69,11 @@ The existing canonical `platform_operator` role is the super-administrator role.
 
 ### Production owner onboarding
 
+Migration `0065-platform-role-catalog` establishes the canonical role and its two
+permissions independently of the synthetic fixture seed. It grants no person
+or account platform authority. Owner onboarding remains a separate approved
+operation.
+
 Production owner enrollment must be authorized independently through the
 database owner's approved operational process. The synthetic bootstrap is
 never a production onboarding mechanism. Do not expose a public endpoint,

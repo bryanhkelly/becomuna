@@ -638,6 +638,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0064-instruction-participant-scope and recorded its artifact checksum",
       "skippedMessage": "skipped 0064-instruction-participant-scope; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0065-platform-role-catalog",
+      "sql": "0065-platform-role-catalog.sql",
+      "modelSha256": "8ee99d35ed3101055536d78e45ed9d5d8d82dc8cb3cf1c3b390c0aee9dd3ca9b",
+      "schemaSha256": "e4a6320f1996d08a7d2e75dbacff618fdb7acbccd363627977192697cfb30f1d",
+      "artifact": "../forward/0065-platform-role-catalog.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0065-platform-role-catalog and recorded its artifact checksum",
+      "skippedMessage": "skipped 0065-platform-role-catalog; recorded checksum matches the forward artifact"
     }
   ]
 }
