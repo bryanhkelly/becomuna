@@ -561,9 +561,10 @@ function RoleInvitationPage() {
             throw new Error('Enter a valid assignment reference.');
           }
           return unwrap(
-            await client.POST('/api/v1/role-assignments/{assignmentId}/acceptance', {
-              params: { path: { assignmentId } },
-            }),
+            await client.POST(
+              '/api/v1/role-assignments/{assignmentId}/acceptance',
+              { params: { path: { assignmentId } } },
+            ),
           );
         }}
         onSuccess={async () => {

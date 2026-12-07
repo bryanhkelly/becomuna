@@ -64,6 +64,14 @@ provisioning is a release blocker, not a reason to relax access controls.
 Record the approval, target environment, role scope and acceptance outcome
 without recording access or invitation codes.
 
+For read-only database readiness verification, use the existing owner connection
+and run `node scripts/check-platform-owner.mjs` with the expected database,
+platform organization UUID, and owner email as its three arguments. The
+connection is supplied via `MIGRATION_DATABASE_URL`, never in command-line
+arguments. The script exits nonzero if any required native account or role
+state is missing. It does not create accounts, grants, or invitations and
+cannot substitute for authenticated live API acceptance.
+
 ## Performance and dependency security
 
 Run `npm run release:bundle` after the web build to measure the gzip size of

@@ -56,7 +56,9 @@ void test('a signed-in actor can accept a pre-issued role without an institution
     app.indexOf('function RouteFocus()'),
   );
   assert.match(page, /isPersonalContext\(session\)/);
-  assert.ok(page.includes('/api/v1/role-assignments/{assignmentId}/acceptance'));
+  assert.ok(
+    page.includes('/api/v1/role-assignments/{assignmentId}/acceptance'),
+  );
   assert.ok(page.includes('await reload()'));
   assert.ok(app.includes('path="/me/role-invitation"'));
   assert.doesNotMatch(page, /roleCode|platform_operator|identity-bindings/);
