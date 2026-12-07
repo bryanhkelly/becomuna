@@ -295,6 +295,47 @@ try {
     await page.getByLabel('Private access code').fill(accessCode);
     await page.locator('form').getByRole('button', { name: 'Sign in' }).click();
     await assertWorkspace(page);
+
+    // Role invitations are reachable by the actor, not only administrators.
+    await page
+      .getByRole('button', { name: 'Accept role invitation', exact: true })
+      .click();
+    await page
+      .getByRole('heading', { name: 'Accept role invitation' })
+      .waitFor();
+    const assignment = page.getByLabel('Assignment reference', {
+      exact: false,
+    });
+    const submitRole = page.getByRole('button', {
+      name: 'Accept assigned role',
+      exact: true,
+    });
+    // Knowing a different person's role reference must confer no authority.
+    const other = syntheticNativePersonas[1];
+    await assignment.fill(other.assignmentId);
+    const rejected = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/' + other.assignmentId + '/acceptance'),
+    );
+    await submitRole.click();
+    assert.equal((await rejected).status(), 403);
+    await submitRole.waitFor({ state: 'visible' });
+    await assignment.fill(learner.assignmentId);
+    const accepted = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith('/' + learner.assignmentId + '/acceptance'),
+    );
+    await submitRole.click();
+    assert.equal((await accepted).status(), 200);
+    await page.waitForURL(webUrl + '/');
+    await assertWorkspace(page);
+    coverage.push({
+      persona: learner.key,
+      destination: '/me/role-invitation',
+    });
+
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page
       .getByRole('heading', { name: 'Sign in to your workspace' })
