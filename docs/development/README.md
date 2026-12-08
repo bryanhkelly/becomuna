@@ -2,6 +2,10 @@
 
 Read [AGENTS.md](../../AGENTS.md) first. Use [STATE.json](STATE.json) to discover active initiative, integration target, dependencies and work specifications. Run `npm run docs:status` for the current local projection. Source state is a coordination register, not a live GitHub lock or acceptance certificate.
 
+## Assignment intake
+
+Use [transient assignment intake](intake/) for detailed owner-provided briefs and copy-ready execution prompts. One package per assignment; these are not standing instructions or active work records. Register bounded active work through STATE.json and the existing flat specification convention. After actual acceptance, transfer durable knowledge into the existing authorities, record evidence, and remove the completed package with the coordinator.
+
 ## Ownership and lifecycle
 
 The integration owner controls changes to shared state and migration allocation. An agent checks current main, integration head, PRs, existing work and current ownership before starting. Queued means proposed work, not an available exclusive lock; confirm scope and ownership with the assigned coordinator. Mark in-progress only when assigned and record the assigned owner; blocked records need an explicit reason. Do not overwrite another agent's branch or uncommitted work. Independent agents own separate work files and log entries.
