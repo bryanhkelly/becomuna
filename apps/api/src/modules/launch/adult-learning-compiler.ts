@@ -28,7 +28,11 @@ function text(value: unknown, max: number, path: string): string {
   return value;
 }
 
-function list<T>(value: unknown, max: number, parse: (item: unknown) => T): T[] {
+function list<T>(
+  value: unknown,
+  max: number,
+  parse: (item: unknown) => T,
+): T[] {
   if (!Array.isArray(value) || value.length > max) {
     throw new Error('Invalid list');
   }
@@ -50,7 +54,9 @@ function choice<T extends string>(value: unknown, choices: readonly T[]): T {
 function identifier(value: unknown): string {
   const result = text(value, 36, 'asset identifier');
   if (
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result)
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      result,
+    )
   ) {
     throw new Error('Invalid identifier');
   }
@@ -83,7 +89,12 @@ function program(value: unknown) {
     description: text(item['description'], 1500, 'description'),
     audience: text(item['audience'], 300, 'audience'),
     impact: text(item['impact'], 500, 'impact'),
-    icon: choice(item['icon'], ['book', 'computer', 'community', 'briefcase'] as const),
+    icon: choice(item['icon'], [
+      'book',
+      'computer',
+      'community',
+      'briefcase',
+    ] as const),
   };
 }
 
@@ -117,8 +128,13 @@ export function compileAdultLearningWebsite(input: unknown) {
     ],
     'specification',
   );
-  if (spec['template'] !== 'adult-learning') throw new Error('Unsupported template');
-  const brand = record(spec['brand'], ['primaryColor', 'secondaryColor', 'font'], 'brand');
+  if (spec['template'] !== 'adult-learning')
+    throw new Error('Unsupported template');
+  const brand = record(
+    spec['brand'],
+    ['primaryColor', 'secondaryColor', 'font'],
+    'brand',
+  );
   const programs = list(spec['programs'], 40, program);
   const assets = list(spec['media'], 2, media);
   if (new Set(programs.map((item) => item.slug)).size !== programs.length) {
@@ -128,7 +144,9 @@ export function compileAdultLearningWebsite(input: unknown) {
     throw new Error('Duplicate media purpose');
   }
   // Private authoring context is validated but never copied into public content.
-  list(wip['sourceReferences'], 100, (item) => text(item, 300, 'source reference'));
+  list(wip['sourceReferences'], 100, (item) =>
+    text(item, 300, 'source reference'),
+  );
   list(wip['openQuestions'], 40, (item) => text(item, 500, 'question'));
   text(wip['creativeDirection'], 2000, 'creative direction');
   const name = text(spec['name'], 160, 'name');
@@ -230,8 +248,16 @@ export function assessAdultLearningDraft(input: unknown) {
       headline: required(spec['headline'], 'headline', 'Validation only'),
       about: required(spec['about'], 'about', 'Validation only'),
       brand: {
-        primaryColor: required(brand['primaryColor'], 'brand.primaryColor', '#000000'),
-        secondaryColor: required(brand['secondaryColor'], 'brand.secondaryColor', '#FFFFFF'),
+        primaryColor: required(
+          brand['primaryColor'],
+          'brand.primaryColor',
+          '#000000',
+        ),
+        secondaryColor: required(
+          brand['secondaryColor'],
+          'brand.secondaryColor',
+          '#FFFFFF',
+        ),
         font: required(brand['font'], 'brand.font', 'editorial'),
       },
       programs: spec['programs'] ?? [],
