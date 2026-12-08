@@ -5,8 +5,8 @@ This file is the sole repository-wide standing instruction source. The [document
 ## Discover the assignment
 
 1. Read [development state](docs/development/STATE.json), the assigned work specification and only the relevant [product domains](docs/product/README.md) and engineering standards.
-2. Inspect current main, the designated integration branch, relevant open/draft PRs, existing implementations, actual contracts, tests and current acceptance. Main is the release baseline, not the sole location of existing work. Recover and reconcile before creating replacements.
-3. Confirm ownership with the integration coordinator. Queued state is not an exclusive lock. Do not overwrite another agent's work. Continue independent authorized work through documented blockers.
+2. Inspect current main, the designated integration target (which may be main), relevant open/draft PRs, existing implementations, actual contracts, tests and current acceptance. Main is the release baseline, not the sole location of existing work. Recover and reconcile before creating replacements.
+3. Confirm ownership with the integration coordinator or the product owner's explicit assignment. Queued state is not an exclusive lock. Do not overwrite another agent's work. Continue independent authorized work through documented blockers; an unresolved migration allocation or merge approval blocks only the dependent action. If the designated integration ref is absent, report it, use current main for independent local development, and leave shared integration to the coordinator.
 4. Use `npm run status:repo` and `npm run docs:inventory` for source facts; verify exact CI and target ledgers independently. Historical counts, green builds and source presence do not prove current functional or deployed acceptance.
 
 ## Canonical architecture

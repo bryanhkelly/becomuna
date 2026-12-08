@@ -6,6 +6,12 @@ Read [AGENTS.md](../../AGENTS.md) first. Use [STATE.json](STATE.json) to discove
 
 Use [transient assignment intake](intake/) for detailed owner-provided briefs and copy-ready execution prompts. One package per assignment; these are not standing instructions or active work records. Register bounded active work through STATE.json and the existing flat specification convention. After actual acceptance, transfer durable knowledge into the existing authorities, record evidence, and remove the completed package with the coordinator.
 
+## Assignment readiness and agent independence
+
+The same intake format and canonical instructions apply to Copilot, Cursor, Kimi, Codex and other agents. The assignment owner should ensure the package is reachable from main, the active work has a registered specification, the integration target exists, and scope and ownership are explicit before dispatch. If an owner directly assigns a registered work ID, that is authorization to begin bounded implementation, not to claim another agent's work or deploy. Record the actual assigned owner when moving to in-progress under the existing coordination process.
+
+A missing future migration number, shared integration approval or deployment approval must not stop independent contract, fixture, test or implementation work that does not depend on that authorization. Use current main as the local development base if a retired integration ref is absent; do not recreate obsolete branches or merge around the coordinator. Report the precise blocked action and the evidence already produced.
+
 ## Ownership and lifecycle
 
 The integration owner controls changes to shared state and migration allocation. An agent checks current main, integration head, PRs, existing work and current ownership before starting. Queued means proposed work, not an available exclusive lock; confirm scope and ownership with the assigned coordinator. Mark in-progress only when assigned and record the assigned owner; blocked records need an explicit reason. Do not overwrite another agent's branch or uncommitted work. Independent agents own separate work files and log entries.

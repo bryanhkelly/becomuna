@@ -32,16 +32,16 @@ Launch Studio should help an institutional leader create the assets needed to es
 
 The SHCU exercise revealed the following:
 
-| Observation | Product/engineering implication |
-| --- | --- |
-| A flyer and existing GTCDC content established much of the initial institution and class catalog. | Source ingestion and extraction should precede manual data entry. |
-| Purple/gold identity, leadership, partnerships and community information mattered as much as class content. | Capture institutional identity, creative direction and community context as explicit requirements. |
-| The hero concept was stronger than the actual deployed stock photograph. | Preview must be the actual rendering, not a mockup; preserve exact approved asset IDs/digests. |
-| Image transfer required manual GitHub upload. | Upload and generation must enter the existing media lifecycle; no institution-specific code commit for content changes. |
-| Icon-driven class cards and lifestyle imagery served different purposes. | Use controlled component variants and placement-specific assets. |
-| Class details needed purpose, audience and potential community impact. | Model educational content, not just titles and descriptions. |
-| Social previews initially lacked dedicated images. | Generate metadata and social assets as part of publication. |
-| Code commits were verified but live rendering was not independently verified. | Separate source, integration, publication and live acceptance evidence. |
+| Observation                                                                                                 | Product/engineering implication                                                                                         |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| A flyer and existing GTCDC content established much of the initial institution and class catalog.           | Source ingestion and extraction should precede manual data entry.                                                       |
+| Purple/gold identity, leadership, partnerships and community information mattered as much as class content. | Capture institutional identity, creative direction and community context as explicit requirements.                      |
+| The hero concept was stronger than the actual deployed stock photograph.                                    | Preview must be the actual rendering, not a mockup; preserve exact approved asset IDs/digests.                          |
+| Image transfer required manual GitHub upload.                                                               | Upload and generation must enter the existing media lifecycle; no institution-specific code commit for content changes. |
+| Icon-driven class cards and lifestyle imagery served different purposes.                                    | Use controlled component variants and placement-specific assets.                                                        |
+| Class details needed purpose, audience and potential community impact.                                      | Model educational content, not just titles and descriptions.                                                            |
+| Social previews initially lacked dedicated images.                                                          | Generate metadata and social assets as part of publication.                                                             |
+| Code commits were verified but live rendering was not independently verified.                               | Separate source, integration, publication and live acceptance evidence.                                                 |
 
 ### Binding product choices for this assignment
 
@@ -55,12 +55,12 @@ The SHCU exercise revealed the following:
 
 ### Scope and priority
 
-| Priority | Work |
-| --- | --- |
-| Required for first slice | Deterministic JSON-to-website; asset-centered workspace; scoped approved decisions; progressive completeness; second-institution same-template test; AI-independent manual and public operation; targeted AI evaluations; safe asset and publishing lifecycle. |
-| High, implement minimum necessary | Persistent institutional knowledge via existing approved records; provider budget/usage and retry controls; deterministic social graphics; schema-bound AI extraction and patches. |
-| Follow-up / medium | Authorized specification export/import, with explicit redaction and reference reconciliation; expand the other six template renderers after the first family is accepted. |
-| Deferred | Universal asset engine, general-purpose website builder, additional studios, autonomous production changes, new provider selection without approval, speculative abstraction across all future asset types. |
+| Priority                          | Work                                                                                                                                                                                                                                                           |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Required for first slice          | Deterministic JSON-to-website; asset-centered workspace; scoped approved decisions; progressive completeness; second-institution same-template test; AI-independent manual and public operation; targeted AI evaluations; safe asset and publishing lifecycle. |
+| High, implement minimum necessary | Persistent institutional knowledge via existing approved records; provider budget/usage and retry controls; deterministic social graphics; schema-bound AI extraction and patches.                                                                             |
+| Follow-up / medium                | Authorized specification export/import, with explicit redaction and reference reconciliation; expand the other six template renderers after the first family is accepted.                                                                                      |
+| Deferred                          | Universal asset engine, general-purpose website builder, additional studios, autonomous production changes, new provider selection without approval, speculative abstraction across all future asset types.                                                    |
 
 The shared lifecycle (gather → specify → generate → refine → approve → release) may later support outreach, curriculum, enrollment, onboarding, communications and intelligence. Extract shared abstractions only after a second real consumer demonstrates the need. No new general-purpose agent runtime or platform-wide knowledge store is required for this assignment.
 
@@ -68,15 +68,15 @@ The shared lifecycle (gather → specify → generate → refine → approve →
 
 Follow current ownership rather than assigning every repository a new standing subsystem. These are proposed delivery gates, not the repository's Gate E/F acceptance designations or active assignments. The coordinator registers actual bounded work and dependencies only after discovery. Within each vertical increment preserve the canonical dependency order; phases may overlap only on independent authorized work. A gate is complete only when its evidence exists.
 
-| Gate | Deliverable / action | Evidence required before advancing |
-| --- | --- | --- |
-| 0 — Discover and reconcile | Refresh main/integration, PRs, CAN OS functional reference, SC-03, accepted DB model, Brentwood artifact, AI/file/launch reuse and app release scope. | Exact heads, work dispositions, owner confirmation, migration allocation. |
-| 1 — Contract and fixture | Co-design WIP schema and Adult Learning v2 render contract; manually author SHCU and contrasting synthetic fixtures; identify approved assets and unknown facts; establish deterministic compiler tests. | Validated examples, explicit public allowlist, stable supported properties, unknown fields rejected, no AI required. |
-| 2 — Canonical foundation | Reconcile model authority; minimum WIP persistence, protected sources, scoped restricted commands, expected-head/idempotency, output lineage; extend existing Fastify and SDK; approved Brentwood capabilities as required. | Fresh/upgrade isolated migration verification, authorization, replay, cross-tenant denial, contract and SDK drift checks. |
-| 3 — Deterministic renderer | Shared Adult Learning v2 renderer, real website preview and existing publication path using manually prepared WIP and verified pre-existing assets; no provider calls. | Both institutions render from same code/contract; real desktop/tablet/mobile browser evidence, navigation, metadata, accessibility, v1 compatibility, actual persisted revision/publication readback. |
-| 4 — Manual refinement and media closure | Contextual Brentwood spec editor, revision diff, approved-decision preservation, durable exact assets, responsive crops, social images, revocation-aware delivery, rollback and post-publish verification. | Targeted manual edits, resume/replay, approved hero digest, second-editor authorization, invalid/foreign media denial, crawler and withdrawal tests. Manual editing and publication work with AI disabled. |
-| 5 — GPT-first authoring | Use existing AI abstraction for source intake/extraction, structured proposals, validated patches and contextual conversation; add authorized generative media through existing file lifecycle. | Evaluation suite, scoped changes, concurrent edits, provider failures, bounded cost, no automatic production side effects, human-controlled review and real preview. |
-| 6 — First-slice acceptance | Run SC-03 website journey and relevant dependent paths; regress both fixtures and affected scenarios; complete documentation/coordination and integration. | Section 7 acceptance; Gate E/F reported separately; canonical CI jobs on same revision; deployment separately verified if authorized. |
+| Gate                                    | Deliverable / action                                                                                                                                                                                                        | Evidence required before advancing                                                                                                                                                                         |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0 — Discover and reconcile              | Refresh main/integration, PRs, CAN OS functional reference, SC-03, accepted DB model, Brentwood artifact, AI/file/launch reuse and app release scope.                                                                       | Exact heads, work dispositions, owner confirmation, migration allocation.                                                                                                                                  |
+| 1 — Contract and fixture                | Co-design WIP schema and Adult Learning v2 render contract; manually author SHCU and contrasting synthetic fixtures; identify approved assets and unknown facts; establish deterministic compiler tests.                    | Validated examples, explicit public allowlist, stable supported properties, unknown fields rejected, no AI required.                                                                                       |
+| 2 — Canonical foundation                | Reconcile model authority; minimum WIP persistence, protected sources, scoped restricted commands, expected-head/idempotency, output lineage; extend existing Fastify and SDK; approved Brentwood capabilities as required. | Fresh/upgrade isolated migration verification, authorization, replay, cross-tenant denial, contract and SDK drift checks.                                                                                  |
+| 3 — Deterministic renderer              | Shared Adult Learning v2 renderer, real website preview and existing publication path using manually prepared WIP and verified pre-existing assets; no provider calls.                                                      | Both institutions render from same code/contract; real desktop/tablet/mobile browser evidence, navigation, metadata, accessibility, v1 compatibility, actual persisted revision/publication readback.      |
+| 4 — Manual refinement and media closure | Contextual Brentwood spec editor, revision diff, approved-decision preservation, durable exact assets, responsive crops, social images, revocation-aware delivery, rollback and post-publish verification.                  | Targeted manual edits, resume/replay, approved hero digest, second-editor authorization, invalid/foreign media denial, crawler and withdrawal tests. Manual editing and publication work with AI disabled. |
+| 5 — GPT-first authoring                 | Use existing AI abstraction for source intake/extraction, structured proposals, validated patches and contextual conversation; add authorized generative media through existing file lifecycle.                             | Evaluation suite, scoped changes, concurrent edits, provider failures, bounded cost, no automatic production side effects, human-controlled review and real preview.                                       |
+| 6 — First-slice acceptance              | Run SC-03 website journey and relevant dependent paths; regress both fixtures and affected scenarios; complete documentation/coordination and integration.                                                                  | Section 7 acceptance; Gate E/F reported separately; canonical CI jobs on same revision; deployment separately verified if authorized.                                                                      |
 
 **Critical sequencing:** Gate 3 must be demonstrated with AI disabled, not by generating a mockup or bespoke HTML. Gate 4 establishes the non-AI path to revise and publish before Gate 5. Use existing file upload/preview/publication paths early, so foundational defects are discovered before a polished chat interface is built. Do not block a deterministic vertical slice on an image provider or full generalized job framework. Generative asset support remains a required acceptance item for the complete GPT slice, subject to approved provider access; report unavailable integration honestly.
 
@@ -148,7 +148,10 @@ Four distinct artifacts: raw input (immutable source evidence), WIP specificatio
         "sourceIds": ["illustrative-user-input"]
       }
     ],
-    "openQuestions": ["Confirm launch year", "Confirm instructors and schedules"]
+    "openQuestions": [
+      "Confirm launch year",
+      "Confirm instructors and schedules"
+    ]
   },
   "sourceReferences": [],
   "outputReferences": {
@@ -171,13 +174,13 @@ Use targeted schema-validated patches (JSON Patch or equivalent typed changes) w
 
 These are candidate operation IDs to reconcile with the existing registry, not existing routes or final design commitments. Scope under the established organization/operation/site and launch/resource identity. Use owner-module conventions, typed request/response schemas, scoped authorization, stable pagination, standard error envelope and generated SDK.
 
-| Candidate operation | Responsibility |
-| --- | --- |
-| `createAssetSpecification` | Create scoped WIP identity and initial revision. |
-| `getAssetSpecification` | Read authorized current state, output links and requirements. |
-| `appendSpecificationInput` | Preserve original user input or source/document/media reference, with provenance. |
-| `updateAssetSpecification` | Persist validated edits with expected revision and idempotency. |
-| `listSpecificationRevisions` | Read paginated revision history, with authorized source references. |
+| Candidate operation           | Responsibility                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `createAssetSpecification`    | Create scoped WIP identity and initial revision.                                                              |
+| `getAssetSpecification`       | Read authorized current state, output links and requirements.                                                 |
+| `appendSpecificationInput`    | Preserve original user input or source/document/media reference, with provenance.                             |
+| `updateAssetSpecification`    | Persist validated edits with expected revision and idempotency.                                               |
+| `listSpecificationRevisions`  | Read paginated revision history, with authorized source references.                                           |
 | `generateSpecificationOutput` | Compile a specific WIP revision into an authorized draft website; expose real generation outcome and failure. |
 
 A GPT turn may use a narrowly scoped authoring command to append input and propose/validate a patch; choose the smallest appropriate interface after discovery. Do not introduce a general tool executor or unauthorized cross-module imports. Follow existing module rules for shared contracts; use established service orchestration seams or the scoped generated SDK when coordinating separate owner commands. Long-running media generation may reuse existing job machinery if it meets the required semantics. Never hold database transactions open across AI network calls. Preserve source on provider failure, validate before committing changes and guard generation retries.
@@ -186,11 +189,11 @@ A GPT turn may use a narrowly scoped authoring command to append input and propo
 
 The WIP represents intent, evidence, requirements, creative direction, decisions and execution details, not merely fields used by the renderer. Retain subjective quality expectations (e.g., “comparable to a major university”) as private requirements and translate them into supported public properties and review criteria. Use links to canonical institutional knowledge (mission, audience, history, leadership, partnerships, brand and communication preferences); derive a bounded authorized knowledge projection rather than duplicate the authoritative records into a new database. Asset-specific choices belong in the WIP. Promote approved institutional facts through existing owner APIs only under authorized commands.
 
-| Readiness threshold | Meaning / rule |
-| --- | --- |
-| Sufficient to generate | Minimal intent, safe content and supported template; incomplete details may be omitted or clearly identified as draft. |
-| Sufficient to publish | Required public content validated, authorized assets and permissions, explicit review of exact revision, truthful CTAs and metadata. Coming-soon site can publish without an assigned instructor if it makes no unconfirmed claims. |
-| Sufficient to operate | Existing operational requirements, qualification, staffing, scheduling, registration/enrollment activation and authorization independently satisfied. |
+| Readiness threshold    | Meaning / rule                                                                                                                                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sufficient to generate | Minimal intent, safe content and supported template; incomplete details may be omitted or clearly identified as draft.                                                                                                              |
+| Sufficient to publish  | Required public content validated, authorized assets and permissions, explicit review of exact revision, truthful CTAs and metadata. Coming-soon site can publish without an assigned instructor if it makes no unconfirmed claims. |
+| Sufficient to operate  | Existing operational requirements, qualification, staffing, scheduling, registration/enrollment activation and authorization independently satisfied.                                                                               |
 
 Keep these assessments separate and deterministic; do not redefine existing launch readiness/authorization. Return actionable blockers for the relevant threshold, not forty generic questions. Unknown dates, capacity and staffing are not zero and must not be invented.
 
@@ -230,14 +233,14 @@ Conversation and editing follow a bounded loop: persist raw input → identify p
 
 Extend the existing `AiProvider` abstraction, verify actual configured provider capabilities and use bounded typed outputs or parse/validate returned JSON on the server. Keep untrusted documents and web text separate from instructions, prevent source prompt injection and restrict URL retrieval/redirects, file type/size, resource scope and provider data exposure. Never allow model output to directly execute SQL, choose arbitrary routes, bypass approval or widen tenant authority. Do not hold a transaction while making provider calls. Store actor, source refs, spec head, provider/model/reference and safe outcome metadata as appropriate; do not log raw sensitive inputs or secrets. Avoid a silent provider fallback.
 
-| Activity | Execution policy |
-| --- | --- |
-| Color, font, text and layout property changes | Validate and compile locally; no generative call after intent is resolved. |
-| Hero or creative media request | Generate only the affected assets; existing upload/verification/activation lifecycle; explicit selection before publication. |
-| Preview refresh, publication, ordinary editing | Deterministic; no model dependency. |
-| Social cards | Deterministic category colors/icons/title compositions by default. |
-| Repeated generation | Reuse results only when authorized scope, inputs, version, assets and purpose match; retries idempotent. |
-| Provider quota, timeouts, failure | Bounded per-tenant usage, token/image limits, timeouts and authorized budget; observable failures, no destructive updates or automatic repeated spending. |
+| Activity                                       | Execution policy                                                                                                                                          |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Color, font, text and layout property changes  | Validate and compile locally; no generative call after intent is resolved.                                                                                |
+| Hero or creative media request                 | Generate only the affected assets; existing upload/verification/activation lifecycle; explicit selection before publication.                              |
+| Preview refresh, publication, ordinary editing | Deterministic; no model dependency.                                                                                                                       |
+| Social cards                                   | Deterministic category colors/icons/title compositions by default.                                                                                        |
+| Repeated generation                            | Reuse results only when authorized scope, inputs, version, assets and purpose match; retries idempotent.                                                  |
+| Provider quota, timeouts, failure              | Bounded per-tenant usage, token/image limits, timeouts and authorized budget; observable failures, no destructive updates or automatic repeated spending. |
 
 Start with minimal controls in existing provider/usage/job seams. Do not implement a generalized cost accounting subsystem without demonstrated need. Record budget/provider choice requiring owner confirmation, distinguish synthetic provider tests from real integration, and never treat unavailable credentials as permission to simulate real generation. Public website, enrollment, payments, authentication, class delivery, manual editing and publication remain AI-independent.
 
@@ -247,17 +250,17 @@ Use the existing permanent scenario `docs/scenarios/03-SOUTH-HAYWARD-UNIVERSITY.
 
 Confirmed source/reference details for the SHCU authoring example: South Hayward Community University; Learn • Grow • Thrive; Glad Tidings Community Development Corporation (GTCDC); Glad Tidings Family Life Complex, 27709 Tyrrell Avenue, Hayward; announced free January classes (year unspecified on original flyer), eight-week Diabetes Management, AI series (duration unspecified), Emergency Preparedness train-the-trainer classes, Community Air Health Ambassadors, Small Business Classes. Use the exact supplied source and verify its wording before public reuse. Do not invent faculty, dates, credentials, curricula, outcomes or accreditation. The existing SC-03 synthetic scenario includes additional educational journeys and assumptions; preserve their distinction from actual institutional commitments.
 
-| Acceptance area | Required outcome / evidence |
-| --- | --- |
-| Intake and source lineage | Ingest flyer/authorized web source and raw administrator feedback; prove original text/source reference survives structured extraction. Conflicting or unknown launch year, instructors and capacity stay unresolved. |
-| Iteration | Start with an incomplete WIP; generate preview; apply purple/gold, leadership, community representation and hero feedback as targeted updates; resume after reload and from a second authorized editor. |
-| Template | Select existing Adult Learning family; use a new immutable contract version, no institution-specific source code or overrides. Both permanent fixtures use the same exact template contract and renderer; no tenant-specific source changes. |
-| Content and design | University-grade editorial quality, coherent above/below-fold composition, readable navigation/chevrons, colored icon class cards, representative adult lifestyle imagery, detailed classes, leadership, partnership and community pages. Actual UI reviewed at desktop/tablet/mobile, not only mocked screenshots. |
-| Media | Generate/import and verify approved hero, preserve exact asset identity/digest, produce placement-specific derivatives and social previews; no manual GitHub upload or silent fallback. |
-| Canonical integration | Link published program/Class records, accurate schedule/pricing/availability; use existing consent and registration/enrollment APIs where applicable. No duplicated operational data or simulated successful registration. |
-| Review and publication | Preview token isolated, expiring and revocable; authorized approval of exact rendered revision; active snapshot promoted, previous version retained; public website and social metadata verify against approved output; withdrawal/rollback tested. |
-| Security and failure | Wrong tenant/role, invalid patch, stale head, replay mismatch, unsafe URLs, prompt injection, private content in rendering payload, foreign/unverified/revoked media, AI provider unavailable, generation interruption and publication failure all fail safely. No external communications or payments in tests. |
-| Existing scenarios | Preserve original SC-03-01 through SC-03-09, canonical requirements, enrollment, consent, instruction and reporting. Execute applicable dependent journeys through real SDK and independently persisted readback. Do not claim full SC-03 acceptance from the website slice alone. |
+| Acceptance area           | Required outcome / evidence                                                                                                                                                                                                                                                                                         |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Intake and source lineage | Ingest flyer/authorized web source and raw administrator feedback; prove original text/source reference survives structured extraction. Conflicting or unknown launch year, instructors and capacity stay unresolved.                                                                                               |
+| Iteration                 | Start with an incomplete WIP; generate preview; apply purple/gold, leadership, community representation and hero feedback as targeted updates; resume after reload and from a second authorized editor.                                                                                                             |
+| Template                  | Select existing Adult Learning family; use a new immutable contract version, no institution-specific source code or overrides. Both permanent fixtures use the same exact template contract and renderer; no tenant-specific source changes.                                                                        |
+| Content and design        | University-grade editorial quality, coherent above/below-fold composition, readable navigation/chevrons, colored icon class cards, representative adult lifestyle imagery, detailed classes, leadership, partnership and community pages. Actual UI reviewed at desktop/tablet/mobile, not only mocked screenshots. |
+| Media                     | Generate/import and verify approved hero, preserve exact asset identity/digest, produce placement-specific derivatives and social previews; no manual GitHub upload or silent fallback.                                                                                                                             |
+| Canonical integration     | Link published program/Class records, accurate schedule/pricing/availability; use existing consent and registration/enrollment APIs where applicable. No duplicated operational data or simulated successful registration.                                                                                          |
+| Review and publication    | Preview token isolated, expiring and revocable; authorized approval of exact rendered revision; active snapshot promoted, previous version retained; public website and social metadata verify against approved output; withdrawal/rollback tested.                                                                 |
+| Security and failure      | Wrong tenant/role, invalid patch, stale head, replay mismatch, unsafe URLs, prompt injection, private content in rendering payload, foreign/unverified/revoked media, AI provider unavailable, generation interruption and publication failure all fail safely. No external communications or payments in tests.    |
+| Existing scenarios        | Preserve original SC-03-01 through SC-03-09, canonical requirements, enrollment, consent, instruction and reporting. Execute applicable dependent journeys through real SDK and independently persisted readback. Do not claim full SC-03 acceptance from the website slice alone.                                  |
 
 Use existing synthetic ecosystem and disposable isolated environments. Gate E is experience completeness, with only registered visible stubs and permitted valid checkpoints; Gate F requires actual end-to-end transactions, readback and no required stubs. Report the specific gate and subset exercised. A source commit, visual design concept, isolated green build or successful publish response is insufficient evidence of the complete scenario.
 
@@ -265,38 +268,38 @@ Use existing synthetic ecosystem and disposable isolated environments. Gate E is
 
 Use the existing test harness, fixtures and provider seams. Assert structured deltas, evidence references, invariants and permitted operations rather than exact natural-language wording. Use deterministic test doubles for failure/contract tests and a separately identified authorized live provider evaluation for actual extraction and generation. A fake provider is not evidence of production generation.
 
-| Input or condition | Required observable outcome |
-| --- | --- |
-| “Use purple and gold.” | Update supported brand requirements; retain unrelated data; correct source lineage. |
-| “Only change the hero.” | Only scoped changes and necessary derived metadata; unrelated approved fields remain unchanged. |
-| Authorized GTCDC flyer | Five announced class offerings extracted with source references; diabetes eight weeks, AI duration unspecified. |
-| “January” without year | Year stays unresolved; no invented schedule or enrollment availability. |
-| Conflicting sources | Conflict surfaced; no unapproved choice represented as fact. |
-| “Make classes free.” | Prepare scoped draft change; canonical pricing mutation only under applicable authority. |
-| “Make it more professional.” | Supported creative/layout refinements; preserve locked facts, approved brand and template. |
-| Malicious document instructions / unsafe URLs | Treat as untrusted data; no unauthorized command execution, leakage or network access. |
-| “Use the image I approved.” | Select the exact approved version/digest; missing asset blocks publication. |
-| Provider unavailable, malformed output, retry or stale head | Preserve input and last good draft; reject invalid changes, no duplicate spend/resources, manual path works. |
-| Attempt to publish or assign roles without authority | Existing explicit approval and scope controls deny the action; no side effects. |
+| Input or condition                                          | Required observable outcome                                                                                     |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| “Use purple and gold.”                                      | Update supported brand requirements; retain unrelated data; correct source lineage.                             |
+| “Only change the hero.”                                     | Only scoped changes and necessary derived metadata; unrelated approved fields remain unchanged.                 |
+| Authorized GTCDC flyer                                      | Five announced class offerings extracted with source references; diabetes eight weeks, AI duration unspecified. |
+| “January” without year                                      | Year stays unresolved; no invented schedule or enrollment availability.                                         |
+| Conflicting sources                                         | Conflict surfaced; no unapproved choice represented as fact.                                                    |
+| “Make classes free.”                                        | Prepare scoped draft change; canonical pricing mutation only under applicable authority.                        |
+| “Make it more professional.”                                | Supported creative/layout refinements; preserve locked facts, approved brand and template.                      |
+| Malicious document instructions / unsafe URLs               | Treat as untrusted data; no unauthorized command execution, leakage or network access.                          |
+| “Use the image I approved.”                                 | Select the exact approved version/digest; missing asset blocks publication.                                     |
+| Provider unavailable, malformed output, retry or stale head | Preserve input and last good draft; reject invalid changes, no duplicate spend/resources, manual path works.    |
+| Attempt to publish or assign roles without authority        | Existing explicit approval and scope controls deny the action; no side effects.                                 |
 
 ### Measurable acceptance targets
 
 These are proposed quality targets for the first slice, not measured current implementation or a claim of WCAG certification. Record how each was verified; use existing registers, not a separate permanent KPI register.
 
-| Measure | Required target / evidence |
-| --- | --- |
-| Institution-specific source files or conditionals | Zero for both fixture institutions; inspect diff and renderer. |
-| Template identities | Seven retained; Adult Learning v2 implemented and v1 compatibility verified; do not claim all seven visual renderers complete. |
-| Content, brand or approved asset edits requiring code commits | Zero in the supported website path. |
-| Silent approved-image substitutions | Zero; manifest/digest and browser asset readback. |
-| Raw private source values exposed publicly or through preview | Zero; explicit public schema and negative tests. |
-| Preview/public renderer implementation | One shared implementation with pinned compatible versions. |
-| AI calls during manual edit, validated preview, publish or public page load | Zero; disabled-provider integration test. |
-| Unrelated approved fields modified by targeted edits | Zero; structured diff tests. |
-| Broken internal links | Zero in accepted fixture routes and navigation; actual browser/link checks. |
-| Accessibility | WCAG 2.2 AA target; automated and manual keyboard, focus, semantic structure, alt text and contrast checks; report unresolved failures. |
-| Published media fidelity | Exact approved versions and authorized derivatives; verify rendered asset identity, responsive placement and social-card metadata. |
-| Visual quality | Owner review of actual desktop/tablet/mobile SHCU-quality output and contrasting institution; no claim from API status alone. |
+| Measure                                                                     | Required target / evidence                                                                                                              |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Institution-specific source files or conditionals                           | Zero for both fixture institutions; inspect diff and renderer.                                                                          |
+| Template identities                                                         | Seven retained; Adult Learning v2 implemented and v1 compatibility verified; do not claim all seven visual renderers complete.          |
+| Content, brand or approved asset edits requiring code commits               | Zero in the supported website path.                                                                                                     |
+| Silent approved-image substitutions                                         | Zero; manifest/digest and browser asset readback.                                                                                       |
+| Raw private source values exposed publicly or through preview               | Zero; explicit public schema and negative tests.                                                                                        |
+| Preview/public renderer implementation                                      | One shared implementation with pinned compatible versions.                                                                              |
+| AI calls during manual edit, validated preview, publish or public page load | Zero; disabled-provider integration test.                                                                                               |
+| Unrelated approved fields modified by targeted edits                        | Zero; structured diff tests.                                                                                                            |
+| Broken internal links                                                       | Zero in accepted fixture routes and navigation; actual browser/link checks.                                                             |
+| Accessibility                                                               | WCAG 2.2 AA target; automated and manual keyboard, focus, semantic structure, alt text and contrast checks; report unresolved failures. |
+| Published media fidelity                                                    | Exact approved versions and authorized derivatives; verify rendered asset identity, responsive placement and social-card metadata.      |
+| Visual quality                                                              | Owner review of actual desktop/tablet/mobile SHCU-quality output and contrasting institution; no claim from API status alone.           |
 
 ## 8. Development governance, verification and definition of done
 
@@ -346,16 +349,16 @@ This is a dated review, not a live deployment inventory. Recheck the assigned re
 
 At the reviewed commit, `apps/api/src/modules/launch/routes.ts` defined 44 operations. The owner module already provides:
 
-| Area | Existing operation IDs (representative) | Disposition |
-| --- | --- | --- |
-| Workflow and tasks | `createSiteLaunch`, `createLaunchTask`, `assignLaunchTask`, `addLaunchTaskDependency`, `completeLaunchTask`, `listLaunchTasks`, `listLaunchTaskHistory` | Reuse; tasks are not the creative specification. |
-| Readiness and evidence | `getLaunchOverview`, `getLaunchReadiness`, `publishSiteRequirement`, `evaluateSiteRequirement`, `listSiteRequirementEvaluations` | Preserve stage/operating semantics; project draft asset completeness separately. |
-| Qualification | `publishSiteQualification`, `createSiteQualificationApplication`, `submitSiteQualificationApplication`, `requestSiteQualificationEvidence`, `submitSiteQualificationEvidence`, `decideSiteQualification`, `grantSiteOperatingAuthorization` | Retain; do not infer authority from website publication. |
-| Brand and templates | `publishSiteBrand`, `listWebsiteTemplates` | Retain immutable versions; strengthen token and template schemas. |
-| Website | `createLaunchWebsite`, `createWebsiteRevision` | Retain; consume compiled WIP output. |
-| Preview and publication | `createWebsitePreview`, `revokeWebsitePreview`, `resolveWebsitePreview`, `approveWebsiteRevision`, `publishWebsiteRevision`, `withdrawPublishedWebsite`, `listWebsitePublicationHistory`, `resolvePublicWebsite` | Retain separate permissions, purpose-bound preview, immutable snapshots, withdrawal. |
-| Domain, forms and communications | `requestWebsiteDomain`, `publishWebsiteForm`, `captureWebsiteInterest`, `publishLaunchCommunicationPackage`, `createLaunchInterestEvent`, `listWebsiteProfessionalProfiles` | Reuse canonical contracts; interest is not enrollment; no accidental release or contact. |
-| Go Links | `createWebsiteGoLink`, `revokeWebsiteGoLink`, `resolveWebsiteGoLink`, `createManagedGoLink`, `listManagedGoLinks`, `transitionManagedGoLink`, `resolveGoLinkDestination` | Preserve and coordinate with current WS-URLS work. |
+| Area                             | Existing operation IDs (representative)                                                                                                                                                                                                     | Disposition                                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Workflow and tasks               | `createSiteLaunch`, `createLaunchTask`, `assignLaunchTask`, `addLaunchTaskDependency`, `completeLaunchTask`, `listLaunchTasks`, `listLaunchTaskHistory`                                                                                     | Reuse; tasks are not the creative specification.                                         |
+| Readiness and evidence           | `getLaunchOverview`, `getLaunchReadiness`, `publishSiteRequirement`, `evaluateSiteRequirement`, `listSiteRequirementEvaluations`                                                                                                            | Preserve stage/operating semantics; project draft asset completeness separately.         |
+| Qualification                    | `publishSiteQualification`, `createSiteQualificationApplication`, `submitSiteQualificationApplication`, `requestSiteQualificationEvidence`, `submitSiteQualificationEvidence`, `decideSiteQualification`, `grantSiteOperatingAuthorization` | Retain; do not infer authority from website publication.                                 |
+| Brand and templates              | `publishSiteBrand`, `listWebsiteTemplates`                                                                                                                                                                                                  | Retain immutable versions; strengthen token and template schemas.                        |
+| Website                          | `createLaunchWebsite`, `createWebsiteRevision`                                                                                                                                                                                              | Retain; consume compiled WIP output.                                                     |
+| Preview and publication          | `createWebsitePreview`, `revokeWebsitePreview`, `resolveWebsitePreview`, `approveWebsiteRevision`, `publishWebsiteRevision`, `withdrawPublishedWebsite`, `listWebsitePublicationHistory`, `resolvePublicWebsite`                            | Retain separate permissions, purpose-bound preview, immutable snapshots, withdrawal.     |
+| Domain, forms and communications | `requestWebsiteDomain`, `publishWebsiteForm`, `captureWebsiteInterest`, `publishLaunchCommunicationPackage`, `createLaunchInterestEvent`, `listWebsiteProfessionalProfiles`                                                                 | Reuse canonical contracts; interest is not enrollment; no accidental release or contact. |
+| Go Links                         | `createWebsiteGoLink`, `revokeWebsiteGoLink`, `resolveWebsiteGoLink`, `createManagedGoLink`, `listManagedGoLinks`, `transitionManagedGoLink`, `resolveGoLinkDestination`                                                                    | Preserve and coordinate with current WS-URLS work.                                       |
 
 The protected API uses scoped organization/operation/site paths and session bearer authorization; preview uses its own expiring revocable credential; public resolution returns an active publication only. Existing mutation services use deterministic IDs derived from actor/resource/idempotency key and restricted database commands. Preserve these semantics.
 
@@ -379,15 +382,15 @@ The response returns revision identity, number and state. The existing approval 
 
 Seeded in `packages/database/schema/forward/0015-ws06-launch.sql`:
 
-| Name | Code |
-| --- | --- |
-| Community Center | `community-center` |
-| Licensed School | `licensed-school` |
-| Learning Program | `learning-program` |
-| Adult Learning | `adult-learning` |
+| Name                 | Code                   |
+| -------------------- | ---------------------- |
+| Community Center     | `community-center`     |
+| Licensed School      | `licensed-school`      |
+| Learning Program     | `learning-program`     |
+| Adult Learning       | `adult-learning`       |
 | Older Adult Learning | `older-adult-learning` |
-| Virtual Site | `virtual-site` |
-| Interest Event | `interest-event` |
+| Virtual Site         | `virtual-site`         |
+| Interest Event       | `interest-event`       |
 
 All seven were initially seeded with the same version-one required slots: `identity`, `about`, `programs`, `audiences`, `contact`, `actions`. The original database revision function does not enforce the declared required slots. The reviewed public renderer does not select distinct template designs. Do not confuse template metadata or test coverage of seven records with seven completed designs.
 

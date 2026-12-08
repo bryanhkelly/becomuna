@@ -6,7 +6,7 @@ This directory holds temporary, owner-provided assignment packages, not standing
 
 Use one directory per proposed assignment, named with a stable descriptive slug. Include a short `README.md` with the execution prompt, and an `EXECUTION-BRIEF.md` with scope, requirements, source evidence, dependencies, delivery gates and acceptance criteria. Add supporting inputs only when necessary and authorized. Do not commit credentials, private institutional documents, personal information, or raw agent transcripts.
 
-The owner or coordinator supplies the package path to the agent. The agent reads current repository instructions, discovers existing work, confirms scope and ownership, and asks the coordinator to register bounded active work in the existing STATE.json and flat work specification convention. Intake is not an assignment lock or authorization to deploy. Update the registered work and evidence, not a second status tracker in the package.
+Before dispatch, the owner or coordinator makes the package reachable from main, registers bounded work in the existing STATE.json and flat work specification convention, verifies the integration target, and supplies the work ID and package path to the assigned agent. The same convention applies regardless of agent or editor. An explicit owner assignment authorizes bounded development; it is not an assignment lock or authorization to deploy. Update the registered work and evidence, not a second status tracker in the package. Follow the [assignment readiness rules](../README.md) and proceed with independent authorized work when a later dependency is blocked.
 
 ## Closure
 

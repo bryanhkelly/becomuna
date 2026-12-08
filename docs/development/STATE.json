@@ -1,15 +1,18 @@
 {
   "schemaVersion": 1,
   "initiative": "consolidation",
-  "integrationBranch": "integration/consolidate-2026-12",
-  "coordination": "Integration owner serializes shared state changes, merges and migration allocation. Refresh current remote refs and ownership before claiming work.",
+  "integrationBranch": "main",
+  "coordination": "Integration owner serializes shared state changes, merges and migration allocation. Main is the integration target; use scoped development branches or worktrees and required CI before merge. An explicit owner assignment authorizes bounded work; queued records are not exclusive locks. Refresh current remote refs and ownership before claiming work. Continue independent authorized work when shared integration or migration allocation is blocked.",
   "work": [
     {
       "id": "WS-ATTENDANCE",
       "status": "queued",
       "title": "Recover and complete session attendance",
       "dependsOn": [],
-      "pullRequests": [83, 86],
+      "pullRequests": [
+        83,
+        86
+      ],
       "spec": "work/ATTENDANCE.md"
     },
     {
@@ -17,7 +20,10 @@
       "status": "queued",
       "title": "Reconcile friendly URLs and managed Go Links",
       "dependsOn": [],
-      "pullRequests": [55, 56],
+      "pullRequests": [
+        55,
+        56
+      ],
       "spec": "work/URLS.md"
     },
     {
@@ -25,22 +31,42 @@
       "status": "queued",
       "title": "Recover registration consent and readback",
       "dependsOn": [],
-      "pullRequests": [72],
+      "pullRequests": [
+        72
+      ],
       "spec": "work/REGISTRATION.md"
     },
     {
       "id": "WS-ACCEPTANCE",
       "status": "queued",
       "title": "Complete consolidation verification and integration",
-      "dependsOn": ["WS-ATTENDANCE", "WS-URLS", "WS-REGISTRATION"],
-      "pullRequests": [104],
+      "dependsOn": [
+        "WS-ATTENDANCE",
+        "WS-URLS",
+        "WS-REGISTRATION"
+      ],
+      "pullRequests": [
+        104
+      ],
       "spec": "work/ACCEPTANCE.md"
+    },
+    {
+      "id": "WS-LAUNCH-STUDIO",
+      "status": "queued",
+      "title": "Deliver GPT-assisted Launch Studio Adult Learning vertical slice",
+      "dependsOn": [],
+      "pullRequests": [
+        113
+      ],
+      "spec": "work/LAUNCH-STUDIO.md"
     }
   ],
   "deferred": [
     {
       "id": "WS-TOOLCHAIN",
-      "pullRequests": [99],
+      "pullRequests": [
+        99
+      ],
       "reason": "Major compiler and lint upgrades belong to separate compatibility work."
     }
   ]
