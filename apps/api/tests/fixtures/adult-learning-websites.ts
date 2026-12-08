@@ -9,7 +9,8 @@ export const shcuWebsite = {
     name: 'South Hayward Community University',
     audience: 'South Hayward adult learners',
     headline: 'Learn, grow and serve together',
-    about: 'A proposed community learning experience for adults in South Hayward.',
+    about:
+      'A proposed community learning experience for adults in South Hayward.',
     brand: {
       primaryColor: '#31065C',
       secondaryColor: '#F6C444',
@@ -48,7 +49,8 @@ export const contrastingWebsite = {
     name: 'Harbor Skills Institute',
     audience: 'Fictional coastal community career changers',
     headline: 'Build skills for your next chapter',
-    about: 'A fictional institution for testing career-oriented adult learning.',
+    about:
+      'A fictional institution for testing career-oriented adult learning.',
     brand: {
       primaryColor: '#004B50',
       secondaryColor: '#F8D6BA',
