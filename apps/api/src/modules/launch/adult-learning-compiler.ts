@@ -135,8 +135,8 @@ export function compileAdultLearningWebsite(input: unknown) {
     ['primaryColor', 'secondaryColor', 'font'],
     'brand',
   );
-  const programs = list(spec['programs'], 40, program);
-  const assets = list(spec['media'], 2, media);
+  const programs = list(spec['programs'] === undefined ? [] : spec['programs'], 40, program);
+  const assets = list(spec['media'] === undefined ? [] : spec['media'], 2, media);
   if (new Set(programs.map((item) => item.slug)).size !== programs.length) {
     throw new Error('Duplicate program slug');
   }
@@ -144,11 +144,11 @@ export function compileAdultLearningWebsite(input: unknown) {
     throw new Error('Duplicate media purpose');
   }
   // Private authoring context is validated but never copied into public content.
-  list(wip['sourceReferences'], 100, (item) =>
+  list((wip['sourceReferences'] === undefined ? [] : wip['sourceReferences']), 100, (item) =>
     text(item, 300, 'source reference'),
   );
-  list(wip['openQuestions'], 40, (item) => text(item, 500, 'question'));
-  text(wip['creativeDirection'], 2000, 'creative direction');
+  list((wip['openQuestions'] === undefined ? [] : wip['openQuestions']), 40, (item) => text(item, 500, 'question'));
+  text((wip['creativeDirection'] === undefined ? 'Validation only' : wip['creativeDirection']), 2000, 'creative direction');
   const name = text(spec['name'], 160, 'name');
   const audience = text(spec['audience'], 300, 'audience');
   const headline = text(spec['headline'], 180, 'headline');
@@ -237,9 +237,9 @@ export function assessAdultLearningDraft(input: unknown) {
   }
   const candidate = {
     ...draft,
-    sourceReferences: draft['sourceReferences'] ?? [],
-    openQuestions: draft['openQuestions'] ?? [],
-    creativeDirection: draft['creativeDirection'] ?? 'Validation only',
+    sourceReferences: draft['sourceReferences'] === undefined ? [] : draft['sourceReferences'],
+    openQuestions: draft['openQuestions'] === undefined ? [] : draft['openQuestions'],
+    creativeDirection: draft['creativeDirection'] === undefined ? 'Validation only' : draft['creativeDirection'],
     specification: {
       ...spec,
       template: required(spec['template'], 'template', 'adult-learning'),
@@ -260,8 +260,8 @@ export function assessAdultLearningDraft(input: unknown) {
         ),
         font: required(brand['font'], 'brand.font', 'editorial'),
       },
-      programs: spec['programs'] ?? [],
-      media: spec['media'] ?? [],
+      programs: spec['programs'] === undefined ? [] : spec['programs'],
+      media: spec['media'] === undefined ? [] : spec['media'],
     },
   };
   compileAdultLearningWebsite(candidate);
