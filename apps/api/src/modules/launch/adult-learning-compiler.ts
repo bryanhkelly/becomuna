@@ -2,9 +2,15 @@
  * Adult Learning v2 authoring contract. Pure, provider-independent compilation.
  * Asset identifiers are declarations, not proof of ownership or publication rights.
  */
+import { createHash } from 'node:crypto';
+
 type JsonRecord = Record<string, unknown>;
 
-function record(value: unknown, keys: readonly string[], path: string): JsonRecord {
+function record(
+  value: unknown,
+  keys: readonly string[],
+  path: string,
+): JsonRecord {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error(`Invalid object: ${path}`);
   }
@@ -47,7 +53,9 @@ function choice<T extends string>(value: unknown, choices: readonly T[]): T {
 
 function identifier(value: unknown): string {
   const result = text(value, 36, 'asset identifier');
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result)) {
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result)
+  ) {
     throw new Error('Invalid identifier');
   }
   return result.toLowerCase();
@@ -66,7 +74,11 @@ function media(value: unknown) {
 }
 
 function program(value: unknown) {
-  const item = record(value, ['slug', 'title', 'description', 'audience', 'impact', 'icon'], 'program');
+  const item = record(
+    value,
+    ['slug', 'title', 'description', 'audience', 'impact', 'icon'],
+    'program',
+  );
   const slug = text(item['slug'], 80, 'slug');
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error('Invalid slug');
   return {
@@ -80,9 +92,17 @@ function program(value: unknown) {
 }
 
 export function compileAdultLearningWebsite(input: unknown) {
-  const wip = record(input, ['schemaVersion', 'specification', 'sourceReferences', 'openQuestions', 'creativeDirection'], 'wip');
+  const wip = record(
+    input,
+    ['schemaVersion', 'specification', 'sourceReferences', 'openQuestions', 'creativeDirection'],
+    'wip',
+  );
   if (wip['schemaVersion'] !== 'website-1.0') throw new Error('Unsupported WIP version');
-  const spec = record(wip['specification'], ['template', 'name', 'audience', 'headline', 'about', 'brand', 'programs', 'media', 'community'], 'specification');
+  const spec = record(
+    wip['specification'],
+    ['template', 'name', 'audience', 'headline', 'about', 'brand', 'programs', 'media', 'community'],
+    'specification',
+  );
   if (spec['template'] !== 'adult-learning') throw new Error('Unsupported template');
   const brand = record(spec['brand'], ['primaryColor', 'secondaryColor', 'font'], 'brand');
   const programs = list(spec['programs'], 40, program);
@@ -103,7 +123,7 @@ export function compileAdultLearningWebsite(input: unknown) {
   const about = text(spec['about'], 2000, 'about');
   const community = spec['community'] === undefined ? [] :
     list(spec['community'], 12, (item) => text(item, 500, 'community'));
-  return {
+  const definition = {
     template: 'adult-learning' as const,
     renderVersion: 2 as const,
     brandTokens: {
@@ -124,6 +144,12 @@ export function compileAdultLearningWebsite(input: unknown) {
       },
     },
     assets,
+  };
+  return {
+    ...definition,
+    definitionSha256: createHash('sha256')
+      .update(JSON.stringify(definition))
+      .digest('hex'),
     // Never infer authorization from a valid draft, even with declared media.
     requiresPublicationReview: true as const,
   };
