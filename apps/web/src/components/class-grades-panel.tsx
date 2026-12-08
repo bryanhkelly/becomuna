@@ -1,48 +1,44 @@
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import {
-  EmptyState,
-  QueryState,
-  RecordFacts,
-  Panel,
-} from '@becomuna/brentwood';
+import { RecordFacts, Panel } from '@becomuna/brentwood';
+import { iterateCollection } from '@becomuna/sdk';
+import { CollectionState } from './collection-state.js';
+import type { GradebookItem } from '../lib/learner-data.js';
 import { unwrap } from '../lib/api.js';
 import { releasedGradeValue } from '../lib/learner-rules.js';
 import { useSdkQuery } from '../lib/query.js';
 import { formatDateTime as dateTime } from '../lib/format.js';
 export function GradesPanel({ classId }: { classId: string }) {
   const { client, session, headers, scopeKey } = useScopedSdk();
+  const learnerId = session?.context.representedPersonId || '';
   const grades = useSdkQuery(
-    `${scopeKey}:gradebook:${classId}`,
-    async (signal) =>
-      unwrap(
-        await client.GET(
-          '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
-          {
-            headers,
-            signal,
-            params: {
-              path: {
-                learnerId: session?.context.representedPersonId || '',
-                classId,
+    `${scopeKey}:gradebook:${learnerId}:${classId}`,
+    (signal) =>
+      iterateCollection<GradebookItem>(
+        async (cursor) =>
+          unwrap(
+            await client.GET(
+              '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
+              {
+                headers,
+                signal,
+                params: {
+                  path: { learnerId, classId },
+                  query: { limit: 99, ...(cursor ? { cursor } : {}) },
+                },
               },
-              query: { limit: 99 },
-            },
-          },
-        ),
+            ),
+          ),
+        { maxPages: 4, signal },
       ),
   );
   return (
-    <QueryState
-      loading={grades.loading ? 'Loading released gradebook items.' : undefined}
-      error={grades.error instanceof Error ? grades.error.message : undefined}
-      onRetry={() => void grades.refetch()}
-      isEmpty={!grades.loading && grades.data?.items.length === 0}
-      empty={
-        <EmptyState
-          title="No released gradebook items"
-          description="Draft results and withheld grades are not exposed here."
-        />
-      }
+    <CollectionState
+      query={grades}
+      itemCount={grades.data?.items.length ?? 0}
+      loadingLabel="Loading released gradebook items."
+      emptyLabel="No released gradebook items"
+      emptyDescription="Draft results and withheld grades are not exposed here."
+      incompleteLabel="Additional released results exist beyond this bounded read."
     >
       <div className="page-stack">
         {grades.data?.items.map((item) => (
@@ -66,6 +62,6 @@ export function GradesPanel({ classId }: { classId: string }) {
           </Panel>
         ))}
       </div>
-    </QueryState>
+    </CollectionState>
   );
 }

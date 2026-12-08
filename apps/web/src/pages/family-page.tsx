@@ -2,7 +2,7 @@ import { useEnrollmentPlacements } from '../lib/enrollment-queries.js';
 import { MutationNotice } from '../components/mutation-notice.js';
 import { useSdkMutation } from '../lib/use-sdk-mutation.js';
 import { useScopedSdk } from '../lib/use-scoped-sdk.js';
-import { formatDate, formatDateTime } from '../lib/format.js';
+import { formatDate } from '../lib/format.js';
 import {
   ActionDialog,
   Button,
@@ -18,7 +18,6 @@ import {
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NotificationsPanel } from '../components/notifications-panel.js';
-import { OperationForm, formText } from '../components/operation-form.js';
 import { ReportingLinks } from '../components/reporting-links.js';
 import { unwrap } from '../lib/api.js';
 import { useSdkQuery } from '../lib/query.js';
@@ -61,46 +60,11 @@ function authorityState(item: GuardianAuthority): string {
   return 'active';
 }
 
-function ReleasedGradebookResult({ result }: { result: unknown }) {
-  const value = result as {
-    items: {
-      id: string;
-      title: string;
-      maxPoints: string | null;
-      points: string | null;
-      feedback: string | null;
-      releasedAt: string | null;
-    }[];
-  };
-  if (!Array.isArray(value?.items)) {
-    return (
-      <p>The server response could not be rendered as released results.</p>
-    );
-  }
-  if (value.items.length === 0)
-    return <p>No released results were returned.</p>;
-  return (
-    <ul className="workspace-list">
-      {value.items.map((item) => (
-        <li key={item.id}>
-          <strong>{item.title}</strong>
-          <span>
-            {item.points ?? 'Not scored'}
-            {item.maxPoints ? ` / ${item.maxPoints}` : ''}
-          </span>
-          {item.feedback ? <p>{item.feedback}</p> : null}
-          {item.releasedAt ? (
-            <small>Released {formatDateTime(item.releasedAt)}</small>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function FamilyPage() {
-  const { client, session, headers, organizationHeaders, scopeKey } =
-    useScopedSdk();
+  const { client, session, organizationHeaders, scopeKey } = useScopedSdk();
+  const represented = session?.context;
+  const dependentSelected =
+    !!represented && represented.representedPersonId !== session?.actor.personId;
   const confirmation = useBrentwoodConfirmation();
   const [revokingId, setRevokingId] = useState<string>();
   const revocation = useSdkMutation<void>();
@@ -194,9 +158,11 @@ export function FamilyPage() {
         title: 'Learning results',
         render: (item) => (
           <div className="page-stack">
-            <Link to={`/family/classes/${item.classId}/grades`}>
-              View released grades
-            </Link>
+            {dependentSelected ? (
+              <Link to={`/family/classes/${item.classId}/grades`}>
+                View released grades
+              </Link>
+            ) : null}
             <Link to={`/family/classes/${item.classId}/study-groups`}>
               Study group permissions
             </Link>
@@ -209,7 +175,7 @@ export function FamilyPage() {
       { id: 'state', title: 'State', render: (item) => item.state },
       { id: 'mode', title: 'Mode', render: (item) => item.creditMode },
     ],
-    [],
+    [dependentSelected],
   );
   async function revokeAuthority(authorityId: string) {
     if (revokingId) return;
@@ -245,7 +211,7 @@ export function FamilyPage() {
     <PageFrame id="main-content" width="wide" tabIndex={-1}>
       <PageHeader
         eyebrow="Family"
-        title="Dependent context"
+        title="My Family"
         subtitle={`${session?.actor.givenName || 'Current actor'} can inspect only records authorized for the selected account context and workspace.`}
       />
       <ReportingLinks
@@ -315,29 +281,37 @@ export function FamilyPage() {
       </div>
       <Panel
         title="Enrollment placements"
-        description="Confirmed common participation for the active represented context."
+        description={
+          dependentSelected
+            ? `Learning placements for ${represented.givenName} ${represented.familyName}. Open released grades from the relevant Class.`
+            : 'Select an authorized dependent using the Account context switcher to view their learning placements.'
+        }
       >
-        <DirectoryTable
-          label="Family enrollment placements"
-          caption="Server-confirmed native Class placements; applications and offers are not enrollment."
-          rows={placements.data?.items || []}
-          columns={placementColumns}
-          rowKey={(item) => item.classEnrollmentId}
-          loading={
-            placements.loading ? 'Loading enrollment placements.' : false
-          }
-          {...(placements.error instanceof Error
-            ? { error: placements.error.message }
-            : {})}
-          onRetry={() => void placements.refetch()}
-          empty={
-            <EmptyState
-              title="No confirmed placements"
-              description="An application, offer, reservation, or waitlist entry is not an enrollment."
-            />
-          }
-        />
-        {placements.data && !placements.data.complete ? (
+        {!dependentSelected ? (
+          <Notice tone="info">Select an authorized dependent first.</Notice>
+        ) : (
+          <DirectoryTable
+            label="Family enrollment placements"
+            caption="Server-confirmed native Class placements; applications and offers are not enrollment."
+            rows={placements.data?.items || []}
+            columns={placementColumns}
+            rowKey={(item) => item.classEnrollmentId}
+            loading={
+              placements.loading ? 'Loading enrollment placements.' : false
+            }
+            {...(placements.error instanceof Error
+              ? { error: placements.error.message }
+              : {})}
+            onRetry={() => void placements.refetch()}
+            empty={
+              <EmptyState
+                title="No confirmed placements"
+                description="An application, offer, reservation, or waitlist entry is not an enrollment."
+              />
+            }
+          />
+        )}
+        {dependentSelected && placements.data && !placements.data.complete ? (
           <Notice tone="attention">
             More placements exist beyond the bounded collection. The displayed
             records are not the entire history.
@@ -356,48 +330,6 @@ export function FamilyPage() {
       </div>
       <NotificationsPanel />
       <div className="operations-grid">
-        <Panel
-          title="Released learning results"
-          description="Read one authorized dependent and native Class at a time."
-        >
-          <OperationForm
-            compact
-            fields={[
-              {
-                name: 'learnerId',
-                label: 'Dependent learner ID',
-                required: true,
-              },
-              { name: 'classId', label: 'Native Class ID', required: true },
-            ]}
-            submitLabel="Read released results"
-            successLabel="Read complete."
-            renderResult={(result) => (
-              <ReleasedGradebookResult result={result} />
-            )}
-            onSubmit={async (values) =>
-              unwrap(
-                await client.GET(
-                  '/api/v1/learners/{learnerId}/classes/{classId}/gradebook',
-                  {
-                    headers,
-                    params: {
-                      path: {
-                        learnerId: formText(values['learnerId']).trim(),
-                        classId: formText(values['classId']).trim(),
-                      },
-                      query: { limit: 99 },
-                    },
-                  },
-                ),
-              )
-            }
-          />
-          <p>
-            Draft grades, scorer keys, and private learner notes are not exposed
-            by this read. Release state remains a server decision.
-          </p>
-        </Panel>
         <Panel
           title="Admissions and enrollment"
           description="Continue in the APP-02 common lifecycle; this page does not infer acceptance or enrollment from interest."
