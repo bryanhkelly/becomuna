@@ -28,11 +28,7 @@ function text(value: unknown, max: number, path: string): string {
   return value;
 }
 
-function list<T>(
-  value: unknown,
-  max: number,
-  parse: (item: unknown) => T,
-): T[] {
+function list<T>(value: unknown, max: number, parse: (item: unknown) => T): T[] {
   if (!Array.isArray(value) || value.length > max) {
     throw new Error('Invalid list');
   }
@@ -94,13 +90,31 @@ function program(value: unknown) {
 export function compileAdultLearningWebsite(input: unknown) {
   const wip = record(
     input,
-    ['schemaVersion', 'specification', 'sourceReferences', 'openQuestions', 'creativeDirection'],
+    [
+      'schemaVersion',
+      'specification',
+      'sourceReferences',
+      'openQuestions',
+      'creativeDirection',
+    ],
     'wip',
   );
-  if (wip['schemaVersion'] !== 'website-1.0') throw new Error('Unsupported WIP version');
+  if (wip['schemaVersion'] !== 'website-1.0') {
+    throw new Error('Unsupported WIP version');
+  }
   const spec = record(
     wip['specification'],
-    ['template', 'name', 'audience', 'headline', 'about', 'brand', 'programs', 'media', 'community'],
+    [
+      'template',
+      'name',
+      'audience',
+      'headline',
+      'about',
+      'brand',
+      'programs',
+      'media',
+      'community',
+    ],
     'specification',
   );
   if (spec['template'] !== 'adult-learning') throw new Error('Unsupported template');
@@ -121,8 +135,10 @@ export function compileAdultLearningWebsite(input: unknown) {
   const audience = text(spec['audience'], 300, 'audience');
   const headline = text(spec['headline'], 180, 'headline');
   const about = text(spec['about'], 2000, 'about');
-  const community = spec['community'] === undefined ? [] :
-    list(spec['community'], 12, (item) => text(item, 500, 'community'));
+  const community =
+    spec['community'] === undefined
+      ? []
+      : list(spec['community'], 12, (item) => text(item, 500, 'community'));
   const definition = {
     template: 'adult-learning' as const,
     renderVersion: 2 as const,
@@ -152,5 +168,81 @@ export function compileAdultLearningWebsite(input: unknown) {
       .digest('hex'),
     // Never infer authorization from a valid draft, even with declared media.
     requiresPublicationReview: true as const,
+  };
+}
+
+/**
+ * Draft readiness is intentionally distinct from publication and operation.
+ * Supplied values are validated using the same compiler with temporary
+ * validation-only placeholders; those placeholders never leave this function.
+ */
+export function assessAdultLearningDraft(input: unknown) {
+  const draft = record(
+    input,
+    [
+      'schemaVersion',
+      'specification',
+      'sourceReferences',
+      'openQuestions',
+      'creativeDirection',
+    ],
+    'wip',
+  );
+  const spec = record(
+    draft['specification'],
+    [
+      'template',
+      'name',
+      'audience',
+      'headline',
+      'about',
+      'brand',
+      'programs',
+      'media',
+      'community',
+    ],
+    'specification',
+  );
+  const brand =
+    spec['brand'] === undefined
+      ? {}
+      : record(
+          spec['brand'],
+          ['primaryColor', 'secondaryColor', 'font'],
+          'brand',
+        );
+  const missing: string[] = [];
+  function required(value: unknown, path: string, placeholder: unknown) {
+    if (value !== undefined) return value;
+    missing.push(path);
+    return placeholder;
+  }
+  const candidate = {
+    ...draft,
+    sourceReferences: draft['sourceReferences'] ?? [],
+    openQuestions: draft['openQuestions'] ?? [],
+    creativeDirection: draft['creativeDirection'] ?? 'Validation only',
+    specification: {
+      ...spec,
+      template: required(spec['template'], 'template', 'adult-learning'),
+      name: required(spec['name'], 'name', 'Validation only'),
+      audience: required(spec['audience'], 'audience', 'Validation only'),
+      headline: required(spec['headline'], 'headline', 'Validation only'),
+      about: required(spec['about'], 'about', 'Validation only'),
+      brand: {
+        primaryColor: required(brand['primaryColor'], 'brand.primaryColor', '#000000'),
+        secondaryColor: required(brand['secondaryColor'], 'brand.secondaryColor', '#FFFFFF'),
+        font: required(brand['font'], 'brand.font', 'editorial'),
+      },
+      programs: spec['programs'] ?? [],
+      media: spec['media'] ?? [],
+    },
+  };
+  compileAdultLearningWebsite(candidate);
+  return {
+    canGenerate: missing.length === 0,
+    missing,
+    requiresPublicationReview: true as const,
+    operationAuthority: 'not-assessed' as const,
   };
 }
