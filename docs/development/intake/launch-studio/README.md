@@ -4,6 +4,10 @@
 
 Use [the complete execution brief](EXECUTION-BRIEF.md) as assignment context. Read the current [repository instructions](../../../../AGENTS.md), [development coordination](../../README.md) and [STATE.json](../../STATE.json) before claiming work.
 
+## Paused — do not dispatch
+
+The owner paused implementation at [draft PR #114](https://github.com/bryanhkelly/becomuna/pull/114). Preserve the checkpoint and this folder. Await acceptance of the renderer, portfolio and installation work and an explicit revised assignment. The prompt below is historical until reissued.
+
 ## Copy-ready agent prompt
 
 > In the Becomuna repository, execute the Launch Studio assignment in `docs/development/intake/launch-studio/EXECUTION-BRIEF.md`. Read Sections 1–3 first, use Sections 4–6 as implementation context, and Sections 7–8 as acceptance and closure requirements. Sections 9–10 are dated source evidence: refresh the actual source, main, integration target, PRs, dependencies and ownership before implementation.

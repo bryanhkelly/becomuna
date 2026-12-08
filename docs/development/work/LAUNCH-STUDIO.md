@@ -2,6 +2,10 @@
 
 Status, dependencies and ownership live in [STATE.json](../STATE.json). Follow [AGENTS.md](../../../AGENTS.md) and the [intake package](../intake/launch-studio/README.md). The [execution brief](../intake/launch-studio/EXECUTION-BRIEF.md) is the detailed assignment, not a competing register.
 
+## Owner-directed pause
+
+Do not resume or merge the implementation in [draft PR #114](https://github.com/bryanhkelly/becomuna/pull/114) until the public renderer and template installation assignments are accepted, an approved portfolio artifact is available, and the owner explicitly reissues this assignment. Preserve the existing brief and checkpoint; the seven-template and Adult Learning-specific rendering assumptions are provisional pending reconciliation. Do not retire this assignment.
+
 ## Outcome
 
 Deliver the deterministic Adult Learning website renderer and SHCU plus contrasting synthetic institution fixtures before GPT-assisted authoring. Retain seven template identities, existing WS-06 publication and file contracts, canonical data ownership, exact approved assets and Brentwood authenticated design authority. Implement private WIP specifications with raw input lineage, structured editing, previews, approval and publication through existing canonical seams. Follow the brief's staged delivery gates. Other six renderer upgrades and a universal agent framework are excluded.
