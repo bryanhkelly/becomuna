@@ -41,7 +41,7 @@ const input = {
   }],
 };
 
-test('KG-02 and SEM-01: preserve rejects altered source and supplemental relabeling', () => {
+void test('KG-02 and SEM-01: preserve rejects altered source and supplemental relabeling', () => {
   const result = validateKnowledge(extraction, input, authority);
   assert.equal(result.readyForRelease, false);
   assert.deepEqual(result.reviewRequired, ['negation']);
@@ -58,7 +58,7 @@ test('KG-02 and SEM-01: preserve rejects altered source and supplemental relabel
   assert.equal(paraphrase.readyForRelease, false);
 });
 
-test('SE-01: revoked, expired, foreign and insufficient grants fail closed', () => {
+void test('SE-01: revoked, expired, foreign and insufficient grants fail closed', () => {
   for (const denied of [
     { ...grant, status: 'revoked' },
     { ...grant, expiresAt: now },
@@ -73,7 +73,7 @@ test('SE-01: revoked, expired, foreign and insufficient grants fail closed', () 
   }), /rights denied/);
 });
 
-test('INS-01 and INS-03: pinned objectives, coverage and answer-key validation', () => {
+void test('INS-01 and INS-03: pinned objectives, coverage and answer-key validation', () => {
   const knowledge = validateKnowledge(extraction, input, authority);
   const coverage = { objectiveIds: ['o1'], knowledgeBlockIds: ['b1'], text: sentence };
   const spec = {

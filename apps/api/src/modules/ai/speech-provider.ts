@@ -1,6 +1,8 @@
 import { sha256 } from '../../foundation/semantic-identity.js';
 
-export const speechProfile = 'candidate-wav-24khz-mono/v1' as const;
+import { speechProfile } from '../../foundation/speech-profile.js';
+
+export { speechProfile } from '../../foundation/speech-profile.js';
 
 export interface SpeechRequest {
   operationKey: string;

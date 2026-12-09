@@ -6,7 +6,7 @@ import { extractPlainText, resolveLocator } from '../src/modules/content-intelli
 const source = '# Water\nDo not drink untreated water.\n## Exception\nBoiling may help with biological contaminants only.\n';
 const bytes = new TextEncoder().encode(source);
 
-test('KG-01: immutable source bytes and hierarchical locator resolve to raw passage', () => {
+void test('KG-01: immutable source bytes and hierarchical locator resolve to raw passage', () => {
   const extraction = extractPlainText(bytes);
   assert.equal(extraction.sourceDigest, sha256(bytes));
   assert.equal(extraction.raw, source);
@@ -28,7 +28,7 @@ test('KG-01: immutable source bytes and hierarchical locator resolve to raw pass
   assert.throws(() => extractPlainText(new TextEncoder().encode('### Missing parent')));
 });
 
-test('KG-06: canonical identity preserves semantic changes and array ordering', () => {
+void test('KG-06: canonical identity preserves semantic changes and array ordering', () => {
   assert.equal(canonicalJson({ b: 2, a: 1 }), '{"a":1,"b":2}');
   const digest = semanticDigest('v1', ['parent'], { a: 1, b: [2, 3] });
   assert.equal(digest, semanticDigest('v1', ['parent'], { b: [2, 3], a: 1 }));

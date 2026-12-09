@@ -1,3 +1,4 @@
+import { speechProfile } from '../src/foundation/speech-profile.js';
 import { extractPlainText } from '../src/modules/content-intelligence/extraction.js';
 import { validateKnowledge } from '../src/modules/content-intelligence/knowledge.js';
 import { validateInstruction } from '../src/modules/instruction/production-spec.js';
@@ -55,8 +56,8 @@ export function buildSyntheticLesson() {
   };
   const segment = { id: 'segment-1', text: sentence, knowledgeBlockIds: ['claim-1'] };
   const generation = [
-    { ...common, kind: 'speech', control: 'exact_text', language: 'en',
-      attribution: 'Synthetic educational fixture', outputProfile: 'candidate-audio/v1',
+    { ...common, kind: 'speech', control: 'exact_text', language: 'en-US',
+      attribution: 'Synthetic educational fixture', outputProfile: speechProfile,
       segments: [segment] },
     { ...common, kind: 'study_guide', outputProfile: 'semantic-reading/v1', sections: [segment] },
     { ...common, kind: 'assessment', outputProfile: 'native-assessment-candidate/v1',

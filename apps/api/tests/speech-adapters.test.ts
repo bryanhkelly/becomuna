@@ -61,12 +61,13 @@ function azure(request: typeof fetch) {
   );
 }
 
-test('controlled PR-01/06: adapters consume one semantic input and inspect actual bytes', async () => {
+void test('controlled PR-01/06: adapters consume one semantic input and inspect actual bytes', async () => {
   const calls: { url: string; body: string }[] = [];
-  const request: typeof fetch = async (url, options) => {
+  const request: typeof fetch = (url, options) => {
     assert.equal(options?.redirect, 'error');
-    calls.push({ url: String(url), body: String(options?.body) });
-    return new Response(new Uint8Array(wave()));
+    assert.ok(typeof url === 'string' && typeof options?.body === 'string');
+    calls.push({ url, body: options.body });
+    return Promise.resolve(new Response(new Uint8Array(wave())));
   };
   const a = await eleven(request).synthesize(input);
   const b = await azure(request).synthesize(input);
@@ -76,15 +77,15 @@ test('controlled PR-01/06: adapters consume one semantic input and inspect actua
   assert.equal(a.durationMs, 1000);
   assert.equal(b.semanticVerification, 'required');
   assert.match(calls[0]!.url, /^https:\/\/api\.elevenlabs\.io\//);
-  assert.equal(JSON.parse(calls[0]!.body).text, input.text);
+  assert.deepEqual(JSON.parse(calls[0]!.body) as unknown, { text: input.text, model_id: 'eleven_multilingual_v2' });
   assert.match(calls[1]!.body, /A &amp; B &lt; C/);
 });
 
-test('PR-02/03/04: invalid requests and ambiguous transport do not trigger fallback', async () => {
+void test('PR-02/03/04: invalid requests and ambiguous transport do not trigger fallback', async () => {
   let calls = 0;
-  const request: typeof fetch = async () => {
+  const request: typeof fetch = () => {
     calls++;
-    throw new Error('vendor secret error body');
+    return Promise.reject(new Error('vendor secret error body'));
   };
   await assert.rejects(
     eleven(request).synthesize({ ...input, specDigest: 'invalid' }),
@@ -97,17 +98,17 @@ test('PR-02/03/04: invalid requests and ambiguous transport do not trigger fallb
   });
   assert.equal(calls, 1);
   await assert.rejects(
-    azure(async () => new Response('private', { status: 429 })).synthesize(input),
+    azure(() => Promise.resolve(new Response('private', { status: 429 }))).synthesize(input),
     { code: 'rate_limited', chargeUncertain: true },
   );
   await assert.rejects(
-    eleven(async () => new Response('not audio')).synthesize(input),
+    eleven(() => Promise.resolve(new Response('not audio'))).synthesize(input),
     { code: 'invalid_response', chargeUncertain: true },
   );
   const bad = wave();
   bad.writeUInt32LE(16000, 24);
   await assert.rejects(
-    azure(async () => new Response(new Uint8Array(bad))).synthesize(input),
+    azure(() => Promise.resolve(new Response(new Uint8Array(bad)))).synthesize(input),
     { code: 'invalid_response', chargeUncertain: true },
   );
 });

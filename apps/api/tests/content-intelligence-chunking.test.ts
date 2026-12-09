@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { chunkExtraction } from '../src/modules/content-intelligence/chunking.js';
 import { extractPlainText, resolveLocator } from '../src/modules/content-intelligence/extraction.js';
 
-test('KG-01: bounded chunks preserve exact passages and cover each section', () => {
+void test('KG-01: bounded chunks preserve exact passages and cover each section', () => {
   const extraction = extractPlainText(
     new TextEncoder().encode('# Parent\nFirst sentence.\n## Child\nRepeated 😀 content.\nMore content.'),
   );

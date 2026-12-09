@@ -4,6 +4,7 @@ import { extractPlainText, resolveLocator, type Extraction } from './extraction.
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const text = z.string().trim().min(1).max(16000);
+const verbatim = z.string().min(1).max(16000).refine((value) => Boolean(value.trim()));
 const profile = z.enum(['preserve', 'explain', 'enrich', 'extend']);
 const locator = z.strictObject({
   sourceDigest: digest,
@@ -63,7 +64,7 @@ export const knowledgeSchema = z.strictObject({
   blocks: z.array(z.strictObject({
     id: text,
     kind: z.enum(['claim', 'explanation', 'example', 'definition', 'procedure', 'quotation']),
-    text,
+    text: verbatim,
     origin: z.enum(['source_derived', 'faithful_paraphrase', 'inferred', 'supplemental']),
     sources: z.array(locator).max(100),
     evidenceDigests: z.array(digest).max(100),
@@ -71,7 +72,7 @@ export const knowledgeSchema = z.strictObject({
   constraints: z.array(z.strictObject({
     id: text,
     kind: z.enum(['required_meaning', 'prohibited_meaning', 'required_qualification', 'exact_quotation', 'attribution', 'scope_limitation']),
-    statement: text,
+    statement: verbatim,
     sources: z.array(locator).min(1).max(100),
   })).max(1000),
 });

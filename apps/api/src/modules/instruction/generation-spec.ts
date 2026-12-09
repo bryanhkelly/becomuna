@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { semanticDigest } from '../../foundation/semantic-identity.js';
+import { speechProfile } from '../../foundation/speech-profile.js';
 
 const text = z.string().trim().min(1).max(16000);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -12,7 +13,7 @@ const common = {
 };
 const segment = z.strictObject({
   id: text,
-  text,
+  text: z.string().min(1).max(16000).refine((value) => Boolean(value.trim())),
   knowledgeBlockIds: z.array(text).min(1).max(100),
 });
 export const generationSpecSchema = z.discriminatedUnion('kind', [
@@ -20,9 +21,10 @@ export const generationSpecSchema = z.discriminatedUnion('kind', [
     ...common,
     kind: z.literal('speech'),
     control: z.literal('exact_text'),
-    language: text,
+    language: z.literal('en-US'),
+    outputProfile: z.literal(speechProfile),
     attribution: text,
-    segments: z.array(segment).min(1).max(100),
+    segments: z.array(segment.extend({ text: z.string().min(1).max(2000).refine((value) => Boolean(value.trim())) })).min(1).max(100),
   }),
   z.strictObject({
     ...common,

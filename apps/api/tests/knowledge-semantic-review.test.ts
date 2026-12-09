@@ -23,7 +23,7 @@ const report = {
   ],
 };
 
-test('SEM-01/02: violation, uncertainty and missing evidence block semantic review', () => {
+void test('SEM-01/02: violation, uncertainty and missing evidence block semantic review', () => {
   const blocked = assessSemanticReport(report, expected);
   assert.deepEqual(blocked.blocking, ['negation', 'qualification']);
   assert.equal(blocked.state, 'blocked');

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { buildSyntheticLesson } from './knowledge-to-product-fixture.js';
 import { validateGenerationSpec } from '../src/modules/instruction/generation-spec.js';
 
-test('synthetic source produces four pinned private specifications deterministically', () => {
+void test('synthetic source produces four pinned private specifications deterministically', () => {
   const first = buildSyntheticLesson();
   const second = buildSyntheticLesson();
   assert.deepEqual(first, second);
@@ -19,7 +19,7 @@ test('synthetic source produces four pinned private specifications deterministic
   assert.equal(first.readyForRelease, false);
 });
 
-test('generation rejects vendor options, missing provenance and weaker speech control', () => {
+void test('generation rejects vendor options, missing provenance and weaker speech control', () => {
   const { generation, context } = buildSyntheticLesson();
   const speech = generation[0]!.spec;
   assert.equal(speech.kind, 'speech');
