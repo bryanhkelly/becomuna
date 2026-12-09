@@ -53,10 +53,8 @@ export function transitionGenerationExecution(
         ? { ...next, state: 'uncertain' }
         : null;
     case 'settle':
-      return (
-        (prior.state === 'submitted' || prior.state === 'uncertain') &&
+      return (prior.state === 'submitted' || prior.state === 'uncertain') &&
         money(action.actualMicros)
-      )
         ? { ...next, state: 'settled', actualMicros: action.actualMicros }
         : null;
     case 'cancel_before_submission':

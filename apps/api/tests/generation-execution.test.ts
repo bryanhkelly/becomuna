@@ -74,11 +74,9 @@ void test('only an unsubmitted reservation can be cancelled without charge', () 
     null,
   );
   assert.equal(
-    transitionGenerationExecution(
-      { ...reservation, reservedMicros: -1 },
-      0,
-      { kind: 'submit' },
-    ),
+    transitionGenerationExecution({ ...reservation, reservedMicros: -1 }, 0, {
+      kind: 'submit',
+    }),
     null,
   );
 });
