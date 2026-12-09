@@ -2,6 +2,8 @@ import { semanticDigest } from '../../foundation/semantic-identity.js';
 import { resolveLocator, type Extraction, type Locator } from './extraction.js';
 import { requireRights, validateKnowledge } from './knowledge.js';
 
+import { normalizeExtraction } from './normalization.js';
+
 const revision = 'knowledge-enrichment/v1';
 const instructions = [
   'Produce one JSON knowledge/v1 object, without markdown.',
@@ -12,7 +14,7 @@ const instructions = [
   'Do not silently relabel inferred or supplemental assertions as source-derived.',
   'Preserve and Explain prohibit new substantive content.',
   'Return blocks with id, kind, text, origin, sources, evidenceDigests; return constraints with id, kind, statement and sources.',
-  'Return schema, extractionDigest, profile, blocks and constraints. Do not approve or release.',
+  'Return schema, extractionDigest, normalizationDigest, profile, blocks and constraints. Do not approve or release.',
 ].join(' ');
 
 type Authority = Parameters<typeof validateKnowledge>[2];
@@ -40,6 +42,7 @@ export function prepareKnowledgeTask(
   const input = JSON.stringify({
     schema: 'knowledge/v1',
     extractionDigest: extraction.digest,
+    normalizationDigest: normalizeExtraction(extraction).digest,
     profile,
     source: { locator: chunk, passage },
   });

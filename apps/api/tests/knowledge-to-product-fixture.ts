@@ -1,5 +1,6 @@
 import { speechProfile } from '../src/foundation/speech-profile.js';
 import { extractPlainText } from '../src/modules/content-intelligence/extraction.js';
+import { normalizeExtraction } from '../src/modules/content-intelligence/normalization.js';
 import { validateKnowledge } from '../src/modules/content-intelligence/knowledge.js';
 import { validateInstruction } from '../src/modules/instruction/production-spec.js';
 import { validateGenerationSpec } from '../src/modules/instruction/generation-spec.js';
@@ -9,9 +10,11 @@ export function buildSyntheticLesson() {
   const sentence = 'A practice exercise is not a graded assessment.';
   const raw = '# Practice and assessment\n' + sentence;
   const extraction = extractPlainText(new TextEncoder().encode(raw));
+  const normalized = normalizeExtraction(extraction);
   const knowledge = validateKnowledge(extraction, {
     schema: 'knowledge/v1',
     extractionDigest: extraction.digest,
+    normalizationDigest: normalized.digest,
     profile: 'preserve',
     blocks: [{
       id: 'claim-1', kind: 'claim', text: sentence, origin: 'source_derived',
@@ -66,5 +69,5 @@ export function buildSyntheticLesson() {
       privacy: 'non_sensitive', optional: true, question: 'How useful was this lesson?',
       choices: ['Not useful', 'Somewhat useful', 'Very useful'] },
   ].map((spec) => validateGenerationSpec(spec, context));
-  return { extraction, knowledge, instruction, generation, context, readyForRelease: false as const };
+  return { extraction, normalized, knowledge, instruction, generation, context, readyForRelease: false as const };
 }

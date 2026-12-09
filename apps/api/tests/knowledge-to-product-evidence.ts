@@ -6,6 +6,7 @@ process.stdout.write(JSON.stringify({
   schema: 'synthetic-lesson-evidence/v1',
   sourceDigest: lesson.extraction.sourceDigest,
   extraction: lesson.extraction,
+  normalized: lesson.normalized,
   knowledge: lesson.knowledge,
   instruction: lesson.instruction,
   generation: lesson.generation,

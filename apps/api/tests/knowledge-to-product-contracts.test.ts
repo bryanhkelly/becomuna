@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { extractPlainText } from '../src/modules/content-intelligence/extraction.js';
+import { normalizeExtraction } from '../src/modules/content-intelligence/normalization.js';
 import { requireRights, validateKnowledge } from '../src/modules/content-intelligence/knowledge.js';
 import { validateInstruction } from '../src/modules/instruction/production-spec.js';
 
@@ -29,6 +30,7 @@ const locator = {
 const input = {
   schema: 'knowledge/v1',
   extractionDigest: extraction.digest,
+  normalizationDigest: normalizeExtraction(extraction).digest,
   profile: 'preserve',
   blocks: [{
     id: 'b1', kind: 'claim', text: sentence, origin: 'source_derived',

@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { semanticDigest } from '../../foundation/semantic-identity.js';
 import { extractPlainText, resolveLocator, type Extraction } from './extraction.js';
 
+import { normalizeExtraction } from './normalization.js';
+
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const text = z.string().trim().min(1).max(16000);
 const verbatim = z.string().min(1).max(16000).refine((value) => Boolean(value.trim()));
@@ -60,6 +62,7 @@ export function requireRights(
 export const knowledgeSchema = z.strictObject({
   schema: z.literal('knowledge/v1'),
   extractionDigest: digest,
+  normalizationDigest: digest,
   profile,
   blocks: z.array(z.strictObject({
     id: text,
@@ -89,6 +92,10 @@ export function validateKnowledge(
     reconstructed.sourceDigest !== extraction.sourceDigest ||
     candidate.extractionDigest !== reconstructed.digest
   ) throw new Error('Extraction identity mismatch');
+  const normalized = normalizeExtraction(reconstructed);
+  if (candidate.normalizationDigest !== normalized.digest) {
+    throw new Error('Normalization identity mismatch');
+  }
   const grant = requireRights(authority.grant, {
     organizationId: authority.organizationId,
     now: authority.now,
@@ -128,7 +135,7 @@ export function validateKnowledge(
   }
   return {
     candidate,
-    digest: semanticDigest(candidate.schema, [reconstructed.digest], candidate),
+    digest: semanticDigest(candidate.schema, [reconstructed.digest, normalized.digest], candidate),
     authority: { grantId: grant.grantId, revision: grant.revision },
     reviewRequired,
     readyForRelease: false as const,
