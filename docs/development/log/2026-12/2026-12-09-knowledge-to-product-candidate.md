@@ -2,7 +2,7 @@
 
 ## Scope and ownership
 
-Owner explicitly dispatched WS-KNOWLEDGE-TO-PRODUCT. Assignment and acceptance inventory remain in PR #113 at `4d5901a433e1d776c05d98f86e88d70c84cb9d63`. Main baseline `5aeb4a24a72a0da112b8aa56dad4e04635d3a6a1`; scoped candidate PR #117 targets main. No change to STATE.json, other work assignments or migrations. The owner will conduct independent review. The coordinator and applicable technical/rights/security authorities have not yet accepted all Stage 0 decisions.
+Owner explicitly dispatched WS-KNOWLEDGE-TO-PRODUCT. Assignment and acceptance inventory remain in PR #113 at `4d5901a433e1d776c05d98f86e88d70c84cb9d63`. Main baseline `5aeb4a24a72a0da112b8aa56dad4e04635d3a6a1`; scoped candidate PR #117 targets main. No change to STATE.json, other work assignments or migrations. At the original checkpoint, the owner intended to conduct independent review. The coordinator and applicable technical/rights/security authorities have not yet accepted all Stage 0 decisions.
 
 ## Meaningful changes
 
@@ -66,4 +66,13 @@ No provider account configuration, voice verification, paid call, region/retenti
 - Stage 4: native private draft, human editorial approval and separate release, real learner access/assessment/history and provider substitution outstanding. Candidate contracts deliberately cannot authorize release.
 - Stage 5: no four-week benchmark, human-effort baseline or SLA evidence. Do not claim the two-hour target met.
 
-Retain intake and assignment until accepted or explicitly dispositioned. Do not merge without owner review, coordinator approval and same-revision canonical CI.
+Retain intake and assignment until accepted or explicitly dispositioned. For subsequent integration, follow AGENTS.md and the assignment acceptance gates. The owner explicitly directed incremental integration of the green checkpoint below; no independent review or coordinator acceptance of the complete workstream is recorded.
+
+
+## Incremental integration checkpoint
+
+Owner-directed PR #117 merged into main at `a795113ed8811ee19c691f12abc3e2397d027637`. Exact candidate `b6c0c0ecd57d40bfeb68667ca951ca79ee67262d` passed both verify and browser-regression in [canonical CI](https://github.com/bryanhkelly/becomuna/actions/runs/48332849907). The CI log confirms the disposable PostgreSQL generation transaction scenario and controlled provider, dialogue, authorization, budget and dispatch tests. Earlier CI and local observations above are historical. The Netlify and Cloudflare preview builds reported failure; no deployment acceptance is claimed.
+
+The backend checkpoint includes five open-weight narration transport configurations (Kokoro, Qwen3-TTS, MOSS-TTS, CosyVoice 3 and VoxCPM2), MOSS-TTSD dialogue transport, ElevenLabs and Azure Speech. The private inference service protocol is implemented on the client side only. Elevated execution admission, pinned request and configuration identities, budget accounting, uncertainty-preserving dispatch, receipt contracts and the inactive restricted database repository are implemented candidates. The SQL scenario uses temporary tables and rolls back; no durable generation schema, registered execution capability, restricted worker commands, actual open-weight inference, live provider conformance or native asset publication is proven.
+
+Owner direction: backend and canonical API/SDK only; defer UI/UX. [Issue #118](https://github.com/bryanhkelly/becomuna/issues/118) tracks canonical logical model, migration and permission allocation. Retain the active assignment in PR #113; do not mark the workstream complete or remove its intake. Continue from main with actual persisted execution, restricted-role isolation, approved inference, Files import, native approval/release and independently verified end-to-end outcomes. Primary migrations, provider activation, spending and deployment require separate authorization.
