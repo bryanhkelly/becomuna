@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { semanticDigest } from '../content-intelligence/extraction.js';
+import { semanticDigest } from '../../foundation/semantic-identity.js';
 
 const text = z.string().trim().min(1).max(16000);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
