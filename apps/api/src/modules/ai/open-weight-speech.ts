@@ -45,6 +45,7 @@ export function createOpenWeightSpeech(
     throw new Error('Invalid speech configuration');
   }
   const model = openWeightSpeechModels[candidate];
+  const pinned = Object.freeze({ ...config });
   return {
     name: candidate,
     destination: origin.origin,
@@ -54,16 +55,16 @@ export function createOpenWeightSpeech(
         {
           name: candidate,
           adapterRevision: 'open-weight-speech/v1',
-          configurationRevision: config.configurationRevision,
-          model: model + '@' + config.modelRevision,
-          voice: config.approvedVoice,
+          configurationRevision: pinned.configurationRevision,
+          model: model + '@' + pinned.modelRevision,
+          voice: pinned.approvedVoice,
         },
         input,
         request,
         origin.origin + '/v1/speech',
         {
           headers: {
-            Authorization: 'Bearer ' + config.workerToken,
+            Authorization: 'Bearer ' + pinned.workerToken,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -75,8 +76,8 @@ export function createOpenWeightSpeech(
             control: input.control,
             profile: input.profile,
             model,
-            modelRevision: config.modelRevision,
-            voice: config.approvedVoice,
+            modelRevision: pinned.modelRevision,
+            voice: pinned.approvedVoice,
           }),
         },
       );

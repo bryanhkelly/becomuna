@@ -1,6 +1,11 @@
 import { semanticDigest } from '../../foundation/semantic-identity.js';
 import type { Principal } from '../../foundation/context.js';
 import {
+  dialogueRequestDigest,
+  type DialogueProvider,
+  type DialogueRequest,
+} from './dialogue-provider.js';
+import {
   validateSpeechRequest,
   type SpeechArtifact,
   type SpeechProvider,
@@ -35,7 +40,7 @@ export function speechRequestDigest(input: Readonly<SpeechRequest>): string {
 export interface SpeechExecutionScope {
   organizationId: string;
   actorPersonId: string;
-  provider: SpeechCandidateId;
+  provider: SpeechCandidateId | 'moss-ttsd';
   destination: string;
   configurationRevision: string;
   requestDigest: string;
@@ -88,6 +93,42 @@ export async function executeAuthorizedSpeech(
   };
   if ((await consumeIntent(scope)) !== 'consumed') {
     throw new Error('Speech execution denied');
+  }
+  return provider.synthesize(input);
+}
+
+/** Dialogue uses the same elevated authorization and durable intent boundary. */
+export async function executeAuthorizedDialogue(
+  principal: Readonly<Principal>,
+  provider: DialogueProvider,
+  input: Readonly<DialogueRequest>,
+  consumeIntent: ConsumeSpeechIntent,
+): Promise<SpeechArtifact> {
+  const workspace = principal.workspace;
+  if (
+    workspace.state !== 'resolved' ||
+    !workspace.organizationId ||
+    !workspace.organizationWide ||
+    workspace.siteScoped ||
+    principal.actorPersonId !== principal.representedPersonId ||
+    !workspace.capabilities.includes(elevatedSpeechCapability) ||
+    provider.name !== 'moss-ttsd' ||
+    !provider.configurationRevision ||
+    !(Date.parse(principal.expiresAt) > Date.now())
+  ) {
+    throw new Error('Dialogue execution denied');
+  }
+  const scope: SpeechExecutionScope = {
+    organizationId: workspace.organizationId,
+    actorPersonId: principal.actorPersonId,
+    provider: provider.name,
+    destination: provider.destination,
+    configurationRevision: provider.configurationRevision,
+    requestDigest: dialogueRequestDigest(input),
+    operationKey: input.operationKey,
+  };
+  if ((await consumeIntent(scope)) !== 'consumed') {
+    throw new Error('Dialogue execution denied');
   }
   return provider.synthesize(input);
 }
