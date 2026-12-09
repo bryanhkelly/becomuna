@@ -1,0 +1,9 @@
+# Knowledge-to-Product execution entry point
+
+Work ID: WS-KNOWLEDGE-TO-PRODUCT. Main is the intended integration target. Read [AGENTS.md](../../../../AGENTS.md), [registered work](../../work/KNOWLEDGE-TO-PRODUCT.md), [EXECUTION-BRIEF.md](EXECUTION-BRIEF.md) and [ACCEPTANCE.md](ACCEPTANCE.md).
+
+## Copy-ready agent dispatch
+
+You are explicitly assigned WS-KNOWLEDGE-TO-PRODUCT in bryanhkelly/becomuna. Retrieve this complete intake from the current main or the owner-approved intake PR #113 while it remains unmerged. Follow AGENTS.md and existing integration coordination. Begin Stage 0A immediately; after applicable blocking decisions and ownership are confirmed, implement independent Stage 1 semantic contracts, deterministic extraction and controlled fixtures/tests using current main as baseline. Do not let downstream migration allocation, provider credentials, live-trial authorization, UI/deployment or unrelated assignments prevent authorized local implementation. Advance through the stage gates and deliver one native lesson end-to-end before course scale. Preserve the existing AiProvider pattern, canonical native domains, Files and media lifecycle; no new general workflow engine or parallel LMS. Human approval and release are distinct and mandatory. Two-hour target is for review-ready standard four-week course after measurement; no quality bypass. Produce actual implementation, tests, artifact evidence, readback and exact revision; not merely more design documents. Report unresolved blockers and proceed with independent authorized work. Coordinate migration/merge/activation; no copyrighted source transmission, paid external calls, primary migration or deployment without separate authorization. Retain this intake until accepted closure.
+
+The owner must explicitly dispatch the agent and coordinator must confirm ownership; queued work is not an exclusive lock.
