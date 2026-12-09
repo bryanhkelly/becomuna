@@ -21,7 +21,9 @@ export interface DialogueRequest {
   }[];
 }
 
-export function dialogueRequestDigest(input: Readonly<DialogueRequest>): string {
+export function dialogueRequestDigest(
+  input: Readonly<DialogueRequest>,
+): string {
   if (
     input.turns.length < 2 ||
     input.turns.length > 20 ||
