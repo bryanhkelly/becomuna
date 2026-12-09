@@ -12,7 +12,7 @@ void test('normalization is separately pinned and leaves raw locators intact', (
   const extraction = extractPlainText(new TextEncoder().encode(raw));
   const normalized = normalizeExtraction(extraction);
   assert.equal(normalized.sections[0]?.text, '# Example\nCafé\n');
-  assert.equal(resolveLocator(extraction, normalized.sections[0]!.locator), raw);
+  assert.equal(resolveLocator(extraction, normalized.sections[0].locator), raw);
   assert.notEqual(normalized.digest, extraction.digest);
   assert.throws(() => normalizeExtraction({ ...extraction, raw: 'Changed' }), /identity mismatch/);
 });

@@ -24,6 +24,10 @@ Source discovery at baseline (source presence is not activation or acceptance):
 
 ## Verification
 
+Local controlled verification at 6d07337f: exact Git blob hashes checked for the five extraction/identity/chunking source/test files and four speech profile/adapter/source/test files; transpiled those TypeScript files using the locally installed TypeScript compiler (transpileModule) and Node 22.16.0, then ran `node --test apps/api/tests/*.test.js` against that isolated subset. Five tests passed, zero failed. This is not the pinned Node 24 full repository suite or live provider evidence. The local environment lacks the exact installed dependency tree; full Zod-backed fixtures and canonical tests require CI.
+
+CI run 48315090771 passed architecture, docs and clean standalone build, then failed lint at one unnecessary non-null assertion in the new normalization test; corrected the assertion without weakening checks.
+
 CI run 48314699096 (head c13bdda6) passed architecture enforcement and failed only at the documentation-log required-heading check before subsequent verification. Corrected the headings without weakening the check.
 
 PR #117 initial CI run 48311086916 (head 5b9612aa) browser-regression passed; verify failed at cross-module import enforcement. Shared identity moved to foundation. Subsequent candidate revision 799f523a reached the clean standalone build step after architecture enforcement, but that run was cancelled by later changes. Do not infer final CI or unit-test success from those checkpoints.
