@@ -10,7 +10,14 @@ export function canonicalJson(value: Json): string {
     if (!Number.isFinite(value)) throw new Error('Nonfinite semantic number');
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) return '[' + value.map(canonicalJson).join(',') + ']';
+  if (Array.isArray(value)) {
+    const entries: string[] = [];
+    for (let index = 0; index < value.length; index++) {
+      if (!Object.hasOwn(value, index)) throw new Error('Sparse semantic array');
+      entries.push(canonicalJson(value[index]!));
+    }
+    return '[' + entries.join(',') + ']';
+  }
   if (typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) {
     throw new Error('Invalid semantic JSON');
   }

@@ -41,6 +41,9 @@ export function requireRights(
   },
 ): Rights {
   const grant = rightsSchema.parse(input);
+  if (context.purpose === 'release') {
+    throw new Error('Native release authority is required');
+  }
   const levels = profile.options;
   if (
     !Number.isFinite(context.now) ||

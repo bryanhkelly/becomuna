@@ -71,4 +71,5 @@ void test('private guide and intended transcript produce deterministic escaped H
   assert.deepEqual(reading, renderPrivateTextCandidate(guide.spec, guide.digest));
   assert.match(reading.html, /<main><h1>Study guide<\/h1>/);
   assert.equal(reading.size, Buffer.byteLength(reading.html));
+  assert.throws(() => renderPrivateTextCandidate(guide.spec, 'b'.repeat(64)), /Invalid spec identity/);
 });

@@ -69,6 +69,10 @@ void test('SE-01: revoked, expired, foreign and insufficient grants fail closed'
   ]) {
     assert.throws(() => validateKnowledge(extraction, input, { ...authority, grant: denied }), /rights denied/);
   }
+  assert.throws(() => requireRights({ ...grant, purposes: ['release'] }, {
+    organizationId: 'fixture-org', sourceDigest: extraction.sourceDigest,
+    profile: 'preserve', purpose: 'release', now,
+  }), /Native release authority/);
   assert.throws(() => requireRights(grant, {
     organizationId: 'fixture-org', sourceDigest: extraction.sourceDigest,
     profile: 'preserve', purpose: 'external_generation', now, destination: 'unapproved',

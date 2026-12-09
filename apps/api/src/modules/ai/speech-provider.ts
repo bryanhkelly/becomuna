@@ -19,6 +19,11 @@ export interface SpeechArtifact {
   specDigest: string;
   segmentId: string;
   provider: string;
+  adapterRevision: string;
+  configurationRevision: string;
+  model: string;
+  voice: string;
+  mime: 'audio/wav';
   profile: typeof speechProfile;
   bytes: Buffer;
   digest: string;
@@ -65,7 +70,10 @@ export function validateSpeechRequest(input: Readonly<SpeechRequest>): void {
     typeof input.text !== 'string' ||
     !input.text.trim() ||
     input.text.length > 2000 ||
-    /[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(input.text)
+    Array.from(input.text).some((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 && code !== 9 && code !== 10 && code !== 13;
+    })
   ) {
     throw new SpeechProviderError('invalid_request', false);
   }
@@ -77,9 +85,9 @@ export function inspectSpeechWave(bytes: Buffer): number {
   if (
     bytes.length < 44 ||
     bytes.length > maxBytes ||
-    bytes.toString('ascii', 0, 4) !== 'RIFF' ||
+    bytes.toString('latin1', 0, 4) !== 'RIFF' ||
     bytes.readUInt32LE(4) !== bytes.length - 8 ||
-    bytes.toString('ascii', 8, 12) !== 'WAVE'
+    bytes.toString('latin1', 8, 12) !== 'WAVE'
   ) {
     throw invalid();
   }
@@ -87,7 +95,7 @@ export function inspectSpeechWave(bytes: Buffer): number {
   let dataSize = 0;
   let offset = 12;
   while (offset + 8 <= bytes.length) {
-    const kind = bytes.toString('ascii', offset, offset + 4);
+    const kind = bytes.toString('latin1', offset, offset + 4);
     const size = bytes.readUInt32LE(offset + 4);
     const start = offset + 8;
     const end = start + size;
@@ -119,7 +127,7 @@ export function inspectSpeechWave(bytes: Buffer): number {
 }
 
 export async function readSpeechResponse(
-  provider: string,
+  provider: { name: string; adapterRevision: string; configurationRevision: string; model: string; voice: string },
   input: Readonly<SpeechRequest>,
   request: typeof fetch,
   destination: string,
@@ -136,7 +144,7 @@ export async function readSpeechResponse(
   } catch {
     throw new SpeechProviderError('uncertain_submission', true);
   }
-  if (!response.ok) {
+  if (!response.ok || response.redirected) {
     await response.body?.cancel().catch(() => {});
     throw new SpeechProviderError(
       response.status === 429 ? 'rate_limited' : 'unavailable',
@@ -151,11 +159,15 @@ export async function readSpeechResponse(
     while (true) {
       const next = await reader.read();
       if (next.done) break;
-      size += next.value.byteLength;
+      const value: unknown = next.value;
+      if (!(value instanceof Uint8Array)) {
+        throw new SpeechProviderError('invalid_response', true);
+      }
+      size += value.byteLength;
       if (size > maxBytes) {
         throw new SpeechProviderError('invalid_response', true);
       }
-      chunks.push(next.value);
+      chunks.push(value);
     }
     const bytes = Buffer.concat(chunks);
     const durationMs = inspectSpeechWave(bytes);
@@ -163,7 +175,12 @@ export async function readSpeechResponse(
       operationKey: input.operationKey,
       specDigest: input.specDigest,
       segmentId: input.segmentId,
-      provider,
+      provider: provider.name,
+      adapterRevision: provider.adapterRevision,
+      configurationRevision: provider.configurationRevision,
+      model: provider.model,
+      voice: provider.voice,
+      mime: 'audio/wav',
       profile: speechProfile,
       bytes,
       digest: sha256(bytes),

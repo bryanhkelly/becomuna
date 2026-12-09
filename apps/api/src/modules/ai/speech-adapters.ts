@@ -15,15 +15,17 @@ function validateKey(key: string): void {
 export function createElevenLabsSpeech(
   config: {
     apiKey: string;
+    configurationRevision: string;
     model: string;
     approvedStockVoiceId: string;
     approvedDestination: string;
   },
   request: typeof fetch,
 ): SpeechProvider {
-  const { apiKey, model, approvedStockVoiceId, approvedDestination } = config;
+  const { apiKey, model, approvedStockVoiceId, approvedDestination, configurationRevision } = config;
   validateKey(apiKey);
   if (
+    !/^[a-zA-Z0-9_.-]{1,80}$/.test(configurationRevision) ||
     !/^[a-zA-Z0-9_-]{1,80}$/.test(model) ||
     !/^[a-zA-Z0-9]{1,80}$/.test(approvedStockVoiceId) ||
     approvedDestination !== 'https://api.elevenlabs.io'
@@ -40,7 +42,7 @@ export function createElevenLabsSpeech(
     destination: approvedDestination,
     async synthesize(input) {
       validateSpeechRequest(input);
-      return readSpeechResponse('elevenlabs', input, request, endpoint, {
+      return readSpeechResponse({ name: 'elevenlabs', adapterRevision: 'elevenlabs-speech/v1', configurationRevision, model, voice: approvedStockVoiceId }, input, request, endpoint, {
         headers: {
           'xi-api-key': apiKey,
           'Content-Type': 'application/json',
@@ -63,16 +65,18 @@ function xmlText(text: string): string {
 export function createAzureSpeech(
   config: {
     apiKey: string;
+    configurationRevision: string;
     region: string;
     approvedStockVoice: string;
     approvedDestination: string;
   },
   request: typeof fetch,
 ): SpeechProvider {
-  const { apiKey, region, approvedStockVoice, approvedDestination } = config;
+  const { apiKey, region, approvedStockVoice, approvedDestination, configurationRevision } = config;
   validateKey(apiKey);
   const origin = 'https://' + region + '.tts.speech.microsoft.com';
   if (
+    !/^[a-zA-Z0-9_.-]{1,80}$/.test(configurationRevision) ||
     !/^[a-z0-9]{2,30}$/.test(region) ||
     !/^en-US-[a-zA-Z0-9]+Neural$/.test(approvedStockVoice) ||
     approvedDestination !== origin
@@ -92,7 +96,7 @@ export function createAzureSpeech(
         xmlText(input.text) +
         '</voice></speak>';
       return readSpeechResponse(
-        'azure-speech',
+        { name: 'azure-speech', adapterRevision: 'azure-speech/v1', configurationRevision, model: 'standard-neural', voice: approvedStockVoice },
         input,
         request,
         origin + '/cognitiveservices/v1',

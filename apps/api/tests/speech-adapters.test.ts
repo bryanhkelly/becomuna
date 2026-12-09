@@ -41,6 +41,7 @@ function eleven(request: typeof fetch) {
   return createElevenLabsSpeech(
     {
       apiKey: 'synthetic-key',
+      configurationRevision: 'fixture-v1',
       model: 'eleven_multilingual_v2',
       approvedStockVoiceId: 'FixtureVoice',
       approvedDestination: 'https://api.elevenlabs.io',
@@ -53,6 +54,7 @@ function azure(request: typeof fetch) {
   return createAzureSpeech(
     {
       apiKey: 'synthetic-key',
+      configurationRevision: 'fixture-v1',
       region: 'eastus',
       approvedStockVoice: 'en-US-JennyNeural',
       approvedDestination: 'https://eastus.tts.speech.microsoft.com',
@@ -74,6 +76,9 @@ void test('controlled PR-01/06: adapters consume one semantic input and inspect 
   assert.equal(a.digest, b.digest);
   assert.equal(a.specDigest, b.specDigest);
   assert.equal(a.profile, b.profile);
+  assert.equal(a.mime, 'audio/wav');
+  assert.notEqual(a.adapterRevision, b.adapterRevision);
+  assert.equal(a.configurationRevision, 'fixture-v1');
   assert.equal(a.durationMs, 1000);
   assert.equal(b.semanticVerification, 'required');
   assert.match(calls[0]!.url, /^https:\/\/api\.elevenlabs\.io\//);

@@ -1,4 +1,4 @@
-import { sha256 } from '../../foundation/semantic-identity.js';
+import { semanticDigest, sha256 } from '../../foundation/semantic-identity.js';
 import { generationSpecSchema } from './generation-spec.js';
 
 function escapeHtml(value: string): string {
@@ -8,7 +8,9 @@ function escapeHtml(value: string): string {
 /** Deterministic private reading candidate, not a verified PDF or actual audio transcript. */
 export function renderPrivateTextCandidate(input: unknown, specDigest: string) {
   const spec = generationSpecSchema.parse(input);
-  if (!/^[a-f0-9]{64}$/.test(specDigest)) throw new Error('Invalid spec identity');
+  if (specDigest !== semanticDigest(spec.schema, [spec.knowledgeDigest, spec.instructionDigest], spec)) {
+    throw new Error('Invalid spec identity');
+  }
   if (spec.kind !== 'speech' && spec.kind !== 'study_guide') {
     throw new Error('Unsupported text candidate');
   }
