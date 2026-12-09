@@ -22,7 +22,9 @@ Source discovery at baseline (source presence is not activation or acceptance):
 - Files routes: beginFileUpload, completeFileUpload, activateFileUpload, createUploadedDocumentVersion and createLearnerCurriculumFileDownload. FileStorage caps declarations at 100 MiB, verifies private storage bytes. Existing media-job-lifecycle is an in-memory transition contract, not a durable execution queue. Reuse existing media lifecycle and provider connections when authorized; no new parallel account registry or queue.
 - Existing proposed audio-m4a-v1 and captions-vtt-v1 are not deployed support. Candidate 24 kHz mono PCM WAV transport is for controlled conformance only; canonical normalization/import profile needs approval.
 
-## Verification and reproduction
+## Verification
+
+CI run 48314699096 (head c13bdda6) passed architecture enforcement and failed only at the documentation-log required-heading check before subsequent verification. Corrected the headings without weakening the check.
 
 PR #117 initial CI run 48311086916 (head 5b9612aa) browser-regression passed; verify failed at cross-module import enforcement. Shared identity moved to foundation. Subsequent candidate revision 799f523a reached the clean standalone build step after architecture enforcement, but that run was cancelled by later changes. Do not infer final CI or unit-test success from those checkpoints.
 
@@ -40,7 +42,9 @@ The fixture/test emits exact source, extraction, normalization, knowledge, instr
 
 ## Provisional provider decisions
 
-ElevenLabs and Azure Speech are local transport candidates, not approved vendors. Both document WAV/PCM options; use stock voices and separately validate exact delivery and export rights. The existing OpenAI Speech API models are scheduled for shutdown January 6, 2027; do not build a new dependency on them. Reference documentation:
+ElevenLabs and Azure Speech are local transport candidates, not approved vendors. Both document WAV/PCM options; use stock voices and separately validate exact delivery and export rights. The existing OpenAI Speech API models are scheduled for shutdown January 6, 2027; do not build a new dependency on them. Reference documentation is listed below.
+
+## References
 
 - https://elevenlabs.io/docs/api-reference/text-to-speech/convert
 - https://elevenlabs.io/docs/eleven-api/guides/how-to/text-to-speech/migrate-from-openai
@@ -49,7 +53,7 @@ ElevenLabs and Azure Speech are local transport candidates, not approved vendors
 
 No provider account configuration, voice verification, paid call, region/retention approval or deployment has occurred. Compare open-weight/local alternatives and actual quality/cost before selection.
 
-## Open gates and limitations
+## Remaining work
 
 - Stage 0A/B: confirm coordinator allocation, technical ownership, cleared synthetic scope, rights/security/privacy approval, actual provider shortlist and media profile. Capacity, comparative make/buy, costs and measured envelope not established.
 - Stage 1: plain-text fixture only; PDF/table/image/OCR/transcription extraction not implemented. Controlled evaluator findings are not live semantic quality evidence; no general semantic inference or publication authority. Runtime and canonical CI must be verified.
