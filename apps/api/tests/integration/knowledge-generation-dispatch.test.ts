@@ -1,0 +1,209 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+import { createDatabase } from '../../src/foundation/database.js';
+import { dispatchGeneration } from '../../src/modules/ai/generation-dispatch.js';
+import { createGenerationDispatchRepository } from '../../src/modules/ai/generation-dispatch-repository.js';
+import { renderPrivateTextCandidate } from '../../src/modules/instruction/text-candidate.js';
+import { buildSyntheticLesson } from '../knowledge-to-product-fixture.js';
+
+const admin = process.env['BECOMUNA_ADMIN_URL'];
+const disposable = process.env['BECOMUNA_DISPOSABLE'] === '1';
+const local = Boolean(
+  admin &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(new URL(admin).hostname),
+);
+
+if (process.env['CI'] === 'true' && (!disposable || !local)) {
+  throw new Error('CI requires a local disposable generation database.');
+}
+
+const root = new URL('../../../../', import.meta.url);
+
+void test(
+  'generation dispatch commits before rendering and fences concurrent execution',
+  {
+    skip: !disposable || !local ? 'local disposable database required' : false,
+  },
+  async () => {
+    if (!admin) throw new Error('Explicit local admin URL required');
+    const suffix = randomBytes(8).toString('hex');
+    const name = 'becomuna_test_generation_' + suffix;
+    const runtime = 'generation_fixture_' + suffix;
+    const password = randomBytes(24).toString('hex');
+    const target = new URL(admin);
+    const maintenance = new URL(admin);
+    maintenance.pathname = '/postgres';
+    target.pathname = '/' + name;
+    const psql = (url: URL, args: string[]) =>
+      execFileSync(
+        'psql',
+        ['-X', '-v', 'ON_ERROR_STOP=1', '-d', url.toString(), ...args],
+        { encoding: 'utf8' },
+      ).trim();
+    const query = (sql: string) => psql(target, ['-Atq', '-c', sql]);
+    const file = (path: string, variables: string[] = []) =>
+      psql(target, [
+        ...variables,
+        '-f',
+        fileURLToPath(new URL(path, root)),
+      ]);
+
+    const lesson = buildSyntheticLesson();
+    const guide = lesson.generation.find(
+      ({ spec }) => spec.kind === 'study_guide',
+    );
+    assert.ok(guide);
+    let createdDatabase = false;
+    let createdRole = false;
+    const connections: ReturnType<typeof createDatabase>[] = [];
+    try {
+      psql(maintenance, ['-c', 'CREATE DATABASE ' + name]);
+      createdDatabase = true;
+      file('packages/database/schema/schema.sql');
+      file(
+        'packages/database/schema/candidates/knowledge-generation-execution.sql',
+      );
+      query(`
+        INSERT INTO public.organizations(id,name,legal_name,status)
+        VALUES('00000000-0000-4000-8000-000000000001','Generation fixture','Generation fixture','active');
+        INSERT INTO public.persons(id,given_name,family_name,status)
+        VALUES('00000000-0000-4000-8000-00000000000c','Fixture','Author','active');
+      `);
+      file('packages/database/schema/fixtures/knowledge-generation-seed.sql', [
+        '-v',
+        'generation_source_digest=' + lesson.extraction.sourceDigest,
+      ]);
+      const reserve = (key: string, digest: string, amount: number) =>
+        query(`
+          SELECT becomuna_auth.reserve_generation_fixture(
+            '${randomUUID()}','${key}',
+            '00000000-0000-4000-8000-000000000001',
+            'dc000000-0000-4000-8000-000000000001',
+            '00000000-0000-4000-8000-00000000000c',
+            'dc000000-0000-4000-8000-000000000002',
+            '${lesson.extraction.sourceDigest}',
+            'dc000000-0000-4000-8000-000000000003',
+            'dc000000-0000-4000-8000-000000000004',
+            '${digest}','v1',now()+interval '1 hour',${amount}
+          )
+        `);
+      assert.equal(reserve('generation-guide', guide.digest, 80), 't');
+      assert.equal(reserve('generation-over-budget', guide.digest, 21), 'f');
+      psql(maintenance, [
+        '-c',
+        `CREATE ROLE ${runtime} LOGIN PASSWORD '${password}' NOSUPERUSER NOBYPASSRLS NOINHERIT NOCREATEDB NOCREATEROLE`,
+      ]);
+      createdRole = true;
+      query(`GRANT becomuna_generation_worker TO ${runtime};
+        GRANT CONNECT ON DATABASE ${name} TO ${runtime};`);
+      const url = new URL(target);
+      url.username = runtime;
+      url.password = password;
+      for (let index = 0; index < 2; index++) {
+        connections.push(
+          createDatabase({
+            connectionString: url.toString(),
+            databaseName: name,
+            runtimeRole: runtime,
+            appRole: 'becomuna_generation_worker',
+            poolMax: 1,
+          }),
+        );
+      }
+      const stores = connections.map(createGenerationDispatchRepository);
+      let calls = 0;
+      let artifactDigest = '';
+      const results = await Promise.allSettled(
+        stores.map((store) =>
+          dispatchGeneration(
+            store,
+            'generation-guide',
+            guide.digest,
+            (claim) => {
+              calls++;
+              // Independent connection proves the claim committed before work.
+              assert.equal(
+                query("SELECT state FROM public.generation_executions WHERE operation_key='generation-guide'"),
+                'submitted',
+              );
+              assert.equal(claim.configurationRevision, 'v1');
+              const artifact = renderPrivateTextCandidate(
+                guide.spec,
+                claim.requestDigest,
+              );
+              assert.equal(artifact.readyForRelease, false);
+              assert.match(
+                artifact.html,
+                /practice exercise is not a graded assessment/,
+              );
+              artifactDigest = artifact.digest;
+              return Promise.resolve({
+                operationKey: claim.operationKey,
+                requestDigest: claim.requestDigest,
+                configurationRevision: claim.configurationRevision,
+                artifactDigest,
+              });
+            },
+          ),
+        ),
+      );
+      assert.equal(calls, 1);
+      assert.equal(
+        results.filter((result) => result.status === 'fulfilled').length,
+        1,
+      );
+      assert.equal(
+        query("SELECT artifact_digest FROM public.generation_executions WHERE operation_key='generation-guide'"),
+        artifactDigest,
+      );
+      assert.equal(
+        query("SELECT reserved_micros FROM public.generation_budgets WHERE id='dc000000-0000-4000-8000-000000000001'"),
+        '80',
+      );
+      assert.equal(
+        query("SELECT becomuna_auth.settle_generation_fixture('generation-guide',2,10)"),
+        't',
+      );
+      assert.equal(reserve('generation-uncertain', guide.digest, 30), 't');
+      const store = stores[0];
+      assert.ok(store);
+      await assert.rejects(
+        dispatchGeneration(store, 'generation-uncertain', guide.digest, () =>
+          Promise.reject(new Error('synthetic provider uncertainty')),
+        ),
+        /requires reconciliation/,
+      );
+      assert.equal(
+        query("SELECT state FROM public.generation_executions WHERE operation_key='generation-uncertain'"),
+        'uncertain',
+      );
+      assert.equal(
+        query("SELECT reserved_micros FROM public.generation_budgets WHERE id='dc000000-0000-4000-8000-000000000001'"),
+        '30',
+      );
+      assert.equal(
+        query("SELECT count(*) FROM public.domain_events e JOIN public.generation_executions g ON g.id=e.aggregate_id WHERE e.aggregate_type='generation_execution' AND g.operation_key='generation-guide'"),
+        '4',
+      );
+      const connection = connections[0];
+      assert.ok(connection);
+      await assert.rejects(
+        connection.run({ readOnly: true }, (sql) =>
+          sql.query('SELECT * FROM public.generation_executions'),
+        ),
+        { code: 'not_found' },
+      );
+    } finally {
+      await Promise.all(connections.map((connection) => connection.close()));
+      if (createdDatabase) {
+        psql(maintenance, ['-c', 'DROP DATABASE ' + name + ' WITH (FORCE)']);
+      }
+      if (createdRole) {
+        psql(maintenance, ['-c', 'DROP ROLE ' + runtime]);
+      }
+    }
+  },
+);
