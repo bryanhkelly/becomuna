@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import {
-  canonicalJson,
-  extractPlainText,
-  resolveLocator,
-  semanticDigest,
-  sha256,
-} from '../src/modules/content-intelligence/extraction.js';
+import { canonicalJson, semanticDigest, sha256 } from '../src/foundation/semantic-identity.js';
+import { extractPlainText, resolveLocator } from '../src/modules/content-intelligence/extraction.js';
 
 const source = '# Water\nDo not drink untreated water.\n## Exception\nBoiling may help with biological contaminants only.\n';
 const bytes = new TextEncoder().encode(source);
