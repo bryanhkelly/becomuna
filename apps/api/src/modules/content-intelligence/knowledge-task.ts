@@ -60,6 +60,9 @@ export function validateKnowledgeTaskOutput(
   responseText: string,
   authority: Authority,
 ) {
+  if (task.chunk.extractionDigest !== extraction.digest || task.chunk.sourceDigest !== extraction.sourceDigest) {
+    throw new Error('Knowledge task input mismatch');
+  }
   if (responseText.length > 64000) throw new Error('Knowledge task output size');
   const output = JSON.parse(responseText) as unknown;
   const result = validateKnowledge(extraction, output, authority);

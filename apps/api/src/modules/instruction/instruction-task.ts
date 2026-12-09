@@ -39,6 +39,7 @@ export function prepareInstructionTask(knowledge: KnowledgeInput, audience: stri
     revision,
     digest: semanticDigest(revision, [knowledge.digest], request),
     request,
+    knowledgeDigest: knowledge.digest,
     audience,
   };
 }
@@ -48,6 +49,9 @@ export function validateInstructionTaskOutput(
   knowledge: KnowledgeInput,
   responseText: string,
 ) {
+  if (task.knowledgeDigest !== knowledge.digest) {
+    throw new Error('Instruction task knowledge mismatch');
+  }
   if (responseText.length > 64000) throw new Error('Instruction task output size');
   const result = validateInstruction(JSON.parse(responseText) as unknown, knowledge);
   if (result.spec.audience !== task.audience) {

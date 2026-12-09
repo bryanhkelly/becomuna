@@ -3,6 +3,8 @@ import { resolveLocator, type Extraction, type Locator } from './extraction.js';
 import { requireRights, type Rights } from './knowledge.js';
 import { assessSemanticReport } from './semantic-review.js';
 
+import { normalizeExtraction } from './normalization.js';
+
 const revision = 'semantic-fidelity-task/v1';
 const instructions = [
   'Independently evaluate the candidate against the supplied source context and constraints.',
@@ -42,12 +44,13 @@ export function prepareSemanticTask(
   if (!candidateText.trim() || !constraints.length) {
     throw new Error('Missing semantic evaluation input');
   }
+  normalizeExtraction(extraction);
   const contexts = constraints.map((constraint) => ({
     id: constraint.id,
     kind: constraint.kind,
     statement: constraint.statement,
     passages: constraint.sources.map((locator) => ({
-      locator,
+      locator: { ...locator },
       text: resolveLocator(extraction, locator),
     })),
   }));

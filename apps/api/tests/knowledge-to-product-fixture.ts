@@ -7,10 +7,17 @@ import { validateGenerationSpec } from '../src/modules/instruction/generation-sp
 
 /** Authored synthetic educational example; no third-party source or external calls. */
 export function buildSyntheticLesson() {
-  const sentence = 'A practice exercise is not a graded assessment.';
+  const sentence = 'In this example, a practice exercise is not a graded assessment.';
   const raw = '# Practice and assessment\n' + sentence;
   const extraction = extractPlainText(new TextEncoder().encode(raw));
   const normalized = normalizeExtraction(extraction);
+  const locator = {
+    sourceDigest: extraction.sourceDigest,
+    extractionDigest: extraction.digest,
+    path: 'Practice and assessment',
+    start: raw.indexOf(sentence),
+    end: raw.length,
+  };
   const knowledge = validateKnowledge(extraction, {
     schema: 'knowledge/v1',
     extractionDigest: extraction.digest,
@@ -18,15 +25,13 @@ export function buildSyntheticLesson() {
     profile: 'preserve',
     blocks: [{
       id: 'claim-1', kind: 'claim', text: sentence, origin: 'source_derived',
-      sources: [{
-        sourceDigest: extraction.sourceDigest,
-        extractionDigest: extraction.digest,
-        path: 'Practice and assessment',
-        start: raw.indexOf(sentence), end: raw.length,
-      }],
+      sources: [locator],
       evidenceDigests: [],
     }],
-    constraints: [],
+    constraints: [
+      { id: 'negation', kind: 'prohibited_meaning', statement: 'Practice is graded in this example.', sources: [locator] },
+      { id: 'qualification', kind: 'required_qualification', statement: 'The claim applies to this example.', sources: [locator] },
+    ],
   }, {
     organizationId: 'synthetic-org', now: 1000,
     grant: {
@@ -44,7 +49,7 @@ export function buildSyntheticLesson() {
     instruction: [{ ...coverage, id: 'instruction-1', text: sentence }],
     practice: [{ ...coverage, id: 'practice-1', text: 'Identify whether practice is graded.' }],
     assessment: [{
-      ...coverage, id: 'assessment-1', text: 'Is a practice exercise a graded assessment?',
+      ...coverage, id: 'assessment-1', text: 'In this example, is a practice exercise a graded assessment?',
       choices: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }],
       correctChoiceId: 'no', rationale: sentence,
     }],
