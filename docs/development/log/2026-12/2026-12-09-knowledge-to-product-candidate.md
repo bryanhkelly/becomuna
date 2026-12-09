@@ -68,7 +68,6 @@ No provider account configuration, voice verification, paid call, region/retenti
 
 Retain intake and assignment until accepted or explicitly dispositioned. For subsequent integration, follow AGENTS.md and the assignment acceptance gates. The owner explicitly directed incremental integration of the green checkpoint below; no independent review or coordinator acceptance of the complete workstream is recorded.
 
-
 ## Incremental integration checkpoint
 
 Owner-directed PR #117 merged into main at `a795113ed8811ee19c691f12abc3e2397d027637`. Exact candidate `b6c0c0ecd57d40bfeb68667ca951ca79ee67262d` passed both verify and browser-regression in [canonical CI](https://github.com/bryanhkelly/becomuna/actions/runs/48332849907). The CI log confirms the disposable PostgreSQL generation transaction scenario and controlled provider, dialogue, authorization, budget and dispatch tests. Earlier CI and local observations above are historical. The Netlify and Cloudflare preview builds reported failure; no deployment acceptance is claimed.

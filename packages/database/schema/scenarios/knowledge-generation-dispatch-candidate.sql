@@ -1,84 +1,86 @@
--- Disposable-only candidate, not a numbered migration or production schema.
--- Test the transaction mechanics before shared migration allocation.
+-- Disposable-only real table and restricted-role acceptance. No external calls.
+\set ON_ERROR_STOP on
 BEGIN;
-CREATE TEMP TABLE generation_budget_candidate (
-  id text PRIMARY KEY,
-  limit_micros bigint NOT NULL CHECK (limit_micros >= 0),
-  reserved_micros bigint NOT NULL DEFAULT 0 CHECK (reserved_micros >= 0),
-  committed_micros bigint NOT NULL DEFAULT 0 CHECK (committed_micros >= 0)
-);
-CREATE TEMP TABLE generation_execution_candidate (
-  operation_key text PRIMARY KEY,
-  budget_id text NOT NULL REFERENCES generation_budget_candidate(id),
-  request_digest text NOT NULL CHECK (request_digest ~ '^[a-f0-9]{64}$'),
-  configuration_revision text NOT NULL,
-  reserved_micros bigint NOT NULL CHECK (reserved_micros >= 0),
-  state text NOT NULL CHECK (state IN ('reserved','submitted','uncertain','settled','cancelled')),
-  revision integer NOT NULL DEFAULT 0,
-  artifact_digest text CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
-  actual_micros bigint CHECK (actual_micros >= 0)
-);
-CREATE FUNCTION pg_temp.reserve_generation(p_key text,p_budget text,p_digest text,p_config text,p_amount bigint)
-RETURNS boolean LANGUAGE plpgsql AS $$
+\ir ../candidates/knowledge-generation-execution.sql
+
+DO $$
+DECLARE
+  org uuid:='00000000-0000-4000-8000-000000000001';
+  actor uuid:='00000000-0000-4000-8000-00000000000c';
+  budget uuid:='dc000000-0000-4000-8000-000000000001';
+  asset uuid:='dc000000-0000-4000-8000-000000000002';
+  grant_id uuid:='dc000000-0000-4000-8000-000000000003';
+  connection uuid:='dc000000-0000-4000-8000-000000000004';
+  role_id uuid:=gen_random_uuid();
+  permission_id uuid;
+  scope_id uuid;
 BEGIN
-  IF p_amount IS NULL OR p_amount < 0 THEN RETURN false; END IF;
-  PERFORM 1 FROM generation_budget_candidate WHERE id=p_budget FOR UPDATE;
-  IF NOT FOUND THEN RETURN false; END IF;
-  IF EXISTS (SELECT 1 FROM generation_execution_candidate WHERE operation_key=p_key) THEN
-    RETURN false;
+  SELECT id INTO scope_id FROM public.entity_refs WHERE kind='organization' AND organization_id=org LIMIT 1;
+  IF scope_id IS NULL THEN
+    scope_id:=gen_random_uuid();
+    INSERT INTO public.entity_refs(id,kind,organization_id) VALUES(scope_id,'organization',org);
   END IF;
-  UPDATE generation_budget_candidate SET reserved_micros=reserved_micros+p_amount
-  WHERE id=p_budget AND p_amount<=limit_micros-committed_micros-reserved_micros;
-  IF NOT FOUND THEN RETURN false; END IF;
-  INSERT INTO generation_execution_candidate(operation_key,budget_id,request_digest,configuration_revision,reserved_micros,state)
-  VALUES(p_key,p_budget,p_digest,p_config,p_amount,'reserved');
-  RETURN true;
+  INSERT INTO public.permissions(id,code) VALUES(gen_random_uuid(),'execute_generation_provider') ON CONFLICT(code) DO NOTHING;
+  SELECT id INTO permission_id FROM public.permissions WHERE code='execute_generation_provider';
+  INSERT INTO public.roles(id,code,name) VALUES(role_id,'generation_fixture_operator','Generation fixture operator');
+  INSERT INTO public.role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),role_id,permission_id);
+  INSERT INTO public.role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES(gen_random_uuid(),actor,role_id,scope_id,now()-interval '1 hour');
+  INSERT INTO public.assets(id,owner_id,storage_key,mime_type,digest,rights_state) VALUES(asset,org,'fixture/knowledge-generation.txt','text/plain',repeat('d',64),'restricted');
+  INSERT INTO public.asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from) VALUES(grant_id,asset,org,'instruction',now()-interval '1 hour');
+  INSERT INTO public.provider_connections(id,owner_id,provider,account_key,credential_reference,state,scopes,authorized_by,authorized_at)
+  VALUES(connection,org,'native','generation-fixture','fixture-only','active','["generation:synthetic"]',actor,now()-interval '1 hour');
+  INSERT INTO public.generation_budgets(id,organization_id,limit_micros) VALUES(budget,org,100);
+  IF NOT becomuna_auth.reserve_generation_fixture(gen_random_uuid(),'generation-one',org,budget,actor,asset,repeat('d',64),grant_id,connection,repeat('a',64),'v1',now()+interval '1 hour',80)
+    THEN RAISE EXCEPTION 'reservation failed'; END IF;
+  IF becomuna_auth.reserve_generation_fixture(gen_random_uuid(),'generation-over',org,budget,actor,asset,repeat('d',64),grant_id,connection,repeat('b',64),'v1',now()+interval '1 hour',21)
+    THEN RAISE EXCEPTION 'budget exceeded'; END IF;
+  IF NOT becomuna_auth.reserve_generation_fixture(gen_random_uuid(),'generation-revoked',org,budget,actor,asset,repeat('d',64),grant_id,connection,repeat('c',64),'v1',now()+interval '1 hour',20)
+    THEN RAISE EXCEPTION 'second reservation failed'; END IF;
+  UPDATE public.generation_executions SET revoked_at=now() WHERE operation_key='generation-revoked';
 END $$;
-CREATE FUNCTION pg_temp.claim_generation(p_key text,p_digest text)
-RETURNS SETOF generation_execution_candidate LANGUAGE sql AS $$
-  UPDATE generation_execution_candidate SET state='submitted',revision=revision+1
-  WHERE operation_key=p_key AND request_digest=p_digest AND state='reserved'
-  RETURNING *;
-$$;
-CREATE FUNCTION pg_temp.record_generation(p_key text,p_digest text,p_config text,p_revision integer,p_artifact text)
-RETURNS boolean LANGUAGE plpgsql AS $$
-BEGIN
-  UPDATE generation_execution_candidate SET
-    state=CASE WHEN p_artifact IS NULL THEN 'uncertain' ELSE 'submitted' END,
-    artifact_digest=p_artifact,revision=revision+1
-  WHERE operation_key=p_key AND request_digest=p_digest
-    AND configuration_revision=p_config AND revision=p_revision
-    AND state='submitted' AND artifact_digest IS NULL;
-  RETURN FOUND;
-END $$;
-CREATE FUNCTION pg_temp.settle_generation(p_key text,p_revision integer,p_actual bigint)
-RETURNS boolean LANGUAGE plpgsql AS $$
-DECLARE v_budget text; v_execution generation_execution_candidate%ROWTYPE;
-BEGIN
-  IF p_actual IS NULL OR p_actual<0 THEN RETURN false; END IF;
-  SELECT budget_id INTO v_budget FROM generation_execution_candidate WHERE operation_key=p_key;
-  IF NOT FOUND THEN RETURN false; END IF;
-  PERFORM 1 FROM generation_budget_candidate WHERE id=v_budget FOR UPDATE;
-  SELECT * INTO v_execution FROM generation_execution_candidate WHERE operation_key=p_key FOR UPDATE;
-  IF v_execution.revision<>p_revision OR v_execution.state NOT IN ('submitted','uncertain') THEN RETURN false; END IF;
-  UPDATE generation_budget_candidate SET reserved_micros=reserved_micros-v_execution.reserved_micros,
-    committed_micros=committed_micros+p_actual WHERE id=v_budget;
-  UPDATE generation_execution_candidate SET state='settled',actual_micros=p_actual,revision=revision+1 WHERE operation_key=p_key;
-  RETURN true;
-END $$;
-INSERT INTO generation_budget_candidate(id,limit_micros) VALUES('fixture',100);
+
+SET LOCAL ROLE becomuna_app;
 DO $$
 BEGIN
-  IF NOT pg_temp.reserve_generation('one','fixture',repeat('a',64),'v1',80) THEN RAISE EXCEPTION 'reservation failed'; END IF;
-  IF pg_temp.reserve_generation('two','fixture',repeat('b',64),'v1',21) THEN RAISE EXCEPTION 'budget exceeded'; END IF;
-  IF (SELECT count(*) FROM pg_temp.claim_generation('one',repeat('b',64)))<>0 THEN RAISE EXCEPTION 'wrong digest'; END IF;
-  IF (SELECT count(*) FROM pg_temp.claim_generation('one',repeat('a',64)))<>1 THEN RAISE EXCEPTION 'claim failed'; END IF;
-  IF (SELECT count(*) FROM pg_temp.claim_generation('one',repeat('a',64)))<>0 THEN RAISE EXCEPTION 'duplicate claim'; END IF;
-  IF NOT pg_temp.record_generation('one',repeat('a',64),'v1',1,NULL) THEN RAISE EXCEPTION 'uncertainty failed'; END IF;
-  IF (SELECT reserved_micros FROM generation_budget_candidate WHERE id='fixture')<>80 THEN RAISE EXCEPTION 'reservation lost'; END IF;
-  IF NOT pg_temp.settle_generation('one',2,110) THEN RAISE EXCEPTION 'settlement failed'; END IF;
-  IF pg_temp.settle_generation('one',2,110) THEN RAISE EXCEPTION 'duplicate charge'; END IF;
-  IF (SELECT committed_micros FROM generation_budget_candidate WHERE id='fixture')<>110 THEN RAISE EXCEPTION 'actual charge lost'; END IF;
-  IF pg_temp.reserve_generation('three','fixture',repeat('c',64),'v1',1) THEN RAISE EXCEPTION 'overage allowed'; END IF;
+  BEGIN
+    PERFORM * FROM becomuna_auth.claim_generation_execution('generation-one',repeat('a',64));
+    RAISE EXCEPTION 'ordinary application claimed generation';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM * FROM public.generation_executions;
+    RAISE EXCEPTION 'ordinary application accessed generation records';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+SET LOCAL ROLE becomuna_generation_worker;
+DO $$
+BEGIN
+  BEGIN
+    PERFORM * FROM public.generation_budgets;
+    RAISE EXCEPTION 'worker accessed budget directly';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  IF (SELECT count(*) FROM becomuna_auth.claim_generation_execution('generation-one',repeat('b',64)))<>0 THEN RAISE EXCEPTION 'wrong digest'; END IF;
+  IF (SELECT count(*) FROM becomuna_auth.claim_generation_execution('generation-revoked',repeat('c',64)))<>0 THEN RAISE EXCEPTION 'revoked intent claimed'; END IF;
+  IF (SELECT count(*) FROM becomuna_auth.claim_generation_execution('generation-one',repeat('a',64)))<>1 THEN RAISE EXCEPTION 'claim failed'; END IF;
+  IF (SELECT count(*) FROM becomuna_auth.claim_generation_execution('generation-one',repeat('a',64)))<>0 THEN RAISE EXCEPTION 'duplicate claim'; END IF;
+  IF becomuna_auth.record_generation_execution_receipt('generation-one',repeat('a',64),'wrong',1,NULL) THEN RAISE EXCEPTION 'wrong configuration'; END IF;
+  IF NOT becomuna_auth.record_generation_execution_receipt('generation-one',repeat('a',64),'v1',1,NULL) THEN RAISE EXCEPTION 'uncertainty failed'; END IF;
+  BEGIN
+    PERFORM becomuna_auth.settle_generation_fixture('generation-one',2,0);
+    RAISE EXCEPTION 'worker settled charge';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF (SELECT reserved_micros FROM public.generation_budgets WHERE id='dc000000-0000-4000-8000-000000000001')<>100 THEN RAISE EXCEPTION 'reservation lost'; END IF;
+  IF NOT becomuna_auth.settle_generation_fixture('generation-one',2,110) THEN RAISE EXCEPTION 'settlement failed'; END IF;
+  IF becomuna_auth.settle_generation_fixture('generation-one',2,110) THEN RAISE EXCEPTION 'duplicate charge'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.generation_budgets WHERE id='dc000000-0000-4000-8000-000000000001' AND committed_micros=110 AND reserved_micros=20) THEN RAISE EXCEPTION 'actual charge lost'; END IF;
+  IF (SELECT count(*) FROM public.domain_events e JOIN public.generation_executions x ON x.id=e.aggregate_id WHERE e.aggregate_type='generation_execution' AND x.operation_key='generation-one')<>4 THEN RAISE EXCEPTION 'audit lineage incomplete'; END IF;
 END $$;
 ROLLBACK;
