@@ -101,7 +101,14 @@ void test('ordinary or delegated actors and denied intent cannot cause egress', 
   );
   assert.equal(reservations, 0);
   await assert.rejects(
-    executeAuthorizedSpeech(principal, 'kokoro-82m', 'v1', provider, input, consume),
+    executeAuthorizedSpeech(
+      principal,
+      'kokoro-82m',
+      'v1',
+      provider,
+      input,
+      consume,
+    ),
     /denied/,
   );
   assert.equal(reservations, 1);
@@ -109,7 +116,9 @@ void test('ordinary or delegated actors and denied intent cannot cause egress', 
 });
 
 void test('every open-weight speech candidate maps to its pinned model without fallback', async () => {
-  for (const candidate of Object.keys(openWeightSpeechModels) as (keyof typeof openWeightSpeechModels)[]) {
+  for (const candidate of Object.keys(
+    openWeightSpeechModels,
+  ) as (keyof typeof openWeightSpeechModels)[]) {
     let calls = 0;
     const provider = createOpenWeightSpeech(
       candidate,
@@ -136,11 +145,18 @@ void test('every open-weight speech candidate maps to its pinned model without f
       },
     );
     await assert.rejects(
-      executeAuthorizedSpeech(principal, candidate, 'v1', provider, input, (scope) => {
-        assert.equal(scope.provider, candidate);
-        assert.match(scope.requestDigest, /^[a-f0-9]{64}$/);
-        return Promise.resolve('consumed');
-      }),
+      executeAuthorizedSpeech(
+        principal,
+        candidate,
+        'v1',
+        provider,
+        input,
+        (scope) => {
+          assert.equal(scope.provider, candidate);
+          assert.match(scope.requestDigest, /^[a-f0-9]{64}$/);
+          return Promise.resolve('consumed');
+        },
+      ),
       { code: 'rate_limited' },
     );
     assert.equal(calls, 1);
