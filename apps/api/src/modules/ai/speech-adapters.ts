@@ -22,7 +22,13 @@ export function createElevenLabsSpeech(
   },
   request: typeof fetch,
 ): SpeechProvider {
-  const { apiKey, model, approvedStockVoiceId, approvedDestination, configurationRevision } = config;
+  const {
+    apiKey,
+    model,
+    approvedStockVoiceId,
+    approvedDestination,
+    configurationRevision,
+  } = config;
   validateKey(apiKey);
   if (
     !/^[a-zA-Z0-9_.-]{1,80}$/.test(configurationRevision) ||
@@ -42,13 +48,25 @@ export function createElevenLabsSpeech(
     destination: approvedDestination,
     async synthesize(input) {
       validateSpeechRequest(input);
-      return readSpeechResponse({ name: 'elevenlabs', adapterRevision: 'elevenlabs-speech/v1', configurationRevision, model, voice: approvedStockVoiceId }, input, request, endpoint, {
-        headers: {
-          'xi-api-key': apiKey,
-          'Content-Type': 'application/json',
+      return readSpeechResponse(
+        {
+          name: 'elevenlabs',
+          adapterRevision: 'elevenlabs-speech/v1',
+          configurationRevision,
+          model,
+          voice: approvedStockVoiceId,
         },
-        body: JSON.stringify({ text: input.text, model_id: model }),
-      });
+        input,
+        request,
+        endpoint,
+        {
+          headers: {
+            'xi-api-key': apiKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ text: input.text, model_id: model }),
+        },
+      );
     },
   };
 }
@@ -72,7 +90,13 @@ export function createAzureSpeech(
   },
   request: typeof fetch,
 ): SpeechProvider {
-  const { apiKey, region, approvedStockVoice, approvedDestination, configurationRevision } = config;
+  const {
+    apiKey,
+    region,
+    approvedStockVoice,
+    approvedDestination,
+    configurationRevision,
+  } = config;
   validateKey(apiKey);
   const origin = 'https://' + region + '.tts.speech.microsoft.com';
   if (
@@ -96,7 +120,13 @@ export function createAzureSpeech(
         xmlText(input.text) +
         '</voice></speak>';
       return readSpeechResponse(
-        { name: 'azure-speech', adapterRevision: 'azure-speech/v1', configurationRevision, model: 'standard-neural', voice: approvedStockVoice },
+        {
+          name: 'azure-speech',
+          adapterRevision: 'azure-speech/v1',
+          configurationRevision,
+          model: 'standard-neural',
+          voice: approvedStockVoice,
+        },
         input,
         request,
         origin + '/cognitiveservices/v1',

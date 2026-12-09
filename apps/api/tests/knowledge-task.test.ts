@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AiProvider } from '../src/modules/ai/provider.js';
-import { prepareKnowledgeTask, validateKnowledgeTaskOutput } from '../src/modules/content-intelligence/knowledge-task.js';
+import {
+  prepareKnowledgeTask,
+  validateKnowledgeTaskOutput,
+} from '../src/modules/content-intelligence/knowledge-task.js';
 import { buildSyntheticLesson } from './knowledge-to-product-fixture.js';
 
 void test('controlled AiProvider task keeps source data, rights and model output separate', async () => {
@@ -46,19 +49,39 @@ void test('controlled AiProvider task keeps source data, rights and model output
       });
     },
   };
-  assert.throws(() => prepareKnowledgeTask(extraction, chunk, 'preserve', authority, {
-    purpose: 'external_generation', destination: 'https://unapproved.example',
-  }), /rights denied/);
+  assert.throws(
+    () =>
+      prepareKnowledgeTask(extraction, chunk, 'preserve', authority, {
+        purpose: 'external_generation',
+        destination: 'https://unapproved.example',
+      }),
+    /rights denied/,
+  );
   assert.equal(calls, 0);
   const completion = await provider.complete(task.request);
-  const candidate = validateKnowledgeTaskOutput(extraction, task, completion.text, authority);
+  const candidate = validateKnowledgeTaskOutput(
+    extraction,
+    task,
+    completion.text,
+    authority,
+  );
   assert.equal(candidate.digest, knowledge.digest);
   assert.equal(candidate.readyForRelease, false);
   assert.equal(calls, 1);
-  assert.throws(() => validateKnowledgeTaskOutput(extraction, task,
-    JSON.stringify({ ...knowledge.candidate, provider: 'arbitrary' }), authority,
-  ));
-  assert.throws(() => validateKnowledgeTaskOutput(extraction, task,
-    JSON.stringify({ ...knowledge.candidate, profile: 'extend' }), authority,
-  ));
+  assert.throws(() =>
+    validateKnowledgeTaskOutput(
+      extraction,
+      task,
+      JSON.stringify({ ...knowledge.candidate, provider: 'arbitrary' }),
+      authority,
+    ),
+  );
+  assert.throws(() =>
+    validateKnowledgeTaskOutput(
+      extraction,
+      task,
+      JSON.stringify({ ...knowledge.candidate, profile: 'extend' }),
+      authority,
+    ),
+  );
 });

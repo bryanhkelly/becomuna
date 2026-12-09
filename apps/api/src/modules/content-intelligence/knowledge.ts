@@ -1,12 +1,20 @@
 import { z } from 'zod';
 import { semanticDigest } from '../../foundation/semantic-identity.js';
-import { extractPlainText, resolveLocator, type Extraction } from './extraction.js';
+import {
+  extractPlainText,
+  resolveLocator,
+  type Extraction,
+} from './extraction.js';
 
 import { normalizeExtraction } from './normalization.js';
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const text = z.string().trim().min(1).max(16000);
-const verbatim = z.string().min(1).max(16000).refine((value) => Boolean(value.trim()));
+const verbatim = z
+  .string()
+  .min(1)
+  .max(16000)
+  .refine((value) => Boolean(value.trim()));
 const profile = z.enum(['preserve', 'explain', 'enrich', 'extend']);
 const locator = z.strictObject({
   sourceDigest: digest,
@@ -23,7 +31,9 @@ export const rightsSchema = z.strictObject({
   status: z.enum(['active', 'revoked']),
   expiresAt: z.number().int().positive(),
   maximumProfile: profile,
-  purposes: z.array(z.enum(['local_production', 'external_generation', 'release'])),
+  purposes: z.array(
+    z.enum(['local_production', 'external_generation', 'release']),
+  ),
   destinations: z.array(text),
 });
 export type Rights = z.infer<typeof rightsSchema>;
@@ -55,7 +65,8 @@ export function requireRights(
     levels.indexOf(context.profile) > levels.indexOf(grant.maximumProfile) ||
     !grant.purposes.includes(context.purpose) ||
     (context.purpose === 'external_generation' &&
-      (!context.destination || !grant.destinations.includes(context.destination)))
+      (!context.destination ||
+        !grant.destinations.includes(context.destination)))
   ) {
     throw new Error('Source rights denied');
   }
@@ -67,20 +78,48 @@ export const knowledgeSchema = z.strictObject({
   extractionDigest: digest,
   normalizationDigest: digest,
   profile,
-  blocks: z.array(z.strictObject({
-    id: text,
-    kind: z.enum(['claim', 'explanation', 'example', 'definition', 'procedure', 'quotation']),
-    text: verbatim,
-    origin: z.enum(['source_derived', 'faithful_paraphrase', 'inferred', 'supplemental']),
-    sources: z.array(locator).max(100),
-    evidenceDigests: z.array(digest).max(100),
-  })).min(1).max(1000),
-  constraints: z.array(z.strictObject({
-    id: text,
-    kind: z.enum(['required_meaning', 'prohibited_meaning', 'required_qualification', 'exact_quotation', 'attribution', 'scope_limitation']),
-    statement: verbatim,
-    sources: z.array(locator).min(1).max(100),
-  })).max(1000),
+  blocks: z
+    .array(
+      z.strictObject({
+        id: text,
+        kind: z.enum([
+          'claim',
+          'explanation',
+          'example',
+          'definition',
+          'procedure',
+          'quotation',
+        ]),
+        text: verbatim,
+        origin: z.enum([
+          'source_derived',
+          'faithful_paraphrase',
+          'inferred',
+          'supplemental',
+        ]),
+        sources: z.array(locator).max(100),
+        evidenceDigests: z.array(digest).max(100),
+      }),
+    )
+    .min(1)
+    .max(1000),
+  constraints: z
+    .array(
+      z.strictObject({
+        id: text,
+        kind: z.enum([
+          'required_meaning',
+          'prohibited_meaning',
+          'required_qualification',
+          'exact_quotation',
+          'attribution',
+          'scope_limitation',
+        ]),
+        statement: verbatim,
+        sources: z.array(locator).min(1).max(100),
+      }),
+    )
+    .max(1000),
 });
 
 export function validateKnowledge(
@@ -89,12 +128,15 @@ export function validateKnowledge(
   authority: { grant: unknown; organizationId: string; now: number },
 ) {
   const candidate = knowledgeSchema.parse(input);
-  const reconstructed = extractPlainText(new TextEncoder().encode(extraction.raw));
+  const reconstructed = extractPlainText(
+    new TextEncoder().encode(extraction.raw),
+  );
   if (
     reconstructed.digest !== extraction.digest ||
     reconstructed.sourceDigest !== extraction.sourceDigest ||
     candidate.extractionDigest !== reconstructed.digest
-  ) throw new Error('Extraction identity mismatch');
+  )
+    throw new Error('Extraction identity mismatch');
   const normalized = normalizeExtraction(reconstructed);
   if (candidate.normalizationDigest !== normalized.digest) {
     throw new Error('Normalization identity mismatch');
@@ -111,15 +153,21 @@ export function validateKnowledge(
   for (const block of candidate.blocks) {
     if (ids.has(block.id)) throw new Error('Duplicate block');
     ids.add(block.id);
-    const passages = block.sources.map((source) => resolveLocator(reconstructed, source));
+    const passages = block.sources.map((source) =>
+      resolveLocator(reconstructed, source),
+    );
     const exact = passages.some((passage) => passage === block.text);
-    if (block.origin === 'source_derived' && !exact) throw new Error('Source text mismatch');
-    if (block.kind === 'quotation' && !exact) throw new Error('Quotation mismatch');
-    if (block.origin !== 'supplemental' && passages.length === 0) throw new Error('Missing provenance');
+    if (block.origin === 'source_derived' && !exact)
+      throw new Error('Source text mismatch');
+    if (block.kind === 'quotation' && !exact)
+      throw new Error('Quotation mismatch');
+    if (block.origin !== 'supplemental' && passages.length === 0)
+      throw new Error('Missing provenance');
     if (
       (candidate.profile === 'preserve' || candidate.profile === 'explain') &&
       (block.origin === 'inferred' || block.origin === 'supplemental')
-    ) throw new Error('Enrichment profile prohibits additions');
+    )
+      throw new Error('Enrichment profile prohibits additions');
     // No automated claim of semantic fidelity or evidence validity.
     if (block.origin !== 'source_derived') reviewRequired.push(block.id);
     if (block.origin === 'supplemental' && block.evidenceDigests.length === 0) {
@@ -128,17 +176,27 @@ export function validateKnowledge(
   }
   const constraintIds = new Set<string>();
   for (const constraint of candidate.constraints) {
-    if (constraintIds.has(constraint.id)) throw new Error('Duplicate constraint');
+    if (constraintIds.has(constraint.id))
+      throw new Error('Duplicate constraint');
     constraintIds.add(constraint.id);
-    const passages = constraint.sources.map((source) => resolveLocator(reconstructed, source));
-    if (constraint.kind === 'exact_quotation' && !passages.includes(constraint.statement)) {
+    const passages = constraint.sources.map((source) =>
+      resolveLocator(reconstructed, source),
+    );
+    if (
+      constraint.kind === 'exact_quotation' &&
+      !passages.includes(constraint.statement)
+    ) {
       throw new Error('Exact constraint mismatch');
     }
     reviewRequired.push(constraint.id);
   }
   return {
     candidate,
-    digest: semanticDigest(candidate.schema, [reconstructed.digest, normalized.digest], candidate),
+    digest: semanticDigest(
+      candidate.schema,
+      [reconstructed.digest, normalized.digest],
+      candidate,
+    ),
     authority: { grantId: grant.grantId, revision: grant.revision },
     reviewRequired,
     readyForRelease: false as const,

@@ -16,9 +16,13 @@ export interface Extraction {
 
 /** Local UTF-8 fixture parser; offsets are UTF-16 code units in immutable raw text. */
 export function extractPlainText(bytes: Uint8Array): Extraction {
-  if (bytes.length === 0 || bytes.length > 1_000_000) throw new Error('Source size');
-  const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-  if (!raw.trim() || raw.includes('\u0000')) throw new Error('Malformed source');
+  if (bytes.length === 0 || bytes.length > 1_000_000)
+    throw new Error('Source size');
+  const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+    bytes,
+  );
+  if (!raw.trim() || raw.includes('\u0000'))
+    throw new Error('Malformed source');
   const sections: Section[] = [];
   const headings: string[] = [];
   let start = 0;
@@ -51,7 +55,10 @@ export interface Locator {
   end: number;
 }
 
-export function resolveLocator(extraction: Extraction, locator: Locator): string {
+export function resolveLocator(
+  extraction: Extraction,
+  locator: Locator,
+): string {
   if (
     locator.sourceDigest !== extraction.sourceDigest ||
     locator.extractionDigest !== extraction.digest ||

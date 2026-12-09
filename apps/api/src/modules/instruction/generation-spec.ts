@@ -13,7 +13,11 @@ const common = {
 };
 const segment = z.strictObject({
   id: text,
-  text: z.string().min(1).max(16000).refine((value) => Boolean(value.trim())),
+  text: z
+    .string()
+    .min(1)
+    .max(16000)
+    .refine((value) => Boolean(value.trim())),
   knowledgeBlockIds: z.array(text).min(1).max(100),
 });
 export const generationSpecSchema = z.discriminatedUnion('kind', [
@@ -24,7 +28,18 @@ export const generationSpecSchema = z.discriminatedUnion('kind', [
     language: z.literal('en-US'),
     outputProfile: z.literal(speechProfile),
     attribution: text,
-    segments: z.array(segment.extend({ text: z.string().min(1).max(2000).refine((value) => Boolean(value.trim())) })).min(1).max(100),
+    segments: z
+      .array(
+        segment.extend({
+          text: z
+            .string()
+            .min(1)
+            .max(2000)
+            .refine((value) => Boolean(value.trim())),
+        }),
+      )
+      .min(1)
+      .max(100),
   }),
   z.strictObject({
     ...common,
@@ -42,7 +57,11 @@ export const generationSpecSchema = z.discriminatedUnion('kind', [
     privacy: z.literal('non_sensitive'),
     optional: z.literal(true),
     question: z.literal('How useful was this lesson?'),
-    choices: z.tuple([z.literal('Not useful'), z.literal('Somewhat useful'), z.literal('Very useful')]),
+    choices: z.tuple([
+      z.literal('Not useful'),
+      z.literal('Somewhat useful'),
+      z.literal('Very useful'),
+    ]),
   }),
 ]);
 
@@ -59,24 +78,40 @@ export function validateGenerationSpec(
   if (
     spec.instructionDigest !== context.instructionDigest ||
     spec.knowledgeDigest !== context.knowledgeDigest
-  ) throw new Error('Generation dependency mismatch');
-  const segments = spec.kind === 'speech' ? spec.segments : spec.kind === 'study_guide' ? spec.sections : [];
+  )
+    throw new Error('Generation dependency mismatch');
+  const segments =
+    spec.kind === 'speech'
+      ? spec.segments
+      : spec.kind === 'study_guide'
+        ? spec.sections
+        : [];
   if (new Set(segments.map((item) => item.id)).size !== segments.length) {
     throw new Error('Duplicate generation segment');
   }
   for (const item of segments) {
-    if (item.knowledgeBlockIds.some((id) => !context.knowledgeBlockIds.includes(id))) {
+    if (
+      item.knowledgeBlockIds.some(
+        (id) => !context.knowledgeBlockIds.includes(id),
+      )
+    ) {
       throw new Error('Unknown generation provenance');
     }
   }
-  if (spec.kind === 'assessment' && (
-    new Set(spec.assessmentIds).size !== spec.assessmentIds.length ||
-    spec.assessmentIds.length !== context.assessmentIds.length ||
-    spec.assessmentIds.some((id) => !context.assessmentIds.includes(id))
-  )) throw new Error('Assessment coverage mismatch');
+  if (
+    spec.kind === 'assessment' &&
+    (new Set(spec.assessmentIds).size !== spec.assessmentIds.length ||
+      spec.assessmentIds.length !== context.assessmentIds.length ||
+      spec.assessmentIds.some((id) => !context.assessmentIds.includes(id)))
+  )
+    throw new Error('Assessment coverage mismatch');
   return {
     spec,
-    digest: semanticDigest(spec.schema, [context.knowledgeDigest, context.instructionDigest], spec),
+    digest: semanticDigest(
+      spec.schema,
+      [context.knowledgeDigest, context.instructionDigest],
+      spec,
+    ),
     readyForRelease: false as const,
   };
 }

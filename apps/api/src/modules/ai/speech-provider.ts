@@ -127,7 +127,13 @@ export function inspectSpeechWave(bytes: Buffer): number {
 }
 
 export async function readSpeechResponse(
-  provider: { name: string; adapterRevision: string; configurationRevision: string; model: string; voice: string },
+  provider: {
+    name: string;
+    adapterRevision: string;
+    configurationRevision: string;
+    model: string;
+    voice: string;
+  },
   input: Readonly<SpeechRequest>,
   request: typeof fetch,
   destination: string,

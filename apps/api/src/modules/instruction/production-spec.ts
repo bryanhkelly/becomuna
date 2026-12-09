@@ -12,7 +12,10 @@ const coverageSchema = z.strictObject({
   text,
 });
 const assessmentSchema = coverageSchema.extend({
-  choices: z.array(z.strictObject({ id: text, label: text })).min(2).max(10),
+  choices: z
+    .array(z.strictObject({ id: text, label: text }))
+    .min(2)
+    .max(10),
   correctChoiceId: text,
   rationale: text,
 });
@@ -28,38 +31,62 @@ export const instructionSchema = z.strictObject({
 
 export function validateInstruction(
   input: unknown,
-  knowledge: { digest: string; candidate: { blocks: readonly { id: string }[] } },
+  knowledge: {
+    digest: string;
+    candidate: { blocks: readonly { id: string }[] };
+  },
 ) {
   const spec = instructionSchema.parse(input);
-  if (spec.knowledgeDigest !== knowledge.digest) throw new Error('Knowledge identity mismatch');
+  if (spec.knowledgeDigest !== knowledge.digest)
+    throw new Error('Knowledge identity mismatch');
   const objectives = new Set(spec.objectives.map((item) => item.id));
-  if (objectives.size !== spec.objectives.length) throw new Error('Duplicate objective');
+  if (objectives.size !== spec.objectives.length)
+    throw new Error('Duplicate objective');
   const blocks = new Set(knowledge.candidate.blocks.map((block) => block.id));
   const itemIds = new Set<string>();
-  for (const item of [...spec.instruction, ...spec.practice, ...spec.assessment]) {
+  for (const item of [
+    ...spec.instruction,
+    ...spec.practice,
+    ...spec.assessment,
+  ]) {
     if (itemIds.has(item.id)) throw new Error('Duplicate instructional item');
     itemIds.add(item.id);
-    if (item.objectiveIds.some((id) => !objectives.has(id))) throw new Error('Unknown objective');
-    if (item.knowledgeBlockIds.some((id) => !blocks.has(id))) throw new Error('Unknown knowledge block');
+    if (item.objectiveIds.some((id) => !objectives.has(id)))
+      throw new Error('Unknown objective');
+    if (item.knowledgeBlockIds.some((id) => !blocks.has(id)))
+      throw new Error('Unknown knowledge block');
   }
   const taught = new Set(spec.instruction.flatMap((item) => item.objectiveIds));
   for (const item of spec.assessment) {
-    if (item.objectiveIds.some((id) => !taught.has(id))) throw new Error('Untaught objective');
+    if (item.objectiveIds.some((id) => !taught.has(id)))
+      throw new Error('Untaught objective');
     const choices = new Set(item.choices.map((choice) => choice.id));
-    if (choices.size !== item.choices.length || !choices.has(item.correctChoiceId)) {
+    if (
+      choices.size !== item.choices.length ||
+      !choices.has(item.correctChoiceId)
+    ) {
       throw new Error('Invalid answer key');
     }
   }
   const alignment = spec.objectives.map(({ id }) => {
-    const instruction = spec.instruction.filter((item) => item.objectiveIds.includes(id)).map((item) => item.id);
-    const practice = spec.practice.filter((item) => item.objectiveIds.includes(id)).map((item) => item.id);
-    const assessment = spec.assessment.filter((item) => item.objectiveIds.includes(id)).map((item) => item.id);
+    const instruction = spec.instruction
+      .filter((item) => item.objectiveIds.includes(id))
+      .map((item) => item.id);
+    const practice = spec.practice
+      .filter((item) => item.objectiveIds.includes(id))
+      .map((item) => item.id);
+    const assessment = spec.assessment
+      .filter((item) => item.objectiveIds.includes(id))
+      .map((item) => item.id);
     return {
       objectiveId: id,
       instruction,
       practice,
       assessment,
-      state: instruction.length && practice.length && assessment.length ? 'complete' : 'missing',
+      state:
+        instruction.length && practice.length && assessment.length
+          ? 'complete'
+          : 'missing',
     };
   });
   return {

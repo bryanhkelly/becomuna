@@ -19,7 +19,8 @@ export function chunkExtraction(
     !Number.isSafeInteger(overlap) ||
     overlap < 0 ||
     overlap >= maxCharacters - 1
-  ) throw new Error('Invalid chunk limits');
+  )
+    throw new Error('Invalid chunk limits');
   const chunks: SourceChunk[] = [];
   const splitsSurrogate = (position: number) =>
     /[\uD800-\uDBFF]/.test(extraction.raw.charAt(position - 1)) &&

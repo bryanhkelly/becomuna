@@ -62,7 +62,11 @@ export function prepareSemanticTask(
     [extraction.digest],
     { candidateText, contexts },
   );
-  const input = JSON.stringify({ candidateDigest, candidateText, constraints: contexts });
+  const input = JSON.stringify({
+    candidateDigest,
+    candidateText,
+    constraints: contexts,
+  });
   if (input.length + instructions.length > 16000) {
     throw new Error('Semantic task exceeds bounded input');
   }
@@ -83,5 +87,8 @@ export function validateSemanticTaskOutput(
   responseText: string,
 ) {
   if (responseText.length > 64000) throw new Error('Semantic task output size');
-  return assessSemanticReport(JSON.parse(responseText) as unknown, task.expected);
+  return assessSemanticReport(
+    JSON.parse(responseText) as unknown,
+    task.expected,
+  );
 }

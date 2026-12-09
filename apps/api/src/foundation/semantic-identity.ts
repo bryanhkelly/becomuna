@@ -1,9 +1,14 @@
 import { createHash } from 'node:crypto';
 
-export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+export type Json =
+  null | boolean | number | string | Json[] | { [key: string]: Json };
 
 export function canonicalJson(value: Json): string {
-  if (value === null || typeof value === 'boolean' || typeof value === 'string') {
+  if (
+    value === null ||
+    typeof value === 'boolean' ||
+    typeof value === 'string'
+  ) {
     return JSON.stringify(value);
   }
   if (typeof value === 'number') {
@@ -13,12 +18,16 @@ export function canonicalJson(value: Json): string {
   if (Array.isArray(value)) {
     const entries: string[] = [];
     for (let index = 0; index < value.length; index++) {
-      if (!Object.hasOwn(value, index)) throw new Error('Sparse semantic array');
+      if (!Object.hasOwn(value, index))
+        throw new Error('Sparse semantic array');
       entries.push(canonicalJson(value[index]!));
     }
     return '[' + entries.join(',') + ']';
   }
-  if (typeof value !== 'object' || Object.getPrototypeOf(value) !== Object.prototype) {
+  if (
+    typeof value !== 'object' ||
+    Object.getPrototypeOf(value) !== Object.prototype
+  ) {
     throw new Error('Invalid semantic JSON');
   }
   return (
@@ -35,6 +44,10 @@ export function sha256(bytes: Uint8Array | string): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-export function semanticDigest(schema: string, parents: readonly string[], content: Json): string {
+export function semanticDigest(
+  schema: string,
+  parents: readonly string[],
+  content: Json,
+): string {
   return sha256(canonicalJson({ schema, parents: [...parents], content }));
 }

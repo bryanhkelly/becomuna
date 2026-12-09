@@ -19,7 +19,10 @@ type KnowledgeInput = {
 };
 
 /** Pure preparation only. The consuming domain must authorize egress. */
-export function prepareInstructionTask(knowledge: KnowledgeInput, audience: string) {
+export function prepareInstructionTask(
+  knowledge: KnowledgeInput,
+  audience: string,
+) {
   if (!audience.trim() || audience.length > 2000) {
     throw new Error('Invalid instructional audience');
   }
@@ -28,7 +31,9 @@ export function prepareInstructionTask(knowledge: KnowledgeInput, audience: stri
     knowledgeDigest: knowledge.digest,
     audience,
     blocks: knowledge.candidate.blocks.map(({ id, text, origin }) => ({
-      id, text, origin,
+      id,
+      text,
+      origin,
     })),
   });
   if (input.length + instructions.length > 16000) {
@@ -52,8 +57,12 @@ export function validateInstructionTaskOutput(
   if (task.knowledgeDigest !== knowledge.digest) {
     throw new Error('Instruction task knowledge mismatch');
   }
-  if (responseText.length > 64000) throw new Error('Instruction task output size');
-  const result = validateInstruction(JSON.parse(responseText) as unknown, knowledge);
+  if (responseText.length > 64000)
+    throw new Error('Instruction task output size');
+  const result = validateInstruction(
+    JSON.parse(responseText) as unknown,
+    knowledge,
+  );
   if (result.spec.audience !== task.audience) {
     throw new Error('Instruction audience mismatch');
   }

@@ -32,17 +32,28 @@ void test('SEM-01/02: violation, uncertainty and missing evidence block semantic
     ['negation', 'qualification'],
   );
   assert.throws(() =>
-    assessSemanticReport({ ...report, candidateDigest: 'b'.repeat(64) }, expected),
+    assessSemanticReport(
+      { ...report, candidateDigest: 'b'.repeat(64) },
+      expected,
+    ),
   );
   assert.throws(() =>
-    assessSemanticReport({ ...report, findings: [report.findings[0], report.findings[0]] }, expected),
+    assessSemanticReport(
+      { ...report, findings: [report.findings[0], report.findings[0]] },
+      expected,
+    ),
   );
-  const passing = assessSemanticReport({
-    ...report,
-    findings: report.findings.map((finding) => ({
-      ...finding, outcome: 'satisfied', rationale: 'Controlled passing fixture.',
-    })),
-  }, expected);
+  const passing = assessSemanticReport(
+    {
+      ...report,
+      findings: report.findings.map((finding) => ({
+        ...finding,
+        outcome: 'satisfied',
+        rationale: 'Controlled passing fixture.',
+      })),
+    },
+    expected,
+  );
   assert.equal(passing.state, 'requires_editorial_review');
   assert.equal(passing.readyForRelease, false);
 });

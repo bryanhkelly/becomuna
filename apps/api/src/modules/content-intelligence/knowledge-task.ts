@@ -60,10 +60,14 @@ export function validateKnowledgeTaskOutput(
   responseText: string,
   authority: Authority,
 ) {
-  if (task.chunk.extractionDigest !== extraction.digest || task.chunk.sourceDigest !== extraction.sourceDigest) {
+  if (
+    task.chunk.extractionDigest !== extraction.digest ||
+    task.chunk.sourceDigest !== extraction.sourceDigest
+  ) {
     throw new Error('Knowledge task input mismatch');
   }
-  if (responseText.length > 64000) throw new Error('Knowledge task output size');
+  if (responseText.length > 64000)
+    throw new Error('Knowledge task output size');
   const output = JSON.parse(responseText) as unknown;
   const result = validateKnowledge(extraction, output, authority);
   if (result.candidate.profile !== task.profile) {
@@ -73,13 +77,16 @@ export function validateKnowledgeTaskOutput(
     ...result.candidate.blocks.flatMap((block) => block.sources),
     ...result.candidate.constraints.flatMap((constraint) => constraint.sources),
   ];
-  if (locators.some((locator) =>
-    locator.sourceDigest !== task.chunk.sourceDigest ||
-    locator.extractionDigest !== task.chunk.extractionDigest ||
-    locator.path !== task.chunk.path ||
-    locator.start < task.chunk.start ||
-    locator.end > task.chunk.end
-  )) {
+  if (
+    locators.some(
+      (locator) =>
+        locator.sourceDigest !== task.chunk.sourceDigest ||
+        locator.extractionDigest !== task.chunk.extractionDigest ||
+        locator.path !== task.chunk.path ||
+        locator.start < task.chunk.start ||
+        locator.end > task.chunk.end,
+    )
+  ) {
     throw new Error('Knowledge task cites unprovided source');
   }
   return { ...result, taskDigest: task.taskDigest };

@@ -1,5 +1,9 @@
 import { semanticDigest } from '../../foundation/semantic-identity.js';
-import { extractPlainText, resolveLocator, type Extraction } from './extraction.js';
+import {
+  extractPlainText,
+  resolveLocator,
+  type Extraction,
+} from './extraction.js';
 
 /** A distinct derivative; raw offsets always identify the original parser text. */
 export function normalizeExtraction(extraction: Extraction) {
@@ -18,7 +22,9 @@ export function normalizeExtraction(extraction: Extraction) {
     };
     return {
       locator,
-      text: resolveLocator(raw, locator).replaceAll('\r\n', '\n').normalize('NFC'),
+      text: resolveLocator(raw, locator)
+        .replaceAll('\r\n', '\n')
+        .normalize('NFC'),
     };
   });
   const schema = 'normalized-source/v1' as const;

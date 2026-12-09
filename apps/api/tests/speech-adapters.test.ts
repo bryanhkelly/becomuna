@@ -82,7 +82,10 @@ void test('controlled PR-01/06: adapters consume one semantic input and inspect 
   assert.equal(a.durationMs, 1000);
   assert.equal(b.semanticVerification, 'required');
   assert.match(calls[0]!.url, /^https:\/\/api\.elevenlabs\.io\//);
-  assert.deepEqual(JSON.parse(calls[0]!.body) as unknown, { text: input.text, model_id: 'eleven_multilingual_v2' });
+  assert.deepEqual(JSON.parse(calls[0]!.body) as unknown, {
+    text: input.text,
+    model_id: 'eleven_multilingual_v2',
+  });
   assert.match(calls[1]!.body, /A &amp; B &lt; C/);
 });
 
@@ -103,7 +106,9 @@ void test('PR-02/03/04: invalid requests and ambiguous transport do not trigger 
   });
   assert.equal(calls, 1);
   await assert.rejects(
-    azure(() => Promise.resolve(new Response('private', { status: 429 }))).synthesize(input),
+    azure(() =>
+      Promise.resolve(new Response('private', { status: 429 })),
+    ).synthesize(input),
     { code: 'rate_limited', chargeUncertain: true },
   );
   await assert.rejects(
@@ -113,7 +118,9 @@ void test('PR-02/03/04: invalid requests and ambiguous transport do not trigger 
   const bad = wave();
   bad.writeUInt32LE(16000, 24);
   await assert.rejects(
-    azure(() => Promise.resolve(new Response(new Uint8Array(bad)))).synthesize(input),
+    azure(() => Promise.resolve(new Response(new Uint8Array(bad)))).synthesize(
+      input,
+    ),
     { code: 'invalid_response', chargeUncertain: true },
   );
 });
