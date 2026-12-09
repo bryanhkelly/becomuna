@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { extractPlainText, resolveLocator, semanticDigest, type Extraction } from './extraction.js';
+import { semanticDigest } from '../../foundation/semantic-identity.js';
+import { extractPlainText, resolveLocator, type Extraction } from './extraction.js';
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const text = z.string().trim().min(1).max(16000);
