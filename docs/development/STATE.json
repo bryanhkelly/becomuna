@@ -9,7 +9,10 @@
       "status": "queued",
       "title": "Recover and complete session attendance",
       "dependsOn": [],
-      "pullRequests": [83, 86],
+      "pullRequests": [
+        83,
+        86
+      ],
       "spec": "work/ATTENDANCE.md"
     },
     {
@@ -17,7 +20,10 @@
       "status": "queued",
       "title": "Reconcile friendly URLs and managed Go Links",
       "dependsOn": [],
-      "pullRequests": [55, 56],
+      "pullRequests": [
+        55,
+        56
+      ],
       "spec": "work/URLS.md"
     },
     {
@@ -25,23 +31,37 @@
       "status": "queued",
       "title": "Recover registration consent and readback",
       "dependsOn": [],
-      "pullRequests": [72],
+      "pullRequests": [
+        72
+      ],
       "spec": "work/REGISTRATION.md"
     },
     {
       "id": "WS-ACCEPTANCE",
       "status": "queued",
       "title": "Complete consolidation verification and integration",
-      "dependsOn": ["WS-ATTENDANCE", "WS-URLS", "WS-REGISTRATION"],
-      "pullRequests": [104],
+      "dependsOn": [
+        "WS-ATTENDANCE",
+        "WS-URLS",
+        "WS-REGISTRATION"
+      ],
+      "pullRequests": [
+        104
+      ],
       "spec": "work/ACCEPTANCE.md"
     },
     {
       "id": "WS-LAUNCH-STUDIO",
       "status": "blocked",
       "title": "Deliver GPT-assisted Launch Studio Adult Learning vertical slice",
-      "dependsOn": ["WS-WEBSITE-RENDERER", "WS-TEMPLATE-INSTALL"],
-      "pullRequests": [113, 114],
+      "dependsOn": [
+        "WS-WEBSITE-RENDERER",
+        "WS-TEMPLATE-INSTALL"
+      ],
+      "pullRequests": [
+        113,
+        114
+      ],
       "spec": "work/LAUNCH-STUDIO.md",
       "blocker": "Owner-directed pause at draft PR #114. Await accepted canonical public renderer, template portfolio artifact, installation and explicit revised assignment; preserve checkpoint."
     },
@@ -50,22 +70,40 @@
       "status": "queued",
       "title": "Establish canonical public website rendering contract and renderer",
       "dependsOn": [],
-      "pullRequests": [113],
+      "pullRequests": [
+        113
+      ],
       "spec": "work/WEBSITE-RENDERER.md"
     },
     {
       "id": "WS-TEMPLATE-INSTALL",
       "status": "queued",
       "title": "Install and activate approved declarative website templates",
-      "dependsOn": ["WS-WEBSITE-RENDERER"],
-      "pullRequests": [113],
+      "dependsOn": [
+        "WS-WEBSITE-RENDERER"
+      ],
+      "pullRequests": [
+        113
+      ],
       "spec": "work/TEMPLATE-INSTALL.md"
+    },
+    {
+      "id": "WS-KNOWLEDGE-TO-PRODUCT",
+      "status": "queued",
+      "title": "Build source-to-learning production overlay and native lesson vertical slice",
+      "dependsOn": [],
+      "pullRequests": [
+        113
+      ],
+      "spec": "work/KNOWLEDGE-TO-PRODUCT.md"
     }
   ],
   "deferred": [
     {
       "id": "WS-TOOLCHAIN",
-      "pullRequests": [99],
+      "pullRequests": [
+        99
+      ],
       "reason": "Major compiler and lint upgrades belong to separate compatibility work."
     }
   ]
