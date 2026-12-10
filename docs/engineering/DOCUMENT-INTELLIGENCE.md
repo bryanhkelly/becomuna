@@ -23,6 +23,16 @@ Text units that carry warnings produce a non-blocking `content_not_interpreted` 
 
 Engines accept bytes only. Source access, rights and authorization belong to canonical Files and rights grants before this boundary; there is no URL fetch, callback or caller-selected destination. Production execution requires an approved parser sandbox and installed Poppler/Tesseract runtime; CI installs both.
 
+## Issue tags
+
+`issue-register.ts` tags issues on exact source passages when a Knowledge Package is assembled. The package pins the register digest, and each block lists the issues of the passages it came from.
+
+- Tags: `rights`, `conflict`, `safety`, `reference`, `currency`, `accessibility`, `coverage`. Each issue also names its effect (`blocks_release`, `blocks_external_use`, `review`, `preserve`) and who settles it.
+- Detected issues come from lexical rules, recorded rights, extraction coverage and facts on which sources disagree. Reported issues come from people; a quotation absent from the source is rejected.
+- `preserve` marks content that must survive unaltered, such as crisis contacts, and cannot be waived. Rights issues close only with recorded evidence. Decisions are separate records, and a changed passage produces a new issue.
+- The rules are English-only and do not read images. An empty register is not clearance (`sourcesCleared: false`), and settling every issue is not release authority. Rights grants remain the enforced control for external use.
+- Decisions and registers are not yet persisted, and generation and release do not yet consume them.
+
 ## Hadalian recovery classification (2026-12-10)
 
 Reviewed `bryanhkelly/hadalian-test` main `bd21767b882c1407f2445d6210ad0d587cb145ee`; not modified and not a runtime dependency.
