@@ -15,6 +15,8 @@ Owner approved the OpenMAIC adoption spike for WS-KNOWLEDGE-TO-PRODUCT under int
 
 Local Windows, Node 24.22.1, installed lockfile: API typecheck, ESLint for the instruction module and new test, `architecture:check` and Prettier passed. `tests/openmaic-assessment.test.ts`: three OS-01 tests passed using the real installed package with a controlled provider (authored replies, not live generation quality). Full API unit suite: 181 tests, 180 passed; the one failure requires FFmpeg, which is installed only in CI. `npm run security:audit` (high gate) passed; one low KaTeX advisory recorded. Canonical CI on the integration revision is required before merge.
 
+PL-01 (`tests/pdf/pdf-to-lesson.test.ts`, CI-only because it needs Poppler and Tesseract) composes a mixed typed and scanned PDF through extraction, OCR, verified coverage and package lineage, the pinned OpenMAIC prompt path with a key-point-echo controlled provider, and `producePrivateLessonCandidate`; the candidate remains private, not release-ready and missing actual narration.
+
 ## Remaining work
 
 - Live quality evaluation of OpenMAIC-generated assessment against source fidelity and instructional review requires an authorized provider, budget and source transmission approval.
