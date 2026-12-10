@@ -648,6 +648,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0065-platform-role-catalog and recorded its artifact checksum",
       "skippedMessage": "skipped 0065-platform-role-catalog; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0066-generation-execution-accounting",
+      "sql": "0066-generation-execution-accounting.sql",
+      "modelSha256": "1283173e22a861bd9d1c7dac3006e603f377b3cc4a76f44e86948570cb8aa086",
+      "schemaSha256": "5af39e639ecaf6fb136baed471a78a29be7d390c1d6f87cf60dfdcd180037513",
+      "artifact": "../forward/0066-generation-execution-accounting.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0066-generation-execution-accounting and recorded its artifact checksum",
+      "skippedMessage": "skipped 0066-generation-execution-accounting; recorded checksum matches the forward artifact"
     }
   ]
 }

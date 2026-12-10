@@ -93,6 +93,9 @@ PRIVATE_EVIDENCE = {
     "attendance_absence_notices",
     "credential_version_class_requirements",
     "credential_artifact_uploads",
+    # Forward 0066 generation accounting: restricted commands only.
+    "generation_budgets",
+    "generation_executions",
 }
 EXPECTED_TRIGGERS = {
     ("session_activity_releases", "classroom_poll_release"),
