@@ -15,6 +15,11 @@ import {
   type DocumentExtraction,
 } from './document-extraction.js';
 import { extractDocxDocument } from './docx-document-engine.js';
+import {
+  buildIssueRegister,
+  tagBlocks,
+  type ReportedIssue,
+} from './issue-register.js';
 import { requireRights, validateKnowledge } from './knowledge.js';
 import { normalizeExtraction } from './normalization.js';
 import {
@@ -92,6 +97,12 @@ function prepareSource(
   return {
     extraction,
     references,
+    issueSource: {
+      assetId: source.assetId,
+      extraction,
+      grant,
+      ...(source.document ? { document: source.document } : {}),
+    },
     manifest: {
       role,
       assetId: source.assetId,
@@ -180,6 +191,7 @@ export function assembleLocalKnowledgePackage(
   primarySource: LocalSource,
   supportingSources: readonly LocalSource[],
   selections: readonly EvidenceSelection[],
+  reportedIssues: readonly ReportedIssue[] = [],
 ) {
   if (
     !context.organizationId.trim() ||
@@ -275,6 +287,23 @@ export function assembleLocalKnowledgePackage(
       resolvedEvidence: evidenceDigests,
     },
   );
+  const issues = buildIssueRegister(
+    [primary, ...supporting].map(({ issueSource }) => issueSource),
+    reportedIssues,
+  );
+  const evidenceLocators = new Map(
+    evidence.map((item) => [item.digest, item.locator]),
+  );
+  const blockIssues = tagBlocks(
+    issues,
+    blocks.map((block) => ({
+      id: block.id,
+      locators: [
+        ...block.sources,
+        ...block.evidenceDigests.map((item) => evidenceLocators.get(item)!),
+      ],
+    })),
+  );
   const manifest = {
     packageId: context.packageId,
     organizationId: context.organizationId,
@@ -285,6 +314,7 @@ export function assembleLocalKnowledgePackage(
     sources,
     knowledgeDigest: knowledge.digest,
     evidenceDigests: [...evidenceDigests],
+    issueRegisterDigest: issues.digest,
     chunkCoverage: chunks.map(({ locator }) => ({ ...locator })),
     semanticReviewRequired: true,
     referenceReviewRequired: true,
@@ -303,6 +333,8 @@ export function assembleLocalKnowledgePackage(
       assetId: source.manifest.assetId,
       inventory: source.references,
     })),
+    issues,
+    blockIssues,
     candidate: knowledge.candidate,
     reviewRequired: knowledge.reviewRequired,
     readyForRelease: false as const,
