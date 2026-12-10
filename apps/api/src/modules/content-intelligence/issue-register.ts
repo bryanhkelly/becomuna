@@ -490,6 +490,25 @@ export function buildIssueRegister(
 
 export type IssueRegister = ReturnType<typeof buildIssueRegister>;
 
+/** Confirms a register still belongs to the package that pins it. */
+export function assertIssueRegister(
+  register: IssueRegister,
+  extractionDigests: readonly string[],
+  expectedDigest: string,
+) {
+  const content = {
+    issues: register.issues,
+    sourcesCleared: register.sourcesCleared,
+  };
+  if (
+    register.digest !== expectedDigest ||
+    semanticDigest('issue-register/v1', extractionDigests, content) !==
+      expectedDigest
+  ) {
+    throw new Error('Issue register identity mismatch');
+  }
+}
+
 /** The issues a block inherits from the passages it was derived from. */
 export function tagBlocks(
   register: IssueRegister,

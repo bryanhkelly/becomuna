@@ -4,14 +4,14 @@ import { semanticDigest } from '../../foundation/semantic-identity.js';
 const text = z.string().trim().min(1).max(16000);
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const ids = z.array(text).min(1).max(100);
-const objectiveSchema = z.strictObject({ id: text, statement: text });
-const coverageSchema = z.strictObject({
+export const objectiveSchema = z.strictObject({ id: text, statement: text });
+export const coverageSchema = z.strictObject({
   id: text,
   objectiveIds: ids,
   knowledgeBlockIds: ids,
   text,
 });
-const assessmentSchema = coverageSchema.extend({
+export const assessmentSchema = coverageSchema.extend({
   choices: z
     .array(z.strictObject({ id: text, label: text }))
     .min(2)
