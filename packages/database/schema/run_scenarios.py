@@ -44,6 +44,7 @@ SCENARIOS = [
     ROOT / "schema" / "scenarios" / "managed_go_links.sql",
     ROOT / "schema" / "scenarios" / "instruction_participant_scope.sql",
     ROOT / "schema" / "scenarios" / "knowledge_generation_dispatch.sql",
+    ROOT / "schema" / "scenarios" / "knowledge_production.sql",
 ]
 
 

@@ -658,6 +658,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0066-generation-execution-accounting and recorded its artifact checksum",
       "skippedMessage": "skipped 0066-generation-execution-accounting; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0067-knowledge-production",
+      "sql": "0067-knowledge-production.sql",
+      "modelSha256": "3440962b8bcae491e481db1bd9bec6f99af54694a6342780427e40c4141bdbf5",
+      "schemaSha256": "518b4819b3ca206ee226025c80e374cca06675a93552672b62767be788b47b65",
+      "artifact": "../forward/0067-knowledge-production.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0067-knowledge-production and recorded its artifact checksum",
+      "skippedMessage": "skipped 0067-knowledge-production; recorded checksum matches the forward artifact"
     }
   ]
 }
