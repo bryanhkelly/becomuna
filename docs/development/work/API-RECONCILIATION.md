@@ -1,4 +1,4 @@
-# WS-API-RECONCILIATION — Brentwood consumer readiness
+# WS-API-RECONCILIATION: Brentwood consumer readiness
 
 Status coordinated in STATE.json. Main is intended integration target; owner dispatch and coordinator scope confirmation required. See [execution entry point](../intake/api-reconciliation/README.md), [technical brief](../intake/api-reconciliation/EXECUTION-BRIEF.md) and [acceptance inventory](../intake/api-reconciliation/ACCEPTANCE.md).
 

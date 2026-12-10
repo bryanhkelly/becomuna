@@ -16,6 +16,7 @@ The initial engineering commitment is one independently reproducible native less
 Read AGENTS.md, development STATE, product/engineering standards, active PRs and registry. Observed main at intake discovery: 5aeb4a24a72a0da112b8aa56dad4e04635d3a6a1. Existing intake PR #113 sets main as intended integration target; main's older STATE still refers to retired consolidation branch. Do not recreate it. Preserve paused Launch Studio #114 and website renderer #116; no dependency on either for the initial slice and no modifications to their assignments. Verify fresh remote state before work.
 
 Prior inspected baseline 21f2217d3449f2ff3d861c8529076bcc1f435c07:
+
 - apps/api/src/modules/ai/provider.ts: AiProvider.complete(AiRequest) returns provider/model/reference/text; consuming domain authorizes/minimizes inputs and validates output.
 - ai/configuration.ts and ai/gloo.ts: explicit guarded Gloo selection, no fallback, bounded request (128,000 combined characters, 12,000 output tokens, 128,000 response bytes, 120s timeout). ai-provider.test.ts exercises errors and transport substitution. AI not activated merely by configuration.
 - apps/api/src/modules/files/storage.ts: FileStorage, organization-scoped R2 keys, exact bytes/hash/MIME verification, private signed access; inspected ceiling 100 MiB. Verify current actual limits.
@@ -43,24 +44,72 @@ Ingest only authorized private files; inventory reuse before adaptation before g
 Six layers: L1 source bytes/rights version; L2 extraction + normalization (distinct pinned revisions); L3 enriched knowledge; L4 instructional and artifact generation specifications; L5 generated/rendered artifacts; L6 native assembled product/release manifest. Immutable revision identities, explicit parent references, digest and schema version at each. No durable concept ontology or vector DB initially. Use structured blocks with stable locators and origin classification. Organization-owned private knowledge default, access through canonical workspace scope and explicit grants; no automatic inter-organization sharing. Retention, deletion, rights withdrawal, provider destination/retention policy apply to intermediate assets too.
 
 Proposed contract sketch (adapt to canonical identifiers, runtime schemas required):
+
 ```ts
-type VersionRef = { id: string; revision: string; digest: string; schema: string };
+type VersionRef = {
+  id: string;
+  revision: string;
+  digest: string;
+  schema: string;
+};
 type SourceLocator =
-  | { kind: 'page'; source: VersionRef; extraction: VersionRef; page: number; start: number; end: number }
-  | { kind: 'time'; source: VersionRef; extraction: VersionRef; startMs: number; endMs: number }
-  | { kind: 'section'; source: VersionRef; extraction: VersionRef; path: string; start: number; end: number };
-type Origin = 'source_derived' | 'faithful_paraphrase' | 'inferred' | 'supplemental';
+  | {
+      kind: 'page';
+      source: VersionRef;
+      extraction: VersionRef;
+      page: number;
+      start: number;
+      end: number;
+    }
+  | {
+      kind: 'time';
+      source: VersionRef;
+      extraction: VersionRef;
+      startMs: number;
+      endMs: number;
+    }
+  | {
+      kind: 'section';
+      source: VersionRef;
+      extraction: VersionRef;
+      path: string;
+      start: number;
+      end: number;
+    };
+type Origin =
+  'source_derived' | 'faithful_paraphrase' | 'inferred' | 'supplemental';
 type KnowledgeBlock = {
-  id: string; kind: 'claim' | 'explanation' | 'example' | 'definition' | 'procedure' | 'quotation';
-  text: string; origin: Origin; sources: SourceLocator[];
-  context?: string; qualifications?: string[]; evidenceRefs?: VersionRef[];
+  id: string;
+  kind:
+    | 'claim'
+    | 'explanation'
+    | 'example'
+    | 'definition'
+    | 'procedure'
+    | 'quotation';
+  text: string;
+  origin: Origin;
+  sources: SourceLocator[];
+  context?: string;
+  qualifications?: string[];
+  evidenceRefs?: VersionRef[];
   reviewDisposition?: string;
 };
 type SemanticConstraint = {
-  id: string; kind: 'required_meaning' | 'prohibited_meaning' | 'required_qualification' | 'exact_quotation' | 'attribution' | 'scope_limitation';
-  statement: string; sources: SourceLocator[]; severity: 'blocking' | 'review_required';
+  id: string;
+  kind:
+    | 'required_meaning'
+    | 'prohibited_meaning'
+    | 'required_qualification'
+    | 'exact_quotation'
+    | 'attribution'
+    | 'scope_limitation';
+  statement: string;
+  sources: SourceLocator[];
+  severity: 'blocking' | 'review_required';
 };
 ```
+
 SourceLocator.extraction refers to raw immutable parser output, not its normalized derivative. Preserve exact contextual passage, negation and scope/qualifications for substantive claims, evaluate semantic fidelity; no simplistic polarity-only ontology. Source derived/paraphrase/inference/supplemental distinctions mandatory; supplemental evidence or review disposition required, never present supplemental assertions as author's. Canonicalization proposal: UTF-8 canonical JSON, stable object key ordering, preserve meaningful array order, sort only explicitly unordered sets by stable key, normalized schema-defined scalar representation; SHA-256 over all content-bearing semantic fields, parent refs and schema revision, exclude self-digest and nonsemantic execution timestamps. Distinguish content identity from event/authorization identity. Test canonical serialization with reordered keys, changed content and changes to excluded metadata.
 
 Enrichment profiles: Preserve (no new substantive content); Explain (clarify within source); Enrich (approved examples/background/prerequisites); Extend (approved additional research, not unrestricted external research). Author/rights holder grants maximum permissible policy; institution may narrow it. Profile defaults at collection with per-section constraints, preserve doctrine while explaining vocabulary, etc.; narrower policy wins. Approve policy and exceptions, not necessarily each routine edit. For multi-source (deferred until authority policy accepted), declare primary and supporting sources; supporting material may illustrate but not override primary, explicit unresolved conflicts block affected output until qualified disposition; rights holders approve required attribution and contributor mixing permission (source/version, contributor, purpose, adaptation, attribution, distribution territories/audience/channel, duration, provider destinations, consent record, revocation). Institution editorial authority approves suitability and may not override rights. No attribution as "by X" unless rights and editorial authority support it; use "adapted from" or institutional collection as appropriate. No cold-start from mission alone initially; later approved-source research and authority policy.
@@ -86,9 +135,22 @@ Deterministic rendering: native lesson/assessment/survey UI and semantic accessi
 Keep existing synchronous-style AiProvider.complete promise interface for text. Extend adapters only with evidence and approved policy. Async media overlay is capability-neutral within its semantic contract, not a single interface for all AI tasks. Capabilities: speech (first), podcast, image, presentation, infographic, video, mind map and later simulation. External extraction/transcription belongs to extraction boundary. Shared submission/inspection/retrieval envelope with discriminated requests and capability-specific schemas, optional standardized capability extensions only after demonstrated consumer. Vendor-private options remain in adapter. Synchronous media may complete at submission but use same durable semantics.
 
 ```ts
-type ExecutionEnvelope = { operationKey: string; spec: VersionRef; outputProfile: VersionRef; policy: VersionRef };
-type SubmissionReceipt = { provider: string; model?: string; reference?: string; outcome: 'accepted' | 'rejected' | 'uncertain' };
-type ProviderStatus = { state: 'pending' | 'running' | 'completed' | 'failed' | 'uncertain'; reference: string };
+type ExecutionEnvelope = {
+  operationKey: string;
+  spec: VersionRef;
+  outputProfile: VersionRef;
+  policy: VersionRef;
+};
+type SubmissionReceipt = {
+  provider: string;
+  model?: string;
+  reference?: string;
+  outcome: 'accepted' | 'rejected' | 'uncertain';
+};
+type ProviderStatus = {
+  state: 'pending' | 'running' | 'completed' | 'failed' | 'uncertain';
+  reference: string;
+};
 interface MediaGenerationProvider {
   readonly name: string;
   readonly capabilities: readonly string[];
@@ -97,6 +159,7 @@ interface MediaGenerationProvider {
   retrieve(reference: string): Promise<ProviderArtifactManifest>;
 }
 ```
+
 CapabilityRequest is a closed discriminated union (speech first) containing immutable authorized spec and execution envelope; ProviderArtifactManifest is typed per output profile with expected roles, MIME, size, duration and controlled retrieval reference. No arbitrary URL, command or option bag from browser. Optional lookup by operation key/cancel only when semantics verified. Distinguish receipt uncertainty (was call accepted?) and status uncertainty (outcome unknown). Adapters normalize refusal, incomplete, invalid response, rate-limit and transport failures; no secrets/error body to clients. Bound requests, responses, downloads, redirects, network destinations, timeouts and concurrency. Configuration alone never activates a capability.
 
 Recipes reference capability + policy; server-side routing pins provider/account/model/adapter version/region/config revision on each admitted operation. No automatic substitution. Explicit authorized rerouting requires compatible profile, same semantic control, rights, budget, egress and new authorized operation; record provenance. Candidate shortlist (research leads, not validated): OpenMAIC (THU-MAIC/OpenMAIC) for visual instruction/slides, ListenHub commercial API for podcast/explainers, Open Notebook (lfnovo/open-notebook) for podcasts, ThinkFlow (OpenDCAI/ThinkFlow) for slides/mind maps; Qwen3-TTS, MOSS-TTS, CosyVoice, VoxCPM, OpenAI or ElevenLabs for speech, Gloo existing for reasoning. NotebookLM API only if documented retrieval, exact controls and rights support full automation. Evaluate licenses including models/weights/third-party dependencies, data handling/residency/retention, export rights, English quality, compute and cost, version pinning and support. Two real overlapping speech adapters after authorized trials; no selection precommitted. Compare reuse/buy/extract library vs thin Becomuna-owned overlay: preserve canonical ownership and provenance; no monolithic external LMS or vendor SDK in domain. Mandatory gates before weighted comparison: rights, security/privacy, destination, required exact/bounded control, portability (standard format, independent playback, export/import into canonical storage, redistribution), cost limits and accessibility. Compatibility is versioned output profile, not identical bytes or provider identity. Candidate scoring after gates: instructional quality 25, source fidelity 20, visual quality 15, audio 15, integration 10, operating cost 5, licensing/operability 5, maintainability 5 (adjust by artifact; gate failure cannot be compensated).
@@ -134,6 +197,7 @@ Pre-release gates: validated source locator or explicit supplemental classificat
 ## 11. Versioning, invalidation, containment
 
 All inputs and outputs pin immutable content refs + digests, parent/dependency manifest and policy evidence. Do not overwrite published products, no automatic propagation of revised source/knowledge. Minimal explicit parent refs suffice; no elaborate graph needed. Invalidation rules:
+
 - Compatible narrator/provider or media format change: retain L1–4 semantic spec, new presentation/operation and affected L5 audio/captions/timing; L6 existing release pinned.
 - Script edit: new L4 affected spec, dependent L5 and candidate L6, retain L1–3.
 - Brand/layout change: rerender presentation only, no reasoning; new candidate as necessary.
@@ -141,7 +205,7 @@ All inputs and outputs pin immutable content refs + digests, parent/dependency m
 - Source addition/correction/enrichment policy: review L2/3 affected blocks, downstream dependencies selectively; new immutable candidate, never regenerate untouched work automatically.
 - Rights revocation or critical safety/factual defect: immediately restrict affected egress/release/delivery under approved policy rather than waiting for regeneration. Identify descendants by source, rights grant, model, provider, task, recipe and profile. Quarantine unreleased, assess/withdraw released, correct and reapprove replacement. Previously downloaded external copies cannot necessarily be recalled.
 - Provider shutdown/deprecation: existing canonical assets remain available if authorized; no silent substitution or mutation of in-flight pinned specs.
-Version-bound approval invalidated when required content/artifact or policy authority materially changes. Preserve history, learner records and released asset identities under native policies.
+  Version-bound approval invalidated when required content/artifact or policy authority materially changes. Preserve history, learner records and released asset identities under native policies.
 
 ## 12. Human editorial and release lifecycle / contributor UX
 
@@ -298,3 +362,31 @@ Later, authorized aggregate learning signals (completion, abandonment, rewatches
 - P2 / separate authorization: advanced asset families, licensed content marketplace/distribution, measured learning effectiveness optimization, broader Source Intelligence consumers and UI/UX.
 
 Use [ACCEPTANCE.md](ACCEPTANCE.md#source-intelligence-and-media-scenarios) for additional named acceptance scenarios and their deferred activation gates. All existing Stage 0–6, Section 15 and original native acceptance remain unchanged. No new numbered migrations, credentials, provider activation, primary data mutation, third-party media retrieval, release or deployment from this amendment alone. Record exact revisions and actual outputs, separate implemented/verified/accepted status and preserve independent review. Keep active intake until accepted disposition. Coordinate durable model/permissions, locator and timeline identities, native media/assessment mappings, recipe/version/evaluation dependencies and rights via #118 and existing canonical owners before allocation.
+
+## 17. Owner-approved open-source capability recovery (2026-12-10)
+
+This amendment extends WS-KNOWLEDGE-TO-PRODUCT; it is not a new workstream and does not authorize spending, live calls, external source transmission, migrations or deployment. Before building a capability, review existing open-source implementations alongside Hadalian and adopt them where they fit.
+
+### A. Review order
+
+- P0: OpenMAIC (`@openmaic/generation`, `@openmaic/dsl`, `@openmaic/exporter`, `@openmaic/importer`, `@openmaic/renderer`, `render-service`), Open Notebook, Docling and Docling Serve, existing Hadalian implementations.
+- P1: FunClip and FunASR, WhisperX, H5P Interactive Video, RAG-Anything.
+- P2: Faster Whisper, PaddleOCR, MarkItDown, PySceneDetect, Auto-Editor and other specialized libraries.
+
+Review at the capability's activation gate, not all at once; media candidates stay after the first native lesson. Inspect the exact revision's source, package boundaries, dependencies, executable tests, code licenses and separately any model-weight or bundled-component licenses (for example OpenMAIC's bundled `mathml2omml` is LGPL-3.0). Upstream descriptions are not evidence; verify actual behavior on rights-cleared fixtures. Record reuse, adapt, reference or reject with reasons, as in the Hadalian ledger.
+
+### B. Toolkit, never foundation
+
+Every open-source component is a replaceable toolkit engine behind Becomuna-owned contracts. It must be possible to swap it, remove it or have it break without changing the canonical database, API, OpenAPI contract, generated SDK, Knowledge Package, production requirement, generation specification, evaluation or native curriculum, assessment and Files contracts.
+
+- Prefer pinned published packages over copied source; copy only with license attribution and an owning module. Do not fork whole applications or adopt their authentication, databases, storage, user management, design systems, players or learning environments.
+- Use each component through one adapter inside its owning module. Its types never appear in schema, routes, OpenAPI or the SDK. Adapter output is untrusted: validate it against the Becomuna contract before persistence.
+- Provider calls go through the existing AiProvider pattern, restricted execution, budgets and rights; a component never selects providers, destinations or its own permissions.
+- Removal or failure yields an explicit unavailable-capability or failed finding, never silent fallback, downgraded output, truncation or automatic repair reported as success. Known OpenMAIC examples to fence: application-level 50,000-character PDF truncation (not adopted; Knowledge Package chunks are the input), silent JSON repair of truncated model output and outline fallbacks that downgrade interactive or project activities to slides.
+- Authenticated UI stays Brentwood-only; upstream renderers may produce private artifacts (slides, images, video) stored through canonical Files, not application interface.
+- An upstream format (for example the dependency-free `@openmaic/dsl`) may serve as the adapter interchange format; promotion to a canonical contract requires a stable release, real-lesson evidence and normal shared-contract coordination.
+- Separate execution services (for example Docling Serve or an MP4 render service) only where an isolated runtime, security or resource boundary is justified, behind the same contract.
+
+### C. Immediate application
+
+Evaluate OpenMAIC generation for the first native lesson before extending Becomuna's own generation code: pinned `@openmaic/dsl` and `@openmaic/generation` behind an `instruction` module adapter, fed by the Knowledge Package revision and typed production requirements through AiProvider, output validated by existing actual-output evaluation and mapped to native assessment and curriculum. Becomuna generation code grows only where the evaluation shows a gap. Acceptance: OS-01.

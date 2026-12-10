@@ -1,4 +1,4 @@
-# WS-KNOWLEDGE-TO-PRODUCT — source-to-learning production
+# WS-KNOWLEDGE-TO-PRODUCT: Source-to-learning production
 
 Status coordinated in STATE.json. Intended integration target main; scope and ownership confirmed with coordinator upon explicit owner dispatch. Detailed owner intake: [execution entry point](../intake/knowledge-to-product/README.md), [technical brief](../intake/knowledge-to-product/EXECUTION-BRIEF.md), [acceptance inventory](../intake/knowledge-to-product/ACCEPTANCE.md).
 
@@ -8,7 +8,7 @@ Implement a canonical knowledge-to-product overlay, retaining existing intellect
 
 ## Execution and dependencies
 
-Recover current implementation (merged PR #117, restricted execution on main, active PR #120) and current verification before continuing; resolve CI and integrate reviewed work under AGENTS.md. Consume Sections 15–16 and coordinate package/evidence/execution persistence and future source/timeline contracts through #118 before allocation. Perform scoped Hadalian recovery before duplicating extraction capabilities. Continue independent authorized implementation through documented blockers; do not restart completed work. Parallel Stage 0B reconciles actual native activation, make/buy, survey fallback, rights and measurable scope. No dependency on paused Launch Studio or website renderer. Preserve their work. Stage 2 live providers require specific external/budget authorization; Stage 3 durable orchestration/import uses allocated canonical migrations and isolated targets; Stage 4 native full lifecycle; Stage 5 course benchmark. No new independent service, provider account registry, workflow editor or LMS unless justified and approved. Preserve canonical database, Brentwood, API/SDK and registry boundaries.
+Recover current implementation (merged PR #117, restricted execution on main, active PR #120) and current verification before continuing; resolve CI and integrate reviewed work under AGENTS.md. Consume Sections 15–17 and coordinate package/evidence/execution persistence and future source/timeline contracts through #118 before allocation. Perform scoped Hadalian recovery before duplicating extraction capabilities. Continue independent authorized implementation through documented blockers; do not restart completed work. Parallel Stage 0B reconciles actual native activation, make/buy, survey fallback, rights and measurable scope. No dependency on paused Launch Studio or website renderer. Preserve their work. Stage 2 live providers require specific external/budget authorization; Stage 3 durable orchestration/import uses allocated canonical migrations and isolated targets; Stage 4 native full lifecycle; Stage 5 course benchmark. No new independent service, provider account registry, workflow editor or LMS unless justified and approved. Preserve canonical database, Brentwood, API/SDK and registry boundaries.
 
 ## Acceptance
 
