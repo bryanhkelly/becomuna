@@ -51,7 +51,10 @@ void test('discovery snapshots scope and deduplicates bounded pages', async () =
     return page([site('one'), site('two', 'North'), site('excluded', 'South')]);
   });
   const result = await discoverWorkspace(options, mutable);
-  assert.deepEqual(result.items.map((hit) => hit.id), ['two', 'one']);
+  assert.deepEqual(
+    result.items.map((hit) => hit.id),
+    ['two', 'one'],
+  );
   assert.deepEqual(result.sources, [{ kind: 'site', state: 'complete' }]);
   assert.equal(requests.length, 2);
   assert.deepEqual(
@@ -60,7 +63,10 @@ void test('discovery snapshots scope and deduplicates bounded pages', async () =
   );
   for (const request of requests) {
     assert.equal(request.headers.get('authorization'), 'Bearer first');
-    assert.equal(request.headers.get('x-becomuna-organization'), organizationId);
+    assert.equal(
+      request.headers.get('x-becomuna-organization'),
+      organizationId,
+    );
     assert.equal(request.headers.get('x-becomuna-operation'), operationId);
     assert.equal(request.headers.get('x-becomuna-site'), siteId);
   }
@@ -100,7 +106,10 @@ void test('repeated cursor is truncated rather than complete', async () => {
     maxPagesPerKind: 10,
   });
   assert.equal(calls, 2);
-  assert.deepEqual(result.items.map((hit) => hit.id), ['1', '2']);
+  assert.deepEqual(
+    result.items.map((hit) => hit.id),
+    ['1', '2'],
+  );
   assert.deepEqual(result.sources, [{ kind: 'site', state: 'truncated' }]);
 });
 
@@ -157,7 +166,10 @@ void test('logout on the final page or transport failure rejects all results', a
       if (fail) throw new Error('synthetic transport failure');
       return page([site('private')]);
     });
-    await assert.rejects(discoverWorkspace(options, input), /Discovery cancelled/);
+    await assert.rejects(
+      discoverWorkspace(options, input),
+      /Discovery cancelled/,
+    );
     assert.equal(requests.length, 1);
   }
 });
