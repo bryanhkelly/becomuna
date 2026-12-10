@@ -19,7 +19,8 @@ import { makeKnowledgeFixturePdf } from './knowledge-pdf-fixture.js';
 void test('KP-01: actual 191-page PDF rejects omitted pages and textless units', async () => {
   const pages = Array.from(
     { length: 191 },
-    (_, index) => 'Page ' + (index + 1) + ' has an authored learning statement.',
+    (_, index) =>
+      'Page ' + (index + 1) + ' has an authored learning statement.',
   );
   const bytes = makeKnowledgeFixturePdf(pages);
   const extraction = await extractPdfText(bytes);
@@ -228,11 +229,7 @@ void test('PS-01: real PDF to private guide and assessment with measured output'
       rationaleRequired: true,
     },
   ];
-  const lesson = producePrivateLessonCandidate(
-    knowledge,
-    design,
-    requirements,
-  );
+  const lesson = producePrivateLessonCandidate(knowledge, design, requirements);
   assert.equal(lesson.packageDigest, knowledge.digest);
   assert.equal(lesson.guideArtifact.digest, sha256(lesson.guideArtifact.html));
   assert.match(lesson.guideArtifact.html, /Practice helps learners/);

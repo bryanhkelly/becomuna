@@ -56,7 +56,8 @@ export async function extractPdfText(
       throw new Error('PDF page coverage mismatch');
     }
     const images = await execute('pdfimages', ['-list', path], options);
-    if (images.stderr.trim()) throw new Error('PDF image inventory unavailable');
+    if (images.stderr.trim())
+      throw new Error('PDF image inventory unavailable');
     const counts = new Map<number, number>();
     for (const line of images.stdout.split('\n').slice(2)) {
       if (!line.trim()) continue;

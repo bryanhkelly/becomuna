@@ -144,7 +144,9 @@ export function assembleLocalKnowledgePackage(
     prepareSource(source, context, 'supporting'),
   );
   const sources = [primary.manifest, ...supporting.map((s) => s.manifest)];
-  if (new Set(sources.map((source) => source.assetId)).size !== sources.length) {
+  if (
+    new Set(sources.map((source) => source.assetId)).size !== sources.length
+  ) {
     throw new Error('Duplicate source asset');
   }
   const evidence = selections.map((selection) =>

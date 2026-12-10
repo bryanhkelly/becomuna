@@ -13,9 +13,7 @@ export function makeKnowledgeFixturePdf(pages: readonly string[]): Buffer {
     if (!/^[A-Za-z0-9 .,:;!?-]*$/.test(page)) {
       throw new Error('Fixture text must be simple ASCII');
     }
-    const content = page
-      ? 'BT /F1 12 Tf 72 700 Td (' + page + ') Tj ET'
-      : '';
+    const content = page ? 'BT /F1 12 Tf 72 700 Td (' + page + ') Tj ET' : '';
     objects.push(
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] ' +
         '/Resources << /Font << /F1 3 0 R >> >> /Contents ' +
