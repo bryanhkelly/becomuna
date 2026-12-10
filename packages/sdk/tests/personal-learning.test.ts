@@ -33,7 +33,7 @@ function fixture(
   const options: BecomunaClientOptions = {
     baseUrl: 'https://example.org',
     accessToken: credentials.accessToken,
-    fetch: async (input, init) => {
+    fetch: (input, init) => {
       const request = new Request(input, init);
       requests.push(request);
       assert.equal(request.headers.get('authorization'), 'Bearer actor-a');
@@ -47,19 +47,23 @@ function fixture(
       );
       const path = new URL(request.url).pathname;
       if (path.endsWith('/learning-classes')) {
-        return Response.json({ items: [{ id: classId }], nextCursor: null });
+        return Promise.resolve(
+          Response.json({ items: [{ id: classId }], nextCursor: null }),
+        );
       }
       if (path.endsWith('/learning-progress')) {
-        return settings.deniedProgress
-          ? Response.json({}, { status: 403 })
-          : Response.json({ completedActivityCount: 1 });
+        return Promise.resolve(
+          settings.deniedProgress
+            ? Response.json({}, { status: 403 })
+            : Response.json({ completedActivityCount: 1 }),
+        );
       }
       assert.ok(path.endsWith('/curriculum/activities'));
       if (settings.tokenChange) credentials.replace('actor-b');
       const response =
         activityPages[Math.min(index++, activityPages.length - 1)];
       assert.ok(response);
-      return response.clone();
+      return Promise.resolve(response.clone());
     },
   };
   return { options, requests, credentials };
