@@ -7,8 +7,19 @@ import {
   type Extraction,
   type Locator,
 } from './extraction.js';
+import {
+  projectPdfText,
+  reconcileDocumentCoverage,
+  type CoveragePolicy,
+  type DocumentCoverage,
+  type DocumentExtraction,
+} from './document-extraction.js';
 import { requireRights, validateKnowledge } from './knowledge.js';
 import { normalizeExtraction } from './normalization.js';
+import {
+  extractPdfDocument,
+  type PdfDocumentOptions,
+} from './pdf-document-engines.js';
 import { extractPdfText } from './pdf-extraction.js';
 import {
   inventoryReferences,
@@ -22,6 +33,11 @@ interface LocalSource {
   extraction: Extraction;
   grant: unknown;
   expectedReferences?: readonly ExpectedReference[];
+  document?: {
+    extraction: DocumentExtraction;
+    coverage: DocumentCoverage;
+    policy?: CoveragePolicy;
+  };
 }
 
 interface EvidenceSelection {
@@ -58,7 +74,12 @@ function prepareSource(
     extraction.schema === 'pdf-text-extraction/v1'
       ? reconcilePdfPages(extraction.expectedPages, extraction.pages)
       : null;
-  if (coverage && !coverage.textCoverageComplete) {
+  // A verified document coverage may explicitly disposition blank units;
+  // without it every PDF page must carry extracted text.
+  const document = source.document
+    ? verifyDocumentLineage(extraction, source.document)
+    : null;
+  if (coverage && !coverage.textCoverageComplete && !document) {
     throw new Error('Unresolved PDF text coverage');
   }
   const normalized = normalizeExtraction(extraction);
@@ -76,7 +97,34 @@ function prepareSource(
       rightsGrantId: grant.grantId,
       rightsRevision: grant.revision,
       coverage,
+      ...(document ? { document } : {}),
     },
+  };
+}
+
+/** Binds a page-text extraction to the document extraction and complete
+ * coverage it was projected from; the projection is recomputed, not trusted.
+ */
+function verifyDocumentLineage(
+  extraction: Extraction,
+  input: NonNullable<LocalSource['document']>,
+) {
+  const projected = projectPdfText(input.extraction, input.coverage);
+  const coverage = reconcileDocumentCoverage(input.extraction, input.policy);
+  if (
+    projected.digest !== extraction.digest ||
+    coverage.digest !== input.coverage.digest ||
+    !coverage.complete
+  ) {
+    throw new Error('Document lineage mismatch');
+  }
+  return {
+    documentExtractionDigest: input.extraction.digest,
+    documentCoverageDigest: coverage.digest,
+    engine: input.extraction.engine.name,
+    engineProfile: input.extraction.engine.profile,
+    engineVersion: input.extraction.engine.version,
+    unitDispositions: coverage.counts,
   };
 }
 
@@ -279,6 +327,52 @@ export async function ingestLocalPdfKnowledge(
   return assembleLocalKnowledgePackage(
     context,
     { assetId, extraction, grant: resolved, expectedReferences },
+    supporting,
+    selections,
+  );
+}
+
+/** Layout/OCR-aware ingestion: the package pins the engine-independent
+ * document extraction and its deterministic coverage, then consumes the
+ * unchanged page-text projection. Incomplete coverage is rejected.
+ */
+export async function ingestLocalPdfDocumentKnowledge(
+  bytes: Uint8Array,
+  assetId: string,
+  grant: unknown,
+  context: PackageContext,
+  supporting: readonly LocalSource[],
+  selections: readonly EvidenceSelection[],
+  options: {
+    extraction?: Partial<PdfDocumentOptions>;
+    policy?: CoveragePolicy;
+    expectedReferences?: readonly ExpectedReference[];
+  } = {},
+) {
+  const source = Buffer.from(bytes);
+  const resolved = requireRights(grant, {
+    organizationId: context.organizationId,
+    now: context.now,
+    sourceDigest: sha256(source),
+    profile: context.profile,
+    purpose: 'local_production',
+  });
+  const document = await extractPdfDocument(source, options.extraction);
+  const coverage = reconcileDocumentCoverage(document, options.policy);
+  if (!coverage.complete) throw new Error('Unresolved document coverage');
+  return assembleLocalKnowledgePackage(
+    context,
+    {
+      assetId,
+      extraction: projectPdfText(document, coverage),
+      grant: resolved,
+      expectedReferences: options.expectedReferences ?? [],
+      document: {
+        extraction: document,
+        coverage,
+        ...(options.policy ? { policy: options.policy } : {}),
+      },
+    },
     supporting,
     selections,
   );
