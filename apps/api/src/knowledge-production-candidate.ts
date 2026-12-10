@@ -115,3 +115,75 @@ export function evaluateNarrationCandidate(
     readyForRelease: false as const,
   };
 }
+
+type LessonCandidate = ReturnType<typeof producePrivateLessonCandidate>;
+
+/** Repair a damaged rendering, not an inadequate instructional spec.
+ * This local deterministic operation does not admit provider expenditure.
+ * Retain prior observed bytes and the exact unchanged dependency identities.
+ */
+export function repairPrivateStudyGuide(
+  lesson: LessonCandidate,
+  observedHtml: string,
+  priorAttempts: readonly string[] = [],
+) {
+  if (
+    priorAttempts.length >= 2 ||
+    priorAttempts.some((digest) => !/^[a-f0-9]{64}$/.test(digest)) ||
+    new Set(priorAttempts).size !== priorAttempts.length
+  ) {
+    throw new Error('Study guide repair limit reached');
+  }
+  const guide = lesson.compiled.find(
+    ({ candidate }) => candidate.spec.kind === 'study_guide',
+  );
+  if (!guide) throw new Error('Study guide required');
+  const observedDigest = sha256(observedHtml);
+  const replacement = renderPrivateTextCandidate(
+    guide.candidate.spec,
+    guide.candidate.digest,
+  );
+  if (observedDigest === replacement.digest) {
+    throw new Error('No rendering defect to repair');
+  }
+  const evaluation = evaluateStudyGuide(guide, replacement);
+  const retained = {
+    packageDigest: lesson.packageDigest,
+    instructionDigest: lesson.instruction.digest,
+    intendedTranscriptDigest: lesson.intendedTranscript.digest,
+    assessmentDigest: lesson.assessment.digest,
+  };
+  const finding = {
+    kind: 'rendered_bytes_mismatch',
+    severity: 'blocking',
+    earliestDefectiveLayer: 'rendered_artifact',
+    expectedDigest: replacement.digest,
+    observedDigest,
+  };
+  const content = {
+    ...retained,
+    requirementDigest: guide.requirement.digest,
+    specDigest: guide.candidate.digest,
+    priorAttempts: [...priorAttempts],
+    attempt: priorAttempts.length + 1,
+    finding,
+    replacementDigest: replacement.digest,
+    evaluationDigest: evaluation.digest,
+    requiresPackageReview: true,
+  };
+  const digest = semanticDigest(
+    'private-guide-repair/v1',
+    [guide.candidate.digest, observedDigest, ...priorAttempts],
+    content,
+  );
+  return {
+    digest,
+    lineage: content,
+    priorArtifact: { html: observedHtml, digest: observedDigest },
+    replacement,
+    evaluation,
+    retained,
+    state: evaluation.blocking ? 'blocked' : 'requires_package_review',
+    readyForRelease: false as const,
+  };
+}

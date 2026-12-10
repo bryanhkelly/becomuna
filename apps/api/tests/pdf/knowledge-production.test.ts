@@ -13,7 +13,10 @@ import {
   evaluateMeasuredRange,
   validateProductionRequirements,
 } from '../../src/modules/instruction/production-requirements.js';
-import { producePrivateLessonCandidate } from '../../src/knowledge-production-candidate.js';
+import {
+  producePrivateLessonCandidate,
+  repairPrivateStudyGuide,
+} from '../../src/knowledge-production-candidate.js';
 import { makeKnowledgeFixturePdf } from './knowledge-pdf-fixture.js';
 
 void test('KP-01: actual 191-page PDF rejects omitted pages and textless units', async () => {
@@ -237,6 +240,30 @@ void test('PS-01: real PDF to private guide and assessment with measured output'
   assert.equal(lesson.assessment.items[0]?.correctChoiceId, 'no');
   assert.equal(lesson.readyForRelease, false);
   assert.ok(lesson.missingRequiredAssets.includes('actual_narration'));
+  const damaged = lesson.guideArtifact.html.replace('not a graded', 'a graded');
+  const repaired = repairPrivateStudyGuide(lesson, damaged);
+  assert.notEqual(repaired.priorArtifact.digest, repaired.replacement.digest);
+  assert.equal(repaired.priorArtifact.html, damaged);
+  assert.equal(repaired.replacement.html, lesson.guideArtifact.html);
+  assert.equal(repaired.evaluation.blocking, false);
+  assert.equal(repaired.retained.assessmentDigest, lesson.assessment.digest);
+  assert.equal(
+    repaired.retained.intendedTranscriptDigest,
+    lesson.intendedTranscript.digest,
+  );
+  assert.equal(repaired.state, 'requires_package_review');
+  assert.equal(repaired.readyForRelease, false);
+  assert.throws(
+    () => repairPrivateStudyGuide(lesson, repaired.replacement.html),
+    /No rendering defect/,
+  );
+  const second = repairPrivateStudyGuide(lesson, damaged, [repaired.digest]);
+  assert.equal(second.lineage.attempt, 2);
+  assert.throws(
+    () =>
+      repairPrivateStudyGuide(lesson, damaged, [repaired.digest, second.digest]),
+    /repair limit reached/,
+  );
   const speech = lesson.compiled[0];
   assert.ok(speech);
   // Numeric negative unit check only: no claim of generated speech.
