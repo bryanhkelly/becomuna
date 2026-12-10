@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { semanticDigest } from '../../foundation/semantic-identity.js';
 import {
-  extractPlainText,
+  assertExtractionIdentity,
   resolveLocator,
   type Extraction,
 } from './extraction.js';
@@ -125,17 +125,16 @@ export const knowledgeSchema = z.strictObject({
 export function validateKnowledge(
   extraction: Extraction,
   input: unknown,
-  authority: { grant: unknown; organizationId: string; now: number },
+  authority: {
+    grant: unknown;
+    organizationId: string;
+    now: number;
+    resolvedEvidence?: ReadonlySet<string>;
+  },
 ) {
   const candidate = knowledgeSchema.parse(input);
-  const reconstructed = extractPlainText(
-    new TextEncoder().encode(extraction.raw),
-  );
-  if (
-    reconstructed.digest !== extraction.digest ||
-    reconstructed.sourceDigest !== extraction.sourceDigest ||
-    candidate.extractionDigest !== reconstructed.digest
-  )
+  const reconstructed = assertExtractionIdentity(extraction);
+  if (candidate.extractionDigest !== reconstructed.digest)
     throw new Error('Extraction identity mismatch');
   const normalized = normalizeExtraction(reconstructed);
   if (candidate.normalizationDigest !== normalized.digest) {
@@ -172,6 +171,13 @@ export function validateKnowledge(
     if (block.origin !== 'source_derived') reviewRequired.push(block.id);
     if (block.origin === 'supplemental' && block.evidenceDigests.length === 0) {
       throw new Error('Supplement lacks evidence');
+    }
+    if (
+      block.evidenceDigests.some(
+        (digest) => !authority.resolvedEvidence?.has(digest),
+      )
+    ) {
+      throw new Error('Unresolved evidence');
     }
   }
   const constraintIds = new Set<string>();

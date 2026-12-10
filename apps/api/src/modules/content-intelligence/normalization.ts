@@ -1,19 +1,13 @@
 import { semanticDigest } from '../../foundation/semantic-identity.js';
 import {
-  extractPlainText,
+  assertExtractionIdentity,
   resolveLocator,
   type Extraction,
 } from './extraction.js';
 
 /** A distinct derivative; raw offsets always identify the original parser text. */
 export function normalizeExtraction(extraction: Extraction) {
-  const raw = extractPlainText(new TextEncoder().encode(extraction.raw));
-  if (
-    raw.digest !== extraction.digest ||
-    raw.sourceDigest !== extraction.sourceDigest
-  ) {
-    throw new Error('Extraction identity mismatch');
-  }
+  const raw = assertExtractionIdentity(extraction);
   const sections = raw.sections.map((section) => {
     const locator = {
       sourceDigest: raw.sourceDigest,
