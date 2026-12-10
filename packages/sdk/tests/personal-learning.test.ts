@@ -25,7 +25,12 @@ const page = (
 
 function fixture(
   activityPages: Response[],
-  settings: { deniedProgress?: boolean; tokenChange?: boolean } = {},
+  settings: {
+    deniedProgress?: boolean;
+    tokenChange?: 'classes' | 'progress' | 'activities';
+    logout?: boolean;
+    transportFailure?: boolean;
+  } = {},
 ) {
   const credentials = credentialStore('actor-a');
   const requests: Request[] = [];
@@ -46,12 +51,20 @@ function fixture(
         workspace.operationId,
       );
       const path = new URL(request.url).pathname;
+      function changeCredential() {
+        credentials.replace(settings.logout ? '' : 'actor-b');
+        if (settings.transportFailure) {
+          throw new Error('synthetic transport failure');
+        }
+      }
       if (path.endsWith('/learning-classes')) {
+        if (settings.tokenChange === 'classes') changeCredential();
         return Promise.resolve(
           Response.json({ items: [{ id: classId }], nextCursor: null }),
         );
       }
       if (path.endsWith('/learning-progress')) {
+        if (settings.tokenChange === 'progress') changeCredential();
         return Promise.resolve(
           settings.deniedProgress
             ? Response.json({}, { status: 403 })
@@ -59,7 +72,7 @@ function fixture(
         );
       }
       assert.ok(path.endsWith('/curriculum/activities'));
-      if (settings.tokenChange) credentials.replace('actor-b');
+      if (settings.tokenChange === 'activities') changeCredential();
       const response =
         activityPages[Math.min(index++, activityPages.length - 1)];
       assert.ok(response);
@@ -141,13 +154,18 @@ void test('activity denial rejects the entire learning collection', async () => 
 });
 
 void test('credential change rejects results and preserves the original request identity', async () => {
-  const { options } = fixture([page([activity('first', 'u1', 1, 1)])], {
-    tokenChange: true,
-  });
-  await assert.rejects(
-    loadMyLearning(options, workspace),
-    /Learning workspace changed/,
-  );
+  const stages = ['classes', 'progress', 'activities'] as const;
+  for (const [index, tokenChange] of stages.entries()) {
+    const { options, requests } = fixture(
+      [page([activity('first', 'u1', 1, 1)], 'next')],
+      { tokenChange },
+    );
+    await assert.rejects(
+      loadMyLearning(options, workspace),
+      /Learning workspace changed/,
+    );
+    assert.equal(requests.length, index + 1);
+  }
 });
 
 void test('missing learning credential performs no requests', async () => {
@@ -158,4 +176,17 @@ void test('missing learning credential performs no requests', async () => {
     /Learning workspace unavailable/,
   );
   assert.equal(requests.length, 0);
+});
+
+void test('learning logout rejects even when the last response fails', async () => {
+  const { options, requests } = fixture([], {
+    tokenChange: 'progress',
+    logout: true,
+    transportFailure: true,
+  });
+  await assert.rejects(
+    loadMyLearning(options, workspace),
+    /Learning workspace changed/,
+  );
+  assert.equal(requests.length, 2);
 });
