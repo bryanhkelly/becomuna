@@ -28,7 +28,9 @@ function keyPointsProvider() {
     complete: (input: { instructions: string; input: string }) => {
       calls.push(input.input);
       // OpenMAIC renders key points as a numbered list.
-      const point = /Test Points: (?:d+. )?(.+)/.exec(input.input)?.[1]?.trim();
+      const point = /Test Points: (?:\d+\. )?(.+)/
+        .exec(input.input)?.[1]
+        ?.trim();
       if (!point) return Promise.reject(new Error('No key points in prompt'));
       return Promise.resolve({
         provider: 'controlled',
