@@ -65,6 +65,44 @@ Transient execution evidence requirements for WS-KNOWLEDGE-TO-PRODUCT. Transfer 
 | EXP-01 | 5 | Blinded matched raw/organized/enriched experiment with separately controlled normalization, enrichment, planning and specification; same settings and quality rubric; retain failures and negative results. |
 | EXP-02 | 5 | Pre-agreed matched traditional baseline, time logs and artifact-unit denominator; report 75% effort and 80% first-pass targets against actual evidence; no posthoc denominator changes. |
 
+## Prototype-derived scenarios
+
+Section 15 additions, moved from the execution brief without changing their requirements.
+
+| ID | Gate | Required executable evidence |
+| --- | --- | --- |
+| KP-01 | 1 | Cleared 191-unit synthetic source: intentionally omit units 21–191; coverage rejects completion, reports exact missing range; complete inventory reconciles blank/unreadable units explicitly. |
+| KP-02 | 1 | Repeated/malformed citations across chunks, missed named entity and ambiguous authorship: normalized refs retain original locators; correction separate; unresolved findings retained; no false complete/verified status. |
+| KP-03 | 1,3 | Local cleared supporting material: resolve approved evidence against immutable refs, reject missing/forged digest or unauthorized destination, Preserve/Explain reject new assertions; prove cross-tenant and revoked grant denial. |
+| KP-04 | 3–4 | Two distinct products reuse one pinned package; no second paid enrichment, explicit revision change creates impact manifest; previous release remains unchanged; verify persistence and readback. |
+| PS-01 | 1,4 | Typed requirements validate ranges, required concept IDs and capability-specific fields; compiler determinism with pinned inputs; malformed/provider-option injections rejected; actual 5-minute output for 10–15 minute required audio fails validation. |
+| PS-02 | 1,4 | Bounded multi-section tasks preserve complete coverage; insufficient context or omitted sections cannot silently pass. |
+| QE-01 | 3–4 | Persist actual-output metric findings and independent semantic evidence; wrong duration/count, missing objective, changed quote, inaccessible companion and unsupported claim block relevant candidate. |
+| QE-02 | 3–4 | Correct one defective segment; unchanged unrelated artifact digests retained; dependent companions revalidated; budget exhaustion blocks; immutable attempt lineage/readback. |
+| PK-01 | 4–5 | Required/optional manifest, cross-asset contradiction and assessment of untaught concept: reject readiness; native private draft, human approval and distinct release remain mandatory. |
+| BM-01 | 5 | Rights-cleared representative long document (~200 pages; no prototype copyrighted bytes in fixtures), matched raw/organized/enriched runs, fixed approved scope/rubric and measured extraction/reference coverage, first-pass acceptance, total human effort, actual spend and wall-clock readiness. Retain negative results. |
+
+## Source intelligence and media scenarios
+
+Section 16 additions. Deferred scenarios apply only at their corresponding capability activation, not as prerequisites to the first native PDF lesson or the existing audio-first benchmark. Candidate engine lists and example recipes are not authorization or proof of functional acceptance.
+
+| ID | Gate | Required executable evidence |
+| --- | --- | --- |
+| SI-01 | 1; relevant recovery | Hadalian recovery ledger identifies exact code, tests, dependencies/license, reuse/adapt/reference/reject; verify actual recovered behavior; known truncation, fabricated page boundaries, silent fallback and unsafe destinations not imported. |
+| SI-02 | 1; PDF gate / later engine activation | Independent expected inventory vs real extraction on text, scanned and mixed fixtures at relevant engine gate; missing/blank/unreadable dispositions, true page locators, engine/version identity; no false completion, including 191-page omission. |
+| SI-03 | Deferred; layout/structured engine activation | Known headings, reading order, table row/column/cell spans, figure/caption and OCR regions resolve to source; verify actual extracted structures against cleared ground truth; malformed or partial responses block required coverage. |
+| SI-04 | Deferred; source engine substitution | Two compatible source engines yield the same consuming extraction contract with distinct engine/revision/evidence identities; invalid bounds or digest rejected, unchanged authorized native release; resource limits enforced. |
+| SI-05 | Deferred; source collection / multi-contributor gate | Lecture, deck and reference source retain independent rights and locators; align time/page/slide evidence, flag duplicate/contradictory claims and intentional divergence; denied cross-tenant/revoked access, no silent resolution. |
+| MI-01 | Post-Stage 4; uploaded media activation | Real authorized recording: probe duration/tracks, timecoded actual transcript, source interval reconciliation including silence/unintelligible/failed units; missed interval blocked, visual sampling explicit, bytes/derivative identities verified. |
+| MI-02 | Deferred; YouTube activation | Permitted metadata/caption/reference scope enforced; denied permission or prohibited download means zero unauthorized fetch/storage/edit; link-only input cannot claim full media or clip production; no bypass. |
+| MI-03 | Post-Stage 4; media editing activation | Actual EDL maps coherent lessons and original intervals, preserves original digest, rejects invalid ranges/omitted qualifications, checks decoded clip duration, A/V sync and captions; prior releases unchanged, verified native Files output where required. |
+| MI-04 | Post-Stage 4; checkpoint activation | Topic-aligned native checkpoint mapped to edited and original timestamps, taught concept and native activity; mandatory/optional completion, resume/replay/idempotent attempt, accessibility, progress and gradebook verified through native API/SDK; private draft then distinct approval/release. |
+| RP-01 | Stage 5 or later; recipe activation | Versioned recipe required/optional asset and dependency closure, preflight and independent actual-output validation; missing mandatory asset blocks; in-flight pin preserved and released version immutable; no arbitrary workflow/authority injection. |
+| RP-02 | Deferred; second instructional profile consumer | Two authorized products pin one package and different instructional profiles; measurable objectives/pacing/assessment differences, no duplicate paid preprocessing; release pins and evidence preserved. |
+| PI-01 | 3; engine/provider admission | Approved engine/profile/version/destination/rights/cost enforced; unsupported or unauthorized capability rejected without fallback or egress; parser isolation, bounds and failure evidence; actual charges and uncertain reservation preserved. |
+| LI-01 | Deferred; learning improvement activation | Authorized aggregate learner signals generate a reviewable improvement hypothesis and new candidate only; no unauthorized personal or tenant data, no mutation of published content/learner history; independent evaluation and human release. |
+| EC-01 | 5; additional recipe benchmarks later | Cost per accepted product includes infrastructure, failed/repaired work, actual provider spend and human effort with fixed denominators; preserve original benchmark gates; no inferred media SLA. |
+
 ## Stage exit evidence
 
 0A: scoped assignment/ownership, approved synthetic fixture, canonical boundaries and semantic/constraint/authority/execution-policy decisions. 0B: capability crosswalk including survey fallback, benchmark capacity envelope, provider make/buy/licensing assessment, output profile and budget/rights decisions. No paid calls authorized by this package. Stage 1: executable schema/fixture/test commands and actual source-to-spec output. Stage 2: two controlled adapters plus separately authorized real calls and independently inspected output; if blocked, label live acceptance pending. Stage 3: durable recovery, authorization, import and billing evidence on approved disposable target; no primary changes. Stage 4: one native lesson full lifecycle, real human approval and release, same-revision canonical CI and native readback; substitution preserves domain and release history. Stage 5: course-scale results and measured economics, quality, total human effort and SLO feasibility. Later capability tests only at relevant activation gates.
