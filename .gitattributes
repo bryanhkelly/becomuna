@@ -2,5 +2,5 @@ packages/database/**/*.sql text eol=lf
 packages/database/**/*.py text eol=lf
 packages/database/**/*.json text eol=lf
 packages/database/schema/schema.sql linguist-generated=true
-packages/contracts/openapi/openapi.json linguist-generated=true
-packages/sdk/src/generated/schema.ts linguist-generated=true
+packages/contracts/openapi/openapi.json text eol=lf linguist-generated=true
+packages/sdk/src/generated/schema.ts text eol=lf linguist-generated=true
