@@ -31,7 +31,17 @@ Engines accept bytes only. Source access, rights and authorization belong to can
 - Detected issues come from lexical rules, recorded rights, extraction coverage and facts on which sources disagree. Reported issues come from people; a quotation absent from the source is rejected.
 - `preserve` marks content that must survive unaltered, such as crisis contacts, and cannot be waived. Rights issues close only with recorded evidence. Decisions are separate records, and a changed passage produces a new issue.
 - The rules are English-only and do not read images. An empty register is not clearance (`sourcesCleared: false`), and settling every issue is not release authority. Rights grants remain the enforced control for external use.
-- Decisions and registers are not yet persisted, and generation and release do not yet consume them.
+- Decisions and registers are not yet persisted.
+
+## Lesson design
+
+`lesson-design.ts` makes one bounded `AiProvider` request for one lesson from selected blocks.
+
+- Before any source text leaves, every open `blocks_external_use` issue must be settled and every source used must hold a current grant naming the provider.
+- Rights issues and preserved notices apply to a lesson whenever it uses their source; other issues apply through the passages used. Open issues reach the model as cautions, not as questions to resolve.
+- Authored objectives and items are merged by code. A reply that changes an authored objective, adds another, reuses an authored item identifier, repeats authored text or cites an unselected block is rejected. Results record which items are authored or generated.
+- `requireReleaseIssuesSettled` is a necessary check for a future native import, not release authority. Private lesson candidates report the issues that still block release.
+- The caller owns spending admission and the authenticity of grants and decisions. The OpenMAIC assessment adapter and speech adapters do not yet pass through this gate; they must before live use. Preserved notices are identified but not yet rendered into learner artifacts.
 
 ## Hadalian recovery classification (2026-12-10)
 
