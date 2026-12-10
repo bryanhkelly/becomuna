@@ -10,7 +10,7 @@ export function makeKnowledgeFixturePdf(pages: readonly string[]): Buffer {
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   ];
   for (const [index, page] of pages.entries()) {
-    if (!/^[A-Za-z0-9 .,:;!?-]*$/.test(page)) {
+    if (!/^[A-Za-z0-9 .,:;!?[\]-]*$/.test(page)) {
       throw new Error('Fixture text must be simple ASCII');
     }
     const content = page ? 'BT /F1 12 Tf 72 700 Td (' + page + ') Tj ET' : '';

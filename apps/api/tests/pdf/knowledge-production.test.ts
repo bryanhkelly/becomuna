@@ -7,6 +7,7 @@ import {
   resolveLocator,
 } from '../../src/modules/content-intelligence/extraction.js';
 import { extractPdfText } from '../../src/modules/content-intelligence/pdf-extraction.js';
+import { proposeReferenceCorrection } from '../../src/modules/content-intelligence/reference-inventory.js';
 import { ingestLocalPdfKnowledge } from '../../src/modules/content-intelligence/knowledge-package.js';
 import { validateInstruction } from '../../src/modules/instruction/production-spec.js';
 import {
@@ -261,7 +262,10 @@ void test('PS-01: real PDF to private guide and assessment with measured output'
   assert.equal(second.lineage.attempt, 2);
   assert.throws(
     () =>
-      repairPrivateStudyGuide(lesson, damaged, [repaired.digest, second.digest]),
+      repairPrivateStudyGuide(lesson, damaged, [
+        repaired.digest,
+        second.digest,
+      ]),
     /repair limit reached/,
   );
   const speech = lesson.compiled[0];
@@ -294,4 +298,62 @@ void test('PS-01: real PDF to private guide and assessment with measured output'
       ),
     /metric range/,
   );
+});
+
+void test('KP-02: source references preserve repetition, malformed markers and attribution', async () => {
+  const source = makeKnowledgeFixturePdf([
+    '[Guide 1] Alex Chen.',
+    '[Guide 1] [Guide 2',
+    'Compiled by Alex Chen.',
+  ]);
+  const knowledge = await ingestLocalPdfKnowledge(
+    source,
+    'reference-fixture',
+    grant(sha256(source), 'preserve'),
+    { ...context, profile: 'preserve' },
+    [],
+    [],
+    [
+      { id: 'alex', aliases: ['Alex Chen'] },
+      { id: 'morgan', aliases: ['Morgan Lee'] },
+    ],
+  );
+  const inventory = knowledge.referenceInventories[0]?.inventory;
+  assert.ok(inventory);
+  assert.equal(
+    knowledge.manifest.sources[0]?.referenceInventoryDigest,
+    inventory.digest,
+  );
+  assert.equal(inventory.occurrences.length, 6);
+  assert.equal(inventory.repeatedCitations.length, 1);
+  assert.equal(inventory.repeatedCitations[0]?.occurrenceIds.length, 2);
+  assert.deepEqual(inventory.missingExpectedIds, ['morgan']);
+  assert.equal(inventory.semanticReferenceCoverageVerified, false);
+  const extracted = await extractPdfText(source);
+  for (const occurrence of inventory.occurrences) {
+    assert.equal(
+      resolveLocator(extracted, occurrence.locator),
+      occurrence.original,
+    );
+    assert.equal(occurrence.disposition, 'unresolved');
+  }
+  const malformed = inventory.occurrences.find(
+    (item) => item.kind === 'malformed_citation',
+  );
+  assert.ok(malformed);
+  const corrected = proposeReferenceCorrection(
+    inventory,
+    malformed.id,
+    '[Guide 2]',
+    'Closing bracket missing',
+  );
+  assert.equal(corrected.original, '[Guide 2');
+  assert.equal(corrected.proposed, '[Guide 2]');
+  assert.equal(corrected.disposition, 'requires_independent_review');
+  assert.equal(malformed.original, '[Guide 2');
+  const attribution = inventory.occurrences.find(
+    (item) => item.kind === 'attribution',
+  );
+  assert.equal(attribution?.original, 'Compiled by Alex Chen.');
+  assert.equal(knowledge.readyForRelease, false);
 });

@@ -10,6 +10,10 @@ import {
 import { requireRights, validateKnowledge } from './knowledge.js';
 import { normalizeExtraction } from './normalization.js';
 import { extractPdfText } from './pdf-extraction.js';
+import {
+  inventoryReferences,
+  type ExpectedReference,
+} from './reference-inventory.js';
 
 type Profile = 'preserve' | 'explain' | 'enrich' | 'extend';
 
@@ -17,6 +21,7 @@ interface LocalSource {
   assetId: string;
   extraction: Extraction;
   grant: unknown;
+  expectedReferences?: readonly ExpectedReference[];
 }
 
 interface EvidenceSelection {
@@ -57,14 +62,20 @@ function prepareSource(
     throw new Error('Unresolved PDF text coverage');
   }
   const normalized = normalizeExtraction(extraction);
+  const references = inventoryReferences(
+    extraction,
+    source.expectedReferences,
+  );
   return {
     extraction,
+    references,
     manifest: {
       role,
       assetId: source.assetId,
       sourceDigest: extraction.sourceDigest,
       extractionDigest: extraction.digest,
       normalizationDigest: normalized.digest,
+      referenceInventoryDigest: references.digest,
       rightsGrantId: grant.grantId,
       rightsRevision: grant.revision,
       coverage,
@@ -238,6 +249,10 @@ export function assembleLocalKnowledgePackage(
     digest,
     manifest,
     evidence,
+    referenceInventories: [primary, ...supporting].map((source) => ({
+      assetId: source.manifest.assetId,
+      inventory: source.references,
+    })),
     candidate: knowledge.candidate,
     reviewRequired: knowledge.reviewRequired,
     readyForRelease: false as const,
@@ -252,6 +267,7 @@ export async function ingestLocalPdfKnowledge(
   context: PackageContext,
   supporting: readonly LocalSource[],
   selections: readonly EvidenceSelection[],
+  expectedReferences: readonly ExpectedReference[] = [],
 ) {
   // Take an immutable-by-ownership snapshot across the asynchronous parser.
   const source = Buffer.from(bytes);
@@ -265,7 +281,7 @@ export async function ingestLocalPdfKnowledge(
   const extraction = await extractPdfText(source);
   return assembleLocalKnowledgePackage(
     context,
-    { assetId, extraction, grant: resolved },
+    { assetId, extraction, grant: resolved, expectedReferences },
     supporting,
     selections,
   );
