@@ -96,6 +96,16 @@
         113
       ],
       "spec": "work/KNOWLEDGE-TO-PRODUCT.md"
+    },
+    {
+      "id": "WS-API-RECONCILIATION",
+      "status": "queued",
+      "title": "Reconcile Brentwood reference journeys with canonical API and SDK",
+      "dependsOn": [],
+      "pullRequests": [
+        113
+      ],
+      "spec": "work/API-RECONCILIATION.md"
     }
   ],
   "deferred": [
