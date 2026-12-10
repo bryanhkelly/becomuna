@@ -18,8 +18,10 @@ const input: DiscoveryQuery = {
   kinds: ['site'],
 };
 const site = (id: string, name = 'North Hall') => ({ id, name });
-const page = (items: ReturnType<typeof site>[], nextCursor: string | null = null) =>
-  Response.json({ items, nextCursor });
+const page = (
+  items: ReturnType<typeof site>[],
+  nextCursor: string | null = null,
+) => Response.json({ items, nextCursor });
 
 function setup(handler: (request: Request) => Response | Promise<Response>) {
   const credentials = credentialStore('first');
@@ -28,7 +30,8 @@ function setup(handler: (request: Request) => Response | Promise<Response>) {
     baseUrl: 'https://example.org',
     accessToken: credentials.accessToken,
     fetch: async (input, init) => {
-      const request = input instanceof Request ? input : new Request(input, init);
+      const request =
+        input instanceof Request ? input : new Request(input, init);
       requests.push(request);
       return handler(request);
     },
@@ -92,7 +95,10 @@ void test('later transport failure discards partial results', async () => {
 void test('repeated cursor is truncated rather than complete', async () => {
   let calls = 0;
   const { options } = setup(() => page([site(String(++calls))], 'repeat'));
-  const result = await discoverWorkspace(options, { ...input, maxPagesPerKind: 10 });
+  const result = await discoverWorkspace(options, {
+    ...input,
+    maxPagesPerKind: 10,
+  });
   assert.equal(calls, 2);
   assert.deepEqual(result.items.map((hit) => hit.id), ['1', '2']);
   assert.deepEqual(result.sources, [{ kind: 'site', state: 'truncated' }]);
@@ -122,7 +128,10 @@ void test('pre-aborted search and missing credential perform no reads', async ()
     /Discovery cancelled/,
   );
   credentials.replace('');
-  await assert.rejects(discoverWorkspace(options, input), /Discovery unavailable/);
+  await assert.rejects(
+    discoverWorkspace(options, input),
+    /Discovery unavailable/,
+  );
   assert.equal(requests.length, 0);
 });
 
