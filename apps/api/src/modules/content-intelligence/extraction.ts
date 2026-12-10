@@ -63,7 +63,57 @@ export interface PdfExtraction {
   pages: PdfPage[];
 }
 
-export type Extraction = PlainTextExtraction | PdfExtraction;
+/** Text of a document whose format has sections rather than pages. */
+export interface SectionedExtraction {
+  schema: 'sectioned-text-extraction/v1';
+  sourceDigest: string;
+  digest: string;
+  raw: string;
+  sections: Section[];
+  mediaType: string;
+  units: string[];
+}
+
+export type Extraction =
+  PlainTextExtraction | PdfExtraction | SectionedExtraction;
+
+export function buildSectionedExtraction(
+  sourceDigest: string,
+  mediaType: string,
+  input: readonly string[],
+): SectionedExtraction {
+  const units = [...input];
+  if (
+    !/^[a-f0-9]{64}$/.test(sourceDigest) ||
+    !/^[a-z]+\/[a-z0-9.+-]+$/.test(mediaType) ||
+    units.length < 1 ||
+    units.length > 500 ||
+    units.some(
+      (unit) => !unit.trim() || unit.includes('\u0000') || unit.includes('\f'),
+    )
+  ) {
+    throw new Error('Incomplete sectioned extraction');
+  }
+  const sections: Section[] = [];
+  let raw = '';
+  for (const [index, unit] of units.entries()) {
+    const start = raw.length;
+    raw += unit;
+    sections.push({ path: 'section/' + (index + 1), start, end: raw.length });
+    raw += '\f';
+  }
+  if (raw.length > 8_000_000) throw new Error('Text exceeds source limit');
+  const schema = 'sectioned-text-extraction/v1' as const;
+  return {
+    schema,
+    sourceDigest,
+    mediaType,
+    units,
+    raw,
+    sections,
+    digest: semanticDigest(schema, [sourceDigest], { mediaType, units }),
+  };
+}
 
 /** Page counts come from the PDF parser, not an enrichment response. */
 export function reconcilePdfPages(
@@ -169,11 +219,17 @@ export function assertExtractionIdentity(extraction: Extraction): Extraction {
   const rebuilt =
     extraction.schema === 'plain-text-extraction/v1'
       ? extractPlainText(new TextEncoder().encode(extraction.raw))
-      : buildPdfExtraction(
-          extraction.sourceDigest,
-          extraction.expectedPages,
-          extraction.pages,
-        );
+      : extraction.schema === 'sectioned-text-extraction/v1'
+        ? buildSectionedExtraction(
+            extraction.sourceDigest,
+            extraction.mediaType,
+            extraction.units,
+          )
+        : buildPdfExtraction(
+            extraction.sourceDigest,
+            extraction.expectedPages,
+            extraction.pages,
+          );
   if (
     rebuilt.sourceDigest !== extraction.sourceDigest ||
     rebuilt.digest !== extraction.digest ||
