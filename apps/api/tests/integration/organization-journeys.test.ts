@@ -312,10 +312,11 @@ void test(
       throw new Error('API did not bind a TCP port.');
     }
     const credentials = credentialStore();
-    const client = createBecomunaClient({
+    const clientOptions = {
       baseUrl: `http://127.0.0.1:${bound.port}`,
       accessToken: credentials.accessToken,
-    });
+    };
+    const client = createBecomunaClient(clientOptions);
     const sign = (subject: string) =>
       new SignJWT({ sub: subject })
         .setProtectedHeader({ alg: 'RS256', kid: 'foundation-test' })
@@ -1304,7 +1305,7 @@ void test(
           (named.data?.items ?? []).map((row) => text(row, 'personId')),
           [northTeacher],
         );
-        const discovery = await discoverWorkspace(client, {
+        const discovery = await discoverWorkspace(clientOptions, {
           organizationId: IDS.org,
           query: 'Tess',
           kinds: ['person'],
@@ -1316,7 +1317,7 @@ void test(
         assert.deepEqual(discovery.sources, [
           { kind: 'person', state: 'complete' },
         ]);
-        const foreignDiscovery = await discoverWorkspace(client, {
+        const foreignDiscovery = await discoverWorkspace(clientOptions, {
           organizationId: IDS.org,
           query: 'Eden',
           kinds: ['person'],

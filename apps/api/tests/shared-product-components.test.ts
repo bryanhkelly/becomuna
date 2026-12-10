@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import {
-  createBecomunaClient,
   discoverWorkspace,
+  type BecomunaClientOptions,
   exportCalendar,
   exportClassCalendar,
   prepareSurveySubmission,
@@ -24,7 +24,7 @@ const id = '11111111-1111-4111-8111-111111111111';
 const other = '22222222-2222-4222-8222-222222222222';
 
 void test('discovery keeps authorization, bounds and source status', async () => {
-  const client = createBecomunaClient({
+  const options: BecomunaClientOptions = {
     baseUrl: 'https://example.org',
     accessToken: () => 'synthetic',
     fetch: (input) => {
@@ -47,8 +47,8 @@ void test('discovery keeps authorization, bounds and source status', async () =>
         }),
       );
     },
-  });
-  const result = await discoverWorkspace(client, {
+  };
+  const result = await discoverWorkspace(options, {
     organizationId: id,
     query: 'North',
     kinds: ['site', 'person'],
@@ -62,7 +62,7 @@ void test('discovery keeps authorization, bounds and source status', async () =>
     ],
   });
   await assert.rejects(
-    discoverWorkspace(client, {
+    discoverWorkspace(options, {
       organizationId: id,
       query: '%_',
       kinds: ['person'],
@@ -71,7 +71,7 @@ void test('discovery keeps authorization, bounds and source status', async () =>
 });
 
 void test('discovery ranks authorized hits and rejects normalized wildcards', async () => {
-  const client = createBecomunaClient({
+  const options: BecomunaClientOptions = {
     baseUrl: 'https://example.org',
     accessToken: () => 'synthetic',
     fetch: () =>
@@ -85,18 +85,18 @@ void test('discovery ranks authorized hits and rejects normalized wildcards', as
           nextCursor: null,
         }),
       ),
-  });
+  };
   const input = {
     organizationId: id,
     query: 'North',
     kinds: ['site' as const],
   };
-  const result = await discoverWorkspace(client, input);
+  const result = await discoverWorkspace(options, input);
   assert.deepEqual(
     result.items.map((hit) => hit.id),
     ['three', 'two', 'one'],
   );
-  await assert.rejects(discoverWorkspace(client, { ...input, query: '％＿' }));
+  await assert.rejects(discoverWorkspace(options, { ...input, query: '％＿' }));
 });
 
 const questionnaire = {

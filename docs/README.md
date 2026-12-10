@@ -9,6 +9,7 @@ Start here to find the right authority. Earlier directives and evidence remain a
 - [Web application composition](engineering/WEB-APPLICATION-COMPOSITION.md): SDK access, query, mutation and component ownership.
 - [Capability restoration standard](engineering/CAPABILITY-RESTORATION-STANDARD.md): recovery before rebuilding and complete vertical delivery.
 - [Scenario-driven integration standard](engineering/SCENARIO-DRIVEN-INTEGRATION-STANDARD.md): experience versus functional acceptance.
+- [Document intelligence](engineering/DOCUMENT-INTELLIGENCE.md): engine-independent extraction contract, coverage dispositions, engines and recovered Hadalian dispositions.
 
 ## Agent entry points
 

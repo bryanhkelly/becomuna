@@ -126,11 +126,13 @@ jobs:
       - name: Build and check generated artifacts
         run: npm run build
       - run: npm test
-      - name: Install Chromium and PDF inspection tools
+      - name: Install Chromium, PDF inspection and OCR tools
         run: |
           npx --no-install playwright install --with-deps chromium
-          sudo apt-get install -y poppler-utils
-      - name: Render and inspect a real multipage PDF
+          sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-eng
+          pdftotext -v
+          tesseract --version
+      - name: Render, extract, OCR and inspect real PDFs
         run: npm run test:pdf -w @becomuna/api
       - name: Authenticated API foundation workflows
         env:

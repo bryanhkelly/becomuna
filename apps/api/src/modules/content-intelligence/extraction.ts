@@ -6,7 +6,7 @@ export interface Section {
   end: number;
 }
 
-export interface Extraction {
+export interface PlainTextExtraction {
   schema: 'plain-text-extraction/v1';
   sourceDigest: string;
   digest: string;
@@ -15,7 +15,7 @@ export interface Extraction {
 }
 
 /** Local UTF-8 fixture parser; offsets are UTF-16 code units in immutable raw text. */
-export function extractPlainText(bytes: Uint8Array): Extraction {
+export function extractPlainText(bytes: Uint8Array): PlainTextExtraction {
   if (bytes.length === 0 || bytes.length > 1_000_000)
     throw new Error('Source size');
   const raw = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
@@ -45,6 +45,144 @@ export function extractPlainText(bytes: Uint8Array): Extraction {
     sections: sections.map(({ path, start, end }) => ({ path, start, end })),
   });
   return { schema, sourceDigest, digest, raw, sections };
+}
+
+export interface PdfPage {
+  page: number;
+  text: string;
+  rasterImages: number;
+}
+
+export interface PdfExtraction {
+  schema: 'pdf-text-extraction/v1';
+  sourceDigest: string;
+  digest: string;
+  raw: string;
+  sections: Section[];
+  expectedPages: number;
+  pages: PdfPage[];
+}
+
+export type Extraction = PlainTextExtraction | PdfExtraction;
+
+/** Page counts come from the PDF parser, not an enrichment response. */
+export function reconcilePdfPages(
+  expectedPages: number,
+  pages: readonly PdfPage[],
+) {
+  if (
+    !Number.isSafeInteger(expectedPages) ||
+    expectedPages < 1 ||
+    expectedPages > 500
+  ) {
+    throw new Error('Unsupported PDF page count');
+  }
+  const inventory = new Map<number, PdfPage>();
+  for (const page of pages) {
+    if (
+      !Number.isSafeInteger(page.page) ||
+      page.page < 1 ||
+      page.page > expectedPages ||
+      inventory.has(page.page) ||
+      !Number.isSafeInteger(page.rasterImages) ||
+      page.rasterImages < 0 ||
+      page.text.includes('\u0000') ||
+      page.text.includes('\f')
+    ) {
+      throw new Error('Invalid PDF page inventory');
+    }
+    inventory.set(page.page, page);
+  }
+  const units = Array.from({ length: expectedPages }, (_, index) => {
+    const page = inventory.get(index + 1);
+    return {
+      page: index + 1,
+      status: !page
+        ? 'missing'
+        : page.text.trim()
+          ? 'text_extracted'
+          : 'blank_or_unreadable',
+      rasterImages: page?.rasterImages ?? null,
+    };
+  });
+  const missingRanges: { first: number; last: number }[] = [];
+  for (const unit of units) {
+    if (unit.status !== 'missing') continue;
+    const prior = missingRanges.at(-1);
+    if (prior && prior.last + 1 === unit.page) prior.last = unit.page;
+    else missingRanges.push({ first: unit.page, last: unit.page });
+  }
+  return {
+    units,
+    missingRanges,
+    inventoryComplete: missingRanges.length === 0,
+    textCoverageComplete: units.every(
+      (unit) => unit.status === 'text_extracted',
+    ),
+    // Raster inventory is not visual, table, OCR or semantic verification.
+    visualReviewRequired: true as const,
+  };
+}
+
+export function buildPdfExtraction(
+  sourceDigest: string,
+  expectedPages: number,
+  input: readonly PdfPage[],
+): PdfExtraction {
+  const coverage = reconcilePdfPages(expectedPages, input);
+  if (!/^[a-f0-9]{64}$/.test(sourceDigest) || !coverage.inventoryComplete) {
+    throw new Error('Incomplete PDF extraction inventory');
+  }
+  const pages = input
+    .map(({ page, text, rasterImages }) => ({ page, text, rasterImages }))
+    .sort((a, b) => a.page - b.page);
+  const sections: Section[] = [];
+  let raw = '';
+  for (const page of pages) {
+    const start = raw.length;
+    raw += page.text;
+    if (page.text.trim()) {
+      sections.push({ path: 'page/' + page.page, start, end: raw.length });
+    }
+    raw += '\f';
+  }
+  if (raw.length > 8_000_000) throw new Error('PDF text exceeds source limit');
+  const schema = 'pdf-text-extraction/v1' as const;
+  return {
+    schema,
+    sourceDigest,
+    expectedPages,
+    pages,
+    raw,
+    sections,
+    digest: semanticDigest(schema, [sourceDigest], {
+      expectedPages,
+      pages,
+    }),
+  };
+}
+
+/** PDF source bytes must be verified at the trusted parser boundary.
+ * This verifies the exact extracted derivative, never rehashes text as PDF.
+ */
+export function assertExtractionIdentity(extraction: Extraction): Extraction {
+  const rebuilt =
+    extraction.schema === 'plain-text-extraction/v1'
+      ? extractPlainText(new TextEncoder().encode(extraction.raw))
+      : buildPdfExtraction(
+          extraction.sourceDigest,
+          extraction.expectedPages,
+          extraction.pages,
+        );
+  if (
+    rebuilt.sourceDigest !== extraction.sourceDigest ||
+    rebuilt.digest !== extraction.digest ||
+    rebuilt.raw !== extraction.raw ||
+    JSON.stringify(rebuilt.sections) !== JSON.stringify(extraction.sections)
+  ) {
+    throw new Error('Extraction identity mismatch');
+  }
+  return rebuilt;
 }
 
 export interface Locator {
