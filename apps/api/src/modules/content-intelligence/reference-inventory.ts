@@ -7,10 +7,7 @@ export interface ExpectedReference {
 }
 
 type ReferenceKind =
-  | 'citation'
-  | 'malformed_citation'
-  | 'named_entity'
-  | 'attribution';
+  'citation' | 'malformed_citation' | 'named_entity' | 'attribution';
 
 type ReferenceOccurrence = {
   id: string;
@@ -139,7 +136,8 @@ export function inventoryReferences(
       add(match, 'attribution');
     }
     for (const { pattern, ids } of patterns) {
-      for (const match of raw.matchAll(pattern)) add(match, 'named_entity', ids);
+      for (const match of raw.matchAll(pattern))
+        add(match, 'named_entity', ids);
     }
   }
   occurrences.sort(
@@ -154,7 +152,10 @@ export function inventoryReferences(
   }
   const content = {
     extractionDigest: extraction.digest,
-    expected: expected.map(({ id, aliases }) => ({ id, aliases: [...aliases] })),
+    expected: expected.map(({ id, aliases }) => ({
+      id,
+      aliases: [...aliases],
+    })),
     occurrences,
     repeatedCitations: [...groups.entries()]
       .filter(([, ids]) => ids.length > 1)

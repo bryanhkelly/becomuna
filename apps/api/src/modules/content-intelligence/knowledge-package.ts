@@ -62,10 +62,7 @@ function prepareSource(
     throw new Error('Unresolved PDF text coverage');
   }
   const normalized = normalizeExtraction(extraction);
-  const references = inventoryReferences(
-    extraction,
-    source.expectedReferences,
-  );
+  const references = inventoryReferences(extraction, source.expectedReferences);
   return {
     extraction,
     references,
