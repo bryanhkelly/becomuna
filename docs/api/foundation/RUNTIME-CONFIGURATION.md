@@ -58,6 +58,25 @@ output against its own contract, and record provenance before publishing or
 applying any result. Configuration alone does not activate a user-facing route,
 send tenant data, or certify live provider acceptance.
 
+## Generation workers (not activated)
+
+The knowledge-to-product backend contains controlled speech and dialogue
+transports for Kokoro, Qwen3-TTS, MOSS-TTS, MOSS-TTSD, CosyVoice 3, VoxCPM2,
+ElevenLabs and Azure Speech. Open-weight transports require a separately
+implemented and approved private inference service; they do not download or
+run models in the API process. No automatic fallback is permitted.
+
+The inactive worker target resolver requires
+`BECOMUNA_GENERATION_WORKER_ENABLED=1`, an explicit
+`GENERATION_WORKER_DATABASE_URL` and `GENERATION_WORKER_DATABASE_NAME`.
+It selects the proposed `becomuna_generation_worker_runtime` login and
+`becomuna_generation_worker` application role. Neither role nor the required
+canonical execution SQL commands are installed by this checkpoint. The
+proposed `execute_generation_provider` capability is not registered or granted.
+Do not set activation variables until the coordinated migration, restricted
+commands, rights, provider configuration, budget and worker acceptance pass.
+Configuration alone does not authorize execution or publication.
+
 ## Electronic signatures (not activated)
 
 `SIGNATURE_PROVIDER=dropbox_sign`, `DROPBOX_SIGN_API_KEY`,
