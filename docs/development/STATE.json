@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "initiative": "consolidation",
-  "integrationBranch": "integration/consolidate-2026-12",
-  "coordination": "Integration owner serializes shared state changes, merges and migration allocation. Refresh current remote refs and ownership before claiming work.",
+  "integrationBranch": "main",
+  "coordination": "Integration owner serializes shared state changes, merges and migration allocation. Main is the integration target; use scoped development branches or worktrees and required CI before merge. An explicit owner assignment authorizes bounded work; queued records are not exclusive locks. Refresh current remote refs and ownership before claiming work. Continue independent authorized work when shared integration or migration allocation is blocked.",
   "work": [
     {
       "id": "WS-ATTENDANCE",
@@ -35,6 +35,47 @@
       "dependsOn": ["WS-ATTENDANCE", "WS-URLS", "WS-REGISTRATION"],
       "pullRequests": [104],
       "spec": "work/ACCEPTANCE.md"
+    },
+    {
+      "id": "WS-LAUNCH-STUDIO",
+      "status": "blocked",
+      "title": "Deliver GPT-assisted Launch Studio Adult Learning vertical slice",
+      "dependsOn": ["WS-WEBSITE-RENDERER", "WS-TEMPLATE-INSTALL"],
+      "pullRequests": [113, 114],
+      "spec": "work/LAUNCH-STUDIO.md",
+      "blocker": "Owner-directed pause at draft PR #114. Await accepted canonical public renderer, template portfolio artifact, installation and explicit revised assignment; preserve checkpoint."
+    },
+    {
+      "id": "WS-WEBSITE-RENDERER",
+      "status": "queued",
+      "title": "Establish canonical public website rendering contract and renderer",
+      "dependsOn": [],
+      "pullRequests": [113],
+      "spec": "work/WEBSITE-RENDERER.md"
+    },
+    {
+      "id": "WS-TEMPLATE-INSTALL",
+      "status": "queued",
+      "title": "Install and activate approved declarative website templates",
+      "dependsOn": ["WS-WEBSITE-RENDERER"],
+      "pullRequests": [113],
+      "spec": "work/TEMPLATE-INSTALL.md"
+    },
+    {
+      "id": "WS-KNOWLEDGE-TO-PRODUCT",
+      "status": "queued",
+      "title": "Build source-to-learning production overlay and native lesson vertical slice",
+      "dependsOn": [],
+      "pullRequests": [113],
+      "spec": "work/KNOWLEDGE-TO-PRODUCT.md"
+    },
+    {
+      "id": "WS-API-RECONCILIATION",
+      "status": "queued",
+      "title": "Reconcile Brentwood reference journeys with canonical API and SDK",
+      "dependsOn": [],
+      "pullRequests": [113],
+      "spec": "work/API-RECONCILIATION.md"
     }
   ],
   "deferred": [
