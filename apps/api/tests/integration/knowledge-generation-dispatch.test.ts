@@ -13,7 +13,7 @@ const admin = process.env['BECOMUNA_ADMIN_URL'];
 const disposable = process.env['BECOMUNA_DISPOSABLE'] === '1';
 const local = Boolean(
   admin &&
-    ['localhost', '127.0.0.1', '[::1]'].includes(new URL(admin).hostname),
+  ['localhost', '127.0.0.1', '[::1]'].includes(new URL(admin).hostname),
 );
 
 if (process.env['CI'] === 'true' && (!disposable || !local)) {
@@ -45,11 +45,7 @@ void test(
       ).trim();
     const query = (sql: string) => psql(target, ['-Atq', '-c', sql]);
     const file = (path: string, variables: string[] = []) =>
-      psql(target, [
-        ...variables,
-        '-f',
-        fileURLToPath(new URL(path, root)),
-      ]);
+      psql(target, [...variables, '-f', fileURLToPath(new URL(path, root))]);
 
     const lesson = buildSyntheticLesson();
     const guide = lesson.generation.find(
@@ -126,7 +122,9 @@ void test(
               calls++;
               // Independent connection proves the claim committed before work.
               assert.equal(
-                query("SELECT state FROM public.generation_executions WHERE operation_key='generation-guide'"),
+                query(
+                  "SELECT state FROM public.generation_executions WHERE operation_key='generation-guide'",
+                ),
                 'submitted',
               );
               assert.equal(claim.configurationRevision, 'v1');
@@ -156,15 +154,21 @@ void test(
         1,
       );
       assert.equal(
-        query("SELECT artifact_digest FROM public.generation_executions WHERE operation_key='generation-guide'"),
+        query(
+          "SELECT artifact_digest FROM public.generation_executions WHERE operation_key='generation-guide'",
+        ),
         artifactDigest,
       );
       assert.equal(
-        query("SELECT reserved_micros FROM public.generation_budgets WHERE id='dc000000-0000-4000-8000-000000000001'"),
+        query(
+          "SELECT reserved_micros FROM public.generation_budgets WHERE id='dc000000-0000-4000-8000-000000000001'",
+        ),
         '80',
       );
       assert.equal(
-        query("SELECT becomuna_auth.settle_generation_fixture('generation-guide',2,10)"),
+        query(
+          "SELECT becomuna_auth.settle_generation_fixture('generation-guide',2,10)",
+        ),
         't',
       );
       assert.equal(reserve('generation-uncertain', guide.digest, 30), 't');
@@ -177,15 +181,21 @@ void test(
         /requires reconciliation/,
       );
       assert.equal(
-        query("SELECT state FROM public.generation_executions WHERE operation_key='generation-uncertain'"),
+        query(
+          "SELECT state FROM public.generation_executions WHERE operation_key='generation-uncertain'",
+        ),
         'uncertain',
       );
       assert.equal(
-        query("SELECT reserved_micros FROM public.generation_budgets WHERE id='dc000000-0000-4000-8000-000000000001'"),
+        query(
+          "SELECT reserved_micros FROM public.generation_budgets WHERE id='dc000000-0000-4000-8000-000000000001'",
+        ),
         '30',
       );
       assert.equal(
-        query("SELECT count(*) FROM public.domain_events e JOIN public.generation_executions g ON g.id=e.aggregate_id WHERE e.aggregate_type='generation_execution' AND g.operation_key='generation-guide'"),
+        query(
+          "SELECT count(*) FROM public.domain_events e JOIN public.generation_executions g ON g.id=e.aggregate_id WHERE e.aggregate_type='generation_execution' AND g.operation_key='generation-guide'",
+        ),
         '4',
       );
       const connection = connections[0];
