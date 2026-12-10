@@ -46,6 +46,15 @@ The private coordinated asset manifest is the `curriculum_imports.report` of the
 
 Propose `author_knowledge_package`, `read_knowledge_package`, `evaluate_production_candidate` and `import_production_draft` (existing `verb_noun` convention), plus the already proposed `execute_generation_provider`, all organization-scoped and checked in restricted commands. Disposable acceptance must prove tenant isolation, denied writes under `becomuna_app` without grants, immutability of revisions, revoked-rights blocking at candidate acceptance and import, and replay-safe import idempotency.
 
+## Implemented by 0067
+
+`0067-knowledge-production` creates the five tables with restricted commands `create_knowledge_package`, `record_knowledge_package_revision`, `record_production_requirement`, `record_production_candidate`, `decide_production_candidate` and `read_knowledge_package_revision`. Differences from the proposal:
+
+- Source rights must be `instruction` grants: `asset_rights_grants.purpose` allows only `instruction`, `website`, `marketing` and `distribution`. An external generation purpose is not added, so these commands cannot authorize external transmission.
+- `import_production_draft` and its permission are deferred to the migration that implements the native import command.
+- Permission codes are registered but granted to no role.
+- `accepted_for_draft` requires non-blocking findings, complete coverage and currently valid rights for every pinned source. It is neither approval nor release. Revoking rights afterward does not rewrite the decision, so import must check rights again.
+
 ## Decisions
 
 1. Five tables and reuse mapping: approved.

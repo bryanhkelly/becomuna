@@ -96,8 +96,19 @@ PRIVATE_EVIDENCE = {
     # Forward 0066 generation accounting: restricted commands only.
     "generation_budgets",
     "generation_executions",
+    # Forward 0067 knowledge production: restricted commands only.
+    "knowledge_packages",
+    "knowledge_package_revisions",
+    "knowledge_package_revision_sources",
+    "production_requirement_revisions",
+    "production_candidates",
 }
 EXPECTED_TRIGGERS = {
+    # Forward 0067 immutable knowledge production evidence.
+    ("knowledge_package_revisions", "knowledge_package_revision_immutable"),
+    ("knowledge_package_revision_sources", "knowledge_package_revision_source_immutable"),
+    ("production_requirement_revisions", "production_requirement_revision_immutable"),
+    ("production_candidates", "production_candidate_decided_once"),
     ("session_activity_releases", "classroom_poll_release"),
     ("session_activity_responses", "classroom_poll_response"),
     ("professional_profile_versions", "professional_profile_version_immutable"),

@@ -36544,6 +36544,635 @@
           ]
         }
       ]
+    },
+    "knowledge_packages": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Organization-scoped reusable knowledge package identity",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "organization_id",
+          "key"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "index_candidates": [],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "knowledge_packages_key_format",
+          "kind": "check",
+          "expression": "key ~ '^[A-Za-z0-9_./:-]{1,128}$'"
+        },
+        {
+          "name": "knowledge_packages_title_length",
+          "kind": "check",
+          "expression": "length(btrim(title)) BETWEEN 1 AND 300"
+        }
+      ]
+    },
+    "knowledge_package_revisions": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Immutable knowledge package revision with document coverage lineage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "package_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "manifest_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "knowledge_profile",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "preserve",
+            "explain",
+            "enrich",
+            "extend"
+          ]
+        },
+        {
+          "name": "document_extraction_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "document_coverage_digest",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "engine",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "engine_profile",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "engine_version",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "coverage_complete",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "package_id",
+          "revision"
+        ],
+        [
+          "package_id",
+          "digest"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "index_candidates": [
+        "organization_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "knowledge_package_revisions_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "knowledge_package_revisions_digest_format",
+          "kind": "check",
+          "expression": "digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "knowledge_package_revisions_document_extraction_digest_format",
+          "kind": "check",
+          "expression": "document_extraction_digest IS NULL OR document_extraction_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "knowledge_package_revisions_document_coverage_digest_format",
+          "kind": "check",
+          "expression": "document_coverage_digest IS NULL OR document_coverage_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "knowledge_package_revisions_knowledge_profile_allowed",
+          "kind": "check",
+          "expression": "knowledge_profile IN ('preserve', 'explain', 'enrich', 'extend')"
+        },
+        {
+          "name": "knowledge_package_revisions_document_lineage",
+          "kind": "check",
+          "expression": "num_nonnulls(document_extraction_digest, document_coverage_digest, engine, engine_profile, engine_version) IN (0, 5)"
+        },
+        {
+          "name": "knowledge_package_revisions_engine_length",
+          "kind": "check",
+          "expression": "engine IS NULL OR (length(engine) BETWEEN 1 AND 128 AND length(engine_profile) BETWEEN 1 AND 128 AND length(engine_version) BETWEEN 1 AND 500)"
+        },
+        {
+          "name": "knowledge_package_revisions_package_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "package_id",
+            "organization_id"
+          ],
+          "target_table": "knowledge_packages",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "knowledge_package_revision_sources": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Immutable primary or supporting source of a knowledge package revision with pinned rights",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "revision_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "knowledge_package_revisions.id"
+        },
+        {
+          "name": "asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "source_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "primary",
+            "supporting"
+          ]
+        },
+        {
+          "name": "rights_grant_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "asset_rights_grants.id"
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "unique": [
+        [
+          "revision_id",
+          "position"
+        ],
+        [
+          "revision_id",
+          "asset_id"
+        ]
+      ],
+      "index_candidates": [
+        "asset_id",
+        "rights_grant_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "knowledge_package_revision_sources_source_digest_format",
+          "kind": "check",
+          "expression": "source_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "knowledge_package_revision_sources_role_allowed",
+          "kind": "check",
+          "expression": "role IN ('primary', 'supporting')"
+        },
+        {
+          "name": "knowledge_package_revision_sources_position_check",
+          "kind": "check",
+          "expression": "position BETWEEN 0 AND 99"
+        },
+        {
+          "name": "knowledge_package_revision_sources_one_primary",
+          "kind": "partial_unique",
+          "columns": [
+            "revision_id"
+          ],
+          "predicate": "role = 'primary'"
+        }
+      ]
+    },
+    "production_requirement_revisions": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Typed production requirement pinned to a knowledge package revision and instruction digest",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "package_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "instruction_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "speech",
+            "study_guide",
+            "assessment"
+          ]
+        },
+        {
+          "name": "schema",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "spec_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "quality_policy",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "package_revision_id",
+          "digest"
+        ],
+        [
+          "id",
+          "organization_id"
+        ]
+      ],
+      "index_candidates": [
+        "organization_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "production_requirement_revisions_instruction_digest_format",
+          "kind": "check",
+          "expression": "instruction_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "production_requirement_revisions_digest_format",
+          "kind": "check",
+          "expression": "digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "production_requirement_revisions_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('speech', 'study_guide', 'assessment')"
+        },
+        {
+          "name": "production_requirement_revisions_schema_format",
+          "kind": "check",
+          "expression": "schema ~ '^[A-Za-z0-9_./:-]{1,80}$'"
+        },
+        {
+          "name": "production_requirement_revisions_quality_policy_format",
+          "kind": "check",
+          "expression": "quality_policy ~ '^[A-Za-z0-9_./:-]{1,80}$'"
+        },
+        {
+          "name": "production_requirement_revisions_package_revision_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "package_revision_id",
+            "organization_id"
+          ],
+          "target_table": "knowledge_package_revisions",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        }
+      ]
+    },
+    "production_candidates": {
+      "domain": "02 Distribution and curriculum",
+      "meaning": "Generated or authored production candidate with evaluation findings and repair lineage",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "requirement_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "organization_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "organizations.id"
+        },
+        {
+          "name": "execution_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "generation_executions.id"
+        },
+        {
+          "name": "artifact_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "artifact_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "evaluation_digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "findings_asset_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "assets.id"
+        },
+        {
+          "name": "measured",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'{}'::jsonb"
+        },
+        {
+          "name": "blocking",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "repair_of_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "production_candidates.id"
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'candidate'::text",
+          "allowed_values": [
+            "candidate",
+            "rejected",
+            "accepted_for_draft"
+          ]
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "requirement_revision_id",
+        "organization_id",
+        "repair_of_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted organization-scoped commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest identity; decisions are audited through domain events.",
+      "security": "Deny direct application access; organization-scoped knowledge production permissions inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "production_candidates_artifact_digest_format",
+          "kind": "check",
+          "expression": "artifact_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "production_candidates_evaluation_digest_format",
+          "kind": "check",
+          "expression": "evaluation_digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "production_candidates_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('candidate', 'rejected', 'accepted_for_draft')"
+        },
+        {
+          "name": "production_candidates_revision_check",
+          "kind": "check",
+          "expression": "revision >= 0"
+        },
+        {
+          "name": "production_candidates_measured_object",
+          "kind": "check",
+          "expression": "jsonb_typeof(measured) = 'object'"
+        },
+        {
+          "name": "production_candidates_accepted_not_blocking",
+          "kind": "check",
+          "expression": "state <> 'accepted_for_draft' OR NOT blocking"
+        },
+        {
+          "name": "production_candidates_decision",
+          "kind": "check",
+          "expression": "(state = 'candidate') = (decided_by IS NULL AND decided_at IS NULL)"
+        },
+        {
+          "name": "production_candidates_repair_not_self",
+          "kind": "check",
+          "expression": "repair_of_id IS NULL OR repair_of_id <> id"
+        },
+        {
+          "name": "production_candidates_requirement_organization",
+          "kind": "foreign_key",
+          "columns": [
+            "requirement_revision_id",
+            "organization_id"
+          ],
+          "target_table": "production_requirement_revisions",
+          "target_columns": [
+            "id",
+            "organization_id"
+          ]
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
