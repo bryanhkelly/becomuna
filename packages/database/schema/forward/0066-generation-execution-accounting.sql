@@ -1,39 +1,73 @@
--- Unallocated migration candidate. Apply only inside the disposable acceptance
--- transaction. No live provider admission, application command grant or runtime
--- login provisioning. The coordinator must integrate the logical model first.
-CREATE TABLE public.generation_budgets (
-  id uuid PRIMARY KEY,
-  organization_id uuid NOT NULL REFERENCES public.organizations(id),
-  limit_micros bigint NOT NULL CHECK (limit_micros >= 0),
-  reserved_micros bigint NOT NULL DEFAULT 0 CHECK (reserved_micros >= 0),
-  committed_micros bigint NOT NULL DEFAULT 0 CHECK (committed_micros >= 0),
-  UNIQUE (id,organization_id)
+-- Generation budget and one-use execution accounting (owner-approved, issue #118).
+-- Only the trusted synthetic native connection is eligible. No live provider
+-- admission, application command grant or runtime login is provisioned here.
+-- Structural statements support both fresh compiled schemas and historical upgrades.
+
+CREATE TABLE IF NOT EXISTS "generation_budgets" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "organization_id" uuid NOT NULL,
+  "limit_micros" bigint NOT NULL,
+  "reserved_micros" bigint NOT NULL DEFAULT 0,
+  "committed_micros" bigint NOT NULL DEFAULT 0,
+  CONSTRAINT "generation_budgets_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_budgets_id_organization_id_key" UNIQUE ("id", "organization_id"),
+  CONSTRAINT "generation_budgets_limit_check" CHECK (limit_micros >= 0),
+  CONSTRAINT "generation_budgets_reserved_check" CHECK (reserved_micros >= 0),
+  CONSTRAINT "generation_budgets_committed_check" CHECK (committed_micros >= 0),
+  CONSTRAINT "generation_budgets_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id")
 );
-CREATE TABLE public.generation_executions (
-  id uuid PRIMARY KEY,
-  operation_key text NOT NULL UNIQUE CHECK (operation_key ~ '^[A-Za-z0-9_-]{1,128}$'),
-  organization_id uuid NOT NULL REFERENCES public.organizations(id),
-  budget_id uuid NOT NULL,
-  actor_id uuid NOT NULL REFERENCES public.persons(id),
-  source_asset_id uuid NOT NULL REFERENCES public.assets(id),
-  source_digest text NOT NULL CHECK (source_digest ~ '^[a-f0-9]{64}$'),
-  rights_grant_id uuid NOT NULL REFERENCES public.asset_rights_grants(id),
-  connection_id uuid NOT NULL REFERENCES public.provider_connections(id),
-  request_digest text NOT NULL CHECK (request_digest ~ '^[a-f0-9]{64}$'),
-  configuration_revision text NOT NULL CHECK (configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
-  expires_at timestamptz NOT NULL,
-  revoked_at timestamptz,
-  reserved_micros bigint NOT NULL CHECK (reserved_micros BETWEEN 0 AND 9007199254740991),
-  state text NOT NULL DEFAULT 'reserved' CHECK (state IN ('reserved','submitted','uncertain','settled','cancelled')),
-  revision integer NOT NULL DEFAULT 0 CHECK (revision >= 0),
-  artifact_digest text CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
-  actual_micros bigint CHECK (actual_micros >= 0),
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  FOREIGN KEY (budget_id,organization_id) REFERENCES public.generation_budgets(id,organization_id),
-  CHECK ((state IN ('settled','cancelled')) = (actual_micros IS NOT NULL)),
-  CHECK (state <> 'cancelled' OR actual_micros=0),
-  CHECK (state <> 'reserved' OR artifact_digest IS NULL)
+COMMENT ON TABLE "generation_budgets" IS 'Organization generation spending limit with reserved and committed amounts';
+
+CREATE TABLE IF NOT EXISTS "generation_executions" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT clock_timestamp(),
+  "operation_key" text NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "budget_id" uuid NOT NULL,
+  "actor_id" uuid NOT NULL,
+  "source_asset_id" uuid NOT NULL,
+  "source_digest" text NOT NULL,
+  "rights_grant_id" uuid NOT NULL,
+  "connection_id" uuid NOT NULL,
+  "request_digest" text NOT NULL,
+  "configuration_revision" text NOT NULL,
+  "expires_at" timestamptz NOT NULL,
+  "revoked_at" timestamptz,
+  "reserved_micros" bigint NOT NULL,
+  "state" text NOT NULL DEFAULT 'reserved'::text,
+  "revision" integer NOT NULL DEFAULT 0,
+  "artifact_digest" text,
+  "actual_micros" bigint,
+  CONSTRAINT "generation_executions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "generation_executions_operation_key_key" UNIQUE ("operation_key"),
+  CONSTRAINT "generation_executions_operation_key_format" CHECK (operation_key ~ '^[A-Za-z0-9_-]{1,128}$'),
+  CONSTRAINT "generation_executions_source_digest_format" CHECK (source_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_executions_request_digest_format" CHECK (request_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_executions_artifact_digest_format" CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
+  CONSTRAINT "generation_executions_configuration_revision_format" CHECK (configuration_revision ~ '^[A-Za-z0-9_.-]{1,80}$'),
+  CONSTRAINT "generation_executions_reserved_check" CHECK (reserved_micros BETWEEN 0 AND 9007199254740991),
+  CONSTRAINT "generation_executions_state_allowed" CHECK (state IN ('reserved', 'submitted', 'uncertain', 'settled', 'cancelled')),
+  CONSTRAINT "generation_executions_revision_check" CHECK (revision >= 0),
+  CONSTRAINT "generation_executions_actual_check" CHECK (actual_micros >= 0),
+  CONSTRAINT "generation_executions_settlement_amount" CHECK ((state IN ('settled', 'cancelled')) = (actual_micros IS NOT NULL)),
+  CONSTRAINT "generation_executions_cancelled_zero" CHECK (state <> 'cancelled' OR actual_micros = 0),
+  CONSTRAINT "generation_executions_reserved_no_artifact" CHECK (state <> 'reserved' OR artifact_digest IS NULL),
+  CONSTRAINT "generation_executions_budget_organization" FOREIGN KEY ("budget_id", "organization_id") REFERENCES "generation_budgets" ("id", "organization_id"),
+  CONSTRAINT "generation_executions_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "generation_executions_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "generation_executions_source_asset_id_fkey" FOREIGN KEY ("source_asset_id") REFERENCES "assets" ("id"),
+  CONSTRAINT "generation_executions_rights_grant_id_fkey" FOREIGN KEY ("rights_grant_id") REFERENCES "asset_rights_grants" ("id"),
+  CONSTRAINT "generation_executions_connection_id_fkey" FOREIGN KEY ("connection_id") REFERENCES "provider_connections" ("id")
 );
+COMMENT ON TABLE "generation_executions" IS 'One-use generation execution intent pinned to source, rights, provider connection, request and budget';
+
+CREATE INDEX IF NOT EXISTS "ix_generation_budgets_organization_id" ON "generation_budgets" ("organization_id");
+CREATE INDEX IF NOT EXISTS "ix_generation_executions_organization_id" ON "generation_executions" ("organization_id");
+CREATE INDEX IF NOT EXISTS "ix_generation_executions_budget_id" ON "generation_executions" ("budget_id");
+ALTER TABLE public.generation_budgets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.generation_executions ENABLE ROW LEVEL SECURITY;
+
 -- Only a trusted synthetic admission record is accepted. Instruction rights
 -- alone do not grant external generation. Native fixture connection is used
 -- explicitly; production provider policy is still an integration gate.
