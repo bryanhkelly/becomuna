@@ -10,6 +10,7 @@ Start here to find the right authority. Earlier directives and evidence remain a
 - [Capability restoration standard](engineering/CAPABILITY-RESTORATION-STANDARD.md): recovery before rebuilding and complete vertical delivery.
 - [Scenario-driven integration standard](engineering/SCENARIO-DRIVEN-INTEGRATION-STANDARD.md): experience versus functional acceptance.
 - [Document intelligence](engineering/DOCUMENT-INTELLIGENCE.md): engine-independent extraction contract, coverage dispositions, engines and recovered Hadalian dispositions.
+- [Open-source toolkit engines](engineering/OPEN-SOURCE-TOOLKIT.md): replaceable upstream engines behind Becomuna-owned contracts and adopted versions.
 
 ## Agent entry points
 
