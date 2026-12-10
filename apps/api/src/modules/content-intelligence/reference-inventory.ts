@@ -180,7 +180,9 @@ export function proposeReferenceCorrection(
   proposed: string,
   rationale: string,
 ) {
-  const occurrence = inventory.occurrences.find(({ id }) => id === occurrenceId);
+  const occurrence = inventory.occurrences.find(
+    ({ id }) => id === occurrenceId,
+  );
   if (
     !occurrence ||
     !proposed.trim() ||
