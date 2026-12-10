@@ -1,6 +1,6 @@
-# Knowledge production persistence proposal
+# Knowledge production persistence
 
-Status: logical-model proposal for coordination in issue #118. It allocates no migration number, adds nothing to `logical-model.json` and authorizes no migration. WS-00 owns allocation; primary application needs separate owner authorization.
+Status: owner-approved on December 10, 2026 (issue #118 coordination). Approval covers the reuse mapping, the five tables, the four permissions and `curriculum_imports` as the draft-time manifest of record. Planned identifiers: `0066` integrates the generation budget and execution candidate; `0067` adds the knowledge production tables. Identifiers are recorded only when their migrations land in the manifest, after disposable acceptance. Primary application still needs separate owner authorization.
 
 Baseline: main `105cb6b4` (logical model 425 tables, migrations through 0065) plus the unnumbered `schema/candidates/knowledge-generation-execution.sql` (`generation_budgets`, `generation_executions`).
 

@@ -2,7 +2,7 @@
 
 ## Scope
 
-Independent WS-KNOWLEDGE-TO-PRODUCT coordination work for issue #118 while migration allocation is pending. Documentation only: no logical-model edit, migration, allocation or database change.
+Independent WS-KNOWLEDGE-TO-PRODUCT coordination work for issue #118 while migration allocation is pending. Documentation only: no logical-model edit, migration or database change. Owner approved the proposal the same day; identifiers are recorded when their migrations land.
 
 ## Meaningful changes
 
