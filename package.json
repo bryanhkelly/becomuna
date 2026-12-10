@@ -64,7 +64,7 @@
     "docs:inventory": "node scripts/docs-inventory.mjs"
   },
   "devDependencies": {
-    "@eslint/js": "9.39.3",
+    "@eslint/js": "10.0.1",
     "@types/node": "24.0.0",
     "eslint": "9.39.3",
     "openapi-typescript": "7.13.0",
