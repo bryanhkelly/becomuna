@@ -1,0 +1,229 @@
+{
+  "packs": [
+    {
+      "id": "editorial-study",
+      "version": "0.1.0",
+      "masthead": "centered",
+      "hero": "editorial",
+      "collection": "grid",
+      "patterns": [
+        "home",
+        "landing",
+        "category",
+        "collection",
+        "detail",
+        "editorial",
+        "directory",
+        "contact",
+        "information",
+        "campaign"
+      ]
+    },
+    {
+      "id": "compact-study",
+      "version": "0.1.0",
+      "masthead": "inline",
+      "hero": "compact",
+      "collection": "list",
+      "patterns": [
+        "home",
+        "landing",
+        "category",
+        "collection",
+        "detail",
+        "editorial",
+        "directory",
+        "contact",
+        "information",
+        "campaign"
+      ]
+    }
+  ],
+  "fixtures": [
+    {
+      "version": "0.1.0",
+      "pack": {
+        "id": "editorial-study",
+        "version": "0.1.0",
+        "masthead": "centered",
+        "hero": "editorial",
+        "collection": "grid",
+        "patterns": [
+          "home",
+          "landing",
+          "category",
+          "collection",
+          "detail",
+          "editorial",
+          "directory",
+          "contact",
+          "information",
+          "campaign"
+        ]
+      },
+      "website": {
+        "id": "hayward-study",
+        "name": "South Hayward Community University (synthetic study)",
+        "home": "home",
+        "pages": [
+          {
+            "id": "home",
+            "slug": "/",
+            "parent": null,
+            "title": "South Hayward Community University (synthetic study)",
+            "pattern": "home",
+            "sections": [
+              {
+                "kind": "hero",
+                "ref": "intro"
+              }
+            ]
+          },
+          {
+            "id": "offerings",
+            "slug": "/classes",
+            "parent": "home",
+            "title": "Community classes",
+            "pattern": "collection",
+            "sections": [
+              {
+                "kind": "collection",
+                "ref": "catalog"
+              }
+            ]
+          }
+        ],
+        "navigation": [
+          "home",
+          "offerings"
+        ]
+      },
+      "brand": {
+        "primary": "#5B286D",
+        "surface": "#FFFFFF",
+        "ink": "#202020",
+        "font": "serif"
+      },
+      "content": [
+        {
+          "id": "intro",
+          "title": "Learning together",
+          "body": "Explore opportunities in your community.",
+          "items": []
+        },
+        {
+          "id": "catalog",
+          "title": "Community classes",
+          "body": "Explore the current selection.",
+          "items": [
+            {
+              "title": "Digital skills",
+              "body": "Illustrative fixture only.",
+              "page": null
+            },
+            {
+              "title": "Financial foundations",
+              "body": "Illustrative fixture only.",
+              "page": null
+            },
+            {
+              "title": "Community leadership",
+              "body": "Illustrative fixture only.",
+              "page": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "0.1.0",
+      "pack": {
+        "id": "editorial-study",
+        "version": "0.1.0",
+        "masthead": "centered",
+        "hero": "editorial",
+        "collection": "grid",
+        "patterns": [
+          "home",
+          "landing",
+          "category",
+          "collection",
+          "detail",
+          "editorial",
+          "directory",
+          "contact",
+          "information",
+          "campaign"
+        ]
+      },
+      "website": {
+        "id": "harbor-study",
+        "name": "Harbor Workshop (fictional)",
+        "home": "home",
+        "pages": [
+          {
+            "id": "home",
+            "slug": "/",
+            "parent": null,
+            "title": "Harbor Workshop (fictional)",
+            "pattern": "home",
+            "sections": [
+              {
+                "kind": "hero",
+                "ref": "intro"
+              }
+            ]
+          },
+          {
+            "id": "offerings",
+            "slug": "/workshops",
+            "parent": "home",
+            "title": "Workshops",
+            "pattern": "collection",
+            "sections": [
+              {
+                "kind": "collection",
+                "ref": "catalog"
+              }
+            ]
+          }
+        ],
+        "navigation": [
+          "home",
+          "offerings"
+        ]
+      },
+      "brand": {
+        "primary": "#075E62",
+        "surface": "#FFFFFF",
+        "ink": "#202020",
+        "font": "sans"
+      },
+      "content": [
+        {
+          "id": "intro",
+          "title": "Learning together",
+          "body": "Explore opportunities in your community.",
+          "items": []
+        },
+        {
+          "id": "catalog",
+          "title": "Workshops",
+          "body": "Explore the current selection.",
+          "items": [
+            {
+              "title": "Woodworking",
+              "body": "Illustrative fixture only.",
+              "page": null
+            },
+            {
+              "title": "Photography",
+              "body": "Illustrative fixture only.",
+              "page": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://becomuna.com/contracts/public-website/0.1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "pack",
+    "website",
+    "brand",
+    "content"
+  ],
+  "properties": {
+    "version": {
+      "const": "0.1.0"
+    },
+    "pack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "masthead",
+        "hero",
+        "collection",
+        "patterns"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
+        "version": {
+          "const": "0.1.0"
+        },
+        "masthead": {
+          "enum": [
+            "centered",
+            "inline"
+          ]
+        },
+        "hero": {
+          "enum": [
+            "editorial",
+            "compact"
+          ]
+        },
+        "collection": {
+          "enum": [
+            "grid",
+            "list"
+          ]
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "home",
+              "landing",
+              "category",
+              "collection",
+              "detail",
+              "editorial",
+              "directory",
+              "contact",
+              "information",
+              "campaign"
+            ]
+          },
+          "maxItems": 10,
+          "minItems": 1
+        }
+      }
+    },
+    "website": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "home",
+        "pages",
+        "navigation"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "home": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,63}$"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "slug",
+              "parent",
+              "title",
+              "pattern",
+              "sections"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9-]{0,63}$"
+              },
+              "slug": {
+                "type": "string",
+                "pattern": "^(?:/|/[a-z0-9-]+(?:/[a-z0-9-]+)*)$",
+                "maxLength": 160
+              },
+              "parent": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "pattern": {
+                "enum": [
+                  "home",
+                  "landing",
+                  "category",
+                  "collection",
+                  "detail",
+                  "editorial",
+                  "directory",
+                  "contact",
+                  "information",
+                  "campaign"
+                ]
+              },
+              "sections": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "ref"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "enum": [
+                        "hero",
+                        "text",
+                        "collection"
+                      ]
+                    },
+                    "ref": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                    }
+                  }
+                },
+                "maxItems": 30,
+                "minItems": 1
+              }
+            }
+          },
+          "maxItems": 100,
+          "minItems": 1
+        },
+        "navigation": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "maxItems": 20,
+          "minItems": 1
+        }
+      }
+    },
+    "brand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primary",
+        "surface",
+        "ink",
+        "font"
+      ],
+      "properties": {
+        "primary": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "surface": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "ink": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "font": {
+          "enum": [
+            "serif",
+            "sans"
+          ]
+        }
+      }
+    },
+    "content": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "body",
+          "items"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,63}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 5000
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "body",
+                "page"
+              ],
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "body": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "page": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,63}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "maxItems": 200,
+            "minItems": 0
+          }
+        }
+      },
+      "maxItems": 500,
+      "minItems": 1
+    }
+  }
+}
