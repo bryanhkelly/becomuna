@@ -18,11 +18,13 @@ Owner explicitly assigned continuation of WS-KNOWLEDGE-TO-PRODUCT on December 10
 
 PR #120 head `75fd783f` passed both canonical jobs in [run 48515641916](https://github.com/bryanhkelly/becomuna/actions/runs/48515641916), including KP-01 (actual 191-page Poppler extraction, omitted 21–191 rejected), KP-02, KP-03 and PS-01 under `test:pdf`.
 
-Local, Windows, Node 24.22.1 with `npm ci` from the lockfile: `npm run typecheck -w @becomuna/api` passed; ESLint passed for the content-intelligence module and new tests; Prettier applied; `tsx --test tests/*.test.ts` ran 178 tests, 177 passed and one pre-existing media test failed only because FFmpeg is not installed locally. The seven new contract tests passed. Poppler and Tesseract are not installed locally, so the new real-engine scenarios (`tests/pdf/document-intelligence.test.ts`: DI-01 191-page layout and omission, DI-02 scanned/mixed/blank OCR, DI-03 engine substitution, DI-04 lineage and denial) run only in canonical CI; record their exact result against the final revision before integration.
+Local, Windows, Node 24.22.1 with `npm ci` from the lockfile: `npm run typecheck -w @becomuna/api` passed; ESLint passed for the content-intelligence module and new tests; Prettier applied; `tsx --test tests/*.test.ts` ran 178 tests, 177 passed and one pre-existing media test failed only because FFmpeg is not installed locally. The seven new contract tests passed. Poppler and Tesseract are not installed locally; the real-engine scenarios run in canonical CI.
+
+Document intelligence revision `994b6caf` passed both canonical jobs in [run 48521069379](https://github.com/bryanhkelly/becomuna/actions/runs/48521069379) with Poppler 24.02.0 and Tesseract 5.3.4: DI-01 (191-page layout extraction, page provenance, omitted and renumbered pages rejected, reproducible digest), DI-02 (scanned page OCR, mixed digital/scanned/blank dispositions, OCR-off unreadable blocking, OCR bound and option injection rejected), DI-03 (two engines, unchanged knowledge contract) and DI-04 (OCR lineage pinned, cross-organization grant and forged lineage rejected), alongside KP-01, KP-02, KP-03 and PS-01. These map to intake SI-01, SI-02 and the contract portion of SI-04; SI-03 tables/figures are not claimed.
 
 ## Remaining work
 
-- Canonical CI for the document intelligence revision; independent review and coordinator integration of PR #120.
+- Owner approved integration of PR #120 on December 10, 2026; record the merge revision in the subsequent entry.
 - Table and figure extraction: no engine declares them; Docling requires an isolated Python runtime, model artifacts, licensing review and measured fidelity before adoption.
 - Word, spreadsheet and image-file engines; Files-sourced byte retrieval and parser sandbox for production execution.
 - Native lesson milestone: persisted packages (issue #118 allocation), approved narration provider calls, actual transcript, native assessment, evaluation/correction, Files import, private curriculum draft, human approval, separate release and learner readback. None is claimed here.
