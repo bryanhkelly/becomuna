@@ -2,7 +2,7 @@
 
 Status: owner-approved on December 10, 2026 (issue #118 coordination). Approval covers the reuse mapping, the five tables, the four permissions and `curriculum_imports` as the draft-time manifest of record. Planned identifiers: `0066` integrates the generation budget and execution candidate; `0067` adds the knowledge production tables. Identifiers are recorded only when their migrations land in the manifest, after disposable acceptance. Primary application still needs separate owner authorization.
 
-Baseline: main `105cb6b4` (logical model 425 tables, migrations through 0065) plus the unnumbered `schema/candidates/knowledge-generation-execution.sql` (`generation_budgets`, `generation_executions`).
+Baseline: main `105cb6b4` (logical model 425 tables, migrations through 0065) plus the then-unnumbered generation budget and execution candidate, since integrated as forward migration `0066-generation-execution-accounting` (`generation_budgets`, `generation_executions`).
 
 ## Principles
 
@@ -46,8 +46,17 @@ The private coordinated asset manifest is the `curriculum_imports.report` of the
 
 Propose `author_knowledge_package`, `read_knowledge_package`, `evaluate_production_candidate` and `import_production_draft` (existing `verb_noun` convention), plus the already proposed `execute_generation_provider`, all organization-scoped and checked in restricted commands. Disposable acceptance must prove tenant isolation, denied writes under `becomuna_app` without grants, immutability of revisions, revoked-rights blocking at candidate acceptance and import, and replay-safe import idempotency.
 
-## Requested decisions
+## Implemented by 0067
 
-1. Approve or amend the five tables and the reuse mapping above.
-2. Allocate migration identifiers after the generation execution candidate is numbered.
-3. Confirm `curriculum_imports` as the draft-time manifest of record.
+`0067-knowledge-production` creates the five tables with restricted commands `create_knowledge_package`, `record_knowledge_package_revision`, `record_production_requirement`, `record_production_candidate`, `decide_production_candidate` and `read_knowledge_package_revision`. Differences from the proposal:
+
+- Source rights must be `instruction` grants: `asset_rights_grants.purpose` allows only `instruction`, `website`, `marketing` and `distribution`. An external generation purpose is not added, so these commands cannot authorize external transmission.
+- `import_production_draft` and its permission are deferred to the migration that implements the native import command.
+- Permission codes are registered but granted to no role.
+- `accepted_for_draft` requires non-blocking findings, complete coverage and currently valid rights for every pinned source. It is neither approval nor release. Revoking rights afterward does not rewrite the decision, so import must check rights again.
+
+## Decisions
+
+1. Five tables and reuse mapping: approved.
+2. Identifiers: `0066-generation-execution-accounting` integrates the generation budget and execution candidate; `0067` adds the knowledge production tables.
+3. `curriculum_imports` is the draft-time manifest of record: approved.

@@ -1,5 +1,10 @@
 import { semanticDigest } from '../../foundation/semantic-identity.js';
-import { buildPdfExtraction, type PdfExtraction } from './extraction.js';
+import {
+  buildPdfExtraction,
+  buildSectionedExtraction,
+  type Extraction,
+  type PdfExtraction,
+} from './extraction.js';
 
 /** Engine-independent document extraction contract.
  *
@@ -10,6 +15,9 @@ import { buildPdfExtraction, type PdfExtraction } from './extraction.js';
  * identity is assigned. Processing metrics are excluded from identity.
  */
 export const DOCUMENT_EXTRACTION_SCHEMA = 'document-extraction/v1';
+
+export const DOCX_MEDIA_TYPE =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 export const UNIT_DISPOSITIONS = [
   'text_extracted',
@@ -44,7 +52,8 @@ export type LayoutBlock = {
   id: string;
   kind: BlockKind;
   readingOrder: number;
-  bbox: BoundingBox;
+  /** Null only for section units, whose formats store no coordinates. */
+  bbox: BoundingBox | null;
   /** UTF-16 offsets into the unit text; text equals that exact slice. */
   start: number;
   end: number;
@@ -63,8 +72,9 @@ export type TableCell = {
 };
 
 export type ExtractedTable = {
+  /** Equals the identifier of the block holding its linear text, if any. */
   id: string;
-  bbox: BoundingBox;
+  bbox: BoundingBox | null;
   rows: number;
   cols: number;
   cells: TableCell[];
@@ -72,9 +82,11 @@ export type ExtractedTable = {
 
 export type ExtractedFigure = {
   id: string;
-  bbox: BoundingBox;
+  bbox: BoundingBox | null;
   captionBlockId: string | null;
   imageDigest: string | null;
+  /** The author's own description, never a generated one. */
+  altText: string | null;
 };
 
 export type OcrSummary = {
@@ -114,8 +126,11 @@ export type EngineDescriptor = {
   capabilities: EngineCapabilities;
 };
 
+export type UnitKind = 'page' | 'section';
+
 export type UnitInventory = {
-  unitKind: 'page';
+  /** Pages carry coordinates; sections come from formats without pages. */
+  unitKind: UnitKind;
   expectedUnits: number;
   /** The tool that independently established the count, never a model. */
   method: string;
@@ -216,7 +231,14 @@ function nullable<T>(value: unknown, parse: (value: unknown) => T): T | null {
   return value === null ? null : parse(value);
 }
 
-function bbox(value: unknown, at: string): BoundingBox {
+function bbox(
+  value: unknown,
+  unitKind: UnitKind,
+  at: string,
+): BoundingBox | null {
+  // Invented coordinates are as wrong as missing ones.
+  if ((value === null) !== (unitKind === 'section')) fail(at + ' geometry');
+  if (value === null) return null;
   const box = exactKeys(value, ['x0', 'y0', 'x1', 'y1'], at);
   const result = {
     x0: finite(box['x0'], 0, 1, at + '.x0'),
@@ -228,7 +250,12 @@ function bbox(value: unknown, at: string): BoundingBox {
   return result;
 }
 
-function parseBlock(value: unknown, unitText: string, at: string) {
+function parseBlock(
+  value: unknown,
+  unitText: string,
+  unitKind: UnitKind,
+  at: string,
+) {
   const block = exactKeys(
     value,
     [
@@ -264,7 +291,7 @@ function parseBlock(value: unknown, unitText: string, at: string) {
       DOCUMENT_LIMITS.maxBlocksPerUnit,
       at + '.readingOrder',
     ),
-    bbox: bbox(block['bbox'], at + '.bbox'),
+    bbox: bbox(block['bbox'], unitKind, at + '.bbox'),
     start,
     end,
     text: content,
@@ -275,7 +302,11 @@ function parseBlock(value: unknown, unitText: string, at: string) {
   };
 }
 
-function parseTable(value: unknown, at: string): ExtractedTable {
+function parseTable(
+  value: unknown,
+  unitKind: UnitKind,
+  at: string,
+): ExtractedTable {
   const table = exactKeys(value, ['id', 'bbox', 'rows', 'cols', 'cells'], at);
   const rows = integer(table['rows'], 1, 10_000, at + '.rows');
   const cols = integer(table['cols'], 1, 1_000, at + '.cols');
@@ -321,17 +352,22 @@ function parseTable(value: unknown, at: string): ExtractedTable {
   cells.sort((a, b) => a.row - b.row || a.col - b.col);
   return {
     id: identifier(table['id'], at + '.id'),
-    bbox: bbox(table['bbox'], at + '.bbox'),
+    bbox: bbox(table['bbox'], unitKind, at + '.bbox'),
     rows,
     cols,
     cells,
   };
 }
 
-function parseFigure(value: unknown, captions: Set<string>, at: string) {
+function parseFigure(
+  value: unknown,
+  captions: Set<string>,
+  unitKind: UnitKind,
+  at: string,
+) {
   const figure = exactKeys(
     value,
-    ['id', 'bbox', 'captionBlockId', 'imageDigest'],
+    ['id', 'bbox', 'captionBlockId', 'imageDigest', 'altText'],
     at,
   );
   const captionBlockId = nullable(figure['captionBlockId'], (id) =>
@@ -342,13 +378,18 @@ function parseFigure(value: unknown, captions: Set<string>, at: string) {
   }
   return {
     id: identifier(figure['id'], at + '.id'),
-    bbox: bbox(figure['bbox'], at + '.bbox'),
+    bbox: bbox(figure['bbox'], unitKind, at + '.bbox'),
     captionBlockId,
     imageDigest: nullable(figure['imageDigest'], (digest) => {
       if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest)) {
         fail(at + '.imageDigest');
       }
       return digest;
+    }),
+    altText: nullable(figure['altText'], (value) => {
+      const description = text(value, 2_000, at + '.altText');
+      if (!description.trim()) fail(at + '.altText');
+      return description;
     }),
   };
 }
@@ -389,6 +430,7 @@ function parseUnit(
   value: unknown,
   expectedIndex: number,
   capabilities: EngineCapabilities,
+  unitKind: UnitKind,
 ): ExtractedUnit {
   const at = 'units[' + (expectedIndex - 1) + ']';
   const unit = exactKeys(
@@ -431,7 +473,7 @@ function parseUnit(
   };
   const blocks = list('blocks', DOCUMENT_LIMITS.maxBlocksPerUnit).map(
     (block, index) =>
-      parseBlock(block, unitText, at + '.blocks[' + index + ']'),
+      parseBlock(block, unitText, unitKind, at + '.blocks[' + index + ']'),
   );
   const ids = new Set<string>();
   const order = new Set<number>();
@@ -445,14 +487,15 @@ function parseUnit(
   }
   blocks.sort((a, b) => a.readingOrder - b.readingOrder);
   const tables = list('tables', DOCUMENT_LIMITS.maxTablesPerUnit).map(
-    (table, index) => parseTable(table, at + '.tables[' + index + ']'),
+    (table, index) =>
+      parseTable(table, unitKind, at + '.tables[' + index + ']'),
   );
   const captions = new Set(
     blocks.filter(({ kind }) => kind === 'caption').map(({ id }) => id),
   );
   const figures = list('figures', DOCUMENT_LIMITS.maxFiguresPerUnit).map(
     (figure, index) =>
-      parseFigure(figure, captions, at + '.figures[' + index + ']'),
+      parseFigure(figure, captions, unitKind, at + '.figures[' + index + ']'),
   );
   const warnings = list('warnings', DOCUMENT_LIMITS.maxWarningsPerUnit).map(
     (warning, index) => identifier(warning, at + '.warnings[' + index + ']'),
@@ -517,9 +560,12 @@ export function buildDocumentExtraction(
     DOCUMENT_LIMITS.maxUnits,
     'inventory',
   );
-  if (context.inventory.unitKind !== 'page' || !context.inventory.method) {
-    fail('inventory method');
-  }
+  const unitKind = member(
+    context.inventory.unitKind,
+    ['page', 'section'] as const,
+    'inventory unit kind',
+  );
+  if (!context.inventory.method) fail('inventory method');
   const engineRecord = exactKeys(
     engineInput,
     ['name', 'version', 'profile', 'capabilities'],
@@ -551,12 +597,12 @@ export function buildDocumentExtraction(
     );
   }
   const units = unitsInput.map((unit, index) =>
-    parseUnit(unit, index + 1, capabilities),
+    parseUnit(unit, index + 1, capabilities, unitKind),
   );
   const total = units.reduce((sum, unit) => sum + unit.text.length, 0);
   if (total > DOCUMENT_LIMITS.maxDocumentText) fail('document text limit');
   const inventory = {
-    unitKind: 'page' as const,
+    unitKind,
     expectedUnits,
     method: context.inventory.method,
   };
@@ -632,6 +678,7 @@ export type CoverageFinding = {
     | 'unit_failed'
     | 'unit_omitted'
     | 'ocr_low_confidence'
+    | 'content_not_interpreted'
     | 'capability_unavailable';
   blocking: boolean;
   detail: string;
@@ -699,6 +746,15 @@ export function reconcileDocumentCoverage(
         detail: unit.ocr.meanConfidence.toFixed(3),
       });
     }
+    // Readable text does not imply its images or objects were understood.
+    if (unit.text.trim() && detail) {
+      findings.push({
+        unit: unit.index,
+        code: 'content_not_interpreted',
+        blocking: false,
+        detail,
+      });
+    }
   }
   const unresolvedRanges: { first: number; last: number }[] = [];
   for (const finding of findings) {
@@ -755,5 +811,29 @@ export function projectPdfText(
       text: unit.text,
       rasterImages: unit.rasterImages ?? 0,
     })),
+  );
+}
+
+/** Projects a complete extraction of any supported source onto the matching
+ * text contract. Knowledge contracts depend on this, not on an engine. */
+export function projectDocumentText(
+  input: DocumentExtraction,
+  coverage: DocumentCoverage,
+): Extraction {
+  if (input.inventory.unitKind === 'page') {
+    return projectPdfText(input, coverage);
+  }
+  const extraction = assertDocumentExtraction(input);
+  if (
+    coverage.extractionDigest !== extraction.digest ||
+    !coverage.complete ||
+    extraction.mediaType !== DOCX_MEDIA_TYPE
+  ) {
+    throw new Error('Unresolved document coverage');
+  }
+  return buildSectionedExtraction(
+    extraction.sourceDigest,
+    extraction.mediaType,
+    extraction.units.map((unit) => unit.text),
   );
 }

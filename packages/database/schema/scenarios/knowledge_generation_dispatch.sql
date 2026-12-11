@@ -1,8 +1,6 @@
--- Disposable-only real table and restricted-role acceptance. No external calls.
+-- Disposable-only acceptance of migration 0066 restricted generation commands. No external calls.
 \set ON_ERROR_STOP on
 BEGIN;
-\ir ../candidates/knowledge-generation-execution.sql
-
 \ir ../fixtures/knowledge-generation-seed.sql
 
 DO $$
