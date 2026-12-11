@@ -29,17 +29,17 @@ I4: hand off accepted typed proposals and question contracts to Website integrat
 
 ## 5. Acceptance inventory
 
-| ID | Required evidence |
-| --- | --- |
-| I-A01 | Same fixture and schema work across Website & Brand and Programs & Curriculum; no separate orchestration engine. |
+| ID    | Required evidence                                                                                                                |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------- |
+| I-A01 | Same fixture and schema work across Website & Brand and Programs & Curriculum; no separate orchestration engine.                 |
 | I-A02 | Every material factual assertion links to accessible source/version/anchor or is flagged unknown; contradiction remains visible. |
-| I-A03 | Prompt injection in source cannot change tool authority, reveal secrets, escape scope or trigger publication. |
-| I-A04 | Typed malformed/oversized/unsupported output is rejected without state corruption. |
-| I-A05 | Targeted proposal cannot modify unrelated approved decisions; human review and current-revision checks enforced. |
-| I-A06 | Provider timeout, cancellation, retry, duplicate and stale output preserve original inputs and valid state; manual path works. |
-| I-A07 | Restricted actor and cross-tenant denials; source rights and private/public separation; accounting and bounded resource usage. |
-| I-A08 | Real provider evaluation where authorized, exact fixtures and outcome metrics; clear limitation if live access is unavailable. |
-| I-A09 | Generated SDK/contract, persisted readback and independent integration acceptance; no AI auto-publish or site activation. |
+| I-A03 | Prompt injection in source cannot change tool authority, reveal secrets, escape scope or trigger publication.                    |
+| I-A04 | Typed malformed/oversized/unsupported output is rejected without state corruption.                                               |
+| I-A05 | Targeted proposal cannot modify unrelated approved decisions; human review and current-revision checks enforced.                 |
+| I-A06 | Provider timeout, cancellation, retry, duplicate and stale output preserve original inputs and valid state; manual path works.   |
+| I-A07 | Restricted actor and cross-tenant denials; source rights and private/public separation; accounting and bounded resource usage.   |
+| I-A08 | Real provider evaluation where authorized, exact fixtures and outcome metrics; clear limitation if live access is unavailable.   |
+| I-A09 | Generated SDK/contract, persisted readback and independent integration acceptance; no AI auto-publish or site activation.        |
 
 ## Governance and evidence
 

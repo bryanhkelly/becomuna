@@ -31,17 +31,17 @@ F3: cross-workstream readback, readiness/projection and transition command guard
 
 ## 5. Acceptance inventory
 
-| ID | Required evidence |
-| --- | --- |
+| ID    | Required evidence                                                                                                                         |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | F-A01 | Site-scoped create/resume, eight stable workstream identities, independent progress across two workstreams and unchanged unrelated state. |
-| F-A02 | Two tenants and multiple sites: wrong tenant/site, revoked role, unassigned scope and guessed resource ID denied under restricted actor. |
-| F-A03 | Raw text and file version/digest lineage survives reload; private inputs do not appear in public projections or logs. |
-| F-A04 | Manual partial brief, immutable history, unknown/conflicting facts, source references and typed patch validation. |
-| F-A05 | Stale head, concurrent edit, duplicate replay and same key/different payload; no lost writes or duplicate outputs. |
-| F-A06 | Targeted edit preserves unrelated approved decisions; reconsideration needs authority and produces audit trail. |
-| F-A07 | Separate generate/publish/operate readiness; missing domain authorizations block activation; no invented success. |
-| F-A08 | Provider unavailable: manual authoring, approvals and readback continue; actual persisted outcomes, generated SDK and negative tests. |
-| F-A09 | Failure/rollback, retention and isolation; exact contract and fixture handoff with independent acceptance. |
+| F-A02 | Two tenants and multiple sites: wrong tenant/site, revoked role, unassigned scope and guessed resource ID denied under restricted actor.  |
+| F-A03 | Raw text and file version/digest lineage survives reload; private inputs do not appear in public projections or logs.                     |
+| F-A04 | Manual partial brief, immutable history, unknown/conflicting facts, source references and typed patch validation.                         |
+| F-A05 | Stale head, concurrent edit, duplicate replay and same key/different payload; no lost writes or duplicate outputs.                        |
+| F-A06 | Targeted edit preserves unrelated approved decisions; reconsideration needs authority and produces audit trail.                           |
+| F-A07 | Separate generate/publish/operate readiness; missing domain authorizations block activation; no invented success.                         |
+| F-A08 | Provider unavailable: manual authoring, approvals and readback continue; actual persisted outcomes, generated SDK and negative tests.     |
+| F-A09 | Failure/rollback, retention and isolation; exact contract and fixture handoff with independent acceptance.                                |
 
 ## Governance and evidence
 

@@ -34,17 +34,17 @@ W4: independent review and same-revision CI, actual browser and persisted eviden
 
 ## 6. Acceptance inventory
 
-| ID | Required evidence |
-| --- | --- |
-| W-A01 | Two distinct institutions, same accepted shared renderer, independently configured content/brand/IA, no tenant code. |
-| W-A02 | Immutable installed pack/schema/renderer/brand/assets pinned, exact reproducible input/output identity, incompatible pack rejected. |
-| W-A03 | Private WIP/source isolation, safe action resolution, real authorized asset bytes and no unapproved substitutions. |
-| W-A04 | Incomplete draft can generate safely; publish readiness checks exact revision; operational authorization remains separate. |
-| W-A05 | Real preview grant, expiry/revocation/scope denials; preview and approved published revision render equivalent content. |
-| W-A06 | Human approval and separate publish/withdrawal; persisted and public readback, prior publication survives failed new draft. |
-| W-A07 | Stale/replay/concurrent generation or publish cannot overwrite newer revision; tenant/site/role denial with restricted actor. |
-| W-A08 | Targeted AI or manual edit preserves unrelated approvals; provider-off manual workflow works. |
-| W-A09 | Real authorized provider evaluation and approved generated media if in scope; no mock or unverified external claim. |
+| ID    | Required evidence                                                                                                                             |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| W-A01 | Two distinct institutions, same accepted shared renderer, independently configured content/brand/IA, no tenant code.                          |
+| W-A02 | Immutable installed pack/schema/renderer/brand/assets pinned, exact reproducible input/output identity, incompatible pack rejected.           |
+| W-A03 | Private WIP/source isolation, safe action resolution, real authorized asset bytes and no unapproved substitutions.                            |
+| W-A04 | Incomplete draft can generate safely; publish readiness checks exact revision; operational authorization remains separate.                    |
+| W-A05 | Real preview grant, expiry/revocation/scope denials; preview and approved published revision render equivalent content.                       |
+| W-A06 | Human approval and separate publish/withdrawal; persisted and public readback, prior publication survives failed new draft.                   |
+| W-A07 | Stale/replay/concurrent generation or publish cannot overwrite newer revision; tenant/site/role denial with restricted actor.                 |
+| W-A08 | Targeted AI or manual edit preserves unrelated approvals; provider-off manual workflow works.                                                 |
+| W-A09 | Real authorized provider evaluation and approved generated media if in scope; no mock or unverified external claim.                           |
 | W-A10 | Responsive, accessible production-built browser journey through actual canonical API/SDK; SC-03 evidence, required CI and independent review. |
 
 The historical Revision 2 contains detailed fixture, visual quality, media and evaluation requirements. Reuse those that remain compatible with accepted upstream contracts; Revision 3 supersedes its renderer ownership, ordering and provisional template assumptions.
