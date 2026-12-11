@@ -162,7 +162,8 @@ if (
   !first.includes('applied 0064-instruction-participant-scope') ||
   !first.includes('applied 0065-platform-role-catalog') ||
   !first.includes('applied 0066-generation-execution-accounting') ||
-  !first.includes('applied 0067-knowledge-production')
+  !first.includes('applied 0067-knowledge-production') ||
+  !first.includes('applied 0068-launch-foundation')
 ) {
   throw new Error(`fresh migration did not apply every version:\n${first}`);
 }
@@ -226,7 +227,8 @@ if (
   !second.includes('skipped 0064-instruction-participant-scope') ||
   !second.includes('skipped 0065-platform-role-catalog') ||
   !second.includes('skipped 0066-generation-execution-accounting') ||
-  !second.includes('skipped 0067-knowledge-production')
+  !second.includes('skipped 0067-knowledge-production') ||
+  !second.includes('skipped 0068-launch-foundation')
 ) {
   throw new Error(`second migration did not skip every version:\n${second}`);
 }
@@ -324,7 +326,8 @@ if (
   !upgrade.includes('applied 0064-instruction-participant-scope') ||
   !upgrade.includes('applied 0065-platform-role-catalog') ||
   !upgrade.includes('applied 0066-generation-execution-accounting') ||
-  !upgrade.includes('applied 0067-knowledge-production')
+  !upgrade.includes('applied 0067-knowledge-production') ||
+  !upgrade.includes('applied 0068-launch-foundation')
 ) {
   throw new Error(
     `upgrade did not keep 0001 and apply the forward migrations:\n${upgrade}`,
@@ -413,7 +416,7 @@ if (
   throw new Error('Reporting catalogs or private ACLs differ.');
 }
 
-// Generation and knowledge production tables are identical and closed to
+// Generation, knowledge production and launch tables are identical and closed to
 // ordinary roles.
 const productionTables = [
   'generation_budgets',
@@ -423,6 +426,12 @@ const productionTables = [
   'knowledge_package_revision_sources',
   'production_requirement_revisions',
   'production_candidates',
+  'launch_workstreams',
+  'launch_inputs',
+  'launch_proposals',
+  'launch_brief_revisions',
+  'launch_decisions',
+  'launch_output_links',
 ];
 const productionNames = productionTables.map((name) => `'${name}'`).join(',');
 const productionOids = productionTables
@@ -465,6 +474,7 @@ if (
     (name) => !productionBaseline.includes(`privacy|${name}|true|false|false`),
   ) ||
   !productionBaseline.includes('production_candidate_decided_once') ||
+  !productionBaseline.includes('launch_decision_reconsidered_once') ||
   productionBaseline !== productionCatalog(upgraded) ||
   productionBaseline !== productionCatalog(compiled)
 ) {

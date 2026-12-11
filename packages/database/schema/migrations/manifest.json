@@ -668,6 +668,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0067-knowledge-production and recorded its artifact checksum",
       "skippedMessage": "skipped 0067-knowledge-production; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0068-launch-foundation",
+      "sql": "0068-launch-foundation.sql",
+      "modelSha256": "c6bad3166e9169be46c7e2162a2ef6e6ad3afab6114614a6492d4c50d5205e56",
+      "schemaSha256": "7794f3973c69547bdb9c07c6bb0b7ad8c716d95a4d05415a428d630fbe85c589",
+      "artifact": "../forward/0068-launch-foundation.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0068-launch-foundation and recorded its artifact checksum",
+      "skippedMessage": "skipped 0068-launch-foundation; recorded checksum matches the forward artifact"
     }
   ]
 }

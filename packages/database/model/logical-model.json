@@ -37173,6 +37173,735 @@
           ]
         }
       ]
+    },
+    "launch_workstreams": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Independent progress of one launch workstream, distinct from operational readiness",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "launch_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workflows.id"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "website_brand",
+            "programs_curriculum",
+            "faculty_staffing",
+            "outreach_recruitment",
+            "enrollment_registration",
+            "operational_readiness",
+            "opening_readiness_review",
+            "site_operations_transition"
+          ]
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'not_started'::text",
+          "allowed_values": [
+            "not_started",
+            "in_progress",
+            "blocked",
+            "ready_for_review",
+            "approved"
+          ]
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "brief_revision",
+          "type": "integer",
+          "nullable": false,
+          "default": "0"
+        },
+        {
+          "name": "blocker",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "updated_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "unique": [
+        [
+          "launch_id",
+          "key"
+        ],
+        [
+          "id",
+          "launch_id"
+        ]
+      ],
+      "index_candidates": [],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Stable identity; every transition is audited and advances one concurrency revision.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_workstreams_key_allowed",
+          "kind": "check",
+          "expression": "key IN ('website_brand', 'programs_curriculum', 'faculty_staffing', 'outreach_recruitment', 'enrollment_registration', 'operational_readiness', 'opening_readiness_review', 'site_operations_transition')"
+        },
+        {
+          "name": "launch_workstreams_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('not_started', 'in_progress', 'blocked', 'ready_for_review', 'approved')"
+        },
+        {
+          "name": "launch_workstreams_revisions",
+          "kind": "check",
+          "expression": "revision >= 0 AND brief_revision BETWEEN 0 AND revision"
+        },
+        {
+          "name": "launch_workstreams_blocker",
+          "kind": "check",
+          "expression": "(state = 'blocked') = (blocker IS NOT NULL) AND (blocker IS NULL OR length(btrim(blocker)) BETWEEN 1 AND 500)"
+        }
+      ]
+    },
+    "launch_inputs": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Append-only original launch input or reference with digest and rights basis",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "launch_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workflows.id"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "text",
+            "url",
+            "document"
+          ]
+        },
+        {
+          "name": "label",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "source_uri",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "observed_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "rights_basis",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "owned",
+            "licensed",
+            "permission",
+            "public_reference",
+            "unknown"
+          ]
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "redacted_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "redacted_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "redaction_reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "launch_id",
+        "workstream_id",
+        "document_version_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Append-only; lawful redaction clears text once and retains the digest, actor and reason.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_inputs_kind_allowed",
+          "kind": "check",
+          "expression": "kind IN ('text', 'url', 'document')"
+        },
+        {
+          "name": "launch_inputs_digest_format",
+          "kind": "check",
+          "expression": "digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "launch_inputs_rights_basis_allowed",
+          "kind": "check",
+          "expression": "rights_basis IN ('owned', 'licensed', 'permission', 'public_reference', 'unknown')"
+        },
+        {
+          "name": "launch_inputs_label_length",
+          "kind": "check",
+          "expression": "length(btrim(label)) BETWEEN 1 AND 200"
+        },
+        {
+          "name": "launch_inputs_shape",
+          "kind": "check",
+          "expression": "(kind = 'text' AND source_uri IS NULL AND document_version_id IS NULL AND (content IS NOT NULL) = (redacted_at IS NULL)) OR (kind = 'url' AND content IS NULL AND document_version_id IS NULL AND (source_uri IS NOT NULL) = (redacted_at IS NULL)) OR (kind = 'document' AND content IS NULL AND source_uri IS NULL AND document_version_id IS NOT NULL)"
+        },
+        {
+          "name": "launch_inputs_content_length",
+          "kind": "check",
+          "expression": "content IS NULL OR (length(btrim(content)) >= 1 AND length(content) <= 50000)"
+        },
+        {
+          "name": "launch_inputs_source_uri_format",
+          "kind": "check",
+          "expression": "source_uri IS NULL OR (length(source_uri) <= 2000 AND source_uri ~ '^https?://[^[:space:]]+$')"
+        },
+        {
+          "name": "launch_inputs_redaction",
+          "kind": "check",
+          "expression": "num_nonnulls(redacted_at, redacted_by, redaction_reason) IN (0, 3) AND (redaction_reason IS NULL OR length(btrim(redaction_reason)) BETWEEN 1 AND 500)"
+        },
+        {
+          "name": "launch_inputs_workstream_launch",
+          "kind": "foreign_key",
+          "columns": [
+            "workstream_id",
+            "launch_id"
+          ],
+          "target_table": "launch_workstreams",
+          "target_columns": [
+            "id",
+            "launch_id"
+          ]
+        }
+      ]
+    },
+    "launch_proposals": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Proposed brief changes awaiting a human decision; never authoritative",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workstreams.id"
+        },
+        {
+          "name": "base_brief_revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "origin",
+          "type": "text",
+          "nullable": false,
+          "allowed_values": [
+            "person",
+            "assistant"
+          ]
+        },
+        {
+          "name": "changes",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "findings",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'[]'::jsonb"
+        },
+        {
+          "name": "generator",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'submitted'::text",
+          "allowed_values": [
+            "submitted",
+            "applied",
+            "rejected"
+          ]
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "decision_note",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "workstream_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Immutable submission; one audited human decision.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_proposals_origin_allowed",
+          "kind": "check",
+          "expression": "origin IN ('person', 'assistant')"
+        },
+        {
+          "name": "launch_proposals_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('submitted', 'applied', 'rejected')"
+        },
+        {
+          "name": "launch_proposals_base_revision_check",
+          "kind": "check",
+          "expression": "base_brief_revision >= 0"
+        },
+        {
+          "name": "launch_proposals_changes_object",
+          "kind": "check",
+          "expression": "jsonb_typeof(changes) = 'object'"
+        },
+        {
+          "name": "launch_proposals_findings_bounds",
+          "kind": "check",
+          "expression": "jsonb_typeof(findings) = 'array' AND jsonb_array_length(findings) <= 100 AND octet_length(findings::text) <= 131072"
+        },
+        {
+          "name": "launch_proposals_generator",
+          "kind": "check",
+          "expression": "(origin = 'assistant') = (generator IS NOT NULL) AND (generator IS NULL OR (jsonb_typeof(generator) = 'object' AND octet_length(generator::text) <= 4096))"
+        },
+        {
+          "name": "launch_proposals_decision",
+          "kind": "check",
+          "expression": "(state = 'submitted') = (decided_by IS NULL AND decided_at IS NULL) AND (state <> 'submitted' OR decision_note IS NULL) AND (decision_note IS NULL OR length(btrim(decision_note)) BETWEEN 1 AND 1000)"
+        }
+      ]
+    },
+    "launch_brief_revisions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Immutable private working specification revision for one launch workstream",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workstreams.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "schema",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "content",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "changes",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "digest",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "proposal_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "launch_proposals.id"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [
+        [
+          "workstream_id",
+          "revision"
+        ],
+        [
+          "id",
+          "workstream_id"
+        ]
+      ],
+      "index_candidates": [],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Immutable revisions with digest, author, exact targeted changes and applied proposal.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_brief_revisions_revision_check",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "launch_brief_revisions_digest_format",
+          "kind": "check",
+          "expression": "digest ~ '^[a-f0-9]{64}$'"
+        },
+        {
+          "name": "launch_brief_revisions_schema_allowed",
+          "kind": "check",
+          "expression": "schema = 'launch-brief/v1'"
+        },
+        {
+          "name": "launch_brief_revisions_content_bounds",
+          "kind": "check",
+          "expression": "jsonb_typeof(content->'fields') = 'object' AND octet_length(content::text) <= 524288"
+        },
+        {
+          "name": "launch_brief_revisions_one_per_proposal",
+          "kind": "partial_unique",
+          "columns": [
+            "proposal_id"
+          ],
+          "predicate": "proposal_id IS NOT NULL"
+        }
+      ]
+    },
+    "launch_decisions": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Human-approved private brief choice, protected until explicitly reconsidered",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workstreams.id"
+        },
+        {
+          "name": "brief_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "path",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "field",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "state",
+          "type": "text",
+          "nullable": false,
+          "default": "'approved'::text",
+          "allowed_values": [
+            "approved",
+            "reconsidered"
+          ]
+        },
+        {
+          "name": "decided_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        },
+        {
+          "name": "reconsidered_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "reconsidered_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "workstream_id",
+        "brief_revision_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Approval is pinned to a brief revision; reconsideration preserves actor, time and reason.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_decisions_path_format",
+          "kind": "check",
+          "expression": "path ~ '^[a-z][A-Za-z0-9]{0,39}(\\.[a-z][A-Za-z0-9]{0,39}){1,2}$'"
+        },
+        {
+          "name": "launch_decisions_state_allowed",
+          "kind": "check",
+          "expression": "state IN ('approved', 'reconsidered')"
+        },
+        {
+          "name": "launch_decisions_reconsideration",
+          "kind": "check",
+          "expression": "(state = 'reconsidered') = (num_nonnulls(reconsidered_by, reconsidered_at, reason) = 3) AND (state = 'reconsidered' OR num_nonnulls(reconsidered_by, reconsidered_at, reason) = 0) AND (reason IS NULL OR length(btrim(reason)) BETWEEN 1 AND 1000)"
+        },
+        {
+          "name": "launch_decisions_brief_workstream",
+          "kind": "foreign_key",
+          "columns": [
+            "brief_revision_id",
+            "workstream_id"
+          ],
+          "target_table": "launch_brief_revisions",
+          "target_columns": [
+            "id",
+            "workstream_id"
+          ]
+        },
+        {
+          "name": "launch_decisions_one_approved",
+          "kind": "partial_unique",
+          "columns": [
+            "workstream_id",
+            "path"
+          ],
+          "predicate": "state = 'approved'"
+        }
+      ]
+    },
+    "launch_output_links": {
+      "domain": "05 Websites CRM launch",
+      "meaning": "Lineage from an approved brief revision to an output owned by another domain",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "workstream_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "launch_workstreams.id"
+        },
+        {
+          "name": "brief_revision_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "website_revision_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "website_revisions.id"
+        },
+        {
+          "name": "course_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "course_versions.id"
+        },
+        {
+          "name": "document_version_id",
+          "type": "uuid",
+          "nullable": true,
+          "references": "document_versions.id"
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "persons.id"
+        }
+      ],
+      "unique": [],
+      "index_candidates": [
+        "workstream_id",
+        "brief_revision_id",
+        "website_revision_id",
+        "course_version_id",
+        "document_version_id"
+      ],
+      "constraints": [],
+      "verbs": "Restricted site-scoped launch commands only; append revisions, never update them.",
+      "history": "Immutable lineage; the output keeps its own state, approval and release.",
+      "security": "Deny direct application access; existing launch scope authority inside restricted commands.",
+      "structured_constraints": [
+        {
+          "name": "launch_output_links_one_target",
+          "kind": "check",
+          "expression": "num_nonnulls(website_revision_id, course_version_id, document_version_id) = 1"
+        },
+        {
+          "name": "launch_output_links_brief_workstream",
+          "kind": "foreign_key",
+          "columns": [
+            "brief_revision_id",
+            "workstream_id"
+          ],
+          "target_table": "launch_brief_revisions",
+          "target_columns": [
+            "id",
+            "workstream_id"
+          ]
+        }
+      ]
     }
   },
   "generated_from": "V0.4.6 f659b4231b853af470b7dc1350f56edc7792cf75",
