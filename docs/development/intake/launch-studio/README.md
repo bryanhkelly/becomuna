@@ -1,19 +1,11 @@
-# Launch Studio — execution entry point
+# WS-LAUNCH-STUDIO: Website authoring and publication integration — execution entry point
 
-**Work ID:** WS-LAUNCH-STUDIO. The [registered work specification](../../work/LAUNCH-STUDIO.md) defines the executable scope. An explicit owner dispatch authorizes the receiving agent to begin bounded implementation; no claim of implementation or acceptance.
+Work ID: **WS-LAUNCH-STUDIO**. Read the [registered specification](../../work/LAUNCH-STUDIO.md), [execution brief](EXECUTION-BRIEF.md), [AGENTS.md](../../../../AGENTS.md), [coordination](../../README.md) and [STATE.json](../../STATE.json). This is transient intake, not a second status register.
 
-Use [the complete execution brief](EXECUTION-BRIEF.md) as assignment context. Read the current [repository instructions](../../../../AGENTS.md), [development coordination](../../README.md) and [STATE.json](../../STATE.json) before claiming work.
+**Website gate remains in force.** Do not merge or resume draft PR #114 until upstream acceptance and explicit owner dispatch. Foundation and Intelligence are separately registered; their independent work is not paused.
 
-## Paused — do not dispatch
+## Copy-ready prompt
 
-The owner paused implementation at [draft PR #114](https://github.com/bryanhkelly/becomuna/pull/114). Preserve the checkpoint and this folder. Await acceptance of the renderer, portfolio and installation work and an explicit revised assignment. The prompt below is historical until reissued.
-
-## Copy-ready agent prompt
-
-> In the Becomuna repository, execute the Launch Studio assignment in `docs/development/intake/launch-studio/EXECUTION-BRIEF.md`. Read Sections 1–3 first, use Sections 4–6 as implementation context, and Sections 7–8 as acceptance and closure requirements. Sections 9–10 are dated source evidence: refresh the actual source, main, integration target, PRs, dependencies and ownership before implementation.
+> Execute WS-LAUNCH-STUDIO from this revised intake only after explicit website dispatch and its registered gates are satisfied. Reconcile draft PR #114 and current main. Consume accepted Foundation, canonical renderer, approved portfolio and installed template versions; prove two-institution deterministic manual preview/publication before adding accepted Intelligence. Do not introduce a competing renderer, schema, template registry or installer.
 >
-> Follow AGENTS.md and the existing agent-first coordination process. Use current main as the integration target recorded in STATE.json. Confirm the actual owner and reconcile existing work before replacing it. Begin deterministic contracts, fixtures and tests immediately after checking overlap. Shared migration allocation is required before introducing a numbered migration, not before independent development. Record actual ownership through the coordinator; do not stop merely to request a second assignment. Deliver the Adult Learning vertical slice: deterministic JSON-to-website generation from SHCU and a contrasting synthetic institution before GPT, then protected WIP/source lineage, contextual editing, exact assets, real previews and canonical approval/publication. Retain all seven template identities, avoid per-tenant source code, use canonical model/API/SDK and approved Brentwood components, preserve permissions, and keep operations independent of AI.
->
-> Execute the implementation and verification, not just a plan. Continue independent authorized work through documented blockers. Use isolated targets, real persisted readback, relevant browser and AI evaluations, and exact CI evidence; do not bypass integration, migration or release authorization. On accepted completion, update existing permanent authorities and registers, record the uniquely named development-log evidence, and have the integration owner retire the registered work and delete `docs/development/intake/launch-studio/` from the active tree. Do not remove it for a partial or blocked outcome. Git retains the historical brief.
-
-This package is transient under the [intake convention](../README.md). The brief preserves Revision 2 requirements; formatting follows the repository standard. Current STATE.json and the registered work specification govern coordination, superseding dated review context in the brief.
+> Follow repository governance. Implement code, tests, actual readback and relevant production-built browser acceptance, not just a plan. Use canonical model, Fastify, generated OpenAPI/SDK and approved Brentwood where applicable. No primary migration, deployment or live publication without separate authorization. Both canonical CI jobs must pass on the exact proposed integration revision. Report exact evidence, blockers and remaining work; close only through the coordinator after acceptance.
