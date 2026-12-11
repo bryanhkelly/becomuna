@@ -137783,7 +137783,27 @@
                         "object",
                         "null"
                       ],
-                      "additionalProperties": true
+                      "additionalProperties": false,
+                      "required": [
+                        "provider",
+                        "model",
+                        "task",
+                        "inputDigest"
+                      ],
+                      "properties": {
+                        "provider": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "task": {
+                          "type": "string"
+                        },
+                        "inputDigest": {
+                          "type": "string"
+                        }
+                      }
                     },
                     "state": {
                       "type": "string",
@@ -138442,7 +138462,27 @@
                               "object",
                               "null"
                             ],
-                            "additionalProperties": true
+                            "additionalProperties": false,
+                            "required": [
+                              "provider",
+                              "model",
+                              "task",
+                              "inputDigest"
+                            ],
+                            "properties": {
+                              "provider": {
+                                "type": "string"
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "task": {
+                                "type": "string"
+                              },
+                              "inputDigest": {
+                                "type": "string"
+                              }
+                            }
                           },
                           "state": {
                             "type": "string",
@@ -139125,7 +139165,27 @@
                         "object",
                         "null"
                       ],
-                      "additionalProperties": true
+                      "additionalProperties": false,
+                      "required": [
+                        "provider",
+                        "model",
+                        "task",
+                        "inputDigest"
+                      ],
+                      "properties": {
+                        "provider": {
+                          "type": "string"
+                        },
+                        "model": {
+                          "type": "string"
+                        },
+                        "task": {
+                          "type": "string"
+                        },
+                        "inputDigest": {
+                          "type": "string"
+                        }
+                      }
                     },
                     "state": {
                       "type": "string",

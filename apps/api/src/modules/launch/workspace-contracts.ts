@@ -87,6 +87,14 @@ export interface Finding {
   evidence?: Evidence[];
 }
 
+/** Identifies exactly what produced an assistant proposal. */
+export interface ProposalGenerator {
+  provider: string;
+  model: string;
+  task: string;
+  inputDigest: string;
+}
+
 const field = (
   label: string,
   type: FieldDefinition['type'],

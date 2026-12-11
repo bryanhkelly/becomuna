@@ -5,6 +5,7 @@ import type {
   BriefChanges,
   BriefField,
   Finding,
+  ProposalGenerator,
   WorkstreamKey,
   WorkstreamState,
 } from './workspace-contracts.js';
@@ -82,7 +83,7 @@ export interface ProposalRow {
   origin: string;
   changes: BriefChanges;
   findings: Finding[];
-  generator: Record<string, unknown> | null;
+  generator: ProposalGenerator | null;
   state: string;
   created_by: string;
   created_at: Date;
@@ -266,7 +267,7 @@ export function submitProposal(
     origin: 'person' | 'assistant';
     changes: BriefChanges;
     findings: Finding[];
-    generator: Record<string, unknown> | null;
+    generator: ProposalGenerator | null;
   },
 ) {
   return sql.query(

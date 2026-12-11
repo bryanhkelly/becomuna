@@ -175,7 +175,9 @@ const proposal = record({
       ['path', 'options', 'evidence'],
     ),
   ),
-  generator: nullable({ type: 'object', additionalProperties: true }),
+  generator: nullable(
+    record({ provider: text, model: text, task: text, inputDigest: text }),
+  ),
   state: choice(['submitted', 'applied', 'rejected']),
   createdBy: uuidSchema,
   createdAt: time,

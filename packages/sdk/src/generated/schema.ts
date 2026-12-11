@@ -58501,7 +58501,10 @@ export interface operations {
                                 }[];
                             }[];
                             generator: {
-                                [key: string]: unknown;
+                                provider: string;
+                                model: string;
+                                task: string;
+                                inputDigest: string;
                             } | null;
                             /** @enum {string} */
                             state: "submitted" | "applied" | "rejected";
@@ -58730,7 +58733,10 @@ export interface operations {
                             }[];
                         }[];
                         generator: {
-                            [key: string]: unknown;
+                            provider: string;
+                            model: string;
+                            task: string;
+                            inputDigest: string;
                         } | null;
                         /** @enum {string} */
                         state: "submitted" | "applied" | "rejected";
@@ -58934,7 +58940,10 @@ export interface operations {
                             }[];
                         }[];
                         generator: {
-                            [key: string]: unknown;
+                            provider: string;
+                            model: string;
+                            task: string;
+                            inputDigest: string;
                         } | null;
                         /** @enum {string} */
                         state: "submitted" | "applied" | "rejected";
