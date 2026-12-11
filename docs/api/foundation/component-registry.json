@@ -687,14 +687,18 @@
       "status": "verified",
       "owner_path": "apps/api/src/modules/launch",
       "public_contracts": [
-        "bounded launch tasks, dependencies, assignment, completion, readiness and history"
+        "bounded launch tasks, dependencies, assignment, completion, readiness and history",
+        "private launch workstreams, inputs, brief revisions, decisions, proposals and output lineage"
       ],
       "dependency_ids": ["AUTH-05"],
       "consumers": [
         "apps/api/src/modules/launch/routes.ts",
         "docs/api/workstreams/ws-06/consumer-contract.md"
       ],
-      "test_refs": ["apps/api/tests/integration/launch-workflows.test.ts"],
+      "test_refs": [
+        "apps/api/tests/integration/launch-workflows.test.ts",
+        "apps/api/tests/integration/launch-workspace.test.ts"
+      ],
       "evidence_ref": "apps/api/tests/integration/launch-workflows.test.ts",
       "verification_mode": "local-postgres",
       "promoted_from_tier": "D",
@@ -712,7 +716,26 @@
           "assignLaunchTask",
           "listLaunchTaskHistory",
           "getLaunchReadiness",
-          "getLaunchOverview"
+          "getLaunchOverview",
+          "openLaunchWorkspace",
+          "getLaunchWorkspace",
+          "appendLaunchInput",
+          "listLaunchInputs",
+          "getLaunchInput",
+          "redactLaunchInput",
+          "getLaunchWorkstream",
+          "transitionLaunchWorkstream",
+          "reviseLaunchBrief",
+          "listLaunchBriefRevisions",
+          "getLaunchBriefRevision",
+          "approveLaunchDecisions",
+          "listLaunchDecisions",
+          "reconsiderLaunchDecision",
+          "submitLaunchProposal",
+          "listLaunchProposals",
+          "decideLaunchProposal",
+          "linkLaunchOutput",
+          "listLaunchOutputs"
         ]
       },
       "evidence": {

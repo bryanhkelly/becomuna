@@ -318,5 +318,16 @@
     "owner": "WS-04",
     "rationale": "Report card grade result pinned to its grading policy and scale version; read-only projection.",
     "status": "candidate"
+  },
+  {
+    "operationId": "listLaunchDecisions",
+    "fields": [
+      "200.items[].field.alternatives[].value",
+      "200.items[].field.value"
+    ],
+    "disposition": "versioned",
+    "owner": "WS-LAUNCH-FOUNDATION",
+    "rationale": "Approved brief value. Its type depends on the field path and is enforced by launch-brief/v1 before persistence; private choice, not an institutional fact.",
+    "status": "candidate"
   }
 ]

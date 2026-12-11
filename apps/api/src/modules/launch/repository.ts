@@ -276,7 +276,7 @@ export function launchOverview(sql: Sql, scope: LaunchScope, launchId: string) {
   return sql.query<{
     id: string;
     state: string;
-    stages: Record<string, unknown>;
+    stages: Record<string, unknown> & { open: { ready: boolean } };
     blockers: string[];
     next_task_id: string | null;
   }>('SELECT * FROM becomuna_auth.ws06_launch_overview($1,$2,$3,$4)', [
