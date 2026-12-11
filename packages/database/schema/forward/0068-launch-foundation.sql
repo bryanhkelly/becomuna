@@ -577,7 +577,11 @@ BEGIN
   IF EXISTS(SELECT 1 FROM launch_decisions d WHERE d.id=ANY(p_ids)) THEN
     SELECT count(*) INTO matched FROM unnest(p_ids,p_paths) s(id,path)
       JOIN launch_decisions d ON d.id=s.id AND d.path=s.path AND d.workstream_id=stream.id AND d.decided_by=actor_id;
-    IF matched=cardinality(p_ids) THEN RETURN stream.revision; END IF;
+    -- One command writes its decisions in one transaction, so a replay naming
+    -- only part of the original batch is a different payload.
+    IF matched=cardinality(p_ids) AND matched=(SELECT count(*) FROM launch_decisions d
+      WHERE d.workstream_id=stream.id AND d.decided_by=actor_id AND d.created_at=(
+        SELECT b.created_at FROM launch_decisions b WHERE b.id=p_ids[1])) THEN RETURN stream.revision; END IF;
     RAISE EXCEPTION 'payload conflict' USING ERRCODE='unique_violation';
   END IF;
   PERFORM becomuna_auth.launch_hold_open(p_launch);

@@ -16,6 +16,7 @@ import type {
   SiteMediaSigner,
 } from './contracts.js';
 import { createLaunchService } from './service.js';
+import { registerLaunchWorkspaceRoutes } from './workspace-routes.js';
 
 const scope = {
   organizationId: uuidSchema,
@@ -85,6 +86,7 @@ export function registerLaunchRoutes(
   const service = createLaunchService(database, signMedia);
   registerReleasedProfessionalProfileRoutes(app, service);
   registerManagedGoLinkRoutes(app, service);
+  registerLaunchWorkspaceRoutes(app, database);
   app.post<{ Params: LaunchScope; Body: { idempotencyKey: string } }>(
     base,
     {
