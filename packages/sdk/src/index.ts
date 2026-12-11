@@ -166,10 +166,28 @@ export async function loadMyLearning(
       ? { 'x-becomuna-operation': workspace.operationId }
       : {}),
   };
+  function requireCurrentCredential() {
+    if (options.accessToken?.() !== token) {
+      throw new Error('Learning workspace changed');
+    }
+  }
+  async function read<T>(request: () => Promise<T>): Promise<T> {
+    requireCurrentCredential();
+    try {
+      const result = await request();
+      requireCurrentCredential();
+      return result;
+    } catch (error) {
+      requireCurrentCredential();
+      throw error;
+    }
+  }
   const classes = await iterateCollection(async (cursor) => {
-    const result = await client.GET('/api/v1/learning-classes', {
-      params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
-    });
+    const result = await read(() =>
+      client.GET('/api/v1/learning-classes', {
+        params: { header, query: { limit: 50, ...(cursor ? { cursor } : {}) } },
+      }),
+    );
     if (!result.data) throw new Error('Learning workspace unavailable');
     return result.data;
   });
@@ -177,9 +195,10 @@ export async function loadMyLearning(
   let complete = classes.complete;
   for (const entry of classes.items) {
     const path = { classId: entry.id };
-    const progress = await client.GET(
-      '/api/v1/classes/{classId}/learning-progress',
-      { params: { header, path } },
+    const progress = await read(() =>
+      client.GET('/api/v1/classes/{classId}/learning-progress', {
+        params: { header, path },
+      }),
     );
     if (!progress.data) {
       complete = false;
@@ -193,15 +212,14 @@ export async function loadMyLearning(
       continue;
     }
     const activities = await iterateCollection(async (cursor) => {
-      const result = await client.GET(
-        '/api/v1/classes/{classId}/curriculum/activities',
-        {
+      const result = await read(() =>
+        client.GET('/api/v1/classes/{classId}/curriculum/activities', {
           params: {
             header,
             path,
             query: { limit: 50, ...(cursor ? { cursor } : {}) },
           },
-        },
+        }),
       );
       if (!result.data) throw new Error('Learning activities unavailable');
       return result.data;
@@ -227,9 +245,7 @@ export async function loadMyLearning(
       activitiesComplete: activities.complete,
     });
   }
-  if (options.accessToken?.() !== token) {
-    throw new Error('Learning workspace changed');
-  }
+  requireCurrentCredential();
   return { items, complete };
 }
 

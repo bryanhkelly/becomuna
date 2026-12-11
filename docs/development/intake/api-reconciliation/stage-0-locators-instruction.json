@@ -1,0 +1,310 @@
+{
+  "status": "Transient Stage 0 lexical locators, not acceptance",
+  "baselines": {
+    "brentwood": "8903b771d15bbb5659163be6e902616bc9aaa98d",
+    "becomuna": "a133052343d1aa98ce0ce8b66469cb55fd83eabf"
+  },
+  "summary": {
+    "files": 6,
+    "functions": 65
+  },
+  "limitations": "Selected state modules, exported function declarations only; no semantic or authorization disposition implied.",
+  "sources": [
+    {
+      "path": "apps/reference/notification-state.ts",
+      "blob": "3201891043014126cc1da9fb87a34ae9a4f22906",
+      "functions": [
+        {
+          "line": 34,
+          "name": "notificationItems"
+        },
+        {
+          "line": 201,
+          "name": "changeNotificationStatus"
+        },
+        {
+          "line": 216,
+          "name": "markNotificationsRead"
+        },
+        {
+          "line": 280,
+          "name": "restoreNotificationEvents"
+        },
+        {
+          "line": 309,
+          "name": "reconcileNotificationEvents"
+        },
+        {
+          "line": 363,
+          "name": "notificationDeliveryHistory"
+        },
+        {
+          "line": 458,
+          "name": "manageNotification"
+        },
+        {
+          "line": 476,
+          "name": "changeNotificationStatuses"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/assignment-state.ts",
+      "blob": "a242b08cc1f3df91f69764b18cac78bcfa411ca2",
+      "functions": [
+        {
+          "line": 30,
+          "name": "initialAssignments"
+        },
+        {
+          "line": 74,
+          "name": "assignmentSubmission"
+        },
+        {
+          "line": 84,
+          "name": "releasedGrade"
+        },
+        {
+          "line": 91,
+          "name": "assignmentStatus"
+        },
+        {
+          "line": 101,
+          "name": "validPoints"
+        },
+        {
+          "line": 105,
+          "name": "submissionAttempt"
+        },
+        {
+          "line": 110,
+          "name": "assignmentRubric"
+        },
+        {
+          "line": 124,
+          "name": "rubricTotal"
+        },
+        {
+          "line": 139,
+          "name": "saveAssignmentDraft"
+        },
+        {
+          "line": 171,
+          "name": "publishAssignment"
+        },
+        {
+          "line": 200,
+          "name": "submitAssignment"
+        },
+        {
+          "line": 224,
+          "name": "requestAssignmentRevision"
+        },
+        {
+          "line": 249,
+          "name": "finalizeAssignmentGrade"
+        },
+        {
+          "line": 291,
+          "name": "releaseAssignmentGrade"
+        },
+        {
+          "line": 374,
+          "name": "restoreAssignments"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/assessment-state.ts",
+      "blob": "ab250bc466cae3403465856b629f2fc0c64cbc5c",
+      "functions": [
+        {
+          "line": 33,
+          "name": "initialAssessment"
+        },
+        {
+          "line": 51,
+          "name": "advanceAssessment"
+        },
+        {
+          "line": 61,
+          "name": "configureAssessment"
+        },
+        {
+          "line": 66,
+          "name": "startAssessment"
+        },
+        {
+          "line": 71,
+          "name": "saveAssessmentResponse"
+        },
+        {
+          "line": 76,
+          "name": "submitAssessment"
+        },
+        {
+          "line": 81,
+          "name": "scoreAssessment"
+        },
+        {
+          "line": 93,
+          "name": "finalizeAssessment"
+        },
+        {
+          "line": 98,
+          "name": "reviewAssessment"
+        },
+        {
+          "line": 108,
+          "name": "adoptAssessment"
+        },
+        {
+          "line": 113,
+          "name": "releaseAssessment"
+        },
+        {
+          "line": 118,
+          "name": "restoreAssessment"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/resource-state.ts",
+      "blob": "3df6b11efd5544d95370c5b4131966aaab62aa42",
+      "functions": [
+        {
+          "line": 46,
+          "name": "initialResources"
+        },
+        {
+          "line": 69,
+          "name": "beginResourceUpload"
+        },
+        {
+          "line": 84,
+          "name": "resolveResourceUpload"
+        },
+        {
+          "line": 93,
+          "name": "createDocumentVersion"
+        },
+        {
+          "line": 119,
+          "name": "pinResourceVersion"
+        },
+        {
+          "line": 142,
+          "name": "lessonResources"
+        },
+        {
+          "line": 155,
+          "name": "describeExternal"
+        },
+        {
+          "line": 218,
+          "name": "registerExternalResource"
+        },
+        {
+          "line": 231,
+          "name": "issueResourceGrant"
+        },
+        {
+          "line": 276,
+          "name": "revokeResourceGrant"
+        },
+        {
+          "line": 280,
+          "name": "resourceGrantActive"
+        },
+        {
+          "line": 283,
+          "name": "restoreResources"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/academic-state.ts",
+      "blob": "03f9c011aea5bf53fc7325126b7cddface333e10",
+      "functions": [
+        {
+          "line": 40,
+          "name": "validAcademicScore"
+        },
+        {
+          "line": 44,
+          "name": "academicReady"
+        },
+        {
+          "line": 50,
+          "name": "academicResult"
+        },
+        {
+          "line": 57,
+          "name": "currentAcademicCredit"
+        },
+        {
+          "line": 61,
+          "name": "changeAcademicRecord"
+        },
+        {
+          "line": 117,
+          "name": "restoreAcademicRecord"
+        },
+        {
+          "line": 143,
+          "name": "academicGradeRows"
+        },
+        {
+          "line": 155,
+          "name": "academicRecordRows"
+        }
+      ]
+    },
+    {
+      "path": "apps/reference/daily-attendance-state.ts",
+      "blob": "1cf24827280631388a5ed27a529144ffaf2994e9",
+      "functions": [
+        {
+          "line": 28,
+          "name": "initialDailyAttendance"
+        },
+        {
+          "line": 43,
+          "name": "currentDailyRecords"
+        },
+        {
+          "line": 48,
+          "name": "recordDaily"
+        },
+        {
+          "line": 82,
+          "name": "requestExcuse"
+        },
+        {
+          "line": 105,
+          "name": "reviewExcuse"
+        },
+        {
+          "line": 128,
+          "name": "submitAbsenceNotice"
+        },
+        {
+          "line": 138,
+          "name": "resolveAbsenceNotice"
+        },
+        {
+          "line": 152,
+          "name": "restoreDailyAttendance"
+        },
+        {
+          "line": 192,
+          "name": "dailyLabel"
+        },
+        {
+          "line": 196,
+          "name": "dailyDate"
+        }
+      ]
+    }
+  ]
+}

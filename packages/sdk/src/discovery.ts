@@ -1,4 +1,8 @@
-import type { createBecomunaClient, Page } from './index.js';
+import {
+  createBecomunaClient,
+  type BecomunaClientOptions,
+  type Page,
+} from './index.js';
 
 export type DiscoveryKind =
   | 'person'
@@ -152,12 +156,12 @@ async function sourcePage(
 }
 
 /** Bounded discovery over existing authorized domain APIs, not a global index.
- * Use a single principal-bound client; cancel/discard on workspace or actor change.
+ * Pin the credential and workspace for the entire search; discard on change.
  * A truncated or denied source never claims exhaustive search.
  */
 export async function discoverWorkspace(
-  client: Client,
-  input: DiscoveryQuery,
+  options: BecomunaClientOptions,
+  input: Readonly<DiscoveryQuery>,
 ): Promise<DiscoveryResult> {
   const query = input.query.trim();
   const normalizedQuery = normalize(query);
@@ -178,6 +182,18 @@ export async function discoverWorkspace(
     throw new Error('Invalid discovery query');
   }
   const criteria = { ...input, query, kinds: [...input.kinds] };
+  const credential = options.accessToken?.();
+  if (!credential) throw new Error('Discovery unavailable');
+  const client = createBecomunaClient({
+    ...options,
+    accessToken: () => credential,
+  });
+  function requireCurrentCredential() {
+    if (criteria.signal?.aborted || options.accessToken?.() !== credential) {
+      throw new Error('Discovery cancelled');
+    }
+  }
+  requireCurrentCredential();
   const items: DiscoveryHit[] = [];
   const sources: DiscoveryResult['sources'] = [];
   for (const kind of new Set(criteria.kinds)) {
@@ -186,14 +202,15 @@ export async function discoverWorkspace(
     const seen = new Set<string>();
     const candidates = new Map<string, DiscoveryHit>();
     for (let i = 0; i < pages; i += 1) {
-      if (input.signal?.aborted) throw new Error('Discovery cancelled');
+      requireCurrentCredential();
       let page: SourcePage;
       try {
         page = await sourcePage(client, criteria, kind, cursor);
       } catch {
-        if (input.signal?.aborted) throw new Error('Discovery cancelled');
+        requireCurrentCredential();
         page = 'unavailable';
       }
+      requireCurrentCredential();
       if (typeof page === 'string') {
         candidates.clear();
         state = page;
@@ -215,7 +232,7 @@ export async function discoverWorkspace(
     items.push(...candidates.values());
     sources.push({ kind, state });
   }
-  if (input.signal?.aborted) throw new Error('Discovery cancelled');
+  requireCurrentCredential();
   items.sort(
     (left, right) =>
       relevance(right.title, normalizedQuery) -
