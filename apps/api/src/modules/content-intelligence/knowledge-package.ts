@@ -8,12 +8,18 @@ import {
   type Locator,
 } from './extraction.js';
 import {
-  projectPdfText,
+  projectDocumentText,
   reconcileDocumentCoverage,
   type CoveragePolicy,
   type DocumentCoverage,
   type DocumentExtraction,
 } from './document-extraction.js';
+import { extractDocxDocument } from './docx-document-engine.js';
+import {
+  buildIssueRegister,
+  tagBlocks,
+  type ReportedIssue,
+} from './issue-register.js';
 import { requireRights, validateKnowledge } from './knowledge.js';
 import { normalizeExtraction } from './normalization.js';
 import {
@@ -82,11 +88,21 @@ function prepareSource(
   if (coverage && !coverage.textCoverageComplete && !document) {
     throw new Error('Unresolved PDF text coverage');
   }
+  // Section text alone cannot show that nothing was lost; its lineage can.
+  if (extraction.schema === 'sectioned-text-extraction/v1' && !document) {
+    throw new Error('Unresolved document coverage');
+  }
   const normalized = normalizeExtraction(extraction);
   const references = inventoryReferences(extraction, source.expectedReferences);
   return {
     extraction,
     references,
+    issueSource: {
+      assetId: source.assetId,
+      extraction,
+      grant,
+      ...(source.document ? { document: source.document } : {}),
+    },
     manifest: {
       role,
       assetId: source.assetId,
@@ -102,14 +118,14 @@ function prepareSource(
   };
 }
 
-/** Binds a page-text extraction to the document extraction and complete
+/** Binds a text extraction to the document extraction and complete
  * coverage it was projected from; the projection is recomputed, not trusted.
  */
 function verifyDocumentLineage(
   extraction: Extraction,
   input: NonNullable<LocalSource['document']>,
 ) {
-  const projected = projectPdfText(input.extraction, input.coverage);
+  const projected = projectDocumentText(input.extraction, input.coverage);
   const coverage = reconcileDocumentCoverage(input.extraction, input.policy);
   if (
     projected.digest !== extraction.digest ||
@@ -175,6 +191,7 @@ export function assembleLocalKnowledgePackage(
   primarySource: LocalSource,
   supportingSources: readonly LocalSource[],
   selections: readonly EvidenceSelection[],
+  reportedIssues: readonly ReportedIssue[] = [],
 ) {
   if (
     !context.organizationId.trim() ||
@@ -270,6 +287,23 @@ export function assembleLocalKnowledgePackage(
       resolvedEvidence: evidenceDigests,
     },
   );
+  const issues = buildIssueRegister(
+    [primary, ...supporting].map(({ issueSource }) => issueSource),
+    reportedIssues,
+  );
+  const evidenceLocators = new Map(
+    evidence.map((item) => [item.digest, item.locator]),
+  );
+  const blockIssues = tagBlocks(
+    issues,
+    blocks.map((block) => ({
+      id: block.id,
+      locators: [
+        ...block.sources,
+        ...block.evidenceDigests.map((item) => evidenceLocators.get(item)!),
+      ],
+    })),
+  );
   const manifest = {
     packageId: context.packageId,
     organizationId: context.organizationId,
@@ -280,6 +314,7 @@ export function assembleLocalKnowledgePackage(
     sources,
     knowledgeDigest: knowledge.digest,
     evidenceDigests: [...evidenceDigests],
+    issueRegisterDigest: issues.digest,
     chunkCoverage: chunks.map(({ locator }) => ({ ...locator })),
     semanticReviewRequired: true,
     referenceReviewRequired: true,
@@ -298,6 +333,8 @@ export function assembleLocalKnowledgePackage(
       assetId: source.manifest.assetId,
       inventory: source.references,
     })),
+    issues,
+    blockIssues,
     candidate: knowledge.candidate,
     reviewRequired: knowledge.reviewRequired,
     readyForRelease: false as const,
@@ -332,9 +369,88 @@ export async function ingestLocalPdfKnowledge(
   );
 }
 
+type DocumentOptions = {
+  policy?: CoveragePolicy;
+  expectedReferences?: readonly ExpectedReference[];
+};
+
+/** Extracts and verifies one rights-cleared source so it can be the primary or
+ * a supporting source. Rights are checked before the bytes are parsed, and
+ * incomplete coverage is rejected.
+ */
+async function prepareLocalDocument(
+  bytes: Uint8Array,
+  assetId: string,
+  grant: unknown,
+  context: PackageContext,
+  role: 'primary' | 'supporting',
+  options: DocumentOptions,
+  extract: (source: Buffer) => DocumentExtraction | Promise<DocumentExtraction>,
+): Promise<LocalSource> {
+  const source = Buffer.from(bytes);
+  const resolved = requireRights(grant, {
+    organizationId: context.organizationId,
+    now: context.now,
+    sourceDigest: sha256(source),
+    profile: role === 'primary' ? context.profile : 'preserve',
+    purpose: 'local_production',
+  });
+  const document = await extract(source);
+  const coverage = reconcileDocumentCoverage(document, options.policy);
+  return {
+    assetId,
+    extraction: projectDocumentText(document, coverage),
+    grant: resolved,
+    expectedReferences: options.expectedReferences ?? [],
+    document: {
+      extraction: document,
+      coverage,
+      ...(options.policy ? { policy: options.policy } : {}),
+    },
+  };
+}
+
+export function prepareLocalPdfSource(
+  bytes: Uint8Array,
+  assetId: string,
+  grant: unknown,
+  context: PackageContext,
+  role: 'primary' | 'supporting',
+  options: DocumentOptions & { extraction?: Partial<PdfDocumentOptions> } = {},
+) {
+  return prepareLocalDocument(
+    bytes,
+    assetId,
+    grant,
+    context,
+    role,
+    options,
+    (source) => extractPdfDocument(source, options.extraction),
+  );
+}
+
+export function prepareLocalDocxSource(
+  bytes: Uint8Array,
+  assetId: string,
+  grant: unknown,
+  context: PackageContext,
+  role: 'primary' | 'supporting',
+  options: DocumentOptions = {},
+) {
+  return prepareLocalDocument(
+    bytes,
+    assetId,
+    grant,
+    context,
+    role,
+    options,
+    extractDocxDocument,
+  );
+}
+
 /** Layout/OCR-aware ingestion: the package pins the engine-independent
  * document extraction and its deterministic coverage, then consumes the
- * unchanged page-text projection. Incomplete coverage is rejected.
+ * unchanged page-text projection.
  */
 export async function ingestLocalPdfDocumentKnowledge(
   bytes: Uint8Array,
@@ -343,36 +459,43 @@ export async function ingestLocalPdfDocumentKnowledge(
   context: PackageContext,
   supporting: readonly LocalSource[],
   selections: readonly EvidenceSelection[],
-  options: {
-    extraction?: Partial<PdfDocumentOptions>;
-    policy?: CoveragePolicy;
-    expectedReferences?: readonly ExpectedReference[];
-  } = {},
+  options: DocumentOptions & { extraction?: Partial<PdfDocumentOptions> } = {},
 ) {
-  const source = Buffer.from(bytes);
-  const resolved = requireRights(grant, {
-    organizationId: context.organizationId,
-    now: context.now,
-    sourceDigest: sha256(source),
-    profile: context.profile,
-    purpose: 'local_production',
-  });
-  const document = await extractPdfDocument(source, options.extraction);
-  const coverage = reconcileDocumentCoverage(document, options.policy);
-  if (!coverage.complete) throw new Error('Unresolved document coverage');
   return assembleLocalKnowledgePackage(
     context,
-    {
+    await prepareLocalPdfSource(
+      bytes,
       assetId,
-      extraction: projectPdfText(document, coverage),
-      grant: resolved,
-      expectedReferences: options.expectedReferences ?? [],
-      document: {
-        extraction: document,
-        coverage,
-        ...(options.policy ? { policy: options.policy } : {}),
-      },
-    },
+      grant,
+      context,
+      'primary',
+      options,
+    ),
+    supporting,
+    selections,
+  );
+}
+
+/** The same verified path for Word sources. */
+export async function ingestLocalDocxDocumentKnowledge(
+  bytes: Uint8Array,
+  assetId: string,
+  grant: unknown,
+  context: PackageContext,
+  supporting: readonly LocalSource[],
+  selections: readonly EvidenceSelection[],
+  options: DocumentOptions = {},
+) {
+  return assembleLocalKnowledgePackage(
+    context,
+    await prepareLocalDocxSource(
+      bytes,
+      assetId,
+      grant,
+      context,
+      'primary',
+      options,
+    ),
     supporting,
     selections,
   );

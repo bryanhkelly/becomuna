@@ -37,13 +37,33 @@
       "spec": "work/ACCEPTANCE.md"
     },
     {
+      "id": "WS-LAUNCH-FOUNDATION",
+      "status": "queued",
+      "title": "Build reusable Launch Studio workspace, intake, provenance and decision foundation",
+      "dependsOn": [],
+      "pullRequests": [],
+      "spec": "work/LAUNCH-FOUNDATION.md"
+    },
+    {
+      "id": "WS-LAUNCH-INTELLIGENCE",
+      "status": "queued",
+      "title": "Build provider-independent Launch Studio intelligence and proposed edits",
+      "dependsOn": ["WS-LAUNCH-FOUNDATION"],
+      "pullRequests": [],
+      "spec": "work/LAUNCH-INTELLIGENCE.md"
+    },
+    {
       "id": "WS-LAUNCH-STUDIO",
       "status": "blocked",
-      "title": "Deliver GPT-assisted Launch Studio Adult Learning vertical slice",
-      "dependsOn": ["WS-WEBSITE-RENDERER", "WS-TEMPLATE-INSTALL"],
+      "title": "Integrate Launch Studio website authoring, preview and publication",
+      "dependsOn": [
+        "WS-LAUNCH-FOUNDATION",
+        "WS-WEBSITE-RENDERER",
+        "WS-TEMPLATE-INSTALL"
+      ],
       "pullRequests": [113, 114],
       "spec": "work/LAUNCH-STUDIO.md",
-      "blocker": "Owner-directed pause at draft PR #114. Await accepted canonical public renderer, template portfolio artifact, installation and explicit revised assignment; preserve checkpoint."
+      "blocker": "Website-dependent implementation remains paused at draft PR #114 pending accepted renderer, approved portfolio and installed template artifact, foundation acceptance, and explicit owner dispatch for website scope. Intelligence integration is separately gated; independent Foundation and Intelligence assignments may proceed."
     },
     {
       "id": "WS-WEBSITE-RENDERER",

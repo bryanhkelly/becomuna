@@ -68,6 +68,7 @@ void test('DI-01: 191-page layout extraction with page provenance and omission r
     );
     const block = unit.blocks[0]!;
     assert.equal(unit.text.slice(block.start, block.end), block.text);
+    assert.ok(block.bbox);
     assert.ok(block.bbox.x0 > 0.1 && block.bbox.x0 < 0.13);
     assert.ok(block.bbox.y0 > 0.1 && block.bbox.y1 < 0.15);
   }

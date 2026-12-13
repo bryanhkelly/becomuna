@@ -129,7 +129,13 @@ void test('figures associate only with caption blocks on the same unit', () => {
       },
     ],
     figures: [
-      { id: 'f1', bbox: box, captionBlockId: 'cap1', imageDigest: null },
+      {
+        id: 'f1',
+        bbox: box,
+        captionBlockId: 'cap1',
+        imageDigest: null,
+        altText: null,
+      },
     ],
   };
   assert.equal(build([unit]).units[0]!.figures[0]!.captionBlockId, 'cap1');

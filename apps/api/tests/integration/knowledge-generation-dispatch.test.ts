@@ -58,10 +58,8 @@ void test(
     try {
       psql(maintenance, ['-c', 'CREATE DATABASE ' + name]);
       createdDatabase = true;
+      // Migration 0066 tables and restricted commands are part of schema.sql.
       file('packages/database/schema/schema.sql');
-      file(
-        'packages/database/schema/candidates/knowledge-generation-execution.sql',
-      );
       query(`
         INSERT INTO public.organizations(id,name,legal_name,status)
         VALUES('00000000-0000-4000-8000-000000000001','Generation fixture','Generation fixture','active');

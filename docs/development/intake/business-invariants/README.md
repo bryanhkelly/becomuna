@@ -1,0 +1,3 @@
+# WS-BUSINESS-INVARIANTS — execution entry point
+
+You are explicitly assigned WS-BUSINESS-INVARIANTS in bryanhkelly/becomuna, subject to coordinator registration and ownership confirmation. Retrieve and execute [EXECUTION-BRIEF.md](EXECUTION-BRIEF.md) from main. Follow AGENTS.md, STATE.json and existing governance. Implement and verify the bounded scope end to end; do not stop at recommendations. Coordinate shared files, existing owners and migrations. Continue independent work through blockers. Integrate to main only through required CI and coordinator. No primary migration, deployment, package-pin change or performance optimization. Record exact evidence and request independent acceptance.
