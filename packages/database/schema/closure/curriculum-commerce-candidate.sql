@@ -36,6 +36,7 @@ BEGIN
   END IF;
   v_curriculum := v_order.buyer_organization_id IS NOT NULL;
   IF v_curriculum THEN
+    PERFORM becomuna_auth.require_curriculum_record_workspace(v_order.seller_organization_id);
     PERFORM becomuna_auth.require_finance_actor(p_session,p_digest,v_order.seller_organization_id);
     IF NOT becomuna_auth.actor_has_organization_permission(v_order.seller_organization_id,'write_finance') THEN
       RAISE EXCEPTION 'purchase not authorized' USING ERRCODE='insufficient_privilege';
@@ -145,6 +146,7 @@ BEGIN
  END IF;
  SELECT * INTO pl FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
  IF po.buyer_organization_id IS NOT NULL THEN
+  PERFORM becomuna_auth.require_curriculum_record_workspace(po.seller_organization_id);
   IF NOT becomuna_auth.actor_has_organization_permission(po.seller_organization_id,'write_finance') THEN
    RAISE EXCEPTION 'payment not authorized' USING ERRCODE='insufficient_privilege';
   END IF;
@@ -185,7 +187,8 @@ BEGIN
  IF po.state<>'accepted' OR pl.state<>'open' OR inv.state<>'issued' OR il.invoice_state<>'issued'
     OR pay.state IS DISTINCT FROM 'settled' OR pay.currency IS DISTINCT FROM po.currency
     OR NOT EXISTS(SELECT 1 FROM payment_provider_events e WHERE e.payment_id=pay.id
-       AND e.provider=pay.provider AND e.provider_account=pay.provider_account AND e.state='applied') THEN
+       AND e.provider=pay.provider AND e.provider_account=pay.provider_account AND e.state='applied'
+       AND (po.buyer_organization_id IS NULL OR (e.verified_at IS NOT NULL AND e.event_kind='payment.settled'))) THEN
   RAISE EXCEPTION 'payment not allocatable' USING ERRCODE='check_violation';
  END IF;
  SELECT b.outstanding INTO due FROM invoice_line_balance(il.id) b;

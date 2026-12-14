@@ -26,6 +26,7 @@ BEGIN
  SELECT * INTO pl FROM purchase_order_lines WHERE order_id=p_order FOR UPDATE;
  institutional:=po.buyer_organization_id IS NOT NULL;
  IF institutional THEN
+  PERFORM becomuna_auth.require_curriculum_record_workspace(po.seller_organization_id);
   IF NOT becomuna_auth.actor_has_organization_permission(po.seller_organization_id,'write_finance') THEN
    RAISE EXCEPTION 'refund not authorized' USING ERRCODE='insufficient_privilege';
   END IF;

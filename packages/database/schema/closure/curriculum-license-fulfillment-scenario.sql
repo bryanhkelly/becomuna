@@ -306,7 +306,22 @@ BEGIN
     RAISE EXCEPTION 'buyer issued seller invoice';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  -- Organization finance permission must not escape the selected workspace.
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.invoice_personal_purchase(sess,token,paid_order,invoice,invoice_line,obligation);
+    RAISE EXCEPTION 'invoice crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.invoice_personal_purchase(sess,token,paid_order,invoice,invoice_line,obligation);
+    RAISE EXCEPTION 'invoice escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
   SELECT * INTO result FROM becomuna_auth.invoice_personal_purchase(sess,token,paid_order,invoice,invoice_line,obligation);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   IF result.state IS DISTINCT FROM 'issued' OR result.total IS DISTINCT FROM 100::numeric
     OR result.invoice_id IS DISTINCT FROM invoice THEN RAISE EXCEPTION 'institutional invoice receipt mismatch'; END IF;
   PERFORM becomuna_auth.invoice_personal_purchase(sess,token,paid_order,invoice,invoice_line,obligation);
@@ -396,6 +411,18 @@ BEGIN
     RAISE EXCEPTION 'unverified payment allocated';
   EXCEPTION WHEN check_violation THEN NULL; END;
   RESET ROLE;
+  -- Applied but unrelated event evidence must not authorize a B2B payment.
+  BEGIN
+    INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,verified_at,event_kind,payload_digest,state)
+      VALUES(gen_random_uuid(),'synthetic','fixture',payment::text||'-wrong-kind',payment,now(),'refund.settled',repeat('a',64),'applied');
+    SET LOCAL ROLE becomuna_app;
+    BEGIN
+      PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,payment,allocation,allocation_request);
+      RAISE EXCEPTION 'unrelated provider event authorized payment allocation';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RESET ROLE;
+    RAISE EXCEPTION USING ERRCODE='PZ015',MESSAGE='rollback test-only wrong-kind event';
+  EXCEPTION WHEN SQLSTATE 'PZ015' THEN NULL; END;
   INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,verified_at,event_kind,payload_digest,state)
     VALUES(gen_random_uuid(),'synthetic','fixture',payment::text,payment,now(),'payment.settled',repeat('a',64),'applied');
   SET LOCAL ROLE becomuna_app;
@@ -409,7 +436,22 @@ BEGIN
     PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,free_order,payment,allocation,allocation_request);
     RAISE EXCEPTION 'unrelated order allocated';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- Organization finance permission must not escape the selected workspace.
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,payment,allocation,allocation_request);
+    RAISE EXCEPTION 'allocation crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,payment,allocation,allocation_request);
+    RAISE EXCEPTION 'allocation escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
   SELECT * INTO result FROM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,payment,allocation,allocation_request);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   IF result.allocation_id IS DISTINCT FROM allocation OR result.allocated IS DISTINCT FROM 100::numeric
     OR result.outstanding IS DISTINCT FROM 0::numeric THEN RAISE EXCEPTION 'allocation receipt mismatch'; END IF;
   PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,payment,allocation,allocation_request);
@@ -587,7 +629,22 @@ BEGIN
     PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,free_order,partial_refund,partial_allocation,partial_request);
     RAISE EXCEPTION 'unrelated refund reconciled';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- Organization finance permission must not escape the selected workspace.
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  BEGIN
+    PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,partial_refund,partial_allocation,partial_request);
+    RAISE EXCEPTION 'refund crossed selected organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','false',true);
+  BEGIN
+    PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,partial_refund,partial_allocation,partial_request);
+    RAISE EXCEPTION 'refund escaped narrowed workspace';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
   SELECT * INTO result FROM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,partial_refund,partial_allocation,partial_request);
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   IF result.amount IS DISTINCT FROM 40::numeric OR result.allocated IS DISTINCT FROM 60::numeric THEN RAISE EXCEPTION 'partial refund balance mismatch'; END IF;
   PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,partial_refund,partial_allocation,partial_request);
   BEGIN
