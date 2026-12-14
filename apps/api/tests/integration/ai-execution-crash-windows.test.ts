@@ -183,10 +183,12 @@ void test(
           assert.equal(reserve(key, digest), 't');
           let calls = 0;
           let store = await restartWorker(0);
-          const receipt = await dispatchGeneration(store, key, digest, () => {
-            calls += 1;
-            return Promise.resolve(receiptFor(key, digest));
-          });
+          const claim = await store.claim(key, digest);
+          assert.ok(claim);
+          assert.equal(claim.revision, 1);
+          calls += 1;
+          const receipt = receiptFor(key, digest);
+          await store.recordReceipt(claim, receipt);
           assert.equal(calls, 1);
           assert.equal(execution(key), `submitted:2:${receipt.artifactDigest}`);
           store = await restartWorker(0);
@@ -270,10 +272,12 @@ void test(
           assert.equal(reserve(key, digest), 't');
           let store = await restartWorker(0);
           let calls = 0;
-          const receipt = await dispatchGeneration(store, key, digest, () => {
-            calls += 1;
-            return Promise.resolve(receiptFor(key, digest));
-          });
+          const claim = await store.claim(key, digest);
+          assert.ok(claim);
+          assert.equal(claim.revision, 1);
+          calls += 1;
+          const receipt = receiptFor(key, digest);
+          await store.recordReceipt(claim, receipt);
           // Consumer loss occurs after the durable receipt, before any native import.
           store = await restartWorker(0);
           await assert.rejects(
