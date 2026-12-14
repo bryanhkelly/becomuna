@@ -33,6 +33,7 @@ ORDER = (
     "curriculum-marketplace-read-candidate.sql",
     "curriculum-offering-publication-candidate.sql",
     "curriculum-offering-pricing-candidate.sql",
+    "curriculum-commercial-terms-candidate.sql",
 )
 
 
@@ -55,7 +56,7 @@ def stage_model(model: dict, delta: dict) -> str:
         if not new_columns or not new_checks:
             raise SystemExit(f"{name} delta is empty or partially applied")
         for column in new_columns:
-            if not column["nullable"] or column["type"] not in ("uuid", "timestamptz"):
+            if not column["nullable"] or column["type"] not in ("uuid", "timestamptz", "text"):
                 raise SystemExit("unexpected curriculum column contract")
         names = ", ".join("'" + col["name"] + "'" for col in new_columns)
         # Fresh compile already creates the columns and constraints from the
@@ -89,7 +90,7 @@ def stage_model(model: dict, delta: dict) -> str:
         current["structured_constraints"].extend(new_checks)
         added += len(new_columns)
         checks += len(new_checks)
-    if (added, checks) != (7, 4):
+    if (added, checks) != (11, 5):
         raise SystemExit("unexpected curriculum model delta size")
     return "\n".join(statements)
 
@@ -220,18 +221,18 @@ SELECT 'column|' || table_name || '|' || column_name || '|' ||
        data_type || '|' || is_nullable
 FROM information_schema.columns
 WHERE table_schema='public'
-  AND table_name IN ('distribution_agreements','purchase_order_lines')
+  AND table_name IN ('distribution_agreements','purchase_order_lines','revenue_share_agreements')
   AND column_name LIKE 'curriculum_%'
 UNION ALL
 SELECT 'constraint|' || conrelid::regclass::text || '|' || pg_get_constraintdef(oid)
 FROM pg_constraint
-WHERE conrelid IN ('distribution_agreements'::regclass,'purchase_order_lines'::regclass)
+WHERE conrelid IN ('distribution_agreements'::regclass,'purchase_order_lines'::regclass,'revenue_share_agreements'::regclass)
   AND pg_get_constraintdef(oid) LIKE '%curriculum_%'
 UNION ALL
 SELECT 'trigger|' || pg_get_triggerdef(oid)
 FROM pg_trigger
 WHERE NOT tgisinternal
-  AND tgname IN ('curriculum_distribution_mandate_history','purchase_line_curriculum_pin')
+  AND tgname IN ('curriculum_distribution_mandate_history','purchase_line_curriculum_pin','curriculum_revenue_share_history')
 ORDER BY 1;
 """
 
@@ -251,9 +252,9 @@ ORDER BY 1;
 
     baseline = query(databases[0], catalog_sql)
     entries = baseline.splitlines()
-    if (sum(x.startswith("column|") for x in entries) != 7
-            or sum(x.startswith("constraint|") for x in entries) != 9
-            or sum(x.startswith("trigger|") for x in entries) != 2):
+    if (sum(x.startswith("column|") for x in entries) != 11
+            or sum(x.startswith("constraint|") for x in entries) != 12
+            or sum(x.startswith("trigger|") for x in entries) != 3):
         raise SystemExit("staged curriculum structural catalog incomplete")
     for database in databases[1:]:
         if query(database, catalog_sql) != baseline:

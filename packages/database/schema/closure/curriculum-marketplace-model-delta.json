@@ -262,6 +262,105 @@
           "expression": "curriculum_course_version_id IS NULL OR (\n      requested_deployment_id IS NULL AND quantity=1\n      AND beneficiary_organization_id IS NOT NULL AND beneficiary_person_id IS NULL\n    )"
         }
       ]
+    },
+    "revenue_share_agreements": {
+      "domain": "06 Commerce partnerships intelligence",
+      "meaning": "Partner share terms",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "pk": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "relationship_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "relationships.id"
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "terms",
+          "type": "jsonb",
+          "nullable": false
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_proposed_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_decided_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "persons.id"
+        },
+        {
+          "name": "curriculum_decided_at",
+          "type": "timestamptz",
+          "nullable": true
+        },
+        {
+          "name": "curriculum_decision",
+          "type": "text",
+          "nullable": true
+        }
+      ],
+      "unique": [
+        [
+          "relationship_id",
+          "revision"
+        ]
+      ],
+      "constraints": [
+        "valid_to > valid_from when both non-null.",
+        "revision >= 1."
+      ],
+      "index_candidates": [
+        "relationship_id"
+      ],
+      "verbs": "Domain-specific operations only; see invariants and verification plan.",
+      "history": "Effective dates and revocation; no overwrite of historical interval",
+      "security": "Owner and resource scope; deny by default; no implicit relationship access",
+      "structured_constraints": [
+        {
+          "name": "revenue_share_agreements_positive_validity",
+          "kind": "check",
+          "expression": "valid_from IS NULL OR valid_to IS NULL OR valid_to > valid_from"
+        },
+        {
+          "name": "revenue_share_agreements_positive_revision",
+          "kind": "check",
+          "expression": "revision >= 1"
+        },
+        {
+          "name": "curriculum_revenue_share_decision_complete",
+          "kind": "check",
+          "expression": "(curriculum_proposed_by IS NULL AND curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL AND (terms->>'kind') IS DISTINCT FROM 'curriculum_revenue_share_v1') OR (curriculum_proposed_by IS NOT NULL AND (terms->>'kind') IS NOT DISTINCT FROM 'curriculum_revenue_share_v1' AND ((curriculum_decided_by IS NULL AND curriculum_decided_at IS NULL AND curriculum_decision IS NULL) OR (curriculum_decided_by IS NOT NULL AND curriculum_decided_at IS NOT NULL AND curriculum_decided_at >= created_at AND curriculum_decision IS NOT NULL AND curriculum_decision IN ('accepted','rejected','withdrawn'))))"
+        }
+      ]
     }
   }
 }

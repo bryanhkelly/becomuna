@@ -29,7 +29,8 @@ DECLARE
   supplier_sess uuid:=gen_random_uuid(); buyer_sess uuid:=gen_random_uuid(); paid_buyer_sess uuid:=gen_random_uuid();
   actor_row record; manager_permission uuid; manager_role uuid:=gen_random_uuid();
   paid_da uuid:=gen_random_uuid();
-  rev_type uuid:=gen_random_uuid(); rev_rel uuid:=gen_random_uuid(); rev_agreement uuid:=gen_random_uuid(); payable uuid:=gen_random_uuid();
+  rev_rel uuid:=gen_random_uuid(); rev_agreement uuid:=gen_random_uuid(); payable uuid:=gen_random_uuid();
+  rejected_share uuid:=gen_random_uuid(); withdrawn_share uuid:=gen_random_uuid();
   order_request uuid:=gen_random_uuid(); paid_order_request uuid:=gen_random_uuid();
   mandate_end timestamptz:=now()+interval '30 days';
   buyer_op uuid:=gen_random_uuid(); paid_op uuid:=gen_random_uuid(); seller_op uuid:=gen_random_uuid(); supplier_op uuid:=gen_random_uuid();
@@ -80,17 +81,13 @@ BEGIN
     (supplier_actor,'Supplier','Fixture','active'),(seller_actor,'Finance','Fixture','active'),
     (buyer_actor,'Buyer','Fixture','active'),(paid_buyer_actor,'Paid buyer','Fixture','active');
   INSERT INTO entity_refs(id,organization_id,kind) VALUES(src,supplier,'organization'),(dst,distributor,'organization'),(buyer_ref,buyer,'organization'),(paid_buyer_ref,paid_buyer,'organization');
-  INSERT INTO relationship_types(id,code,source_kind,target_kind,requires_acyclic) VALUES(rev_type,'fixture_supplier_'||rev_type::text,'organization','organization',false);
-  INSERT INTO relationships(id,type_id,source_id,target_id,proposed_by,accepted_by,state,valid_from)
-    VALUES(rev_rel,rev_type,src,dst,supplier_actor,seller_actor,'accepted',now()-interval '1 day');
-  INSERT INTO revenue_share_agreements(id,relationship_id,revision,terms,valid_from)
-    VALUES(rev_agreement,rev_rel,1,'{"kind":"curriculum_revenue_share_v1","basis":"net_allocated_payment","supplierShareBps":7000}',now()-interval '1 day');
   INSERT INTO roles(id,code,name) VALUES(role_id_new,'curriculum_fixture_'||role_id_new::text,'Fixture finance');
   INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'write_finance') ON CONFLICT(code) DO NOTHING;
   SELECT id INTO permission_id_new FROM permissions WHERE code='write_finance';
   INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),role_id_new,permission_id_new);
   INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-    VALUES(gen_random_uuid(),seller_actor,role_id_new,dst,now()-interval '1 hour');
+    VALUES(gen_random_uuid(),seller_actor,role_id_new,dst,now()-interval '1 hour'),
+          (gen_random_uuid(),supplier_actor,role_id_new,src,now()-interval '1 hour');
   INSERT INTO roles(id,code,name) VALUES(manager_role,'curriculum_manager_'||manager_role::text,'Fixture manager');
   INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'manage_organization') ON CONFLICT(code) DO NOTHING;
   SELECT id INTO manager_permission FROM permissions WHERE code='manage_organization';
@@ -116,6 +113,79 @@ BEGIN
     INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
       VALUES(gen_random_uuid(),actor_row.session_id,acct,actor_row.person_id,self_grant,'self','self',now()-interval '1 minute');
   END LOOP;
+
+  -- Native affiliation and bilateral compensation lifecycle, no inserted commercial records.
+  GRANT EXECUTE ON FUNCTION becomuna_auth.propose_curriculum_revenue_share(uuid,text,uuid,uuid,uuid,integer,timestamptz),
+    becomuna_auth.decide_curriculum_revenue_share(uuid,text,uuid,uuid,text),
+    becomuna_auth.list_curriculum_revenue_shares(uuid,text,uuid,integer,uuid) TO becomuna_app;
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM becomuna_auth.propose_affiliation(supplier_sess,repeat('c',64),rev_rel,'affiliated_with',supplier,'organization',distributor);
+  BEGIN
+    PERFORM becomuna_auth.propose_curriculum_revenue_share(supplier_sess,repeat('c',64),supplier,rev_rel,rev_agreement,7000,NULL);
+    RAISE EXCEPTION 'unaccepted relationship used for compensation';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM becomuna_auth.accept_affiliation(sess,token,rev_rel);
+  PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  BEGIN
+    PERFORM becomuna_auth.propose_curriculum_revenue_share(supplier_sess,repeat('c',64),supplier,rev_rel,rev_agreement,10001,NULL);
+    RAISE EXCEPTION 'invalid compensation accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  SELECT * INTO result FROM becomuna_auth.propose_curriculum_revenue_share(supplier_sess,repeat('c',64),supplier,rev_rel,rev_agreement,7000,NULL);
+  IF result.decision<>'proposed' OR result.revision<>1 OR result.decided_at IS NOT NULL THEN RAISE EXCEPTION 'commercial proposal receipt mismatch'; END IF;
+  PERFORM becomuna_auth.propose_curriculum_revenue_share(supplier_sess,repeat('c',64),supplier,rev_rel,rev_agreement,7000,NULL);
+  BEGIN
+    PERFORM becomuna_auth.propose_curriculum_revenue_share(supplier_sess,repeat('c',64),supplier,rev_rel,rev_agreement,8000,NULL);
+    RAISE EXCEPTION 'changed commercial replay accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_revenue_shares(supplier_sess,repeat('c',64),supplier,50,NULL)
+     WHERE agreement_id=rev_agreement AND decision='proposed' AND NOT effective) THEN RAISE EXCEPTION 'unaccepted terms effective'; END IF;
+  BEGIN
+    PERFORM becomuna_auth.decide_curriculum_revenue_share(supplier_sess,repeat('c',64),supplier,rev_agreement,'accepted');
+    RAISE EXCEPTION 'supplier self-accepted terms';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM becomuna_auth.propose_curriculum_revenue_share(supplier_sess,repeat('c',64),supplier,rev_rel,rejected_share,6000,NULL);
+  PERFORM becomuna_auth.propose_curriculum_revenue_share(supplier_sess,repeat('c',64),supplier,rev_rel,withdrawn_share,5000,NULL);
+  PERFORM becomuna_auth.decide_curriculum_revenue_share(supplier_sess,repeat('c',64),supplier,withdrawn_share,'withdrawn');
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',distributor::text,true);
+  PERFORM becomuna_auth.decide_curriculum_revenue_share(sess,token,distributor,rejected_share,'rejected');
+  SELECT * INTO result FROM becomuna_auth.decide_curriculum_revenue_share(sess,token,distributor,rev_agreement,'accepted');
+  IF result.decision<>'accepted' OR result.supplier_share_bps<>7000 OR result.decided_at IS NULL THEN RAISE EXCEPTION 'commercial acceptance receipt mismatch'; END IF;
+  PERFORM becomuna_auth.decide_curriculum_revenue_share(sess,token,distributor,rev_agreement,'accepted');
+  BEGIN
+    PERFORM becomuna_auth.decide_curriculum_revenue_share(sess,token,distributor,withdrawn_share,'accepted');
+    RAISE EXCEPTION 'withdrawn proposal accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    PERFORM becomuna_auth.decide_curriculum_revenue_share(sess,token,distributor,rejected_share,'accepted');
+    RAISE EXCEPTION 'rejected proposal accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  IF (SELECT count(*) FROM becomuna_auth.list_curriculum_revenue_shares(sess,token,distributor,50,NULL))<>3
+    OR (SELECT count(*) FROM becomuna_auth.list_curriculum_revenue_shares(sess,token,distributor,50,NULL) WHERE effective)<>1 THEN
+    RAISE EXCEPTION 'commercial agreement inventory mismatch'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',buyer::text,true);
+  IF EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_revenue_shares(buyer_sess,repeat('d',64),buyer,50,NULL)) THEN
+    RAISE EXCEPTION 'foreign commercial agreements exposed'; END IF;
+  RESET ROLE;
+  IF NOT EXISTS(SELECT 1 FROM revenue_share_agreements WHERE id=rev_agreement AND curriculum_proposed_by=supplier_actor AND curriculum_decided_by=seller_actor AND curriculum_decision='accepted')
+    OR (SELECT count(*) FROM revenue_share_agreements WHERE relationship_id=rev_rel)<>3 THEN
+    RAISE EXCEPTION 'commercial decision lineage mismatch'; END IF;
+  BEGIN
+    UPDATE revenue_share_agreements SET terms='{}' WHERE id=rev_agreement;
+    RAISE EXCEPTION 'accepted compensation mutable';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    DELETE FROM revenue_share_agreements WHERE id=rev_agreement;
+    RAISE EXCEPTION 'accepted compensation deleted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
 
   INSERT INTO currencies(id,code,minor_units) VALUES(gen_random_uuid(),'USD',2) ON CONFLICT(code) DO NOTHING;
   INSERT INTO programs(id,publisher_id,title,status) VALUES(prog,supplier,'Product','active');
@@ -245,6 +315,18 @@ BEGIN
     PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,paid_da,mandate_end,license_end,NULL);
     RESET ROLE;
     RAISE EXCEPTION 'paid offer without explicit compensation accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    SET LOCAL ROLE becomuna_app;
+    PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,paid_da,mandate_end,license_end,rejected_share);
+    RESET ROLE;
+    RAISE EXCEPTION 'rejected compensation permitted a paid listing';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    SET LOCAL ROLE becomuna_app;
+    PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,paid_da,mandate_end,license_end,withdrawn_share);
+    RESET ROLE;
+    RAISE EXCEPTION 'withdrawn compensation permitted a paid listing';
   EXCEPTION WHEN check_violation THEN NULL; END;
   SET LOCAL ROLE becomuna_app;
   PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,paid_da,mandate_end,license_end,rev_agreement);
@@ -991,9 +1073,7 @@ BEGIN
     IF has_function_privilege('becomuna_app','becomuna_auth.require_offering_price_owner(uuid,text,uuid,uuid)','EXECUTE') THEN
       RAISE EXCEPTION 'private price authority exposed';
     END IF;
-    -- Initial persona authority only; business prices originate in commands.
-    INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
-      VALUES(gen_random_uuid(),supplier_actor,role_id_new,src,now()-interval '1 hour');
+    -- Business prices originate in commands.
     SET LOCAL ROLE becomuna_app;
     PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
     PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
