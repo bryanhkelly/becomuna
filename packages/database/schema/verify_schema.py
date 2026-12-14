@@ -102,8 +102,21 @@ PRIVATE_EVIDENCE = {
     "knowledge_package_revision_sources",
     "production_requirement_revisions",
     "production_candidates",
+    # Forward 0068 launch workspace: restricted commands only.
+    "launch_workstreams",
+    "launch_inputs",
+    "launch_proposals",
+    "launch_brief_revisions",
+    "launch_decisions",
+    "launch_output_links",
 }
 EXPECTED_TRIGGERS = {
+    # Forward 0068 launch workspace evidence.
+    ("launch_inputs", "launch_input_append_only"),
+    ("launch_proposals", "launch_proposal_decided_once"),
+    ("launch_brief_revisions", "launch_brief_revision_immutable"),
+    ("launch_decisions", "launch_decision_reconsidered_once"),
+    ("launch_output_links", "launch_output_link_immutable"),
     # Forward 0067 immutable knowledge production evidence.
     ("knowledge_package_revisions", "knowledge_package_revision_immutable"),
     ("knowledge_package_revision_sources", "knowledge_package_revision_source_immutable"),
