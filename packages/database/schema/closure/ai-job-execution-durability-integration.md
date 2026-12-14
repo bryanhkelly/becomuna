@@ -9,6 +9,7 @@ The detailed behavioral authority is `docs/development/log/2026-12/2026-12-14-ai
 - `ai-job-execution-durability-model-delta.json`: complete desired definitions for four new tables and three extended tables, with existing model prefixes preserved.
 - `stage_ai_execution_durability.py`: builds/reconciles the delta and compiles it in a new staging directory outside the repository. It never writes the canonical logical model, generated schema, forward migration or manifest.
 - `test_ai_execution_durability_delta.py`: six static tests for scope, prefix preservation, tenant identities, forbidden check subqueries, composite-FK targets, fencing and native artifact idempotency.
+- `verify_ai_execution_durability_fresh.py`: psql-backed comparison of all affected columns, named constraints and partial unique indexes, plus direct table-privilege assertions for application and worker roles.
 
 New tables:
 
@@ -39,13 +40,15 @@ Observed on the source baseline:
 
 - Static tests: **6 passed, 0 failed**.
 - Canonical compiler: wrote a 50,903-line staged schema and `--check` matched the staged logical model.
+- Fresh execution: the complete staged schema applied with `ON_ERROR_STOP=1` on an isolated, workspace-owned PostgreSQL 18.7 cluster; 449 user tables were present and the server was stopped afterward.
+- Fresh model-to-catalog verification: **7 affected tables, 149 columns, 101 named constraints and 2 partial unique indexes** matched the delta. Direct SELECT/INSERT/UPDATE/DELETE privileges on all four new tables were absent for `becomuna_app` and `becomuna_generation_worker`.
 - Staged model SHA-256: `82c1979fc837fd9e214622cfd5486266ba878693bb5bf05218747b7f4c50a804`.
 - Staged generated-schema SHA-256: `56e2186f271cfba2639ee8f137f029066757cc4d5fb66bfaae2bb26dc3aed408`.
 - Canonical model, schema, forward migrations and manifest were not modified by the rehearsal.
 
 The compiler exposed an initial candidate defect: PostgreSQL does not permit subqueries in CHECK constraints. The candidate now uses structural array-shape/containment checks only. Duplicate-free array entries and per-entry model/profile/region formats must be validated by the trusted provider-configuration command and its regression tests; no such command is claimed implemented here.
 
-No `psql` client or disposable database target is available in this environment. **Fresh schema SQL execution, historical upgrade, catalog comparison and restricted-role acceptance remain unexecuted.** Compiler success is not database acceptance.
+Fresh compiled-schema execution and the bounded model-to-fresh-catalog comparison are now complete. **Historical upgrade, fresh-versus-upgraded full catalog/RLS/function/ACL equivalence and restricted-role command acceptance remain unexecuted.** The fresh catalog check does not claim that the future migration supplies the required RLS, restricted commands or operational behavior.
 
 ## Integration after WS-00 allocation
 
