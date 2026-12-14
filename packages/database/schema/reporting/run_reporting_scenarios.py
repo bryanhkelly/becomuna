@@ -161,7 +161,7 @@ ORDER BY c.relname,k.conname,k.contype,pg_get_constraintdef(k.oid);
         for scenario in (
             "ws09b-runtime-boundary", "ws09b-actor-capture", "ws09b-actor-union",
             "ws09b-governance", "ws09b-discovery", "ws09b-observation-readback",
-            "ws09e-executive-scorecard",
+            "ws09e-executive-scorecard", "ws09f-operational-scorecard",
         ):
             psql_file(REPORTING / f"{scenario}-scenario.sql", name)
             print(f"{name}: {scenario} passed", flush=True)
