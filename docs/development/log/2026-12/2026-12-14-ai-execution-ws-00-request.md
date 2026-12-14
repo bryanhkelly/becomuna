@@ -2,7 +2,9 @@
 
 ## Meaningful changes
 
-Prepared the WS-00 allocation request and crash/budget verification matrix for WS-AI-EXECUTION-FOUNDATION at branch base `68b39a1c6e35686156dce9cafd98d743d32086b7`. Current main remains `89ad139aa6838851008db037e7d91dbaacf631ae`; its manifest is through 0070 and the active coordination record reserves 0071/0072 for other assignments. **No migration number is allocated by this entry.** No migration artifact, logical-model change, manifest change, primary application, deployment or live-provider activation was made.
+Prepared the WS-00 allocation request and crash/budget verification matrix for WS-AI-EXECUTION-FOUNDATION at branch base `68b39a1c6e35686156dce9cafd98d743d32086b7`. At the original request, main remained `89ad139aa6838851008db037e7d91dbaacf631ae`; its manifest is through 0070 and the active coordination record reserves 0071/0072 for other assignments. **No migration number is allocated by this entry.** No migration artifact, logical-model change, manifest change, primary application, deployment or live-provider activation was made.
+
+The follow-up [durable AI execution schema and command plan](2026-12-14-ai-execution-durability-plan.md) records the owner’s approval for necessary tables/columns and refreshes the reserved ledger through 0073. It specifies the normalized run/execution/attempt, dependency, provider/model capacity and native artifact boundaries while retaining the WS-00 allocation gate.
 
 Added independent concurrent budget reservation and settlement assertions to `apps/api/tests/integration/knowledge-generation-dispatch.test.ts`. Two owner-authorized requests for 60 micros contend for a separate 100-micros cap; exactly one may reserve and one execution row may exist. Two settlement requests using the same expected execution revision must produce exactly one success and `committed:reserved = 10:0`. These assertions use the existing frozen 0066 functions and synthetic native fixture only. Local execution compiled but skipped without a disposable PostgreSQL target; same-head CI is required before claiming the new assertions passed.
 
@@ -126,4 +128,4 @@ WS-00 must allocate/coordinate the migration before schema implementation. The n
 
 ## References
 
-[WS-00](../../../api/workstreams/WS-00.md), [execution brief](../../intake/ai-execution-foundation/EXECUTION-BRIEF.md), [AI execution contract](../../../engineering/AI-EXECUTION.md), [0066 evidence](2026-12-10-generation-execution-accounting-0066.md), [initial AEF evidence](2026-12-14-ai-execution-foundation.md), [draft PR #142](https://github.com/bryanhkelly/becomuna/pull/142).
+[WS-00](../../../api/workstreams/WS-00.md), [execution brief](../../intake/ai-execution-foundation/EXECUTION-BRIEF.md), [AI execution contract](../../../engineering/AI-EXECUTION.md), [detailed durability plan](2026-12-14-ai-execution-durability-plan.md), [0066 evidence](2026-12-10-generation-execution-accounting-0066.md), [initial AEF evidence](2026-12-14-ai-execution-foundation.md), [draft PR #142](https://github.com/bryanhkelly/becomuna/pull/142).
