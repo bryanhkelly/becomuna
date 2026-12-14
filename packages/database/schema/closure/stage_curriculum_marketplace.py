@@ -31,6 +31,7 @@ ORDER = (
     "curriculum-supplier-earnings-candidate.sql",
     "curriculum-distribution-rights-candidate.sql",
     "curriculum-marketplace-read-candidate.sql",
+    "curriculum-offering-publication-candidate.sql",
 )
 
 
