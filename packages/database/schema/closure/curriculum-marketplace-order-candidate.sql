@@ -222,6 +222,45 @@ BEGIN
 END $fn$;
 REVOKE ALL ON FUNCTION becomuna_auth.withdraw_curriculum_listing(uuid,text,uuid,uuid) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
 
+-- Shared listing eligibility for discovery and checkout. Never expose draft or
+-- non-opted-in products. Buyer-specific asset grants remain a supported alternative.
+CREATE FUNCTION becomuna_auth.curriculum_offer_eligible(p_buyer uuid,p_agreement uuid,p_price uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $fn$
+ SELECT EXISTS (
+  SELECT 1 FROM distribution_agreements da
+  JOIN prices pr ON pr.id=p_price AND pr.offering_version_id=da.offering_version_id
+  JOIN course_versions cv ON cv.id=(da.terms->>'courseVersionId')::uuid
+  CROSS JOIN LATERAL becomuna_auth.curriculum_distribution_mandate(da.id,da.offering_version_id,cv.id,da.distributor_id) m
+  JOIN LATERAL (SELECT cm.id FROM content_manifests cm WHERE cm.course_version_id=cv.id
+    AND cm.published_at<=now() ORDER BY cm.published_at DESC,cm.id DESC LIMIT 1) manifest ON true
+  WHERE da.id=p_agreement AND da.curriculum_proposed_by IS NOT NULL
+   AND da.curriculum_accepted_by IS NOT NULL AND da.curriculum_accepted_at<=now()
+   AND da.curriculum_listing_withdrawn_at IS NULL
+   AND p_buyer NOT IN (m.supplier_id,da.distributor_id)
+   AND EXISTS(SELECT 1 FROM organizations o WHERE o.id=p_buyer AND o.status='active')
+   AND da.terms @> jsonb_build_object('kind','curriculum_distribution_v1','usage','organization_instruction',
+    'audience','all_active_organizations','supplierId',m.supplier_id,'distributorId',da.distributor_id,
+    'priceId',pr.id,'unitAmount',pr.amount,'currency',pr.currency)
+   AND (da.terms->>'licenseValidTo' IS NULL OR (da.terms->>'licenseValidTo')::timestamptz>now())
+   AND becomuna_auth.curriculum_wholesale_product(cv.id,da.offering_version_id,pr.id,m.supplier_id)
+   AND NOT EXISTS (
+    SELECT 1 FROM content_manifest_items i JOIN assets asset ON asset.id=i.asset_id
+    LEFT JOIN asset_rights_grants g ON g.id=i.rights_grant_id
+    WHERE i.manifest_id=manifest.id AND (
+     i.digest IS DISTINCT FROM asset.digest OR g.id IS NULL OR g.asset_id IS DISTINCT FROM i.asset_id
+     OR g.purpose IS DISTINCT FROM i.usage_kind OR g.revoked_at IS NOT NULL OR g.valid_from>now()
+     OR (g.valid_to IS NOT NULL AND g.valid_to<=now())
+     OR (NOT becomuna_auth.curriculum_delegated_asset_right(da.id,cv.id,i.asset_id,i.usage_kind)
+       AND NOT EXISTS(SELECT 1 FROM asset_rights_grants bg WHERE bg.asset_id=i.asset_id AND bg.grantee_id=p_buyer
+       AND bg.purpose=i.usage_kind AND bg.revoked_at IS NULL AND bg.valid_from<=now() AND (bg.valid_to IS NULL OR bg.valid_to>now())))
+    ))
+   AND NOT EXISTS (SELECT 1 FROM course_units u JOIN lessons l ON l.unit_id=u.id
+     JOIN activities act ON act.lesson_id=l.id JOIN activity_assets aa ON aa.activity_id=act.id
+     WHERE u.course_version_id=cv.id AND NOT EXISTS(SELECT 1 FROM content_manifest_items i WHERE i.manifest_id=manifest.id AND i.asset_id=aa.asset_id))
+ )
+$fn$;
+REVOKE ALL ON FUNCTION becomuna_auth.curriculum_offer_eligible(uuid,uuid,uuid) FROM PUBLIC,becomuna_app,becomuna_api_runtime;
+
 CREATE FUNCTION becomuna_auth.submit_curriculum_purchase(
   p_session uuid,p_digest text,p_buyer uuid,p_agreement uuid,
   p_price uuid,p_order uuid,p_line uuid,p_request uuid
@@ -231,7 +270,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
 #variable_conflict use_column
 DECLARE
   actor_id uuid; po purchase_orders%ROWTYPE; pl purchase_order_lines%ROWTYPE;
-  da distribution_agreements%ROWTYPE; pr prices%ROWTYPE; cv uuid; supplier uuid;
+  da distribution_agreements%ROWTYPE; pr prices%ROWTYPE; cv uuid;
 BEGIN
   actor_id:=becomuna_auth.require_finance_actor(p_session,p_digest,p_buyer);
   -- This whole-organization purchase requires organization-level finance authority.
@@ -266,16 +305,7 @@ BEGIN
   PERFORM ov.id FROM offering_versions ov WHERE ov.id=da.offering_version_id FOR SHARE;
   SELECT * INTO da FROM distribution_agreements WHERE id=p_agreement FOR SHARE;
   SELECT * INTO pr FROM prices WHERE id=p_price FOR SHARE;
-  SELECT m.supplier_id INTO supplier FROM becomuna_auth.curriculum_distribution_mandate(
-    da.id,da.offering_version_id,cv,da.distributor_id) m;
-  IF supplier IS NULL OR da.curriculum_listing_withdrawn_at IS NOT NULL OR p_buyer=da.distributor_id OR p_buyer=supplier
-    OR NOT EXISTS (SELECT 1 FROM organizations WHERE id=p_buyer AND status='active')
-    OR da.curriculum_accepted_by IS NULL OR da.curriculum_accepted_at IS NULL
-    OR da.curriculum_accepted_at>now()
-    OR NOT da.terms @> jsonb_build_object('kind','curriculum_distribution_v1','usage','organization_instruction',
-      'audience','all_active_organizations','priceId',p_price,'unitAmount',pr.amount,'currency',pr.currency)
-    OR ((da.terms->>'licenseValidTo')::timestamptz<=now()) IS TRUE
-    OR NOT becomuna_auth.curriculum_wholesale_product(cv,da.offering_version_id,p_price,supplier) THEN
+  IF NOT becomuna_auth.curriculum_offer_eligible(p_buyer,da.id,pr.id) THEN
     RAISE EXCEPTION 'offer unavailable' USING ERRCODE='check_violation';
   END IF;
   INSERT INTO purchase_orders(id,buyer_organization_id,seller_organization_id,currency,request_key,state)

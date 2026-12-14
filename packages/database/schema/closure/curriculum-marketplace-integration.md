@@ -1,0 +1,32 @@
+# Curriculum marketplace integration handoff
+
+Source baseline: `6304d31c69df2bdc8c5ac4ee6970fe632e316046`. Issue #134 / AR-13. WS-00 owns allocation; the last registered migration at this baseline is 0069-site-operational-lifecycle. Do not assign the next number without coordination.
+
+## Candidate assembly order
+
+1. curriculum-license-replay-candidate.sql
+2. curriculum-purchase-preconditions-candidate.sql
+3. curriculum-license-fulfillment-candidate.sql
+4. curriculum-marketplace-order-candidate.sql
+5. curriculum-commerce-candidate.sql
+6. curriculum-licensed-adoption-candidate.sql
+7. curriculum-refund-candidate.sql
+8. curriculum-supplier-earnings-candidate.sql
+9. curriculum-distribution-rights-candidate.sql
+10. curriculum-marketplace-read-candidate.sql
+
+Reconcile the seven nullable columns and four named checks in curriculum-marketplace-model-delta.json with the latest authoritative logical model. Keep all preexisting migration artifacts immutable. Translate the candidate ALTER TABLE operations into the coordinated forward migration and compile the baseline schema from the logical model rather than duplicating structural DDL. Candidate files contain owner-only ACLs, not final application permissions. The replay HTTP regression patch must be reconciled with existing test source and activated with the corresponding schema change.
+
+## API integration contract
+
+Extend the owning commerce module, use existing withPrincipal/requireCommandAttribution and workspace-selection policies, generate OpenAPI/SDK from actual registered routes. No second commerce registry. Read contract candidates:
+- list_curriculum_marketplace: buyer organization, title or supplier search, UUID cursor, page limit; released and eligible offers only, price decimal string, supplier/distributor, pinned version and license term. No raw terms or private locators.
+- list_acquired_curriculum: licensee organization, cursor and limit; history includes refunded/revoked licenses; license_effective is commercial validity, not asset delivery authorization.
+- list_managed_curriculum_listings: supplier or distributor organization, cursor and limit; management status, not buyer-specific eligibility. No other tenant's listings.
+- New grant/revoke, propose/accept, delist, order, fulfill and accrual commands use authenticated session, stable request-derived identifiers where applicable and exact organization scope. Existing invoice/payment/refund and Files operations remain canonical; inspect their HTTP service authority and compatibility before exposing organization purchases.
+
+## Acceptance gate
+
+Run compiled fresh and forward migrations through the approved runner on a new disposable target with required generation worker roles; run migration equivalence and all existing personal/guardian/institutional commerce regressions. Execute curriculum-purchase-preconditions-scenario.sql at its precondition stage (before mandatory curriculum pins), and the combined curriculum-license-fulfillment-scenario.sql after all candidate functions. New runtime grants only for approved registered API operations, with restricted-role tests; private predicates remain private. Verify actual HTTP signed download and private object bytes. Both exact-revision verify and browser-regression must pass before release integration. No primary apply without separate owner authorization.
+
+The executed combined test on becomuna_test_curriculum_134_v2 uses a cumulative disposable candidate installation, not a freshly migrated exact-main database. This handoff is not a migration allocation or runtime acceptance.
