@@ -223,7 +223,7 @@ $function$;
 CREATE OR REPLACE FUNCTION becomuna_auth.record_learner_activity(
  p_session uuid,p_digest text,p_study uuid,p_event uuid,p_activity uuid,
  p_key text,p_kind text,p_occurred timestamptz,p_payload jsonb
-) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public,pg_temp AS $function$
 DECLARE st learner_study_sessions%ROWTYPE;
 BEGIN
  PERFORM becomuna_auth.require_command_actor(p_session,p_digest);
@@ -262,7 +262,7 @@ BEGIN
    id,class_enrollment_id,study_session_id,activity_id,client_event_key,event_kind,occurred_at,payload
  ) VALUES(p_event,st.class_enrollment_id,p_study,p_activity,p_key,p_kind,p_occurred,p_payload);
  RETURN p_event;
-END $;
+END $function$;
 
 CREATE OR REPLACE FUNCTION becomuna_auth.read_learner_curriculum_file(p_session uuid, p_digest text, p_class uuid, p_activity uuid, p_asset uuid)
  RETURNS TABLE(asset_id uuid, content_type text, byte_size integer, organization_id uuid, class_organization_id uuid, operation_id uuid, sha256 text)
