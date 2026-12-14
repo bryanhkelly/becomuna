@@ -1,7 +1,8 @@
 -- Disposable combined candidate scenario. Requires preconditions, fulfillment,
--- marketplace-order and commerce candidates, in that order. Native publication and
--- verified provider evidence are synthetic setup. Proposal, acceptance, submission,
--- invoicing, payment allocation and fulfillment use actual candidate commands.
+-- marketplace-order and commerce candidates, in that order. Native Files, curriculum,
+-- commercial relationship, offering, price and distribution lifecycle commands create
+-- the records. Synthetic external provider evidence is used only at the SQL boundary.
+-- Initial identity/authority and later deployment/class/enrollment setup remain regression scaffolding.
 -- Candidate commands remain owner-only outside this transaction. Exact proposed
 -- API EXECUTE grants are temporary and all fixtures and grants roll back.
 -- All API command and projection calls use becomuna_app; owner setup/readback only.
@@ -95,6 +96,8 @@ BEGIN
   INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
     (gen_random_uuid(),supplier_actor,manager_role,src,now()-interval '1 hour'),
     (gen_random_uuid(),seller_actor,manager_role,dst,now()-interval '1 hour'),
+    (gen_random_uuid(),buyer_actor,manager_role,buyer_ref,now()-interval '1 hour'),
+    (gen_random_uuid(),paid_buyer_actor,manager_role,paid_buyer_ref,now()-interval '1 hour'),
     (gen_random_uuid(),buyer_actor,role_id_new,buyer_ref,now()-interval '1 hour'),
     (gen_random_uuid(),paid_buyer_actor,role_id_new,paid_buyer_ref,now()-interval '1 hour');
   FOR actor_row IN SELECT * FROM (VALUES
@@ -188,27 +191,53 @@ BEGIN
   PERFORM set_config('becomuna.workspace_organization_id','',true);
 
   INSERT INTO currencies(id,code,minor_units) VALUES(gen_random_uuid(),'USD',2) ON CONFLICT(code) DO NOTHING;
-  INSERT INTO programs(id,publisher_id,title,status) VALUES(prog,supplier,'Product','active');
-  INSERT INTO program_versions(id,program_id,revision,description,configuration,state,published_at)
-    VALUES(pv,prog,1,'Fixture','{}','published',now()-interval '1 day');
-  INSERT INTO offerings(id,program_id,title,status) VALUES(offer,prog,'Course license','available');
-  INSERT INTO offering_versions(id,offering_id,program_version_id,revision,configuration,state,published_at)
-    VALUES(ov,offer,pv,1,'{}','published',now()-interval '1 day');
-  INSERT INTO courses(id,publisher_id,title) VALUES(course,supplier,'Course');
-  INSERT INTO course_versions(id,course_id,revision,title,state,published_at) VALUES(cv,course,1,'Course v1','published',now()-interval '1 day');
-  INSERT INTO course_units(id,course_version_id,title,position) VALUES(unit_id_new,cv,'Unit',1);
-  INSERT INTO lessons(id,unit_id,title,position) VALUES(lesson_id_new,unit_id_new,'Lesson',1);
-  INSERT INTO activities(id,lesson_id,title,kind,position,configuration) VALUES(activity_id_new,lesson_id_new,'Reading','reading',1,'{}');
-  INSERT INTO publication_review_decisions(id,course_version_id,reviewer_id,decision,claim_key,decided_at)
-    VALUES(gen_random_uuid(),cv,supplier_actor,'approved','fixture-curriculum',now()-interval '1 day');
-  INSERT INTO operations(id,operator_id,name,kind,status) VALUES(supplier_op,supplier,'Owned learning','community_learning','active');
-  INSERT INTO file_upload_intents(id,organization_id,operation_id,actor_id,content_type,byte_size,sha256,state,expires_at,verified_at)
-    VALUES(asset_new,supplier,supplier_op,supplier_actor,'application/pdf',1024,asset_digest,'verified',now()+interval '1 day',now());
-  INSERT INTO assets(id,owner_id,storage_key,mime_type,digest,rights_state)
-    VALUES(asset_new,supplier,'assets/'||supplier::text||'/'||asset_new::text,'application/pdf',asset_digest,'granted');
-  UPDATE file_upload_intents SET activated_asset_id=asset_new,scan_provider='synthetic',scan_reference='fixture',activated_at=now() WHERE id=asset_new;
-  INSERT INTO asset_rights_grants(id,asset_id,grantee_id,purpose,valid_from) VALUES
-    (owner_grant,asset_new,supplier,'instruction',now()-interval '1 day');
+  -- Only initial identity and permission bootstrap precedes native commands.
+  INSERT INTO roles(id,code,name) VALUES(catalog_role,'fixture_catalog_'||catalog_role::text,'Fixture catalog');
+  INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'write_catalog') ON CONFLICT(code) DO NOTHING;
+  SELECT id INTO catalog_permission FROM permissions WHERE code='write_catalog';
+  INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),catalog_role,catalog_permission);
+  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
+    (gen_random_uuid(),buyer_actor,catalog_role,buyer_ref,now()-interval '1 hour'),
+    (gen_random_uuid(),paid_buyer_actor,catalog_role,paid_buyer_ref,now()-interval '1 hour'),
+    (gen_random_uuid(),seller_actor,catalog_role,dst,now()-interval '1 hour'),
+    (gen_random_uuid(),supplier_actor,catalog_role,src,now()-interval '1 hour');
+  GRANT EXECUTE ON FUNCTION
+    becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]),
+    becomuna_auth.publish_offering_price(uuid,text,uuid,uuid,uuid,numeric,text,timestamptz)
+    TO becomuna_app;
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+  PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  PERFORM becomuna_auth.establish_operation(supplier_sess,repeat('c',64),supplier_op,supplier,'Owned learning','community_learning');
+  PERFORM becomuna_auth.begin_file_upload(supplier_sess,repeat('c',64),supplier_op,asset_new,'application/pdf',1024,asset_digest,NULL,NULL);
+  -- These two existing Files commands consume evidence verified by the service
+  -- boundary. The SQL regression supplies synthetic storage/scanner evidence;
+  -- it does not claim an actual upload, scan, or signed-object delivery.
+  PERFORM becomuna_auth.verify_file_upload(supplier_sess,repeat('c',64),supplier_op,asset_new);
+  SELECT * INTO result FROM becomuna_auth.activate_file_upload(supplier_sess,repeat('c',64),supplier_op,asset_new,'synthetic','sql-regression-only',asset_digest);
+  IF result.asset_id IS DISTINCT FROM asset_new THEN RAISE EXCEPTION 'native file activation mismatch'; END IF;
+  PERFORM becomuna_auth.grant_content_rights(supplier_sess,repeat('c',64),supplier_op,asset_new,owner_grant);
+  PERFORM becomuna_auth.author_curriculum(supplier_sess,repeat('c',64),supplier_op,course,cv,'Course v1','COURSE-'||course::text,1,
+    jsonb_build_array(jsonb_build_object('id',unit_id_new,'title','Unit','lessons',
+      jsonb_build_array(jsonb_build_object('id',lesson_id_new,'title','Lesson','activities',
+        jsonb_build_array(jsonb_build_object('id',activity_id_new,'title','Reading','kind','reading',
+          'assetId',asset_new,'linkId',gen_random_uuid())))))));
+  PERFORM becomuna_auth.review_curriculum(supplier_sess,repeat('c',64),supplier_op,cv,gen_random_uuid(),'approved','native-marketplace-review');
+  SELECT * INTO result FROM becomuna_auth.publish_curriculum(supplier_sess,repeat('c',64),supplier_op,cv,manifest_new);
+  IF result.manifest_id IS DISTINCT FROM manifest_new OR result.state<>'published' THEN
+    RAISE EXCEPTION 'native curriculum publication mismatch'; END IF;
+  PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,prog,pv,offer,ov,'Product','Course license','Native curriculum',1,false,ARRAY[cv]);
+  PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,ov,price_free,0,'USD',NULL);
+  PERFORM becomuna_auth.publish_offering_price(supplier_sess,repeat('c',64),supplier,ov,price_paid,100,'USD',NULL);
+  RESET ROLE;
+  IF NOT EXISTS(SELECT 1 FROM file_upload_intents WHERE id=asset_new AND activated_asset_id=asset_new AND state='verified')
+    OR NOT EXISTS(SELECT 1 FROM content_manifest_items WHERE manifest_id=manifest_new AND asset_id=asset_new AND rights_grant_id=owner_grant AND digest=asset_digest)
+    OR NOT EXISTS(SELECT 1 FROM activity_assets WHERE activity_id=activity_id_new AND asset_id=asset_new)
+    OR NOT EXISTS(SELECT 1 FROM offering_courses WHERE offering_version_id=ov AND course_version_id=cv)
+    OR (SELECT count(*) FROM prices WHERE offering_version_id=ov)<>2 THEN
+    RAISE EXCEPTION 'native publication and pricing persistence mismatch'; END IF;
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
   -- Explicit publisher authorization, not synthetic distribution grants.
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
   BEGIN
@@ -261,15 +290,6 @@ BEGIN
     RESET ROLE;
     RAISE EXCEPTION 'overlapping grant accepted';
   EXCEPTION WHEN unique_violation THEN NULL; END;
-  INSERT INTO content_manifests(id,course_version_id,digest,approved_by,published_at)
-    VALUES(manifest_new,cv,asset_digest,supplier_actor,now()-interval '1 day');
-  INSERT INTO content_manifest_items(id,manifest_id,asset_id,rights_grant_id,digest,usage_kind)
-    VALUES(gen_random_uuid(),manifest_new,asset_new,owner_grant,asset_digest,'instruction');
-  INSERT INTO activity_assets(id,activity_id,asset_id,position) VALUES(gen_random_uuid(),activity_id_new,asset_new,1);
-  INSERT INTO offering_courses(id,offering_version_id,course_version_id,required,position)
-    VALUES(gen_random_uuid(),ov,cv,true,1);
-  INSERT INTO prices(id,offering_version_id,amount,currency,valid_from) VALUES
-    (price_free,ov,0,'USD',now()),(price_paid,ov,100,'USD',now());
 
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
   BEGIN
@@ -847,10 +867,15 @@ BEGIN
     RAISE EXCEPTION 'foreign library visible';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   -- Actual canonical Class adoption, under existing restricted application role.
-  INSERT INTO operations(id,operator_id,name,kind,status) VALUES
-    (buyer_op,buyer,'Buyer learning','community_learning','active'),
-    (paid_op,paid_buyer,'Paid learning','community_learning','active'),
-    (seller_op,distributor,'Unlicensed learning','community_learning','active');
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.workspace_organization_id','',true);
+  PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  PERFORM becomuna_auth.establish_operation(buyer_sess,repeat('d',64),buyer_op,buyer,'Buyer learning','community_learning');
+  PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+  PERFORM becomuna_auth.establish_operation(paid_buyer_sess,repeat('e',64),paid_op,paid_buyer,'Paid learning','community_learning');
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  PERFORM becomuna_auth.establish_operation(sess,token,seller_op,distributor,'Unlicensed learning','community_learning');
+  RESET ROLE;
   INSERT INTO deployments(id,operation_id,offering_version_id,name,state) VALUES
     (buyer_dep,buyer_op,ov,'Free deployment','active'),(paid_dep,paid_op,ov,'Paid deployment','active'),
     (seller_dep,seller_op,ov,'Unlicensed deployment','active'),(supplier_dep,supplier_op,ov,'Owned deployment','active');
@@ -864,16 +889,6 @@ BEGIN
   INSERT INTO class_enrollments(id,class_id,enrollment_id,person_id,state,credit_mode,starts_at,deployment_id,operation_id) VALUES
     (gen_random_uuid(),buyer_class,buyer_enrollment,buyer_actor,'active','noncredit',now()-interval '1 hour',buyer_dep,buyer_op),
     (gen_random_uuid(),paid_class,paid_enrollment,paid_buyer_actor,'active','noncredit',now()-interval '1 hour',paid_dep,paid_op);
-  INSERT INTO entity_refs(id,operation_id,kind) SELECT gen_random_uuid(),id,'operation' FROM operations WHERE id IN (buyer_op,paid_op,seller_op,supplier_op) ON CONFLICT DO NOTHING;
-  INSERT INTO roles(id,code,name) VALUES(catalog_role,'fixture_catalog_'||catalog_role::text,'Fixture catalog');
-  INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'write_catalog') ON CONFLICT(code) DO NOTHING;
-  SELECT id INTO catalog_permission FROM permissions WHERE code='write_catalog';
-  INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),catalog_role,catalog_permission);
-  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
-    (gen_random_uuid(),buyer_actor,catalog_role,buyer_ref,now()-interval '1 hour'),
-    (gen_random_uuid(),paid_buyer_actor,catalog_role,paid_buyer_ref,now()-interval '1 hour'),
-    (gen_random_uuid(),seller_actor,catalog_role,dst,now()-interval '1 hour'),
-    (gen_random_uuid(),supplier_actor,catalog_role,src,now()-interval '1 hour');
   INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from) VALUES
     (gen_random_uuid(),buyer_class,buyer_actor,'teacher',now()-interval '1 hour'),
     (gen_random_uuid(),paid_class,paid_buyer_actor,'teacher',now()-interval '1 hour');
