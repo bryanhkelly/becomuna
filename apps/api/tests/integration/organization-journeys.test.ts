@@ -3178,6 +3178,307 @@ void test(
             WHERE id='${authorizationId}' AND deployment_id='${deploymentId}'`),
           '1',
         );
+
+        await test('WS01-10 personal calendar creation, invitations and readback stay independent', async () => {
+          const secondLearnerId = '10000000-0000-4000-8000-000000001002';
+          const teacherId = '10000000-0000-4000-8000-000000001003';
+          const unrelatedPersonId = '10000000-0000-4000-8000-000000001010';
+          const firstEventId = '1000000c-0000-4000-8000-000000001101';
+          const secondEventId = '1000000c-0000-4000-8000-000000001102';
+          const rejectedEventId = '1000000c-0000-4000-8000-000000001103';
+          // Milo belongs to another seeded operation. This disposable profile is
+          // the fixture prerequisite for sharing Harbor's scheduling context.
+          psql(
+            DATABASE,
+            `INSERT INTO person_operation_profiles(id,person_id,operation_id,display_name)
+             VALUES ('1000000c-0000-4000-8000-000000001102','${secondLearnerId}',
+               '${body.operationId}','Milo Learner')
+             ON CONFLICT(person_id,operation_id) DO UPDATE
+               SET display_name=excluded.display_name;`,
+          );
+          const firstTitle = 'Ada independent planning';
+          const firstBody = {
+            operationId: body.operationId,
+            title: `  ${firstTitle}  `,
+            startsAt: new Date(Date.now() + 2 * 86400000).toISOString(),
+            endsAt: new Date(Date.now() + 2 * 86400000 + 3600000).toISOString(),
+            timezone: 'America/Los_Angeles',
+            inviteePersonIds: [secondLearnerId, teacherId],
+          };
+          const secondBody = {
+            ...firstBody,
+            title: 'Ada independent reading',
+            startsAt: new Date(Date.now() + 3 * 86400000).toISOString(),
+            endsAt: new Date(Date.now() + 3 * 86400000 + 3600000).toISOString(),
+            inviteePersonIds: [secondLearnerId],
+          };
+          await signIn('permanent-learner', harbor);
+          const created = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}',
+            {
+              params: { path: { eventId: firstEventId } },
+              body: firstBody,
+            },
+          );
+          assert.equal(
+            created.response.status,
+            200,
+            JSON.stringify(created.error),
+          );
+          assert.equal(created.data?.id, firstEventId);
+          assert.equal(created.data?.title, firstTitle);
+          assert.equal(created.data?.organizerPersonId, learnerId);
+          const organizerParticipants = created.data?.participants ?? [];
+          assert.equal(organizerParticipants.length, 3);
+          assert.deepEqual(
+            organizerParticipants
+              .map((participant) => participant.personId)
+              .sort(),
+            [learnerId, secondLearnerId, teacherId].sort(),
+          );
+          assert.equal(
+            organizerParticipants.find(
+              (participant) => participant.personId === learnerId,
+            )?.personName,
+            'Ada Learner',
+          );
+          assert.equal(
+            organizerParticipants.find(
+              (participant) => participant.personId === teacherId,
+            )?.personName,
+            'Grace Teacher',
+          );
+          const firstInvitation = organizerParticipants.find(
+            (participant) => participant.personId === secondLearnerId,
+          );
+          assert.equal(firstInvitation?.responseState, 'invited');
+          assert.equal(firstInvitation?.respondedAt, null);
+
+          const creationReplay = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}',
+            {
+              params: { path: { eventId: firstEventId } },
+              body: firstBody,
+            },
+          );
+          assert.equal(creationReplay.response.status, 200);
+          assert.deepEqual(creationReplay.data, created.data);
+          const conflictingReplay = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}',
+            {
+              params: { path: { eventId: firstEventId } },
+              body: { ...firstBody, title: 'Conflicting replacement' },
+            },
+          );
+          assert.equal(conflictingReplay.response.status, 409);
+          assert.equal(
+            read(
+              `SELECT title FROM calendar_events WHERE id='${firstEventId}'`,
+            ),
+            firstTitle,
+          );
+          const crossTenant = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}',
+            {
+              params: { path: { eventId: rejectedEventId } },
+              body: { ...firstBody, inviteePersonIds: [unrelatedPersonId] },
+            },
+          );
+          assert.equal(crossTenant.response.status, 404);
+          assert.equal(
+            read(
+              `SELECT count(*) FROM calendar_events WHERE id='${rejectedEventId}'`,
+            ),
+            '0',
+          );
+
+          const secondCreated = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}',
+            {
+              params: { path: { eventId: secondEventId } },
+              body: secondBody,
+            },
+          );
+          assert.equal(secondCreated.response.status, 200);
+          assert.equal(secondCreated.data?.id, secondEventId);
+          assert.notEqual(secondCreated.data?.id, created.data?.id);
+          assert.equal(
+            secondCreated.data?.calendarId,
+            created.data?.calendarId,
+          );
+          const secondInvitation = secondCreated.data?.participants.find(
+            (participant) => participant.personId === secondLearnerId,
+          );
+          assert.ok(firstInvitation && secondInvitation);
+          assert.notEqual(secondInvitation.id, firstInvitation.id);
+
+          await signIn('permanent-school-learner');
+          const inviteeRead = await client.GET(
+            '/api/v1/me/calendar/events/{eventId}',
+            { params: { path: { eventId: firstEventId } } },
+          );
+          assert.equal(inviteeRead.response.status, 200);
+          assert.deepEqual(
+            (inviteeRead.data?.participants ?? [])
+              .map((participant) => participant.personId)
+              .sort(),
+            [learnerId, secondLearnerId].sort(),
+          );
+          assert.equal(
+            inviteeRead.data?.participants.some(
+              (participant) => participant.personId === teacherId,
+            ),
+            false,
+          );
+          const accepted = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}/response',
+            {
+              params: { path: { eventId: firstEventId } },
+              body: { response: 'accepted' },
+            },
+          );
+          assert.equal(accepted.response.status, 200);
+          const acceptedInvitation = accepted.data?.participants.find(
+            (participant) => participant.personId === secondLearnerId,
+          );
+          assert.equal(acceptedInvitation?.responseState, 'accepted');
+          assert.ok(acceptedInvitation?.respondedAt);
+          const acceptedReplay = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}/response',
+            {
+              params: { path: { eventId: firstEventId } },
+              body: { response: 'accepted' },
+            },
+          );
+          assert.equal(acceptedReplay.response.status, 200);
+          assert.deepEqual(acceptedReplay.data, accepted.data);
+          const tentative = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}/response',
+            {
+              params: { path: { eventId: firstEventId } },
+              body: { response: 'tentative' },
+            },
+          );
+          assert.equal(tentative.response.status, 200);
+          const tentativeInvitation = tentative.data?.participants.find(
+            (participant) => participant.personId === secondLearnerId,
+          );
+          assert.equal(tentativeInvitation?.responseState, 'tentative');
+          assert.ok(tentativeInvitation?.respondedAt);
+          assert.notEqual(
+            tentativeInvitation.respondedAt,
+            acceptedInvitation.respondedAt,
+          );
+
+          await signIn('permanent-school-learner');
+          const freshRead = await client.GET(
+            '/api/v1/me/calendar/events/{eventId}',
+            { params: { path: { eventId: firstEventId } } },
+          );
+          assert.equal(freshRead.response.status, 200);
+          assert.equal(
+            freshRead.data?.participants.find(
+              (participant) => participant.personId === secondLearnerId,
+            )?.respondedAt,
+            tentativeInvitation.respondedAt,
+          );
+          const secondAccepted = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}/response',
+            {
+              params: { path: { eventId: secondEventId } },
+              body: { response: 'accepted' },
+            },
+          );
+          assert.equal(secondAccepted.response.status, 200);
+          const firstUnchanged = await client.GET(
+            '/api/v1/me/calendar/events/{eventId}',
+            { params: { path: { eventId: firstEventId } } },
+          );
+          assert.equal(
+            firstUnchanged.data?.participants.find(
+              (participant) => participant.personId === secondLearnerId,
+            )?.responseState,
+            'tentative',
+          );
+          assert.equal(
+            firstUnchanged.data?.participants.find(
+              (participant) => participant.personId === secondLearnerId,
+            )?.respondedAt,
+            tentativeInvitation.respondedAt,
+          );
+
+          await signIn('permanent-registrar');
+          const nonInvitee = await client.PUT(
+            '/api/v1/me/calendar/events/{eventId}/response',
+            {
+              params: { path: { eventId: firstEventId } },
+              body: { response: 'declined' },
+            },
+          );
+          assert.equal(nonInvitee.response.status, 404);
+          await signIn('permanent-school-learner');
+          const listed = await client.GET('/api/v1/me/calendar', {
+            params: {
+              query: {
+                startsAt: new Date(Date.now() - 60000).toISOString(),
+                endsAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+                limit: 99,
+              },
+            },
+          });
+          assert.equal(
+            listed.response.status,
+            200,
+            JSON.stringify(listed.error),
+          );
+          const personalItems = (listed.data?.items ?? []).filter((item) =>
+            [firstEventId, secondEventId].includes(item.id),
+          );
+          assert.equal(personalItems.length, 2);
+          const listedFirst = personalItems.find(
+            (item) => item.id === firstEventId,
+          );
+          const listedSecond = personalItems.find(
+            (item) => item.id === secondEventId,
+          );
+          assert.ok(listedFirst && listedSecond);
+          assert.equal(listedFirst.source, 'personal');
+          assert.equal(listedFirst.sourceId, firstEventId);
+          assert.equal(listedFirst.calendarId, listedSecond.calendarId);
+          assert.equal(listedFirst.organizerPersonId, learnerId);
+          assert.ok(listedFirst.participantId);
+          assert.equal(listedFirst.responseState, 'tentative');
+          assert.equal(
+            listedFirst.respondedAt,
+            tentativeInvitation.respondedAt,
+          );
+          assert.equal(listedSecond.responseState, 'accepted');
+          assert.equal(
+            read(`SELECT count(*) FROM calendar_events
+              WHERE id IN ('${firstEventId}','${secondEventId}')`),
+            '2',
+          );
+          assert.equal(
+            read(`SELECT string_agg(response_state,',' ORDER BY event_id)
+              FROM calendar_participants
+              WHERE person_id='${secondLearnerId}'
+                AND event_id IN ('${firstEventId}','${secondEventId}')`),
+            'tentative,accepted',
+          );
+          assert.equal(
+            read(`SELECT count(*) FROM audit_events
+              WHERE action='personal_calendar.event_created'
+                AND object_id IN ('${firstEventId}','${secondEventId}')`),
+            '2',
+          );
+          assert.equal(
+            read(`SELECT count(*) FROM audit_events
+              WHERE action='personal_calendar.invitation_responded'
+                AND object_id IN ('${firstEventId}','${secondEventId}')`),
+            '3',
+          );
+        });
+
         // File operations require an explicitly scoped operation workspace.
         await signIn('permanent-admin', harbor);
         const catalogAssignment = await client.POST(
