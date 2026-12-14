@@ -974,6 +974,53 @@ BEGIN
     OR (SELECT count(*) FROM payment_line_allocations WHERE refund_id IN (partial_refund,final_refund))<>2 THEN
     RAISE EXCEPTION 'full reversal lineage mismatch';
   END IF;
+  -- All curriculum and offering records in this increment originate in native commands.
+  DECLARE
+    nc uuid:=gen_random_uuid(); nv uuid:=gen_random_uuid();
+    nc2 uuid:=gen_random_uuid(); nv2 uuid:=gen_random_uuid();
+    np uuid:=gen_random_uuid(); npv uuid:=gen_random_uuid();
+    nof uuid:=gen_random_uuid(); nov uuid:=gen_random_uuid(); content jsonb;
+  BEGIN
+    GRANT EXECUTE ON FUNCTION becomuna_auth.publish_offering(uuid,text,uuid,uuid,uuid,uuid,uuid,text,text,text,integer,boolean,uuid[]) TO becomuna_app;
+    SET LOCAL ROLE becomuna_app;
+    PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+    PERFORM set_config('becomuna.workspace_organization_id',supplier::text,true);
+    PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+    content:=jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'title','Unit','lessons',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'title','Lesson','activities',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'title','Practice','kind','practice'))))));
+    PERFORM becomuna_auth.author_curriculum(supplier_sess,repeat('c',64),supplier_op,nc,nv,'Native curriculum','NATIVE-'||nc::text,1,content);
+    BEGIN
+      PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Native program','Native offering','Description',1,false,ARRAY[nv]);
+      RAISE EXCEPTION 'draft curriculum packaged';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM becomuna_auth.review_curriculum(supplier_sess,repeat('c',64),supplier_op,nv,gen_random_uuid(),'approved','native-review');
+    PERFORM becomuna_auth.publish_curriculum(supplier_sess,repeat('c',64),supplier_op,nv,gen_random_uuid());
+    content:=jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'title','Unit','lessons',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'title','Lesson','activities',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'title','Practice','kind','practice'))))));
+    PERFORM becomuna_auth.author_curriculum(supplier_sess,repeat('c',64),supplier_op,nc2,nv2,'Second curriculum','NATIVE-'||nc2::text,1,content);
+    PERFORM becomuna_auth.review_curriculum(supplier_sess,repeat('c',64),supplier_op,nv2,gen_random_uuid(),'approved','native-review-2');
+    PERFORM becomuna_auth.publish_curriculum(supplier_sess,repeat('c',64),supplier_op,nv2,gen_random_uuid());
+    SELECT * INTO result FROM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,np,npv,nof,nov,'Native program','Native offering','Description',1,false,ARRAY[nv,nv2]);
+    IF result.offering_version_id IS DISTINCT FROM nov OR result.version_state<>'published' THEN RAISE EXCEPTION 'publication receipt mismatch'; END IF;
+    PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,np,npv,nof,nov,'Native program','Native offering','Description',1,false,ARRAY[nv,nv2]);
+    BEGIN
+      PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,np,npv,nof,nov,'Native program','Native offering','Description',1,false,ARRAY[nv2,nv]);
+      RAISE EXCEPTION 'changed ordered pins accepted';
+    EXCEPTION WHEN unique_violation THEN NULL; END;
+    BEGIN
+      PERFORM becomuna_auth.publish_offering(supplier_sess,repeat('c',64),supplier_op,np,npv,nof,nov,'Native program','Native offering','Description',1,false,ARRAY[nv,nv]);
+      RAISE EXCEPTION 'duplicate pins accepted';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+    PERFORM set_config('becomuna.workspace_organization_id',buyer::text,true);
+    BEGIN
+      PERFORM becomuna_auth.publish_offering(buyer_sess,repeat('d',64),buyer_op,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),'Native program','Native offering','Description',1,false,ARRAY[nv]);
+      RAISE EXCEPTION 'foreign curriculum packaged';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RESET ROLE;
+    IF (SELECT array_agg(course_version_id ORDER BY position) FROM offering_courses WHERE offering_version_id=nov) IS DISTINCT FROM ARRAY[nv,nv2]
+      OR (SELECT count(*) FROM offering_courses WHERE offering_version_id=nov AND required)<>2 THEN
+      RAISE EXCEPTION 'native offering persistence mismatch';
+    END IF;
+  END;
 END
 $scenario$;
 ROLLBACK;
