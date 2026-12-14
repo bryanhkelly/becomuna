@@ -1,6 +1,6 @@
 -- Becomuna PostgreSQL schema V0.4.7
 -- Source: model-v0.4.7/logical-model.json
--- SHA256: 52a94d2509d8d4940bacd6c4310669b2e3447efb3d477783b1a514d60a972f06
+-- SHA256: 5a6e50419e8c00db1fce013fef052664a999413f4912e1a7a7f7a5fd7076f82f
 -- Compiled by schema/compile_schema.py. Do not edit by hand.
 --
 -- Scoped row-level security is partial; see security.sql.
@@ -1846,29 +1846,6 @@ CREATE TABLE "learner_competency_decisions" (
   CONSTRAINT "learner_competency_decisions_supersedes_id_fkey" FOREIGN KEY ("supersedes_id") REFERENCES "learner_competency_decisions" ("id")
 );
 COMMENT ON TABLE "learner_competency_decisions" IS 'Cross-Class competency recognition for the learner';
-
-CREATE TABLE "native_access_invitations" (
-  "id" uuid NOT NULL,
-  "created_at" timestamptz NOT NULL DEFAULT now(),
-  "account_id" uuid NOT NULL,
-  "person_id" uuid NOT NULL,
-  "organization_id" uuid NOT NULL,
-  "email" text NOT NULL,
-  "token_digest" text NOT NULL,
-  "expires_at" timestamptz NOT NULL,
-  "accepted_at" timestamptz,
-  "revoked_at" timestamptz,
-  "created_by_person_id" uuid NOT NULL,
-  CONSTRAINT "native_access_invitations_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "native_access_invitations_token_digest_key" UNIQUE ("token_digest"),
-  CONSTRAINT "native_access_invitations_email" CHECK (email = lower(btrim(email)) AND email <> ''),
-  CONSTRAINT "native_access_invitations_outcome" CHECK (accepted_at IS NULL OR revoked_at IS NULL),
-  CONSTRAINT "native_access_invitations_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("id"),
-  CONSTRAINT "native_access_invitations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
-  CONSTRAINT "native_access_invitations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
-  CONSTRAINT "native_access_invitations_created_by_person_id_fkey" FOREIGN KEY ("created_by_person_id") REFERENCES "persons" ("id")
-);
-COMMENT ON TABLE "native_access_invitations" IS 'Expiring application-managed access invitation';
 
 CREATE TABLE "notifications" (
   "id" uuid NOT NULL,
@@ -5807,6 +5784,33 @@ CREATE TABLE "individual_data_disclosures" (
 );
 COMMENT ON TABLE "individual_data_disclosures" IS 'Restricted evidence of an authorized individual-record disclosure to an explicit recipient';
 
+CREATE TABLE "native_access_invitations" (
+  "id" uuid NOT NULL,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "account_id" uuid NOT NULL,
+  "person_id" uuid NOT NULL,
+  "organization_id" uuid NOT NULL,
+  "email" text NOT NULL,
+  "token_digest" text NOT NULL,
+  "expires_at" timestamptz NOT NULL,
+  "accepted_at" timestamptz,
+  "revoked_at" timestamptz,
+  "created_by_person_id" uuid NOT NULL,
+  "role_assignment_id" uuid,
+  "withdrawn_at" timestamptz,
+  CONSTRAINT "native_access_invitations_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "native_access_invitations_token_digest_key" UNIQUE ("token_digest"),
+  CONSTRAINT "native_access_invitations_email" CHECK (email = lower(btrim(email)) AND email <> ''),
+  CONSTRAINT "native_access_invitations_outcome" CHECK (accepted_at IS NULL OR revoked_at IS NULL),
+  CONSTRAINT "native_access_invitations_role_assignment_person_fkey" FOREIGN KEY ("role_assignment_id", "person_id") REFERENCES "role_assignments" ("id", "person_id"),
+  CONSTRAINT "native_access_invitations_withdrawal" CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at),
+  CONSTRAINT "native_access_invitations_account_id_fkey" FOREIGN KEY ("account_id") REFERENCES "accounts" ("id"),
+  CONSTRAINT "native_access_invitations_person_id_fkey" FOREIGN KEY ("person_id") REFERENCES "persons" ("id"),
+  CONSTRAINT "native_access_invitations_organization_id_fkey" FOREIGN KEY ("organization_id") REFERENCES "organizations" ("id"),
+  CONSTRAINT "native_access_invitations_created_by_person_id_fkey" FOREIGN KEY ("created_by_person_id") REFERENCES "persons" ("id")
+);
+COMMENT ON TABLE "native_access_invitations" IS 'Expiring application-managed access invitation';
+
 CREATE TABLE "session_participants" (
   "id" uuid NOT NULL,
   "created_at" timestamptz NOT NULL DEFAULT now(),
@@ -8558,9 +8562,6 @@ CREATE INDEX "ix_learner_competency_decisions_competency_version_id" ON "learner
 CREATE INDEX "ix_learner_competency_decisions_issuer_id" ON "learner_competency_decisions" ("issuer_id");
 CREATE INDEX "ix_learner_competency_decisions_actor_id" ON "learner_competency_decisions" ("actor_id");
 CREATE INDEX "ix_learner_competency_decisions_supersedes_id" ON "learner_competency_decisions" ("supersedes_id");
-CREATE INDEX "ix_native_access_invitations_email" ON "native_access_invitations" ("email");
-CREATE INDEX "ix_native_access_invitations_account_id" ON "native_access_invitations" ("account_id");
-CREATE INDEX "ix_native_access_invitations_expires_at" ON "native_access_invitations" ("expires_at");
 CREATE INDEX "ix_notifications_person_id" ON "notifications" ("person_id");
 CREATE INDEX "ix_notification_deliveries_notification_id" ON "notification_deliveries" ("notification_id");
 CREATE INDEX "ix_payments_invoice_id" ON "payments" ("invoice_id");
@@ -9061,6 +9062,10 @@ CREATE INDEX "ix_individual_access_grants_grantee_id" ON "individual_access_gran
 CREATE INDEX "ix_individual_access_grants_scope_id" ON "individual_access_grants" ("scope_id");
 CREATE INDEX "ix_individual_data_disclosures_subject_id" ON "individual_data_disclosures" ("subject_id");
 CREATE INDEX "ix_individual_data_disclosures_disclosed_at" ON "individual_data_disclosures" ("disclosed_at");
+CREATE INDEX "ix_native_access_invitations_email" ON "native_access_invitations" ("email");
+CREATE INDEX "ix_native_access_invitations_account_id" ON "native_access_invitations" ("account_id");
+CREATE INDEX "ix_native_access_invitations_expires_at" ON "native_access_invitations" ("expires_at");
+CREATE INDEX "ix_native_access_invitations_role_assignment_id" ON "native_access_invitations" ("role_assignment_id");
 CREATE INDEX "ix_session_participants_session_id" ON "session_participants" ("session_id");
 CREATE INDEX "ix_session_participants_class_enrollment_id" ON "session_participants" ("class_enrollment_id");
 CREATE INDEX "ix_session_activity_responses_release_id" ON "session_activity_responses" ("release_id");
@@ -50663,15 +50668,34 @@ GRANT EXECUTE ON FUNCTION becomuna_auth.list_curriculum_marketplace(uuid,text,uu
 -- Bind native invitations to their exact role assignments and withdraw both atomically.
 -- Legacy rows remain unbound: their original assignment cannot be established safely.
 ALTER TABLE public.native_access_invitations
-  ADD COLUMN role_assignment_id uuid,
-  ADD COLUMN withdrawn_at timestamptz,
-  ADD CONSTRAINT native_access_invitations_role_assignment_person_fkey
-    FOREIGN KEY (role_assignment_id, person_id)
-    REFERENCES public.role_assignments(id, person_id),
-  ADD CONSTRAINT native_access_invitations_withdrawal
-    CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at);
+  ADD COLUMN IF NOT EXISTS role_assignment_id uuid,
+  ADD COLUMN IF NOT EXISTS withdrawn_at timestamptz;
 
-CREATE INDEX ix_native_access_invitations_role_assignment_id
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.native_access_invitations'::regclass
+      AND conname = 'native_access_invitations_role_assignment_person_fkey'
+  ) THEN
+    ALTER TABLE public.native_access_invitations
+      ADD CONSTRAINT native_access_invitations_role_assignment_person_fkey
+      FOREIGN KEY (role_assignment_id, person_id)
+      REFERENCES public.role_assignments(id, person_id);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.native_access_invitations'::regclass
+      AND conname = 'native_access_invitations_withdrawal'
+  ) THEN
+    ALTER TABLE public.native_access_invitations
+      ADD CONSTRAINT native_access_invitations_withdrawal
+      CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at);
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS ix_native_access_invitations_role_assignment_id
   ON public.native_access_invitations(role_assignment_id);
 
 COMMENT ON COLUMN public.native_access_invitations.role_assignment_id IS

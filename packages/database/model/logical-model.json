@@ -368,6 +368,16 @@
           "type": "uuid",
           "nullable": false,
           "references": "persons.id"
+        },
+        {
+          "name": "role_assignment_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "withdrawn_at",
+          "type": "timestamptz",
+          "nullable": true
         }
       ],
       "unique": [
@@ -379,10 +389,11 @@
       "index_candidates": [
         "email",
         "account_id",
-        "expires_at"
+        "expires_at",
+        "role_assignment_id"
       ],
-      "verbs": "Issue through authorized administrator; accept once; expire or revoke",
-      "history": "Invitation acceptance and expiration are retained as account-access evidence",
+      "verbs": "Issue through authorized administrator; accept once; expire, withdraw or revoke",
+      "history": "Invitation acceptance, withdrawal and expiration are retained as account-access evidence",
       "security": "Token digest only; issued and accepted through narrow authentication commands",
       "structured_constraints": [
         {
@@ -394,6 +405,24 @@
           "name": "native_access_invitations_outcome",
           "kind": "check",
           "expression": "accepted_at IS NULL OR revoked_at IS NULL"
+        },
+        {
+          "name": "native_access_invitations_role_assignment_person_fkey",
+          "kind": "foreign_key",
+          "columns": [
+            "role_assignment_id",
+            "person_id"
+          ],
+          "target_table": "role_assignments",
+          "target_columns": [
+            "id",
+            "person_id"
+          ]
+        },
+        {
+          "name": "native_access_invitations_withdrawal",
+          "kind": "check",
+          "expression": "withdrawn_at IS NULL OR withdrawn_at = revoked_at"
         }
       ]
     },

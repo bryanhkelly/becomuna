@@ -1,15 +1,34 @@
 -- Bind native invitations to their exact role assignments and withdraw both atomically.
 -- Legacy rows remain unbound: their original assignment cannot be established safely.
 ALTER TABLE public.native_access_invitations
-  ADD COLUMN role_assignment_id uuid,
-  ADD COLUMN withdrawn_at timestamptz,
-  ADD CONSTRAINT native_access_invitations_role_assignment_person_fkey
-    FOREIGN KEY (role_assignment_id, person_id)
-    REFERENCES public.role_assignments(id, person_id),
-  ADD CONSTRAINT native_access_invitations_withdrawal
-    CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at);
+  ADD COLUMN IF NOT EXISTS role_assignment_id uuid,
+  ADD COLUMN IF NOT EXISTS withdrawn_at timestamptz;
 
-CREATE INDEX ix_native_access_invitations_role_assignment_id
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.native_access_invitations'::regclass
+      AND conname = 'native_access_invitations_role_assignment_person_fkey'
+  ) THEN
+    ALTER TABLE public.native_access_invitations
+      ADD CONSTRAINT native_access_invitations_role_assignment_person_fkey
+      FOREIGN KEY (role_assignment_id, person_id)
+      REFERENCES public.role_assignments(id, person_id);
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.native_access_invitations'::regclass
+      AND conname = 'native_access_invitations_withdrawal'
+  ) THEN
+    ALTER TABLE public.native_access_invitations
+      ADD CONSTRAINT native_access_invitations_withdrawal
+      CHECK (withdrawn_at IS NULL OR withdrawn_at = revoked_at);
+  END IF;
+END
+$$;
+
+CREATE INDEX IF NOT EXISTS ix_native_access_invitations_role_assignment_id
   ON public.native_access_invitations(role_assignment_id);
 
 COMMENT ON COLUMN public.native_access_invitations.role_assignment_id IS
