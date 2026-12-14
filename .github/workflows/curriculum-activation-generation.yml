@@ -56,6 +56,7 @@ jobs:
           npm run contracts:check
           npm run sdk:check
           npm run foundation:check
+          npm run build -w @becomuna/sdk
           npm run typecheck
           npx --no-install prettier --write apps/api/src/modules/commerce/routes.ts apps/api/src/modules/programs/routes.ts scripts/verify-migration-equivalence.mjs
       - name: Commit exact generated artifacts to the isolated generation branch
