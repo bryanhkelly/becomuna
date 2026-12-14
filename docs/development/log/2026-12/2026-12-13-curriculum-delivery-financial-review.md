@@ -12,7 +12,7 @@ Phase 4: reuse partner_payables and audit_events. Supplier and distributor finan
 
 Exact candidate functions and combined regression executed in approved disposable PostgreSQL rollback transaction. All nineteen Commerce repository statements prepared successfully. Verified native local free enrollment for a buyer of a paid curriculum license, foreign and commercial-only deployment denials, supplier/distributor earnings visibility, buyer isolation, approval at 70, refund discrepancy to 42, explicit correction with immutable audit evidence, stale amount and changed replay denial, and full refund cancellation. Twenty proposed command grants and seven private helpers checked with zero ACL mismatches; no direct writes to financial tables. Rollback independent readback: zero orders, payables, class enrollments and audit events; new review function absent. No primary writes. Exact-head CI, new native HTTP test execution, staged full catalog equivalence and generated SDK remain to verify.
 
-## Remaining integration gates
+## Remaining work
 
 WS-00 must coordinate migration allocation after existing #136, run canonical compiler and activate the approved grant set. Existing Commerce composition and Programs HTTP schema need coordinated registration and canonical OpenAPI/SDK generation; the private repo cannot be checked out in this execution container. Do not expose unregistered signatures. Full acquired-curriculum deployment-to-learner HTTP acceptance, actual storage/scanner/payment provider boundary adapters and supplier payout/paid recovery remain pending. Approved-but-unpaid refund corrections are implemented; approval is not settlement. No production database changes.
 
