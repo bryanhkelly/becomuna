@@ -443,9 +443,13 @@ void test(
           },
         });
         assert.equal(calendar.response.status, 200);
-        assert.ok(
-          calendar.data?.items.some((item) => item.id === occurrence.eventId),
+        const tutoringCalendarItem = calendar.data?.items.find(
+          (item) => item.id === occurrence.eventId,
         );
+        assert.ok(tutoringCalendarItem);
+        assert.equal(tutoringCalendarItem.source, 'learning');
+        assert.equal(tutoringCalendarItem.sourceId, occurrenceId);
+        assert.ok(tutoringCalendarItem.calendarId);
         const post = await client.POST(
           '/api/v1/classes/{classId}/study-groups/{groupId}/posts',
           {

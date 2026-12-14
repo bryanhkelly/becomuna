@@ -118,12 +118,12 @@
       "status": "in_progress",
       "title": "Reconcile Brentwood reference journeys with canonical API and SDK",
       "dependsOn": [],
-      "pullRequests": [138],
+      "pullRequests": [138, 143],
       "spec": "work/API-RECONCILIATION.md",
       "owner": "WS-API-RECONCILIATION implementing owner (issue #119)",
       "intake": "intake/api-reconciliation/README.md",
-      "note": "Site lifecycle WS01-08 and operational scorecard integrated; 0069/0070 primary applied. Draft #138 (0072) awaits 0071 and authoritative model/compiled schema/SDK reconciliation. Preserve independent acceptance.",
-      "evidence": "log/2026-12/2026-12-13-api-reconciliation-canonical-acceptance.md"
+      "note": "Site lifecycle WS01-08 and operational scorecard integrated; 0069/0070 primary applied. Draft #138 (0072) remains preserved and awaits 0071. Draft #143 implements personal calendar 0073 with migration correction 74ef1eb and SQL execution correction 0ec09c8; the complete local PostgreSQL 18.7 generated-SDK journey passed 13/13 with persisted WS01-10 readback. Reference drift remains 15/440 bindings without contract drift. Canonical same-head acceptance remains pending while 0071/0072 are absent.",
+      "evidence": "log/2026-12/2026-12-14-api-reconciliation-personal-calendar.md"
     },
     {
       "id": "WS-AUTHORIZATION-VERIFICATION",

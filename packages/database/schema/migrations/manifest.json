@@ -718,6 +718,16 @@
       "recordChecksums": true,
       "appliedMessage": "applied 0072-staff-invitation-withdrawal and recorded its artifact checksum",
       "skippedMessage": "skipped 0072-staff-invitation-withdrawal; recorded checksum matches the forward artifact"
+    },
+    {
+      "version": "0073-personal-calendar-operations",
+      "sql": "0073-personal-calendar-operations.sql",
+      "modelSha256": "bd6ee99c6558f3ee4b0dbc0506efb3a596355353205a753ceb77a8d67c35eb4d",
+      "schemaSha256": "0eb13e4dd198a992fdd805c27ff572fad45ce5a11d5ce4346dc948c69fa177ee",
+      "artifact": "../forward/0073-personal-calendar-operations.sql",
+      "recordChecksums": true,
+      "appliedMessage": "applied 0073-personal-calendar-operations and recorded its artifact checksum",
+      "skippedMessage": "skipped 0073-personal-calendar-operations; recorded checksum matches the forward artifact"
     }
   ]
 }
