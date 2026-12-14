@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   requirePersonalParticipation,
@@ -75,4 +76,35 @@ void test('personal calendar events require a positive bounded interval', () => 
     ),
   );
   assert.throws(() => validatePersonalCalendarEvent('invalid', 'invalid'));
+});
+
+void test('personal calendar migration wraps and records the forward artifact', () => {
+  const migration = readFileSync(
+    new URL(
+      '../../../packages/database/schema/migrations/0073-personal-calendar-operations.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  const transactionStart = migration.indexOf('BEGIN;');
+  const forward = migration.indexOf(
+    '\\ir ../forward/0073-personal-calendar-operations.sql',
+  );
+  const ledger = migration.indexOf(
+    "VALUES ('0073-personal-calendar-operations',:'model_sha256',:'schema_sha256');",
+  );
+  const transactionEnd = migration.indexOf('COMMIT;');
+
+  assert.match(migration, /WHERE version='0070-operational-scorecard'/);
+  assert.match(
+    migration,
+    /0073-personal-calendar-operations is already recorded; refusing to execute it again/,
+  );
+  assert.ok(transactionStart >= 0, 'migration starts a transaction');
+  assert.ok(
+    transactionStart < forward,
+    'forward artifact runs in the transaction',
+  );
+  assert.ok(forward < ledger, 'ledger follows the forward artifact');
+  assert.ok(ledger < transactionEnd, 'ledger is committed with the migration');
 });
