@@ -151,11 +151,17 @@ export function createCurriculumCommerceService(database: Database) {
     readOnly: boolean,
     work: (sql: Sql, principal: Principal) => Promise<T>,
   ): Promise<T> {
-    return withPrincipal(database, credential, readOnly, async (sql, principal) => {
-      requireCommandAttribution(principal);
-      requireOrganizationLevelSelection(principal, organizationId);
-      return work(sql, principal);
-    }, organizationId);
+    return withPrincipal(
+      database,
+      credential,
+      readOnly,
+      async (sql, principal) => {
+        requireCommandAttribution(principal);
+        requireOrganizationLevelSelection(principal, organizationId);
+        return work(sql, principal);
+      },
+      organizationId,
+    );
   }
 
   return {
@@ -164,185 +170,233 @@ export function createCurriculumCommerceService(database: Database) {
       organizationId: string,
       query: MarketplaceQuery,
     ) {
-      return inOrganization(credential, organizationId, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
-        const result = await repository.listCurriculumMarketplace(sql, [
-          principal.sessionId,
-          principal.digest,
-          organizationId,
-          query.search ?? null,
-          limit + 1,
-          after,
-        ]);
-        const page = pageOf(result.rows, limit, (row) => row.listing_id);
-        return {
-          items: page.items.map(projectMarketplace),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const { limit, after } = pageInput(query);
+          const result = await repository.listCurriculumMarketplace(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            query.search ?? null,
+            limit + 1,
+            after,
+          ]);
+          const page = pageOf(result.rows, limit, (row) => row.listing_id);
+          return {
+            items: page.items.map(projectMarketplace),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     listAcquiredCurriculum(
       credential: string,
       organizationId: string,
       query: PageQuery,
     ) {
-      return inOrganization(credential, organizationId, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
-        const result = await repository.listAcquiredCurriculum(sql, [
-          principal.sessionId,
-          principal.digest,
-          organizationId,
-          limit + 1,
-          after,
-        ]);
-        const page = pageOf(result.rows, limit, (row) => row.license_id);
-        return {
-          items: page.items.map(projectAcquired),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const { limit, after } = pageInput(query);
+          const result = await repository.listAcquiredCurriculum(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            limit + 1,
+            after,
+          ]);
+          const page = pageOf(result.rows, limit, (row) => row.license_id);
+          return {
+            items: page.items.map(projectAcquired),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     listManagedCurriculumListings(
       credential: string,
       organizationId: string,
       query: PageQuery,
     ) {
-      return inOrganization(credential, organizationId, true, async (sql, principal) => {
-        const { limit, after } = pageInput(query);
-        const result = await repository.listManagedCurriculumListings(sql, [
-          principal.sessionId,
-          principal.digest,
-          organizationId,
-          limit + 1,
-          after,
-        ]);
-        const page = pageOf(result.rows, limit, (row) => row.listing_id);
-        return {
-          items: page.items.map(projectManaged),
-          nextCursor: page.nextCursor,
-        };
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        true,
+        async (sql, principal) => {
+          const { limit, after } = pageInput(query);
+          const result = await repository.listManagedCurriculumListings(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            limit + 1,
+            after,
+          ]);
+          const page = pageOf(result.rows, limit, (row) => row.listing_id);
+          return {
+            items: page.items.map(projectManaged),
+            nextCursor: page.nextCursor,
+          };
+        },
+      );
     },
     grantCurriculumDistributionRight(
       credential: string,
       organizationId: string,
       body: GrantCurriculumDistributionRightBody,
     ) {
-      return inOrganization(credential, organizationId, false, async (sql, principal) => {
-        const requestId = deterministicId([
-          'grantCurriculumDistributionRight',
-          principal.actorPersonId,
-          body.idempotencyKey,
-        ]);
-        const id = (kind: string) => deterministicId(['curriculum', requestId, kind]);
-        const result = await repository.grantCurriculumDistributionRight(sql, [
-          principal.sessionId,
-          principal.digest,
-          organizationId,
-          body.distributorId,
-          body.assetId,
-          id('grant'),
-          body.validTo,
-        ]);
-        return projectGrant(requireMutationResult(result.rows));
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const requestId = deterministicId([
+            'grantCurriculumDistributionRight',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const id = (kind: string) =>
+            deterministicId(['curriculum', requestId, kind]);
+          const result = await repository.grantCurriculumDistributionRight(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            body.distributorId,
+            body.assetId,
+            id('grant'),
+            body.validTo,
+          ]);
+          return projectGrant(requireMutationResult(result.rows));
+        },
+      );
     },
     revokeCurriculumDistributionRight(
       credential: string,
       organizationId: string,
       grantId: string,
     ) {
-      return inOrganization(credential, organizationId, false, async (sql, principal) => {
-        const result = await repository.revokeCurriculumDistributionRight(sql, [
-          principal.sessionId,
-          principal.digest,
-          organizationId,
-          grantId,
-        ]);
-        return projectGrant(requireMutationResult(result.rows));
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const result = await repository.revokeCurriculumDistributionRight(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            grantId,
+          ]);
+          return projectGrant(requireMutationResult(result.rows));
+        },
+      );
     },
     proposeCurriculumDistribution(
       credential: string,
       organizationId: string,
       body: ProposeCurriculumDistributionBody,
     ) {
-      return inOrganization(credential, organizationId, false, async (sql, principal) => {
-        const requestId = deterministicId([
-          'proposeCurriculumDistribution',
-          principal.actorPersonId,
-          body.idempotencyKey,
-        ]);
-        const id = (kind: string) => deterministicId(['curriculum', requestId, kind]);
-        const result = await repository.proposeCurriculumDistribution(sql, [
-          principal.sessionId,
-          principal.digest,
-          organizationId,
-          body.distributorId,
-          body.courseVersionId,
-          body.offeringVersionId,
-          body.priceId,
-          id('agreement'),
-          body.mandateValidTo,
-          body.licenseValidTo,
-          body.revenueShareAgreementId,
-        ]);
-        return projectAgreement(requireMutationResult(result.rows));
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const requestId = deterministicId([
+            'proposeCurriculumDistribution',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const id = (kind: string) =>
+            deterministicId(['curriculum', requestId, kind]);
+          const result = await repository.proposeCurriculumDistribution(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            body.distributorId,
+            body.courseVersionId,
+            body.offeringVersionId,
+            body.priceId,
+            id('agreement'),
+            body.mandateValidTo,
+            body.licenseValidTo,
+            body.revenueShareAgreementId,
+          ]);
+          return projectAgreement(requireMutationResult(result.rows));
+        },
+      );
     },
     acceptCurriculumDistribution(
       credential: string,
       organizationId: string,
       agreementId: string,
     ) {
-      return inOrganization(credential, organizationId, false, async (sql, principal) => {
-        const result = await repository.acceptCurriculumDistribution(sql, [
-          principal.sessionId,
-          principal.digest,
-          agreementId,
-        ]);
-        return projectAgreement(requireMutationResult(result.rows));
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const result = await repository.acceptCurriculumDistribution(sql, [
+            principal.sessionId,
+            principal.digest,
+            agreementId,
+          ]);
+          return projectAgreement(requireMutationResult(result.rows));
+        },
+      );
     },
     withdrawCurriculumListing(
       credential: string,
       organizationId: string,
       agreementId: string,
     ) {
-      return inOrganization(credential, organizationId, false, async (sql, principal) => {
-        const result = await repository.withdrawCurriculumListing(sql, [
-          principal.sessionId,
-          principal.digest,
-          organizationId,
-          agreementId,
-        ]);
-        return projectWithdrawal(requireMutationResult(result.rows));
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const result = await repository.withdrawCurriculumListing(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            agreementId,
+          ]);
+          return projectWithdrawal(requireMutationResult(result.rows));
+        },
+      );
     },
     submitCurriculumPurchase(
       credential: string,
       organizationId: string,
       body: SubmitCurriculumPurchaseBody,
     ) {
-      return inOrganization(credential, organizationId, false, async (sql, principal) => {
-        const requestId = deterministicId([
-          'submitCurriculumPurchase',
-          principal.actorPersonId,
-          body.idempotencyKey,
-        ]);
-        const id = (kind: string) => deterministicId(['curriculum', requestId, kind]);
-        const result = await repository.submitCurriculumPurchase(sql, [
-          principal.sessionId,
-          principal.digest,
-          organizationId,
-          body.agreementId,
-          body.priceId,
-          id('order'),
-          id('line'),
-          id('request'),
-        ]);
-        return projectOrder(requireMutationResult(result.rows));
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const requestId = deterministicId([
+            'submitCurriculumPurchase',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const id = (kind: string) =>
+            deterministicId(['curriculum', requestId, kind]);
+          const result = await repository.submitCurriculumPurchase(sql, [
+            principal.sessionId,
+            principal.digest,
+            organizationId,
+            body.agreementId,
+            body.priceId,
+            id('order'),
+            id('line'),
+            id('request'),
+          ]);
+          return projectOrder(requireMutationResult(result.rows));
+        },
+      );
     },
     fulfillCurriculumPurchase(
       credential: string,
@@ -350,24 +404,30 @@ export function createCurriculumCommerceService(database: Database) {
       orderId: string,
       body: FulfillCurriculumPurchaseBody,
     ) {
-      return inOrganization(credential, organizationId, false, async (sql, principal) => {
-        const requestId = deterministicId([
-          'fulfillCurriculumPurchase',
-          principal.actorPersonId,
-          body.idempotencyKey,
-        ]);
-        const id = (kind: string) => deterministicId(['curriculum', requestId, kind]);
-        const result = await repository.fulfillCurriculumPurchase(sql, [
-          principal.sessionId,
-          principal.digest,
-          orderId,
-          body.lineId,
-          id('license'),
-          id('fulfillment'),
-          id('request'),
-        ]);
-        return projectFulfillment(requireMutationResult(result.rows));
-      });
+      return inOrganization(
+        credential,
+        organizationId,
+        false,
+        async (sql, principal) => {
+          const requestId = deterministicId([
+            'fulfillCurriculumPurchase',
+            principal.actorPersonId,
+            body.idempotencyKey,
+          ]);
+          const id = (kind: string) =>
+            deterministicId(['curriculum', requestId, kind]);
+          const result = await repository.fulfillCurriculumPurchase(sql, [
+            principal.sessionId,
+            principal.digest,
+            orderId,
+            body.lineId,
+            id('license'),
+            id('fulfillment'),
+            id('request'),
+          ]);
+          return projectFulfillment(requireMutationResult(result.rows));
+        },
+      );
     },
   };
 }

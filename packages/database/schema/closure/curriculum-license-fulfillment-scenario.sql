@@ -2,8 +2,9 @@
 -- marketplace-order and commerce candidates, in that order. Native publication and
 -- verified provider evidence are synthetic setup. Proposal, acceptance, submission,
 -- invoicing, payment allocation and fulfillment use actual candidate commands.
--- New marketplace commands remain owner-only; existing invoice/allocation run
--- under their actual becomuna_app grant. No test grants or production acceptance claim.
+-- Candidate commands remain owner-only outside this transaction. Temporary
+-- explicit EXECUTE grants exercise the proposed API boundary; rollback removes
+-- every grant and fixture. No production acceptance claim.
 BEGIN;
 DO $scenario$
 DECLARE
@@ -53,6 +54,25 @@ BEGIN
       has_function_privilege(to_regrole('becomuna_api_runtime'),
       'becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE')) THEN
     RAISE EXCEPTION 'unaccepted command is exposed to runtime';
+  END IF;
+  -- Test the exact proposed API ACL, not blanket schema or raw table grants.
+  GRANT EXECUTE ON FUNCTION becomuna_auth.list_curriculum_marketplace(uuid,text,uuid,text,integer,uuid),
+    becomuna_auth.list_acquired_curriculum(uuid,text,uuid,integer,uuid),
+    becomuna_auth.list_managed_curriculum_listings(uuid,text,uuid,integer,uuid),
+    becomuna_auth.grant_curriculum_distribution_right(uuid,text,uuid,uuid,uuid,uuid,timestamptz),
+    becomuna_auth.revoke_curriculum_distribution_right(uuid,text,uuid,uuid),
+    becomuna_auth.propose_curriculum_distribution(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid,timestamptz,timestamptz,uuid),
+    becomuna_auth.accept_curriculum_distribution(uuid,text,uuid),
+    becomuna_auth.withdraw_curriculum_listing(uuid,text,uuid,uuid),
+    becomuna_auth.submit_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid,uuid),
+    becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)
+    TO becomuna_app;
+  IF has_function_privilege('becomuna_app','becomuna_auth.curriculum_offer_eligible(uuid,uuid,uuid)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.curriculum_delegated_asset_right(uuid,uuid,uuid,text)','EXECUTE')
+    OR has_function_privilege('becomuna_app','becomuna_auth.require_curriculum_record_workspace(uuid)','EXECUTE')
+    OR has_table_privilege('becomuna_app','public.distribution_agreements','INSERT')
+    OR has_table_privilege('becomuna_app','public.asset_rights_grants','UPDATE') THEN
+    RAISE EXCEPTION 'candidate activation exposed private implementation';
   END IF;
   INSERT INTO organizations(id,name,status) VALUES
     (supplier,'Synthetic supplier','active'),(distributor,'Synthetic distributor','active'),(buyer,'Synthetic buyer','active'),(paid_buyer,'Synthetic paid buyer','active');
@@ -130,7 +150,9 @@ BEGIN
     PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,now()-interval '1 day');
     RAISE EXCEPTION 'expired grant accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
+  SET LOCAL ROLE becomuna_app;
   SELECT * INTO result FROM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,mandate_end);
+  RESET ROLE;
   IF result.grant_id IS DISTINCT FROM dist_grant OR result.revoked_at IS NOT NULL THEN RAISE EXCEPTION 'distribution grant receipt mismatch'; END IF;
   PERFORM becomuna_auth.grant_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,distributor,asset_new,dist_grant,mandate_end);
   BEGIN
@@ -157,7 +179,9 @@ BEGIN
     RAISE EXCEPTION 'distributor impersonated supplier';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  SET LOCAL ROLE becomuna_app;
   SELECT * INTO result FROM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end,NULL);
+  RESET ROLE;
   IF result.state IS DISTINCT FROM 'draft' THEN RAISE EXCEPTION 'proposal receipt mismatch'; END IF;
   PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end,NULL);
   BEGIN
@@ -190,7 +214,9 @@ BEGIN
     RAISE EXCEPTION 'acceptance crossed selected organization';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.workspace_organization_id','',true);
+  SET LOCAL ROLE becomuna_app;
   SELECT * INTO result FROM becomuna_auth.accept_curriculum_distribution(sess,token,da);
+  RESET ROLE;
   IF result.state IS DISTINCT FROM 'active' THEN RAISE EXCEPTION 'acceptance receipt mismatch'; END IF;
   PERFORM becomuna_auth.accept_curriculum_distribution(sess,token,da);
   PERFORM becomuna_auth.accept_curriculum_distribution(sess,token,paid_da);
@@ -224,7 +250,9 @@ BEGIN
     EXCEPTION WHEN check_violation THEN NULL; END;
     RAISE EXCEPTION USING ERRCODE='PZ014',MESSAGE='rollback test-only distribution revocation';
   EXCEPTION WHEN SQLSTATE 'PZ014' THEN NULL; END;
+  SET LOCAL ROLE becomuna_app;
   SELECT * INTO result FROM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,free_order,free_line,order_request);
+  RESET ROLE;
   IF result.state IS DISTINCT FROM 'submitted' OR result.course_version_id IS DISTINCT FROM cv THEN
     RAISE EXCEPTION 'order receipt mismatch'; END IF;
   PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,free_order,free_line,order_request);
@@ -238,7 +266,8 @@ BEGIN
     OR (SELECT count(*) FROM purchase_orders WHERE id IN (free_order,paid_order))<>2 THEN
     RAISE EXCEPTION 'order scope or duplicate mismatch'; END IF;
 
-  -- Actual protected marketplace projections, no raw table reads or fake UI.
+  -- Actual protected marketplace projections under the proposed application ACL.
+  SET LOCAL ROLE becomuna_app;
   PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
   IF (SELECT count(*) FROM becomuna_auth.list_curriculum_marketplace(buyer_sess,repeat('d',64),buyer,NULL,50,NULL))<>2
     OR (SELECT count(*) FROM becomuna_auth.list_curriculum_marketplace(buyer_sess,repeat('d',64),buyer,'not found',50,NULL))<>0
@@ -257,6 +286,7 @@ BEGIN
   IF (SELECT count(*) FROM becomuna_auth.list_managed_curriculum_listings(supplier_sess,repeat('c',64),supplier,50,NULL))<>2
     OR EXISTS(SELECT 1 FROM becomuna_auth.list_curriculum_marketplace(supplier_sess,repeat('c',64),supplier,NULL,50,NULL))
     THEN RAISE EXCEPTION 'supplier listing scope mismatch'; END IF;
+  RESET ROLE;
   -- Delist only after the two orders have been submitted. Neither existing
   -- orders nor later licensed adoption may depend on listing visibility.
   PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
@@ -265,7 +295,9 @@ BEGIN
     RAISE EXCEPTION 'unrelated buyer withdrew listing';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  SET LOCAL ROLE becomuna_app;
   SELECT * INTO result FROM becomuna_auth.withdraw_curriculum_listing(supplier_sess,repeat('c',64),supplier,da);
+  RESET ROLE;
   IF result.listing_state IS DISTINCT FROM 'withdrawn' OR result.withdrawn_at IS NULL THEN
     RAISE EXCEPTION 'supplier withdrawal receipt mismatch'; END IF;
   PERFORM becomuna_auth.withdraw_curriculum_listing(supplier_sess,repeat('c',64),supplier,da);
@@ -367,7 +399,9 @@ BEGIN
     RAISE EXCEPTION 'operation-only workspace fulfilled institutional purchase';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   PERFORM set_config('becomuna.workspace_organization_wide','true',true);
+  SET LOCAL ROLE becomuna_app;
   SELECT * INTO result FROM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
+  RESET ROLE;
   PERFORM set_config('becomuna.workspace_organization_id','',true);
   IF result.license_id IS DISTINCT FROM license OR result.state IS DISTINCT FROM 'active' THEN
     RAISE EXCEPTION 'free fulfillment receipt mismatch';
@@ -427,7 +461,9 @@ BEGIN
     RAISE EXCEPTION 'purchase with pending refund fulfilled';
   EXCEPTION WHEN check_violation THEN NULL; END;
   UPDATE refunds SET state='cancelled' WHERE id=refund;
+  SET LOCAL ROLE becomuna_app;
   SELECT * INTO result FROM becomuna_auth.fulfill_curriculum_purchase(sess,token,paid_order,paid_line,paid_license,paid_fulfillment,paid_request);
+  RESET ROLE;
   IF result.license_id IS DISTINCT FROM paid_license OR result.state IS DISTINCT FROM 'active'
     OR NOT EXISTS(SELECT 1 FROM content_licenses cl JOIN purchase_fulfillments pf ON pf.content_license_id=cl.id
       JOIN purchase_order_lines pl ON pl.id=pf.line_id JOIN purchase_orders po ON po.id=pl.order_id
@@ -438,12 +474,14 @@ BEGIN
   END IF;
 
   PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  SET LOCAL ROLE becomuna_app;
   IF (SELECT count(*) FROM becomuna_auth.list_acquired_curriculum(buyer_sess,repeat('d',64),buyer,50,NULL) WHERE license_id=license AND license_effective)<>1
     THEN RAISE EXCEPTION 'acquired license missing after delisting'; END IF;
   BEGIN
     PERFORM becomuna_auth.list_acquired_curriculum(buyer_sess,repeat('d',64),paid_buyer,50,NULL);
     RAISE EXCEPTION 'foreign library visible';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  RESET ROLE;
   -- Actual canonical Class adoption, under existing restricted application role.
   INSERT INTO operations(id,operator_id,name,kind,status) VALUES
     (buyer_op,buyer,'Buyer learning','community_learning','active'),
@@ -511,7 +549,9 @@ BEGIN
       RAISE EXCEPTION 'grantee revoked supplier authorization';
     EXCEPTION WHEN insufficient_privilege THEN NULL; END;
     PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+    SET LOCAL ROLE becomuna_app;
     PERFORM becomuna_auth.revoke_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,dist_grant);
+    RESET ROLE;
     SELECT * INTO result FROM becomuna_auth.revoke_curriculum_distribution_right(supplier_sess,repeat('c',64),supplier,dist_grant);
     IF result.revoked_at IS NULL OR NOT EXISTS(SELECT 1 FROM asset_rights_grants WHERE id=dist_grant AND revoked_by=supplier_actor) THEN
       RAISE EXCEPTION 'revocation receipt mismatch'; END IF;
@@ -619,8 +659,10 @@ BEGIN
   PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
   IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) OR EXISTS(SELECT 1 FROM becomuna_auth.read_learner_curriculum_file(paid_buyer_sess,repeat('e',64),paid_class,activity_id_new,asset_new)) THEN RAISE EXCEPTION 'refunded curriculum remained readable'; END IF;
   RESET ROLE;
+  SET LOCAL ROLE becomuna_app;
   IF NOT EXISTS(SELECT 1 FROM becomuna_auth.list_acquired_curriculum(paid_buyer_sess,repeat('e',64),paid_buyer,50,NULL) WHERE license_id=paid_license AND NOT license_effective AND fulfillment_state='refunded')
     THEN RAISE EXCEPTION 'refunded license history missing or active'; END IF;
+  RESET ROLE;
   PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
   SELECT * INTO result FROM becomuna_auth.accrue_curriculum_supplier_payable(sess,token,paid_order,payment,payable);
   IF result.amount IS DISTINCT FROM 0::numeric OR result.state IS DISTINCT FROM 'cancelled'
