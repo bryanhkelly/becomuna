@@ -23,9 +23,16 @@ import {
 const textSchema = { type: 'string' } as const;
 const integerSchema = { type: 'integer' } as const;
 const booleanSchema = { type: 'boolean' } as const;
-const nullableInstant = { type: 'string', format: 'date-time', nullable: true } as const;
+const nullableInstant = {
+  type: 'string',
+  format: 'date-time',
+  nullable: true,
+} as const;
 const nullableUuid = { ...uuidSchema, nullable: true } as const;
-const decimalText = { type: 'string', pattern: '^-?[0-9]{1,18}(\\.[0-9]{1,6})?$' } as const;
+const decimalText = {
+  type: 'string',
+  pattern: '^-?[0-9]{1,18}(\\.[0-9]{1,6})?$',
+} as const;
 
 const errors = {
   400: errorSchema,
@@ -122,13 +129,23 @@ const fulfillmentSchema = recordSchemaOf({
   state: textSchema,
 });
 
-function organizationCredential(request: FastifyRequest, organizationId: string) {
+function organizationCredential(
+  request: FastifyRequest,
+  organizationId: string,
+) {
   const selection = readRequestSelection(request.headers);
-  if (selection.organizationId && selection.organizationId !== organizationId.toLowerCase()) {
+  if (
+    selection.organizationId &&
+    selection.organizationId !== organizationId.toLowerCase()
+  ) {
     throw new ApiError(404, 'not_found', 'The resource was not found.');
   }
   if (selection.operationId || selection.siteId) {
-    throw new ApiError(403, 'context_required', 'Choose an organization-wide workspace for this action.');
+    throw new ApiError(
+      403,
+      'context_required',
+      'Choose an organization-wide workspace for this action.',
+    );
   }
   return bearerCredential(request.headers.authorization);
 }
@@ -138,7 +155,10 @@ function organizationCredential(request: FastifyRequest, organizationId: string)
  * The composition root must not call this until the coordinated migration,
  * scoped grants, operation registry, OpenAPI and SDK are integrated together.
  */
-export function registerCurriculumCommerceRoutes(app: FastifyInstance, database: Database): void {
+export function registerCurriculumCommerceRoutes(
+  app: FastifyInstance,
+  database: Database,
+): void {
   const service = createCurriculumCommerceService(database);
 
   app.get<{
@@ -154,7 +174,13 @@ export function registerCurriculumCommerceRoutes(app: FastifyInstance, database:
         params: recordSchemaOf({
           organizationId: uuidSchema,
         }),
-        querystring: { ...pageQuerySchema, properties: { ...pageQuerySchema.properties, search: { type: 'string', maxLength: 200 } } },
+        querystring: {
+          ...pageQuerySchema,
+          properties: {
+            ...pageQuerySchema.properties,
+            search: { type: 'string', maxLength: 200 },
+          },
+        },
         response: { 200: collectionSchemaOf(marketplaceSchema), ...errors },
       },
     },

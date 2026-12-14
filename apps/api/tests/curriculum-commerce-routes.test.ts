@@ -22,31 +22,54 @@ void test('candidate curriculum routes reject mismatched workspace before databa
   const app = Fastify();
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ApiError) return sendError(reply, request, error);
-    return reply.status(500).send({ code: 'internal_error', message: 'Unexpected failure', correlationId: request.id });
+    return reply
+      .status(500)
+      .send({
+        code: 'internal_error',
+        message: 'Unexpected failure',
+        correlationId: request.id,
+      });
   });
   registerCurriculumCommerceRoutes(app, database);
   try {
     await app.ready();
     const path = '/api/v1/organizations/' + organizationId;
-    for (const suffix of ['/curriculum-marketplace', '/acquired-curriculum', '/curriculum-listings']) {
+    for (const suffix of [
+      '/curriculum-marketplace',
+      '/acquired-curriculum',
+      '/curriculum-listings',
+    ]) {
       const response = await app.inject({
         method: 'GET',
         url: path + suffix,
-        headers: { 'x-becomuna-organization': otherId, authorization: 'Bearer synthetic' },
+        headers: {
+          'x-becomuna-organization': otherId,
+          authorization: 'Bearer synthetic',
+        },
       });
       assert.equal(response.statusCode, 404);
     }
     const narrowed = await app.inject({
       method: 'GET',
       url: path + '/curriculum-marketplace',
-      headers: { 'x-becomuna-operation': otherId, authorization: 'Bearer synthetic' },
+      headers: {
+        'x-becomuna-operation': otherId,
+        authorization: 'Bearer synthetic',
+      },
     });
     assert.equal(narrowed.statusCode, 403);
     const mismatch = await app.inject({
       method: 'POST',
       url: path + '/curriculum-purchases',
-      headers: { 'idempotency-key': 'other-key', authorization: 'Bearer synthetic' },
-      payload: { agreementId: otherId, priceId: otherId, idempotencyKey: 'request-key' },
+      headers: {
+        'idempotency-key': 'other-key',
+        authorization: 'Bearer synthetic',
+      },
+      payload: {
+        agreementId: otherId,
+        priceId: otherId,
+        idempotencyKey: 'request-key',
+      },
     });
     assert.equal(mismatch.statusCode, 400);
   } finally {
