@@ -2,6 +2,8 @@
 
 ## Revision and scope
 
+Implementation revision: `feb75e412d8a31c2cfc27f8acb8ec8cfe6671feb`; this evidence note is updated in the following documentation commit.
+
 Becomuna baseline: `0ac1404a7b1de60deb4dc12a448c9312f25a93a0` (rebased from `64dc8e15f59270612a73d25a01f0c50006fbe2a1`). Brentwood reviewed main: `46da0ea6b35946df117ebccad84c956bef4896b3`, including the invitation-withdrawal addendum in `docs/development/log/2026-12/2026-12-13-reference-staff-invitations.md` and REFERENCE-ACCEPTANCE execution brief section 8.
 
 Migration `0072-staff-invitation-withdrawal` was allocated in [WS-00 issue #119 comment 7695271704](https://github.com/bryanhkelly/becomuna/issues/119#issuecomment-7695271704). The curriculum-marketplace owner retains `0071`; this slice does not take, renumber or placeholder that allocation.
@@ -22,7 +24,7 @@ Forward artifact `0072-staff-invitation-withdrawal.sql` SHA-256 is `5f029a673c54
 - `npm run brentwood:check`, `npm run brentwood:test` and `npm run brentwood:audit` passed with zero violations. SDK unit tests passed 30/30.
 - API unit tests passed 198/199. The sole failure is the existing `FFmpeg produces a bounded digest-pinned image derivative` test because FFmpeg is unavailable on this machine. It was not bypassed and is unrelated to invitation withdrawal. The focused foundation suite passed 10/10 after correcting the new manifest row to pin the forward-artifact digest.
 - `npm run status:repo` and `npm run docs:inventory` both fail with `Invalid migration sequence: 0072-staff-invitation-withdrawal` because allocated predecessor `0071` is absent. This is a recorded dependency, not a passing inventory result.
-- The exact implementation revision and committed-head Brentwood drift reconciliation will be recorded in the following evidence commit.
+- At implementation revision `feb75e412d8a31c2cfc27f8acb8ec8cfe6671feb`, Brentwood `apps/reference/sdk-reconciliation.ts --current HEAD` passed: 22 simulated commands, 15 mapped, 4 partial and 3 recorded gaps; 15 of 438 Becomuna operations are bound and 423 await binding/disposition. Organization now has 38 registered operations. All existing bindings match the pinned and current Becomuna contracts. This is drift evidence, not a reference-adapter expansion or production-readiness claim.
 
 ## Remaining work
 
