@@ -102,14 +102,14 @@ def main() -> None:
 
 
 def verify_curriculum_migration_staging() -> None:
-    """Build the rehearsal migration and verify compiler output in a new copy."""
+    """Verify staged compilation, migrations and catalogs with the canonical runner."""
     import subprocess
     import tempfile
 
     script = ROOT / "schema" / "closure" / "stage_curriculum_marketplace.py"
     with tempfile.TemporaryDirectory(prefix="becomuna-curriculum-stage-") as directory:
         subprocess.run(
-            [sys.executable, str(script), str(Path(directory) / "repository")],
+            [sys.executable, str(script), str(Path(directory) / "repository"), "--verify"],
             check=True,
         )
 

@@ -178,7 +178,106 @@ def stage(destination: Path) -> str:
     return version
 
 
+def verify_staged(destination: Path, version: str) -> None:
+    """Use the canonical equivalence runner, then compare the new structural seam."""
+    import os
+    from urllib.parse import quote
+
+    if os.environ.get("BECOMUNA_DISPOSABLE") != "1":
+        raise SystemExit("staged migration verification requires BECOMUNA_DISPOSABLE=1")
+    destination = destination.resolve()
+    if destination.is_relative_to(REPOSITORY):
+        raise SystemExit("staged verification must be outside the repository")
+    # CI provides libpq credentials. The existing equivalence runner otherwise
+    # uses its standard local postgres administrative connection.
+    env = dict(os.environ)
+    if not env.get("BECOMUNA_ADMIN_URL") and env.get("PGHOST"):
+        user = quote(env.get("PGUSER", "postgres"), safe="")
+        password = env.get("PGPASSWORD")
+        credentials = user + (":" + quote(password, safe="") if password else "")
+        host = env["PGHOST"]
+        port = env.get("PGPORT", "5432")
+        env["BECOMUNA_ADMIN_URL"] = f"postgresql://{credentials}@{host}:{port}/postgres"
+    subprocess.run(
+        ["node", "scripts/verify-migration-equivalence.mjs"],
+        cwd=destination,
+        env=env,
+        check=True,
+    )
+
+    # These are the disposable targets owned by the canonical equivalence
+    # runner. Compare only the added structural seam; use constraint definitions
+    # rather than incidental auto-generated foreign-key names.
+    databases = (
+        "becomuna_test_migrate_fresh",
+        "becomuna_test_migrate_upgrade",
+        "becomuna_test_migrate_compiled",
+    )
+    catalog_sql = """
+SELECT 'column|' || table_name || '|' || column_name || '|' ||
+       data_type || '|' || is_nullable
+FROM information_schema.columns
+WHERE table_schema='public'
+  AND table_name IN ('distribution_agreements','purchase_order_lines')
+  AND column_name LIKE 'curriculum_%'
+UNION ALL
+SELECT 'constraint|' || conrelid::regclass::text || '|' || pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid IN ('distribution_agreements'::regclass,'purchase_order_lines'::regclass)
+  AND pg_get_constraintdef(oid) LIKE '%curriculum_%'
+UNION ALL
+SELECT 'trigger|' || pg_get_triggerdef(oid)
+FROM pg_trigger
+WHERE NOT tgisinternal
+  AND tgname IN ('curriculum_distribution_mandate_history','purchase_line_curriculum_pin')
+ORDER BY 1;
+"""
+
+    def query(database: str, sql: str) -> str:
+        from urllib.parse import urlsplit, urlunsplit
+        if database not in databases:
+            raise SystemExit("unexpected equivalence database")
+        prefix = ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-At"]
+        if env.get("BECOMUNA_ADMIN_URL"):
+            parts = urlsplit(env["BECOMUNA_ADMIN_URL"])
+            target = urlunsplit(parts._replace(path="/" + database))
+            command = prefix + ["-d", target, "-c", sql]
+        else:
+            command = ["sudo", "-u", "postgres"] + prefix + ["-d", database, "-c", sql]
+        return subprocess.run(command, env=env, check=True, text=True,
+                              capture_output=True).stdout.strip()
+
+    baseline = query(databases[0], catalog_sql)
+    entries = baseline.splitlines()
+    if (sum(x.startswith("column|") for x in entries) != 7
+            or sum(x.startswith("constraint|") for x in entries) != 9
+            or sum(x.startswith("trigger|") for x in entries) != 2):
+        raise SystemExit("staged curriculum structural catalog incomplete")
+    for database in databases[1:]:
+        if query(database, catalog_sql) != baseline:
+            raise SystemExit("staged curriculum structural catalogs differ")
+    manifest = json.loads(
+        (destination / "packages/database/schema/migrations/manifest.json").read_text()
+    )
+    migration = manifest["migrations"][-1]
+    if migration["version"] != version or not version.endswith("-curriculum-marketplace-rehearsal"):
+        raise SystemExit("unexpected rehearsal manifest")
+    for database in databases[:2]:
+        recorded = query(database,
+            "SELECT version || '|' || model_sha256 || '|' || schema_sha256 "
+            "FROM public.becomuna_migration_history WHERE version='" + version + "';")
+        expected = "|".join((version, migration["modelSha256"], migration["schemaSha256"]))
+        if recorded != expected:
+            raise SystemExit("rehearsal migration ledger mismatch")
+    print("Staged curriculum fresh, upgrade and compiled structural catalogs match.")
+    print("Staged curriculum migration ledger checksums match.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path)
-    stage(parser.parse_args().destination)
+    parser.add_argument("--verify", action="store_true", help="run disposable canonical migration equivalence")
+    args = parser.parse_args()
+    version = stage(args.destination)
+    if args.verify:
+        verify_staged(args.destination, version)

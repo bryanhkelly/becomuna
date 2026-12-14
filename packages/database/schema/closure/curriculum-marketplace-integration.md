@@ -21,7 +21,7 @@ Reconcile the seven nullable columns and four named checks in curriculum-marketp
 
 Run `python packages/database/schema/closure/stage_curriculum_marketplace.py /tmp/becomuna-curriculum-rehearsal` with a new destination. The staging utility copies the canonical model, immutable migration chain and existing runner; appends only the seven reconciled fields and four checks; builds a guarded fresh/upgrade forward artifact; emits the predecessor-bound migration wrapper and checksums; and runs the canonical compiler. It does not modify the working repository or allocate a migration number. Its suffix is rehearsal-only.
 
-Use the existing `scripts/verify-migration-equivalence.mjs` from the staged copy against approved disposable PostgreSQL to prove the generated catalog. Candidate operations remain private pending coordinated registration and restricted-role acceptance. Do not promote generated artifacts or apply to primary without allocation, review and acceptance.
+Use `--verify` with `BECOMUNA_DISPOSABLE=1` to run the existing `scripts/verify-migration-equivalence.mjs` from the staged copy against approved disposable PostgreSQL, followed by seven-column, nine-constraint (four checks, five foreign keys), two-trigger and rehearsal-ledger comparisons. The existing `db:scenarios` runner invokes this mode; the equivalence targets are disposable and recreated by the existing runner. Candidate operations remain private pending coordinated registration and restricted-role acceptance. Do not promote generated artifacts or apply to primary without allocation, review and acceptance.
 
 ## API integration contract
 
