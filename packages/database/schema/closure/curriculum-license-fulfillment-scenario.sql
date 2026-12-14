@@ -1,0 +1,371 @@
+-- Disposable combined candidate scenario. Requires preconditions, fulfillment,
+-- marketplace-order and commerce candidates, in that order. Native publication and
+-- verified provider evidence are synthetic setup. Proposal, acceptance, submission,
+-- invoicing, payment allocation and fulfillment use actual candidate commands.
+-- New marketplace commands remain owner-only; existing invoice/allocation run
+-- under their actual becomuna_app grant. No test grants or production acceptance claim.
+BEGIN;
+DO $scenario$
+DECLARE
+  supplier uuid:=gen_random_uuid(); distributor uuid:=gen_random_uuid(); buyer uuid:=gen_random_uuid(); paid_buyer uuid:=gen_random_uuid();
+  seller_actor uuid:=gen_random_uuid(); supplier_actor uuid:=gen_random_uuid();
+  acct uuid:=gen_random_uuid(); self_grant uuid:=gen_random_uuid(); sess uuid:=gen_random_uuid();
+  token text:=repeat('b',64); role_id_new uuid:=gen_random_uuid(); permission_id_new uuid;
+  src uuid:=gen_random_uuid(); dst uuid:=gen_random_uuid(); da uuid:=gen_random_uuid();
+  prog uuid:=gen_random_uuid(); pv uuid:=gen_random_uuid(); offer uuid:=gen_random_uuid();
+  ov uuid:=gen_random_uuid(); course uuid:=gen_random_uuid(); cv uuid:=gen_random_uuid();
+  unit_id_new uuid:=gen_random_uuid(); lesson_id_new uuid:=gen_random_uuid(); activity_id_new uuid:=gen_random_uuid();
+  price_free uuid:=gen_random_uuid(); price_paid uuid:=gen_random_uuid();
+  free_order uuid:=gen_random_uuid(); free_line uuid:=gen_random_uuid();
+  paid_order uuid:=gen_random_uuid(); paid_line uuid:=gen_random_uuid();
+  license uuid:=gen_random_uuid(); fulfillment uuid:=gen_random_uuid(); request uuid:=gen_random_uuid();
+  obligation uuid:=gen_random_uuid(); invoice uuid:=gen_random_uuid();
+  invoice_line uuid:=gen_random_uuid(); payment uuid:=gen_random_uuid(); refund uuid:=gen_random_uuid();
+  allocation uuid:=gen_random_uuid(); allocation_request uuid:=gen_random_uuid();
+  paid_license uuid:=gen_random_uuid(); paid_fulfillment uuid:=gen_random_uuid(); paid_request uuid:=gen_random_uuid();
+  buyer_actor uuid:=gen_random_uuid(); paid_buyer_actor uuid:=gen_random_uuid();
+  buyer_ref uuid:=gen_random_uuid(); paid_buyer_ref uuid:=gen_random_uuid();
+  supplier_sess uuid:=gen_random_uuid(); buyer_sess uuid:=gen_random_uuid(); paid_buyer_sess uuid:=gen_random_uuid();
+  actor_row record; manager_permission uuid; manager_role uuid:=gen_random_uuid();
+  paid_da uuid:=gen_random_uuid();
+  order_request uuid:=gen_random_uuid(); paid_order_request uuid:=gen_random_uuid();
+  mandate_end timestamptz:=now()+interval '30 days';
+  buyer_op uuid:=gen_random_uuid(); paid_op uuid:=gen_random_uuid(); seller_op uuid:=gen_random_uuid(); supplier_op uuid:=gen_random_uuid();
+  buyer_dep uuid:=gen_random_uuid(); paid_dep uuid:=gen_random_uuid(); seller_dep uuid:=gen_random_uuid(); supplier_dep uuid:=gen_random_uuid();
+  buyer_class uuid:=gen_random_uuid(); second_class uuid:=gen_random_uuid(); paid_class uuid:=gen_random_uuid(); seller_class uuid:=gen_random_uuid(); supplier_class uuid:=gen_random_uuid();
+  buyer_adoption uuid:=gen_random_uuid(); buyer_link uuid:=gen_random_uuid(); second_link uuid:=gen_random_uuid(); paid_adoption uuid:=gen_random_uuid(); paid_link uuid:=gen_random_uuid();
+  untrusted_license uuid:=gen_random_uuid();
+  catalog_permission uuid; catalog_role uuid:=gen_random_uuid();
+  license_end timestamptz:=now()+interval '10 days'; result record;
+BEGIN
+  IF current_database() NOT LIKE 'becomuna_test_%' THEN
+    RAISE EXCEPTION 'curriculum fulfillment scenario requires disposable database';
+  END IF;
+  IF has_function_privilege('becomuna_app',
+      'becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE')
+    OR (to_regrole('becomuna_api_runtime') IS NOT NULL AND
+      has_function_privilege(to_regrole('becomuna_api_runtime'),
+      'becomuna_auth.fulfill_curriculum_purchase(uuid,text,uuid,uuid,uuid,uuid,uuid)','EXECUTE')) THEN
+    RAISE EXCEPTION 'unaccepted command is exposed to runtime';
+  END IF;
+  INSERT INTO organizations(id,name,status) VALUES
+    (supplier,'Synthetic supplier','active'),(distributor,'Synthetic distributor','active'),(buyer,'Synthetic buyer','active'),(paid_buyer,'Synthetic paid buyer','active');
+  INSERT INTO persons(id,given_name,family_name,status) VALUES
+    (supplier_actor,'Supplier','Fixture','active'),(seller_actor,'Finance','Fixture','active'),
+    (buyer_actor,'Buyer','Fixture','active'),(paid_buyer_actor,'Paid buyer','Fixture','active');
+  INSERT INTO entity_refs(id,organization_id,kind) VALUES(src,supplier,'organization'),(dst,distributor,'organization'),(buyer_ref,buyer,'organization'),(paid_buyer_ref,paid_buyer,'organization');
+  INSERT INTO roles(id,code,name) VALUES(role_id_new,'curriculum_fixture_'||role_id_new::text,'Fixture finance');
+  INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'write_finance') ON CONFLICT(code) DO NOTHING;
+  SELECT id INTO permission_id_new FROM permissions WHERE code='write_finance';
+  INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),role_id_new,permission_id_new);
+  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from)
+    VALUES(gen_random_uuid(),seller_actor,role_id_new,dst,now()-interval '1 hour');
+  INSERT INTO roles(id,code,name) VALUES(manager_role,'curriculum_manager_'||manager_role::text,'Fixture manager');
+  INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'manage_organization') ON CONFLICT(code) DO NOTHING;
+  SELECT id INTO manager_permission FROM permissions WHERE code='manage_organization';
+  INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),manager_role,manager_permission);
+  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
+    (gen_random_uuid(),supplier_actor,manager_role,src,now()-interval '1 hour'),
+    (gen_random_uuid(),seller_actor,manager_role,dst,now()-interval '1 hour'),
+    (gen_random_uuid(),buyer_actor,role_id_new,buyer_ref,now()-interval '1 hour'),
+    (gen_random_uuid(),paid_buyer_actor,role_id_new,paid_buyer_ref,now()-interval '1 hour');
+  FOR actor_row IN SELECT * FROM (VALUES
+      (seller_actor,sess,token),
+      (supplier_actor,supplier_sess,repeat('c',64)),
+      (buyer_actor,buyer_sess,repeat('d',64)),
+      (paid_buyer_actor,paid_buyer_sess,repeat('e',64))
+    ) AS f(person_id,session_id,digest)
+  LOOP
+    acct:=gen_random_uuid(); self_grant:=gen_random_uuid();
+    INSERT INTO accounts(id,status) VALUES(acct,'active');
+    INSERT INTO account_person_grants(id,account_id,person_id,grant_kind,valid_from)
+      VALUES(self_grant,acct,actor_row.person_id,'self',now()-interval '1 hour');
+    INSERT INTO auth_sessions(id,account_id,token_digest,expires_at,actor_person_id,self_grant_id,authenticated_at,last_activity_at,authentication_method)
+      VALUES(actor_row.session_id,acct,actor_row.digest,now()+interval '1 hour',actor_row.person_id,self_grant,now()-interval '1 minute',now(),'password');
+    INSERT INTO auth_session_contexts(id,session_id,account_id,represented_person_id,representation_grant_id,mode,grant_kind,valid_from)
+      VALUES(gen_random_uuid(),actor_row.session_id,acct,actor_row.person_id,self_grant,'self','self',now()-interval '1 minute');
+  END LOOP;
+
+  INSERT INTO currencies(id,code,minor_units) VALUES(gen_random_uuid(),'USD',2) ON CONFLICT(code) DO NOTHING;
+  INSERT INTO programs(id,publisher_id,title,status) VALUES(prog,supplier,'Product','active');
+  INSERT INTO program_versions(id,program_id,revision,description,configuration,state,published_at)
+    VALUES(pv,prog,1,'Fixture','{}','published',now()-interval '1 day');
+  INSERT INTO offerings(id,program_id,title,status) VALUES(offer,prog,'Course license','available');
+  INSERT INTO offering_versions(id,offering_id,program_version_id,revision,configuration,state,published_at)
+    VALUES(ov,offer,pv,1,'{}','published',now()-interval '1 day');
+  INSERT INTO courses(id,publisher_id,title) VALUES(course,supplier,'Course');
+  INSERT INTO course_versions(id,course_id,revision,title,state,published_at) VALUES(cv,course,1,'Course v1','published',now()-interval '1 day');
+  INSERT INTO course_units(id,course_version_id,title,position) VALUES(unit_id_new,cv,'Unit',1);
+  INSERT INTO lessons(id,unit_id,title,position) VALUES(lesson_id_new,unit_id_new,'Lesson',1);
+  INSERT INTO activities(id,lesson_id,title,kind,position,configuration) VALUES(activity_id_new,lesson_id_new,'Reading','reading',1,'{}');
+  INSERT INTO publication_review_decisions(id,course_version_id,reviewer_id,decision,claim_key,decided_at)
+    VALUES(gen_random_uuid(),cv,supplier_actor,'approved','fixture-curriculum',now()-interval '1 day');
+  INSERT INTO content_manifests(id,course_version_id,digest,approved_by,published_at)
+    VALUES(gen_random_uuid(),cv,'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',supplier_actor,now()-interval '1 day');
+  INSERT INTO offering_courses(id,offering_version_id,course_version_id,required,position)
+    VALUES(gen_random_uuid(),ov,cv,true,1);
+  INSERT INTO prices(id,offering_version_id,amount,currency,valid_from) VALUES
+    (price_free,ov,0,'USD',now()),(price_paid,ov,100,'USD',now());
+
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.propose_curriculum_distribution(sess,token,supplier,distributor,cv,ov,price_free,da,mandate_end,license_end);
+    RAISE EXCEPTION 'distributor impersonated supplier';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  SELECT * INTO result FROM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end);
+  IF result.state IS DISTINCT FROM 'draft' THEN RAISE EXCEPTION 'proposal receipt mismatch'; END IF;
+  PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_free,da,mandate_end,license_end);
+  BEGIN
+    PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,da,mandate_end,license_end);
+    RAISE EXCEPTION 'changed proposal accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  PERFORM becomuna_auth.propose_curriculum_distribution(supplier_sess,repeat('c',64),supplier,distributor,cv,ov,price_paid,paid_da,mandate_end,license_end);
+  BEGIN
+    PERFORM becomuna_auth.accept_curriculum_distribution(supplier_sess,repeat('c',64),da);
+    RAISE EXCEPTION 'supplier accepted on behalf of distributor';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
+  PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,free_order,free_line,order_request);
+    RAISE EXCEPTION 'unaccepted mandate purchasable';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  SELECT * INTO result FROM becomuna_auth.accept_curriculum_distribution(sess,token,da);
+  IF result.state IS DISTINCT FROM 'active' THEN RAISE EXCEPTION 'acceptance receipt mismatch'; END IF;
+  PERFORM becomuna_auth.accept_curriculum_distribution(sess,token,da);
+  PERFORM becomuna_auth.accept_curriculum_distribution(sess,token,paid_da);
+  IF (SELECT count(*) FROM distribution_agreements WHERE id IN (da,paid_da) AND state='active' AND curriculum_proposed_by=supplier_actor AND curriculum_accepted_by=seller_actor)<>2 THEN
+    RAISE EXCEPTION 'supplier/distributor cannot have multiple approved offers'; END IF;
+  BEGIN
+    UPDATE distribution_agreements SET terms='{}' WHERE id=da;
+    RAISE EXCEPTION 'accepted terms mutable';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+
+  PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),paid_buyer,da,price_free,free_order,free_line,order_request);
+    RAISE EXCEPTION 'buyer impersonated another organization';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,paid_da,price_free,free_order,free_line,order_request);
+    RAISE EXCEPTION 'substituted price accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  SELECT * INTO result FROM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,free_order,free_line,order_request);
+  IF result.state IS DISTINCT FROM 'submitted' OR result.course_version_id IS DISTINCT FROM cv THEN
+    RAISE EXCEPTION 'order receipt mismatch'; END IF;
+  PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,da,price_free,free_order,free_line,order_request);
+  BEGIN
+    PERFORM becomuna_auth.submit_curriculum_purchase(buyer_sess,repeat('d',64),buyer,paid_da,price_paid,free_order,free_line,order_request);
+    RAISE EXCEPTION 'changed order replay accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+  PERFORM becomuna_auth.submit_curriculum_purchase(paid_buyer_sess,repeat('e',64),paid_buyer,paid_da,price_paid,paid_order,paid_line,paid_order_request);
+  IF EXISTS (SELECT 1 FROM purchase_order_lines WHERE id IN (free_line,paid_line) AND requested_deployment_id IS NOT NULL)
+    OR (SELECT count(*) FROM purchase_orders WHERE id IN (free_order,paid_order))<>2 THEN
+    RAISE EXCEPTION 'order scope or duplicate mismatch'; END IF;
+
+  -- Buyer cannot issue the seller's invoice, even with finance authority.
+  SET LOCAL ROLE becomuna_app;
+  BEGIN
+    PERFORM becomuna_auth.invoice_personal_purchase(paid_buyer_sess,repeat('e',64),paid_order,invoice,invoice_line,obligation);
+    RAISE EXCEPTION 'buyer issued seller invoice';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  SELECT * INTO result FROM becomuna_auth.invoice_personal_purchase(sess,token,paid_order,invoice,invoice_line,obligation);
+  IF result.state IS DISTINCT FROM 'issued' OR result.total IS DISTINCT FROM 100::numeric
+    OR result.invoice_id IS DISTINCT FROM invoice THEN RAISE EXCEPTION 'institutional invoice receipt mismatch'; END IF;
+  PERFORM becomuna_auth.invoice_personal_purchase(sess,token,paid_order,invoice,invoice_line,obligation);
+  BEGIN
+    PERFORM becomuna_auth.invoice_personal_purchase(sess,token,paid_order,gen_random_uuid(),invoice_line,obligation);
+    RAISE EXCEPTION 'changed invoice retry accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  BEGIN
+    PERFORM becomuna_auth.invoice_personal_purchase(sess,token,free_order,gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+    RAISE EXCEPTION 'free order unnecessarily invoiced';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RESET ROLE;
+  IF NOT EXISTS(SELECT 1 FROM invoices i JOIN invoice_lines il ON il.invoice_id=i.id
+    JOIN financial_obligations fo ON fo.id=il.obligation_id JOIN purchase_orders po ON po.id=paid_order
+    WHERE i.id=invoice AND i.payer_id=paid_buyer AND i.payer_person_id IS NULL AND i.issuer_id=distributor
+      AND il.id=invoice_line AND fo.id=obligation AND fo.payer_organization_id=paid_buyer
+      AND fo.reference='purchase-line:'||paid_line::text AND il.amount=100 AND po.state='accepted')
+    OR (SELECT count(*) FROM financial_obligations WHERE reference='purchase-line:'||paid_line::text)<>1
+    THEN RAISE EXCEPTION 'organizational invoice lineage mismatch'; END IF;
+
+  BEGIN
+    UPDATE purchase_order_lines SET curriculum_distribution_agreement_id=NULL WHERE id=free_line;
+    RAISE EXCEPTION 'mutable terms pin accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,paid_order,paid_line,gen_random_uuid(),gen_random_uuid(),gen_random_uuid());
+    RAISE EXCEPTION 'unpaid purchase fulfilled';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  -- Roll back the temporary termination; no forbidden reactivation.
+  BEGIN
+    UPDATE distribution_agreements SET state='terminated' WHERE id=da;
+    BEGIN
+      PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
+      RAISE EXCEPTION 'terminated agreement fulfilled';
+    EXCEPTION WHEN check_violation THEN NULL; END;
+    RAISE EXCEPTION USING ERRCODE='PZ001', MESSAGE='rollback temporary termination';
+  EXCEPTION WHEN SQLSTATE 'PZ001' THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
+    RAISE EXCEPTION 'foreign session fulfilled';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  SELECT * INTO result FROM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
+  IF result.license_id IS DISTINCT FROM license OR result.state IS DISTINCT FROM 'active' THEN
+    RAISE EXCEPTION 'free fulfillment receipt mismatch';
+  END IF;
+  PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,license,fulfillment,request);
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,free_order,free_line,gen_random_uuid(),fulfillment,request);
+    RAISE EXCEPTION 'changed fulfillment replay accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  IF NOT EXISTS (SELECT 1 FROM content_licenses cl JOIN purchase_fulfillments pf ON pf.content_license_id=cl.id
+      JOIN purchase_order_lines pl ON pl.id=pf.line_id JOIN purchase_orders po ON po.id=pl.order_id
+      WHERE cl.id=license AND cl.licensee_id=buyer AND cl.course_version_id=cv AND cl.valid_to=license_end
+        AND cl.terms->>'supplierId'=supplier::text AND cl.terms->>'distributionAgreementId'=da::text
+        AND pf.id=fulfillment AND po.id=free_order AND po.state='completed' AND pl.state='fulfilled')
+    OR (SELECT count(*) FROM purchase_fulfillments WHERE line_id=free_line)<>1
+    OR EXISTS(SELECT 1 FROM purchase_fulfillments WHERE line_id=paid_line) THEN
+    RAISE EXCEPTION 'persisted fulfillment lineage mismatch';
+  END IF;
+
+  -- Synthetic provider fact only: no real charge is created by this scenario.
+  INSERT INTO payments(id,invoice_id,provider,external_id,amount,currency,state,settled_at,provider_account,request_key)
+    VALUES(payment,invoice,'synthetic',payment::text,100,'USD','settled',now(),'fixture',gen_random_uuid());
+  SET LOCAL ROLE becomuna_app;
+  BEGIN
+    PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,payment,allocation,allocation_request);
+    RAISE EXCEPTION 'unverified payment allocated';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RESET ROLE;
+  INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,payment_id,verified_at,event_kind,payload_digest,state)
+    VALUES(gen_random_uuid(),'synthetic','fixture',payment::text,payment,now(),'payment.settled',repeat('a',64),'applied');
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.allocate_personal_purchase_payment(paid_buyer_sess,repeat('e',64),paid_order,payment,allocation,allocation_request);
+    RAISE EXCEPTION 'buyer allocated seller payment';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,free_order,payment,allocation,allocation_request);
+    RAISE EXCEPTION 'unrelated order allocated';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT * INTO result FROM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,payment,allocation,allocation_request);
+  IF result.allocation_id IS DISTINCT FROM allocation OR result.allocated IS DISTINCT FROM 100::numeric
+    OR result.outstanding IS DISTINCT FROM 0::numeric THEN RAISE EXCEPTION 'allocation receipt mismatch'; END IF;
+  PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,payment,allocation,allocation_request);
+  BEGIN
+    PERFORM becomuna_auth.allocate_personal_purchase_payment(sess,token,paid_order,payment,gen_random_uuid(),allocation_request);
+    RAISE EXCEPTION 'changed allocation replay accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  RESET ROLE;
+  IF (SELECT count(*) FROM payment_line_allocations WHERE payment_id=payment)<>1 THEN
+    RAISE EXCEPTION 'duplicate allocation'; END IF;
+  INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at)
+    VALUES(refund,payment,'fixture-pending-refund',10,'pending',now());
+  BEGIN
+    PERFORM becomuna_auth.fulfill_curriculum_purchase(sess,token,paid_order,paid_line,paid_license,paid_fulfillment,paid_request);
+    RAISE EXCEPTION 'purchase with pending refund fulfilled';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  UPDATE refunds SET state='cancelled' WHERE id=refund;
+  SELECT * INTO result FROM becomuna_auth.fulfill_curriculum_purchase(sess,token,paid_order,paid_line,paid_license,paid_fulfillment,paid_request);
+  IF result.license_id IS DISTINCT FROM paid_license OR result.state IS DISTINCT FROM 'active'
+    OR NOT EXISTS(SELECT 1 FROM content_licenses cl JOIN purchase_fulfillments pf ON pf.content_license_id=cl.id
+      JOIN purchase_order_lines pl ON pl.id=pf.line_id JOIN purchase_orders po ON po.id=pl.order_id
+      WHERE cl.id=paid_license AND cl.licensee_id=paid_buyer AND cl.course_version_id=cv
+        AND pf.id=paid_fulfillment AND po.id=paid_order AND po.state='completed' AND pl.state='fulfilled')
+    OR (SELECT count(*) FROM purchase_fulfillments WHERE line_id=paid_line)<>1 THEN
+    RAISE EXCEPTION 'paid fulfillment lineage mismatch';
+  END IF;
+
+  -- Actual canonical Class adoption, under existing restricted application role.
+  INSERT INTO operations(id,operator_id,name,kind,status) VALUES
+    (buyer_op,buyer,'Buyer learning','community_learning','active'),
+    (paid_op,paid_buyer,'Paid learning','community_learning','active'),
+    (seller_op,distributor,'Unlicensed learning','community_learning','active'),
+    (supplier_op,supplier,'Owned learning','community_learning','active');
+  INSERT INTO deployments(id,operation_id,offering_version_id,name,state) VALUES
+    (buyer_dep,buyer_op,ov,'Free deployment','active'),(paid_dep,paid_op,ov,'Paid deployment','active'),
+    (seller_dep,seller_op,ov,'Unlicensed deployment','active'),(supplier_dep,supplier_op,ov,'Owned deployment','active');
+  INSERT INTO classes(id,deployment_id,title,state,delivery_mode) VALUES
+    (buyer_class,buyer_dep,'First class','active','onsite'),(second_class,buyer_dep,'Second class','active','onsite'),
+    (paid_class,paid_dep,'Paid class','active','onsite'),(seller_class,seller_dep,'Unlicensed class','active','onsite'),
+    (supplier_class,supplier_dep,'Owned class','active','onsite');
+  INSERT INTO entity_refs(id,operation_id,kind) SELECT gen_random_uuid(),id,'operation' FROM operations WHERE id IN (buyer_op,paid_op,seller_op,supplier_op) ON CONFLICT DO NOTHING;
+  INSERT INTO roles(id,code,name) VALUES(catalog_role,'fixture_catalog_'||catalog_role::text,'Fixture catalog');
+  INSERT INTO permissions(id,code) VALUES(gen_random_uuid(),'write_catalog') ON CONFLICT(code) DO NOTHING;
+  SELECT id INTO catalog_permission FROM permissions WHERE code='write_catalog';
+  INSERT INTO role_permissions(id,role_id,permission_id) VALUES(gen_random_uuid(),catalog_role,catalog_permission);
+  INSERT INTO role_assignments(id,person_id,role_id,scope_id,valid_from) VALUES
+    (gen_random_uuid(),buyer_actor,catalog_role,buyer_ref,now()-interval '1 hour'),
+    (gen_random_uuid(),paid_buyer_actor,catalog_role,paid_buyer_ref,now()-interval '1 hour'),
+    (gen_random_uuid(),seller_actor,catalog_role,dst,now()-interval '1 hour'),
+    (gen_random_uuid(),supplier_actor,catalog_role,src,now()-interval '1 hour');
+  INSERT INTO class_staff_assignments(id,class_id,person_id,role,valid_from) VALUES
+    (gen_random_uuid(),buyer_class,buyer_actor,'teacher',now()-interval '1 hour'),
+    (gen_random_uuid(),paid_class,paid_buyer_actor,'teacher',now()-interval '1 hour');
+  -- A legacy self-issued license is not evidence of marketplace acquisition.
+  INSERT INTO content_licenses(id,course_version_id,licensee_id,valid_from,terms,status)
+    VALUES(untrusted_license,cv,distributor,now(),'{}','active');
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.adopt_curriculum(sess,token,seller_class,cv,gen_random_uuid(),gen_random_uuid());
+    RAISE EXCEPTION 'unlicensed institution adopted marketplace curriculum';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.adopt_curriculum(buyer_sess,repeat('d',64),paid_class,cv,gen_random_uuid(),gen_random_uuid());
+    RAISE EXCEPTION 'cross-tenant adoption accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT * INTO result FROM becomuna_auth.adopt_curriculum(buyer_sess,repeat('d',64),buyer_class,cv,buyer_adoption,buyer_link);
+  IF result.adoption_id IS DISTINCT FROM buyer_adoption THEN RAISE EXCEPTION 'adoption receipt mismatch'; END IF;
+  PERFORM becomuna_auth.adopt_curriculum(buyer_sess,repeat('d',64),buyer_class,cv,buyer_adoption,buyer_link);
+  SELECT * INTO result FROM becomuna_auth.adopt_curriculum(buyer_sess,repeat('d',64),second_class,cv,gen_random_uuid(),second_link);
+  IF result.adoption_id IS DISTINCT FROM buyer_adoption THEN RAISE EXCEPTION 'organization adoption not reused'; END IF;
+  IF (SELECT count(*) FROM becomuna_auth.my_class_curriculum(buyer_class))<>1
+    OR (SELECT count(*) FROM becomuna_auth.my_class_curriculum(paid_class))<>0 THEN
+    RAISE EXCEPTION 'licensed or foreign class read mismatch'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+  PERFORM becomuna_auth.adopt_curriculum(paid_buyer_sess,repeat('e',64),paid_class,cv,paid_adoption,paid_link);
+  IF (SELECT count(*) FROM becomuna_auth.my_class_curriculum(paid_class))<>1 THEN RAISE EXCEPTION 'paid curriculum not readable'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN
+    RAISE EXCEPTION 'other institution licensed class readable'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',supplier_actor::text,true);
+  PERFORM becomuna_auth.adopt_curriculum(supplier_sess,repeat('c',64),supplier_class,cv,gen_random_uuid(),gen_random_uuid());
+  RESET ROLE;
+  IF NOT EXISTS(SELECT 1 FROM course_adoptions WHERE id=buyer_adoption AND license_id=license)
+    OR NOT EXISTS(SELECT 1 FROM course_adoptions WHERE id=paid_adoption AND license_id=paid_license)
+    OR NOT EXISTS(SELECT 1 FROM course_adoptions WHERE operation_id=supplier_op AND license_id IS NULL)
+    OR (SELECT count(*) FROM class_curriculum_adoptions WHERE adoption_id=buyer_adoption)<>2 THEN
+    RAISE EXCEPTION 'persisted adoption lineage mismatch'; END IF;
+  -- Test-only state transition; no refund policy or production writer inferred.
+  UPDATE content_licenses SET status='revoked' WHERE id=license;
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',buyer_actor::text,true);
+  IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(buyer_class)) THEN RAISE EXCEPTION 'revoked license remained readable'; END IF;
+  BEGIN
+    PERFORM becomuna_auth.adopt_curriculum(buyer_sess,repeat('d',64),buyer_class,cv,buyer_adoption,buyer_link);
+    RAISE EXCEPTION 'revoked adoption replay accepted';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RESET ROLE;
+  -- Separate fulfillment disposition must also be respected, even if license
+  -- status is stale. Actual refund reconciliation remains a later command.
+  UPDATE purchase_fulfillments SET state='refunded' WHERE id=paid_fulfillment;
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+  IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN
+    RAISE EXCEPTION 'refunded fulfillment remained readable'; END IF;
+  RESET ROLE;
+END
+$scenario$;
+ROLLBACK;
