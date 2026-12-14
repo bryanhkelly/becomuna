@@ -35,6 +35,9 @@ DECLARE
   buyer_class uuid:=gen_random_uuid(); second_class uuid:=gen_random_uuid(); paid_class uuid:=gen_random_uuid(); seller_class uuid:=gen_random_uuid(); supplier_class uuid:=gen_random_uuid();
   buyer_adoption uuid:=gen_random_uuid(); buyer_link uuid:=gen_random_uuid(); second_link uuid:=gen_random_uuid(); paid_adoption uuid:=gen_random_uuid(); paid_link uuid:=gen_random_uuid();
   untrusted_license uuid:=gen_random_uuid();
+  partial_refund uuid:=gen_random_uuid(); final_refund uuid:=gen_random_uuid();
+  partial_allocation uuid:=gen_random_uuid(); final_allocation uuid:=gen_random_uuid();
+  partial_request uuid:=gen_random_uuid(); final_request uuid:=gen_random_uuid();
   catalog_permission uuid; catalog_role uuid:=gen_random_uuid();
   license_end timestamptz:=now()+interval '10 days'; result record;
 BEGIN
@@ -358,14 +361,51 @@ BEGIN
     RAISE EXCEPTION 'revoked adoption replay accepted';
   EXCEPTION WHEN check_violation THEN NULL; END;
   RESET ROLE;
-  -- Separate fulfillment disposition must also be respected, even if license
-  -- status is stale. Actual refund reconciliation remains a later command.
-  UPDATE purchase_fulfillments SET state='refunded' WHERE id=paid_fulfillment;
+  -- Synthetic provider evidence; real shared refund command.
+  INSERT INTO refunds(id,payment_id,external_id,amount,state,occurred_at) VALUES
+    (partial_refund,payment,partial_refund::text,40,'settled',now()),
+    (final_refund,payment,final_refund::text,60,'settled',now());
+  SET LOCAL ROLE becomuna_app;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,partial_refund,partial_allocation,partial_request);
+    RAISE EXCEPTION 'unverified refund reconciled';
+  EXCEPTION WHEN check_violation THEN NULL; END;
+  RESET ROLE;
+  INSERT INTO payment_provider_events(id,provider,provider_account,external_event_id,refund_id,verified_at,event_kind,payload_digest,state) VALUES
+    (gen_random_uuid(),'synthetic','fixture',partial_refund::text,partial_refund,now(),'refund.settled',repeat('a',64),'applied'),
+    (gen_random_uuid(),'synthetic','fixture',final_refund::text,final_refund,now(),'refund.settled',repeat('b',64),'applied');
   SET LOCAL ROLE becomuna_app;
   PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
-  IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN
-    RAISE EXCEPTION 'refunded fulfillment remained readable'; END IF;
+  BEGIN
+    PERFORM becomuna_auth.reconcile_personal_purchase_refund(paid_buyer_sess,repeat('e',64),paid_order,partial_refund,partial_allocation,partial_request);
+    RAISE EXCEPTION 'buyer reconciled seller refund';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  BEGIN
+    PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,free_order,partial_refund,partial_allocation,partial_request);
+    RAISE EXCEPTION 'unrelated refund reconciled';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  SELECT * INTO result FROM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,partial_refund,partial_allocation,partial_request);
+  IF result.amount IS DISTINCT FROM 40::numeric OR result.allocated IS DISTINCT FROM 60::numeric THEN RAISE EXCEPTION 'partial refund balance mismatch'; END IF;
+  PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,partial_refund,partial_allocation,partial_request);
+  BEGIN
+    PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,partial_refund,gen_random_uuid(),partial_request);
+    RAISE EXCEPTION 'changed refund retry accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+  IF NOT EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN RAISE EXCEPTION 'partial refund unexpectedly revoked access'; END IF;
+  PERFORM set_config('becomuna.actor_person_id',seller_actor::text,true);
+  SELECT * INTO result FROM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,final_refund,final_allocation,final_request);
+  IF result.amount IS DISTINCT FROM 60::numeric OR result.allocated IS DISTINCT FROM 0::numeric THEN RAISE EXCEPTION 'full reversal balance mismatch'; END IF;
+  PERFORM becomuna_auth.reconcile_personal_purchase_refund(sess,token,paid_order,final_refund,final_allocation,final_request);
+  PERFORM set_config('becomuna.actor_person_id',paid_buyer_actor::text,true);
+  IF EXISTS(SELECT 1 FROM becomuna_auth.my_class_curriculum(paid_class)) THEN RAISE EXCEPTION 'refunded curriculum remained readable'; END IF;
   RESET ROLE;
+  IF NOT EXISTS(SELECT 1 FROM purchase_fulfillments pf JOIN content_licenses cl ON cl.id=pf.content_license_id JOIN purchase_order_lines pl ON pl.id=pf.line_id WHERE pf.id=paid_fulfillment AND pf.state='refunded' AND cl.status='revoked' AND pl.state='refunded')
+    OR (SELECT count(*) FROM payment_line_allocations WHERE refund_id IN (partial_refund,final_refund))<>2 THEN
+    RAISE EXCEPTION 'full reversal lineage mismatch';
+  END IF;
 END
 $scenario$;
 ROLLBACK;
