@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -2937,8 +2937,104 @@ void test(
         paidSignedUrl.searchParams.get('X-Amz-Signature') ?? '',
         /^[0-9a-f]{64}$/,
       );
-      // The provider adapter is a disposable synthetic transport. This checks
-      // the actual API-issued signed URL, not a live R2 byte transfer.
+      // Exercise the signed GET over an actual HTTP connection to an isolated
+      // provider fixture. Independently validate its SigV4 signature, exact
+      // object key and expiry, then compare the returned bytes to the digest
+      // used for upload activation. No live R2 credentials are used.
+      const fixtureHost = `${'a'.repeat(32)}.r2.cloudflarestorage.com`;
+      assert.equal(paidSignedUrl.hostname, fixtureHost);
+      const fixtureHmac = (key: string | Buffer, value: string) =>
+        createHmac('sha256', key).update(value).digest();
+      const paidObjectServer = createServer((request, response) => {
+        const target = new URL(request.url ?? '/', 'http://127.0.0.1');
+        const query = target.search.slice(1);
+        const params = target.searchParams;
+        const stamp = params.get('X-Amz-Date') ?? '';
+        const date = stamp.slice(0, 8);
+        const scope = `${date}/auto/s3/aws4_request`;
+        const signature = params.get('X-Amz-Signature') ?? '';
+        const unsignedQuery = query.replace(
+          /&X-Amz-Signature=[0-9a-f]{64}$/,
+          '',
+        );
+        const issuedAt = Date.parse(
+          stamp.replace(
+            /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/,
+            '$1-$2-$3T$4:$5:$6Z',
+          ),
+        );
+        const canonical = [
+          'GET',
+          target.pathname,
+          unsignedQuery,
+          `host:${fixtureHost}\n`,
+          'host',
+          'UNSIGNED-PAYLOAD',
+        ].join('\n');
+        const key = fixtureHmac(
+          fixtureHmac(
+            fixtureHmac(fixtureHmac('AWS4test-secret', date), 'auto'),
+            's3',
+          ),
+          'aws4_request',
+        );
+        const expected = fixtureHmac(
+          key,
+          [
+            'AWS4-HMAC-SHA256',
+            stamp,
+            scope,
+            createHash('sha256').update(canonical).digest('hex'),
+          ].join('\n'),
+        ).toString('hex');
+        if (
+          request.method !== 'GET' ||
+          target.pathname !== paidSignedUrl.pathname ||
+          params.get('X-Amz-Algorithm') !== 'AWS4-HMAC-SHA256' ||
+          params.get('X-Amz-Credential') !== `test-key/${scope}` ||
+          params.get('X-Amz-SignedHeaders') !== 'host' ||
+          params.get('X-Amz-Expires') !== '60' ||
+          !Number.isFinite(issuedAt) ||
+          issuedAt > Date.now() ||
+          Date.now() >= issuedAt + 60_000 ||
+          signature !== expected
+        ) {
+          response.writeHead(403).end();
+          return;
+        }
+        response
+          .writeHead(200, {
+            'Content-Type': 'application/pdf',
+            'Content-Length': paidFileBytes.length,
+          })
+          .end(paidFileBytes);
+      });
+      const paidObjectPort = await listen(paidObjectServer);
+      try {
+        const fixtureOrigin = `http://127.0.0.1:${paidObjectPort}`;
+        const signedGet = await fetch(
+          fixtureOrigin + paidSignedUrl.pathname + paidSignedUrl.search,
+        );
+        assert.equal(signedGet.status, 200);
+        assert.equal(signedGet.headers.get('content-type'), 'application/pdf');
+        const downloadedBytes = Buffer.from(await signedGet.arrayBuffer());
+        assert.deepEqual(downloadedBytes, paidFileBytes);
+        assert.equal(
+          createHash('sha256').update(downloadedBytes).digest('hex'),
+          paidFileDigest,
+        );
+        const tampered = new URL(paidSignedUrl);
+        tampered.searchParams.set('X-Amz-Signature', '0'.repeat(64));
+        const tamperedGet = await fetch(
+          fixtureOrigin + tampered.pathname + tampered.search,
+        );
+        assert.equal(tamperedGet.status, 403);
+        await tamperedGet.arrayBuffer();
+      } finally {
+        await new Promise<void>((resolve, reject) => {
+          paidObjectServer.close((error) => (error ? reject(error) : resolve()));
+        });
+      }
       const paidStudy = await client.POST(
         '/api/v1/class-enrollments/{enrollmentId}/study-sessions',
         {
