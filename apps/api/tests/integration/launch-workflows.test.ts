@@ -2352,7 +2352,7 @@ void test(
           body: fulfillmentBody,
         },
       );
-      assert.equal(buyerFulfillment.response.status, 403);
+      assert.equal(buyerFulfillment.response.status, 404);
       await signIn('finance-a');
       const fulfilled = await client.POST(
         '/api/v1/organizations/{organizationId}/curriculum-purchases/{orderId}/fulfillment',
