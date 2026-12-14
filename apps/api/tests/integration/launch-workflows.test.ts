@@ -2693,9 +2693,9 @@ void test(
             body: { orderId: paidOrderId, paymentId, action, expectedAmount, idempotencyKey },
           },
         );
-      const approved = await reviewPayable('approve', '70.00', 'ws06-paid-approve');
-      assert.equal(approved.response.status, 200, JSON.stringify(approved.error));
-      assert.equal(approved.data?.state, 'approved');
+      const approvedPayable = await reviewPayable('approve', '70.00', 'ws06-paid-approve');
+      assert.equal(approvedPayable.response.status, 200, JSON.stringify(approvedPayable.error));
+      assert.equal(approvedPayable.data?.state, 'approved');
       const refund = async (amount: number, key: string) => {
         const refundId = randomUUID();
         psql(
