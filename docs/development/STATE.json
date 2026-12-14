@@ -38,11 +38,7 @@
       "id": "WS-ACCEPTANCE",
       "status": "queued",
       "title": "Complete consolidation verification and integration",
-      "dependsOn": [
-        "WS-ATTENDANCE",
-        "WS-URLS",
-        "WS-REGISTRATION"
-      ],
+      "dependsOn": ["WS-ATTENDANCE", "WS-URLS", "WS-REGISTRATION"],
       "pullRequests": [],
       "spec": "work/ACCEPTANCE.md",
       "note": "PR #104 merged December 6. Baseline integration is not blanket closure of remaining dependencies. Both CI jobs passed at 609178d3 (49276237784); reconcile exact remaining scenarios and acceptance.",
@@ -64,9 +60,7 @@
       "id": "WS-LAUNCH-INTELLIGENCE",
       "status": "queued",
       "title": "Build provider-independent Launch Studio intelligence and proposed edits",
-      "dependsOn": [
-        "WS-LAUNCH-FOUNDATION"
-      ],
+      "dependsOn": ["WS-LAUNCH-FOUNDATION"],
       "pullRequests": [],
       "spec": "work/LAUNCH-INTELLIGENCE.md",
       "intake": "intake/launch-intelligence/README.md",
@@ -81,9 +75,7 @@
         "WS-WEBSITE-RENDERER",
         "WS-TEMPLATE-INSTALL"
       ],
-      "pullRequests": [
-        114
-      ],
+      "pullRequests": [114],
       "spec": "work/LAUNCH-STUDIO.md",
       "blocker": "Website-dependent implementation remains paused at draft PR #114 pending accepted renderer, approved portfolio and installed template artifact, foundation acceptance, and explicit owner dispatch for website scope. Intelligence integration is separately gated; independent Foundation and Intelligence assignments may proceed.",
       "intake": "intake/launch-studio/README.md",
@@ -103,9 +95,7 @@
       "id": "WS-TEMPLATE-INSTALL",
       "status": "queued",
       "title": "Install and activate approved declarative website templates",
-      "dependsOn": [
-        "WS-WEBSITE-RENDERER"
-      ],
+      "dependsOn": ["WS-WEBSITE-RENDERER"],
       "pullRequests": [],
       "spec": "work/TEMPLATE-INSTALL.md",
       "intake": "intake/template-install/README.md",
@@ -128,9 +118,7 @@
       "status": "in_progress",
       "title": "Reconcile Brentwood reference journeys with canonical API and SDK",
       "dependsOn": [],
-      "pullRequests": [
-        138
-      ],
+      "pullRequests": [138],
       "spec": "work/API-RECONCILIATION.md",
       "owner": "WS-API-RECONCILIATION implementing owner (issue #119)",
       "intake": "intake/api-reconciliation/README.md",
@@ -183,9 +171,7 @@
       "owner": "marketplace integration owner (issue #134)",
       "title": "Register, verify and integrate canonical curriculum marketplace",
       "dependsOn": [],
-      "pullRequests": [
-        139
-      ],
+      "pullRequests": [139],
       "spec": "work/CURRICULUM-MARKETPLACE.md",
       "note": "0071 generated and both CI jobs green at PR #139 head 5935ff32 (49280739900). Main and primary still through 0070; independent integration/primary acceptance pending. No payout/provider activation or parallel UI work.",
       "evidence": "log/2026-12/2026-12-14-documentation-reconciliation.md"
@@ -194,9 +180,7 @@
   "deferred": [
     {
       "id": "WS-TOOLCHAIN",
-      "pullRequests": [
-        99
-      ],
+      "pullRequests": [99],
       "reason": "Major compiler and lint upgrades belong to separate compatibility work."
     }
   ]
