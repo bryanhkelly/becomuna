@@ -1,7 +1,7 @@
 import type { QueryResultRow } from 'pg';
 import type { Sql } from '../../foundation/database.js';
 
-// Candidate consumers of the coordinated SQL contract. No direct table reads.
+// Consumers of the registered SQL contract. No direct table reads.
 
 export interface MarketplaceRow extends QueryResultRow {
   listing_id: string;
