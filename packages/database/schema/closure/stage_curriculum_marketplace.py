@@ -286,6 +286,8 @@ ORDER BY 1;
     if len(signatures) != 20 or len(set(signatures)) != 20:
         raise SystemExit("unexpected curriculum runtime grant set")
     private = (
+        "becomuna_auth.curriculum_distribution_mandate(uuid,uuid,uuid,uuid)",
+        "becomuna_auth.curriculum_purchase_payment_ready(uuid,uuid)",
         "becomuna_auth.curriculum_supplier_earnings(uuid,text,uuid,uuid)",
         "becomuna_auth.curriculum_revenue_share_rate(uuid,uuid,uuid)",
         "becomuna_auth.require_offering_price_owner(uuid,text,uuid,uuid)",
@@ -320,10 +322,15 @@ WHERE has_table_privilege('becomuna_app','public.'||t.name,'INSERT,UPDATE,DELETE
     # Execute the same lifecycle against installed migration grants, not
     # temporary grants supplied by the candidate scenario itself.
     scenario = destination / "packages/database/schema/closure/curriculum-license-fulfillment-scenario.sql"
+    preconditions = destination / "packages/database/schema/closure/curriculum-purchase-preconditions-scenario.sql"
     for database in databases:
+        # Owner-only legacy predicate fixtures retain the original negative cases.
+        # They must not grant helper execution or substitute for the restricted lifecycle.
+        query(database, "SELECT 1;", preconditions)
         query(database, "SET becomuna.curriculum_activation_rehearsal = 'on';", scenario)
         if query(database, acl_sql) != "0":
             raise SystemExit("staged curriculum scenario changed installed ACL")
+    print("Curriculum private mandate and payment precondition regression passed on all three catalogs.")
     print("Staged curriculum lifecycle passed using installed grants on all three catalogs.")
     print("Staged curriculum exact command grants and private helper denials match.")
     print("Staged curriculum fresh, upgrade and compiled structural catalogs match.")
