@@ -48338,6 +48338,7 @@ BEGIN
            WHEN i.accepted_at IS NOT NULL THEN 'accepted'
            WHEN i.withdrawn_at IS NOT NULL THEN 'withdrawn'
            WHEN i.revoked_at IS NOT NULL THEN 'superseded'
+           WHEN ra.valid_from IS DISTINCT FROM 'infinity'::timestamptz THEN 'accepted'
            WHEN i.expires_at <= clock_timestamp() THEN 'expired'
            ELSE 'invited'
          END,

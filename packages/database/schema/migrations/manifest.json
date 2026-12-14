@@ -703,7 +703,7 @@
       "version": "0072-staff-invitation-withdrawal",
       "sql": "0072-staff-invitation-withdrawal.sql",
       "modelSha256": "c6bad3166e9169be46c7e2162a2ef6e6ad3afab6114614a6492d4c50d5205e56",
-      "schemaSha256": "501d9a0f9a7d3eade73fafab928568c46825822f2f2028be2bd3698cbe86401c",
+      "schemaSha256": "0cd8ebe89cbd0e6f2bab63813dbbb8bb83573380832b68f27b983dda1ab4dd44",
       "artifact": "../forward/0072-staff-invitation-withdrawal.sql",
       "recordChecksums": true,
       "appliedMessage": "applied 0072-staff-invitation-withdrawal and recorded its artifact checksum",

@@ -2668,6 +2668,32 @@ void test(
         );
         assert.equal((await readInvitation(reissuedId)).state, 'invited');
 
+        const external = await createInvitation(
+          '06',
+          'external.acceptance@example.test',
+        );
+        assert.equal(external.response.status, 201);
+        const externalId = text(external.data, 'invitationId');
+        const externalBinding = await provisionIdentity({
+          organizationId: IDS.org,
+          personId: invitationId('06', 2),
+          identityId: invitationId('06', 6),
+          subject: 'external-invitation-acceptance',
+        });
+        assert.equal(externalBinding.response.status, 201);
+        await signIn('external-invitation-acceptance');
+        const externalAcceptance = await client.POST(
+          '/api/v1/role-assignments/{assignmentId}/acceptance',
+          {
+            params: { path: { assignmentId: invitationId('06', 1) } },
+          },
+        );
+        assert.equal(externalAcceptance.response.status, 200);
+        await signIn('staff-a', IDS.harbor);
+        const externalHistory = await readInvitation(externalId);
+        assert.equal(externalHistory.state, 'accepted');
+        assert.equal(externalHistory.acceptedAt, null);
+
         const samePersonAssignmentId = invitationId('04', 1);
         psql(
           DATABASE,
